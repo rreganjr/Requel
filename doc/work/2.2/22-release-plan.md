@@ -29,7 +29,8 @@ to about 103. The two bugs and two cleanups go in a new Phase 2b before #468; th
 (`doc/work/backlog/SDD-review.md`). #542 goes first in Phase 6, because #496's Gherkin tags and
 #512's ReqIF identifiers both cite its keys. #512 follows #496, and #511 follows #503, whose
 session and review machinery it reuses. #496 may grow by 1 for a tag-scoped run (comment on the
-issue). The release is now about 114 points.
+issue). #509 grows from 3 to 5 to read the issues and plans behind the code. The release is now
+about 116 points.
 
 ## Order
 
@@ -91,7 +92,7 @@ pages in Phase 4 start from the finished cleanup.
 | 19 | #496 Gherkin export | 2 | After #468 and #542 (IDs as scenario tags). +1 if the tag-scoped run from its comment is folded in. |
 | 20 | #512 ReqIF export | 3 | A built-in generator like #496. Its stable `IDENTIFIER` scheme comes from #542's keys. |
 | 21 | #508 MCP prompts and resources | 2 | Check prompt and resource-template support in Spring AI 1.1.7. |
-| 22 | #509 Reverse-engineer a feature's code | 3 | After #508 (adds a prompt). Trial on `modules/mcp-server`; gaps found become issues. |
+| 22 | #509 Reverse-engineer a feature's code | 5 | After #508 (adds a prompt). Trial on `modules/mcp-server`, starting from `doc/samples/Requel.xml`; also reads the issues and plans behind the code (comment on the issue). Gaps found become issues. |
 
 ### Phase 7 — AI
 
