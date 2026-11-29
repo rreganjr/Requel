@@ -29,8 +29,8 @@ import jakarta.validation.constraints.NotBlank;
  */
 @CommandDescription("Permanently deletes a whole project, selected by projectName, and everything"
         + " in it: use cases, scenarios and steps, stories, actors, goals and their relations,"
-        + " glossary terms, reports, stakeholders, teams, the project dictionary, ignored findings"
-        + " and annotations. User accounts are kept; only their membership of the project goes."
+        + " glossary terms, reports, stakeholders, teams, the project dictionary, ignored findings,"
+        + " baselines and annotations. User accounts are kept; only their membership of the project goes."
         + " Pass version to have the delete refused if the project changed since you read it. This"
         + " cannot be undone.")
 public record DeleteProjectInput(

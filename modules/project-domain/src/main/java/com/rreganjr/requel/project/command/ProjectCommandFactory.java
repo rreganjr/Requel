@@ -306,6 +306,18 @@ public interface ProjectCommandFactory extends CommandFactory {
 	/** #501 */
 	public RevokeApprovalCommand newRevokeApprovalCommand();
 
+	/** #500 */
+	public CreateBaselineCommand newCreateBaselineCommand();
+
+	/** #500 */
+	public EditBaselineCommand newEditBaselineCommand();
+
+	/** #500 */
+	public DeleteBaselineCommand newDeleteBaselineCommand();
+
+	/** #500 */
+	public RestoreBaselineCommand newRestoreBaselineCommand();
+
 	/**
 	 * @return a new EditScenarioCommand for creating or editing a scenario.
 	 */

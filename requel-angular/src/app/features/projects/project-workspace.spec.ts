@@ -92,6 +92,15 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(link.getAttribute('href')).toMatch(/\/traceability$/);
   });
 
+  it('links to the baselines page from the header (#500)', async () => {
+    const fixture = setup();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('[data-testid="workspace-baselines"]') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toMatch(/\/baselines$/);
+  });
+
   it('has a Steps card with the plain-step count linking to the list (#505)', async () => {
     getProject = vi.fn().mockResolvedValue(makeProject({ stepCount: 7 }));
     const fixture = setup();

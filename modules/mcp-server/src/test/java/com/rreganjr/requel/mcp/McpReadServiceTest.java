@@ -204,6 +204,28 @@ class McpReadServiceTest {
 				.contains("GOAL_NOT_REALIZED");
 	}
 
+	/** #500: the baseline reads; diffBaselines passes from, and to only when given. */
+	@Test
+	void callsTheBaselineTools() {
+		Map<String, Object> list = service.callTool(json("""
+				{ "name": "listBaselines", "arguments": { "projectName": "Sample" } }
+				"""));
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+				.contains("\"Signed off\"").contains("\"MANUAL\"");
+
+		Map<String, Object> diff = service.callTool(json("""
+				{ "name": "diffBaselines", "arguments": { "projectName": "Sample", "from": 3 } }
+				"""));
+		assertThat(objectMapper.valueToTree(diff.get("content")).get(0).path("text").asText())
+				.contains("\"ADDED\"").contains("Improve login");
+		assertThat(gateway.lastDiff).containsExactly("Sample", 3L, null);
+
+		service.callTool(json("""
+				{ "name": "diffBaselines", "arguments": { "projectName": "Sample", "from": 3, "to": "7" } }
+				"""));
+		assertThat(gateway.lastDiff).containsExactly("Sample", 3L, "7");
+	}
+
 	@Test
 	void callsGetProjectContextTool() {
 		Map<String, Object> response = service.callTool(json("""

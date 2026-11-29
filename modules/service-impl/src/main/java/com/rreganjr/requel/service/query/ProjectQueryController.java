@@ -853,6 +853,9 @@ public class ProjectQueryController {
      * with no stakeholder row at all. Change this and the command's requirement together.
      */
     private boolean callerHoldsProjectDelete(Project project, User user) {
+        if (user == null) {
+            return false;
+        }
         if (user.hasRole(SystemAdminUserRole.class)) {
             return true;
         }
@@ -950,7 +953,8 @@ public class ProjectQueryController {
      * {@code GET /api/projects/{name}} returns it to the current user.
      */
     public ProjectDto toProjectDto(Project project) {
-        return toDto(project, currentUserResolver.resolve(), true);
+        // #500: the daily baseline job fingerprints projects with no user signed in.
+        return toDto(project, currentUserResolver.resolveOrNull(), true);
     }
 
     private ProjectDto toDto(Project project, User user) {

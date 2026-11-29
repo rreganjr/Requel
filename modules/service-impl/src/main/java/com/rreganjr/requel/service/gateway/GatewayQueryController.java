@@ -145,6 +145,21 @@ public class GatewayQueryController {
         return queryGateway.getTraceability(name);
     }
 
+    /** #500: the project's baselines, newest first. */
+    @GetMapping("/projects/{name}/baselines")
+    public java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
+            @PathVariable String name) {
+        return queryGateway.listBaselines(name);
+    }
+
+    /** #500: what changed from one baseline to another, or to now. */
+    @GetMapping("/projects/{name}/baselines/diff")
+    public com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(
+            @PathVariable String name, @RequestParam Long from,
+            @RequestParam(required = false) String to) {
+        return queryGateway.diffBaselines(name, from, to);
+    }
+
     /** Issue #273: every source and reference of the project, with precedence. */
     @GetMapping("/projects/{name}/sources")
     public com.rreganjr.requel.service.api.dto.ProjectSourcesDto listSources(

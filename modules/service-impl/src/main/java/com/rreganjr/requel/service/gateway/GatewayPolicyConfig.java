@@ -61,6 +61,8 @@ public class GatewayPolicyConfig {
             // #501: review status and approval, on every reviewable type; Approve and
             // RevokeApproval need the Approve permission on the entity's type
             "SetReviewStatus", "Approve", "RevokeApproval",
+            // #500: baselines. Restore creates a project, gated like import by createProjects.
+            "CreateBaseline", "EditBaseline", "DeleteBaseline", "RestoreBaseline",
             "AddGoalToGoalContainer", "RemoveGoalFromGoalContainer",
             // Stories
             "EditStory", "CopyStory", "DeleteStory",

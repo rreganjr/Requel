@@ -921,6 +921,58 @@ public class ProjectCommandRegistrar {
                     c.setIgnoredFindingId(i.ignoredFindingId());
                 });
 
+        // #500: baselines.
+        registry.register("CreateBaseline",
+                com.rreganjr.requel.service.api.dto.CreateBaselineInput.class,
+                factory::newCreateBaselineCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.CreateBaselineCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.CreateBaselineInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setName(i.name());
+                },
+                null,
+                cmd -> com.rreganjr.requel.service.baseline.BaselineDtos.of(
+                        ((com.rreganjr.requel.project.command.CreateBaselineCommand) cmd).getBaseline()));
+
+        registry.register("EditBaseline",
+                com.rreganjr.requel.service.api.dto.EditBaselineInput.class,
+                factory::newEditBaselineCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.EditBaselineCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.EditBaselineInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setBaselineId(i.baselineId());
+                    c.setName(i.name());
+                },
+                null,
+                cmd -> com.rreganjr.requel.service.baseline.BaselineDtos.of(
+                        ((com.rreganjr.requel.project.command.EditBaselineCommand) cmd).getBaseline()));
+
+        registry.register("DeleteBaseline",
+                com.rreganjr.requel.service.api.dto.DeleteBaselineInput.class,
+                factory::newDeleteBaselineCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.DeleteBaselineCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.DeleteBaselineInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setBaselineId(i.baselineId());
+                });
+
+        registry.register("RestoreBaseline",
+                com.rreganjr.requel.service.api.dto.RestoreBaselineInput.class,
+                factory::newRestoreBaselineCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.RestoreBaselineCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.RestoreBaselineInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setBaselineId(i.baselineId());
+                    c.setNewName(i.newName());
+                },
+                null,
+                cmd -> toDto(((com.rreganjr.requel.project.command.RestoreBaselineCommand) cmd)
+                        .getRestoredProject()));
+
         registry.register("EditProjectAssistantSetting",
                 com.rreganjr.requel.service.api.dto.EditProjectAssistantSettingInput.class,
                 factory::newEditProjectAssistantSettingCommand,

@@ -267,6 +267,41 @@ public class InProcessQueryGateway implements QueryGateway {
 				externalId, otherSystem, otherExternalId));
 	}
 
+	private com.rreganjr.requel.service.baseline.BaselineQueryController baselineQueryController;
+
+	/** #500: setter-injected, as the provenance service is. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setBaselineQueryController(
+			com.rreganjr.requel.service.baseline.BaselineQueryController baselineQueryController) {
+		this.baselineQueryController = baselineQueryController;
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(String projectName) {
+		return (List<com.rreganjr.requel.service.api.dto.BaselineDto>) unwrap(
+				requireBaselines().listBaselines(projectName));
+	}
+
+	@Override
+	public com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(String projectName,
+			Long from, String to) {
+		if (from == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "from is required");
+		}
+		return unwrap(requireBaselines().diffBaselines(projectName, from,
+				to == null || to.isBlank() ? "now" : to),
+				com.rreganjr.requel.service.api.dto.BaselineDiffDto.class);
+	}
+
+	private com.rreganjr.requel.service.baseline.BaselineQueryController requireBaselines() {
+		if (baselineQueryController == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED,
+					"baseline reads are not available");
+		}
+		return baselineQueryController;
+	}
+
 	private com.rreganjr.requel.service.query.ProjectContentQueryService projectContentQueryService;
 
 	/** Issue #274: setter-injected, as the provenance service is. */

@@ -116,6 +116,10 @@ public class McpReadService {
 						minSeveritySchema()),
 				new McpToolDescriptor("getTraceability", QueryDescriptions.GET_TRACEABILITY,
 						projectNameSchema()),
+				new McpToolDescriptor("listBaselines", QueryDescriptions.LIST_BASELINES,
+						projectNameSchema()),
+				new McpToolDescriptor("diffBaselines", QueryDescriptions.DIFF_BASELINES,
+						diffBaselinesSchema()),
 				new McpToolDescriptor("getAnnotations", QueryDescriptions.GET_ANNOTATIONS,
 						entityRefSchema(QueryDescriptions.ANNOTATABLE_ENTITY_TYPES,
 								QueryDescriptions.ANNOTATABLE_ENTITY_TYPE)),
@@ -209,6 +213,11 @@ public class McpReadService {
 					requiredText(arguments, "projectName"));
 			case "getTraceability" -> projectQueryGateway.getTraceability(
 					requiredText(arguments, "projectName"));
+			case "listBaselines" -> projectQueryGateway.listBaselines(
+					requiredText(arguments, "projectName"));
+			case "diffBaselines" -> projectQueryGateway.diffBaselines(
+					requiredText(arguments, "projectName"), requiredLong(arguments, "from"),
+					optionalText(arguments, "to"));
 			case "compareSources" -> projectQueryGateway.compareSources(
 					requiredText(arguments, "projectName"), requiredText(arguments, "system"),
 					requiredText(arguments, "externalId"), requiredText(arguments, "otherSystem"),
@@ -433,6 +442,16 @@ public class McpReadService {
 				"required", List.of("projectName", "system", "externalId", "otherSystem",
 						"otherExternalId"),
 				"additionalProperties", false);
+	}
+
+	/** #500: the project, the older baseline and the optional newer one. */
+	private Map<String, Object> diffBaselinesSchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("from", property("integer", QueryDescriptions.BASELINE_FROM));
+		properties.put("to", property("string", QueryDescriptions.BASELINE_TO));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "from"), "additionalProperties", false);
 	}
 
 	private Map<String, Object> searchSchema() {

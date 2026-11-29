@@ -152,6 +152,14 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         this.tagImportHandler = tagImportHandler;
     }
 
+    private com.rreganjr.requel.project.BaselineRecorder baselineRecorder;
+
+    /** #500: takes the PRE_IMPORT baseline; null in plain unit tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setBaselineRecorder(com.rreganjr.requel.project.BaselineRecorder baselineRecorder) {
+        this.baselineRecorder = baselineRecorder;
+    }
+
     @Override
     public void execute() {
         User createdBy = getUserRepository().get(getEditedBy());
@@ -165,6 +173,11 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
 
         ProjectImpl targetProject;
         if (project instanceof ProjectImpl existingProject) {
+            // #500: keep the project as it was before this import writes over it.
+            if (baselineRecorder != null) {
+                baselineRecorder.take(existingProject,
+                        com.rreganjr.requel.project.BaselineTrigger.PRE_IMPORT, null, createdBy);
+            }
             targetProject = existingProject;
             if (metadata.organizationName() != null) {
                 Organization resolvedOrg = resolveProjectOrganization(createdBy, metadata.organizationName());
