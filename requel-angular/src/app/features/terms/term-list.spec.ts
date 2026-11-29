@@ -38,7 +38,7 @@ describe('TermListComponent', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
         { provide: TermService, useValue: termServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
       ]

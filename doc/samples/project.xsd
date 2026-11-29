@@ -431,12 +431,27 @@
     </xs:complexContent>
   </xs:complexType>
 
+  <xs:simpleType name="reviewStatus">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Draft"/>
+      <xs:enumeration value="InReview"/>
+      <xs:enumeration value="Approved"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:complexType name="abstractTextEntity" abstract="true">
     <xs:complexContent>
       <xs:extension base="tns:abstractProjectOrDomainEntity">
         <xs:sequence>
           <xs:element name="text" type="xs:string" form="qualified" minOccurs="0"/>
         </xs:sequence>
+        <!-- #501: a goal's, story's, use case's, scenario's, actor's or term's review status and
+             approval, all absent for an unapproved draft. approvedBy is a username; an approver
+             unknown on the importing install keeps the status with the approver unknown. -->
+        <xs:attribute name="reviewStatus" type="tns:reviewStatus"/>
+        <xs:attribute name="approvedBy" type="xs:string"/>
+        <xs:attribute name="approvedAt" type="xs:string"/>
+        <xs:attribute name="approvalFingerprint" type="xs:string"/>
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>

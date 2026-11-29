@@ -20,6 +20,8 @@
  */
 import { Component, computed, OnDestroy, OnInit, signal, ViewChild, ChangeDetectionStrategy, inject, DestroyRef, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ReviewStatusComponent } from '../../shared/review-status';
+import { ReviewDto, ReviewedEntity } from '../../models/review';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
 import { AppCardComponent } from '../../shared/app-card';
@@ -68,7 +70,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-actor-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
+  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
             ButtonModule, InputText, TextareaModule, TableModule, RelationshipSectionComponent,
             ConfirmDialogModule, EntitySelectorDialogComponent,
             AppFieldComponent, AppFieldControlDirective,
@@ -97,6 +99,9 @@ const STALE_VERSION_MESSAGE =
             }
           }
         </ng-container>
+        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="Actor"
+                           [entityId]="actorId" [version]="version" [review]="isNew() ? null : review()"
+                           (changed)="onReviewChanged($event)" />
         <ng-template rqEditorBody>
           @if (isNew()) {
             <!--
@@ -275,6 +280,19 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   loadError = signal<string | null>(null);
   /** #525: the actor read answered 404 (deleted, or never existed). */
   notFound = signal(false);
+  /** #501: the review status and approval, from the last read or save. */
+  readonly review = signal<ReviewDto | null>(null);
+
+  /** #501: a review command's result: its version and status, without touching the form. */
+  onReviewChanged(entity: ReviewedEntity): void {
+    this.version = entity.version;
+    this.takeReview(entity);
+  }
+
+  /** #501: take the review status from a DTO that carries one. */
+  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+    if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+  }
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   goals = signal<EntityReferenceDto[]>([]);
@@ -372,6 +390,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         this.actor.set(null);
         this.actorId = null;
         this.version = null;
+        this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
         this.detailsForm.reset({ name: '', text: '' });
@@ -466,6 +485,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       // 409 on the user's next save.
       this.actor.set(a);
       this.version = a.version;
+      this.takeReview(a);
       this.goals.set(a.goals ?? []);
       this.referencedByUseCases.set(a.referencedByUseCases ?? []);
       this.referencedByStories.set(a.referencedByStories ?? []);
@@ -530,6 +550,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       return;
     }
     this.version = entity.version;
+    this.takeReview(entity);
     this.goals.set(entity.goals ?? []);
   }
 
@@ -615,6 +636,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       if (saved) {
         this.actorId = saved.id;
         this.version = saved.version;
+        this.takeReview(saved);
         this.actorName.set(saved.name);
       }
       this.detailsForm.markAsPristine();

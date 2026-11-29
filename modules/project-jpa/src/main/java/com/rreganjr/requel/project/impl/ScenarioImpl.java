@@ -116,6 +116,19 @@ public class ScenarioImpl extends StepImpl implements Scenario, Taggable {
 		this.usedByUseCases = usingUseCases;
 	}
 
+	/**
+	 * #501: a scenario's approval covers its steps too: editing a step's text flags an approved
+	 * scenario as changed since approval. The steps' text follows the name and text, in order.
+	 */
+	@Override
+	protected String reviewFingerprintSource() {
+		StringBuilder source = new StringBuilder(super.reviewFingerprintSource());
+		for (Step step : getSteps()) {
+			source.append(FINGERPRINT_SEPARATOR).append(nullToEmpty(step.getText()));
+		}
+		return source.toString();
+	}
+
 	@Override
 	@XmlElementWrapper(name = "steps", namespace = "http://www.rreganjr.com/requel")
 	@XmlIDREF

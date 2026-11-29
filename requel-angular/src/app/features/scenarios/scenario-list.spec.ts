@@ -38,7 +38,7 @@ describe('ScenarioListComponent', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
         { provide: ScenarioService, useValue: scenarioServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
       ]

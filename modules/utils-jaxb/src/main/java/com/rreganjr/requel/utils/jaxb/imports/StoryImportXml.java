@@ -31,7 +31,7 @@ import java.util.List;
 
 @XmlRootElement(name = "story", namespace = "http://www.rreganjr.com/requel")
 @XmlAccessorType(XmlAccessType.FIELD)
-public class StoryImportXml {
+public class StoryImportXml extends ReviewableImportXml {
 
     @XmlAttribute(name = "id")
     private String id;

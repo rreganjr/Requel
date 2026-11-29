@@ -124,6 +124,28 @@ interface NextAction {
             </a>
           </section>
 
+          @if (reviewRows().length > 0) {
+            <section aria-label="Review status" class="ws-panel" data-testid="workspace-review">
+              <h2 class="ws-panel-title">Review status</h2>
+              <p class="ws-count-line" data-testid="workspace-review-totals">
+                {{ reviewTotals().approved }} approved, {{ reviewTotals().inReview }} in review,
+                {{ reviewTotals().draft }} draft{{ reviewTotals().changed > 0 ? '; ' + reviewTotals().changed + ' changed since approval' : '' }}.
+              </p>
+              <ul class="ws-review-rows">
+                @for (r of reviewRows(); track r.segment) {
+                  <li [attr.data-testid]="'workspace-review-' + r.segment">
+                    <a [routerLink]="['/projects', projectName, r.segment]">{{ r.label }}</a>:
+                    {{ r.approved }} approved, {{ r.inReview }} in review, {{ r.draft }} draft
+                    @if (r.changed > 0) {
+                      · <a [routerLink]="['/projects', projectName, r.segment]" [queryParams]="{ review: 'Changed' }"
+                           class="ws-review-changed">{{ r.changed }} changed</a>
+                    }
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+
           <section aria-label="Next actions" class="ws-panel" data-testid="workspace-next-actions">
             <h2 class="ws-panel-title">Next actions</h2>
             @if (nextActions().length === 0) {
@@ -196,6 +218,9 @@ interface NextAction {
     .ws-panel-title { margin: 0 0 var(--rq-space-2); font-size: var(--rq-font-size-lg); }
     .ws-empty, .ws-count-line { color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-2); }
     .ws-actions { margin: 0; padding-left: var(--rq-space-4); display: flex; flex-direction: column; gap: var(--rq-space-1); }
+    .ws-review-rows { margin: 0 0 var(--rq-space-2); padding-left: var(--rq-space-4);
+      font-size: var(--rq-font-size-sm); }
+    .ws-review-changed { color: var(--rq-tag-warning-fg); }
     .ws-panel-link { text-decoration: none; color: var(--p-primary-color); font-size: var(--rq-font-size-sm); }
     .ws-loading { color: var(--p-text-secondary-color); }
   `]
@@ -223,6 +248,31 @@ export class ProjectWorkspaceComponent implements OnInit {
   projectName = '';
 
   private readonly destroyRef = inject(DestroyRef);
+
+  /** #501: the review counts per type, in the counts' order, each linking to its list. */
+  readonly reviewRows = computed(() => {
+    const summary = this.project()?.reviewSummary;
+    if (!summary) return [];
+    const where: Record<string, { label: string; segment: string }> = {
+      Goal: { label: 'Goals', segment: 'goals' },
+      Story: { label: 'Stories', segment: 'stories' },
+      Actor: { label: 'Actors', segment: 'actors' },
+      Scenario: { label: 'Scenarios', segment: 'scenarios' },
+      UseCase: { label: 'Use cases', segment: 'use-cases' },
+      GlossaryTerm: { label: 'Glossary', segment: 'terms' },
+    };
+    const order = ['Goal', 'Story', 'Actor', 'Scenario', 'UseCase', 'GlossaryTerm'];
+    return [...summary.types]
+      .filter(t => where[t.entityType] && t.draft + t.inReview + t.approved > 0)
+      .sort((a, b) => order.indexOf(a.entityType) - order.indexOf(b.entityType))
+      .map(t => ({ ...where[t.entityType], draft: t.draft, inReview: t.inReview,
+                   approved: t.approved, changed: t.changedSinceApproval }));
+  });
+
+  readonly reviewTotals = computed(() => this.reviewRows().reduce(
+    (sum, r) => ({ draft: sum.draft + r.draft, inReview: sum.inReview + r.inReview,
+                   approved: sum.approved + r.approved, changed: sum.changed + r.changed }),
+    { draft: 0, inReview: 0, approved: 0, changed: 0 }));
 
   readonly counts = computed<CountCard[]>(() => {
     const p = this.project();

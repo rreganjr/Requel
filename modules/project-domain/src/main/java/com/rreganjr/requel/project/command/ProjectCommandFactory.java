@@ -297,6 +297,15 @@ public interface ProjectCommandFactory extends CommandFactory {
 
 	public SetPrimaryScenarioOnUseCaseCommand newSetPrimaryScenarioOnUseCaseCommand();
 
+	/** #501 */
+	public SetReviewStatusCommand newSetReviewStatusCommand();
+
+	/** #501 */
+	public ApproveCommand newApproveCommand();
+
+	/** #501 */
+	public RevokeApprovalCommand newRevokeApprovalCommand();
+
 	/**
 	 * @return a new EditScenarioCommand for creating or editing a scenario.
 	 */

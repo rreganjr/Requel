@@ -29,7 +29,7 @@ import java.util.Set;
  * 
  * @author ron
  */
-public interface Scenario extends Step {
+public interface Scenario extends Step, Reviewable {
 
 	/**
 	 * @return An ordered list of steps, each step is represented by a scenario

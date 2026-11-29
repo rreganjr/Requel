@@ -31,6 +31,8 @@ import { TagDto, tagLabel } from '../../models/tag';
 import { GoalService } from '../../core/goal.service';
 import { TagService } from '../../core/tag.service';
 import { PermissionService } from '../../core/permission.service';
+import { ReviewCellComponent } from '../../shared/review-cell';
+import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppChipComponent } from '../../shared/app-chip';
 import { EmptyStateComponent } from '../../shared/empty-state';
@@ -40,16 +42,17 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-goal-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SelectModule, FormsModule, SlicePipe, AppChipComponent, EmptyStateComponent],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SelectModule, FormsModule, SlicePipe, AppChipComponent, EmptyStateComponent],
   template: `
     <app-list-page title="Goals" [eyebrow]="projectContext()" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="goal-list-error" [retryable]="true" (retry)="loadGoals()" />
 
-      <app-data-table scrollHeight="flex" [value]="displayedGoals()" [columns]="columns" [loading]="loading()"
+      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search goals..."
                       [globalFilterFields]="['name', 'text', 'createdBy']" testid="goal-list"
                       (rowClick)="openGoal($event)">
         <div toolbarActions class="goal-toolbar-actions">
+          <app-review-filter [(value)]="reviewFilter" />
           <p-select [options]="tagFilterOptions()" [ngModel]="selectedTagId()"
                     (ngModelChange)="selectedTagId.set($event)"
                     optionLabel="label" optionValue="value" placeholder="Filter by tag"
@@ -83,6 +86,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
         }
       </span>
     </ng-template>
+    <ng-template #reviewCell let-g><app-review-cell [review]="g.review" /></ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
@@ -101,6 +105,10 @@ export class GoalListComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('Goal'));
+  /** #501: the review-status filter, kept in the `review` query parameter. */
+  reviewFilter = signal<ReviewFilter | null>(null);
+  reviewFiltered = computed(() => this.displayedGoals().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
+  @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: GoalDto }>;
   /** Project-name context shown as the page eyebrow (issue #127). */
   projectContext = signal('');
 
@@ -150,6 +158,7 @@ export class GoalListComponent implements OnInit {
   ngOnInit(): void {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: g => ['/projects', this.projectName, 'goals', g.id] },
+      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Text', cellTemplate: this.textCell, class: 'text-col' },
       { field: 'tags', header: 'Tags', cellTemplate: this.tagsCell },
       { field: 'createdBy', header: 'Created By', sortable: true }

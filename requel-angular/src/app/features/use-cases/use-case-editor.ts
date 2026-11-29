@@ -20,6 +20,8 @@
  */
 import { Component, computed, OnDestroy, OnInit, signal, ViewChild, ChangeDetectionStrategy, inject, DestroyRef, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ReviewStatusComponent } from '../../shared/review-status';
+import { ReviewDto, ReviewedEntity } from '../../models/review';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
 import { AppCardComponent } from '../../shared/app-card';
@@ -77,7 +79,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-use-case-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
+  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
             ButtonModule, InputText, TextareaModule, ConfirmDialogModule, TableModule, TooltipModule, SelectModule, RelationshipSectionComponent,
             EntitySelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
             AppFormWizardComponent, AppWizardStepComponent],
@@ -105,6 +107,9 @@ const STALE_VERSION_MESSAGE =
             }
           }
         </ng-container>
+        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="UseCase"
+                           [entityId]="useCaseId" [version]="version" [review]="isNew() ? null : review()"
+                           (changed)="onReviewChanged($event)" />
         <ng-template rqEditorBody>
           @if (isNew()) {
             <!--
@@ -443,6 +448,19 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
   loadError = signal<string | null>(null);
   /** #525: the use case read answered 404 (deleted, or never existed). */
   notFound = signal(false);
+  /** #501: the review status and approval, from the last read or save. */
+  readonly review = signal<ReviewDto | null>(null);
+
+  /** #501: a review command's result: its version and status, without touching the form. */
+  onReviewChanged(entity: ReviewedEntity): void {
+    this.version = entity.version;
+    this.takeReview(entity);
+  }
+
+  /** #501: take the review status from a DTO that carries one. */
+  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+    if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+  }
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   saving = signal(false);
@@ -508,7 +526,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
 
   projectName = '';
   useCaseId: number | null = null;
-  private version: number | null = null;
+  protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
 
@@ -542,6 +560,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         this.isNew.set(true);
         this.useCaseId = null;
         this.version = null;
+        this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
         this.detailsForm.reset({ name: '', primaryActorName: '', text: '' });
@@ -645,6 +664,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       // 409 on the user's next save.
       this.useCase.set(uc);
       this.version = uc.version;
+      this.takeReview(uc);
       if (!this.hasUnsavedChanges()) {
         this.useCaseName.set(uc.name);
         this.detailsForm.reset({
@@ -773,6 +793,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       if (saved) {
         this.useCaseId = saved.id;
         this.version = saved.version;
+        this.takeReview(saved);
         this.useCaseName.set(saved.name);
       }
       this.detailsForm.markAsPristine();
@@ -836,6 +857,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       // everything EXCEPT this, which made the bug invisible: the refresh looked complete.
       // Without it, adding a goal and then saving the name 409s. See #178/#180.
       this.version = uc.version;
+      this.takeReview(uc);
       this.useCase.set(uc);
       this.goals.set(uc.goals ?? []);
       this.stories.set(uc.stories ?? []);
@@ -871,6 +893,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       return;
     }
     this.version = entity.version;
+    this.takeReview(entity);
     this.useCase.set(entity);
     this.goals.set(entity.goals ?? []);
     this.stories.set(entity.stories ?? []);

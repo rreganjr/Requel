@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * @author ron
  */
-public interface Story extends TextEntity, GoalContainer, ActorContainer, Comparable<Story> {
+public interface Story extends Reviewable, GoalContainer, ActorContainer, Comparable<Story> {
 
 	/**
 	 * @return the primary actor for this story, or null if none is set

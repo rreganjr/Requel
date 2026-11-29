@@ -31,7 +31,7 @@ import java.util.List;
 
 @XmlRootElement(name = "term", namespace = "http://www.rreganjr.com/requel")
 @XmlAccessorType(XmlAccessType.FIELD)
-public class GlossaryTermImportXml {
+public class GlossaryTermImportXml extends ReviewableImportXml {
 
     @XmlAttribute(name = "id")
     private String id;

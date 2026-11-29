@@ -97,6 +97,8 @@ import com.rreganjr.requel.service.api.dto.SynonymUseDto;
 import com.rreganjr.requel.service.api.dto.OpenIssueDto;
 import com.rreganjr.requel.service.api.dto.ReportGeneratorDto;
 import com.rreganjr.requel.service.api.dto.GoalDto;
+import com.rreganjr.requel.service.api.dto.ReviewDto;
+import com.rreganjr.requel.service.api.dto.ReviewSummaryDto;
 import com.rreganjr.requel.service.api.dto.GoalRelationDto;
 import com.rreganjr.requel.service.api.dto.GoalRelationTypeDto;
 import com.rreganjr.requel.service.api.dto.NonUserStakeholderDetails;
@@ -292,7 +294,7 @@ public class ProjectQueryController {
         try {
             Project project = projectRepository.findProjectByName(name);
             User user = requireProjectAccess(project);
-            return ResponseEntity.ok(toDto(project, user));
+            return ResponseEntity.ok(toDto(project, user, true));
         } catch (NoSuchProjectException e) {
             return ResponseEntity.notFound().build();
         } catch (AuthorizationException e) {
@@ -948,10 +950,15 @@ public class ProjectQueryController {
      * {@code GET /api/projects/{name}} returns it to the current user.
      */
     public ProjectDto toProjectDto(Project project) {
-        return toDto(project, currentUserResolver.resolve());
+        return toDto(project, currentUserResolver.resolve(), true);
     }
 
     private ProjectDto toDto(Project project, User user) {
+        return toDto(project, user, false);
+    }
+
+    /** #501: {@code withReview} adds the review summary, for a single-project read. */
+    private ProjectDto toDto(Project project, User user, boolean withReview) {
         return new ProjectDto(
                 project.getId(),
                 project.getVersion(),
@@ -970,8 +977,65 @@ public class ProjectQueryController {
                 project.getGlossaryTerms().size(),
                 project.getReportGenerators().size(),
                 dictionaryRepository.countProjectWords(project.getId()),
-                callerHoldsProjectDelete(project, user)
+                callerHoldsProjectDelete(project, user),
+                withReview ? reviewSummaryOf(project) : null
         );
+    }
+
+    /** #501: per reviewable type, how many are Draft, In review, Approved and changed since. */
+    static ReviewSummaryDto reviewSummaryOf(Project project) {
+        java.util.Map<String, java.util.Collection<? extends com.rreganjr.requel.project.Reviewable>> byType =
+                new java.util.LinkedHashMap<>();
+        byType.put("Goal", project.getGoals());
+        byType.put("Story", project.getStories());
+        byType.put("UseCase", project.getUseCases());
+        byType.put("Scenario", project.getScenarios());
+        byType.put("Actor", project.getActors());
+        byType.put("GlossaryTerm", project.getGlossaryTerms());
+        List<ReviewSummaryDto.TypeCounts> types = new ArrayList<>();
+        byType.forEach((type, entities) -> {
+            int draft = 0, inReview = 0, approved = 0, changed = 0;
+            for (com.rreganjr.requel.project.Reviewable e : entities) {
+                com.rreganjr.requel.project.ReviewStatus status = e.getReviewStatus() == null
+                        ? com.rreganjr.requel.project.ReviewStatus.Draft : e.getReviewStatus();
+                switch (status) {
+                    case Draft -> draft++;
+                    case InReview -> inReview++;
+                    case Approved -> {
+                        approved++;
+                        if (e.isChangedSinceApproval()) changed++;
+                    }
+                }
+            }
+            types.add(new ReviewSummaryDto.TypeCounts(type, draft, inReview, approved, changed));
+        });
+        return new ReviewSummaryDto(types);
+    }
+
+    // ── #501 review status ───────────────────────────────────────────
+
+    /**
+     * #501: a reviewable's status and approval. The blocking issues (the open must-resolve issues
+     * that stop Approve) only on a detail read.
+     */
+    public static ReviewDto reviewOf(com.rreganjr.requel.project.Reviewable entity, boolean withBlockers) {
+        List<ReviewDto.BlockingIssueDto> blockers = null;
+        if (withBlockers) {
+            blockers = com.rreganjr.requel.project.ApprovalBlockers.of(entity).stream()
+                    .map(b -> new ReviewDto.BlockingIssueDto(b.issue().getId(), b.issue().getText(),
+                            b.on().getProjectOrDomainEntityInterface().getSimpleName(),
+                            b.on().getId(), b.on().getName()))
+                    .toList();
+        }
+        com.rreganjr.requel.project.ReviewStatus status = entity.getReviewStatus() == null
+                ? com.rreganjr.requel.project.ReviewStatus.Draft : entity.getReviewStatus();
+        boolean approved = status == com.rreganjr.requel.project.ReviewStatus.Approved;
+        return new ReviewDto(
+                status.name(),
+                approved && entity.getApprovedBy() != null ? entity.getApprovedBy().getDisplayName() : null,
+                approved ? entity.getApprovedAt() : null,
+                entity.isChangedSinceApproval(),
+                blockers);
     }
 
     // ── Goal/Story DTO mappers ────────────────────────────────────────
@@ -980,7 +1044,8 @@ public class ProjectQueryController {
         return new GoalDto(
                 goal.getId(), goal.getVersion(), goal.getName(), goal.getText(),
                 goal.getCreatedBy() != null ? goal.getCreatedBy().getDisplayName() : null,
-                null, null, null);
+                null, null, null,
+                reviewOf(goal, false));
     }
 
     public static GoalDto toGoalDetailDto(Goal goal) {
@@ -1007,7 +1072,8 @@ public class ProjectQueryController {
         return new GoalDto(
                 goal.getId(), goal.getVersion(), goal.getName(), goal.getText(),
                 goal.getCreatedBy() != null ? goal.getCreatedBy().getDisplayName() : null,
-                fromRelations, toRelations, referers);
+                fromRelations, toRelations, referers,
+                reviewOf(goal, true));
     }
 
     static StoryDto toStorySummaryDto(Story story) {
@@ -1016,7 +1082,8 @@ public class ProjectQueryController {
                 story.getStoryType().name(),
                 story.getCreatedBy() != null ? story.getCreatedBy().getDisplayName() : null,
                 story.getPrimaryActor() != null ? story.getPrimaryActor().getName() : null,
-                null, null, null);
+                null, null, null,
+                reviewOf(story, false));
     }
 
     public static StoryDto toStoryDetailDto(Story story) {
@@ -1041,7 +1108,8 @@ public class ProjectQueryController {
                 story.getStoryType().name(),
                 story.getCreatedBy() != null ? story.getCreatedBy().getDisplayName() : null,
                 story.getPrimaryActor() != null ? story.getPrimaryActor().getName() : null,
-                goals, actors, referencedBy);
+                goals, actors, referencedBy,
+                reviewOf(story, true));
     }
 
     // ── Actor DTO mappers ─────────────────────────────────────────────
@@ -1050,7 +1118,8 @@ public class ProjectQueryController {
         return new ActorDto(
                 actor.getId(), actor.getVersion(), actor.getName(), actor.getText(),
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
-                null, null, null);
+                null, null, null,
+                reviewOf(actor, false));
     }
 
     public static ActorDto toActorDetailDto(Actor actor) {
@@ -1071,7 +1140,8 @@ public class ProjectQueryController {
         return new ActorDto(
                 actor.getId(), actor.getVersion(), actor.getName(), actor.getText(),
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
-                goals, referencedByUseCases, referencedByStories);
+                goals, referencedByUseCases, referencedByStories,
+                reviewOf(actor, true));
     }
 
     static ScenarioDto toScenarioSummaryDto(Scenario scenario) {
@@ -1081,7 +1151,8 @@ public class ProjectQueryController {
                 scenario.getCreatedBy() != null ? scenario.getCreatedBy().getDisplayName() : null,
                 null, null,
                 actorRoleOf(scenario), actorIdOf(scenario), actorNameOf(scenario),
-                StepNames.display(scenario), null, null);
+                StepNames.display(scenario), null, null,
+                reviewOf(scenario, false));
     }
 
     public static ScenarioDto toScenarioDetailDto(Scenario scenario) {
@@ -1121,7 +1192,8 @@ public class ProjectQueryController {
                 actorRoleOf(scenario), actorIdOf(scenario), actorNameOf(scenario),
                 StepNames.renderFor(scenario, scenarioUseCases),
                 readsIn(scenario, scenarioUseCases),
-                nameOf(StepNames.singlePrimaryActor(scenarioUseCases)));
+                nameOf(StepNames.singlePrimaryActor(scenarioUseCases)),
+                reviewOf(scenario, true));
     }
 
     public static UseCaseDto toUseCaseSummaryDto(UseCase uc) {
@@ -1132,7 +1204,8 @@ public class ProjectQueryController {
                 uc.getScenario() != null ? uc.getScenario().getId() : null,
                 uc.getScenario() != null ? StepNames.render(uc.getScenario(), uc.getPrimaryActor()) : null,
                 uc.getScenario() != null ? uc.getScenario().getSteps().size() : null,
-                null, null, null, null);
+                null, null, null, null,
+                reviewOf(uc, false));
     }
 
     public static UseCaseDto toUseCaseDetailDto(UseCase uc) {
@@ -1172,7 +1245,8 @@ public class ProjectQueryController {
                 uc.getScenario() != null ? uc.getScenario().getId() : null,
                 uc.getScenario() != null ? StepNames.render(uc.getScenario(), uc.getPrimaryActor()) : null,
                 uc.getScenario() != null ? uc.getScenario().getSteps().size() : null,
-                goals, actors, stories, additionalScenarios);
+                goals, actors, stories, additionalScenarios,
+                reviewOf(uc, true));
     }
 
     /**
@@ -1385,7 +1459,8 @@ public class ProjectQueryController {
                 t.getCreatedBy() != null ? t.getCreatedBy().getDisplayName() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getId() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getName() : null,
-                null, null, null);
+                null, null, null,
+                reviewOf(t, false));
     }
 
     public static GlossaryTermDto toGlossaryTermDetailDto(GlossaryTerm t) {
@@ -1403,7 +1478,8 @@ public class ProjectQueryController {
                 t.getCreatedBy() != null ? t.getCreatedBy().getDisplayName() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getId() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getName() : null,
-                alternates, referers, synonymUses(t));
+                alternates, referers, synonymUses(t),
+                reviewOf(t, true));
     }
 
     /**

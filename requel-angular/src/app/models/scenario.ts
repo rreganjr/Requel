@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { ReviewDto } from './review';
 import { EntityReferenceDto } from './entity-reference';
 import { ActorRole } from '../shared/actor-role';
 
@@ -81,6 +82,8 @@ export interface ScenarioDto extends ActorRoleDto {
   readsIn?: UseCaseReadingDto[] | null;
   /** #468: the one primary actor of the scenario's use cases, if they agree. */
   primaryActorName?: string | null;
+  /** #501: the review status and approval. */
+  review?: ReviewDto | null;
 }
 
 export interface EditStepInput {

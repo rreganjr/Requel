@@ -27,6 +27,8 @@ import { SlicePipe } from '@angular/common';
 import { GlossaryTermDto } from '../../models/term';
 import { TermService } from '../../core/term.service';
 import { PermissionService } from '../../core/permission.service';
+import { ReviewCellComponent } from '../../shared/review-cell';
+import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 
@@ -34,12 +36,12 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-term-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SlicePipe],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SlicePipe],
   template: `
     <app-list-page title="Terms" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="term-list-error" [retryable]="true" (retry)="loadTerms()" />
 
-      <app-data-table scrollHeight="flex" [value]="terms()" [columns]="columns" [loading]="loading()"
+      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search terms..."
                       [globalFilterFields]="['name', 'text', 'canonicalTermName', 'createdBy']"
                       testid="term-list" (rowClick)="onRowSelect({ data: $event })"
@@ -48,6 +50,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
                       emptyIcon="pi-book" emptyActionLabel="New Term"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNewTerm()">
         <div toolbarActions>
+          <app-review-filter [(value)]="reviewFilter" />
           @if (canEdit()) {
             <p-button label="New Term" icon="pi pi-plus" (onClick)="onNewTerm()" />
           }
@@ -59,6 +62,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
       <span class="text-preview">{{ t.text | slice:0:80 }}{{ (t.text?.length ?? 0) > 80 ? '...' : '' }}</span>
     </ng-template>
     <ng-template #canonicalCell let-t>{{ t.canonicalTermName ?? '—' }}</ng-template>
+    <ng-template #reviewCell let-t><app-review-cell [review]="t.review" /></ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
@@ -74,6 +78,10 @@ export class TermListComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('GlossaryTerm'));
+  /** #501: the review-status filter, kept in the `review` query parameter. */
+  reviewFilter = signal<ReviewFilter | null>(null);
+  reviewFiltered = computed(() => this.terms().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
+  @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: GlossaryTermDto }>;
 
   @ViewChild('textCell', { static: true }) textCell!: TemplateRef<{ $implicit: GlossaryTermDto }>;
   @ViewChild('canonicalCell', { static: true }) canonicalCell!: TemplateRef<{ $implicit: GlossaryTermDto }>;
@@ -95,6 +103,7 @@ export class TermListComponent implements OnInit {
   ngOnInit(): void {
     this.columns = [
       { field: 'name', header: 'Term', sortable: true, link: t => ['/projects', this.projectName, 'terms', t.id] },
+      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Definition', cellTemplate: this.textCell },
       { field: 'canonicalTermName', header: 'Canonical Term', sortable: true, cellTemplate: this.canonicalCell },
       { field: 'createdBy', header: 'Created By', sortable: true }

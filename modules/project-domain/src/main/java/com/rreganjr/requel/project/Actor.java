@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * @author ron
  */
-public interface Actor extends TextEntity, GoalContainer, Comparable<Actor> {
+public interface Actor extends Reviewable, GoalContainer, Comparable<Actor> {
 
 	/**
 	 * @return The referers/users of the actor.

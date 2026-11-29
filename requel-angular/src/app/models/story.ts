@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { ReviewDto } from './review';
 import { EntityReferenceDto } from './entity-reference';
 
 export interface StoryDto {
@@ -31,4 +32,6 @@ export interface StoryDto {
   goals: EntityReferenceDto[] | null;
   actors: EntityReferenceDto[] | null;
   referencedBy: EntityReferenceDto[] | null;
+  /** #501: the review status and approval. */
+  review?: ReviewDto | null;
 }

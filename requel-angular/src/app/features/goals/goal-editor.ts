@@ -22,6 +22,8 @@ import { Component, computed, OnDestroy, OnInit, signal, ViewChild, ChangeDetect
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ReviewStatusComponent } from '../../shared/review-status';
+import { ReviewDto, ReviewedEntity } from '../../models/review';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
@@ -65,7 +67,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-goal-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, TermsUsedComponent, AiReviewButtonComponent, RouterLink, FormsModule, ReactiveFormsModule, NgTemplateOutlet,
+  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, RouterLink, FormsModule, ReactiveFormsModule, NgTemplateOutlet,
             ButtonModule, InputText, TextareaModule, SelectModule,
             DialogModule, ConfirmDialogModule, EntitySelectorDialogComponent,
             RelationshipSectionComponent,
@@ -95,6 +97,9 @@ const STALE_VERSION_MESSAGE =
             }
           }
         </ng-container>
+        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="Goal"
+                           [entityId]="goalId" [version]="version" [review]="isNew() ? null : review()"
+                           (changed)="onReviewChanged($event)" />
         <ng-template rqEditorBody>
           @if (isNew()) {
             <!--
@@ -328,6 +333,19 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   loadError = signal<string | null>(null);
   /** #525: the goal read answered 404 (deleted, or never existed). */
   notFound = signal(false);
+  /** #501: the review status and approval, from the last read or save. */
+  readonly review = signal<ReviewDto | null>(null);
+
+  /** #501: a review command's result: its version and status, without touching the form. */
+  onReviewChanged(entity: ReviewedEntity): void {
+    this.version = entity.version;
+    this.takeReview(entity);
+  }
+
+  /** #501: take the review status from a DTO that carries one. */
+  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+    if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+  }
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   saving = signal(false);
@@ -406,7 +424,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
   projectName = '';
   goalId: number | null = null;
-  private version: number | null = null;
+  protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
 
@@ -439,6 +457,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         this.goal.set(null);
         this.goalId = null;
         this.version = null;
+        this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
         this.detailsForm.reset({ name: '', text: '' });
@@ -564,6 +583,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       // 409 on the user's next save.
       this.goal.set(g);
       this.version = g.version;
+      this.takeReview(g);
       if (!this.hasUnsavedChanges()) {
         this.goalName.set(g.name);
         this.detailsForm.reset({ name: g.name, text: g.text });
@@ -689,6 +709,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       if (saved) {
         this.goalId = saved.id;
         this.version = saved.version;
+        this.takeReview(saved);
         this.goalName.set(saved.name);
       }
       this.detailsForm.markAsPristine();

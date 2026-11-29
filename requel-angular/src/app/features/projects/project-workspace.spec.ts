@@ -103,6 +103,38 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(steps.getAttribute('href')).toMatch(/\/steps$/);
   });
 
+  it('summarizes review status per type, linking changed ones to the filtered list (#501)', async () => {
+    getProject = vi.fn().mockResolvedValue(makeProject({ reviewSummary: { types: [
+      { entityType: 'Goal', draft: 2, inReview: 1, approved: 3, changedSinceApproval: 1 },
+      { entityType: 'Actor', draft: 0, inReview: 0, approved: 0, changedSinceApproval: 0 },
+      { entityType: 'Story', draft: 1, inReview: 0, approved: 0, changedSinceApproval: 0 },
+    ] } }));
+    const fixture = setup();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const panel = el.querySelector('[data-testid="workspace-review"]')!;
+    expect(panel).not.toBeNull();
+    expect(panel.querySelector('[data-testid="workspace-review-totals"]')!.textContent!.replace(/\s+/g, ' '))
+      .toContain('3 approved, 1 in review, 3 draft; 1 changed since approval');
+    expect(panel.querySelector('[data-testid="workspace-review-actors"]')).toBeNull();
+    const goals = panel.querySelector('[data-testid="workspace-review-goals"]')!;
+    expect(goals.textContent!.replace(/\s+/g, ' ')).toContain('3 approved, 1 in review, 2 draft');
+    const changed = goals.querySelector('a.ws-review-changed') as HTMLAnchorElement;
+    expect(changed.getAttribute('href')).toBe('/projects/Acme/goals?review=Changed');
+    const rows = Array.from(panel.querySelectorAll('li')).map(li => li.getAttribute('data-testid'));
+    expect(rows).toEqual(['workspace-review-goals', 'workspace-review-stories']);
+  });
+
+  it('has no Review status panel without a summary', async () => {
+    const fixture = setup();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-review"]')).toBeNull();
+  });
+
   it('summarizes open issues with a must-resolve count', async () => {
     httpGet = vi.fn().mockReturnValue(of([
       { mustBeResolved: true }, { mustBeResolved: false }, { mustBeResolved: true },

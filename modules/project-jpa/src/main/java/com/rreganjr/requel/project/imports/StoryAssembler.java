@@ -70,6 +70,7 @@ public class StoryAssembler implements AggregateAssembler<StoryImportDraft, Stor
                 com.rreganjr.requel.project.StoryType.valueOf(draft.getStoryType()));
 
         // Register early for cross references (e.g., usecases)
+        ReviewImports.apply(story, draft.getReview(), unitOfWork, userRepository); // #501
         unitOfWork.register(StoryImpl.class, draft.getExternalId(), story);
         unitOfWork.register(com.rreganjr.requel.project.Story.class, draft.getExternalId(), story);
 

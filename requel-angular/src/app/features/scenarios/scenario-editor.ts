@@ -21,6 +21,8 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, ViewChild, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { ReviewStatusComponent } from '../../shared/review-status';
+import { ReviewDto, ReviewedEntity } from '../../models/review';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
 import { AppCardComponent } from '../../shared/app-card';
@@ -110,7 +112,7 @@ const STEP_SUGGESTION_LIMIT = 10;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-scenario-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet,
+  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet,
             ReactiveFormsModule, ButtonModule, InputText, AutoComplete, TextareaModule, SelectModule,
             MessageModule, DialogModule, ConfirmDialogModule, TooltipModule, DragDropModule,
             ScenarioSelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
@@ -140,6 +142,9 @@ const STEP_SUGGESTION_LIMIT = 10;
             }
           }
         </ng-container>
+        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="Scenario"
+                           [entityId]="scenarioId" [version]="version" [review]="isNew() ? null : review()"
+                           (changed)="onReviewChanged($event)" />
         <ng-template rqEditorBody>
           @if (isNew()) {
             <!--
@@ -619,6 +624,19 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   loadError = signal<string | null>(null);
   /** #525: the scenario read answered 404 (deleted, or never existed). */
   notFound = signal(false);
+  /** #501: the review status and approval, from the last read or save. */
+  readonly review = signal<ReviewDto | null>(null);
+
+  /** #501: a review command's result: its version and status, without touching the form. */
+  onReviewChanged(entity: ReviewedEntity): void {
+    this.version = entity.version;
+    this.takeReview(entity);
+  }
+
+  /** #501: take the review status from a DTO that carries one. */
+  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+    if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+  }
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   saving = signal(false);
@@ -705,7 +723,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
 
   projectName = '';
   scenarioId: number | null = null;
-  private version: number | null = null;
+  protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
 
@@ -745,6 +763,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
         this.scenario.set(null);
         this.scenarioId = null;
         this.version = null;
+        this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
         this.detailsForm.reset({ who: '', name: '', scenarioType: 'Primary', text: '' });
@@ -853,6 +872,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
       // Always take the version. The entity moved on, and holding the stale one guarantees a
       // 409 on the user's next save.
       this.version = s.version;
+      this.takeReview(s);
       this.scenario.set(s);
       // Checked after the fetch so it catches edits made while the request was in flight.
       if (this.hasUnsavedChanges() || this.saving() || this.editingStep() !== null) {
@@ -1348,6 +1368,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
       if (saved) {
         this.scenarioId = saved.id;
         this.version = saved.version;
+        this.takeReview(saved);
         this.scenarioName.set(saved.displayName ?? saved.name);
       }
       this.detailsForm.markAsPristine();

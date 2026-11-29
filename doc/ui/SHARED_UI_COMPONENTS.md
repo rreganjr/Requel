@@ -62,6 +62,9 @@ introduced it.
 | `ListPageComponent` | `app-list-page` | The frame for any list screen: title, optional search slot, projected table/content. Pair with `app-data-table`. | app shell #154/#128 |
 | `PageHeaderComponent` | `app-page-header` | The title row for an editor/detail page (title + projected actions). | app shell #154/#128 |
 | `EntityEditorComponent` | `app-entity-editor` | The frame of every entity editor: header and `[actions]` slot, save-error and changed-elsewhere banners, loading / load-error / not-found / ready states, the body (an `ng-template rqEditorBody`, built only when ready), then Annotations and Sources. Dialogs go in the always-rendered `[after]` slot. | #525 |
+| `ReviewStatusComponent` | `app-review-status` | An editor's review status (Draft, In review, Approved), who approved it and when, the changed-since-approval tag, and the Submit for review / Back to draft / Approve / Revoke actions by permission; Approve disabled with the blocking must-resolve issues listed. Projected into the editor shell's `[status]` slot; emits the command's entity so the editor takes the new version. | #501 |
+| `ReviewCellComponent` | `app-review-cell` | A list row's review status tag, with a warning icon when changed since approval. | #501 |
+| `ReviewFilterComponent` | `app-review-filter` | A list toolbar's review-status filter (a status, or changed since approval), kept in the `review` query parameter; pair with `matchesReviewFilter`. | #501 |
 | `EditorActionsComponent` | `app-editor-actions` | The standard Save/Cancel (and friends) action row for editors. | app shell #154/#128 |
 | `BreadcrumbComponent` | `app-breadcrumb` | The top-bar breadcrumb trail resolved from the route. | app shell #154/#128 |
 | `SidebarNavComponent` | `app-sidebar-nav` | The grouped, collapsible project/entity navigation tree. | app shell #154/#128 |

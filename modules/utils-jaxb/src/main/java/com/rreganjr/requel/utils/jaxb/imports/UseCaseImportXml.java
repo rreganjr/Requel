@@ -31,7 +31,7 @@ import java.util.List;
 
 @XmlRootElement(name = "usecase", namespace = "http://www.rreganjr.com/requel")
 @XmlAccessorType(XmlAccessType.FIELD)
-public class UseCaseImportXml {
+public class UseCaseImportXml extends ReviewableImportXml {
 
     @XmlAttribute(name = "id")
     private String id;

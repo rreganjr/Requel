@@ -59,7 +59,8 @@ export class EntityEditorBodyDirective {
  *   window (#519);
  * - the save-error banner and the changed-elsewhere banner;
  * - loading, load-error, not-found and ready states;
- * - in the ready state the body (`rqEditorBody` template), then Annotations and Sources.
+ * - in the ready state the `[status]` slot (#501's review status), the body (`rqEditorBody`
+ *   template), then Annotations and Sources.
  *
  * Anything that must outlive a state change (dialogs, `p-confirmDialog`) goes in the `[after]`
  * slot, which is always rendered.
@@ -117,6 +118,7 @@ export class EntityEditorBodyDirective {
         </app-card>
       }
       @case ('ready') {
+        <ng-content select="[status]" />
         @if (body) {
           <ng-container [ngTemplateOutlet]="body.template" />
         }

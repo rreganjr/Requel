@@ -20,6 +20,8 @@
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ReviewStatusComponent } from '../../shared/review-status';
+import { ReviewDto, ReviewedEntity } from '../../models/review';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -62,7 +64,7 @@ const SEPARATOR = '; ';
   selector: 'app-term-editor',
   standalone: true,
   imports: [TermsUsedComponent, AiReviewButtonComponent,
-    EntityEditorComponent, EntityEditorBodyDirective,
+    EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent,
     AppCardComponent,
     ReactiveFormsModule,
     ButtonModule,
@@ -93,6 +95,9 @@ const SEPARATOR = '; ';
                       [outlined]="true" (onClick)="onDelete()" />
           }
         </ng-container>
+        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="GlossaryTerm"
+                           [entityId]="termId()" [version]="version" [review]="isNew() ? null : review()"
+                           (changed)="onReviewChanged($event)" />
         <ng-template rqEditorBody>
           <app-card>
             <form [formGroup]="form" (ngSubmit)="onSave()">
@@ -318,6 +323,21 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   loadError = signal<string | null>(null);
   /** #525: the term read answered 404 (deleted, or never existed). */
   notFound = signal(false);
+  /** #501: the review status and approval, from the last read or save. */
+  readonly review = signal<ReviewDto | null>(null);
+
+  /** #501: a review command's result: its version and status, without touching the form. */
+  onReviewChanged(entity: ReviewedEntity): void {
+    this.version = entity.version;
+    this.takeReview(entity);
+  }
+
+  /** #501: take the review status from a DTO that carries one. */
+  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+    if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+  }
+  /** #501: the term's version, for the review commands (a term's own edits don't send one). */
+  protected version: number | null = null;
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   private lastTermId: number | null = null;
@@ -503,6 +523,8 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       const t = await this.termService.getTerm(this.projectName, id);
       this.term.set(t);
       this.termId.set(t.id);
+      this.version = t.version;
+      this.takeReview(t);
       if (!this.hasUnsavedChanges()) {
         this.termName.set(t.name);
         this.form.patchValue({
@@ -580,6 +602,10 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
     if (result.success) {
       this.messageService.add({ severity: 'success', summary: 'Term saved', life: 3000 });
       const saved = result.entity as GlossaryTermDto | null;
+      if (saved) {
+        this.version = saved.version;
+        this.takeReview(saved);
+      }
       if (this.isNew() && saved?.id) {
         this.form.patchValue({ name: trimmedName });
         this.form.markAsPristine();

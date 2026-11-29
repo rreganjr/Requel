@@ -312,6 +312,31 @@ describe('GoalEditorComponent', () => {
     });
   });
 
+  describe('review status (#501)', () => {
+    it('shows the goal\'s review status under the header, not in the create wizard', async () => {
+      (permissionServiceMock as Record<string, unknown>)['canApprove'] = vi.fn().mockReturnValue(true);
+      goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL,
+        review: { status: 'InReview', changedSinceApproval: false, blockingIssues: [] } });
+      await renderExisting();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="review-status-badge"]')?.textContent).toContain('In review');
+      expect(el.querySelector('[data-testid="review-approve"]')).not.toBeNull();
+    });
+
+    it('takes the version and status from a review command, so the next save isn\'t stale', async () => {
+      await renderExisting();
+      comp.onReviewChanged({ id: 10, version: 11,
+        review: { status: 'Approved', approvedBy: 'Pat', changedSinceApproval: false } });
+      expect(comp.review()?.status).toBe('Approved');
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...MOCK_GOAL, version: 12,
+        review: { status: 'Approved', changedSinceApproval: true } } });
+      comp.detailsForm.setValue({ name: 'Renamed', text: '' });
+      await comp.onSave();
+      expect(editGoalCall(0)).toEqual(expect.objectContaining({ goalId: 10, version: 11 }));
+      expect(comp.review()?.changedSinceApproval).toBe(true);
+    });
+  });
+
   describe('the version contract', () => {
     it('adopts the version from the response and sends it on the next save', async () => {
       await renderExisting();

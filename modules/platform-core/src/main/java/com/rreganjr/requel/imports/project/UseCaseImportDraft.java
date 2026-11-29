@@ -29,6 +29,8 @@ import java.util.Set;
  * Format-agnostic representation of a use case import payload.
  */
 public class UseCaseImportDraft {
+    /** #501: the review status and approval, or null for a draft / an older export. */
+    private final ReviewImportState review;
     private final String externalId;
     private final String createdByExternalId;
     private final String name;
@@ -42,6 +44,7 @@ public class UseCaseImportDraft {
     private final Set<String> annotationExternalIds;
 
     private UseCaseImportDraft(Builder builder) {
+        this.review = builder.review;
         this.externalId = builder.externalId;
         this.createdByExternalId = builder.createdByExternalId;
         this.name = builder.name;
@@ -102,11 +105,24 @@ public class UseCaseImportDraft {
         return annotationExternalIds;
     }
 
+    /** #501: null when the export recorded no review status (a draft). */
+    public ReviewImportState getReview() {
+        return review;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
 
     public static final class Builder {
+        private ReviewImportState review;
+
+        /** #501 */
+        public Builder review(ReviewImportState review) {
+            this.review = review;
+            return this;
+        }
+
         private String externalId;
         private String createdByExternalId;
         private String name;

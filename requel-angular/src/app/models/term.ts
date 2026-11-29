@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { ReviewDto } from './review';
 import { EntityReferenceDto } from './entity-reference';
 
 export interface GlossaryTermDto {
@@ -35,6 +36,8 @@ export interface GlossaryTermDto {
    * (null in the list); empty when nothing does.
    */
   synonymUses?: SynonymUseDto[] | null;
+  /** #501: the review status and approval. */
+  review?: ReviewDto | null;
 }
 
 /** #348: a synonym (an old name) and the referers that still use it. */

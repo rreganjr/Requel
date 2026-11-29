@@ -25,6 +25,8 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { UseCaseDto } from '../../models/use-case';
 import { UseCaseService } from '../../core/use-case.service';
 import { PermissionService } from '../../core/permission.service';
+import { ReviewCellComponent } from '../../shared/review-cell';
+import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 
@@ -32,12 +34,12 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-use-case-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent],
   template: `
     <app-list-page title="Use Cases" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="use-case-list-error" />
 
-      <app-data-table scrollHeight="flex" [value]="useCases()" [columns]="columns" [loading]="loading()"
+      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search use cases..."
                       [globalFilterFields]="['name', 'primaryActorName', 'createdBy']"
                       testid="use-case-list" (rowClick)="onSelect({ data: $event })"
@@ -46,6 +48,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
                       emptyIcon="pi-directions" emptyActionLabel="New Use Case"
                       [showEmptyAction]="canEdit()" (emptyAction)="onCreate()">
         <div toolbarActions>
+          <app-review-filter [(value)]="reviewFilter" />
           @if (canEdit()) {
             <p-button label="New Use Case" icon="pi pi-plus" (onClick)="onCreate()" />
           }
@@ -54,6 +57,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
     </app-list-page>
 
     <ng-template #primaryActorCell let-uc>{{ uc.primaryActorName ?? '—' }}</ng-template>
+    <ng-template #reviewCell let-uc><app-review-cell [review]="uc.review" /></ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
@@ -67,6 +71,10 @@ export class UseCaseListComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('UseCase'));
+  /** #501: the review-status filter, kept in the `review` query parameter. */
+  reviewFilter = signal<ReviewFilter | null>(null);
+  reviewFiltered = computed(() => this.useCases().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
+  @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: UseCaseDto }>;
 
   @ViewChild('primaryActorCell', { static: true }) primaryActorCell!: TemplateRef<{ $implicit: UseCaseDto }>;
   columns: DataTableColumn<UseCaseDto>[] = [];
@@ -86,6 +94,7 @@ export class UseCaseListComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: uc => ['/projects', this.projectName, 'use-cases', uc.id] },
+      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'primaryActorName', header: 'Primary Actor', cellTemplate: this.primaryActorCell },
       { field: 'createdBy', header: 'Created By', sortable: true }
     ];

@@ -42,6 +42,7 @@ public class StoryImportXmlMapper {
                 .actorExternalIds(new HashSet<>(xml.getActorRefs()))
                 .annotationExternalIds(new HashSet<>(xml.getAnnotationRefs()))
                 .glossaryTermExternalIds(new HashSet<>(xml.getGlossaryTermRefs()))
+                .review(xml.toReviewState()) // #501
                 .build();
     }
 }

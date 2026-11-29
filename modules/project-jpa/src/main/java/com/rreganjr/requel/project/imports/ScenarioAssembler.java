@@ -77,6 +77,7 @@ public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft
         StepImpl step;
         if (draft.isScenarioElement()) {
             ScenarioImpl scenario = new ScenarioImpl(project, createdBy, draft.getName(), draft.getDescription(), type);
+            ReviewImports.apply(scenario, draft.getReview(), unitOfWork, userRepository); // #501
             unitOfWork.register(ScenarioImpl.class, draft.getExternalId(), scenario);
             unitOfWork.register(com.rreganjr.requel.project.Scenario.class, draft.getExternalId(), scenario);
             step = scenario;

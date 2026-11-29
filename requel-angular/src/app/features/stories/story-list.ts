@@ -27,6 +27,8 @@ import { SlicePipe } from '@angular/common';
 import { StoryDto } from '../../models/story';
 import { StoryService } from '../../core/story.service';
 import { PermissionService } from '../../core/permission.service';
+import { ReviewCellComponent } from '../../shared/review-cell';
+import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 
@@ -34,12 +36,12 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-story-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SlicePipe],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SlicePipe],
   template: `
     <app-list-page title="Stories" [eyebrow]="projectContext()" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="story-list-error" [retryable]="true" (retry)="loadStories()" />
 
-      <app-data-table scrollHeight="flex" [value]="stories()" [columns]="columns" [loading]="loading()"
+      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search stories..."
                       [globalFilterFields]="['name', 'text', 'storyType', 'createdBy']"
                       testid="story-list" (rowClick)="onRowSelect({ data: $event })"
@@ -48,6 +50,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
                       emptyIcon="pi-book" emptyActionLabel="New Story"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNewStory()">
         <div toolbarActions>
+          <app-review-filter [(value)]="reviewFilter" />
           @if (canEdit()) {
             <p-button label="New Story" icon="pi pi-plus" (onClick)="onNewStory()" />
           }
@@ -58,6 +61,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
     <ng-template #textCell let-s>
       <span class="text-preview">{{ s.text | slice:0:80 }}{{ s.text?.length > 80 ? '...' : '' }}</span>
     </ng-template>
+    <ng-template #reviewCell let-s><app-review-cell [review]="s.review" /></ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
@@ -73,6 +77,10 @@ export class StoryListComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('Story'));
+  /** #501: the review-status filter, kept in the `review` query parameter. */
+  reviewFilter = signal<ReviewFilter | null>(null);
+  reviewFiltered = computed(() => this.stories().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
+  @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: StoryDto }>;
   /** Project-name context shown as the page eyebrow (issue #127). */
   projectContext = signal('');
 
@@ -95,6 +103,7 @@ export class StoryListComponent implements OnInit {
   ngOnInit(): void {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'stories', s.id] },
+      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'storyType', header: 'Type', sortable: true },
       { field: 'text', header: 'Text', cellTemplate: this.textCell },
       { field: 'createdBy', header: 'Created By', sortable: true }

@@ -21,6 +21,8 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, ViewChild, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
+import { ReviewStatusComponent } from '../../shared/review-status';
+import { ReviewDto, ReviewedEntity } from '../../models/review';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
 import { AppCardComponent } from '../../shared/app-card';
@@ -64,7 +66,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-story-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, ReactiveFormsModule, NgTemplateOutlet,
+  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, ReactiveFormsModule, NgTemplateOutlet,
             ButtonModule, InputText, TextareaModule, SelectModule,
             ConfirmDialogModule, EntitySelectorDialogComponent,
             RelationshipSectionComponent,
@@ -97,6 +99,9 @@ const STALE_VERSION_MESSAGE =
             }
           }
         </ng-container>
+        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="Story"
+                           [entityId]="storyId" [version]="version" [review]="isNew() ? null : review()"
+                           (changed)="onReviewChanged($event)" />
         <ng-template rqEditorBody>
           @if (isNew()) {
             <!--
@@ -334,6 +339,19 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   loadError = signal<string | null>(null);
   /** #525: the story read answered 404 (deleted, or never existed). */
   notFound = signal(false);
+  /** #501: the review status and approval, from the last read or save. */
+  readonly review = signal<ReviewDto | null>(null);
+
+  /** #501: a review command's result: its version and status, without touching the form. */
+  onReviewChanged(entity: ReviewedEntity): void {
+    this.version = entity.version;
+    this.takeReview(entity);
+  }
+
+  /** #501: take the review status from a DTO that carries one. */
+  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+    if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+  }
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   saving = signal(false);
@@ -384,7 +402,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
   projectName = '';
   storyId: number | null = null;
-  private version: number | null = null;
+  protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
 
@@ -418,6 +436,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         this.story.set(null);
         this.storyId = null;
         this.version = null;
+        this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
         this.detailsForm.reset({ name: '', storyType: 'Success', primaryActorName: '', text: '' });
@@ -519,6 +538,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       // 409 on the next save.
       this.story.set(s);
       this.version = s.version;
+      this.takeReview(s);
       if (!this.hasUnsavedChanges()) {
         this.storyName.set(s.name);
         this.detailsForm.reset({
@@ -585,6 +605,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       return;
     }
     this.version = entity.version;
+    this.takeReview(entity);
     this.story.set(entity);
   }
 
@@ -681,6 +702,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       if (saved) {
         this.storyId = saved.id;
         this.version = saved.version;
+        this.takeReview(saved);
         this.storyName.set(saved.name);
       }
       this.detailsForm.markAsPristine();

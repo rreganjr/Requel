@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { ReviewSummaryDto } from './review';
 export interface ProjectDto {
   id: number;
   version: number;
@@ -40,6 +41,8 @@ export interface ProjectDto {
   dictionaryWordCount: number;
   /** True when the current user holds Project[Delete] on this project (server-computed, #241). */
   canDelete: boolean;
+  /** #501: review status counts; on the single-project read only. */
+  reviewSummary?: ReviewSummaryDto | null;
 }
 
 export interface ProjectPermissions {

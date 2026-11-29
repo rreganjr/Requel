@@ -66,7 +66,7 @@ import jakarta.validation.constraints.Size;
 		"projectordomain_id", "name" }) })
 @XmlRootElement(name = "usecase", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "usecase", namespace = "http://www.rreganjr.com/requel")
-public class UseCaseImpl extends AbstractTextEntity implements UseCase, Taggable {
+public class UseCaseImpl extends AbstractReviewableEntity implements UseCase, Taggable {
 	static final long serialVersionUID = 0L;
 
 	private Actor primaryActor;

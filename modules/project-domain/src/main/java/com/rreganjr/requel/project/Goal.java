@@ -30,7 +30,7 @@ import java.util.Set;
  * 
  * @author ron
  */
-public interface Goal extends TextEntity, Comparable<Goal> {
+public interface Goal extends Reviewable, Comparable<Goal> {
 
 	/**
 	 * The relationships that this goal has with other goals.

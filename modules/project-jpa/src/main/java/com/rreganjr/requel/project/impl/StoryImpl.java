@@ -78,7 +78,7 @@ import jakarta.validation.constraints.Size;
 		"projectordomain_id", "name" }) })
 @XmlRootElement(name = "story", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "story", namespace = "http://www.rreganjr.com/requel")
-public class StoryImpl extends AbstractTextEntity implements Story, Taggable {
+public class StoryImpl extends AbstractReviewableEntity implements Story, Taggable {
 	static final long serialVersionUID = 0;
 
 	private Set<StoryContainer> referers = new TreeSet<StoryContainer>(StoryContainer.COMPARATOR);
