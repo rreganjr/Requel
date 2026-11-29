@@ -625,6 +625,47 @@ public class ProjectCommandRegistrar {
                 null,
                 cmd -> ProjectQueryController.toUseCaseDetailDto(((SetPrimaryScenarioOnUseCaseCommand) cmd).getUseCase()));
 
+        // #501: review status and approval of goals, stories, use cases, scenarios, actors and
+        // glossary terms. Each returns the entity's own DTO, so its editors get the SSE refresh.
+        registry.register("SetReviewStatus", com.rreganjr.requel.service.api.dto.ReviewStatusInput.class,
+                factory::newSetReviewStatusCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.SetReviewStatusCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.ReviewStatusInput) input;
+                    c.setEntity(findReviewable(projectRepository.findProjectByName(i.projectName()),
+                            i.entityType(), i.entityId()));
+                    c.setStatus(com.rreganjr.requel.project.ReviewStatus.parse(i.status())
+                            .orElseThrow(() -> new IllegalArgumentException(
+                                    "status must be Draft or InReview: " + i.status())));
+                    c.setExpectedVersion(i.version());
+                },
+                null,
+                cmd -> reviewableDto(((com.rreganjr.requel.project.command.ReviewCommand) cmd).getEntity()));
+
+        registry.register("Approve", com.rreganjr.requel.service.api.dto.ApproveInput.class,
+                factory::newApproveCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.ApproveCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.ApproveInput) input;
+                    c.setEntity(findReviewable(projectRepository.findProjectByName(i.projectName()),
+                            i.entityType(), i.entityId()));
+                    c.setExpectedVersion(i.version());
+                },
+                null,
+                cmd -> reviewableDto(((com.rreganjr.requel.project.command.ReviewCommand) cmd).getEntity()));
+
+        registry.register("RevokeApproval", com.rreganjr.requel.service.api.dto.RevokeApprovalInput.class,
+                factory::newRevokeApprovalCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.RevokeApprovalCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.RevokeApprovalInput) input;
+                    c.setEntity(findReviewable(projectRepository.findProjectByName(i.projectName()),
+                            i.entityType(), i.entityId()));
+                    c.setExpectedVersion(i.version());
+                },
+                null,
+                cmd -> reviewableDto(((com.rreganjr.requel.project.command.ReviewCommand) cmd).getEntity()));
+
         registry.register("EditScenario", EditScenarioInput.class,
                 factory::newEditScenarioCommand,
                 (cmd, input) -> {
@@ -1059,6 +1100,35 @@ public class ProjectCommandRegistrar {
             }
         }
         throw new NotFoundInputException("Stakeholder not found: " + stakeholderId);
+    }
+
+    /** #501: the reviewable an input names, by its type and id within the project. */
+    static com.rreganjr.requel.project.Reviewable findReviewable(Project project, String entityType,
+            Long entityId) {
+        if (entityType == null) {
+            throw new IllegalArgumentException("entityType is required");
+        }
+        return switch (entityType) {
+            case "Goal" -> findGoalById(project, entityId);
+            case "Story" -> findStoryById(project, entityId);
+            case "UseCase" -> findUseCaseById(project, entityId);
+            case "Scenario" -> findScenarioById(project, entityId);
+            case "Actor" -> findActorById(project, entityId);
+            case "GlossaryTerm" -> findTermById(project, entityId);
+            default -> throw new IllegalArgumentException("entityType must be Goal, Story, UseCase,"
+                    + " Scenario, Actor or GlossaryTerm: " + entityType);
+        };
+    }
+
+    /** #501: a reviewable's own detail DTO (GoalDto and so on). */
+    static Object reviewableDto(com.rreganjr.requel.project.Reviewable entity) {
+        if (entity instanceof Goal g) return ProjectQueryController.toGoalDetailDto(g);
+        if (entity instanceof Story st) return ProjectQueryController.toStoryDetailDto(st);
+        if (entity instanceof UseCase uc) return ProjectQueryController.toUseCaseDetailDto(uc);
+        if (entity instanceof Scenario sc) return ProjectQueryController.toScenarioDetailDto(sc);
+        if (entity instanceof Actor a) return ProjectQueryController.toActorDetailDto(a);
+        if (entity instanceof GlossaryTerm t) return ProjectQueryController.toGlossaryTermDetailDto(t);
+        throw new IllegalStateException("not a reviewable: " + entity);
     }
 
     private static Goal findGoalById(Project project, Long goalId) {

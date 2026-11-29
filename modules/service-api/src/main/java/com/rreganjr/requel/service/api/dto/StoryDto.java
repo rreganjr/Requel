@@ -50,6 +50,13 @@ public record StoryDto(
         String primaryActorName,
         List<EntityReferenceDto> goals,
         List<EntityReferenceDto> actors,
-        List<EntityReferenceDto> referencedBy
+        List<EntityReferenceDto> referencedBy,
+        /** #501: the review status and approval; absent where a DTO is built without it. */
+        ReviewDto review
 ) {
+    /** Without the review status (#501): the builders that don't need it. */
+    public StoryDto(Long id, int version, String name, String text, String storyType, String createdBy, String primaryActorName, List<EntityReferenceDto> goals, List<EntityReferenceDto> actors, List<EntityReferenceDto> referencedBy) {
+        this(id, version, name, text, storyType, createdBy, primaryActorName, goals, actors, referencedBy, null);
+    }
+
 }

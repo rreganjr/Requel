@@ -43,6 +43,19 @@ public record ProjectDto(
         int reportGeneratorCount,
         // Words in the project's own dictionary (issue #319); installation words are not counted.
         int dictionaryWordCount,
-        boolean canDelete
+        boolean canDelete,
+        // #501: review status counts; on the single-project read only, absent from the list.
+        ReviewSummaryDto reviewSummary
 ) {
+    /** Without the review summary (#501): the project list and the builders that don't need it. */
+    public ProjectDto(Long id, int version, String name, String description, String organizationName,
+            String createdBy, String status, int stakeholderCount, int goalCount, int storyCount,
+            int actorCount, int useCaseCount, int scenarioCount, int stepCount,
+            int glossaryTermCount, int reportGeneratorCount, int dictionaryWordCount,
+            boolean canDelete) {
+        this(id, version, name, description, organizationName, createdBy, status, stakeholderCount,
+                goalCount, storyCount, actorCount, useCaseCount, scenarioCount, stepCount,
+                glossaryTermCount, reportGeneratorCount, dictionaryWordCount, canDelete, null);
+    }
+
 }

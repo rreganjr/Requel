@@ -46,6 +46,7 @@ public class ActorImportXmlMapper {
                 .annotationExternalIds(annotationRefs)
                 .goalExternalIds(goalRefs)
                 .glossaryTermExternalIds(glossaryRefs)
+                .review(xml.toReviewState()) // #501
                 .build();
     }
 }

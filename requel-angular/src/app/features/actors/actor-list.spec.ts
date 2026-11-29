@@ -38,7 +38,7 @@ describe('ActorListComponent', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
         { provide: ActorService, useValue: actorServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
       ]

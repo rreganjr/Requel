@@ -70,7 +70,7 @@ import jakarta.validation.constraints.Size;
 		"projectordomain_id", "name" }) })
 @XmlRootElement(name = "term", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "term", namespace = "http://www.rreganjr.com/requel")
-public class GlossaryTermImpl extends AbstractTextEntity implements GlossaryTerm,
+public class GlossaryTermImpl extends AbstractReviewableEntity implements GlossaryTerm,
 		Comparable<GlossaryTerm> {
 	static final long serialVersionUID = 0L;
 

@@ -326,6 +326,28 @@ describe('StakeholderEditorComponent', () => {
     });
   });
 
+  describe('Approve permission (#501)', () => {
+    it('has an Approve column, with a box only where the type has the permission', async () => {
+      stakeholderServiceMock.getAvailablePermissions.mockResolvedValue([
+        ...MOCK_AVAILABLE_PERMISSIONS,
+        { entityType: 'Goal', permissionKey: 'approve_goal', permissionType: 'Approve' },
+        { entityType: 'Stakeholder', permissionKey: 'edit_stakeholder', permissionType: 'Edit' },
+      ]);
+      paramMap$.next(convertToParamMap({ name: 'proj1', stakeholderId: '50' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const headers = Array.from(el.querySelectorAll('.permission-header')).map(h => h.textContent?.trim());
+      expect(headers).toEqual(['', 'Edit', 'Delete', 'Grant', 'Approve']);
+      expect(el.querySelector('[data-testid="stakeholder-perm-approve_goal"]')).not.toBeNull();
+      expect(el.querySelectorAll('[data-testid^="stakeholder-perm-approve"]').length).toBe(1);
+      // the Stakeholder row's Approve cell is there, empty, so the grid stays aligned
+      expect(el.querySelectorAll('.permission-check').length % 4).toBe(0);
+    });
+  });
+
   describe('AI definitions permission (#264)', () => {
     it('labels the AssistantDefinition row and says the risk under the grid', async () => {
       stakeholderServiceMock.getAvailablePermissions.mockResolvedValue([

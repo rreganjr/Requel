@@ -110,7 +110,7 @@ export class PermissionService {
   /**
    * Check if the user has a specific permission on an entity type.
    * @param entityType — simplified class name (e.g., "Goal", "Story", "Actor")
-   * @param permissionType — "Edit", "Delete", or "Grant"
+   * @param permissionType — "Edit", "Delete", "Grant" or "Approve" (#501)
    */
   hasPermission(entityType: string, permissionType: string): boolean {
     const perms = this._permissions();
@@ -121,6 +121,11 @@ export class PermissionService {
   /** Shorthand: can the user edit entities of this type? */
   canEdit(entityType: string): boolean {
     return this.hasPermission(entityType, 'Edit');
+  }
+
+  /** #501: can the user approve (and revoke approval of) entities of this type? */
+  canApprove(entityType: string): boolean {
+    return this.hasPermission(entityType, 'Approve');
   }
 
   /** Shorthand: can the user delete entities of this type? */

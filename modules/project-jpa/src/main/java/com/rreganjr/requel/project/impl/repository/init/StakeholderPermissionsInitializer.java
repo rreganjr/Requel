@@ -84,6 +84,7 @@ public class StakeholderPermissionsInitializer extends AbstractSystemInitializer
 
 		backfillProjectDeletePermission();
 		backfillAssistantDefinitionPermission();
+		backfillApprovePermission();
 		closeImpliedPermissions();
 	}
 
@@ -144,6 +145,38 @@ public class StakeholderPermissionsInitializer extends AbstractSystemInitializer
 	 * projects created before the permission existed delete their own projects.
 	 * Idempotent - holders that already have it are skipped.
 	 */
+	/**
+	 * #501: Approve is new, so no existing stakeholder holds it. Everyone holding Project Grant
+	 * (the owners, who could grant it anyway) gets Approve on every reviewable type. A new
+	 * project's creator gets it with every other available permission. Never the assistant.
+	 */
+	private void backfillApprovePermission() {
+		StakeholderPermission projectGrant = projectRepository.findStakeholderPermission(
+				Project.class, StakeholderPermissionType.Grant);
+		java.util.List<StakeholderPermission> approves = new java.util.ArrayList<>();
+		for (Class<?> type : REVIEWABLE_TYPES) {
+			approves.add(projectRepository.findStakeholderPermission(type,
+					StakeholderPermissionType.Approve));
+		}
+		for (UserStakeholder stakeholder : projectRepository
+				.findUserStakeholdersWithPermission(projectGrant)) {
+			if (com.rreganjr.platform.identity.User.isAssistant(stakeholder.getUser())) {
+				continue;
+			}
+			boolean changed = false;
+			for (StakeholderPermission approve : approves) {
+				if (!stakeholder.getStakeholderPermissions().contains(approve)) {
+					stakeholder.grantStakeholderPermission(approve);
+					changed = true;
+				}
+			}
+			if (changed) {
+				log.debug("backfilling Approve to " + stakeholder);
+				projectRepository.merge(stakeholder);
+			}
+		}
+	}
+
 	private void backfillProjectDeletePermission() {
 		StakeholderPermission projectEdit = projectRepository.findStakeholderPermission(
 				Project.class, StakeholderPermissionType.Edit);
@@ -226,6 +259,15 @@ public class StakeholderPermissionsInitializer extends AbstractSystemInitializer
 		entityTypes.add(new StakeholderPermissionImpl(ReportGenerator.class,
 				StakeholderPermissionType.Delete));
 
+		// #501: approving a requirement, on each reviewable type
+		for (Class<?> type : REVIEWABLE_TYPES) {
+			entityTypes.add(new StakeholderPermissionImpl(type, StakeholderPermissionType.Approve));
+		}
+
 		return entityTypes;
 	}
+
+	/** #501: the types that carry a review status. */
+	private static final java.util.List<Class<?>> REVIEWABLE_TYPES = java.util.List.of(Goal.class,
+			Story.class, UseCase.class, Scenario.class, Actor.class, GlossaryTerm.class);
 }

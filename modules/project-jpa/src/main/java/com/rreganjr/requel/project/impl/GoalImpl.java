@@ -68,7 +68,7 @@ import jakarta.validation.constraints.Size;
 		"projectordomain_id", "name" }) })
 @XmlRootElement(name = "goal", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "goal", namespace = "http://www.rreganjr.com/requel")
-public class GoalImpl extends AbstractTextEntity implements Goal, Taggable {
+public class GoalImpl extends AbstractReviewableEntity implements Goal, Taggable {
 	static final long serialVersionUID = 0L;
 
 	private Set<GoalRelation> relationsFromThisGoal = new TreeSet<GoalRelation>();

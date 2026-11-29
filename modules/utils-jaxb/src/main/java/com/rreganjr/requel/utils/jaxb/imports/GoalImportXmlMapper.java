@@ -49,6 +49,7 @@ public class GoalImportXmlMapper {
                 .description(xml.getText())
                 .annotationExternalIds(new HashSet<>(xml.getAnnotationRefs()))
                 .glossaryTermExternalIds(new HashSet<>(xml.getGlossaryTermRefs()))
+                .review(xml.toReviewState()) // #501
                 .build();
     }
 }

@@ -77,7 +77,7 @@ import jakarta.validation.constraints.Size;
 @DiscriminatorValue(value = "com.rreganjr.requel.project.Step")
 @XmlRootElement(name = "step", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "step", namespace = "http://www.rreganjr.com/requel")
-public class StepImpl extends AbstractTextEntity implements Step {
+public class StepImpl extends AbstractReviewableEntity implements Step {
 	static final long serialVersionUID = 0L;
 
 	private ScenarioType scenarioType = ScenarioType.Primary;

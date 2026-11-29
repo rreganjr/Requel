@@ -58,6 +58,9 @@ public class GatewayPolicyConfig {
             "EditNonUserStakeholder", "DeleteStakeholder",
             // Goals
             "EditGoal", "EditGoalRelation", "DeleteGoalRelation", "CopyGoal", "DeleteGoal",
+            // #501: review status and approval, on every reviewable type; Approve and
+            // RevokeApproval need the Approve permission on the entity's type
+            "SetReviewStatus", "Approve", "RevokeApproval",
             "AddGoalToGoalContainer", "RemoveGoalFromGoalContainer",
             // Stories
             "EditStory", "CopyStory", "DeleteStory",

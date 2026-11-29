@@ -41,6 +41,7 @@ public class ScenarioImportXmlMapper {
                 .stepRefs(xml.getStepRefs())
                 .annotationExternalIds(new HashSet<>(xml.getAnnotationRefs()))
                 .scenarioElement(scenarioElement)
+                .review(scenarioElement ? xml.toReviewState() : null) // #501: a step has none
                 .build();
     }
 }

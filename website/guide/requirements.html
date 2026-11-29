@@ -204,6 +204,34 @@
       <em>exclusive</em> (one value per item).</p>
   </section>
 
+  <section id="review">
+    <h2>Review and approval</h2>
+    <p>Goals, stories, use cases, scenarios, actors and glossary terms each have a review status,
+      shown under the editor&rsquo;s title: <strong>Draft</strong> (every new item),
+      <strong>In review</strong> or <strong>Approved</strong>.</p>
+    <ul>
+      <li><strong>Submit for review</strong> moves a draft to In review, and <strong>Back to
+        draft</strong> moves it back. That needs Edit on that kind of item.</li>
+      <li><strong>Approve</strong> records who approved the item, when, and its wording at that
+        moment. It needs the <a href="stakeholders.html#permissions">Approve permission</a>, and
+        works on a draft as well as on an item in review.</li>
+      <li>Approve is unavailable while a <a href="issues.html">must-resolve issue</a> on the item
+        is open; the issues are listed under the buttons. For a scenario, issues on its steps
+        count too.</li>
+      <li>Editing an approved item doesn&rsquo;t undo the approval. It shows <strong>Changed
+        since approval</strong> until it is approved again with <strong>Re-approve</strong>, or
+        its wording goes back to what was approved. A scenario&rsquo;s wording includes its
+        steps.</li>
+      <li><strong>Revoke approval</strong> returns the item to Draft.</li>
+    </ul>
+    <p>The lists have a <strong>Status</strong> column and a filter for each status and for
+      <em>Changed since approval</em>. The project overview counts them per kind of item. A copy
+      of an approved item starts as a draft. The status and the approval travel with an exported
+      project; an approver who isn&rsquo;t a user where it is imported shows as unknown. The same
+      actions are the <code>SetReviewStatus</code>, <code>Approve</code> and
+      <code>RevokeApproval</code> commands, for MCP and <code>requel run</code>.</p>
+  </section>
+
   <section id="sources">
     <h2>Sources</h2>
     <p>Requirements created by a tool from a ticket or a document (through the

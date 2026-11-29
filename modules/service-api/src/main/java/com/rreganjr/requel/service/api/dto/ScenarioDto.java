@@ -46,5 +46,12 @@ public record ScenarioDto(
      * #468: the one primary actor of every use case the scenario is in, which a step's
      * PRIMARY_ACTOR role reads as here; absent when there is none or they differ.
      */
-    String primaryActorName
-) {}
+    String primaryActorName,
+        /** #501: the review status and approval; absent where a DTO is built without it. */
+        ReviewDto review
+) {
+    /** Without the review status (#501): the builders that don't need it. */
+    public ScenarioDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<StepDto> steps, List<EntityReferenceDto> referencedBy, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn, String primaryActorName) {
+        this(id, version, name, text, scenarioType, createdBy, steps, referencedBy, actorRole, actorId, actorName, displayName, readsIn, primaryActorName, null);
+    }
+}

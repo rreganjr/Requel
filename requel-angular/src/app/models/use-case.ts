@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { ReviewDto } from './review';
 import { GoalDto } from './goal';
 import { ActorDto } from './actor';
 import { StoryDto } from './story';
@@ -37,6 +38,8 @@ export interface UseCaseDto {
   actors: ActorDto[] | null;
   stories: StoryDto[] | null;
   additionalScenarios: ScenarioDto[] | null;
+  /** #501: the review status and approval. */
+  review?: ReviewDto | null;
 }
 
 export interface EditUseCaseInput {

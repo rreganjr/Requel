@@ -42,7 +42,13 @@ public enum StakeholderPermissionType {
 	 * Allow a user to grant permissions for working with different project
 	 * entities.
 	 */
-	Grant();
+	Grant(),
+
+	/**
+	 * Allow a user to approve a requirement, or revoke its approval (#501). Separate from Edit:
+	 * the people who sign off on requirements aren't necessarily the ones writing them.
+	 */
+	Approve();
 
 	private StakeholderPermissionType() {
 	}

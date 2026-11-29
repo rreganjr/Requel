@@ -46,6 +46,13 @@ public record ActorDto(
         String createdBy,
         List<EntityReferenceDto> goals,
         List<EntityReferenceDto> referencedByUseCases,
-        List<EntityReferenceDto> referencedByStories
+        List<EntityReferenceDto> referencedByStories,
+        /** #501: the review status and approval; absent where a DTO is built without it. */
+        ReviewDto review
 ) {
+    /** Without the review status (#501): the builders that don't need it. */
+    public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories) {
+        this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, null);
+    }
+
 }

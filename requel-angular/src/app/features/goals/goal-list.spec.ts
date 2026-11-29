@@ -45,7 +45,7 @@ describe('GoalListComponent', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
         { provide: GoalService, useValue: goalServiceMock },
         { provide: TagService, useValue: tagServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
@@ -64,6 +64,30 @@ describe('GoalListComponent', () => {
     expect(comp.goals().length).toBe(2);
     expect(comp.goals()[0].name).toBe('Improve login');
     expect(comp.loading()).toBe(false);
+  });
+
+  it('shows each goal\'s review status and filters by it (#501)', async () => {
+    goalServiceMock.listGoals.mockResolvedValue([
+      { ...MOCK_GOALS[0], review: { status: 'Approved', changedSinceApproval: true } },
+      { ...MOCK_GOALS[1], review: { status: 'Draft', changedSinceApproval: false } },
+    ]);
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const headers = Array.from(el.querySelectorAll('th')).map(th => th.textContent?.trim());
+    expect(headers).toContain('Status');
+    const cells = Array.from(el.querySelectorAll('[data-testid="review-cell"]')).map(c => c.textContent?.trim());
+    expect(cells).toEqual(['Approved', 'Draft']);
+    expect(el.querySelectorAll('[data-testid="review-cell-changed"]').length).toBe(1);
+    expect(el.querySelector('[data-testid="review-filter"]')).not.toBeNull();
+
+    comp.reviewFilter.set('Changed');
+    expect(comp.reviewFiltered().map(g => g.name)).toEqual(['Improve login']);
+    comp.reviewFilter.set('Draft');
+    expect(comp.reviewFiltered().map(g => g.name)).toEqual(['Add reporting']);
+    comp.reviewFilter.set(null);
+    expect(comp.reviewFiltered().length).toBe(2);
   });
 
   it('canEdit() reflects permissionService.canEdit("Goal")', async () => {

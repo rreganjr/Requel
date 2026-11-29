@@ -30,7 +30,7 @@ import java.util.Set;
  * 
  * @author ron
  */
-public interface GlossaryTerm extends TextEntity {
+public interface GlossaryTerm extends Reviewable {
 
 	/**
 	 * @return The term that is considered the primary/prefered way of

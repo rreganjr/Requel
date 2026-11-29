@@ -46,6 +46,13 @@ public record GoalDto(
         String createdBy,
         List<GoalRelationDto> relationsFromThisGoal,
         List<GoalRelationDto> relationsToThisGoal,
-        List<EntityReferenceDto> referencedBy
+        List<EntityReferenceDto> referencedBy,
+        /** #501: the review status and approval; absent where a DTO is built without it. */
+        ReviewDto review
 ) {
+    /** Without the review status (#501): the builders that don't need it. */
+    public GoalDto(Long id, int version, String name, String text, String createdBy, List<GoalRelationDto> relationsFromThisGoal, List<GoalRelationDto> relationsToThisGoal, List<EntityReferenceDto> referencedBy) {
+        this(id, version, name, text, createdBy, relationsFromThisGoal, relationsToThisGoal, referencedBy, null);
+    }
+
 }

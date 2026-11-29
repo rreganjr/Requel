@@ -393,6 +393,24 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	}
 
 	@Override
+	public com.rreganjr.requel.project.command.SetReviewStatusCommand newSetReviewStatusCommand() {
+		return (com.rreganjr.requel.project.command.SetReviewStatusCommand) getCreationStrategy()
+				.newInstance(SetReviewStatusCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.ApproveCommand newApproveCommand() {
+		return (com.rreganjr.requel.project.command.ApproveCommand) getCreationStrategy()
+				.newInstance(ApproveCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RevokeApprovalCommand newRevokeApprovalCommand() {
+		return (com.rreganjr.requel.project.command.RevokeApprovalCommand) getCreationStrategy()
+				.newInstance(RevokeApprovalCommandImpl.class);
+	}
+
+	@Override
 	public CopyUseCaseCommand newCopyUseCaseCommand() {
 		return (CopyUseCaseCommand) getCreationStrategy().newInstance(CopyUseCaseCommandImpl.class);
 	}

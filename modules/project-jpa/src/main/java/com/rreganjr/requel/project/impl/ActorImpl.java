@@ -70,7 +70,7 @@ import jakarta.validation.constraints.Size;
 		"projectordomain_id", "name" }) })
 @XmlRootElement(name = "actor", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "actor", namespace = "http://www.rreganjr.com/requel")
-public class ActorImpl extends AbstractTextEntity implements Actor, Taggable {
+public class ActorImpl extends AbstractReviewableEntity implements Actor, Taggable {
 	static final long serialVersionUID = 0L;
 
 	private Set<ActorContainer> referers = new TreeSet<ActorContainer>(ActorContainer.COMPARATOR);

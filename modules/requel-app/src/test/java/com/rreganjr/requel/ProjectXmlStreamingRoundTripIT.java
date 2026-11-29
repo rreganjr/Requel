@@ -256,6 +256,82 @@ class ProjectXmlStreamingRoundTripIT {
 	}
 
 	/**
+	 * #501: review status and approval travel in the project file: an approved goal keeps its
+	 * approver, time and fingerprint, so one changed after approval still reads as changed; an
+	 * in-review story stays in review; a draft writes nothing; and an approver unknown on the
+	 * importing install keeps the approval with the approver unknown.
+	 */
+	@Test
+	@Transactional
+	void reviewStatusAndApprovalRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Goal approved = originalProject.getGoals().iterator().next();
+		com.rreganjr.requel.project.Actor changed = originalProject.getActors().iterator().next();
+		java.util.Date when = new java.util.Date(1_700_000_000_000L);
+		((com.rreganjr.requel.project.impl.GoalImpl) approved).approve(projectUser, when);
+		((com.rreganjr.requel.project.impl.ActorImpl) changed).approve(projectUser, when);
+		changed.setText(changed.getText() + " (edited after approval)");
+		Scenario scenario = originalProject.getScenarios().iterator().next();
+		((com.rreganjr.requel.project.impl.ScenarioImpl) scenario).approve(projectUser, when);
+		com.rreganjr.requel.project.Story story = originalProject.getStories().iterator().next();
+		story.setReviewStatus(com.rreganjr.requel.project.ReviewStatus.InReview);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported review attributes")
+				.contains("reviewStatus=\"Approved\"")
+				.contains("reviewStatus=\"InReview\"")
+				.contains("approvedBy=\"" + projectUser.getUsername() + "\"")
+				.contains("approvalFingerprint=\"" + ((com.rreganjr.requel.project.Reviewable) approved)
+						.getApprovalFingerprint() + "\"")
+				.doesNotContain("reviewStatus=\"Draft\"");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " ReviewReimport " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		Goal reApproved = goalNamed(reimported, approved.getName());
+		assertThat(reApproved.getReviewStatus()).isEqualTo(com.rreganjr.requel.project.ReviewStatus.Approved);
+		assertThat(reApproved.getApprovedBy().getUsername()).isEqualTo(projectUser.getUsername());
+		assertThat(reApproved.getApprovedAt()).isEqualTo(when);
+		assertThat(reApproved.getApprovalFingerprint()).isEqualTo(approved.getApprovalFingerprint());
+		assertThat(reApproved.isChangedSinceApproval()).as("unchanged approval").isFalse();
+		com.rreganjr.requel.project.Actor reChanged = reimported.getActors().stream()
+				.filter(a -> a.getName().equals(changed.getName())).findFirst().orElseThrow();
+		assertThat(reChanged.getReviewStatus()).isEqualTo(com.rreganjr.requel.project.ReviewStatus.Approved);
+		assertThat(reChanged.isChangedSinceApproval()).as("changed after approval, before export").isTrue();
+		Scenario reScenario = reimported.getScenarios().stream()
+				.filter(s -> s.getName().equals(scenario.getName())).findFirst().orElseThrow();
+		assertThat(reScenario.getReviewStatus()).isEqualTo(com.rreganjr.requel.project.ReviewStatus.Approved);
+		assertThat(reScenario.isChangedSinceApproval()).as("scenario with its steps, unchanged").isFalse();
+		assertThat(reimported.getStories().stream().filter(s -> s.getName().equals(story.getName()))
+				.findFirst().orElseThrow().getReviewStatus())
+				.isEqualTo(com.rreganjr.requel.project.ReviewStatus.InReview);
+		assertThat(reimported.getUseCases()).as("the use cases were never reviewed").isNotEmpty()
+				.allSatisfy(uc -> assertThat(uc.getReviewStatus())
+						.isEqualTo(com.rreganjr.requel.project.ReviewStatus.Draft));
+
+		// An approver this install doesn't have: the approval stays, the approver is unknown.
+		byte[] unknownApprover = xml.replace("approvedBy=\"" + projectUser.getUsername() + "\"",
+				"approvedBy=\"ghost-approver-" + System.nanoTime() + "\"").getBytes(StandardCharsets.UTF_8);
+		Project ghost = importProject(unknownApprover, projectUser,
+				originalProject.getName() + " GhostReimport " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		Goal ghostApproved = goalNamed(ghost, approved.getName());
+		assertThat(ghostApproved.getReviewStatus()).isEqualTo(com.rreganjr.requel.project.ReviewStatus.Approved);
+		assertThat(ghostApproved.getApprovedBy()).isNull();
+		assertThat(ghostApproved.isChangedSinceApproval()).isFalse();
+	}
+
+	private static Goal goalNamed(Project project, String name) {
+		return project.getGoals().stream().filter(g -> g.getName().equals(name)).findFirst()
+				.orElseThrow(() -> new AssertionError("no goal named " + name));
+	}
+
+	/**
 	 * The project's own dictionary travels with the project file (issue #313).
 	 * <p>
 	 * The words are written and read through DictionaryRepository, not through the project's

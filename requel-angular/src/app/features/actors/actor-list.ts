@@ -27,6 +27,8 @@ import { SlicePipe } from '@angular/common';
 import { ActorDto } from '../../models/actor';
 import { ActorService } from '../../core/actor.service';
 import { PermissionService } from '../../core/permission.service';
+import { ReviewCellComponent } from '../../shared/review-cell';
+import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 
@@ -34,12 +36,12 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-actor-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SlicePipe],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SlicePipe],
   template: `
     <app-list-page title="Actors" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="actor-list-error" [retryable]="true" (retry)="loadActors()" />
 
-      <app-data-table scrollHeight="flex" [value]="actors()" [columns]="columns" [loading]="loading()"
+      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search actors..."
                       [globalFilterFields]="['name', 'text', 'createdBy']"
                       testid="actor-list" (rowClick)="onRowSelect({ data: $event })"
@@ -48,6 +50,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
                       emptyIcon="pi-user" emptyActionLabel="New Actor"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNewActor()">
         <div toolbarActions>
+          <app-review-filter [(value)]="reviewFilter" />
           @if (canEdit()) {
             <p-button label="New Actor" icon="pi pi-plus" (onClick)="onNewActor()" />
           }
@@ -58,6 +61,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
     <ng-template #textCell let-a>
       <span class="text-preview">{{ a.text | slice:0:80 }}{{ (a.text?.length ?? 0) > 80 ? '...' : '' }}</span>
     </ng-template>
+    <ng-template #reviewCell let-a><app-review-cell [review]="a.review" /></ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
@@ -73,6 +77,10 @@ export class ActorListComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('Actor'));
+  /** #501: the review-status filter, kept in the `review` query parameter. */
+  reviewFilter = signal<ReviewFilter | null>(null);
+  reviewFiltered = computed(() => this.actors().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
+  @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: ActorDto }>;
 
   @ViewChild('textCell', { static: true }) textCell!: TemplateRef<{ $implicit: ActorDto }>;
   columns: DataTableColumn<ActorDto>[] = [];
@@ -93,6 +101,7 @@ export class ActorListComponent implements OnInit {
   ngOnInit(): void {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: a => ['/projects', this.projectName, 'actors', a.id] },
+      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Description', cellTemplate: this.textCell },
       { field: 'createdBy', header: 'Created By', sortable: true }
     ];

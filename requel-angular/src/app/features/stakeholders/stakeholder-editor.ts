@@ -208,6 +208,7 @@ export function userLabel(stakeholderName: string, username: string): string {
                 <div class="permission-header">Edit</div>
                 <div class="permission-header">Delete</div>
                 <div class="permission-header">Grant</div>
+                <div class="permission-header">Approve</div>
                 @for (group of permissionGroups(); track group.entityType) {
                   <div class="permission-entity">{{ entityLabel(group.entityType) }}</div>
                   @for (type of permissionTypes; track type) {
@@ -301,7 +302,7 @@ export function userLabel(stakeholderName: string, username: string): string {
     .form-actions { margin-top: 1rem; }
     .permissions-section { grid-column: 1 / -1; margin-top: 0.5rem; }
     .permissions-section h2 { margin: 0 0 0.5rem 0; }
-    .permission-grid { display: grid; grid-template-columns: 140px repeat(3, 60px); gap: 0.25rem 0.5rem; align-items: center; }
+    .permission-grid { display: grid; grid-template-columns: 140px repeat(4, 64px); gap: 0.25rem 0.5rem; align-items: center; }
     .permission-header { font-weight: 600; font-size: 0.85rem; text-align: center; }
     .permission-entity { font-size: 0.9rem; }
     .permission-check { text-align: center; }
@@ -364,7 +365,8 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
   goalTrackBy = (g: EntityReferenceDto) => g.id;
 
   /** Column order of the permission matrix; was an inline array literal in the template. */
-  readonly permissionTypes = ['Edit', 'Delete', 'Grant'];
+  // #501: Approve exists only on the reviewable types; other rows leave that cell empty.
+  readonly permissionTypes = ['Edit', 'Delete', 'Grant', 'Approve'];
 
   /** Issue #75: what each permission implies and covers, and which Grant governs it. */
   readonly permissionRules = signal<StakeholderPermissionRules>(
