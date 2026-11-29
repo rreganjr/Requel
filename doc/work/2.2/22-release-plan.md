@@ -24,6 +24,13 @@ Total: about 92 points against 48 planned for 2.1. See "Scope" below.
 to about 103. The two bugs and two cleanups go in a new Phase 2b before #468; the editor shell
 (#525) goes first in Phase 5, before #501 adds approval controls to every editor header.
 
+**Updated 2026-11-28.** Three issues on `v2.2` were not in the order: #511 and #512 (filed
+2026-11-18, after this plan) and #542, filed from the spec-driven development review
+(`doc/work/backlog/SDD-review.md`). #542 goes first in Phase 6, because #496's Gherkin tags and
+#512's ReqIF identifiers both cite its keys. #512 follows #496, and #511 follows #503, whose
+session and review machinery it reuses. #496 may grow by 1 for a tag-scoped run (comment on the
+issue). The release is now about 114 points.
+
 ## Order
 
 ### Phase 1 — hardening and bugs
@@ -80,32 +87,35 @@ pages in Phase 4 start from the finished cleanup.
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 18 | #496 Gherkin export | 2 | After #468. |
-| 19 | #508 MCP prompts and resources | 2 | Check prompt and resource-template support in Spring AI 1.1.7. |
-| 20 | #509 Reverse-engineer a feature's code | 3 | After #508 (adds a prompt). Trial on `modules/mcp-server`; gaps found become issues. |
+| 18 | #542 Stable requirement IDs | 3 | Before #496 and #512, which cite its keys; after #501, which also changes every editor header. A migration and `project.xsd`. |
+| 19 | #496 Gherkin export | 2 | After #468 and #542 (IDs as scenario tags). +1 if the tag-scoped run from its comment is folded in. |
+| 20 | #512 ReqIF export | 3 | A built-in generator like #496. Its stable `IDENTIFIER` scheme comes from #542's keys. |
+| 21 | #508 MCP prompts and resources | 2 | Check prompt and resource-template support in Spring AI 1.1.7. |
+| 22 | #509 Reverse-engineer a feature's code | 3 | After #508 (adds a prompt). Trial on `modules/mcp-server`; gaps found become issues. |
 
 ### Phase 7 — AI
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 21 | #503 Import requirements from a document | 13 | Largest item. New `EXTRACT` definition kind, draft tables, PDFBox and POI. Consider splitting at review (e.g. formats or review UI). |
-| 22 | #370 Organization-level assistant definitions | 5 | Moved from 2.1. Decide: who authors, what a fork forks from, locking. |
+| 23 | #503 Import requirements from a document | 13 | Largest item. New `EXTRACT` definition kind, draft tables, PDFBox and POI. Consider splitting at review (e.g. formats or review UI). |
+| 24 | #511 Draft requirements from a rough idea | 5 | After #503; reuses its session, candidate, review and apply steps. |
+| 25 | #370 Organization-level assistant definitions | 5 | Moved from 2.1. Decide: who authors, what a fork forks from, locking. |
 
 ### Phase 8 — domains (epic #513)
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 23 | #514 Domain type, file format and loader, browse-only view | 8 | Decide at review: name uniqueness across projects and domains; whether assistants see domain entities. |
-| 24 | #517 File format guide and validation | 2 | Right after #514, while the format is fresh. |
-| 25 | #515 Option position applies its bundle | 5 | Provenance (#272) records domain, version and option. |
-| 26 | #516 Wizard checkboxes and Add domain | 3 | |
-| 27 | #518 Starter domain "Web application" | 3 | Content needs the maintainer's review. |
+| 26 | #514 Domain type, file format and loader, browse-only view | 8 | Decide at review: name uniqueness across projects and domains; whether assistants see domain entities. |
+| 27 | #517 File format guide and validation | 2 | Right after #514, while the format is fresh. |
+| 28 | #515 Option position applies its bundle | 5 | Provenance (#272) records domain, version and option. |
+| 29 | #516 Wizard checkboxes and Add domain | 3 | |
+| 30 | #518 Starter domain "Web application" | 3 | Content needs the maintainer's review. |
 
 ### Modeling research
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 28 | #383 Research modeling languages and plan the modeling epic | 3 | Can run alongside any phase; it's research, not product code. Its comment adds the EARS/requirements-spec mapping. |
+| 31 | #383 Research modeling languages and plan the modeling epic | 3 | Can run alongside any phase; it's research, not product code. Its comment adds the EARS/requirements-spec mapping. |
 
 ## Scope
 
@@ -124,6 +134,9 @@ on `v2.2` too, which would add more. Options at the first checkpoint (after Phas
 | #468 | Migrating existing steps; scenario-name roles; reporting a named actor not in the use case |
 | #503 | Split or not |
 | #370 | Author role; fork base; locking |
+| #542 | Key format per type; how steps are cited (by scenario and position, or their own key) |
+| #512 | Carry tags, and #501's approval status, as attributes |
+| #511 | A new `GENERATE` definition kind, or an `EXTRACT` variant |
 | #514 | Name uniqueness across projects and domains; assistants on domain entities |
 | #383 | Whether its epic lands on `v2.2` or `v2.3` |
 
