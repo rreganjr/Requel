@@ -194,7 +194,7 @@ The issue's comment asks that the diff be shaped so a later delta emit can reuse
 - **PRE_IMPORT** (in `BaselineIT`): an import command given an existing target leaves a
   PRE_IMPORT baseline of that project's prior state.
 - **Delete:** deleting the project removes its baselines (in `BaselineIT`).
-- **`BaselineMigrationMySqlIT`** (Testcontainers): V47 applies, and a 1 MB blob round-trips.
+- **`BaselineMigrationMySqlIT`** (Testcontainers): V47 applies, and a 256 KB blob round-trips.
 - **Unit:**
   - `WordDiffTest`: insert, delete, replace, identical, empty, and the token cap;
   - `BaselineDiffTest`: on small XML fixtures, each change kind, issue reopen, and an unchanged
@@ -223,6 +223,11 @@ The issue's comment asks that the diff be shaped so a later delta emit can reuse
   `LONGBLOB`, and the MySQL IT checks a large value.
 - **Ids are per project.** Comparing baselines from different projects isn't allowed: the diff
   takes one project name.
+- **Found on the first CI run:** the new test files changed failsafe's class order, so a MySQL
+  context started first. The static role-permission catalog then carried MySQL ids into H2, and
+  merging those ids overwrote the wrong permission rows. This bug was already there. It is fixed
+  in this ticket: permissions are looked up by name and created fresh. `UserRolePermissionCatalogIT`
+  covers it.
 
 ## Acceptance criteria → where
 

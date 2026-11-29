@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rreganjr.platform.bootstrap.AbstractSystemInitializer;
 import com.rreganjr.platform.exception.EntityException;
 import com.rreganjr.requel.user.impl.AbstractUserRole;
+import com.rreganjr.requel.user.impl.JpaUserRolePermission;
 import com.rreganjr.requel.user.UserRepository;
 import com.rreganjr.requel.user.UserRole;
 import com.rreganjr.requel.user.UserRolePermission;
@@ -65,7 +66,10 @@ public class UserRolePermissionsInitializer extends AbstractSystemInitializer {
 					log.debug(permission + " is already persistent.");
 				} catch (EntityException e) {
 					log.debug("creating: " + permission);
-					permission = userRepository.persist(permission);
+					// A fresh instance, never the catalog's: that may be another context's entity,
+					// and persisting it by its id merges over this database's row with that id (#500).
+					permission = userRepository.persist(
+							new JpaUserRolePermission(userRoleType, permission.getName()));
 				}
 				fixedPermissions.add(permission);
 			}

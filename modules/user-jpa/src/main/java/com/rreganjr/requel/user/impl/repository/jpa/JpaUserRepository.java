@@ -52,6 +52,7 @@ import com.rreganjr.repository.jpa.OptimisticLockExceptionAdapter;
 import com.rreganjr.repository.jpa.UserPropertyValueExceptionAdapter;
 import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.requel.user.impl.AbstractUserRole;
+import com.rreganjr.requel.user.impl.JpaUserRolePermission;
 import com.rreganjr.requel.user.Organization;
 import com.rreganjr.requel.user.impl.OrganizationImpl;
 import com.rreganjr.requel.user.User;
@@ -220,10 +221,18 @@ public class JpaUserRepository extends AbstractJpaRepository implements UserRepo
 	}
 
 	public Set<UserRolePermission> findUserRolePermissions(Class<? extends UserRole> userRoleType) {
+		// Look each permission up by name. The static catalog is shared by every Spring context in
+		// the JVM and keeps the entities of whichever context initialized it last, ids included; a
+		// merge of one of those into another database overwrote whatever row held that id there
+		// (#500: a MySQL IT that ran first left every H2 context without createProjects).
 		Set<UserRolePermission> permissions = new HashSet<UserRolePermission>();
 		for (UserRolePermission permission : AbstractUserRole
 				.getAvailableUserRolePermissions(userRoleType)) {
-			permissions.add(merge(permission));
+			try {
+				permissions.add(findUserRolePermission(userRoleType, permission.getName()));
+			} catch (NoSuchEntityException e) {
+				permissions.add(persist(new JpaUserRolePermission(userRoleType, permission.getName())));
+			}
 		}
 		return permissions;
 	}
