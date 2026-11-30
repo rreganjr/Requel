@@ -275,6 +275,30 @@ public class InProcessQueryGateway implements QueryGateway {
 				EntityReferenceDto.class);
 	}
 
+	/**
+	 * #496: a report generator's document. A generator that fails, a parameter that is not
+	 * allowed and a generator that isn't there pass through with their messages (422, 400, 404).
+	 */
+	@Override
+	public com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(String projectName,
+			String generator, java.util.Map<String, String> parameters) {
+		java.util.Map<String, List<String>> given = new java.util.LinkedHashMap<>();
+		if (parameters != null) {
+			parameters.forEach((name, value) -> given.put(name, List.of(value == null ? "" : value)));
+		}
+		try {
+			return projectQueryController.runReportOutput(projectName, generator, given);
+		} catch (com.rreganjr.requel.project.exception.NoSuchProjectException e) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage(), e);
+		} catch (com.rreganjr.platform.command.AuthorizationException e) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage(), e);
+		} catch (RuntimeException e) {
+			throw e;
+		} catch (Exception e) {
+			throw new IllegalStateException("The report could not be run: " + e.getMessage(), e);
+		}
+	}
+
 	private com.rreganjr.requel.service.baseline.BaselineQueryController baselineQueryController;
 
 	/** #500: setter-injected, as the provenance service is. */

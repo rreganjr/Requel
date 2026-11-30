@@ -95,6 +95,38 @@ class RestQueryGatewayTest {
         f.server().verify();
     }
 
+    /** #496: the generator's parameters go on the query string, encoded. */
+    @Test
+    void runReportPassesTheParametersEncoded() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo(
+                        "/api/gateway/query/projects/My%20Demo/reports/gherkin/run?tag=smoke%20test%7Bx%7D"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"name\":\"Gherkin Features\",\"mediaType\":\"text/x-gherkin\","
+                        + "\"fileExtension\":\".feature\",\"content\":\"Feature: My Demo\\n\"}",
+                        MediaType.APPLICATION_JSON));
+
+        com.rreganjr.requel.service.api.dto.ReportOutputDto report = f.gateway().runReport(
+                "My Demo", "gherkin", Map.of("tag", "smoke test{x}"));
+
+        assertThat(report.fileExtension()).isEqualTo(".feature");
+        assertThat(report.content()).isEqualTo("Feature: My Demo\n");
+        f.server().verify();
+    }
+
+    @Test
+    void runReportWithNoParametersHasNoQueryString() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/projects/Demo/reports/12/run"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"name\":\"Ticket (Markdown)\",\"mediaType\":\"text/markdown\","
+                        + "\"fileExtension\":\".md\",\"content\":\"# Demo\\n\"}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(f.gateway().runReport("Demo", "12", null).mediaType()).isEqualTo("text/markdown");
+        f.server().verify();
+    }
+
     @Test
     void getProjectContextReturnsKeyedBundle() {
         Fixture f = newFixture();

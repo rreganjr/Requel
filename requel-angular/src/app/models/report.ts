@@ -30,4 +30,9 @@ export interface ReportGeneratorDto {
    * one whose own text is the template. Saving new text detaches it.
    */
   builtinKey?: string | null;
+  /**
+   * #496: the parameters a run takes (the template's xsl:params, except projectVersion), e.g.
+   * ["tag"] for the Gherkin generator. Empty or absent for none.
+   */
+  parameters?: string[] | null;
 }

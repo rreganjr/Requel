@@ -3,7 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { ReportListComponent } from './report-list';
-import { ReportService } from '../../core/report.service';
+import { ReportRunError, ReportService } from '../../core/report.service';
 import { PermissionService } from '../../core/permission.service';
 
 const MOCK_REPORTS = [
@@ -15,7 +15,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('ReportListComponent', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
-  let reportServiceMock: { listReports: ReturnType<typeof vi.fn> };
+  let reportServiceMock: { listReports: ReturnType<typeof vi.fn>; downloadReport: ReturnType<typeof vi.fn> };
   let permissionServiceMock: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
@@ -25,7 +25,10 @@ describe('ReportListComponent', () => {
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1' }));
 
-    reportServiceMock = { listReports: vi.fn().mockResolvedValue(MOCK_REPORTS) };
+    reportServiceMock = {
+      listReports: vi.fn().mockResolvedValue(MOCK_REPORTS),
+      downloadReport: vi.fn().mockResolvedValue(undefined)
+    };
     permissionServiceMock = {
       loadForProject: vi.fn().mockResolvedValue(undefined),
       canEdit: vi.fn().mockReturnValue(true)
@@ -103,5 +106,52 @@ describe('ReportListComponent', () => {
     expect(row.classList.contains('dt-row--clickable')).toBe(false);
     row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  // #496: a generator with no parameters runs at once.
+  it('onRun downloads at once when the generator takes no parameters', async () => {
+    fixture.detectChanges();
+    await flush();
+    await comp.onRun(MOCK_REPORTS[0]);
+    expect(reportServiceMock.downloadReport).toHaveBeenCalledWith('proj1', 40, 'Requirements Spec', {});
+    expect(comp.paramsFor()).toBeNull();
+  });
+
+  // #496: one with parameters asks for them, then runs with what was typed.
+  it('onRun asks for the parameters, then runs with them', async () => {
+    const gherkin = { id: 42, version: 0, name: 'Gherkin Features', text: null, createdBy: 'admin',
+      builtinKey: 'gherkin', parameters: ['tag'] };
+    fixture.detectChanges();
+    await flush();
+    await comp.onRun(gherkin);
+    expect(reportServiceMock.downloadReport).not.toHaveBeenCalled();
+    expect(comp.paramsFor()).toBe(gherkin);
+    fixture.detectChanges();
+    await flush();
+    const input = document.body.querySelector('[data-testid="report-run-param-tag"]') as HTMLInputElement;
+    expect(input).not.toBeNull();
+
+    comp.setParam('tag', 'smoke');
+    await comp.runWithParams();
+    expect(reportServiceMock.downloadReport).toHaveBeenCalledWith('proj1', 42, 'Gherkin Features', { tag: 'smoke' });
+    expect(comp.paramsFor()).toBeNull();
+  });
+
+  it('closing the parameter dialog runs nothing', async () => {
+    fixture.detectChanges();
+    await flush();
+    await comp.onRun({ ...MOCK_REPORTS[0], parameters: ['tag'] });
+    comp.closeParams();
+    await comp.runWithParams();
+    expect(reportServiceMock.downloadReport).not.toHaveBeenCalled();
+  });
+
+  it('a failed run shows the server reason', async () => {
+    reportServiceMock.downloadReport.mockRejectedValue(new ReportRunError(400, 'it takes none.'));
+    fixture.detectChanges();
+    await flush();
+    await comp.onRun(MOCK_REPORTS[0]);
+    expect(comp.errorMessage()).toBe('it takes none.');
+    expect(comp.runningId()).toBeNull();
   });
 });

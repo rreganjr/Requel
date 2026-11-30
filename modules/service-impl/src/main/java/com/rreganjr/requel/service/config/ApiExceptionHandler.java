@@ -61,6 +61,14 @@ public class ApiExceptionHandler {
                         e.getMessage()));
     }
 
+    /** #496: the report-run read named a generator the project doesn't have. 404 naming those it has. */
+    @ExceptionHandler(com.rreganjr.requel.service.query.ProjectQueryController.NoSuchReportGeneratorException.class)
+    public ResponseEntity<ErrorResponse> handleNoSuchReportGenerator(
+            com.rreganjr.requel.service.query.ProjectQueryController.NoSuchReportGeneratorException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ErrorResponse.of("NOT_FOUND", e.getMessage()));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest()

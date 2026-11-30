@@ -161,7 +161,7 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 			tf.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
 			tf.setErrorListener(messages);
 			Transformer transformer = tf.newTransformer(new StreamSource(new StringReader(
-					templateText(reportGenerator))));
+					com.rreganjr.requel.project.impl.ReportParameters.templateText(reportGenerator))));
 			transformer.setErrorListener(messages);
 			for (Map.Entry<String, String> parameter : parameters.entrySet()) {
 				transformer.setParameter(parameter.getKey(), parameter.getValue());
@@ -192,12 +192,6 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 	/**
 	 * @return the bundled template for a keyed generator, else the generator's own text.
 	 */
-	private static String templateText(ReportGenerator reportGenerator) {
-		return BuiltinReportGenerators.forKey(reportGenerator.getBuiltinKey())
-				.map(BuiltinReportGenerators.Builtin::text)
-				.orElseGet(() -> reportGenerator.getText() == null ? "" : reportGenerator.getText());
-	}
-
 	/**
 	 * The generator's {@code xsl:output} decides the media type: an explicit media-type wins;
 	 * the xml and html methods are rendered as HTML (the bundled HTML generator emits XHTML with
@@ -221,6 +215,7 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 			case "text/plain" -> ".txt";
 			case "application/json" -> ".json";
 			case "application/xml" -> ".xml";
+			case "text/x-gherkin" -> ".feature";
 			default -> ".html";
 		};
 	}

@@ -69,10 +69,14 @@ export class ReportService {
    * #275: the file name (and so its extension — `.md` for the ticket generator, `.html` for the
    * HTML one) comes from the server's Content-Disposition. A failed run throws an Error carrying
    * the server's message ({@link ReportRunError}), e.g. the reference a template could not resolve.
+   *
+   * #496: `params` are the generator's own parameters (the Gherkin generator's `tag`); blank ones
+   * are left off, so the generator's default applies.
    */
-  async downloadReport(projectName: string, reportId: number, reportName: string): Promise<void> {
+  async downloadReport(projectName: string, reportId: number, reportName: string,
+                       params: Record<string, string> = {}): Promise<void> {
     const token = this.authService.token();
-    const url = projectApiUrl(projectName, 'reports', reportId, 'run');
+    const url = projectApiUrl(projectName, 'reports', reportId, 'run') + ReportService.query(params);
     const response = await fetch(url, {
       headers: token ? { 'Authorization': `Bearer ${token}` } : {}
     });
@@ -86,6 +90,18 @@ export class ReportService {
     a.download = ReportService.fileName(response.headers.get('Content-Disposition'), reportName);
     a.click();
     URL.revokeObjectURL(blobUrl);
+  }
+
+  /** #496: the non-blank parameters as a query string, "" for none. */
+  static query(params: Record<string, string>): string {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(params)) {
+      if (value != null && value.trim().length > 0) {
+        search.append(name, value.trim());
+      }
+    }
+    const text = search.toString();
+    return text ? `?${text}` : '';
   }
 
   /** The Content-Disposition filename, else the report name as .html (the old behaviour). */

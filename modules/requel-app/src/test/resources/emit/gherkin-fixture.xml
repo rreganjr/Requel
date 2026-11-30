@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Issue #496: an export-shaped project for Project2GherkinXsltTest. Elements are deliberately
+     out of id order: the generator must sort, not follow export order. STP_1 is shared by two
+     use cases, SCN_12 is a precondition used as a step, SCN_7 is a sub-scenario, and SCN_14 is in
+     no use case. -->
+<project xmlns="http://www.rreganjr.com/requel" revision="7" id="PRJ_1">
+    <name>Fixture Room</name>
+    <text>The fixture
+        project.</text>
+    <actors>
+        <actor id="ACT_4" key="AC-000004">
+            <name>Viewer</name>
+        </actor>
+        <actor id="ACT_3" key="AC-000003">
+            <name>Operator</name>
+        </actor>
+    </actors>
+    <usecases>
+        <usecase id="UC_15" key="UC-000015">
+            <name>Rehearse a room</name>
+            <scenarioRef>SCN_13</scenarioRef>
+        </usecase>
+        <usecase id="UC_5" key="UC-000005">
+            <name>End a room</name>
+            <text>An operator ends a room.</text>
+            <actors><actorRef>ACT_4</actorRef></actors>
+            <additionalScenarios>
+                <scenarioRef>SCN_9</scenarioRef>
+                <scenarioRef>SCN_8</scenarioRef>
+            </additionalScenarios>
+            <primaryActorRef>ACT_3</primaryActorRef>
+            <scenarioRef>SCN_6</scenarioRef>
+        </usecase>
+    </usecases>
+    <scenarios>
+        <scenario id="SCN_8" key="SC-000008" scenarioType="Alternative">
+            <name>End from the room list</name>
+            <steps><stepRef>STP_18</stepRef><stepRef>SCN_7</stepRef><stepRef>STP_2</stepRef></steps>
+        </scenario>
+        <step id="STP_3" key="SP-000003" scenarioType="Primary" actorRole="NAMED"><actorRef>ACT_4</actorRef><name>confirms in the dialog</name></step>
+        <scenario id="SCN_6" key="SC-000006" scenarioType="Primary">
+            <name>End a room</name>
+            <steps>
+                <stepRef>SCN_12</stepRef><stepRef>STP_1</stepRef><stepRef>STP_16</stepRef>
+                <stepRef>STP_2</stepRef><stepRef>STP_17</stepRef>
+            </steps>
+        </scenario>
+        <step id="STP_2" key="SP-000002" scenarioType="Primary" actorRole="SYSTEM"><name>ends the room</name></step>
+        <scenario id="SCN_7" key="SC-000007" scenarioType="Primary">
+            <name>Confirm the end</name>
+            <steps><stepRef>STP_3</stepRef></steps>
+        </scenario>
+        <step id="STP_1" key="SP-000001" scenarioType="Primary" actorRole="PRIMARY_ACTOR"><name>opens the admin console</name></step>
+        <scenario id="SCN_12" key="SC-000012" scenarioType="PreCondition">
+            <name>The room is live</name>
+            <steps><stepRef>STP_10</stepRef><stepRef>STP_11</stepRef></steps>
+        </scenario>
+        <step id="STP_10" key="SP-000010" scenarioType="PreCondition"><name>a room is live</name></step>
+        <step id="STP_11" key="SP-000011" scenarioType="Primary"><name>an operator is signed in</name></step>
+        <step id="STP_16" key="SP-000016" scenarioType="Primary" actorRole="PRIMARY_ACTOR"><name>presses End</name></step>
+        <step id="STP_17" key="SP-000017" scenarioType="Primary"><name>the viewers are told the room ended</name></step>
+        <step id="STP_18" key="SP-000018" scenarioType="Primary"><name>the room list is open</name></step>
+        <scenario id="SCN_9" key="SC-000009" scenarioType="Exception">
+            <name>The room already ended</name>
+            <text>Scenario: the operator double-clicks End.</text>
+            <steps><stepRef>STP_19</stepRef></steps>
+        </scenario>
+        <step id="STP_19" key="SP-000019" scenarioType="Exception" actorRole="SYSTEM"><name>reports the room already ended</name></step>
+        <scenario id="SCN_14" key="SC-000014" scenarioType="Primary">
+            <name>Archive a room</name>
+        </scenario>
+        <scenario id="SCN_13" key="SC-000013" scenarioType="Primary">
+            <name>Rehearse in test</name>
+            <steps><stepRef>STP_1</stepRef></steps>
+        </scenario>
+    </scenarios>
+    <tags>
+        <tagAssignment entityType="Scenario" entityRef="SCN_8" token="ui[green]"/>
+        <tagAssignment entityType="UseCase" entityRef="UC_5" token="smoke test"/>
+        <tagAssignment entityType="UseCase" entityRef="UC_15" token="release:2.3"/>
+        <tagAssignment entityType="Scenario" entityRef="SCN_8" token="smoke test"/>
+        <tagAssignment entityType="UseCase" entityRef="UC_5" token="release:2.2[blue]"/>
+    </tags>
+</project>

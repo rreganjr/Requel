@@ -118,6 +118,8 @@ public class McpReadService {
 						projectNameSchema()),
 				new McpToolDescriptor("getEntityByKey", QueryDescriptions.GET_ENTITY_BY_KEY,
 						entityKeySchema()),
+				new McpToolDescriptor("runReport", QueryDescriptions.RUN_REPORT,
+						runReportSchema()),
 				new McpToolDescriptor("listBaselines", QueryDescriptions.LIST_BASELINES,
 						projectNameSchema()),
 				new McpToolDescriptor("diffBaselines", QueryDescriptions.DIFF_BASELINES,
@@ -217,6 +219,9 @@ public class McpReadService {
 					requiredText(arguments, "projectName"));
 			case "getEntityByKey" -> projectQueryGateway.getEntityByKey(
 					requiredText(arguments, "projectName"), requiredText(arguments, "key"));
+			case "runReport" -> projectQueryGateway.runReport(
+					requiredText(arguments, "projectName"), requiredText(arguments, "generator"),
+					reportParameters(arguments));
 			case "listBaselines" -> projectQueryGateway.listBaselines(
 					requiredText(arguments, "projectName"));
 			case "diffBaselines" -> projectQueryGateway.diffBaselines(
@@ -455,6 +460,45 @@ public class McpReadService {
 		properties.put("key", property("string", QueryDescriptions.ENTITY_KEY));
 		return Map.of("type", "object", "properties", properties,
 				"required", List.of("projectName", "key"), "additionalProperties", false);
+	}
+
+	/** #496: the project, the generator, and its parameters; tag is the Gherkin one, by name. */
+	private Map<String, Object> runReportSchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("generator", property("string", QueryDescriptions.REPORT_GENERATOR));
+		properties.put("tag", property("string", QueryDescriptions.REPORT_TAG));
+		properties.put("parameters", Map.of("type", "object",
+				"additionalProperties", Map.of("type", "string"),
+				"description", QueryDescriptions.REPORT_PARAMETERS));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "generator"), "additionalProperties", false);
+	}
+
+	/** #496: the parameters object, with tag added when given on its own. */
+	private static Map<String, String> reportParameters(JsonNode arguments) {
+		Map<String, String> parameters = new java.util.LinkedHashMap<>();
+		JsonNode given = arguments == null ? null : arguments.get("parameters");
+		if (given != null && !given.isNull()) {
+			if (!given.isObject()) {
+				throw new McpInvalidParamsException("Field parameters must be an object.");
+			}
+			given.fields().forEachRemaining(field -> {
+				if (!field.getValue().isTextual()) {
+					throw new McpInvalidParamsException("Parameter " + field.getKey()
+							+ " must be a string.");
+				}
+				parameters.put(field.getKey(), field.getValue().asText());
+			});
+		}
+		String tag = optionalText(arguments, "tag");
+		if (tag != null) {
+			if (parameters.containsKey("tag") && !tag.equals(parameters.get("tag"))) {
+				throw new McpInvalidParamsException("tag is given twice, with different values.");
+			}
+			parameters.put("tag", tag);
+		}
+		return parameters;
 	}
 
 	/** #500: the project, the older baseline and the optional newer one. */

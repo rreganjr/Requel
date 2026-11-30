@@ -41,7 +41,7 @@ import picocli.CommandLine.Option;
                 ProjectsCommand.class, ProjectCommand.class, GlossaryCommand.class,
                 OpenIssuesCommand.class, TraceabilityCommand.class, BaselinesCommand.class,
                 BaselineDiffCommand.class, SearchCommand.class, EntityCommand.class,
-                EntityKeyCommand.class, ContextCommand.class, ContentCommand.class, ReviewCommand.class,
+                EntityKeyCommand.class, ReportCommand.class, ContextCommand.class, ContentCommand.class, ReviewCommand.class,
                 ServerInfoCommand.class, LoginCommand.class, LogoutCommand.class})
 public class RequelCli implements Runnable {
 
