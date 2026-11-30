@@ -66,11 +66,13 @@ import jakarta.validation.constraints.Size;
  * @author ron
  */
 @Entity
-@Table(name = "actors", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name" }) })
+@Table(name = "actors", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name" }),
+		@UniqueConstraint(name = "uk_actors_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @XmlRootElement(name = "actor", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "actor", namespace = "http://www.rreganjr.com/requel")
-public class ActorImpl extends AbstractReviewableEntity implements Actor, Taggable {
+public class ActorImpl extends AbstractKeyedEntity implements Actor, Taggable {
 	static final long serialVersionUID = 0L;
 
 	private Set<ActorContainer> referers = new TreeSet<ActorContainer>(ActorContainer.COMPARATOR);

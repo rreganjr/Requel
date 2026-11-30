@@ -116,6 +116,8 @@ public class McpReadService {
 						minSeveritySchema()),
 				new McpToolDescriptor("getTraceability", QueryDescriptions.GET_TRACEABILITY,
 						projectNameSchema()),
+				new McpToolDescriptor("getEntityByKey", QueryDescriptions.GET_ENTITY_BY_KEY,
+						entityKeySchema()),
 				new McpToolDescriptor("listBaselines", QueryDescriptions.LIST_BASELINES,
 						projectNameSchema()),
 				new McpToolDescriptor("diffBaselines", QueryDescriptions.DIFF_BASELINES,
@@ -213,6 +215,8 @@ public class McpReadService {
 					requiredText(arguments, "projectName"));
 			case "getTraceability" -> projectQueryGateway.getTraceability(
 					requiredText(arguments, "projectName"));
+			case "getEntityByKey" -> projectQueryGateway.getEntityByKey(
+					requiredText(arguments, "projectName"), requiredText(arguments, "key"));
 			case "listBaselines" -> projectQueryGateway.listBaselines(
 					requiredText(arguments, "projectName"));
 			case "diffBaselines" -> projectQueryGateway.diffBaselines(
@@ -442,6 +446,15 @@ public class McpReadService {
 				"required", List.of("projectName", "system", "externalId", "otherSystem",
 						"otherExternalId"),
 				"additionalProperties", false);
+	}
+
+	/** #542: the project and the key. */
+	private Map<String, Object> entityKeySchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("key", property("string", QueryDescriptions.ENTITY_KEY));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "key"), "additionalProperties", false);
 	}
 
 	/** #500: the project, the older baseline and the optional newer one. */

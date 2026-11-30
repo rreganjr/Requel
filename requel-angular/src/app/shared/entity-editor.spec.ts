@@ -38,7 +38,7 @@ class TestBodyComponent {
                        [saveError]="saveError()" [saveRetryable]="true" saveErrorTestid="goal-editor-error"
                        [updateAvailable]="updateAvailable()" updateTestid="goal-update-banner"
                        projectName="Acme" entityType="Goal" [entityId]="entityId()"
-                       [showAnnotations]="showAnnotations()" testid="goal-editor"
+                       [showAnnotations]="showAnnotations()" [entityKey]="entityKey()" testid="goal-editor"
                        (retryLoad)="events.push('retryLoad')" (retrySave)="events.push('retrySave')"
                        (reloadUpdate)="events.push('reloadUpdate')" (dismissUpdate)="events.push('dismissUpdate')"
                        (issueResolved)="events.push('issueResolved')">
@@ -56,6 +56,7 @@ class HostComponent {
   updateAvailable = signal(false);
   entityId = signal<number | null>(7);
   showAnnotations = signal(true);
+  entityKey = signal<string | null>(null);
   events: string[] = [];
 }
 
@@ -116,6 +117,20 @@ describe('EntityEditorComponent (#525)', () => {
     annotations.resolved.emit();
     expect(host.events).toEqual(['issueResolved']);
     expect(el.querySelector('app-sources-section')).toBeTruthy();
+  });
+
+  it('#542: shows the key under the title once ready, and none without one', () => {
+    const { q, host, fixture } = render(h => { h.state.set('ready'); h.entityKey.set('GO-7Q2K9M'); });
+    expect(q('goal-editor-key-value')!.textContent!.trim()).toBe('GO-7Q2K9M');
+    expect(q('goal-editor-key-copy')).toBeTruthy();
+    host.entityKey.set(null);
+    fixture.detectChanges();
+    expect(q('goal-editor-key')).toBeNull();
+  });
+
+  it('#542: shows no key while loading', () => {
+    const { q } = render(h => h.entityKey.set('GO-7Q2K9M'));
+    expect(q('goal-editor-key')).toBeNull();
   });
 
   it('ready: showAnnotations=false leaves out Annotations and keeps Sources', () => {

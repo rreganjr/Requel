@@ -439,6 +439,14 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <!-- #542: an entity's key, a two-letter type prefix (GO goal, ST story, AC actor, UC use case,
+       SC scenario, SP step, GT glossary term), a hyphen and six Crockford base32 characters. -->
+  <xs:simpleType name="entityKey">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="(GO|ST|AC|UC|SC|SP|GT)-[0-9A-HJKMNP-TV-Z]{6}"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:complexType name="abstractTextEntity" abstract="true">
     <xs:complexContent>
       <xs:extension base="tns:abstractProjectOrDomainEntity">
@@ -448,6 +456,9 @@
         <!-- #501: a goal's, story's, use case's, scenario's, actor's or term's review status and
              approval, all absent for an unapproved draft. approvedBy is a username; an approver
              unknown on the importing install keeps the status with the approver unknown. -->
+        <!-- #542: the key a goal, story, use case, scenario, step, actor or term is cited by; absent
+             in exports from before 2.2. Kept on import; a duplicate fails the import. -->
+        <xs:attribute name="key" type="tns:entityKey"/>
         <xs:attribute name="reviewStatus" type="tns:reviewStatus"/>
         <xs:attribute name="approvedBy" type="xs:string"/>
         <xs:attribute name="approvedAt" type="xs:string"/>

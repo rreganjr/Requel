@@ -86,7 +86,7 @@ const STALE_VERSION_MESSAGE =
   providers: [ConfirmationService],
   template: `
     <div class="use-case-editor" data-testid="use-case-editor">
-      <app-entity-editor [title]="isNew() ? 'New Use Case' : useCaseName()" entityLabel="Use case"
+      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Use Case' : useCaseName()" entityLabel="Use case"
                          [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'use-cases']"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="use-case-error"
                          [updateAvailable]="updateAvailable()" updateTestid="use-case-update-banner"
@@ -450,6 +450,8 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
   notFound = signal(false);
   /** #501: the review status and approval, from the last read or save. */
   readonly review = signal<ReviewDto | null>(null);
+  /** #542: the key the entity is cited by; shown in the header with a copy button. */
+  readonly entityKey = signal<string | null>(null);
 
   /** #501: a review command's result: its version and status, without touching the form. */
   onReviewChanged(entity: ReviewedEntity): void {
@@ -458,8 +460,10 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
   }
 
   /** #501: take the review status from a DTO that carries one. */
-  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+  private takeReview(dto: { review?: ReviewDto | null; entityKey?: string | null } | null | undefined): void {
     if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+    // #542: the key never changes, so any DTO that carries it will do.
+    if (dto?.entityKey) this.entityKey.set(dto.entityKey);
   }
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');

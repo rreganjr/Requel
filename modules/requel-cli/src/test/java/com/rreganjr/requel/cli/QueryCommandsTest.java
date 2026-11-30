@@ -365,6 +365,23 @@ class QueryCommandsTest {
     }
 
     @Test
+    void entityKeyShowsTheKeyTypeIdAndName() {
+        QueryGateway gw = mock(QueryGateway.class);
+        when(gw.getEntityByKey("Demo", "go-7q2k9m")).thenReturn(
+                new com.rreganjr.requel.service.api.dto.EntityReferenceDto("Goal", 12L,
+                        "Fewer returns", "GO-7Q2K9M"));
+        EntityKeyCommand cmd = new EntityKeyCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+        cmd.key = "go-7q2k9m";
+
+        String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+
+        assertThat(out).contains("GO-7Q2K9M  Goal #12  Fewer returns");
+    }
+
+    @Test
     void baselinesListsEachWithItsTriggerAndWhoTookIt() {
         QueryGateway gw = mock(QueryGateway.class);
         when(gw.listBaselines("Demo")).thenReturn(List.of(

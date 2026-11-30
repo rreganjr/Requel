@@ -30,6 +30,8 @@ export interface GoalTraceDto {
   actors: EntityReferenceDto[];
   stories: EntityReferenceDto[];
   useCases: EntityReferenceDto[];
+  /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+  entityKey?: string | null;
 }
 
 /** #497: one requirement nothing traces to or from. */

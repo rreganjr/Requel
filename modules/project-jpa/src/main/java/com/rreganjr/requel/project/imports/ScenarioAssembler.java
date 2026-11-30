@@ -84,6 +84,7 @@ public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft
         } else {
             step = new StepImpl(project, createdBy, draft.getName(), draft.getDescription(), type);
         }
+        EntityKeyImports.apply(step, draft.getEntityKey(), unitOfWork); // #542
         applyActorRole(step, draft, unitOfWork);
         unitOfWork.register(StepImpl.class, draft.getExternalId(), step);
         unitOfWork.register(com.rreganjr.requel.project.Step.class, draft.getExternalId(), step);

@@ -35,6 +35,13 @@ public record UseCaseContentDto(
         List<Long> actorIds,
         List<Long> storyIds,
         List<String> tags,
-        AnnotationsDto annotations
+        AnnotationsDto annotations,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public UseCaseContentDto(Long id, int version, String name, String text, Long primaryActorId, Long primaryScenarioId, List<Long> additionalScenarioIds, List<Long> goalIds, List<Long> actorIds, List<Long> storyIds, List<String> tags, AnnotationsDto annotations) {
+        this(id, version, name, text, primaryActorId, primaryScenarioId, additionalScenarioIds, goalIds, actorIds, storyIds, tags, annotations, null);
+    }
+
 }

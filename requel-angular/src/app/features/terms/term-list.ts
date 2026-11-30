@@ -43,7 +43,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
 
       <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search terms..."
-                      [globalFilterFields]="['name', 'text', 'canonicalTermName', 'createdBy']"
+                      [globalFilterFields]="['name', 'text', 'canonicalTermName', 'createdBy', 'entityKey']"
                       testid="term-list" (rowClick)="onRowSelect({ data: $event })"
                       emptyTitle="No glossary terms yet"
                       emptyMessage="Define the shared vocabulary this project relies on."
@@ -103,6 +103,7 @@ export class TermListComponent implements OnInit {
   ngOnInit(): void {
     this.columns = [
       { field: 'name', header: 'Term', sortable: true, link: t => ['/projects', this.projectName, 'terms', t.id] },
+      { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Definition', cellTemplate: this.textCell },
       { field: 'canonicalTermName', header: 'Canonical Term', sortable: true, cellTemplate: this.canonicalCell },

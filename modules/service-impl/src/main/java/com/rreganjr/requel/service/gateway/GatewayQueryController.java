@@ -145,6 +145,13 @@ public class GatewayQueryController {
         return queryGateway.getTraceability(name);
     }
 
+    /** #542: the entity with a key. */
+    @GetMapping("/projects/{name}/entities/by-key/{key}")
+    public com.rreganjr.requel.service.api.dto.EntityReferenceDto getEntityByKey(
+            @PathVariable String name, @PathVariable String key) {
+        return queryGateway.getEntityByKey(name, key);
+    }
+
     /** #500: the project's baselines, newest first. */
     @GetMapping("/projects/{name}/baselines")
     public java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(

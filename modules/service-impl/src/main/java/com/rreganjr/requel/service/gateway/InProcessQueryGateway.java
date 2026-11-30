@@ -147,19 +147,19 @@ public class InProcessQueryGateway implements QueryGateway {
 			neighbors.put("referencedByUseCases", nullToEmpty(actor.referencedByUseCases()));
 			neighbors.put("referencedByStories", nullToEmpty(actor.referencedByStories()));
 		} else if (entity instanceof UseCaseDto useCase) {
-			neighbors.put("goals", refs("Goal", useCase.goals(), GoalDto::id, GoalDto::name));
-			neighbors.put("actors", refs("Actor", useCase.actors(), ActorDto::id, ActorDto::name));
-			neighbors.put("stories", refs("Story", useCase.stories(), StoryDto::id, StoryDto::name));
+			neighbors.put("goals", refs("Goal", useCase.goals(), GoalDto::id, GoalDto::name, GoalDto::entityKey));
+			neighbors.put("actors", refs("Actor", useCase.actors(), ActorDto::id, ActorDto::name, ActorDto::entityKey));
+			neighbors.put("stories", refs("Story", useCase.stories(), StoryDto::id, StoryDto::name, StoryDto::entityKey));
 			List<EntityReferenceDto> scenarios = new ArrayList<>();
 			if (useCase.scenarioId() != null) {
 				scenarios.add(new EntityReferenceDto("Scenario", useCase.scenarioId(),
 						useCase.scenarioName()));
 			}
 			scenarios.addAll(refs("Scenario", useCase.additionalScenarios(), ScenarioDto::id,
-					ScenarioDto::name));
+					ScenarioDto::name, ScenarioDto::entityKey));
 			neighbors.put("scenarios", scenarios);
 		} else if (entity instanceof ScenarioDto scenario) {
-			neighbors.put("steps", refs("Step", scenario.steps(), StepDto::id, StepDto::name));
+			neighbors.put("steps", refs("Step", scenario.steps(), StepDto::id, StepDto::name, StepDto::entityKey));
 		} else if (entity instanceof GlossaryTermDto term) {
 			if (term.canonicalTermId() != null) {
 				neighbors.put("canonicalTerm", List.of(new EntityReferenceDto("GlossaryTerm",
@@ -213,13 +213,14 @@ public class InProcessQueryGateway implements QueryGateway {
 	}
 
 	private static <T> List<EntityReferenceDto> refs(String entityType, List<T> items,
-			Function<T, Long> idFn, Function<T, String> nameFn) {
+			Function<T, Long> idFn, Function<T, String> nameFn, Function<T, String> keyFn) {
 		if (items == null) {
 			return List.of();
 		}
 		List<EntityReferenceDto> refs = new ArrayList<>(items.size());
 		for (T item : items) {
-			refs.add(new EntityReferenceDto(entityType, idFn.apply(item), nameFn.apply(item)));
+			refs.add(new EntityReferenceDto(entityType, idFn.apply(item), nameFn.apply(item),
+					keyFn.apply(item)));
 		}
 		return refs;
 	}
@@ -265,6 +266,13 @@ public class InProcessQueryGateway implements QueryGateway {
 			String otherExternalId) {
 		return serviceRead(() -> requireProvenance().compareSources(projectName, system,
 				externalId, otherSystem, otherExternalId));
+	}
+
+	/** #542 */
+	@Override
+	public EntityReferenceDto getEntityByKey(String projectName, String key) {
+		return unwrap(projectQueryController.getEntityByKey(projectName, key),
+				EntityReferenceDto.class);
 	}
 
 	private com.rreganjr.requel.service.baseline.BaselineQueryController baselineQueryController;

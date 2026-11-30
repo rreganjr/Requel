@@ -80,7 +80,7 @@ const SEPARATOR = '; ';
   providers: [ConfirmationService],
   template: `
     <div class="term-editor" data-testid="term-editor">
-      <app-entity-editor [title]="isNew() ? 'New Glossary Term' : termName()" entityLabel="Glossary term" noun="term"
+      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Glossary Term' : termName()" entityLabel="Glossary term" noun="term"
                          [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'terms']"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="term-error"
                          [updateAvailable]="updateAvailable()" updateTestid="term-update-banner"
@@ -325,6 +325,8 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   notFound = signal(false);
   /** #501: the review status and approval, from the last read or save. */
   readonly review = signal<ReviewDto | null>(null);
+  /** #542: the key the entity is cited by; shown in the header with a copy button. */
+  readonly entityKey = signal<string | null>(null);
 
   /** #501: a review command's result: its version and status, without touching the form. */
   onReviewChanged(entity: ReviewedEntity): void {
@@ -333,8 +335,10 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   }
 
   /** #501: take the review status from a DTO that carries one. */
-  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+  private takeReview(dto: { review?: ReviewDto | null; entityKey?: string | null } | null | undefined): void {
     if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+    // #542: the key never changes, so any DTO that carries it will do.
+    if (dto?.entityKey) this.entityKey.set(dto.entityKey);
   }
   /** #501: the term's version, for the review commands (a term's own edits don't send one). */
   protected version: number | null = null;

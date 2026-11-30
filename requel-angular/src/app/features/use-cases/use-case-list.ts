@@ -41,7 +41,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
 
       <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search use cases..."
-                      [globalFilterFields]="['name', 'primaryActorName', 'createdBy']"
+                      [globalFilterFields]="['name', 'primaryActorName', 'createdBy', 'entityKey']"
                       testid="use-case-list" (rowClick)="onSelect({ data: $event })"
                       emptyTitle="No use cases yet"
                       emptyMessage="Capture the goals actors accomplish with this system."
@@ -94,6 +94,7 @@ export class UseCaseListComponent implements OnInit {
   async ngOnInit(): Promise<void> {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: uc => ['/projects', this.projectName, 'use-cases', uc.id] },
+      { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'primaryActorName', header: 'Primary Actor', cellTemplate: this.primaryActorCell },
       { field: 'createdBy', header: 'Created By', sortable: true }

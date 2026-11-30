@@ -52,8 +52,15 @@ public record StoryDto(
         List<EntityReferenceDto> actors,
         List<EntityReferenceDto> referencedBy,
         /** #501: the review status and approval; absent where a DTO is built without it. */
-        ReviewDto review
+        ReviewDto review,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public StoryDto(Long id, int version, String name, String text, String storyType, String createdBy, String primaryActorName, List<EntityReferenceDto> goals, List<EntityReferenceDto> actors, List<EntityReferenceDto> referencedBy, ReviewDto review) {
+        this(id, version, name, text, storyType, createdBy, primaryActorName, goals, actors, referencedBy, review, null);
+    }
+
     /** Without the review status (#501): the builders that don't need it. */
     public StoryDto(Long id, int version, String name, String text, String storyType, String createdBy, String primaryActorName, List<EntityReferenceDto> goals, List<EntityReferenceDto> actors, List<EntityReferenceDto> referencedBy) {
         this(id, version, name, text, storyType, createdBy, primaryActorName, goals, actors, referencedBy, null);

@@ -63,6 +63,7 @@ public class GlossaryTermAssembler implements AggregateAssembler<GlossaryTermImp
         term.setText(draft.getText());
         project.getGlossaryTerms().add(term);
         ReviewImports.apply(term, draft.getReview(), unitOfWork, userRepository); // #501
+        EntityKeyImports.apply(term, draft.getEntityKey(), unitOfWork); // #542
         unitOfWork.register(GlossaryTermImpl.class, draft.getExternalId(), term);
         unitOfWork.register(com.rreganjr.requel.project.GlossaryTerm.class, draft.getExternalId(), term);
         return term;

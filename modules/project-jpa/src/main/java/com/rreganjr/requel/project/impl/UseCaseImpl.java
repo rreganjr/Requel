@@ -62,11 +62,13 @@ import jakarta.validation.constraints.Size;
  * @author ron
  */
 @Entity
-@Table(name = "usecases", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name" }) })
+@Table(name = "usecases", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name" }),
+		@UniqueConstraint(name = "uk_usecases_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @XmlRootElement(name = "usecase", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "usecase", namespace = "http://www.rreganjr.com/requel")
-public class UseCaseImpl extends AbstractReviewableEntity implements UseCase, Taggable {
+public class UseCaseImpl extends AbstractKeyedEntity implements UseCase, Taggable {
 	static final long serialVersionUID = 0L;
 
 	private Actor primaryActor;

@@ -162,6 +162,15 @@ public interface QueryGateway {
         throw new UnsupportedOperationException("getTraceability is not supported by this gateway");
     }
 
+    /**
+     * #542: the entity with this key (any case, with Crockford's look-alikes), as its type, id,
+     * name and key.
+     */
+    default com.rreganjr.requel.service.api.dto.EntityReferenceDto getEntityByKey(
+            String projectName, String key) {
+        throw new UnsupportedOperationException("getEntityByKey is not supported by this gateway");
+    }
+
     /** #500: the project's baselines, newest first. */
     default java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
             String projectName) {

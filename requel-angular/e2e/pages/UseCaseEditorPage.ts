@@ -81,7 +81,9 @@ export class UseCaseEditorPage {
   }
 
   async copy(): Promise<void> {
-    await this.page.getByRole('button', { name: 'Copy' }).click();
+    // Scoped to the header actions: the key under the title (#542) has its own copy button,
+    // named "Copy key UC-…", which a bare name: 'Copy' also matches.
+    await this.page.locator('.page-actions').getByRole('button', { name: 'Copy' }).click();
     const [response] = await Promise.all([
       this.page.waitForResponse(r => r.url().includes('/api/commands/CopyUseCase')),
       this.page.getByRole('button', { name: 'Yes' }).click(),

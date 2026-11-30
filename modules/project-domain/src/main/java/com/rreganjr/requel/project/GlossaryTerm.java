@@ -30,7 +30,7 @@ import java.util.Set;
  * 
  * @author ron
  */
-public interface GlossaryTerm extends Reviewable {
+public interface GlossaryTerm extends Reviewable, Keyed {
 
 	/**
 	 * @return The term that is considered the primary/prefered way of

@@ -44,5 +44,12 @@ public record StepSummaryDto(
     Long actorId,
     String actorName,
     /** #468: the name as it reads with the actor filled in (the name itself when no role). */
-    String displayName
-) {}
+    String displayName,
+    /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+    String entityKey
+) {
+    /** Without the #542 key. */
+    public StepSummaryDto(Long id, String name, String text, String scenarioType, int usedIn, int openIssues, String highestOpenSeverity, String actorRole, Long actorId, String actorName, String displayName) {
+        this(id, name, text, scenarioType, usedIn, openIssues, highestOpenSeverity, actorRole, actorId, actorName, displayName, null);
+    }
+}

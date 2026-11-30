@@ -69,7 +69,7 @@ const STEP_TYPE_OPTIONS = [
   ],
   template: `
     <div class="step-editor" data-testid="step-editor">
-      <app-entity-editor eyebrow="Step" [title]="stepName()" entityLabel="Step" [loadingLines]="3"
+      <app-entity-editor eyebrow="Step" [entityKey]="step()?.entityKey ?? null" [title]="stepName()" entityLabel="Step" [loadingLines]="3"
                          [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'steps']"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="step-error"
                          [projectName]="projectName" entityType="Step" [entityId]="stepId()" testid="step-editor"

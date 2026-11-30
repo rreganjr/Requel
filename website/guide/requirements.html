@@ -232,6 +232,29 @@
       <code>RevokeApproval</code> commands, for MCP and <code>requel run</code>.</p>
   </section>
 
+  <section id="keys">
+    <h2>Requirement keys</h2>
+    <p>Every goal, story, actor, use case, scenario, step and glossary term has a key, such as
+      <code>GO-7Q2K9M</code>, shown under the editor&rsquo;s title with a button that copies it.
+      Use the key to cite the item in a commit, a test, a task or a ticket.</p>
+    <ul>
+      <li>The two letters say what kind of item it is: <code>GO</code> goal, <code>ST</code> story,
+        <code>AC</code> actor, <code>UC</code> use case, <code>SC</code> scenario, <code>SP</code>
+        step and <code>GT</code> glossary term. Six letters and digits follow.</li>
+      <li>A key is given when the item is created and never changes: not when it is edited or
+        renamed, and not when the project is exported and imported. A deleted item&rsquo;s key
+        isn&rsquo;t given to another item, and a copy gets its own key.</li>
+      <li>A step shared by several scenarios has one key. Its number in each scenario is still
+        shown, but that changes when steps are added or moved, so cite the key.</li>
+      <li>The lists have a <strong>Key</strong> column, and the traceability page shows keys.
+        Searching for a key opens that item first; case doesn&rsquo;t matter.</li>
+      <li>The <a href="reports.html">ticket and HTML reports</a> show every item&rsquo;s key, so
+        removing an item doesn&rsquo;t renumber the others.</li>
+      <li>On the command line, <code>requel entity-key Requel GO-7Q2K9M</code> shows the item a
+        key names; MCP clients use the <code>getEntityByKey</code> tool.</li>
+    </ul>
+  </section>
+
   <section id="sources">
     <h2>Sources</h2>
     <p>Requirements created by a tool from a ticket or a document (through the

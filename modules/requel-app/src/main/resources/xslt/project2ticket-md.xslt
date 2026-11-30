@@ -9,6 +9,8 @@
 
   Rules that keep the output byte-identical for an unchanged project:
   - every list is sorted by the numeric part of its id (creation order), never by export order;
+  - entities are cited by their key (#542), never by position, so deleting one changes no other
+    line;
   - no dates, no generate-id();
   - names and text go through normalize-space, so the export's indentation never leaks in.
 
@@ -71,17 +73,26 @@
 		<xsl:call-template name="traceability" />
 	</xsl:template>
 
-	<!-- Goals: numbered, name and text. -->
+	<!-- Goals: key, name and text (#542: cited by key, so deleting one renumbers nothing). -->
 	<xsl:template name="goals">
 		<xsl:if test="rp:goals/rp:goal">
 			<xsl:value-of select="$nl" /><xsl:text>## Goals</xsl:text><xsl:value-of select="$nl" /><xsl:value-of select="$nl" />
 			<xsl:for-each select="rp:goals/rp:goal">
 				<xsl:sort select="substring-after(@id, '_')" data-type="number" />
-				<xsl:value-of select="position()" /><xsl:text>. **</xsl:text>
+				<xsl:text>- </xsl:text><xsl:call-template name="key-code" /><xsl:text>**</xsl:text>
 				<xsl:value-of select="normalize-space(rp:name)" /><xsl:text>**</xsl:text>
 				<xsl:call-template name="dash-text" />
 				<xsl:value-of select="$nl" />
 			</xsl:for-each>
+		</xsl:if>
+	</xsl:template>
+
+	<!-- #542: an entity's key in backticks and a space, the way a reader cites it; nothing for an
+	     export from before keys. -->
+	<xsl:template name="key-code">
+		<xsl:param name="entity" select="." />
+		<xsl:if test="string-length($entity/@key) > 0">
+			<xsl:text>`</xsl:text><xsl:value-of select="$entity/@key" /><xsl:text>` </xsl:text>
 		</xsl:if>
 	</xsl:template>
 
@@ -91,7 +102,7 @@
 			<xsl:value-of select="$nl" /><xsl:text>## Actors</xsl:text><xsl:value-of select="$nl" /><xsl:value-of select="$nl" />
 			<xsl:for-each select="rp:actors/rp:actor">
 				<xsl:sort select="substring-after(@id, '_')" data-type="number" />
-				<xsl:text>- **</xsl:text><xsl:value-of select="normalize-space(rp:name)" /><xsl:text>**</xsl:text>
+				<xsl:text>- </xsl:text><xsl:call-template name="key-code" /><xsl:text>**</xsl:text><xsl:value-of select="normalize-space(rp:name)" /><xsl:text>**</xsl:text>
 				<xsl:call-template name="dash-text" />
 				<xsl:value-of select="$nl" />
 			</xsl:for-each>
@@ -105,7 +116,7 @@
 			<xsl:for-each select="rp:usecases/rp:usecase">
 				<xsl:sort select="substring-after(@id, '_')" data-type="number" />
 				<xsl:value-of select="$nl" />
-				<xsl:text>### </xsl:text><xsl:value-of select="normalize-space(rp:name)" /><xsl:value-of select="$nl" />
+				<xsl:text>### </xsl:text><xsl:call-template name="key-code" /><xsl:value-of select="normalize-space(rp:name)" /><xsl:value-of select="$nl" />
 				<xsl:if test="string-length(normalize-space(rp:text)) > 0">
 					<xsl:value-of select="$nl" /><xsl:value-of select="normalize-space(rp:text)" /><xsl:value-of select="$nl" />
 				</xsl:if>
@@ -179,6 +190,7 @@
 		</xsl:call-template>
 		<xsl:value-of select="$nl" />
 		<xsl:text>**</xsl:text><xsl:value-of select="$label" /><xsl:text>: </xsl:text>
+		<xsl:call-template name="key-code"><xsl:with-param name="entity" select="$scenario" /></xsl:call-template>
 		<xsl:call-template name="reads-as">
 			<xsl:with-param name="entity" select="$scenario" />
 			<xsl:with-param name="primary" select="$primary" />
@@ -210,6 +222,7 @@
 				<xsl:with-param name="what" select="concat('step ', ., ' of scenario ', $scenario/@id)" />
 			</xsl:call-template>
 			<xsl:value-of select="$indent" /><xsl:value-of select="position()" /><xsl:text>. </xsl:text>
+			<xsl:call-template name="key-code"><xsl:with-param name="entity" select="$step" /></xsl:call-template>
 			<xsl:call-template name="reads-as">
 				<xsl:with-param name="entity" select="$step" />
 				<xsl:with-param name="primary" select="$primary" />
@@ -231,7 +244,7 @@
 			<xsl:value-of select="$nl" /><xsl:text>## Glossary</xsl:text><xsl:value-of select="$nl" /><xsl:value-of select="$nl" />
 			<xsl:for-each select="rp:glossary/rp:term">
 				<xsl:sort select="substring-after(@id, '_')" data-type="number" />
-				<xsl:text>- **</xsl:text><xsl:value-of select="normalize-space(rp:name)" /><xsl:text>**</xsl:text>
+				<xsl:text>- </xsl:text><xsl:call-template name="key-code" /><xsl:text>**</xsl:text><xsl:value-of select="normalize-space(rp:name)" /><xsl:text>**</xsl:text>
 				<xsl:call-template name="dash-text" />
 				<xsl:if test="string-length(@canonicalTerm) > 0">
 					<xsl:text> (see **</xsl:text>
@@ -275,7 +288,7 @@
 					<xsl:sort select="substring-after(@id, '_')" data-type="number" />
 					<xsl:if test="position() > 1"><xsl:text>, </xsl:text></xsl:if>
 					<xsl:call-template name="type-label" />
-					<xsl:text> "</xsl:text><xsl:value-of select="normalize-space(rp:name)" /><xsl:text>"</xsl:text>
+					<xsl:text> </xsl:text><xsl:call-template name="key-code" /><xsl:text>"</xsl:text><xsl:value-of select="normalize-space(rp:name)" /><xsl:text>"</xsl:text>
 					<xsl:if test="contains(concat(' ', normalize-space($issue/@staleOn), ' '), concat(' ', @id, ' '))">
 						<xsl:text> (stale: the entity changed since this was raised)</xsl:text>
 					</xsl:if>

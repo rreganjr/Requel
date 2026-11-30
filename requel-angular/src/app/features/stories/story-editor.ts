@@ -75,7 +75,7 @@ const STALE_VERSION_MESSAGE =
   providers: [ConfirmationService],
   template: `
     <div class="story-editor" data-testid="story-editor">
-      <app-entity-editor [title]="isNew() ? 'New Story' : storyName()" entityLabel="Story"
+      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Story' : storyName()" entityLabel="Story"
                          [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'stories']"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="story-editor-error"
                          [updateAvailable]="updateAvailable()" updateTestid="story-update-banner"
@@ -341,6 +341,8 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   notFound = signal(false);
   /** #501: the review status and approval, from the last read or save. */
   readonly review = signal<ReviewDto | null>(null);
+  /** #542: the key the entity is cited by; shown in the header with a copy button. */
+  readonly entityKey = signal<string | null>(null);
 
   /** #501: a review command's result: its version and status, without touching the form. */
   onReviewChanged(entity: ReviewedEntity): void {
@@ -349,8 +351,10 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   }
 
   /** #501: take the review status from a DTO that carries one. */
-  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+  private takeReview(dto: { review?: ReviewDto | null; entityKey?: string | null } | null | undefined): void {
     if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+    // #542: the key never changes, so any DTO that carries it will do.
+    if (dto?.entityKey) this.entityKey.set(dto.entityKey);
   }
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');

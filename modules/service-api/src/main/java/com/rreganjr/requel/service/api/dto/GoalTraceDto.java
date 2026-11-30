@@ -35,6 +35,13 @@ public record GoalTraceDto(
         List<EntityReferenceDto> stakeholders,
         List<EntityReferenceDto> actors,
         List<EntityReferenceDto> stories,
-        List<EntityReferenceDto> useCases
+        List<EntityReferenceDto> useCases,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public GoalTraceDto(Long id, String name, boolean realized, List<EntityReferenceDto> stakeholders, List<EntityReferenceDto> actors, List<EntityReferenceDto> stories, List<EntityReferenceDto> useCases) {
+        this(id, name, realized, stakeholders, actors, stories, useCases, null);
+    }
+
 }

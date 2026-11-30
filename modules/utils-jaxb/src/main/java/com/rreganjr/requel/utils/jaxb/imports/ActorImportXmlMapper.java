@@ -47,6 +47,7 @@ public class ActorImportXmlMapper {
                 .goalExternalIds(goalRefs)
                 .glossaryTermExternalIds(glossaryRefs)
                 .review(xml.toReviewState()) // #501
+                .entityKey(xml.getKey()) // #542
                 .build();
     }
 }

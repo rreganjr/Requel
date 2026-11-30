@@ -58,6 +58,7 @@ import com.rreganjr.requel.project.command.GenerateReportCommand;
 import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.Keyed;
 import com.rreganjr.requel.project.GoalContainer;
 import com.rreganjr.requel.project.GoalRelation;
 import com.rreganjr.requel.project.GoalRelationType;
@@ -728,7 +729,7 @@ public class ProjectQueryController {
                 step.getType() != null ? step.getType().name() : null,
                 step.getUsingScenarios().size(),
                 open.count(), open.highestSeverity(),
-                actorRoleOf(step), actorIdOf(step), actorNameOf(step), StepNames.display(step));
+                actorRoleOf(step), actorIdOf(step), actorNameOf(step), StepNames.display(step), keyOf(step));
     }
 
     /**
@@ -766,7 +767,7 @@ public class ProjectQueryController {
     /** #476: a step and the scenarios that use it, by name. */
     public static StepDetailDto toStepDetailDto(Step step) {
         List<EntityReferenceDto> usedIn = step.getUsingScenarios().stream()
-                .map(s -> new EntityReferenceDto("Scenario", s.getId(), s.getName()))
+                .map(s -> new EntityReferenceDto("Scenario", s.getId(), s.getName(), keyOf(s)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
         return new StepDetailDto(step.getId(), step.getVersion(), step.getName(), step.getText(),
@@ -774,7 +775,7 @@ public class ProjectQueryController {
                 step.getCreatedBy() != null ? step.getCreatedBy().getDisplayName() : null,
                 usedIn,
                 actorRoleOf(step), actorIdOf(step), actorNameOf(step), StepNames.display(step),
-                readsIn(step, StepNames.useCasesOf(step)));
+                readsIn(step, StepNames.useCasesOf(step)), keyOf(step));
     }
 
     /**
@@ -890,7 +891,7 @@ public class ProjectQueryController {
                                              Collection<? extends T> items,
                                              java.util.function.Function<T, String> nameExtractor) {
         List<ProjectTreeNodeDto> children = items.stream()
-                .map(item -> new ProjectTreeNodeDto(item.getId(), groupName, nameExtractor.apply(item)))
+                .map(item -> new ProjectTreeNodeDto(item.getId(), groupName, nameExtractor.apply(item), null, keyOf(item)))
                 .sorted(Comparator.comparing(ProjectTreeNodeDto::name))
                 .toList();
         return new ProjectTreeNodeDto(groupName, groupName, children);
@@ -938,7 +939,7 @@ public class ProjectQueryController {
     public static StakeholderDto toStakeholderDetailDto(Stakeholder stakeholder) {
         StakeholderDto summary = toStakeholderDto(stakeholder);
         List<EntityReferenceDto> goals = stakeholder.getGoals().stream()
-                .map(g -> new EntityReferenceDto("Goal", g.getId(), g.getName()))
+                .map(g -> new EntityReferenceDto("Goal", g.getId(), g.getName(), keyOf(g)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
         return new StakeholderDto(
@@ -1042,6 +1043,11 @@ public class ProjectQueryController {
                 blockers);
     }
 
+    /** #542: the entity's key, or null when it isn't a keyed type (stakeholders, the project). */
+    public static String keyOf(Object entity) {
+        return entity instanceof Keyed keyed ? keyed.getEntityKey() : null;
+    }
+
     // ── Goal/Story DTO mappers ────────────────────────────────────────
 
     static GoalDto toGoalSummaryDto(Goal goal) {
@@ -1049,7 +1055,7 @@ public class ProjectQueryController {
                 goal.getId(), goal.getVersion(), goal.getName(), goal.getText(),
                 goal.getCreatedBy() != null ? goal.getCreatedBy().getDisplayName() : null,
                 null, null, null,
-                reviewOf(goal, false));
+                reviewOf(goal, false), keyOf(goal));
     }
 
     public static GoalDto toGoalDetailDto(Goal goal) {
@@ -1077,7 +1083,7 @@ public class ProjectQueryController {
                 goal.getId(), goal.getVersion(), goal.getName(), goal.getText(),
                 goal.getCreatedBy() != null ? goal.getCreatedBy().getDisplayName() : null,
                 fromRelations, toRelations, referers,
-                reviewOf(goal, true));
+                reviewOf(goal, true), keyOf(goal));
     }
 
     static StoryDto toStorySummaryDto(Story story) {
@@ -1087,17 +1093,17 @@ public class ProjectQueryController {
                 story.getCreatedBy() != null ? story.getCreatedBy().getDisplayName() : null,
                 story.getPrimaryActor() != null ? story.getPrimaryActor().getName() : null,
                 null, null, null,
-                reviewOf(story, false));
+                reviewOf(story, false), keyOf(story));
     }
 
     public static StoryDto toStoryDetailDto(Story story) {
         List<EntityReferenceDto> goals = story.getGoals().stream()
-                .map(g -> new EntityReferenceDto("Goal", g.getId(), g.getName()))
+                .map(g -> new EntityReferenceDto("Goal", g.getId(), g.getName(), keyOf(g)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
 
         List<EntityReferenceDto> actors = story.getActors().stream()
-                .map(a -> new EntityReferenceDto("Actor", a.getId(), a.getName()))
+                .map(a -> new EntityReferenceDto("Actor", a.getId(), a.getName(), keyOf(a)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
 
@@ -1113,7 +1119,7 @@ public class ProjectQueryController {
                 story.getCreatedBy() != null ? story.getCreatedBy().getDisplayName() : null,
                 story.getPrimaryActor() != null ? story.getPrimaryActor().getName() : null,
                 goals, actors, referencedBy,
-                reviewOf(story, true));
+                reviewOf(story, true), keyOf(story));
     }
 
     // ── Actor DTO mappers ─────────────────────────────────────────────
@@ -1123,29 +1129,29 @@ public class ProjectQueryController {
                 actor.getId(), actor.getVersion(), actor.getName(), actor.getText(),
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
                 null, null, null,
-                reviewOf(actor, false));
+                reviewOf(actor, false), keyOf(actor));
     }
 
     public static ActorDto toActorDetailDto(Actor actor) {
         List<EntityReferenceDto> goals = actor.getGoals().stream()
-                .map(g -> new EntityReferenceDto("Goal", g.getId(), g.getName()))
+                .map(g -> new EntityReferenceDto("Goal", g.getId(), g.getName(), keyOf(g)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
         List<EntityReferenceDto> referencedByUseCases = actor.getReferers().stream()
                 .filter(r -> r instanceof UseCase)
-                .map(r -> new EntityReferenceDto("UseCase", ((UseCase) r).getId(), ((UseCase) r).getName()))
+                .map(r -> new EntityReferenceDto("UseCase", ((UseCase) r).getId(), ((UseCase) r).getName(), keyOf(r)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
         List<EntityReferenceDto> referencedByStories = actor.getReferers().stream()
                 .filter(r -> r instanceof Story)
-                .map(r -> new EntityReferenceDto("Story", ((Story) r).getId(), ((Story) r).getName()))
+                .map(r -> new EntityReferenceDto("Story", ((Story) r).getId(), ((Story) r).getName(), keyOf(r)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
         return new ActorDto(
                 actor.getId(), actor.getVersion(), actor.getName(), actor.getText(),
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
                 goals, referencedByUseCases, referencedByStories,
-                reviewOf(actor, true));
+                reviewOf(actor, true), keyOf(actor));
     }
 
     static ScenarioDto toScenarioSummaryDto(Scenario scenario) {
@@ -1156,7 +1162,7 @@ public class ProjectQueryController {
                 null, null,
                 actorRoleOf(scenario), actorIdOf(scenario), actorNameOf(scenario),
                 StepNames.display(scenario), null, null,
-                reviewOf(scenario, false));
+                reviewOf(scenario, false), keyOf(scenario));
     }
 
     public static ScenarioDto toScenarioDetailDto(Scenario scenario) {
@@ -1177,14 +1183,14 @@ public class ProjectQueryController {
                     open.count(),
                     open.highestSeverity(),
                     actorRoleOf(step), actorIdOf(step), actorNameOf(step),
-                    StepNames.renderFor(step, scenarioUseCases)));
+                    StepNames.renderFor(step, scenarioUseCases), keyOf(step)));
         }
         List<EntityReferenceDto> referencedBy = List.of();
         if (scenario.getProjectOrDomain() instanceof Project project) {
             referencedBy = project.getUseCases().stream()
                     .filter(uc -> uc.getAdditionalScenarios().stream()
                             .anyMatch(s -> s.getId().equals(scenario.getId())))
-                    .map(uc -> new EntityReferenceDto("UseCase", uc.getId(), uc.getName()))
+                    .map(uc -> new EntityReferenceDto("UseCase", uc.getId(), uc.getName(), keyOf(uc)))
                     .sorted(Comparator.comparing(EntityReferenceDto::name))
                     .toList();
         }
@@ -1197,7 +1203,7 @@ public class ProjectQueryController {
                 StepNames.renderFor(scenario, scenarioUseCases),
                 readsIn(scenario, scenarioUseCases),
                 nameOf(StepNames.singlePrimaryActor(scenarioUseCases)),
-                reviewOf(scenario, true));
+                reviewOf(scenario, true), keyOf(scenario));
     }
 
     public static UseCaseDto toUseCaseSummaryDto(UseCase uc) {
@@ -1209,20 +1215,20 @@ public class ProjectQueryController {
                 uc.getScenario() != null ? StepNames.render(uc.getScenario(), uc.getPrimaryActor()) : null,
                 uc.getScenario() != null ? uc.getScenario().getSteps().size() : null,
                 null, null, null, null,
-                reviewOf(uc, false));
+                reviewOf(uc, false), keyOf(uc));
     }
 
     public static UseCaseDto toUseCaseDetailDto(UseCase uc) {
         List<GoalDto> goals = uc.getGoals().stream()
                 .map(g -> new GoalDto(g.getId(), g.getVersion(), g.getName(), g.getText(),
                         g.getCreatedBy() != null ? g.getCreatedBy().getDisplayName() : null,
-                        null, null, null))
+                        null, null, null, null, keyOf(g)))
                 .sorted(Comparator.comparing(GoalDto::name, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         List<ActorDto> actors = uc.getActors().stream()
                 .map(a -> new ActorDto(a.getId(), a.getVersion(), a.getName(), a.getText(),
                         a.getCreatedBy() != null ? a.getCreatedBy().getDisplayName() : null,
-                        null, null, null))
+                        null, null, null, null, keyOf(a)))
                 .sorted(Comparator.comparing(ActorDto::name))
                 .toList();
         List<StoryDto> stories = uc.getStories().stream()
@@ -1230,7 +1236,7 @@ public class ProjectQueryController {
                         s.getStoryType() != null ? s.getStoryType().name() : null,
                         s.getCreatedBy() != null ? s.getCreatedBy().getDisplayName() : null,
                         s.getPrimaryActor() != null ? s.getPrimaryActor().getName() : null,
-                        null, null, null))
+                        null, null, null, null, keyOf(s)))
                 .sorted(Comparator.comparing(StoryDto::name, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         List<ScenarioDto> additionalScenarios = uc.getAdditionalScenarios().stream()
@@ -1239,7 +1245,7 @@ public class ProjectQueryController {
                         s.getCreatedBy() != null ? s.getCreatedBy().getDisplayName() : null,
                         null, null,
                         actorRoleOf(s), actorIdOf(s), actorNameOf(s),
-                        StepNames.render(s, uc.getPrimaryActor()), null, null))
+                        StepNames.render(s, uc.getPrimaryActor()), null, null, null, keyOf(s)))
                 .sorted(Comparator.comparing(ScenarioDto::name, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         return new UseCaseDto(
@@ -1250,7 +1256,7 @@ public class ProjectQueryController {
                 uc.getScenario() != null ? StepNames.render(uc.getScenario(), uc.getPrimaryActor()) : null,
                 uc.getScenario() != null ? uc.getScenario().getSteps().size() : null,
                 goals, actors, stories, additionalScenarios,
-                reviewOf(uc, true));
+                reviewOf(uc, true), keyOf(uc));
     }
 
     /**
@@ -1464,17 +1470,17 @@ public class ProjectQueryController {
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getId() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getName() : null,
                 null, null, null,
-                reviewOf(t, false));
+                reviewOf(t, false), keyOf(t));
     }
 
     public static GlossaryTermDto toGlossaryTermDetailDto(GlossaryTerm t) {
         List<EntityReferenceDto> alternates = t.getAlternateTerms().stream()
-                .map(a -> new EntityReferenceDto("GlossaryTerm", a.getId(), a.getName()))
+                .map(a -> new EntityReferenceDto("GlossaryTerm", a.getId(), a.getName(), keyOf(a)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         List<EntityReferenceDto> referers = t.getReferers().stream()
                 .map(e -> new EntityReferenceDto(
-                        e.getProjectOrDomainEntityInterface().getSimpleName(), e.getId(), e.getName()))
+                        e.getProjectOrDomainEntityInterface().getSimpleName(), e.getId(), e.getName(), keyOf(e)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         return new GlossaryTermDto(
@@ -1483,7 +1489,7 @@ public class ProjectQueryController {
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getId() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getName() : null,
                 alternates, referers, synonymUses(t),
-                reviewOf(t, true));
+                reviewOf(t, true), keyOf(t));
     }
 
     /**
@@ -1513,7 +1519,7 @@ public class ProjectQueryController {
                             || (e instanceof TextEntity text
                                     && TermTextMatcher.contains(text.getText(), synonym.getName()))))
                     .map(e -> new EntityReferenceDto(
-                            e.getProjectOrDomainEntityInterface().getSimpleName(), e.getId(), e.getName()))
+                            e.getProjectOrDomainEntityInterface().getSimpleName(), e.getId(), e.getName(), keyOf(e)))
                     .sorted(Comparator.comparing(EntityReferenceDto::name, Comparator.nullsLast(Comparator.naturalOrder())))
                     .toList();
             if (!using.isEmpty()) {
@@ -1692,6 +1698,27 @@ public class ProjectQueryController {
     }
 
     /**
+     * #542: GET /api/projects/{name}/entities/by-key/{key} — the goal, story, actor, use case,
+     * scenario, step or glossary term with that key (any case, with Crockford's look-alikes), as
+     * a reference with its type, id, name and key. 404 for no such project or key; 403 without
+     * read access.
+     */
+    @GetMapping("/{name}/entities/by-key/{key}")
+    public ResponseEntity<?> getEntityByKey(@PathVariable String name, @PathVariable String key) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return projectSearchService.findByKey(project, key)
+                    .<ResponseEntity<?>>map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.notFound().build());
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
      * #497: what references each goal, and the requirements nothing traces to or from. 403
      * without read access; 404 for no such project.
      */
@@ -1802,14 +1829,14 @@ public class ProjectQueryController {
         if (container instanceof Stakeholder stakeholder) {
             return new EntityReferenceDto(
                     stakeholder.getProjectOrDomainEntityInterface().getSimpleName(),
-                    stakeholder.getId(), stakeholder.getDisplayName());
+                    stakeholder.getId(), stakeholder.getDisplayName(), keyOf(stakeholder));
         }
         if (container instanceof ProjectOrDomainEntity entity) {
             String typeName = entity.getProjectOrDomainEntityInterface().getSimpleName();
-            return new EntityReferenceDto(typeName, entity.getId(), entity.getName());
+            return new EntityReferenceDto(typeName, entity.getId(), entity.getName(), keyOf(entity));
         }
         if (container instanceof ProjectOrDomain pod) {
-            return new EntityReferenceDto("Project", pod.getId(), pod.getName());
+            return new EntityReferenceDto("Project", pod.getId(), pod.getName(), keyOf(pod));
         }
         // Fallback for unknown container types
         return new EntityReferenceDto("Unknown", null, container.getDescription());
@@ -1822,10 +1849,10 @@ public class ProjectQueryController {
     private static EntityReferenceDto toEntityReference(StoryContainer container) {
         if (container instanceof ProjectOrDomainEntity entity) {
             String typeName = entity.getProjectOrDomainEntityInterface().getSimpleName();
-            return new EntityReferenceDto(typeName, entity.getId(), entity.getName());
+            return new EntityReferenceDto(typeName, entity.getId(), entity.getName(), keyOf(entity));
         }
         if (container instanceof ProjectOrDomain pod) {
-            return new EntityReferenceDto("Project", pod.getId(), pod.getName());
+            return new EntityReferenceDto("Project", pod.getId(), pod.getName(), keyOf(pod));
         }
         // Fallback for unknown container types
         return new EntityReferenceDto("Unknown", null, container.getDescription());

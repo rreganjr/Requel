@@ -66,11 +66,13 @@ import jakarta.validation.constraints.Size;
  * @author ron
  */
 @Entity
-@Table(name = "terms", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name" }) })
+@Table(name = "terms", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name" }),
+		@UniqueConstraint(name = "uk_terms_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @XmlRootElement(name = "term", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "term", namespace = "http://www.rreganjr.com/requel")
-public class GlossaryTermImpl extends AbstractReviewableEntity implements GlossaryTerm,
+public class GlossaryTermImpl extends AbstractKeyedEntity implements GlossaryTerm,
 		Comparable<GlossaryTerm> {
 	static final long serialVersionUID = 0L;
 

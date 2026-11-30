@@ -96,6 +96,9 @@ interface SnippetParts { before: string; match: string; after: string }
                 @for (r of group.results; track r.entityType + r.id) {
                   <li class="result" data-testid="search-result">
                     <div class="result-head">
+                      @if (r.entityKey) {
+                        <code class="result-key" data-testid="search-result-key">{{ r.entityKey }}</code>
+                      }
                       @if (routeFor(r); as link) {
                         <a class="result-name" [routerLink]="link" data-testid="search-result-link">{{ r.name }}</a>
                       } @else {
@@ -111,12 +114,12 @@ interface SnippetParts { before: string; match: string; after: string }
                     </div>
                     @if (parts(r); as p) {
                       <p class="result-snippet" data-testid="search-result-snippet">
-                        <span class="field-label">{{ r.matchedField === 'name' ? 'Name' : 'Text' }}:</span>
+                        <span class="field-label">{{ fieldLabel(r) }}:</span>
                         {{ p.before }}<mark>{{ p.match }}</mark>{{ p.after }}
                       </p>
                     } @else if (r.snippet) {
                       <p class="result-snippet" data-testid="search-result-snippet">
-                        <span class="field-label">{{ r.matchedField === 'name' ? 'Name' : 'Text' }}:</span>
+                        <span class="field-label">{{ fieldLabel(r) }}:</span>
                         {{ r.snippet }}
                       </p>
                     }
@@ -138,6 +141,11 @@ interface SnippetParts { before: string; match: string; after: string }
   styles: [`
     :host { display: block; }
     app-project-search-box { margin-bottom: var(--rq-space-4); max-width: 40rem; }
+    /* #542 */
+    .result-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: var(--rq-font-size-xs); color: var(--rq-text-muted-color); margin-right: var(--rq-space-1);
+    }
     .type-filter { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-bottom: var(--rq-space-4); }
     .type-chip {
       display: inline-flex; align-items: center; gap: var(--rq-space-1);
@@ -275,6 +283,11 @@ export class ProjectSearchComponent implements OnInit {
   }
 
   /** Where a result opens: its own page, or for an issue the page of the entity it is on. */
+  /** Which field the snippet is from; #542 adds the key, for a search by key. */
+  fieldLabel(r: ProjectSearchResult): string {
+    return r.matchedField === 'name' ? 'Name' : r.matchedField === 'key' ? 'Key' : 'Text';
+  }
+
   routeFor(r: ProjectSearchResult): (string | number)[] | null {
     const [type, id] = r.entityType === 'Issue' ? [r.onEntityType, r.onEntityId] : [r.entityType, r.id];
     if (type === 'Project') {

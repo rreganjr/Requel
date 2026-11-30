@@ -74,11 +74,13 @@ import jakarta.validation.constraints.Size;
  * @author ron
  */
 @Entity
-@Table(name = "stories", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name" }) })
+@Table(name = "stories", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name" }),
+		@UniqueConstraint(name = "uk_stories_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @XmlRootElement(name = "story", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "story", namespace = "http://www.rreganjr.com/requel")
-public class StoryImpl extends AbstractReviewableEntity implements Story, Taggable {
+public class StoryImpl extends AbstractKeyedEntity implements Story, Taggable {
 	static final long serialVersionUID = 0;
 
 	private Set<StoryContainer> referers = new TreeSet<StoryContainer>(StoryContainer.COMPARATOR);

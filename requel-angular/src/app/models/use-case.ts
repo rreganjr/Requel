@@ -40,6 +40,8 @@ export interface UseCaseDto {
   additionalScenarios: ScenarioDto[] | null;
   /** #501: the review status and approval. */
   review?: ReviewDto | null;
+  /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+  entityKey?: string | null;
 }
 
 export interface EditUseCaseInput {

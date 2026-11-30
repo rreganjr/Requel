@@ -72,13 +72,13 @@ public class TraceabilityService {
 			List<EntityReferenceDto> useCases = new ArrayList<>();
 			for (GoalContainer referer : goal.getReferers()) {
 				if (referer instanceof Stakeholder s) {
-					stakeholders.add(ref("Stakeholder", s.getId(), s.getDisplayName()));
+					stakeholders.add(ref("Stakeholder", s.getId(), s.getDisplayName(), s));
 				} else if (referer instanceof Actor a) {
-					actors.add(ref("Actor", a.getId(), a.getName()));
+					actors.add(ref("Actor", a.getId(), a.getName(), a));
 				} else if (referer instanceof Story s) {
-					stories.add(ref("Story", s.getId(), s.getName()));
+					stories.add(ref("Story", s.getId(), s.getName(), s));
 				} else if (referer instanceof UseCase u) {
-					useCases.add(ref("UseCase", u.getId(), u.getName()));
+					useCases.add(ref("UseCase", u.getId(), u.getName(), u));
 				}
 			}
 			stakeholders.sort(BY_NAME);
@@ -87,45 +87,45 @@ public class TraceabilityService {
 			useCases.sort(BY_NAME);
 			boolean realized = !stories.isEmpty() || !useCases.isEmpty();
 			goals.add(new GoalTraceDto(goal.getId(), goal.getName(), realized, stakeholders, actors,
-					stories, useCases));
+					stories, useCases, ProjectQueryController.keyOf(goal)));
 			if (!realized) {
-				gaps.get(GOAL_NOT_REALIZED).add(ref("Goal", goal.getId(), goal.getName()));
+				gaps.get(GOAL_NOT_REALIZED).add(ref("Goal", goal.getId(), goal.getName(), goal));
 			}
 		}
 
 		Set<Actor> usedActors = usedActors(project);
 		for (Actor actor : byId(project.getActors(), Actor::getId)) {
 			if (!usedActors.contains(actor)) {
-				gaps.get(ACTOR_NOT_USED).add(ref("Actor", actor.getId(), actor.getName()));
+				gaps.get(ACTOR_NOT_USED).add(ref("Actor", actor.getId(), actor.getName(), actor));
 			}
 		}
 
 		for (Story story : byId(project.getStories(), Story::getId)) {
 			if (story.getGoals().isEmpty()) {
-				gaps.get(STORY_WITHOUT_GOAL).add(ref("Story", story.getId(), story.getName()));
+				gaps.get(STORY_WITHOUT_GOAL).add(ref("Story", story.getId(), story.getName(), story));
 			}
 			if (story.getReferers().stream().noneMatch(UseCase.class::isInstance)) {
-				gaps.get(STORY_NOT_IN_USE_CASE).add(ref("Story", story.getId(), story.getName()));
+				gaps.get(STORY_NOT_IN_USE_CASE).add(ref("Story", story.getId(), story.getName(), story));
 			}
 		}
 
 		for (UseCase useCase : byId(project.getUseCases(), UseCase::getId)) {
 			if (useCase.getGoals().isEmpty()) {
-				gaps.get(USE_CASE_WITHOUT_GOAL).add(ref("UseCase", useCase.getId(), useCase.getName()));
+				gaps.get(USE_CASE_WITHOUT_GOAL).add(ref("UseCase", useCase.getId(), useCase.getName(), useCase));
 			}
 		}
 
 		Set<Scenario> reached = scenariosReachedByUseCases(project);
 		for (Scenario scenario : byId(project.getScenarios(), Scenario::getId)) {
 			if (!reached.contains(scenario)) {
-				gaps.get(SCENARIO_NOT_IN_USE_CASE).add(ref("Scenario", scenario.getId(), scenario.getName()));
+				gaps.get(SCENARIO_NOT_IN_USE_CASE).add(ref("Scenario", scenario.getId(), scenario.getName(), scenario));
 			}
 		}
 
 		for (Stakeholder stakeholder : byId(project.getStakeholders(), Stakeholder::getId)) {
 			if (stakeholder.getGoals().isEmpty()) {
 				gaps.get(STAKEHOLDER_WITHOUT_GOAL).add(
-						ref("Stakeholder", stakeholder.getId(), stakeholder.getDisplayName()));
+						ref("Stakeholder", stakeholder.getId(), stakeholder.getDisplayName(), stakeholder));
 			}
 		}
 
@@ -196,7 +196,7 @@ public class TraceabilityService {
 		return sorted;
 	}
 
-	private static EntityReferenceDto ref(String type, Long id, String name) {
-		return new EntityReferenceDto(type, id, name);
+	private static EntityReferenceDto ref(String type, Long id, String name, Object entity) {
+		return new EntityReferenceDto(type, id, name, ProjectQueryController.keyOf(entity)); // #542
 	}
 }

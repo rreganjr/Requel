@@ -70,14 +70,16 @@ import jakarta.validation.constraints.Size;
  * @author ron
  */
 @Entity
-@Table(name = "scenarios", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name" }) })
+@Table(name = "scenarios", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name" }),
+		@UniqueConstraint(name = "uk_scenarios_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "type", discriminatorType = DiscriminatorType.STRING, length = 255)
 @DiscriminatorValue(value = "com.rreganjr.requel.project.Step")
 @XmlRootElement(name = "step", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "step", namespace = "http://www.rreganjr.com/requel")
-public class StepImpl extends AbstractReviewableEntity implements Step {
+public class StepImpl extends AbstractKeyedEntity implements Step {
 	static final long serialVersionUID = 0L;
 
 	private ScenarioType scenarioType = ScenarioType.Primary;

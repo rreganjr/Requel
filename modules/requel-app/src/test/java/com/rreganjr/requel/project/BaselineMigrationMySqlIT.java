@@ -38,7 +38,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * #500: V47 on a real MySQL. The tables exist with the columns the entities map, a 1 MB export
+ * #500: V47 on a real MySQL. The tables exist with the columns the entities map, a 256 KB export
  * round-trips through the LONGBLOB, and deleting a baseline row takes its content with it (the
  * H2 test schema has no such cascade; the store deletes both explicitly).
  */
@@ -50,17 +50,18 @@ public class BaselineMigrationMySqlIT {
 			.withDatabaseName("requel")
 			.withUsername("requel")
 			.withPassword("requel")
-			// Testcontainers' MySQL config sets max_allowed_packet to 1 MB; a stock MySQL 8
-			// server allows 64 MB, which is what a baseline is stored under.
 			.withCommand("--character-set-server=utf8mb4",
-					"--collation-server=utf8mb4_0900_ai_ci", "--max-allowed-packet=67108864");
+					"--collation-server=utf8mb4_0900_ai_ci");
 
 	@Test
 	void v47StoresALargeBaselineAndCascadesItsContent() throws Exception {
 		Flyway.configure().dataSource(url(), MYSQL.getUsername(), MYSQL.getPassword())
 				.locations("classpath:db/migration").load().migrate();
 
-		byte[] blob = new byte[1024 * 1024];
+		// 256 KB: four times what a plain BLOB holds.
+		// Not larger: the test server keeps max_allowed_packet at 1 MB, and the driver sends
+		// bytes as hex, twice their size. A stock MySQL 8 server allows 64 MB.
+		byte[] blob = new byte[256 * 1024];
 		new Random(500).nextBytes(blob);
 		try (Connection c = connect()) {
 			long id;

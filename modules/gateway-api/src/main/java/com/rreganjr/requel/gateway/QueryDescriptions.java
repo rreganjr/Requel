@@ -96,6 +96,17 @@ public final class QueryDescriptions {
             + " case reaches it, directly or through the scenarios using it as a step) and"
             + " STAKEHOLDER_WITHOUT_GOAL. Gaps are reported, not raised as issues.";
 
+    /** #542. */
+    public static final String GET_ENTITY_BY_KEY = "Finds the goal, story, actor, use case, scenario,"
+            + " step or glossary term with a key, such as GO-7Q2K9M. A key is a two-letter type"
+            + " prefix (GO goal, ST story, AC actor, UC use case, SC scenario, SP step, GT glossary"
+            + " term), a hyphen and six characters; it never changes, so it is the way to cite an"
+            + " entity in a commit, test or task. Case doesn't matter, and O, I and L read as 0, 1"
+            + " and 1. Returns the entity's type, id, name and key; pass the type and id to"
+            + " getEntity for the rest.";
+
+    public static final String ENTITY_KEY = "The entity's key, such as GO-7Q2K9M.";
+
     /** #500. */
     public static final String LIST_BASELINES = "Lists a project's baselines, newest first. A"
             + " baseline is a stored copy of the project as it was: taken by hand with a name"

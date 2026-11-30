@@ -223,11 +223,13 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 	 * file's value;</li>
 	 * <li>{@code positionType}: a later migration typed the old "Ignore this phrase." positions as
 	 * ignore positions; the file has a plain {@code <position>}.</li>
+	 * <li>{@code entityKey} (#542): keys are random, and neither the 1.x database nor the sample
+	 * file has any, so the startup backfill and the import each draw their own.</li>
 	 * </ul>
 	 */
 	private static final Set<String> IGNORED = Set.of("id", "version", "characters", "maxCharacters",
 			"dateCreated", "createdAt", "updatedAt", "projectName", "createdBy", "mustBeResolved",
-			"positionType");
+			"positionType", "entityKey");
 
 	private static JsonNode normalize(JsonNode node) {
 		if (node instanceof ObjectNode object) {
