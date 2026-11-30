@@ -137,6 +137,26 @@ public class RestQueryGateway implements QueryGateway {
     }
 
     @Override
+    public java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
+            String projectName) {
+        return http.get().uri(BASE + "/projects/{name}/baselines", projectName)
+                .retrieve().body(new ParameterizedTypeReference<>() { });
+    }
+
+    @Override
+    public com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(String projectName,
+            Long from, String to) {
+        if (to == null || to.isBlank()) {
+            return http.get().uri(BASE + "/projects/{name}/baselines/diff?from={from}",
+                            projectName, from)
+                    .retrieve().body(com.rreganjr.requel.service.api.dto.BaselineDiffDto.class);
+        }
+        return http.get().uri(BASE + "/projects/{name}/baselines/diff?from={from}&to={to}",
+                        projectName, from, to)
+                .retrieve().body(com.rreganjr.requel.service.api.dto.BaselineDiffDto.class);
+    }
+
+    @Override
     public com.rreganjr.requel.service.api.dto.ProjectSourcesDto listSources(String projectName) {
         return http.get().uri(BASE + "/projects/{name}/sources", projectName)
                 .retrieve().body(com.rreganjr.requel.service.api.dto.ProjectSourcesDto.class);

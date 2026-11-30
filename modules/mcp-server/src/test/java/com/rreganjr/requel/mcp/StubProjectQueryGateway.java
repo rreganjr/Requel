@@ -105,6 +105,28 @@ class StubProjectQueryGateway implements QueryGateway {
 	/** #504: the arguments of the last search. */
 	List<Object> lastSearch;
 
+	/** #500: the arguments of the last diff. */
+	List<Object> lastDiff;
+
+	@Override
+	public List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(String projectName) {
+		return List.of(new com.rreganjr.requel.service.api.dto.BaselineDto(3L, "Signed off", "MANUAL",
+				"Ron", new java.util.Date(0), "abc123abc123", 900L));
+	}
+
+	@Override
+	public com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(String projectName,
+			Long from, String to) {
+		lastDiff = java.util.Arrays.asList(projectName, from, to);
+		return new com.rreganjr.requel.service.api.dto.BaselineDiffDto(
+				new com.rreganjr.requel.service.api.dto.BaselineDiffDto.BaselineRefDto(from, "Signed off",
+						new java.util.Date(0)),
+				null,
+				List.of(new com.rreganjr.requel.service.api.dto.BaselineDiffDto.EntityChangeDto("Goal", 10L,
+						"Improve login", "ADDED", List.of(), List.of(), List.of(), List.of(), null, null)),
+				List.of());
+	}
+
 	/** #497: one goal no story or use case realizes, and its gap. */
 	@Override
 	public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName) {

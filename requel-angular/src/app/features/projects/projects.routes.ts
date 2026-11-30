@@ -219,6 +219,19 @@ export const projectRoutes: Routes = [
     loadComponent: () => import('../traceability/traceability').then(m => m.TraceabilityComponent),
   },
   {
+    // #500: baselines, and comparing two of them (or one with now).
+    path: 'projects/:name/baselines',
+    title: 'Baselines',
+    data: routeData({ section: 'project', breadcrumb: 'Baselines' }),
+    loadComponent: () => import('../baselines/baseline-list').then(m => m.BaselineListComponent),
+  },
+  {
+    path: 'projects/:name/baselines/compare',
+    title: 'Compare baselines',
+    data: routeData({ section: 'project', breadcrumb: 'Compare baselines' }),
+    loadComponent: () => import('../baselines/baseline-compare').then(m => m.BaselineCompareComponent),
+  },
+  {
     path: 'projects/:name/search',
     title: 'Search',
     data: routeData({ section: 'project', breadcrumb: 'Search' }),

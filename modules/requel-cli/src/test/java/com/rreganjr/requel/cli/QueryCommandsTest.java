@@ -365,6 +365,59 @@ class QueryCommandsTest {
     }
 
     @Test
+    void baselinesListsEachWithItsTriggerAndWhoTookIt() {
+        QueryGateway gw = mock(QueryGateway.class);
+        when(gw.listBaselines("Demo")).thenReturn(List.of(
+                new com.rreganjr.requel.service.api.dto.BaselineDto(3L, null, "DAILY", null,
+                        new java.util.Date(0), "abc", 4096L),
+                new com.rreganjr.requel.service.api.dto.BaselineDto(2L, "Signed off", "MANUAL", "Ron",
+                        new java.util.Date(0), "def", 900L)));
+        BaselinesCommand cmd = new BaselinesCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+
+        String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+
+        assertThat(out).contains("#3").contains("Automatic  (DAILY, 4096 bytes)")
+                .contains("Signed off  (MANUAL, Ron, 900 bytes)");
+    }
+
+    @Test
+    void baselineDiffListsChangesByTypeThenIssues() {
+        QueryGateway gw = mock(QueryGateway.class);
+        var seg = (java.util.function.BiFunction<String, String,
+                com.rreganjr.requel.service.api.dto.BaselineDiffDto.TextSegmentDto>)
+                com.rreganjr.requel.service.api.dto.BaselineDiffDto.TextSegmentDto::new;
+        when(gw.diffBaselines("Demo", 2L, "now")).thenReturn(new com.rreganjr.requel.service.api.dto.BaselineDiffDto(
+                new com.rreganjr.requel.service.api.dto.BaselineDiffDto.BaselineRefDto(2L, "Signed off", new java.util.Date(0)),
+                null,
+                List.of(new com.rreganjr.requel.service.api.dto.BaselineDiffDto.EntityChangeDto("Goal", 1L, "Fewer returns",
+                                "CHANGED", List.of(),
+                                List.of(seg.apply("EQUAL", "Cut by"), seg.apply("REMOVED", "ten"),
+                                        seg.apply("ADDED", "twenty"), seg.apply("EQUAL", "percent")),
+                                List.of(new EntityReferenceDto("Story", 6L, "Gift returns")), List.of(),
+                                "Draft", "Approved")),
+                List.of(new com.rreganjr.requel.service.api.dto.BaselineDiffDto.IssueChangeDto(9L, "Of what?",
+                        "RESOLVED", List.of(new EntityReferenceDto("Goal", 1L, "Fewer returns"))))));
+        BaselineDiffCommand cmd = new BaselineDiffCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+        cmd.from = 2L;
+        cmd.to = "now";
+
+        String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+
+        assertThat(out).contains("From baseline #2 to now")
+                .contains("Goal\n  CHANGED Goal #1 Fewer returns")
+                .contains("text: Cut by [-ten-] {+twenty+} percent")
+                .contains("links added: Story Gift returns")
+                .contains("review: Draft -> Approved")
+                .contains("Issues\n  RESOLVED #9 Of what?  (on Goal Fewer returns)");
+    }
+
+    @Test
     void traceabilitySaysWhenEverythingTraces() {
         QueryGateway gw = mock(QueryGateway.class);
         when(gw.getTraceability("Demo")).thenReturn(new TraceabilityDto(List.of(), List.of()));

@@ -162,6 +162,21 @@ public interface QueryGateway {
         throw new UnsupportedOperationException("getTraceability is not supported by this gateway");
     }
 
+    /** #500: the project's baselines, newest first. */
+    default java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
+            String projectName) {
+        throw new UnsupportedOperationException("listBaselines is not supported by this gateway");
+    }
+
+    /**
+     * #500: what changed from baseline {@code from} to {@code to}, another baseline's id or
+     * {@code "now"} (null means now).
+     */
+    default com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(String projectName,
+            Long from, String to) {
+        throw new UnsupportedOperationException("diffBaselines is not supported by this gateway");
+    }
+
     default com.rreganjr.requel.service.api.dto.ProjectSourcesDto listSources(String projectName) {
         throw new UnsupportedOperationException("listSources is not supported by this gateway");
     }

@@ -75,6 +75,10 @@ interface NextAction {
              data-testid="workspace-traceability">
             <i class="pi pi-sitemap" aria-hidden="true"></i> Traceability
           </a>
+          <a class="p-button p-button-outlined" [routerLink]="['/projects', projectName, 'baselines']"
+             data-testid="workspace-baselines">
+            <i class="pi pi-history" aria-hidden="true"></i> Baselines
+          </a>
           <a class="p-button p-button-outlined" [routerLink]="['/projects', projectName, 'edit']"
              data-testid="workspace-edit">
             <i class="pi pi-pencil" aria-hidden="true"></i> Edit project

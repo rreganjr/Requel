@@ -26,6 +26,8 @@ const EXPECTED = [
   'projects/:name/reports', 'projects/:name/reports/:reportId',
   'projects/:name/open-issues',
   'projects/:name/traceability',
+  'projects/:name/baselines',
+  'projects/:name/baselines/compare',
   'projects/:name/search',
   'projects/:name/edit',
   'projects/:name',

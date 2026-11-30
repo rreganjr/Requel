@@ -103,6 +103,35 @@
       <code>requel traceability</code> on the command line.</p>
   </section>
 
+  <section id="baselines">
+    <h2>Baselines</h2>
+    <p>A <strong>baseline</strong> is a stored copy of the project as it was, so you can see what
+      changed since and bring an earlier version back. Open <strong>Baselines</strong> at the top
+      of the overview.</p>
+    <ul>
+      <li><strong>Take baseline</strong> stores the project now under a name you give, for example
+        before a review or a large change. Named baselines are kept until you delete them. Taking,
+        renaming and deleting a baseline needs Edit on the project.</li>
+      <li>Requel also takes baselines itself: one each night of a project that changed since its
+        last baseline (<em>Daily</em>), and one before an import writes over a project
+        (<em>Before import</em>). These show as <em>Automatic</em> and only the most recent 30 of
+        a project are kept; give one a name to keep it.</li>
+      <li><strong>Compare with now</strong>, from a baseline&rsquo;s menu, or <strong>Compare</strong>
+        with two baselines selected, lists what was added, removed and changed, by type: a changed
+        name or text shows the words removed and added, then the links added and removed, and a
+        change of review status. Issues opened, resolved and reopened in between are listed last.
+        Each entry links to the entity.</li>
+      <li><strong>Download XML</strong> saves the baseline as a project file, which
+        <a href="#import-and-export">import</a> reads.</li>
+      <li><strong>Restore as new project</strong> imports the baseline as a new project, leaving
+        this one as it is. It needs the right to create projects.</li>
+    </ul>
+    <p>Baselines are deleted with their project. The same reads are the <code>listBaselines</code>
+      and <code>diffBaselines</code> MCP tools and <code>requel baselines</code> and
+      <code>requel baseline-diff</code> on the command line; taking and restoring them are the
+      <code>CreateBaseline</code> and <code>RestoreBaseline</code> commands.</p>
+  </section>
+
   <section id="search">
     <h2>Search a project</h2>
     <p>The search box at the top of the overview finds text in the project&rsquo;s goals, stories,

@@ -411,6 +411,30 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	}
 
 	@Override
+	public com.rreganjr.requel.project.command.CreateBaselineCommand newCreateBaselineCommand() {
+		return (com.rreganjr.requel.project.command.CreateBaselineCommand) getCreationStrategy()
+				.newInstance(CreateBaselineCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.EditBaselineCommand newEditBaselineCommand() {
+		return (com.rreganjr.requel.project.command.EditBaselineCommand) getCreationStrategy()
+				.newInstance(EditBaselineCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.DeleteBaselineCommand newDeleteBaselineCommand() {
+		return (com.rreganjr.requel.project.command.DeleteBaselineCommand) getCreationStrategy()
+				.newInstance(DeleteBaselineCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RestoreBaselineCommand newRestoreBaselineCommand() {
+		return (com.rreganjr.requel.project.command.RestoreBaselineCommand) getCreationStrategy()
+				.newInstance(RestoreBaselineCommandImpl.class);
+	}
+
+	@Override
 	public CopyUseCaseCommand newCopyUseCaseCommand() {
 		return (CopyUseCaseCommand) getCreationStrategy().newInstance(CopyUseCaseCommandImpl.class);
 	}

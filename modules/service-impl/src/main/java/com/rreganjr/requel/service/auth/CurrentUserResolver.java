@@ -57,6 +57,17 @@ public class CurrentUserResolver {
     }
 
     /**
+     * #500: the authenticated user, or null when there is none, as in a scheduled job.
+     */
+    public User resolveOrNull() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || auth.getPrincipal() == null) {
+            return null;
+        }
+        return userRepository.findUserByUsername(auth.getName());
+    }
+
+    /**
      * Resolve a specific username to a domain User.
      */
     public User resolve(String username) {

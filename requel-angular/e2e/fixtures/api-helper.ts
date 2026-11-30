@@ -995,3 +995,14 @@ export async function removeInstallDictionaryWordByLemma(
     console.warn(`[e2e cleanup] removeInstallDictionaryWordByLemma(${lemma}) failed: ${err}`);
   }
 }
+
+/** #500: take a named baseline of a project; returns its id. */
+export async function createBaseline(
+  api: APIRequestContext,
+  projectName: string,
+  name: string
+): Promise<number> {
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'CreateBaseline', { projectName, name });
+  return (result['entity'] as { id: number }).id;
+}

@@ -96,6 +96,30 @@ public final class QueryDescriptions {
             + " case reaches it, directly or through the scenarios using it as a step) and"
             + " STAKEHOLDER_WITHOUT_GOAL. Gaps are reported, not raised as issues.";
 
+    /** #500. */
+    public static final String LIST_BASELINES = "Lists a project's baselines, newest first. A"
+            + " baseline is a stored copy of the project as it was: taken by hand with a name"
+            + " (MANUAL, kept until deleted), by the daily job when the project changed (DAILY), or"
+            + " before an import wrote over the project (PRE_IMPORT); unnamed ones are pruned to the"
+            + " newest few. Each has its id, name, trigger, who took it, when, the Emit fingerprint"
+            + " of the project at the time, and its size. Take one with CreateBaseline; compare with"
+            + " diffBaselines.";
+
+    /** #500. */
+    public static final String DIFF_BASELINES = "Shows what changed in a project from baseline"
+            + " from to baseline to, or to the project as it is now when to is left out or is"
+            + " \"now\". entities lists each goal, story, actor, use case, scenario, step, glossary"
+            + " term and stakeholder that was ADDED, REMOVED or CHANGED, by type then id; a changed"
+            + " one has word-level name and text diffs (EQUAL, ADDED and REMOVED runs), the links"
+            + " added and removed, and its review status before and after when that changed."
+            + " issues lists the issues OPENED, RESOLVED, REOPENED or REMOVED, with the entities"
+            + " they are on.";
+
+    public static final String BASELINE_FROM = "The id of the older baseline, from listBaselines.";
+
+    public static final String BASELINE_TO = "The id of the newer baseline, or \"now\" (the"
+            + " default) for the project as it is now.";
+
     public static final String GET_OPEN_ISSUES = "Lists the unresolved issues on the entities of a"
             + " project, highest severity first (HIGH, MEDIUM, LOW). An issue is unresolved until a"
             + " position is chosen to resolve it, whether or not it must be resolved, and issues"
