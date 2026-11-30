@@ -70,9 +70,11 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
     <p-dialog [visible]="paramsFor() !== null" (visibleChange)="$event || closeParams()"
               [modal]="true" [focusOnShow]="true" closeAriaLabel="Close"
               [style]="{ width: '28rem' }" appendTo="body"
-              [header]="'Run ' + (paramsFor()?.name ?? '')" data-testid="report-run-dialog">
+              [header]="'Run ' + (paramsFor()?.name ?? '')">
       @if (paramsFor(); as r) {
-        <form class="rrd-body" (submit)="$event.preventDefault(); runWithParams()">
+        <!-- The test id is on the form: p-dialog renders its panel elsewhere, not in its host. -->
+        <form class="rrd-body" data-testid="report-run-dialog"
+              (submit)="$event.preventDefault(); runWithParams()">
           @for (param of r.parameters ?? []; track param) {
             <div class="rrd-field">
               <label [for]="'rrd-' + param">{{ param }}</label>
