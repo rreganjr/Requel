@@ -53,8 +53,15 @@ public record GlossaryTermDto(
         List<EntityReferenceDto> referers,
         List<SynonymUseDto> synonymUses,
         /** #501: the review status and approval; absent where a DTO is built without it. */
-        ReviewDto review
+        ReviewDto review,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public GlossaryTermDto(Long id, int version, String name, String text, String createdBy, Long canonicalTermId, String canonicalTermName, List<EntityReferenceDto> alternateTerms, List<EntityReferenceDto> referers, List<SynonymUseDto> synonymUses, ReviewDto review) {
+        this(id, version, name, text, createdBy, canonicalTermId, canonicalTermName, alternateTerms, referers, synonymUses, review, null);
+    }
+
     /** Without the review status (#501): the builders that don't need it. */
     public GlossaryTermDto(Long id, int version, String name, String text, String createdBy, Long canonicalTermId, String canonicalTermName, List<EntityReferenceDto> alternateTerms, List<EntityReferenceDto> referers, List<SynonymUseDto> synonymUses) {
         this(id, version, name, text, createdBy, canonicalTermId, canonicalTermName, alternateTerms, referers, synonymUses, null);

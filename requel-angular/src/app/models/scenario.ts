@@ -54,6 +54,8 @@ export interface StepDto extends ActorRoleDto {
   openIssues?: number;
   /** #476: LOW, MEDIUM or HIGH, the highest of those; absent when there are none. */
   highestOpenSeverity?: string | null;
+  /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+  entityKey?: string | null;
 }
 
 /** #476: a plain step on its own page, with the scenarios that use it. */
@@ -67,6 +69,8 @@ export interface StepDetailDto extends ActorRoleDto {
   usedIn: EntityReferenceDto[] | null;
   /** #468: how the name reads in each use case the step is in. */
   readsIn?: UseCaseReadingDto[] | null;
+  /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+  entityKey?: string | null;
 }
 
 export interface ScenarioDto extends ActorRoleDto {
@@ -84,6 +88,8 @@ export interface ScenarioDto extends ActorRoleDto {
   primaryActorName?: string | null;
   /** #501: the review status and approval. */
   review?: ReviewDto | null;
+  /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+  entityKey?: string | null;
 }
 
 export interface EditStepInput {
@@ -111,4 +117,6 @@ export interface StepSummaryDto extends ActorRoleDto {
   openIssues: number;
   /** #505: the highest severity among them; absent when there are none. */
   highestOpenSeverity?: string | null;
+  /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+  entityKey?: string | null;
 }

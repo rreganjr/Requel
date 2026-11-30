@@ -48,8 +48,15 @@ public record ActorDto(
         List<EntityReferenceDto> referencedByUseCases,
         List<EntityReferenceDto> referencedByStories,
         /** #501: the review status and approval; absent where a DTO is built without it. */
-        ReviewDto review
+        ReviewDto review,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories, ReviewDto review) {
+        this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, review, null);
+    }
+
     /** Without the review status (#501): the builders that don't need it. */
     public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories) {
         this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, null);

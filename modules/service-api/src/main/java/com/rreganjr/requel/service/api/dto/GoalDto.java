@@ -48,8 +48,15 @@ public record GoalDto(
         List<GoalRelationDto> relationsToThisGoal,
         List<EntityReferenceDto> referencedBy,
         /** #501: the review status and approval; absent where a DTO is built without it. */
-        ReviewDto review
+        ReviewDto review,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public GoalDto(Long id, int version, String name, String text, String createdBy, List<GoalRelationDto> relationsFromThisGoal, List<GoalRelationDto> relationsToThisGoal, List<EntityReferenceDto> referencedBy, ReviewDto review) {
+        this(id, version, name, text, createdBy, relationsFromThisGoal, relationsToThisGoal, referencedBy, review, null);
+    }
+
     /** Without the review status (#501): the builders that don't need it. */
     public GoalDto(Long id, int version, String name, String text, String createdBy, List<GoalRelationDto> relationsFromThisGoal, List<GoalRelationDto> relationsToThisGoal, List<EntityReferenceDto> referencedBy) {
         this(id, version, name, text, createdBy, relationsFromThisGoal, relationsToThisGoal, referencedBy, null);

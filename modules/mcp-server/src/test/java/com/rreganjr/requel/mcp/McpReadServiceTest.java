@@ -227,6 +227,15 @@ class McpReadServiceTest {
 	}
 
 	@Test
+	void callsTheEntityByKeyTool() {
+		Map<String, Object> found = service.callTool(json("""
+				{ "name": "getEntityByKey", "arguments": { "projectName": "Sample", "key": "go-7q2k9m" } }
+				"""));
+		assertThat(objectMapper.valueToTree(found.get("content")).get(0).path("text").asText())
+				.contains("\"GO-7Q2K9M\"").contains("Improve login").contains("\"Goal\"");
+	}
+
+	@Test
 	void callsGetProjectContextTool() {
 		Map<String, Object> response = service.callTool(json("""
 				{ "name": "getProjectContext", "arguments": { "projectName": "Sample" } }

@@ -65,8 +65,8 @@ public class Project2TicketXsltTest {
 	void theOutputDoesNotDependOnExportOrder() throws Exception {
 		String fixture = resource(FIXTURE);
 		// Move the second goal in front of the first, and the stale issue to the end.
-		String first = between(fixture, "<goal id=\"GOL_10\">", "</goal>");
-		String second = between(fixture, "<goal id=\"GOL_9\">", "</goal>");
+		String first = between(fixture, "<goal id=\"GOL_10\" key=\"GO-000010\">", "</goal>");
+		String second = between(fixture, "<goal id=\"GOL_9\" key=\"GO-000009\">", "</goal>");
 		String reordered = fixture.replace(first, "@@FIRST@@").replace(second, first)
 				.replace("@@FIRST@@", second);
 		String issue = between(fixture, "<issue id=\"ANN_23\"", "</issue>");
@@ -93,8 +93,9 @@ public class Project2TicketXsltTest {
 	@Test
 	void aSharedIssueIsMarkedStaleOnlyOnTheEntityItIsStaleOn() throws Exception {
 		String ticket = render(resource(FIXTURE));
-		assertTrue(ticket.contains("Shared high, stale only on the goal. — on Actor \"Operator\", "
-				+ "Goal \"Viewers stay invisible\" (stale: the entity changed since this was raised)"),
+		assertTrue(ticket.contains("Shared high, stale only on the goal. — on Actor `AC-000003`"
+				+ " \"Operator\", Goal `GO-000010` \"Viewers stay invisible\" (stale: the entity"
+				+ " changed since this was raised)"),
 				ticket);
 	}
 
@@ -102,26 +103,49 @@ public class Project2TicketXsltTest {
 	@Test
 	void stepsWithAnActorRoleReadWithTheirActor() throws Exception {
 		String ticket = render(resource(FIXTURE)
-				.replace("<step id=\"STP_1\" scenarioType=\"Primary\"><name>Open the admin console</name>",
-						"<step id=\"STP_1\" scenarioType=\"Primary\" actorRole=\"PRIMARY_ACTOR\">"
+				.replace("<step id=\"STP_1\" key=\"SP-000001\" scenarioType=\"Primary\"><name>Open the admin console</name>",
+						"<step id=\"STP_1\" key=\"SP-000001\" scenarioType=\"Primary\" actorRole=\"PRIMARY_ACTOR\">"
 								+ "<name>opens the admin console</name>")
-				.replace("<step id=\"STP_3\" scenarioType=\"Primary\"><name>Confirm in the dialog</name>",
-						"<step id=\"STP_3\" scenarioType=\"Primary\" actorRole=\"NAMED\">"
+				.replace("<step id=\"STP_3\" key=\"SP-000003\" scenarioType=\"Primary\"><name>Confirm in the dialog</name>",
+						"<step id=\"STP_3\" key=\"SP-000003\" scenarioType=\"Primary\" actorRole=\"NAMED\">"
 								+ "<actorRef>ACT_4</actorRef><name>confirms in the dialog</name>")
-				.replace("<step id=\"STP_2\" scenarioType=\"Primary\"><name>Press End</name>",
-						"<step id=\"STP_2\" scenarioType=\"Primary\" actorRole=\"SYSTEM\">"
+				.replace("<step id=\"STP_2\" key=\"SP-000002\" scenarioType=\"Primary\"><name>Press End</name>",
+						"<step id=\"STP_2\" key=\"SP-000002\" scenarioType=\"Primary\" actorRole=\"SYSTEM\">"
 								+ "<name>ends the room</name>"));
-		assertTrue(ticket.contains("1. Operator opens the admin console\n2. The system ends the room\n"),
-				ticket);
-		assertTrue(ticket.contains("   1. Viewer confirms in the dialog\n"), ticket);
-		assertTrue(ticket.contains("**Scenario: Rehearse in test**\n\n1. Primary actor opens the admin"
-				+ " console\n"), ticket);
+		assertTrue(ticket.contains("1. `SP-000001` Operator opens the admin console\n"
+				+ "2. `SP-000002` The system ends the room\n"), ticket);
+		assertTrue(ticket.contains("   1. `SP-000003` Viewer confirms in the dialog\n"), ticket);
+		assertTrue(ticket.contains("**Scenario: `SC-000013` Rehearse in test**\n\n1. `SP-000001`"
+				+ " Primary actor opens the admin console\n"), ticket);
+	}
+
+	/** #542: entities are cited by key, so deleting a goal changes no other goal's line. */
+	@Test
+	void deletingAGoalLeavesTheOtherGoalsLinesAsTheyWere() throws Exception {
+		String fixture = resource(FIXTURE);
+		String ticket = render(fixture);
+		String kept = "- `GO-000010` **Viewers stay invisible** — Viewers are never shown to the panel.\n";
+		assertTrue(ticket.contains(kept), ticket);
+		String without = render(fixture.replaceAll("(?s)<goal id=\"GOL_9\".*?</goal>", "")
+				.replaceAll("<goalRef>GOL_9</goalRef>", "")
+				.replaceAll("<sourceLink[^>]*entityRef=\"GOL_9\"[^>]*/>", ""));
+		assertTrue(without.contains(kept), without);
+		assertTrue(!without.contains("GO-000009"), without);
+	}
+
+	/** #542: an export from before keys renders without them. */
+	@Test
+	void anExportWithoutKeysRendersWithoutThem() throws Exception {
+		String ticket = render(resource(FIXTURE).replaceAll(" key=\"[A-Z]{2}-[0-9A-Z]{6}\"", ""));
+		assertTrue(ticket.contains("- **Operators are replaceable** — "), ticket);
+		assertTrue(ticket.contains("### End a room\n"), ticket);
+		assertTrue(!ticket.contains("`"), ticket);
 	}
 
 	@Test
 	void aScenarioWithNoStepsSaysSo() throws Exception {
 		assertTrue(render(resource(FIXTURE)).contains(
-				"**Scenario: Archive a room**\n\n_No steps recorded._\n"));
+				"**Scenario: `SC-000014` Archive a room**\n\n_No steps recorded._\n"));
 	}
 
 	@Test

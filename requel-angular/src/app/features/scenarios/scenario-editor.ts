@@ -121,7 +121,7 @@ const STEP_SUGGESTION_LIMIT = 10;
   providers: [ConfirmationService],
   template: `
     <div class="scenario-editor" data-testid="scenario-editor">
-      <app-entity-editor [title]="isNew() ? 'New Scenario' : scenarioName()" entityLabel="Scenario"
+      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Scenario' : scenarioName()" entityLabel="Scenario"
                          [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'scenarios']"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="scenario-error"
                          [updateAvailable]="updateAvailable()" updateTestid="scenario-update-banner"
@@ -374,6 +374,9 @@ const STEP_SUGGESTION_LIMIT = 10;
                     <i class="pi pi-bars"></i>
                   </span>
                 }
+                @if (stepKeyOf(group); as stepKey) {
+                  <code class="step-key" data-testid="scenario-step-key">{{ stepKey }}</code>
+                }
                 @if (group.controls.isScenario.value) {
                   <i class="pi pi-sitemap step-icon"></i>
                   <a class="entity-link step-name"
@@ -523,6 +526,11 @@ const STEP_SUGGESTION_LIMIT = 10;
     /* #468: the step's actor role, compact before its name. */
     .step-who { flex: 0 1 12rem; width: 12rem; min-width: 8rem; }
     .step-row:last-child { border-bottom: none; }
+    /* #542 */
+    .step-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: var(--rq-font-size-xs); color: var(--rq-text-muted-color);
+    }
     .step-row.cdk-drag-animating { transition: transform 250ms cubic-bezier(0,0,0.2,1); }
     .step-list.cdk-drop-list-dragging .step-row:not(.cdk-drag-placeholder) { transition: transform 250ms cubic-bezier(0,0,0.2,1); }
     .step-row-placeholder {
@@ -626,6 +634,10 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   notFound = signal(false);
   /** #501: the review status and approval, from the last read or save. */
   readonly review = signal<ReviewDto | null>(null);
+  /** #542: the key the entity is cited by; shown in the header with a copy button. */
+  readonly entityKey = signal<string | null>(null);
+  /** #542: each saved step's key, by step id (a shared step has one key wherever it is used). */
+  readonly stepKeys = signal<Map<number, string>>(new Map());
 
   /** #501: a review command's result: its version and status, without touching the form. */
   onReviewChanged(entity: ReviewedEntity): void {
@@ -634,8 +646,24 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   }
 
   /** #501: take the review status from a DTO that carries one. */
-  private takeReview(dto: { review?: ReviewDto | null } | null | undefined): void {
+  private takeReview(dto: { review?: ReviewDto | null; entityKey?: string | null;
+                               steps?: { id: number; entityKey?: string | null }[] | null } | null | undefined): void {
     if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+    // #542: the key never changes, so any DTO that carries it will do.
+    if (dto?.entityKey) this.entityKey.set(dto.entityKey);
+    if (dto?.steps) {
+      const keys = new Map(this.stepKeys());
+      for (const step of dto.steps) {
+        if (step.entityKey) keys.set(step.id, step.entityKey);
+      }
+      this.stepKeys.set(keys);
+    }
+  }
+
+  /** #542: a step row's key, once the step is saved. */
+  stepKeyOf(group: StepGroup): string | null {
+    const id = group.controls.stepId.value;
+    return id == null ? null : this.stepKeys().get(id) ?? null;
   }
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');

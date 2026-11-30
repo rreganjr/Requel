@@ -42,7 +42,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
 
       <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" [rows]="15" searchPlaceholder="Search scenarios..."
-                      [globalFilterFields]="['displayName', 'name', 'scenarioType', 'createdBy']"
+                      [globalFilterFields]="['displayName', 'name', 'scenarioType', 'createdBy', 'entityKey']"
                       testid="scenario-list" (rowClick)="onSelect({ data: $event })"
                       emptyTitle="No scenarios yet"
                       emptyMessage="Describe the flows this project needs to support."
@@ -78,6 +78,7 @@ export class ScenarioListComponent implements OnInit {
   columns: DataTableColumn<ScenarioDto>[] = [
     // #468: a scenario's name reads with its actor role filled in.
     { field: 'displayName', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'scenarios', s.id] },
+    { field: 'entityKey', header: 'Key', sortable: true }, // #542
     { field: 'scenarioType', header: 'Type', sortable: true },
     { field: 'createdBy', header: 'Created By', sortable: true }
   ];
@@ -97,7 +98,7 @@ export class ScenarioListComponent implements OnInit {
 
   ngOnInit(): void {
     // #501: the Status column's template exists only once the view is built.
-    this.columns.splice(1, 0, { field: 'review', header: 'Status', cellTemplate: this.reviewCell });
+    this.columns.splice(2, 0, { field: 'review', header: 'Status', cellTemplate: this.reviewCell });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
       await this.permissionService.loadForProject(this.projectName);

@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +36,7 @@ import com.rreganjr.requel.gateway.QueryDescriptions;
 import com.rreganjr.requel.annotation.impl.IssueImpl;
 import com.rreganjr.requel.project.impl.ProjectImpl;
 import com.rreganjr.requel.project.NonUserStakeholder;
+import com.rreganjr.requel.project.EntityKeys;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.Stakeholder;
@@ -42,6 +44,7 @@ import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.StepNames;
 import com.rreganjr.requel.project.TextEntity;
 import com.rreganjr.requel.service.api.dto.ProjectSearchPageDto;
+import com.rreganjr.requel.service.api.dto.EntityReferenceDto;
 import com.rreganjr.requel.service.api.dto.ProjectSearchResultDto;
 
 import jakarta.persistence.EntityManager;
@@ -112,6 +115,11 @@ public class ProjectSearchService {
 		}
 		List<Match> matches = new ArrayList<>();
 		String pattern = likePattern(needle);
+		// #542: text that reads as a key finds that entity first.
+		Match byKey = matchKey(project, needle, type);
+		if (byKey != null) {
+			matches.add(byKey);
+		}
 		for (String candidate : ENTITY_TYPES) {
 			if (type != null && !type.equals(candidate)) {
 				continue;
@@ -122,7 +130,12 @@ public class ProjectSearchService {
 			default -> matchRequirements(project, candidate, pattern, needle, matches);
 			}
 		}
-		matches.sort(Comparator.comparingInt((Match m) -> m.nameMatch() ? 0 : 1)
+		if (byKey != null) {
+			matches.removeIf(m -> m != byKey && m.result().id().equals(byKey.result().id())
+					&& m.result().entityType().equals(byKey.result().entityType()));
+		}
+		matches.sort(Comparator.comparingInt((Match m) -> m.keyMatch() ? 0 : 1)
+				.thenComparingInt((Match m) -> m.nameMatch() ? 0 : 1)
 				.thenComparingInt(m -> ENTITY_TYPES.indexOf(m.result().entityType()))
 				.thenComparingLong(m -> m.result().id()));
 		Map<String, Integer> counts = new LinkedHashMap<>();
@@ -185,8 +198,46 @@ public class ProjectSearchService {
 			ProjectOrDomainEntity e = (ProjectOrDomainEntity) row;
 			String text = e instanceof TextEntity te ? te.getText() : null;
 			String name = e instanceof Step step ? StepNames.display(step) : e.getName();
-			out.add(match(type, e.getId(), name, e.getName(), text, needle, null, null));
+			out.add(match(type, e.getId(), name, e.getName(), text, needle, null, null)
+					.withKey(ProjectQueryController.keyOf(e)));
 		}
+	}
+
+	/**
+	 * #542: the entity whose key the text is (any case, with Crockford's look-alikes).
+	 *
+	 * @return the entity as a reference with its key; empty when the text isn't a key with a
+	 *         known prefix or no entity in the project has it
+	 */
+	public Optional<EntityReferenceDto> findByKey(Project project, String text) {
+		String key = EntityKeys.normalize(text).orElse(null);
+		if (key == null) {
+			return Optional.empty();
+		}
+		String keyType = EntityKeys.typeOf(key);
+		String[] entity = ENTITIES.get(keyType);
+		List<Object> found = entityManager.createQuery("select e from " + entity[0]
+				+ " e where e.projectOrDomain = :project" + entity[1] + " and e.entityKey = :key")
+				.setParameter("project", managed(project)).setParameter("key", key)
+				.getResultList();
+		if (found.isEmpty()) {
+			return Optional.empty();
+		}
+		ProjectOrDomainEntity e = (ProjectOrDomainEntity) found.get(0);
+		String name = e instanceof Step step ? StepNames.display(step) : e.getName();
+		return Optional.of(new EntityReferenceDto(keyType, e.getId(), name, key));
+	}
+
+	/**
+	 * #542: the search text as a key, as a match ranked before every name and text match; null
+	 * when it isn't one, the type filter excludes it, or no entity has it.
+	 */
+	private Match matchKey(Project project, String needle, String type) {
+		return findByKey(project, needle).filter(ref -> type == null || type.equals(ref.entityType()))
+				.map(ref -> new Match(true, false, new ProjectSearchResultDto(ref.entityType(),
+						ref.id(), ref.name(), "key", ref.entityKey(), 0, ref.entityKey().length(),
+						null, null, null, null, ref.entityKey())))
+				.orElse(null);
 	}
 
 	/** Stakeholders are few, and a user stakeholder's name is its user's: matched in memory. */
@@ -244,7 +295,7 @@ public class ProjectSearchService {
 						: on.getProjectOrDomainEntityInterface().getSimpleName();
 		String onName = on == null ? null
 				: on instanceof Step step ? StepNames.display(step) : on.getName();
-		return new Match(nameMatch, new ProjectSearchResultDto(type, id, shownName,
+		return new Match(false, nameMatch, new ProjectSearchResultDto(type, id, shownName,
 				nameMatch ? "name" : "text", snippet.text(), snippet.start(), snippet.length(),
 				resolved, onType, on == null ? null : on.getId(), onName));
 	}
@@ -280,6 +331,14 @@ public class ProjectSearchService {
 	record Snippet(String text, int start, int length) {
 	}
 
-	private record Match(boolean nameMatch, ProjectSearchResultDto result) {
+	private record Match(boolean keyMatch, boolean nameMatch, ProjectSearchResultDto result) {
+
+		/** #542: the same match, carrying the matched entity's key. */
+		Match withKey(String entityKey) {
+			ProjectSearchResultDto r = result;
+			return new Match(keyMatch, nameMatch, new ProjectSearchResultDto(r.entityType(), r.id(),
+					r.name(), r.matchedField(), r.snippet(), r.matchStart(), r.matchLength(),
+					r.resolved(), r.onEntityType(), r.onEntityId(), r.onEntityName(), entityKey));
+		}
 	}
 }

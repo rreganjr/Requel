@@ -43,7 +43,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
 
       <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search stories..."
-                      [globalFilterFields]="['name', 'text', 'storyType', 'createdBy']"
+                      [globalFilterFields]="['name', 'text', 'storyType', 'createdBy', 'entityKey']"
                       testid="story-list" (rowClick)="onRowSelect({ data: $event })"
                       emptyTitle="No stories yet"
                       emptyMessage="Capture the user stories this project needs to deliver."
@@ -103,6 +103,7 @@ export class StoryListComponent implements OnInit {
   ngOnInit(): void {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'stories', s.id] },
+      { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'storyType', header: 'Type', sortable: true },
       { field: 'text', header: 'Text', cellTemplate: this.textCell },

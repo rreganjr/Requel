@@ -109,6 +109,13 @@ class StubProjectQueryGateway implements QueryGateway {
 	List<Object> lastDiff;
 
 	@Override
+	public com.rreganjr.requel.service.api.dto.EntityReferenceDto getEntityByKey(String projectName,
+			String key) {
+		return new com.rreganjr.requel.service.api.dto.EntityReferenceDto("Goal", 10L, "Improve login",
+				key.toUpperCase());
+	}
+
+	@Override
 	public List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(String projectName) {
 		return List.of(new com.rreganjr.requel.service.api.dto.BaselineDto(3L, "Signed off", "MANUAL",
 				"Ron", new java.util.Date(0), "abc123abc123", 900L));

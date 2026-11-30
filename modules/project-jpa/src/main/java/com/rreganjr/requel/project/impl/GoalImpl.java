@@ -64,11 +64,13 @@ import jakarta.validation.constraints.Size;
  * @author ron
  */
 @Entity
-@Table(name = "goals", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name" }) })
+@Table(name = "goals", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name" }),
+		@UniqueConstraint(name = "uk_goals_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @XmlRootElement(name = "goal", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "goal", namespace = "http://www.rreganjr.com/requel")
-public class GoalImpl extends AbstractReviewableEntity implements Goal, Taggable {
+public class GoalImpl extends AbstractKeyedEntity implements Goal, Taggable {
 	static final long serialVersionUID = 0L;
 
 	private Set<GoalRelation> relationsFromThisGoal = new TreeSet<GoalRelation>();

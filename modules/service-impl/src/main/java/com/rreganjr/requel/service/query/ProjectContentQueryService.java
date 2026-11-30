@@ -309,20 +309,20 @@ public class ProjectContentQueryService {
 									Comparator.nullsLast(Comparator.naturalOrder())))
 					.toList();
 			return new GoalContentDto(g.getId(), g.getVersion(), g.getName(), g.getText(),
-					relations, tags(g), annotations(g));
+					relations, tags(g), annotations(g), ProjectQueryController.keyOf(g));
 		}
 
 		StoryContentDto story(Story s) {
 			count("stories", s.getName(), s.getText());
 			return new StoryContentDto(s.getId(), s.getVersion(), s.getName(), s.getText(),
 					nameOf(s.getStoryType()), ids(s.getGoals(), Goal::getId),
-					ids(s.getActors(), Actor::getId), tags(s), annotations(s));
+					ids(s.getActors(), Actor::getId), tags(s), annotations(s), ProjectQueryController.keyOf(s));
 		}
 
 		ActorContentDto actor(Actor a) {
 			count("actors", a.getName(), a.getText());
 			return new ActorContentDto(a.getId(), a.getVersion(), a.getName(), a.getText(),
-					ids(a.getGoals(), Goal::getId), tags(a), annotations(a));
+					ids(a.getGoals(), Goal::getId), tags(a), annotations(a), ProjectQueryController.keyOf(a));
 		}
 
 		UseCaseContentDto useCase(UseCase u) {
@@ -331,7 +331,7 @@ public class ProjectContentQueryService {
 					idOf(u.getPrimaryActor()), idOf(u.getScenario()),
 					ids(u.getAdditionalScenarios(), Scenario::getId), ids(u.getGoals(), Goal::getId),
 					ids(u.getActors(), Actor::getId), ids(u.getStories(), Story::getId), tags(u),
-					annotations(u));
+					annotations(u), ProjectQueryController.keyOf(u));
 		}
 
 		ScenarioContentDto scenario(Scenario s) {
@@ -343,7 +343,7 @@ public class ProjectContentQueryService {
 			return new ScenarioContentDto(s.getId(), s.getVersion(), s.getName(), s.getText(),
 					nameOf(s.getType()), stepRefs, tags(s), annotations(s),
 					ProjectQueryController.actorRoleOf(s), ProjectQueryController.actorIdOf(s),
-					ProjectQueryController.actorNameOf(s), StepNames.display(s));
+					ProjectQueryController.actorNameOf(s), StepNames.display(s), ProjectQueryController.keyOf(s));
 		}
 
 		StepContentDto step(Step s) {
@@ -351,13 +351,13 @@ public class ProjectContentQueryService {
 			return new StepContentDto(s.getId(), s.getVersion(), s.getName(), s.getText(),
 					nameOf(s.getType()), tags(s), annotations(s),
 					ProjectQueryController.actorRoleOf(s), ProjectQueryController.actorIdOf(s),
-					ProjectQueryController.actorNameOf(s), StepNames.display(s));
+					ProjectQueryController.actorNameOf(s), StepNames.display(s), ProjectQueryController.keyOf(s));
 		}
 
 		GlossaryTermContentDto term(GlossaryTerm t) {
 			count("glossary", t.getName(), t.getText());
 			return new GlossaryTermContentDto(t.getId(), t.getVersion(), t.getName(), t.getText(),
-					idOf(t.getCanonicalTerm()), tags(t), annotations(t));
+					idOf(t.getCanonicalTerm()), tags(t), annotations(t), ProjectQueryController.keyOf(t));
 		}
 
 		private AnnotationsDto annotations(Annotatable annotatable) {

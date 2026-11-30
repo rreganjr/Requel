@@ -66,6 +66,19 @@ describe('TraceabilityComponent (#497)', () => {
       '/projects/proj1/actors/5', '/projects/proj1/stories/6', '/projects/proj1/use-cases/7']);
   });
 
+  it('shows the key in front of each goal, reference and gap that has one (#542)', async () => {
+    getTraceability.mockResolvedValue({
+      goals: [{ ...TRACE.goals[0], entityKey: 'GO-7Q2K9M',
+        actors: [{ entityType: 'Actor', id: 5, name: 'Clerk', entityKey: 'AC-2M8RXQ' }] }],
+      gaps: [{ kind: 'ACTOR_NOT_USED', entity: { entityType: 'Actor', id: 8, name: 'Auditor', entityKey: 'AC-4HX0TA' } },
+        { kind: 'STAKEHOLDER_WITHOUT_GOAL', entity: { entityType: 'Stakeholder', id: 22, name: 'Quiet' } }],
+    });
+    const fixture = await open();
+    expect(all(fixture, 'trace-goal-key').map(k => k.textContent!.trim())).toEqual(['GO-7Q2K9M']);
+    expect(all(fixture, 'trace-ref-key').map(k => k.textContent!.trim())).toEqual(['AC-2M8RXQ']);
+    expect(all(fixture, 'trace-gap-key').map(k => k.textContent!.trim())).toEqual(['AC-4HX0TA']);
+  });
+
   it('marks a goal nothing realizes, and only that one', async () => {
     const fixture = await open();
     const rows = all(fixture, 'trace-goal-row');

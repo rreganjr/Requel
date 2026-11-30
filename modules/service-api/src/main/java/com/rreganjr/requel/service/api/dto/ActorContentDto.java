@@ -30,6 +30,13 @@ public record ActorContentDto(
         String text,
         List<Long> goalIds,
         List<String> tags,
-        AnnotationsDto annotations
+        AnnotationsDto annotations,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public ActorContentDto(Long id, int version, String name, String text, List<Long> goalIds, List<String> tags, AnnotationsDto annotations) {
+        this(id, version, name, text, goalIds, tags, annotations, null);
+    }
+
 }

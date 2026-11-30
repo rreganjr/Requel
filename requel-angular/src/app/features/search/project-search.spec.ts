@@ -121,6 +121,18 @@ describe('ProjectSearchComponent (#504)', () => {
     expect(snippets[1].textContent).toContain('Supplies the cafe');
   });
 
+  it('shows each result\'s key, and a search by key as a Key match (#542)', async () => {
+    const byKey: ProjectSearchResult = { entityType: 'Goal', id: 1, name: 'Speed up login', matchedField: 'key',
+      snippet: 'GO-7Q2K9M', matchStart: 0, matchLength: 9, entityKey: 'GO-7Q2K9M' };
+    search.mockResolvedValue(page([byKey, { ...STORY, entityKey: 'ST-2M8RXQ' }]));
+    const fixture = await open({ q: 'go-7q2k9m' });
+
+    expect(all(fixture, 'search-result-key').map(k => k.textContent!.trim())).toEqual(['GO-7Q2K9M', 'ST-2M8RXQ']);
+    const snippets = all(fixture, 'search-result-snippet');
+    expect(snippets[0].textContent).toContain('Key:');
+    expect(snippets[0].querySelector('mark')!.textContent).toBe('GO-7Q2K9M');
+  });
+
   it('links each result to its page, an issue to the entity it is on', async () => {
     search.mockResolvedValue(page([GOAL, ISSUE, STAKEHOLDER]));
     const fixture = await open({ q: 'login' });

@@ -90,6 +90,22 @@ describe('GoalListComponent', () => {
     expect(comp.reviewFiltered().length).toBe(2);
   });
 
+  it('shows each goal\'s key in a Key column (#542)', async () => {
+    goalServiceMock.listGoals.mockResolvedValue([
+      { ...MOCK_GOALS[0], entityKey: 'GO-7Q2K9M' },
+      { ...MOCK_GOALS[1], entityKey: 'GO-4HX0TA' },
+    ]);
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const headers = Array.from(el.querySelectorAll('th')).map(th => th.textContent?.trim());
+    expect(headers.slice(0, 2)).toEqual(['Name', 'Key']);
+    const text = el.textContent ?? '';
+    expect(text).toContain('GO-7Q2K9M');
+    expect(text).toContain('GO-4HX0TA');
+  });
+
   it('canEdit() reflects permissionService.canEdit("Goal")', async () => {
     fixture.detectChanges();
     await flush();

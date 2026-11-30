@@ -31,8 +31,8 @@ prints no dates.
 | Sources line | structural | the project's sources (#272/#273); `none recorded` when there are none |
 | Problem statement | **narrative** | — |
 | Blocking check | **narrative** | picked from the open issues by a person or assistant |
-| Goals | structural | every goal: name and text, numbered in creation order |
-| Actors | structural | every actor: name and text |
+| Goals | structural | every goal: key, name and text, in creation order |
+| Actors | structural | every actor: key, name and text |
 | Use Cases | structural | each use case: text, primary actor, actors, goals, its primary scenario and each additional scenario with ordered steps; a sub-scenario is nested under its step, and a scenario with no steps says so |
 | Other Scenarios | structural | scenarios no use case or scenario uses, so every scenario appears somewhere |
 | Glossary | structural | every term: definition, and the canonical term an alternate stands for |
@@ -41,6 +41,12 @@ prints no dates.
 | Open questions (prose) | **narrative** | — |
 | Resources | structural | each source: title, kind, locator, note, the sources it defers to, and the entities derived from or citing it |
 | Traceability | structural | counts per type (goals, actors, use cases, scenarios, steps, stories, glossary terms, open issues and how many are stale, advisory issues) and the source list |
+
+Every goal, actor, use case, scenario, step and glossary term is shown with its key, such as
+`GO-7Q2K9M` ([#542](https://github.com/rreganjr/Requel/issues/542)), and so is each entity an
+open issue is on. A key never changes, so a task or commit can cite it, and deleting an entity
+changes no other line. Steps keep their position number as well, since a step can be shared by
+several scenarios. An export from before keys renders without them.
 
 Advisory issues (`mustBeResolved = false`, which includes the legacy lexical findings after
 [#268](https://github.com/rreganjr/Requel/issues/268)) are counted in Traceability and not

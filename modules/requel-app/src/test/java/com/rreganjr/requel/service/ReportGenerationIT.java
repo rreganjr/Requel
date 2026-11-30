@@ -175,20 +175,29 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		String ticket = body(response);
 
 		assertTrue(ticket.startsWith("# " + project.getName() + "\n"), ticket);
-		assertTrue(ticket.contains("1. **Operators are replaceable** — More than one person"), ticket);
-		assertTrue(ticket.contains("2. **Viewers stay invisible**"), ticket);
-		assertTrue(ticket.contains("- **Operator** — Runs a live room."), ticket);
-		assertTrue(ticket.contains("### End a room"), ticket);
+		// #542: entities are cited by their keys, which are random, so these match any key.
+		assertTrue(has(ticket, "- `GO-" + RND + "` \\*\\*Operators are replaceable\\*\\* — More than one person"), ticket);
+		assertTrue(has(ticket, "- `GO-" + RND + "` \\*\\*Viewers stay invisible\\*\\*"), ticket);
+		assertTrue(has(ticket, "- `AC-" + RND + "` \\*\\*Operator\\*\\* — Runs a live room\\."), ticket);
+		assertTrue(has(ticket, "### `UC-" + RND + "` End a room"), ticket);
 		assertTrue(ticket.contains("Primary actor: Operator"), ticket);
-		assertTrue(ticket.contains("**Scenario: End from the room list**\n\n1. Press End\n"
-				+ "2. Confirm the end\n   1. Confirm in the dialog\n"), ticket);
-		assertTrue(ticket.contains("- **livestream** — The viewer relay. (see **webinar**)"), ticket);
+		assertTrue(has(ticket, "\\*\\*Scenario: `SC-" + RND + "` End from the room list\\*\\*\n\n"
+				+ "1\\. `SP-" + RND + "` Press End\n2\\. `SC-" + RND + "` Confirm the end\n"
+				+ "   1\\. `SP-" + RND + "` Confirm in the dialog\n"), ticket);
+		assertTrue(has(ticket, "- `GT-" + RND + "` \\*\\*livestream\\*\\* — The viewer relay\\. \\(see \\*\\*webinar\\*\\*\\)"), ticket);
 		assertTrue(ticket.indexOf("**HIGH** Who holds the second seat?")
 				< ticket.indexOf("**LOW** Is the watch page public?"), ticket);
 		assertTrue(ticket.contains("- **PROJ-1** (ticket) — jira PROJ-1, https://example.com/browse/PROJ-1\n"
 				+ "  - Defers to: Production Guide (the guide wins)\n"
 				+ "  - Derived: Operators are replaceable (AC1)\n"), ticket);
 		assertTrue(ticket.contains("Sources: Production Guide, PROJ-1"), ticket);
+	}
+
+	/** #542: the random part of a key, as a regex. */
+	private static final String RND = "[0-9A-Z]{6}";
+
+	private static boolean has(String text, String regex) {
+		return java.util.regex.Pattern.compile(regex).matcher(text).find();
 	}
 
 	@Test

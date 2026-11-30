@@ -21,6 +21,7 @@
 import { ChangeDetectionStrategy, Component, ContentChild, Directive, TemplateRef, computed, inject, input, output } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { EntityKeyComponent } from './entity-key';
 import { PageHeaderComponent } from './page-header';
 import { SubmitErrorComponent } from './app-submit-error';
 import { UpdateBannerComponent } from './app-update-banner';
@@ -74,7 +75,7 @@ export class EntityEditorBodyDirective {
   standalone: true,
   imports: [
     NgTemplateOutlet, RouterLink,
-    PageHeaderComponent, SubmitErrorComponent, UpdateBannerComponent, AppCardComponent,
+    PageHeaderComponent, EntityKeyComponent, SubmitErrorComponent, UpdateBannerComponent, AppCardComponent,
     LoadingStateComponent, ErrorStateComponent, AnnotationsSectionComponent, SourcesSectionComponent,
   ],
   template: `
@@ -84,6 +85,9 @@ export class EntityEditorBodyDirective {
         <div class="page-actions"><ng-content select="[actions]" /></div>
       }
     </div>
+    @if (state() === 'ready' && entityKey(); as key) {
+      <app-entity-key class="entity-editor-key" [key]="key" [testid]="testid() + '-key'" />
+    }
 
     @if (state() !== 'not-found') {
       <app-submit-error [message]="saveError()" [retryable]="saveRetryable()" (retry)="retrySave.emit()"
@@ -143,6 +147,8 @@ export class EntityEditorBodyDirective {
       gap: var(--rq-space-2); margin-bottom: var(--rq-space-4);
     }
     .page-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
+    /* #542: the key sits just under the title. */
+    .entity-editor-key { display: block; margin: calc(-1 * var(--rq-space-2)) 0 var(--rq-space-4); }
     .not-found { display: flex; flex-direction: column; gap: var(--rq-space-2); }
     .not-found__message { margin: 0; }
   `],
@@ -175,6 +181,8 @@ export class EntityEditorComponent {
   readonly projectName = input('');
   readonly entityType = input('');
   readonly entityId = input<number | null>(null);
+  /** #542: the entity's key, shown under the title with a copy button; null for a new one. */
+  readonly entityKey = input<string | null>(null);
   readonly showAnnotations = input(true);
   readonly showSources = input(true);
 

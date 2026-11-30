@@ -33,6 +33,8 @@ import java.util.Set;
 public class ScenarioImportDraft {
     /** #501: the review status and approval, or null for a draft / an older export. */
     private final ReviewImportState review;
+    /** #542: the key the export recorded, or null for an older export. */
+    private final String entityKey;
     private final String externalId;
     private final String createdByExternalId;
     private final String name;
@@ -49,6 +51,7 @@ public class ScenarioImportDraft {
 
     private ScenarioImportDraft(Builder builder) {
         this.review = builder.review;
+        this.entityKey = builder.entityKey;
         this.externalId = builder.externalId;
         this.createdByExternalId = builder.createdByExternalId;
         this.name = builder.name;
@@ -101,6 +104,11 @@ public class ScenarioImportDraft {
         return review;
     }
 
+    /** #542: null when the export recorded no key. */
+    public String getEntityKey() {
+        return entityKey;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -111,6 +119,14 @@ public class ScenarioImportDraft {
         /** #501 */
         public Builder review(ReviewImportState review) {
             this.review = review;
+            return this;
+        }
+
+        private String entityKey;
+
+        /** #542 */
+        public Builder entityKey(String entityKey) {
+            this.entityKey = entityKey;
             return this;
         }
 

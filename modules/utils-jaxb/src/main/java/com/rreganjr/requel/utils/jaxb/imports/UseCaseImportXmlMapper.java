@@ -43,6 +43,7 @@ public class UseCaseImportXmlMapper {
                 .actorExternalIds(new HashSet<>(xml.getActorRefs()))
                 .annotationExternalIds(new HashSet<>(xml.getAnnotationRefs()))
                 .review(xml.toReviewState()) // #501
+                .entityKey(xml.getKey()) // #542
                 .build();
     }
 }

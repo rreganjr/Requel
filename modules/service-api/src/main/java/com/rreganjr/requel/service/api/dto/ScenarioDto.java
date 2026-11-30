@@ -48,8 +48,15 @@ public record ScenarioDto(
      */
     String primaryActorName,
         /** #501: the review status and approval; absent where a DTO is built without it. */
-        ReviewDto review
+        ReviewDto review,
+    /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+    String entityKey
 ) {
+    /** Without the #542 key. */
+    public ScenarioDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<StepDto> steps, List<EntityReferenceDto> referencedBy, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn, String primaryActorName, ReviewDto review) {
+        this(id, version, name, text, scenarioType, createdBy, steps, referencedBy, actorRole, actorId, actorName, displayName, readsIn, primaryActorName, review, null);
+    }
+
     /** Without the review status (#501): the builders that don't need it. */
     public ScenarioDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<StepDto> steps, List<EntityReferenceDto> referencedBy, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn, String primaryActorName) {
         this(id, version, name, text, scenarioType, createdBy, steps, referencedBy, actorRole, actorId, actorName, displayName, readsIn, primaryActorName, null);

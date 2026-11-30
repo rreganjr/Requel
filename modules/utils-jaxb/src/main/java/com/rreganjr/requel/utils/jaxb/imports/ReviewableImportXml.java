@@ -30,10 +30,14 @@ import jakarta.xml.bind.annotation.XmlTransient;
 /**
  * #501: the review attributes a goal, story, use case, scenario, actor or term element carries
  * when it isn't an unapproved draft. {@code @XmlTransient} folds them into each import type.
+ * #542: the same elements (and steps) carry their key.
  */
 @XmlTransient
 @XmlAccessorType(XmlAccessType.FIELD)
 public abstract class ReviewableImportXml {
+
+    @XmlAttribute(name = "key")
+    private String key;
 
     @XmlAttribute(name = "reviewStatus")
     private String reviewStatus;
@@ -46,6 +50,11 @@ public abstract class ReviewableImportXml {
 
     @XmlAttribute(name = "approvalFingerprint")
     private String approvalFingerprint;
+
+    /** #542: the entity's key, or null in an older export. */
+    public String getKey() {
+        return key;
+    }
 
     /** Null when the element carries none of them. */
     public ReviewImportState toReviewState() {

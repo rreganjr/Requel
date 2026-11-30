@@ -277,6 +277,7 @@
 		<div class="actor">
 			<h4>
 				<a name="{generate-id(.)}">
+					<xsl:call-template name="key-tag" />
 					<xsl:value-of select="rp:name" />
 				</a>
 			</h4>
@@ -333,6 +334,7 @@
 			<div class="goal">
 				<h4>
 					<a name="{generate-id(.)}">
+						<xsl:call-template name="key-tag" />
 						<xsl:value-of select="rp:name" />
 					</a>
 				</h4>
@@ -417,6 +419,7 @@
 		<div class="story">
 			<h4>
 				<a name="{generate-id(.)}">
+					<xsl:call-template name="key-tag" />
 					<xsl:value-of select="@storyType" />
 					Story -
 					<xsl:value-of select="rp:name" />
@@ -469,6 +472,7 @@
 		<div class="usecase">
 			<h4>
 				<a name="{generate-id(.)}">
+					<xsl:call-template name="key-tag" />
 					<xsl:value-of select="rp:name" />
 				</a>
 			</h4>
@@ -538,6 +542,7 @@
 		<div class="scenario">
 			<h4>
 				<a name="{generate-id(.)}">
+				<xsl:call-template name="key-tag" />
 				<xsl:value-of select="@scenarioType" />
 				-
 				<xsl:call-template name="reads-as" />
@@ -574,6 +579,7 @@
 	<!-- Steps and embedded scenarios -->
 	<xsl:template match="rp:scenario" mode="steps">
 		<xsl:param name="primary" select="''" />
+		<xsl:call-template name="key-tag" />
 		<xsl:value-of select="@scenarioType" /> - <xsl:call-template name="reads-as">
 			<xsl:with-param name="primary" select="$primary" />
 		</xsl:call-template>
@@ -583,9 +589,18 @@
 	</xsl:template>
 	<xsl:template match="rp:step" mode="steps">
 		<xsl:param name="primary" select="''" />
+		<xsl:call-template name="key-tag" />
 		<xsl:value-of select="@scenarioType" /> - <xsl:call-template name="reads-as">
 			<xsl:with-param name="primary" select="$primary" />
 		</xsl:call-template>
+	</xsl:template>
+
+	<!-- #542: the context node's key, the way a reader cites it; nothing for an export from
+	     before keys. -->
+	<xsl:template name="key-tag">
+		<xsl:if test="string-length(@key) > 0">
+			<code class="key"><xsl:value-of select="@key" /></code><xsl:text> </xsl:text>
+		</xsl:if>
 	</xsl:template>
 
 	<!--
@@ -728,7 +743,7 @@
 
 	<xsl:template match="rp:term">
 		<tr>
-			<td><xsl:value-of select="rp:name" /></td>
+			<td><xsl:call-template name="key-tag" /><xsl:value-of select="rp:name" /></td>
 			<td><xsl:value-of select="rp:text" /></td>
 		</tr>
 	</xsl:template>	
@@ -892,6 +907,11 @@
 			
 			.p {
 				padding-bottom: 10pt;
+			}
+
+			code.key {
+				font-family: monospace;
+				font-weight: normal;
 			}
 		</style>	
 	</xsl:template>

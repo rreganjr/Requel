@@ -72,6 +72,9 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
                 <ul class="gap-list">
                   @for (gap of group.gaps; track gap.entity.entityType + gap.entity.id) {
                     <li>
+                      @if (gap.entity.entityKey) {
+                        <code class="trace-key" data-testid="trace-gap-key">{{ gap.entity.entityKey }}</code>
+                      }
                       @if (linkFor(gap.entity); as link) {
                         <a [routerLink]="link" data-testid="trace-gap-link">{{ gap.entity.name }}</a>
                       } @else {
@@ -92,6 +95,9 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
 
     <ng-template #goalCell let-goal>
       <span class="goal-cell">
+        @if (goal.entityKey) {
+          <code class="trace-key" data-testid="trace-goal-key">{{ goal.entityKey }}</code>
+        }
         <a [routerLink]="linkFor({ entityType: 'Goal', id: goal.id, name: goal.name })"
            data-testid="trace-goal-link">{{ goal.name }}</a>
         @if (!goal.realized) {
@@ -108,7 +114,12 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
       @if (refs.length) {
         <ul class="refs">
           @for (ref of refs; track ref.entityType + ref.id) {
-            <li><a [routerLink]="linkFor(ref)" data-testid="trace-ref-link">{{ ref.name }}</a></li>
+            <li>
+              @if (ref.entityKey) {
+                <code class="trace-key" data-testid="trace-ref-key">{{ ref.entityKey }}</code>
+              }
+              <a [routerLink]="linkFor(ref)" data-testid="trace-ref-link">{{ ref.name }}</a>
+            </li>
           }
         </ul>
       } @else {
@@ -122,6 +133,11 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
     .section-title { font-size: var(--rq-font-size-lg); margin: 0 0 var(--rq-space-3); }
     .gap-title { font-size: var(--rq-font-size-base, 1rem); margin: var(--rq-space-3) 0 var(--rq-space-2); }
     .count { color: var(--p-text-secondary-color); font-weight: normal; }
+    /* #542 */
+    .trace-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: var(--rq-font-size-xs); color: var(--rq-text-muted-color); margin-right: var(--rq-space-1);
+    }
     .gap-list, .refs { margin: 0; padding-left: var(--rq-space-4); }
     .refs { list-style: none; padding: 0; display: flex; flex-direction: column; gap: var(--rq-space-1); }
     .goal-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }

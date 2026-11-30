@@ -49,7 +49,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
 
       <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search goals..."
-                      [globalFilterFields]="['name', 'text', 'createdBy']" testid="goal-list"
+                      [globalFilterFields]="['name', 'text', 'createdBy', 'entityKey']" testid="goal-list"
                       (rowClick)="openGoal($event)">
         <div toolbarActions class="goal-toolbar-actions">
           <app-review-filter [(value)]="reviewFilter" />
@@ -158,6 +158,7 @@ export class GoalListComponent implements OnInit {
   ngOnInit(): void {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: g => ['/projects', this.projectName, 'goals', g.id] },
+      { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Text', cellTemplate: this.textCell, class: 'text-col' },
       { field: 'tags', header: 'Tags', cellTemplate: this.tagsCell },

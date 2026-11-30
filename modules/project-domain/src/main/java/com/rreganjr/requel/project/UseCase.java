@@ -23,7 +23,7 @@ package com.rreganjr.requel.project;
 /**
  * @author ron
  */
-public interface UseCase extends Reviewable, GoalContainer, ActorContainer, StoryContainer,
+public interface UseCase extends Reviewable, Keyed, GoalContainer, ActorContainer, StoryContainer,
 		Comparable<UseCase> {
 
 	/**

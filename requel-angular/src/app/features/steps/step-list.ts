@@ -53,7 +53,7 @@ export const FROM_STEP_LIST_STATE = { fromStepList: true } as const;
 
       <app-data-table scrollHeight="flex" [value]="visible()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search steps..."
-                      [globalFilterFields]="['name', 'displayName', 'actorName']"
+                      [globalFilterFields]="['name', 'displayName', 'actorName', 'entityKey']"
                       [searchText]="query()" (searchChange)="setQuery($event)"
                       testid="step-list" rowTestid="step-row" (rowClick)="open($event)"
                       [emptyTitle]="steps().length ? 'No steps match' : 'No steps yet'"
@@ -145,6 +145,7 @@ export class StepListComponent implements OnInit {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, linkState: { ...FROM_STEP_LIST_STATE },
         link: step => ['/projects', this.projectName, 'steps', step.id] },
+      { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'actorName', header: 'Who', cellTemplate: this.whoCell },
       { field: 'scenarioType', header: 'Type', sortable: true },
       { field: 'usedIn', header: 'Used in', sortable: true },

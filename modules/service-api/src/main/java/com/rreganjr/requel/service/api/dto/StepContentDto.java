@@ -37,6 +37,13 @@ public record StepContentDto(
     Long actorId,
     String actorName,
     /** #468: the name as it reads with the actor filled in (the name itself when no role). */
-    String displayName
+    String displayName,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public StepContentDto(Long id, int version, String name, String text, String scenarioType, List<String> tags, AnnotationsDto annotations, String actorRole, Long actorId, String actorName, String displayName) {
+        this(id, version, name, text, scenarioType, tags, annotations, actorRole, actorId, actorName, displayName, null);
+    }
+
 }

@@ -53,6 +53,13 @@ public record ProjectSearchResultDto(
         Boolean resolved,
         String onEntityType,
         Long onEntityId,
-        String onEntityName
+        String onEntityName,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public ProjectSearchResultDto(String entityType, Long id, String name, String matchedField, String snippet, int matchStart, int matchLength, Boolean resolved, String onEntityType, Long onEntityId, String onEntityName) {
+        this(entityType, id, name, matchedField, snippet, matchStart, matchLength, resolved, onEntityType, onEntityId, onEntityName, null);
+    }
+
 }

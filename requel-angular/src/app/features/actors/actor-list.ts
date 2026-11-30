@@ -43,7 +43,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
 
       <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search actors..."
-                      [globalFilterFields]="['name', 'text', 'createdBy']"
+                      [globalFilterFields]="['name', 'text', 'createdBy', 'entityKey']"
                       testid="actor-list" (rowClick)="onRowSelect({ data: $event })"
                       emptyTitle="No actors yet"
                       emptyMessage="Add the actors that interact with this system."
@@ -101,6 +101,7 @@ export class ActorListComponent implements OnInit {
   ngOnInit(): void {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: a => ['/projects', this.projectName, 'actors', a.id] },
+      { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Description', cellTemplate: this.textCell },
       { field: 'createdBy', header: 'Created By', sortable: true }

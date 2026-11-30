@@ -24,7 +24,7 @@ export interface ProjectSearchResult {
   id: number;
   /** As it reads; for an issue, the start of its text. */
   name: string;
-  matchedField: 'name' | 'text';
+  matchedField: 'name' | 'text' | 'key';
   /** About 160 characters around the first match, with "…" where it was cut. */
   snippet: string;
   /** Where the match falls in the snippet; -1 when it can't be placed (no highlight). */
@@ -35,6 +35,8 @@ export interface ProjectSearchResult {
   onEntityType?: string;
   onEntityId?: number;
   onEntityName?: string;
+  /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+  entityKey?: string | null;
 }
 
 /** One page of matches; the total and the per-type counts cover every match (#504). */

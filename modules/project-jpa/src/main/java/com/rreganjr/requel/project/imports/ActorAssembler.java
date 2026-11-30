@@ -80,6 +80,7 @@ public class ActorAssembler implements AggregateAssembler<ActorImportDraft, Acto
 
         // Cache the assembled actor for later references (e.g., use cases)
         ReviewImports.apply(actor, draft.getReview(), unitOfWork, userRepository); // #501
+        EntityKeyImports.apply(actor, draft.getEntityKey(), unitOfWork); // #542
         unitOfWork.register(ActorImpl.class, draft.getExternalId(), actor);
         unitOfWork.register(com.rreganjr.requel.project.Actor.class, draft.getExternalId(), actor);
         return actor;

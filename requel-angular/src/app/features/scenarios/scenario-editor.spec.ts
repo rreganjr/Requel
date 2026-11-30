@@ -120,6 +120,19 @@ describe('ScenarioEditorComponent', () => {
     expect(stepValues()[0].name).toBe('User opens login page');
   });
 
+  it('shows the scenario\'s key in the header and each saved step\'s key in its row (#542)', async () => {
+    scenarioServiceMock.getScenario.mockResolvedValue({ ...MOCK_SCENARIO, entityKey: 'SC-4HX0TA',
+      steps: [{ ...MOCK_STEPS[0], entityKey: 'SP-2M8RXQ' }, MOCK_STEPS[1]] });
+    paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: '15' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="scenario-editor-key-value"]')!.textContent!.trim()).toBe('SC-4HX0TA');
+    const keys = Array.from(el.querySelectorAll('[data-testid="scenario-step-key"]')).map(k => k.textContent!.trim());
+    expect(keys).toEqual(['SP-2M8RXQ']);
+  });
+
   it('renders the add-step controls as real buttons that add a step', async () => {
     paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: '15' }));
     fixture.detectChanges();

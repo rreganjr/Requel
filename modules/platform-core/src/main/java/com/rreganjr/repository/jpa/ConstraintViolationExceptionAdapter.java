@@ -50,6 +50,15 @@ public class ConstraintViolationExceptionAdapter implements EntityExceptionAdapt
 	@Override
 	public EntityException convert(Throwable original, Class<?> entityType, Object entity,
 			EntityExceptionActionType actionType) {
+        // #542: an entity-key clash keeps the database's message, which names the
+        // uk_<table>_entity_key constraint, so RetryOnLockFailuresCommandHandler can retry it
+        // with a new key; the generic "name conflicts" message would hide which constraint it was.
+        if (original instanceof ConstraintViolationException keyClash && keyClash.getSQLException() != null
+                && String.valueOf(keyClash.getSQLException().getMessage()).toLowerCase(java.util.Locale.ROOT)
+                        .contains("_entity_key")) {
+            return EntityException.uniquenessConflict(keyClash.getSQLException(),
+                    "entity key clash: " + keyClash.getSQLException().getMessage());
+        }
         if (entityType == null && entity == null && original instanceof ConstraintViolationException cve) {
             SQLException sqle = cve.getSQLException();
             // SQLState class "23" is the integrity-constraint-violation family — uniqueness AND

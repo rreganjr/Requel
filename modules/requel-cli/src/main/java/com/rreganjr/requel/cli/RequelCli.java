@@ -40,9 +40,9 @@ import picocli.CommandLine.Option;
         subcommands = {RunCommand.class, UpsertGoalCommand.class, CommandsCommand.class,
                 ProjectsCommand.class, ProjectCommand.class, GlossaryCommand.class,
                 OpenIssuesCommand.class, TraceabilityCommand.class, BaselinesCommand.class,
-                BaselineDiffCommand.class, SearchCommand.class, EntityCommand.class, ContextCommand.class,
-                ContentCommand.class, ReviewCommand.class, ServerInfoCommand.class, LoginCommand.class,
-                LogoutCommand.class})
+                BaselineDiffCommand.class, SearchCommand.class, EntityCommand.class,
+                EntityKeyCommand.class, ContextCommand.class, ContentCommand.class, ReviewCommand.class,
+                ServerInfoCommand.class, LoginCommand.class, LogoutCommand.class})
 public class RequelCli implements Runnable {
 
     @Option(names = "--url", paramLabel = "URL",

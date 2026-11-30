@@ -27,7 +27,7 @@ import java.util.Set;
  * 
  * @author ron
  */
-public interface Step extends TextEntity, Comparable<Step> {
+public interface Step extends TextEntity, Keyed, Comparable<Step> {
 
 	/**
 	 * @return The type/disposition of a scenario or step, such as a primary,
