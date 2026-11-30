@@ -54,10 +54,13 @@ test.describe('Gherkin export (#496)', () => {
       page.getByTestId('report-run-submit').click(),
     ]);
     expect(response.status()).toBe(200);
-    expect(response.headers()['content-type']).toContain('text/x-gherkin');
-    expect(response.headers()['content-disposition']).toContain('.feature"');
+    // allHeaders(): headers() can leave out headers Chromium reports separately.
+    const headers = await response.allHeaders();
     const feature = await response.text();
-    expect(feature).toContain('@smoke-test\nFeature: ');
+    const seen = `headers ${JSON.stringify(headers)}\nbody:\n${feature}`;
+    expect(feature, seen).toContain('@smoke-test\nFeature: ');
+    expect(headers['content-type'] ?? '', seen).toContain('text/x-gherkin');
+    expect(headers['content-disposition'] ?? '', seen).toContain('.feature"');
     await expect(dialog).not.toBeVisible();
     await expect(page.getByTestId('report-list-error')).not.toBeVisible();
 
