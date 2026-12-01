@@ -153,8 +153,11 @@
 		<xsl:param name="id" />
 		<xsl:param name="name" />
 		<xsl:param name="key" />
+		<!-- OTHER-CONTENT repeats the name: some readers (ReqIFSharp and its viewer) show an
+		     enumeration value by OTHER-CONTENT rather than LONG-NAME, and show nothing when it is
+		     empty. -->
 		<ENUM-VALUE IDENTIFIER="{$id}" LAST-CHANGE="{$now}" LONG-NAME="{$name}">
-			<PROPERTIES><EMBEDDED-VALUE KEY="{$key}" OTHER-CONTENT="" /></PROPERTIES>
+			<PROPERTIES><EMBEDDED-VALUE KEY="{$key}" OTHER-CONTENT="{$name}" /></PROPERTIES>
 		</ENUM-VALUE>
 	</xsl:template>
 

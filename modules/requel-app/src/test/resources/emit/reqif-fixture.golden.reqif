@@ -17,27 +17,27 @@
                     <SPECIFIED-VALUES>
                         <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-PRECONDITION" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Precondition">
                             <PROPERTIES>
-                                <EMBEDDED-VALUE KEY="0" OTHER-CONTENT=""/>
+                                <EMBEDDED-VALUE KEY="0" OTHER-CONTENT="Precondition"/>
                             </PROPERTIES>
                         </ENUM-VALUE>
                         <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-PRIMARY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Primary">
                             <PROPERTIES>
-                                <EMBEDDED-VALUE KEY="1" OTHER-CONTENT=""/>
+                                <EMBEDDED-VALUE KEY="1" OTHER-CONTENT="Primary"/>
                             </PROPERTIES>
                         </ENUM-VALUE>
                         <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-OPTIONAL" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Optional">
                             <PROPERTIES>
-                                <EMBEDDED-VALUE KEY="2" OTHER-CONTENT=""/>
+                                <EMBEDDED-VALUE KEY="2" OTHER-CONTENT="Optional"/>
                             </PROPERTIES>
                         </ENUM-VALUE>
                         <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-ALTERNATIVE" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Alternative">
                             <PROPERTIES>
-                                <EMBEDDED-VALUE KEY="3" OTHER-CONTENT=""/>
+                                <EMBEDDED-VALUE KEY="3" OTHER-CONTENT="Alternative"/>
                             </PROPERTIES>
                         </ENUM-VALUE>
                         <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-EXCEPTION" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Exception">
                             <PROPERTIES>
-                                <EMBEDDED-VALUE KEY="4" OTHER-CONTENT=""/>
+                                <EMBEDDED-VALUE KEY="4" OTHER-CONTENT="Exception"/>
                             </PROPERTIES>
                         </ENUM-VALUE>
                     </SPECIFIED-VALUES>
@@ -46,17 +46,17 @@
                     <SPECIFIED-VALUES>
                         <ENUM-VALUE IDENTIFIER="RQ-EV-STATUS-DRAFT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Draft">
                             <PROPERTIES>
-                                <EMBEDDED-VALUE KEY="0" OTHER-CONTENT=""/>
+                                <EMBEDDED-VALUE KEY="0" OTHER-CONTENT="Draft"/>
                             </PROPERTIES>
                         </ENUM-VALUE>
                         <ENUM-VALUE IDENTIFIER="RQ-EV-STATUS-INREVIEW" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="In review">
                             <PROPERTIES>
-                                <EMBEDDED-VALUE KEY="1" OTHER-CONTENT=""/>
+                                <EMBEDDED-VALUE KEY="1" OTHER-CONTENT="In review"/>
                             </PROPERTIES>
                         </ENUM-VALUE>
                         <ENUM-VALUE IDENTIFIER="RQ-EV-STATUS-APPROVED" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved">
                             <PROPERTIES>
-                                <EMBEDDED-VALUE KEY="2" OTHER-CONTENT=""/>
+                                <EMBEDDED-VALUE KEY="2" OTHER-CONTENT="Approved"/>
                             </PROPERTIES>
                         </ENUM-VALUE>
                     </SPECIFIED-VALUES>
