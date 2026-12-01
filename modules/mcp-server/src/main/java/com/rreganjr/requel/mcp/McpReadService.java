@@ -98,6 +98,11 @@ public class McpReadService {
 		return aiReviewReadOffered() && writeService.isWriteEnabled();
 	}
 
+	/** #508: whether the write tools are offered, so a prompt that names them can be offered too. */
+	public boolean writeToolsOffered() {
+		return writeService.isWriteEnabled();
+	}
+
 	public Map<String, Object> listTools() {
 		List<McpToolDescriptor> tools = new ArrayList<>(List.of(
 				new McpToolDescriptor("getServerInfo", QueryDescriptions.GET_SERVER_INFO,
