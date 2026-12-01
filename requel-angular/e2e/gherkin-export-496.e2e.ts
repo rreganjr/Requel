@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures/auth';
 import { createProject, deleteProject } from './fixtures/api-helper';
 import { ReportListPage } from './pages/ReportEditorPage';
@@ -48,19 +49,21 @@ test.describe('Gherkin export (#496)', () => {
     await expect(dialog).toBeVisible();
     await page.getByTestId('report-run-param-tag').fill('Smoke Test');
 
-    const [response] = await Promise.all([
+    // The run's response gives the status and headers; the browser download is the file the
+    // user gets, so its content is read from there (Playwright can't always read back the body
+    // of a response the page consumed as a blob).
+    const [response, download] = await Promise.all([
       page.waitForResponse(r => r.url().includes(`/api/projects/${enc}/reports/`)
         && r.url().includes('/run?tag=Smoke+Test')),
+      page.waitForEvent('download'),
       page.getByTestId('report-run-submit').click(),
     ]);
     expect(response.status()).toBe(200);
-    // allHeaders(): headers() can leave out headers Chromium reports separately.
     const headers = await response.allHeaders();
-    const feature = await response.text();
-    const seen = `headers ${JSON.stringify(headers)}\nbody:\n${feature}`;
-    expect(feature, seen).toContain('@smoke-test\nFeature: ');
-    expect(headers['content-type'] ?? '', seen).toContain('text/x-gherkin');
-    expect(headers['content-disposition'] ?? '', seen).toContain('.feature"');
+    expect(headers['content-type'] ?? '', JSON.stringify(headers)).toContain('text/x-gherkin');
+    expect(download.suggestedFilename()).toBe('Gherkin_Features.feature');
+    const feature = readFileSync(await download.path(), 'utf-8');
+    expect(feature, JSON.stringify(feature)).toContain('@smoke-test\nFeature: ');
     await expect(dialog).not.toBeVisible();
     await expect(page.getByTestId('report-list-error')).not.toBeVisible();
 
