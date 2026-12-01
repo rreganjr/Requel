@@ -152,6 +152,28 @@ public class GatewayQueryController {
         return queryGateway.getEntityByKey(name, key);
     }
 
+    /**
+     * #496: run a report generator. The query parameters are the generator's own parameters; the
+     * document comes back as JSON with its media type and extension.
+     */
+    @GetMapping("/projects/{name}/reports/{generator}/run")
+    public com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(
+            @PathVariable String name, @PathVariable String generator,
+            @RequestParam(required = false)
+            org.springframework.util.MultiValueMap<String, String> params) {
+        java.util.Map<String, String> given = new java.util.LinkedHashMap<>();
+        if (params != null) {
+            params.forEach((param, values) -> {
+                if (values.size() != 1) {
+                    throw new IllegalArgumentException("The parameter " + param
+                            + " must be given once.");
+                }
+                given.put(param, values.get(0));
+            });
+        }
+        return queryGateway.runReport(name, generator, given);
+    }
+
     /** #500: the project's baselines, newest first. */
     @GetMapping("/projects/{name}/baselines")
     public java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(

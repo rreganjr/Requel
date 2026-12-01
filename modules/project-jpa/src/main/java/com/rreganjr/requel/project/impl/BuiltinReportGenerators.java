@@ -58,9 +58,12 @@ public final class BuiltinReportGenerators {
 			"xslt/project2html.xslt");
 	public static final Builtin TICKET_MARKDOWN = new Builtin("ticket-markdown",
 			"Ticket (Markdown)", "xslt/project2ticket-md.xslt");
+	/** #496: the project as a Gherkin feature file. */
+	public static final Builtin GHERKIN = new Builtin("gherkin", "Gherkin Features",
+			"xslt/project2gherkin.xslt");
 
 	/** In creation order. */
-	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN);
+	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN);
 
 	private BuiltinReportGenerators() {
 	}

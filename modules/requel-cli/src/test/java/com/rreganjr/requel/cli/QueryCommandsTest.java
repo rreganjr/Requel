@@ -554,6 +554,74 @@ class QueryCommandsTest {
         assertThat(cmd.call()).isEqualTo(ExitCode.REQUEST_ERROR);
     }
 
+    /** #496: the document is printed as it is, with the tag and the other parameters passed on. */
+    @Test
+    void reportPrintsTheDocumentAndPassesTheParameters() {
+        QueryGateway gw = mock(QueryGateway.class);
+        when(gw.runReport("Demo", "gherkin", Map.of("tag", "smoke", "lang", "en"))).thenReturn(
+                new com.rreganjr.requel.service.api.dto.ReportOutputDto("Gherkin Features",
+                        "text/x-gherkin", ".feature", "Feature: Demo\n"));
+        ReportCommand cmd = new ReportCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+        cmd.generator = "gherkin";
+        cmd.tag = "smoke";
+        cmd.params = new java.util.LinkedHashMap<>(Map.of("lang", "en"));
+
+        String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+
+        assertThat(out).isEqualTo("Feature: Demo" + System.lineSeparator());
+    }
+
+    @Test
+    void reportWritesTheDocumentToAFile() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("requel-report", ".feature");
+        QueryGateway gw = mock(QueryGateway.class);
+        when(gw.runReport("Demo", "gherkin", Map.of())).thenReturn(
+                new com.rreganjr.requel.service.api.dto.ReportOutputDto("Gherkin Features",
+                        "text/x-gherkin", ".feature", "Feature: Demo\n"));
+        ReportCommand cmd = new ReportCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+        cmd.generator = "gherkin";
+        cmd.out = file;
+
+        String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+
+        assertThat(out).contains("Wrote Gherkin Features (text/x-gherkin) to " + file);
+        assertThat(java.nio.file.Files.readString(file)).isEqualTo("Feature: Demo\n");
+        java.nio.file.Files.deleteIfExists(file);
+    }
+
+    /** #496: a server error with a message says why, not just the status. */
+    @Test
+    void anErrorWithAMessageSaysWhy() {
+        QueryGateway gw = mock(QueryGateway.class);
+        when(gw.runReport("Demo", "ticket-markdown", Map.of("tag", "x"))).thenThrow(
+                HttpClientErrorException.create(HttpStatus.BAD_REQUEST, "Bad Request",
+                        org.springframework.http.HttpHeaders.EMPTY,
+                        "{\"error\":\"BAD_REQUEST\",\"message\":\"it takes none.\"}"
+                                .getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8));
+        ReportCommand cmd = new ReportCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+        cmd.generator = "ticket-markdown";
+        cmd.tag = "x";
+
+        PrintStream original = System.err;
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+        try {
+            assertThat(cmd.call()).isEqualTo(ExitCode.REQUEST_ERROR);
+        } finally {
+            System.setErr(original);
+        }
+        assertThat(err.toString(StandardCharsets.UTF_8)).contains("Error: 400 Bad Request: it takes none.");
+    }
+
     private static String capture(Runnable body) {
         PrintStream original = System.out;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();

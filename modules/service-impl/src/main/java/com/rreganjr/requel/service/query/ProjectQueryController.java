@@ -54,6 +54,7 @@ import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.TermTextMatcher;
 import com.rreganjr.requel.project.TextEntity;
 import com.rreganjr.requel.project.ReportGenerator;
+import com.rreganjr.requel.project.impl.ReportParameters;
 import com.rreganjr.requel.project.command.GenerateReportCommand;
 import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.Step;
@@ -97,6 +98,7 @@ import com.rreganjr.requel.service.api.dto.GlossaryTermDto;
 import com.rreganjr.requel.service.api.dto.SynonymUseDto;
 import com.rreganjr.requel.service.api.dto.OpenIssueDto;
 import com.rreganjr.requel.service.api.dto.ReportGeneratorDto;
+import com.rreganjr.requel.service.api.dto.ReportOutputDto;
 import com.rreganjr.requel.service.api.dto.GoalDto;
 import com.rreganjr.requel.service.api.dto.ReviewDto;
 import com.rreganjr.requel.service.api.dto.ReviewSummaryDto;
@@ -1589,9 +1591,16 @@ public class ProjectQueryController {
      * 422 {@code REPORT_FAILED} naming the cause rather than an empty 200. The content type and
      * file extension come from the generator's {@code xsl:output}. The generator is passed the
      * project version as the {@code projectVersion} parameter.
+     *
+     * <p>Issue #496: the query parameters are the generator's own parameters (its
+     * {@code xsl:param}s, as {@link ReportGeneratorDto#parameters()} lists them), such as the
+     * Gherkin generator's {@code tag}. One it doesn't declare, one given twice, more than 16 or a
+     * value over 200 characters is a 400 naming it.
      */
     @GetMapping("/{name}/reports/{reportId}/run")
-    public ResponseEntity<?> runReport(@PathVariable String name, @PathVariable Long reportId) {
+    public ResponseEntity<?> runReport(@PathVariable String name, @PathVariable Long reportId,
+            @org.springframework.web.bind.annotation.RequestParam(required = false)
+            org.springframework.util.MultiValueMap<String, String> params) {
         try {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
@@ -1605,30 +1614,22 @@ public class ProjectQueryController {
             if (rg == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
             }
-            ByteArrayOutputStream document = new ByteArrayOutputStream();
-            GenerateReportCommand cmd = projectCommandFactory.newGenerateReportCommand();
-            cmd.setReportGenerator(rg);
-            cmd.setOutputStream(document);
-            if (projectFingerprint != null) {
-                cmd.setParameter("projectVersion", projectFingerprint.of(project));
-            }
-            GenerateReportCommand ran = commandHandler.execute(cmd);
-            if (ran != null) {
-                cmd = ran;
-            }
-            String mediaType = cmd.getMediaType() != null ? cmd.getMediaType() : "text/html";
-            String extension = cmd.getFileExtension() != null ? cmd.getFileExtension() : ".html";
-            String filename = rg.getName().replaceAll("[^a-zA-Z0-9._-]", "_") + extension;
+            ReportRun run = run(project, rg, params);
+            String filename = rg.getName().replaceAll("[^a-zA-Z0-9._-]", "_") + run.extension();
             return ResponseEntity.ok()
                     .contentType(org.springframework.http.MediaType.parseMediaType(
-                            mediaType + ";charset=UTF-8"))
+                            run.mediaType() + ";charset=UTF-8"))
                     .header("Content-Disposition", "attachment; filename=\"" + filename + "\"")
                     .header("Access-Control-Expose-Headers", "Content-Disposition")
-                    .body(document.toByteArray());
+                    .body(run.document());
         } catch (NoSuchProjectException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         } catch (AuthorizationException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(com.rreganjr.requel.service.api.dto.ErrorResponse.of("BAD_REQUEST",
+                            e.getMessage()));
         } catch (Exception e) {
             ReportGenerationException failure = findCause(e, ReportGenerationException.class);
             if (failure != null) {
@@ -1639,6 +1640,97 @@ public class ProjectQueryController {
             log.error("Failed to generate report {}/{}: {}", name, reportId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
+    }
+
+    /**
+     * Issue #496: the report-run read the gateway, MCP and the CLI use. The same run as
+     * {@link #runReport}, with the document returned as a {@link ReportOutputDto}.
+     *
+     * @param generator the generator's id, its built-in key ({@code gherkin},
+     *                  {@code ticket-markdown}, {@code project-html}) or its name, any case
+     * @throws NoSuchProjectException   when there is no such project
+     * @throws IllegalArgumentException when there is no such generator in the project, or a
+     *                                  parameter is not allowed
+     * @throws ReportGenerationException when the generator could not produce its document
+     */
+    public ReportOutputDto runReportOutput(String name, String generator,
+            Map<String, List<String>> params) throws Exception {
+        Project project = projectRepository.findProjectByName(name);
+        requireProjectAccess(project);
+        ReportGenerator rg = findReportGenerator(project, generator);
+        if (rg == null) {
+            throw new NoSuchReportGeneratorException("The project " + project.getName()
+                    + " has no report generator " + generator + "; it has "
+                    + project.getReportGenerators().stream().map(ReportGenerator::getName)
+                            .sorted().collect(java.util.stream.Collectors.joining(", "))
+                    + ".");
+        }
+        ReportRun run;
+        try {
+            run = run(project, rg, params);
+        } catch (Exception e) {
+            ReportGenerationException failure = findCause(e, ReportGenerationException.class);
+            throw failure != null ? failure : e;
+        }
+        return new ReportOutputDto(rg.getName(), run.mediaType(), run.extension(),
+                new String(run.document(), java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** #496: no report generator by that id, built-in key or name; a 404 naming the ones there are. */
+    public static class NoSuchReportGeneratorException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        public NoSuchReportGeneratorException(String message) {
+            super(message);
+        }
+    }
+
+    /** #496: by id, then built-in key, then name (any case). */
+    private static ReportGenerator findReportGenerator(Project project, String generator) {
+        if (generator == null || generator.isBlank()) {
+            return null;
+        }
+        String wanted = generator.trim();
+        for (ReportGenerator r : project.getReportGenerators()) {
+            if (r.getId() != null && r.getId().toString().equals(wanted)) {
+                return r;
+            }
+        }
+        for (ReportGenerator r : project.getReportGenerators()) {
+            if (wanted.equals(r.getBuiltinKey())) {
+                return r;
+            }
+        }
+        for (ReportGenerator r : project.getReportGenerators()) {
+            if (r.getName() != null && r.getName().equalsIgnoreCase(wanted)) {
+                return r;
+            }
+        }
+        return null;
+    }
+
+    private record ReportRun(byte[] document, String mediaType, String extension) {
+    }
+
+    /** Run a generator over the project with the caller's parameters and the project version. */
+    private ReportRun run(Project project, ReportGenerator rg, Map<String, List<String>> params)
+            throws Exception {
+        Map<String, String> checked = ReportParameters.check(rg, params);
+        ByteArrayOutputStream document = new ByteArrayOutputStream();
+        GenerateReportCommand cmd = projectCommandFactory.newGenerateReportCommand();
+        cmd.setReportGenerator(rg);
+        cmd.setOutputStream(document);
+        checked.forEach(cmd::setParameter);
+        if (projectFingerprint != null) {
+            cmd.setParameter(ReportParameters.PROJECT_VERSION, projectFingerprint.of(project));
+        }
+        GenerateReportCommand ran = commandHandler.execute(cmd);
+        if (ran != null) {
+            cmd = ran;
+        }
+        String mediaType = cmd.getMediaType() != null ? cmd.getMediaType() : "text/html";
+        String extension = cmd.getFileExtension() != null ? cmd.getFileExtension() : ".html";
+        return new ReportRun(document.toByteArray(), mediaType, extension);
     }
 
     private static <T extends Throwable> T findCause(Throwable e, Class<T> type) {
@@ -1654,14 +1746,14 @@ public class ProjectQueryController {
         return new ReportGeneratorDto(
                 r.getId(), r.getVersion(), r.getName(), null,
                 r.getCreatedBy() != null ? r.getCreatedBy().getDisplayName() : null,
-                r.getBuiltinKey());
+                r.getBuiltinKey(), ReportParameters.declared(r));
     }
 
     public static ReportGeneratorDto toReportGeneratorDetailDto(ReportGenerator r) {
         return new ReportGeneratorDto(
                 r.getId(), r.getVersion(), r.getName(), r.getText(),
                 r.getCreatedBy() != null ? r.getCreatedBy().getDisplayName() : null,
-                r.getBuiltinKey());
+                r.getBuiltinKey(), ReportParameters.declared(r));
     }
 
     /**

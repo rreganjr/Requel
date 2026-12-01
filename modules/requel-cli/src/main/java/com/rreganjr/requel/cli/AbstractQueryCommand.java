@@ -65,19 +65,44 @@ abstract class AbstractQueryCommand implements Callable<Integer> {
             System.err.println("Error: " + e.getMessage());
             return ExitCode.REQUEST_ERROR;
         } catch (RestClientResponseException e) {
-            System.err.println("Error: " + e.getStatusCode().value() + " " + e.getStatusText());
+            String message = serverMessage(e);
+            System.err.println("Error: " + e.getStatusCode().value() + " " + e.getStatusText()
+                    + (message != null ? ": " + message : ""));
             int status = e.getStatusCode().value();
             return (status == 401 || status == 403) ? ExitCode.AUTH : ExitCode.REQUEST_ERROR;
         } catch (RestClientException e) {
             System.err.println("Failed to reach Requel: " + e.getMessage());
             return ExitCode.REQUEST_ERROR;
         }
-        if (parent.output == OutputFormat.JSON) {
-            System.out.println(json(result));
-        } else {
-            System.out.println(renderText(result));
+        try {
+            if (parent.output == OutputFormat.JSON) {
+                System.out.println(json(result));
+            } else {
+                System.out.println(renderText(result));
+            }
+        } catch (java.io.UncheckedIOException e) {
+            System.err.println("Error: " + e.getMessage());
+            return ExitCode.REQUEST_ERROR;
         }
         return ExitCode.SUCCESS;
+    }
+
+    /**
+     * #496: the server's message when the error body is an {@code ErrorResponse} (a report that
+     * failed, a parameter not allowed), so the CLI says why, not just the status.
+     */
+    static String serverMessage(RestClientResponseException e) {
+        try {
+            String text = e.getResponseBodyAsString();
+            if (text == null || text.isBlank()) {
+                return null;
+            }
+            java.util.Map<?, ?> body = new ObjectMapper().readValue(text, java.util.Map.class);
+            return body != null && body.get("message") instanceof String message
+                    && !message.isBlank() ? message : null;
+        } catch (JsonProcessingException | RuntimeException unreadable) {
+            return null;
+        }
     }
 
     /** Pretty JSON for the result, falling back to {@code toString()} if serialization fails. */

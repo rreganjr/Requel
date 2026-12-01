@@ -115,6 +115,15 @@ class StubProjectQueryGateway implements QueryGateway {
 				key.toUpperCase());
 	}
 
+	/** #496: echoes the generator and its parameters, so a test sees what reached the gateway. */
+	@Override
+	public com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(String projectName,
+			String generator, Map<String, String> parameters) {
+		return new com.rreganjr.requel.service.api.dto.ReportOutputDto("Gherkin Features",
+				"text/x-gherkin", ".feature", "# " + generator + " " + new java.util.TreeMap<>(parameters)
+						+ "\nFeature: " + projectName + "\n");
+	}
+
 	@Override
 	public List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(String projectName) {
 		return List.of(new com.rreganjr.requel.service.api.dto.BaselineDto(3L, "Signed off", "MANUAL",

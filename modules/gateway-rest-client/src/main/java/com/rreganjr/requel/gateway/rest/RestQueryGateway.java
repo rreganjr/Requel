@@ -143,6 +143,30 @@ public class RestQueryGateway implements QueryGateway {
                 .retrieve().body(com.rreganjr.requel.service.api.dto.EntityReferenceDto.class);
     }
 
+    /** #496: the generator's parameters go on the query string, encoded. */
+    @Override
+    public com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(String projectName,
+            String generator, Map<String, String> parameters) {
+        return http.get().uri(builder -> {
+                    // Names and values both go in as variables, so neither is read as a template.
+                    Map<String, Object> variables = new java.util.HashMap<>();
+                    variables.put("name", projectName);
+                    variables.put("generator", generator);
+                    builder.path(BASE + "/projects/{name}/reports/{generator}/run");
+                    if (parameters != null) {
+                        int i = 0;
+                        for (Map.Entry<String, String> parameter : parameters.entrySet()) {
+                            builder.queryParam("{n" + i + "}", "{v" + i + "}");
+                            variables.put("n" + i, parameter.getKey());
+                            variables.put("v" + i, parameter.getValue() == null ? "" : parameter.getValue());
+                            i++;
+                        }
+                    }
+                    return builder.build(variables);
+                })
+                .retrieve().body(com.rreganjr.requel.service.api.dto.ReportOutputDto.class);
+    }
+
     @Override
     public java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
             String projectName) {

@@ -44,16 +44,40 @@
     <figure class="shot">
       <img src="../images/guide/reports.png" alt="The project's reports page listing HTML Specification, HTML Specification (bundled) and Ticket (Markdown), each with Edit and Run." loading="lazy" />
     </figure>
-    <p>Every new project gets two:</p>
+    <p>Every new project gets three:</p>
     <dl>
       <dt>HTML Specification</dt>
       <dd>The whole project as one web page: stakeholders, actors, goals, stories, use cases,
         scenarios and the glossary. <a href="../spec.html">See an example.</a></dd>
       <dt>Ticket (Markdown)</dt>
       <dd>The project as Markdown, to paste into an issue tracker.</dd>
+      <dt>Gherkin Features</dt>
+      <dd>The use cases as a Gherkin <code>.feature</code> file for Cucumber, behave or Reqnroll.
+        <strong>Run</strong> asks for a <em>tag</em>; give one to export only the use cases with
+        that tag, or leave it empty for all of them. <a href="#gherkin">How it maps.</a></dd>
     </dl>
     <p>A project imported from an older export may also have its own copies, like the sample&rsquo;s
       <em>HTML Specification</em>; the bundled one is then named <em>(bundled)</em>.</p>
+  </section>
+
+  <section id="gherkin">
+    <h2>Gherkin features</h2>
+    <p>The file is one <code>Feature</code> for the project. Each use case is a <code>Rule</code>,
+      and each scenario it uses is a <code>Scenario</code> under it, the primary one first.
+      Scenarios no use case uses are left out.</p>
+    <ul>
+      <li><strong>Steps.</strong> A precondition&rsquo;s steps are <code>Given</code>. A step done by
+        the primary actor or a named actor is <code>When</code>, and a system step is
+        <code>Then</code>. A step with no actor takes the keyword before it, and a repeat is
+        <code>And</code>. A scenario used as a step is replaced by its own steps.</li>
+      <li><strong>Tags.</strong> Each scenario is tagged with the use case&rsquo;s key and its own,
+        such as <code>@UC-4HX0TA @SC-7Q2K9M</code>, then with the use case&rsquo;s tags and its
+        own. Spaces in a tag become <code>-</code>.</li>
+      <li><strong>Stable.</strong> An unchanged project gives the same file byte for byte, so a diff
+        shows what changed. The first line is the project version.</li>
+    </ul>
+    <p>The <a href="integrations.html#cli">CLI</a> runs it too:
+      <code>requel report Requel gherkin --tag smoke -o requel.feature</code>.</p>
   </section>
 
   <section id="templates">
@@ -71,6 +95,9 @@
     <p>Start from a bundled template, or from the
       <a href="../integration/2.1/project.xsd">project schema</a>, to see the elements you can
       select. If a run fails, the message names the cause.</p>
+    <p>A template&rsquo;s top-level <code>xsl:param</code>s are its parameters. <strong>Run</strong>
+      asks for each one, and the API, MCP and CLI pass them by name
+      (<code>projectVersion</code> is set by Requel).</p>
   </section>
 
   <nav class="pager" aria-label="Previous and next page">

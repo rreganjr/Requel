@@ -235,6 +235,32 @@ class McpReadServiceTest {
 				.contains("\"GO-7Q2K9M\"").contains("Improve login").contains("\"Goal\"");
 	}
 
+	/** #496: tag and the parameters object both reach the gateway. */
+	@Test
+	void callsTheRunReportTool() {
+		Map<String, Object> found = service.callTool(json("""
+				{ "name": "runReport", "arguments": { "projectName": "Sample", "generator": "gherkin",
+				  "tag": "smoke", "parameters": { "lang": "en" } } }
+				"""));
+		String text = objectMapper.valueToTree(found.get("content")).get(0).path("text").asText();
+		assertThat(text).contains("\"text/x-gherkin\"").contains("\".feature\"")
+				.contains("# gherkin {lang=en, tag=smoke}").contains("Feature: Sample");
+	}
+
+	@Test
+	void runReportRefusesParametersThatAreNotStrings() {
+		assertThatThrownBy(() -> service.callTool(json("""
+				{ "name": "runReport", "arguments": { "projectName": "Sample", "generator": "gherkin",
+				  "parameters": { "tag": 3 } } }
+				"""))).isInstanceOf(McpInvalidParamsException.class)
+				.hasMessageContaining("Parameter tag must be a string.");
+		assertThatThrownBy(() -> service.callTool(json("""
+				{ "name": "runReport", "arguments": { "projectName": "Sample", "generator": "gherkin",
+				  "tag": "a", "parameters": { "tag": "b" } } }
+				"""))).isInstanceOf(McpInvalidParamsException.class)
+				.hasMessageContaining("tag is given twice");
+	}
+
 	@Test
 	void callsGetProjectContextTool() {
 		Map<String, Object> response = service.callTool(json("""

@@ -541,6 +541,21 @@
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <!-- #496: Project2GherkinXsltTest parses the Gherkin export with the official
+                 Cucumber parser (MIT), so a file the generator writes is one Cucumber reads.
+                 messages is pinned because gherkin asks for it by version range. Test scope. -->
+            <groupId>io.cucumber</groupId>
+            <artifactId>gherkin</artifactId>
+            <version>43.0.0</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>messages</artifactId>
+            <version>35.0.0</version>
+            <scope>test</scope>
+        </dependency>
         <!-- JUnit 5 (Jupiter) is provided transitively by spring-boot-starter-test -->
         <dependency>
             <groupId>org.springframework.security</groupId>

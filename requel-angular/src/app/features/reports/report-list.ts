@@ -22,6 +22,8 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnIni
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { DialogModule } from 'primeng/dialog';
+import { InputTextModule } from 'primeng/inputtext';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ReportGeneratorDto } from '../../models/report';
 import { ReportRunError, ReportService } from '../../core/report.service';
@@ -33,7 +35,8 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-report-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent],
+  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, DialogModule, InputTextModule,
+            SubmitErrorComponent],
   template: `
     <app-list-page title="Documents" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="report-list-error" />
@@ -62,12 +65,46 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
         </ng-template>
       </app-data-table>
     </app-list-page>
+
+    <!-- #496: a generator with parameters asks for them before it runs. -->
+    <p-dialog [visible]="paramsFor() !== null" (visibleChange)="$event || closeParams()"
+              [modal]="true" [focusOnShow]="true" closeAriaLabel="Close"
+              [style]="{ width: '28rem' }" appendTo="body"
+              [header]="'Run ' + (paramsFor()?.name ?? '')">
+      @if (paramsFor(); as r) {
+        <!-- The test id is on the form: p-dialog renders its panel elsewhere, not in its host. -->
+        <form class="rrd-body" data-testid="report-run-dialog"
+              (submit)="$event.preventDefault(); runWithParams()">
+          @for (param of r.parameters ?? []; track param) {
+            <div class="rrd-field">
+              <label [for]="'rrd-' + param">{{ param }}</label>
+              <input pInputText [id]="'rrd-' + param" [value]="paramValues()[param] ?? ''"
+                     (input)="setParam(param, $any($event.target).value)"
+                     [attr.data-testid]="'report-run-param-' + param" maxlength="200" />
+              @if (hintFor(param); as hint) {
+                <small class="rrd-hint">{{ hint }}</small>
+              }
+            </div>
+          }
+          <div class="rrd-actions">
+            <p-button label="Cancel" [text]="true" type="button" data-testid="report-run-cancel"
+                      (onClick)="closeParams()" />
+            <p-button label="Run" icon="pi pi-play" type="submit" severity="success"
+                      data-testid="report-run-submit" />
+          </div>
+        </form>
+      }
+    </p-dialog>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
        scrolls between a pinned header and the paginator. */
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .action-cell { display: flex; gap: 0.25rem; justify-content: flex-end; }
+    .rrd-body { display: flex; flex-direction: column; gap: var(--rq-space-3); }
+    .rrd-field { display: flex; flex-direction: column; gap: var(--rq-space-1); }
+    .rrd-hint { color: var(--p-text-secondary-color); }
+    .rrd-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); }
   `]
 })
 export class ReportListComponent implements OnInit {
@@ -75,6 +112,9 @@ export class ReportListComponent implements OnInit {
   loading = signal(true);
   errorMessage = signal<string | null>(null);
   runningId = signal<number | null>(null);
+  /** #496: the generator whose parameters are being asked for, and the values typed so far. */
+  paramsFor = signal<ReportGeneratorDto | null>(null);
+  paramValues = signal<Record<string, string>>({});
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('ReportGenerator'));
 
@@ -119,10 +159,46 @@ export class ReportListComponent implements OnInit {
     this.router.navigate(['/projects', this.projectName, 'reports', r.id]);
   }
 
+  /** #496: a generator with parameters asks for them first; one without runs at once. */
   async onRun(r: ReportGeneratorDto): Promise<void> {
+    if (r.parameters && r.parameters.length > 0) {
+      this.paramValues.set({});
+      this.paramsFor.set(r);
+      return;
+    }
+    await this.run(r, {});
+  }
+
+  setParam(name: string, value: string): void {
+    this.paramValues.update(values => ({ ...values, [name]: value }));
+  }
+
+  closeParams(): void {
+    this.paramsFor.set(null);
+  }
+
+  async runWithParams(): Promise<void> {
+    const r = this.paramsFor();
+    if (!r) {
+      return;
+    }
+    const params = this.paramValues();
+    this.paramsFor.set(null);
+    await this.run(r, params);
+  }
+
+  /** What a parameter does, for the ones the bundled generators declare. */
+  hintFor(param: string): string | null {
+    return param === 'tag'
+      ? 'Only the use cases with this tag (any case, with or without its category). Leave empty for all.'
+      : null;
+  }
+
+  private async run(r: ReportGeneratorDto, params: Record<string, string>): Promise<void> {
+    this.errorMessage.set(null);
     this.runningId.set(r.id);
     try {
-      await this.reportService.downloadReport(this.projectName, r.id, r.name);
+      await this.reportService.downloadReport(this.projectName, r.id, r.name, params);
     } catch (e) {
       // #275: a failed run the server explained names its cause; anything else keeps the
       // generic message.

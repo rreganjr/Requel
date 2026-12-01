@@ -171,6 +171,19 @@ public interface QueryGateway {
         throw new UnsupportedOperationException("getEntityByKey is not supported by this gateway");
     }
 
+    /**
+     * #496: run one of the project's report generators and return its document.
+     *
+     * @param generator  the generator's id, built-in key ({@code gherkin}, {@code ticket-markdown},
+     *                   {@code project-html}) or name, any case
+     * @param parameters the generator's own parameters, such as the Gherkin generator's
+     *                   {@code tag}; null or empty for none
+     */
+    default com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(String projectName,
+            String generator, java.util.Map<String, String> parameters) {
+        throw new UnsupportedOperationException("runReport is not supported by this gateway");
+    }
+
     /** #500: the project's baselines, newest first. */
     default java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
             String projectName) {
