@@ -230,6 +230,17 @@ public class Project2ReqifXsltTest {
 				messages.toString());
 	}
 
+	/** Readers that show an enumeration value by OTHER-CONTENT (ReqIFSharp) show its name. */
+	@Test
+	void anEnumerationValueCarriesItsNameInOtherContent() throws Exception {
+		Document reqif = parse(render(resource(FIXTURE), NOW));
+		for (Element value : elements(reqif, "ENUM-VALUE")) {
+			Element embedded = (Element) value.getElementsByTagNameNS(REQIF, "EMBEDDED-VALUE").item(0);
+			assertEquals(value.getAttribute("LONG-NAME"), embedded.getAttribute("OTHER-CONTENT"),
+					value.getAttribute("IDENTIFIER"));
+		}
+	}
+
 	@Test
 	void theGeneratorDeclaresReqif() throws Exception {
 		Transformer transformer = factory(new ArrayList<>()).newTransformer(new StreamSource(

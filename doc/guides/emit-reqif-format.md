@@ -54,6 +54,8 @@ Every type except the step also has:
 
 A scenario also has `Scenario type`, an enumeration of Precondition, Primary, Optional,
 Alternative and Exception. Chapters are objects of type `Chapter` with `ReqIF.ChapterName`.
+Each enumeration value's name is in both its `LONG-NAME` and its `OTHER-CONTENT`, because some
+readers (ReqIFSharp and its web viewer) show a value by `OTHER-CONTENT`.
 
 ## Relations
 
