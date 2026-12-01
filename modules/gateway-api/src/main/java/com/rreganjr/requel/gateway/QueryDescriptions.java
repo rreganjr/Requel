@@ -112,12 +112,14 @@ public final class QueryDescriptions {
             + " returns its document as text, with its media type and file extension. The"
             + " built-in generators are gherkin (the use cases as a Gherkin .feature file: a Rule"
             + " per use case, a Scenario per scenario, tagged with their keys and tags, for"
-            + " Cucumber, behave or Reqnroll), ticket-markdown (the project as a Markdown ticket"
-            + " to hand to a coding agent) and project-html (the HTML specification). A"
+            + " Cucumber, behave or Reqnroll), reqif (the project as a ReqIF 1.2 file for DOORS,"
+            + " Polarion or codebeamer, each requirement identified by its key), ticket-markdown"
+            + " (the project as a Markdown ticket to hand to a coding agent) and project-html (the"
+            + " HTML specification). A"
             + " generator is named by its id, built-in key or name. Running one changes nothing.";
 
     public static final String REPORT_GENERATOR = "The report generator: its id, built-in key"
-            + " (gherkin, ticket-markdown, project-html) or name.";
+            + " (gherkin, reqif, ticket-markdown, project-html) or name.";
 
     public static final String REPORT_PARAMETERS = "The generator's own parameters, name to"
             + " value; gherkin takes tag, which keeps only the use cases with that tag (any case,"

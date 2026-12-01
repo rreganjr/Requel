@@ -3,7 +3,7 @@
   Issue #496: render a Requel project as one Gherkin 6 feature file, the plain-text format BDD tools
   (Cucumber, behave, Reqnroll) read. The format contract is doc/guides/emit-gherkin-format.md.
 
-  - Feature: the project; its text is the description.
+  - Feature: the project; its description is the Feature description.
   - Rule: each use case, in creation order; its text is the Rule description. No tags and no
     Background on a Rule: the Cucumber grammar supports neither reliably.
   - Scenario: each scenario the use case uses, the primary one first, then the others in creation
@@ -59,7 +59,7 @@
 		<xsl:text>Feature: </xsl:text><xsl:value-of select="normalize-space(rp:name)" />
 		<xsl:value-of select="$nl" />
 		<xsl:call-template name="description">
-			<xsl:with-param name="text" select="rp:text" />
+			<xsl:with-param name="text" select="rp:description" />
 			<xsl:with-param name="indent" select="'  '" />
 		</xsl:call-template>
 		<!-- A use case is in the file when no tag was asked for, or it has that tag, matched with or

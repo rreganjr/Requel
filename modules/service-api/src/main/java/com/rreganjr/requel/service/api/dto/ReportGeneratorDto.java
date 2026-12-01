@@ -34,7 +34,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param builtinKey the bundled generator this one renders (issue #275), null for one whose own
  *                   text is the template; editing a bundled generator's text detaches it
  * @param parameters the parameters a caller may set on a run (issue #496): the template's
- *                   top-level {@code xsl:param} names, except {@code projectVersion}
+ *                   top-level {@code xsl:param} names, except the ones Requel sets
+ *                   ({@code projectVersion}, {@code generatedAt})
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ReportGeneratorDto(Long id, int version, String name, String text, String createdBy,

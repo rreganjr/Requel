@@ -1,0 +1,1592 @@
+<?xml version="1.0" encoding="UTF-8"?><REQ-IF xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns="http://www.omg.org/spec/ReqIF/20110401/reqif.xsd">
+    <THE-HEADER>
+        <REQ-IF-HEADER IDENTIFIER="RQ-HEADER">
+            <COMMENT>Requel project version: abc123def456</COMMENT>
+            <CREATION-TIME>2026-12-01T00:00:00Z</CREATION-TIME>
+            <REQ-IF-TOOL-ID>Requel</REQ-IF-TOOL-ID>
+            <REQ-IF-VERSION>1.0</REQ-IF-VERSION>
+            <SOURCE-TOOL-ID>Requel</SOURCE-TOOL-ID>
+            <TITLE>Fixture Room</TITLE>
+        </REQ-IF-HEADER>
+    </THE-HEADER>
+    <CORE-CONTENT>
+        <REQ-IF-CONTENT>
+            <DATATYPES>
+                <DATATYPE-DEFINITION-DATE IDENTIFIER="RQ-DT-DATE" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Date"/>
+                <DATATYPE-DEFINITION-ENUMERATION IDENTIFIER="RQ-DT-SCENARIO-TYPE" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Scenario type">
+                    <SPECIFIED-VALUES>
+                        <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-PRECONDITION" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Precondition">
+                            <PROPERTIES>
+                                <EMBEDDED-VALUE KEY="0" OTHER-CONTENT=""/>
+                            </PROPERTIES>
+                        </ENUM-VALUE>
+                        <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-PRIMARY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Primary">
+                            <PROPERTIES>
+                                <EMBEDDED-VALUE KEY="1" OTHER-CONTENT=""/>
+                            </PROPERTIES>
+                        </ENUM-VALUE>
+                        <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-OPTIONAL" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Optional">
+                            <PROPERTIES>
+                                <EMBEDDED-VALUE KEY="2" OTHER-CONTENT=""/>
+                            </PROPERTIES>
+                        </ENUM-VALUE>
+                        <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-ALTERNATIVE" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Alternative">
+                            <PROPERTIES>
+                                <EMBEDDED-VALUE KEY="3" OTHER-CONTENT=""/>
+                            </PROPERTIES>
+                        </ENUM-VALUE>
+                        <ENUM-VALUE IDENTIFIER="RQ-EV-SCENARIO-EXCEPTION" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Exception">
+                            <PROPERTIES>
+                                <EMBEDDED-VALUE KEY="4" OTHER-CONTENT=""/>
+                            </PROPERTIES>
+                        </ENUM-VALUE>
+                    </SPECIFIED-VALUES>
+                </DATATYPE-DEFINITION-ENUMERATION>
+                <DATATYPE-DEFINITION-ENUMERATION IDENTIFIER="RQ-DT-STATUS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Review status">
+                    <SPECIFIED-VALUES>
+                        <ENUM-VALUE IDENTIFIER="RQ-EV-STATUS-DRAFT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Draft">
+                            <PROPERTIES>
+                                <EMBEDDED-VALUE KEY="0" OTHER-CONTENT=""/>
+                            </PROPERTIES>
+                        </ENUM-VALUE>
+                        <ENUM-VALUE IDENTIFIER="RQ-EV-STATUS-INREVIEW" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="In review">
+                            <PROPERTIES>
+                                <EMBEDDED-VALUE KEY="1" OTHER-CONTENT=""/>
+                            </PROPERTIES>
+                        </ENUM-VALUE>
+                        <ENUM-VALUE IDENTIFIER="RQ-EV-STATUS-APPROVED" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved">
+                            <PROPERTIES>
+                                <EMBEDDED-VALUE KEY="2" OTHER-CONTENT=""/>
+                            </PROPERTIES>
+                        </ENUM-VALUE>
+                    </SPECIFIED-VALUES>
+                </DATATYPE-DEFINITION-ENUMERATION>
+                <DATATYPE-DEFINITION-STRING IDENTIFIER="RQ-DT-STRING" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="String" MAX-LENGTH="65535"/>
+                <DATATYPE-DEFINITION-XHTML IDENTIFIER="RQ-DT-XHTML" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Formatted text"/>
+            </DATATYPES>
+            <SPEC-TYPES>
+                <SPEC-OBJECT-TYPE IDENTIFIER="RQ-T-CHAPTER" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Chapter">
+                    <SPEC-ATTRIBUTES>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-CHAPTER-CHAPTERNAME" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.ChapterName">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                    </SPEC-ATTRIBUTES>
+                </SPEC-OBJECT-TYPE>
+                <SPEC-OBJECT-TYPE IDENTIFIER="RQ-T-GOAL" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Goal">
+                    <SPEC-ATTRIBUTES>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-GOAL-FOREIGNID" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.ForeignID">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-GOAL-NAME" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Name">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="RQ-A-GOAL-TEXT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Text">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-XHTML-REF>RQ-DT-XHTML</DATATYPE-DEFINITION-XHTML-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-XHTML>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-GOAL-TAGS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Tags">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-ENUMERATION IDENTIFIER="RQ-A-GOAL-STATUS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Status" MULTI-VALUED="false">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-ENUMERATION-REF>RQ-DT-STATUS</DATATYPE-DEFINITION-ENUMERATION-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-ENUMERATION>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-GOAL-APPROVEDBY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved by">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-DATE IDENTIFIER="RQ-A-GOAL-APPROVEDAT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved at">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-DATE-REF>RQ-DT-DATE</DATATYPE-DEFINITION-DATE-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-DATE>
+                    </SPEC-ATTRIBUTES>
+                </SPEC-OBJECT-TYPE>
+                <SPEC-OBJECT-TYPE IDENTIFIER="RQ-T-ACTOR" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Actor">
+                    <SPEC-ATTRIBUTES>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-ACTOR-FOREIGNID" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.ForeignID">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-ACTOR-NAME" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Name">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="RQ-A-ACTOR-TEXT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Text">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-XHTML-REF>RQ-DT-XHTML</DATATYPE-DEFINITION-XHTML-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-XHTML>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-ACTOR-TAGS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Tags">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-ENUMERATION IDENTIFIER="RQ-A-ACTOR-STATUS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Status" MULTI-VALUED="false">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-ENUMERATION-REF>RQ-DT-STATUS</DATATYPE-DEFINITION-ENUMERATION-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-ENUMERATION>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-ACTOR-APPROVEDBY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved by">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-DATE IDENTIFIER="RQ-A-ACTOR-APPROVEDAT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved at">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-DATE-REF>RQ-DT-DATE</DATATYPE-DEFINITION-DATE-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-DATE>
+                    </SPEC-ATTRIBUTES>
+                </SPEC-OBJECT-TYPE>
+                <SPEC-OBJECT-TYPE IDENTIFIER="RQ-T-STORY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Story">
+                    <SPEC-ATTRIBUTES>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-STORY-FOREIGNID" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.ForeignID">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-STORY-NAME" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Name">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="RQ-A-STORY-TEXT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Text">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-XHTML-REF>RQ-DT-XHTML</DATATYPE-DEFINITION-XHTML-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-XHTML>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-STORY-TAGS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Tags">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-ENUMERATION IDENTIFIER="RQ-A-STORY-STATUS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Status" MULTI-VALUED="false">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-ENUMERATION-REF>RQ-DT-STATUS</DATATYPE-DEFINITION-ENUMERATION-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-ENUMERATION>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-STORY-APPROVEDBY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved by">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-DATE IDENTIFIER="RQ-A-STORY-APPROVEDAT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved at">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-DATE-REF>RQ-DT-DATE</DATATYPE-DEFINITION-DATE-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-DATE>
+                    </SPEC-ATTRIBUTES>
+                </SPEC-OBJECT-TYPE>
+                <SPEC-OBJECT-TYPE IDENTIFIER="RQ-T-USECASE" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Use case">
+                    <SPEC-ATTRIBUTES>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-USECASE-FOREIGNID" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.ForeignID">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-USECASE-NAME" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Name">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="RQ-A-USECASE-TEXT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Text">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-XHTML-REF>RQ-DT-XHTML</DATATYPE-DEFINITION-XHTML-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-XHTML>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-USECASE-TAGS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Tags">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-ENUMERATION IDENTIFIER="RQ-A-USECASE-STATUS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Status" MULTI-VALUED="false">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-ENUMERATION-REF>RQ-DT-STATUS</DATATYPE-DEFINITION-ENUMERATION-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-ENUMERATION>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-USECASE-APPROVEDBY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved by">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-DATE IDENTIFIER="RQ-A-USECASE-APPROVEDAT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved at">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-DATE-REF>RQ-DT-DATE</DATATYPE-DEFINITION-DATE-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-DATE>
+                    </SPEC-ATTRIBUTES>
+                </SPEC-OBJECT-TYPE>
+                <SPEC-OBJECT-TYPE IDENTIFIER="RQ-T-SCENARIO" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Scenario">
+                    <SPEC-ATTRIBUTES>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-SCENARIO-FOREIGNID" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.ForeignID">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-SCENARIO-NAME" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Name">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="RQ-A-SCENARIO-TEXT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Text">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-XHTML-REF>RQ-DT-XHTML</DATATYPE-DEFINITION-XHTML-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-XHTML>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-SCENARIO-TAGS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Tags">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-ENUMERATION IDENTIFIER="RQ-A-SCENARIO-STATUS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Status" MULTI-VALUED="false">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-ENUMERATION-REF>RQ-DT-STATUS</DATATYPE-DEFINITION-ENUMERATION-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-ENUMERATION>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-SCENARIO-APPROVEDBY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved by">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-DATE IDENTIFIER="RQ-A-SCENARIO-APPROVEDAT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved at">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-DATE-REF>RQ-DT-DATE</DATATYPE-DEFINITION-DATE-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-DATE>
+                        <ATTRIBUTE-DEFINITION-ENUMERATION IDENTIFIER="RQ-A-SCENARIO-TYPE" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Scenario type" MULTI-VALUED="false">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-ENUMERATION-REF>RQ-DT-SCENARIO-TYPE</DATATYPE-DEFINITION-ENUMERATION-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-ENUMERATION>
+                    </SPEC-ATTRIBUTES>
+                </SPEC-OBJECT-TYPE>
+                <SPEC-OBJECT-TYPE IDENTIFIER="RQ-T-STEP" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Step">
+                    <SPEC-ATTRIBUTES>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-STEP-FOREIGNID" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.ForeignID">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-STEP-NAME" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Name">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="RQ-A-STEP-TEXT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Text">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-XHTML-REF>RQ-DT-XHTML</DATATYPE-DEFINITION-XHTML-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-XHTML>
+                    </SPEC-ATTRIBUTES>
+                </SPEC-OBJECT-TYPE>
+                <SPEC-OBJECT-TYPE IDENTIFIER="RQ-T-TERM" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Glossary term">
+                    <SPEC-ATTRIBUTES>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-TERM-FOREIGNID" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.ForeignID">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-TERM-NAME" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Name">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-XHTML IDENTIFIER="RQ-A-TERM-TEXT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="ReqIF.Text">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-XHTML-REF>RQ-DT-XHTML</DATATYPE-DEFINITION-XHTML-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-XHTML>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-TERM-TAGS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Tags">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-ENUMERATION IDENTIFIER="RQ-A-TERM-STATUS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Status" MULTI-VALUED="false">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-ENUMERATION-REF>RQ-DT-STATUS</DATATYPE-DEFINITION-ENUMERATION-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-ENUMERATION>
+                        <ATTRIBUTE-DEFINITION-STRING IDENTIFIER="RQ-A-TERM-APPROVEDBY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved by">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-STRING-REF>RQ-DT-STRING</DATATYPE-DEFINITION-STRING-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-STRING>
+                        <ATTRIBUTE-DEFINITION-DATE IDENTIFIER="RQ-A-TERM-APPROVEDAT" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Approved at">
+                            <TYPE>
+                                <DATATYPE-DEFINITION-DATE-REF>RQ-DT-DATE</DATATYPE-DEFINITION-DATE-REF>
+                            </TYPE>
+                        </ATTRIBUTE-DEFINITION-DATE>
+                    </SPEC-ATTRIBUTES>
+                </SPEC-OBJECT-TYPE>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-SUPPORTS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Supports"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-DEPENDS-ON" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Depends on"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-ACTOR-GOAL" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Actor has goal"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-STORY-GOAL" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Story realizes goal"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-STORY-PRIMARY-ACTOR" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Story primary actor"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-STORY-ACTOR" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Story actor"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-USECASE-GOAL" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Use case realizes goal"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-USECASE-PRIMARY-ACTOR" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Use case primary actor"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-USECASE-ACTOR" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Use case actor"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-USECASE-STORY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Use case elaborates story"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-USECASE-SCENARIO" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Use case scenario"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-SCENARIO-STEP" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Scenario step"/>
+                <SPEC-RELATION-TYPE IDENTIFIER="RQ-RT-TERM-CANONICAL" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Term is a synonym of"/>
+                <SPECIFICATION-TYPE IDENTIFIER="RQ-T-SPECIFICATION" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Requel project"/>
+            </SPEC-TYPES>
+            <SPEC-OBJECTS>
+                <SPEC-OBJECT IDENTIFIER="RQ-CH-GOALS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Goals">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Goals">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-CHAPTER-CHAPTERNAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-CHAPTER</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="RQ-CH-ACTORS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Actors">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Actors">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-CHAPTER-CHAPTERNAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-CHAPTER</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="RQ-CH-STORIES" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Stories">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Stories">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-CHAPTER-CHAPTERNAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-CHAPTER</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="RQ-CH-USECASES" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Use Cases">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Use Cases">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-CHAPTER-CHAPTERNAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-CHAPTER</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="RQ-CH-OTHER-SCENARIOS" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Other scenarios">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Other scenarios">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-CHAPTER-CHAPTERNAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-CHAPTER</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="RQ-CH-GLOSSARY" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Glossary">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Glossary">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-CHAPTER-CHAPTERNAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-CHAPTER</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="GO-000002" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Operators can end a room">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="GO-000002">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-GOAL-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Operators can end a room">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-GOAL-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-XHTML>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-XHTML-REF>RQ-A-GOAL-TEXT</ATTRIBUTE-DEFINITION-XHTML-REF>
+                            </DEFINITION>
+                            <THE-VALUE>
+                                <xhtml:div>
+                                    <xhtml:p>Costs &lt; $5 &amp; no data lost</xhtml:p>
+                                    <xhtml:p>when a room ends.</xhtml:p>
+                                </xhtml:div>
+                            </THE-VALUE>
+                        </ATTRIBUTE-VALUE-XHTML>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="priority:high release:2.2">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-GOAL-TAGS</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-GOAL-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-APPROVED</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="ron">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-GOAL-APPROVEDBY</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-DATE THE-VALUE="2026-11-20T10:15:00">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-DATE-REF>RQ-A-GOAL-APPROVEDAT</ATTRIBUTE-DEFINITION-DATE-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-DATE>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-GOAL</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="GO-000009" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Viewers know when a room ends">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="GO-000009">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-GOAL-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Viewers know when a room ends">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-GOAL-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-GOAL-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-INREVIEW</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-GOAL</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="AC-000003" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Operator">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="AC-000003">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-ACTOR-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Operator">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-ACTOR-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-XHTML>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-XHTML-REF>RQ-A-ACTOR-TEXT</ATTRIBUTE-DEFINITION-XHTML-REF>
+                            </DEFINITION>
+                            <THE-VALUE>
+                                <xhtml:div>
+                                    <xhtml:p>Runs live rooms.</xhtml:p>
+                                </xhtml:div>
+                            </THE-VALUE>
+                        </ATTRIBUTE-VALUE-XHTML>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-ACTOR-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-ACTOR</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="AC-000004" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Viewer">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="AC-000004">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-ACTOR-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Viewer">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-ACTOR-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-ACTOR-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-ACTOR</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="ST-000020" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="End a room on time">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="ST-000020">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STORY-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="End a room on time">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STORY-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-STORY-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-STORY</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="UC-000005" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="End a room">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="UC-000005">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-USECASE-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="End a room">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-USECASE-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-XHTML>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-XHTML-REF>RQ-A-USECASE-TEXT</ATTRIBUTE-DEFINITION-XHTML-REF>
+                            </DEFINITION>
+                            <THE-VALUE>
+                                <xhtml:div>
+                                    <xhtml:p>An operator ends a room.</xhtml:p>
+                                </xhtml:div>
+                            </THE-VALUE>
+                        </ATTRIBUTE-VALUE-XHTML>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="smoke-test">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-USECASE-TAGS</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-USECASE-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-USECASE</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="UC-000015" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Rehearse a room">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="UC-000015">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-USECASE-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Rehearse a room">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-USECASE-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-USECASE-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-USECASE</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SC-000006" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="End a room">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SC-000006">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="End a room">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-TYPE</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-SCENARIO-PRIMARY</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-SCENARIO</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SC-000007" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Confirm the end">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SC-000007">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Confirm the end">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-TYPE</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-SCENARIO-PRIMARY</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-SCENARIO</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SC-000008" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="End from the room list">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SC-000008">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="End from the room list">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="ui">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-TAGS</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-TYPE</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-SCENARIO-ALTERNATIVE</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-SCENARIO</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SC-000009" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="The room already ended">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SC-000009">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="The room already ended">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-TYPE</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-SCENARIO-EXCEPTION</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-SCENARIO</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SC-000012" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="The room is live">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SC-000012">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="The room is live">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-TYPE</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-SCENARIO-PRECONDITION</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-SCENARIO</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SC-000013" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Rehearse in test">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SC-000013">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Rehearse in test">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-TYPE</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-SCENARIO-PRIMARY</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-SCENARIO</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SC-000014" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Archive a room">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SC-000014">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Archive a room">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-SCENARIO-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-SCENARIO-TYPE</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-SCENARIO-PRIMARY</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-SCENARIO</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SP-000001" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="the primary actor opens the admin console">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SP-000001">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="the primary actor opens the admin console">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-STEP</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SP-000002" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="the system ends the room">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SP-000002">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="the system ends the room">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-STEP</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SP-000003" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Viewer confirms in the dialog">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SP-000003">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="Viewer confirms in the dialog">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-STEP</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SP-000010" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="a room is live">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SP-000010">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="a room is live">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-STEP</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SP-000016" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="the primary actor presses End">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SP-000016">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="the primary actor presses End">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-STEP</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SP-000018" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="the room list is open">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SP-000018">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="the room list is open">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-STEP</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="SP-000019" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="the system reports the room already ended">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="SP-000019">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="the system reports the room already ended">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-STEP-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-STEP</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="GT-000030" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="room">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="GT-000030">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-TERM-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="room">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-TERM-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-XHTML>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-XHTML-REF>RQ-A-TERM-TEXT</ATTRIBUTE-DEFINITION-XHTML-REF>
+                            </DEFINITION>
+                            <THE-VALUE>
+                                <xhtml:div>
+                                    <xhtml:p>A live broadcast space.</xhtml:p>
+                                </xhtml:div>
+                            </THE-VALUE>
+                        </ATTRIBUTE-VALUE-XHTML>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-TERM-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-TERM</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+                <SPEC-OBJECT IDENTIFIER="GT-000031" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="session">
+                    <VALUES>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="GT-000031">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-TERM-FOREIGNID</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-STRING THE-VALUE="session">
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-STRING-REF>RQ-A-TERM-NAME</ATTRIBUTE-DEFINITION-STRING-REF>
+                            </DEFINITION>
+                        </ATTRIBUTE-VALUE-STRING>
+                        <ATTRIBUTE-VALUE-ENUMERATION>
+                            <DEFINITION>
+                                <ATTRIBUTE-DEFINITION-ENUMERATION-REF>RQ-A-TERM-STATUS</ATTRIBUTE-DEFINITION-ENUMERATION-REF>
+                            </DEFINITION>
+                            <VALUES>
+                                <ENUM-VALUE-REF>RQ-EV-STATUS-DRAFT</ENUM-VALUE-REF>
+                            </VALUES>
+                        </ATTRIBUTE-VALUE-ENUMERATION>
+                    </VALUES>
+                    <TYPE>
+                        <SPEC-OBJECT-TYPE-REF>RQ-T-TERM</SPEC-OBJECT-TYPE-REF>
+                    </TYPE>
+                </SPEC-OBJECT>
+            </SPEC-OBJECTS>
+            <SPEC-RELATIONS>
+                <SPEC-RELATION IDENTIFIER="R-GO-000002-DEPENDS-ON-GO-000009" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>GO-000002</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>GO-000009</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-DEPENDS-ON</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-GO-000002-SUPPORTS-GO-000009" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>GO-000002</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>GO-000009</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SUPPORTS</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-AC-000003-ACTOR-GOAL-GO-000002" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>AC-000003</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>GO-000002</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-ACTOR-GOAL</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-ST-000020-STORY-GOAL-GO-000002" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>ST-000020</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>GO-000002</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-STORY-GOAL</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-ST-000020-STORY-GOAL-GO-000009" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>ST-000020</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>GO-000009</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-STORY-GOAL</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-ST-000020-STORY-PRIMARY-ACTOR-AC-000003" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>ST-000020</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>AC-000003</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-STORY-PRIMARY-ACTOR</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-ST-000020-STORY-ACTOR-AC-000004" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>ST-000020</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>AC-000004</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-STORY-ACTOR</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-UC-000005-USECASE-GOAL-GO-000002" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>UC-000005</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>GO-000002</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-USECASE-GOAL</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-UC-000005-USECASE-PRIMARY-ACTOR-AC-000003" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>UC-000005</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>AC-000003</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-USECASE-PRIMARY-ACTOR</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-UC-000005-USECASE-ACTOR-AC-000004" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>UC-000005</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>AC-000004</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-USECASE-ACTOR</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-UC-000005-USECASE-STORY-ST-000020" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>UC-000005</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>ST-000020</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-USECASE-STORY</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-UC-000005-USECASE-SCENARIO-SC-000006" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>UC-000005</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SC-000006</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-USECASE-SCENARIO</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-UC-000005-USECASE-SCENARIO-SC-000008" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>UC-000005</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SC-000008</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-USECASE-SCENARIO</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-UC-000005-USECASE-SCENARIO-SC-000009" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>UC-000005</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SC-000009</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-USECASE-SCENARIO</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-UC-000015-USECASE-SCENARIO-SC-000013" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>UC-000015</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SC-000013</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-USECASE-SCENARIO</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000006-SCENARIO-STEP1-SC-000012" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000006</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SC-000012</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000006-SCENARIO-STEP2-SP-000001" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000006</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000001</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000006-SCENARIO-STEP3-SP-000016" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000006</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000016</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000006-SCENARIO-STEP4-SP-000002" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000006</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000002</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000006-SCENARIO-STEP5-SP-000002" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000006</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000002</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000007-SCENARIO-STEP1-SP-000003" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000007</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000003</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000008-SCENARIO-STEP1-SP-000018" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000008</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000018</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000008-SCENARIO-STEP2-SC-000007" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000008</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SC-000007</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000008-SCENARIO-STEP3-SP-000002" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000008</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000002</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000009-SCENARIO-STEP1-SP-000019" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000009</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000019</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000012-SCENARIO-STEP1-SP-000010" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000012</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000010</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000013-SCENARIO-STEP1-SP-000001" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000013</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000001</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-SC-000014-SCENARIO-STEP1-SP-000001" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>SC-000014</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>SP-000001</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-SCENARIO-STEP</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+                <SPEC-RELATION IDENTIFIER="R-GT-000031-TERM-CANONICAL-GT-000030" LAST-CHANGE="2026-12-01T00:00:00Z">
+                    <SOURCE>
+                        <SPEC-OBJECT-REF>GT-000031</SPEC-OBJECT-REF>
+                    </SOURCE>
+                    <TARGET>
+                        <SPEC-OBJECT-REF>GT-000030</SPEC-OBJECT-REF>
+                    </TARGET>
+                    <TYPE>
+                        <SPEC-RELATION-TYPE-REF>RQ-RT-TERM-CANONICAL</SPEC-RELATION-TYPE-REF>
+                    </TYPE>
+                </SPEC-RELATION>
+            </SPEC-RELATIONS>
+            <SPECIFICATIONS>
+                <SPECIFICATION IDENTIFIER="RQ-SPEC" LAST-CHANGE="2026-12-01T00:00:00Z" LONG-NAME="Fixture Room">
+                    <TYPE>
+                        <SPECIFICATION-TYPE-REF>RQ-T-SPECIFICATION</SPECIFICATION-TYPE-REF>
+                    </TYPE>
+                    <CHILDREN>
+                        <SPEC-HIERARCHY IDENTIFIER="H-RQ-CH-GOALS" LAST-CHANGE="2026-12-01T00:00:00Z">
+                            <OBJECT>
+                                <SPEC-OBJECT-REF>RQ-CH-GOALS</SPEC-OBJECT-REF>
+                            </OBJECT>
+                            <CHILDREN>
+                                <SPEC-HIERARCHY IDENTIFIER="H-GO-000002" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>GO-000002</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                </SPEC-HIERARCHY>
+                                <SPEC-HIERARCHY IDENTIFIER="H-GO-000009" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>GO-000009</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                </SPEC-HIERARCHY>
+                            </CHILDREN>
+                        </SPEC-HIERARCHY>
+                        <SPEC-HIERARCHY IDENTIFIER="H-RQ-CH-ACTORS" LAST-CHANGE="2026-12-01T00:00:00Z">
+                            <OBJECT>
+                                <SPEC-OBJECT-REF>RQ-CH-ACTORS</SPEC-OBJECT-REF>
+                            </OBJECT>
+                            <CHILDREN>
+                                <SPEC-HIERARCHY IDENTIFIER="H-AC-000003" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>AC-000003</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                </SPEC-HIERARCHY>
+                                <SPEC-HIERARCHY IDENTIFIER="H-AC-000004" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>AC-000004</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                </SPEC-HIERARCHY>
+                            </CHILDREN>
+                        </SPEC-HIERARCHY>
+                        <SPEC-HIERARCHY IDENTIFIER="H-RQ-CH-STORIES" LAST-CHANGE="2026-12-01T00:00:00Z">
+                            <OBJECT>
+                                <SPEC-OBJECT-REF>RQ-CH-STORIES</SPEC-OBJECT-REF>
+                            </OBJECT>
+                            <CHILDREN>
+                                <SPEC-HIERARCHY IDENTIFIER="H-ST-000020" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>ST-000020</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                </SPEC-HIERARCHY>
+                            </CHILDREN>
+                        </SPEC-HIERARCHY>
+                        <SPEC-HIERARCHY IDENTIFIER="H-RQ-CH-USECASES" LAST-CHANGE="2026-12-01T00:00:00Z">
+                            <OBJECT>
+                                <SPEC-OBJECT-REF>RQ-CH-USECASES</SPEC-OBJECT-REF>
+                            </OBJECT>
+                            <CHILDREN>
+                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>UC-000005</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                    <CHILDREN>
+                                        <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000006" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                            <OBJECT>
+                                                <SPEC-OBJECT-REF>SC-000006</SPEC-OBJECT-REF>
+                                            </OBJECT>
+                                            <CHILDREN>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000006-SC-000012.1" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SC-000012</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                    <CHILDREN>
+                                                        <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000006-SC-000012.1-SP-000010.1" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                            <OBJECT>
+                                                                <SPEC-OBJECT-REF>SP-000010</SPEC-OBJECT-REF>
+                                                            </OBJECT>
+                                                        </SPEC-HIERARCHY>
+                                                    </CHILDREN>
+                                                </SPEC-HIERARCHY>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000006-SP-000001.2" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SP-000001</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                </SPEC-HIERARCHY>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000006-SP-000016.3" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SP-000016</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                </SPEC-HIERARCHY>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000006-SP-000002.4" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SP-000002</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                </SPEC-HIERARCHY>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000006-SP-000002.5" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SP-000002</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                </SPEC-HIERARCHY>
+                                            </CHILDREN>
+                                        </SPEC-HIERARCHY>
+                                        <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000008" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                            <OBJECT>
+                                                <SPEC-OBJECT-REF>SC-000008</SPEC-OBJECT-REF>
+                                            </OBJECT>
+                                            <CHILDREN>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000008-SP-000018.1" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SP-000018</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                </SPEC-HIERARCHY>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000008-SC-000007.2" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SC-000007</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                    <CHILDREN>
+                                                        <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000008-SC-000007.2-SP-000003.1" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                            <OBJECT>
+                                                                <SPEC-OBJECT-REF>SP-000003</SPEC-OBJECT-REF>
+                                                            </OBJECT>
+                                                        </SPEC-HIERARCHY>
+                                                    </CHILDREN>
+                                                </SPEC-HIERARCHY>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000008-SP-000002.3" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SP-000002</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                </SPEC-HIERARCHY>
+                                            </CHILDREN>
+                                        </SPEC-HIERARCHY>
+                                        <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000009" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                            <OBJECT>
+                                                <SPEC-OBJECT-REF>SC-000009</SPEC-OBJECT-REF>
+                                            </OBJECT>
+                                            <CHILDREN>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000005-SC-000009-SP-000019.1" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SP-000019</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                </SPEC-HIERARCHY>
+                                            </CHILDREN>
+                                        </SPEC-HIERARCHY>
+                                    </CHILDREN>
+                                </SPEC-HIERARCHY>
+                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000015" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>UC-000015</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                    <CHILDREN>
+                                        <SPEC-HIERARCHY IDENTIFIER="H-UC-000015-SC-000013" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                            <OBJECT>
+                                                <SPEC-OBJECT-REF>SC-000013</SPEC-OBJECT-REF>
+                                            </OBJECT>
+                                            <CHILDREN>
+                                                <SPEC-HIERARCHY IDENTIFIER="H-UC-000015-SC-000013-SP-000001.1" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                                    <OBJECT>
+                                                        <SPEC-OBJECT-REF>SP-000001</SPEC-OBJECT-REF>
+                                                    </OBJECT>
+                                                </SPEC-HIERARCHY>
+                                            </CHILDREN>
+                                        </SPEC-HIERARCHY>
+                                    </CHILDREN>
+                                </SPEC-HIERARCHY>
+                            </CHILDREN>
+                        </SPEC-HIERARCHY>
+                        <SPEC-HIERARCHY IDENTIFIER="H-RQ-CH-OTHER-SCENARIOS" LAST-CHANGE="2026-12-01T00:00:00Z">
+                            <OBJECT>
+                                <SPEC-OBJECT-REF>RQ-CH-OTHER-SCENARIOS</SPEC-OBJECT-REF>
+                            </OBJECT>
+                            <CHILDREN>
+                                <SPEC-HIERARCHY IDENTIFIER="H-SC-000014" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>SC-000014</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                    <CHILDREN>
+                                        <SPEC-HIERARCHY IDENTIFIER="H-SC-000014-SP-000001.1" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                            <OBJECT>
+                                                <SPEC-OBJECT-REF>SP-000001</SPEC-OBJECT-REF>
+                                            </OBJECT>
+                                        </SPEC-HIERARCHY>
+                                    </CHILDREN>
+                                </SPEC-HIERARCHY>
+                            </CHILDREN>
+                        </SPEC-HIERARCHY>
+                        <SPEC-HIERARCHY IDENTIFIER="H-RQ-CH-GLOSSARY" LAST-CHANGE="2026-12-01T00:00:00Z">
+                            <OBJECT>
+                                <SPEC-OBJECT-REF>RQ-CH-GLOSSARY</SPEC-OBJECT-REF>
+                            </OBJECT>
+                            <CHILDREN>
+                                <SPEC-HIERARCHY IDENTIFIER="H-GT-000030" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>GT-000030</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                </SPEC-HIERARCHY>
+                                <SPEC-HIERARCHY IDENTIFIER="H-GT-000031" LAST-CHANGE="2026-12-01T00:00:00Z">
+                                    <OBJECT>
+                                        <SPEC-OBJECT-REF>GT-000031</SPEC-OBJECT-REF>
+                                    </OBJECT>
+                                </SPEC-HIERARCHY>
+                            </CHILDREN>
+                        </SPEC-HIERARCHY>
+                    </CHILDREN>
+                </SPECIFICATION>
+            </SPECIFICATIONS>
+        </REQ-IF-CONTENT>
+    </CORE-CONTENT>
+</REQ-IF>

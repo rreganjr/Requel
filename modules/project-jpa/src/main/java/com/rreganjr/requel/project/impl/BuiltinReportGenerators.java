@@ -62,8 +62,11 @@ public final class BuiltinReportGenerators {
 	public static final Builtin GHERKIN = new Builtin("gherkin", "Gherkin Features",
 			"xslt/project2gherkin.xslt");
 
+	/** #512: the project as a ReqIF 1.2 file, for DOORS, Polarion, codebeamer and the like. */
+	public static final Builtin REQIF = new Builtin("reqif", "ReqIF", "xslt/project2reqif.xslt");
+
 	/** In creation order. */
-	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN);
+	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN, REQIF);
 
 	private BuiltinReportGenerators() {
 	}

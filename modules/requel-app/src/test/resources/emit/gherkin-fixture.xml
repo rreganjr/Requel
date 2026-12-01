@@ -5,8 +5,8 @@
      no use case. -->
 <project xmlns="http://www.rreganjr.com/requel" revision="7" id="PRJ_1">
     <name>Fixture Room</name>
-    <text>The fixture
-        project.</text>
+    <description>The fixture
+        project.</description>
     <actors>
         <actor id="ACT_4" key="AC-000004">
             <name>Viewer</name>

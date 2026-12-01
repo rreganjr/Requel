@@ -20,7 +20,7 @@ how generators work in general is in [emit-ticket-format.md](emit-ticket-format.
 ```gherkin
 # Requel project version: 3f1c9a0d2b7e
 Feature: Live rooms
-  The project's text.
+  The project's description.
 
   Rule: End a room
     An operator ends a room.
@@ -37,7 +37,7 @@ Feature: Live rooms
 | --- | --- |
 | `# Requel project version` | the `projectVersion` parameter, as in the ticket |
 | `@tag` above `Feature` | the `tag` parameter, when given, in lower case |
-| `Feature:` and its description | project name and text |
+| `Feature:` and its description | project name and description |
 | `Rule:` and its description | each use case, in creation order; name and text |
 | `Scenario:` and its description | the use case's primary scenario, then its other scenarios in creation order; name and text |
 | tags above `Scenario` | the use case's key, the scenario's key, the use case's tags, then the scenario's tags the use case doesn't have |

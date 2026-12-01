@@ -41,7 +41,8 @@ import com.rreganjr.requel.project.ReportGenerator;
 
 /**
  * Issue #496: the parameters a caller may set on a report run. A generator's parameters are its
- * top-level {@code xsl:param} declarations, except {@value #PROJECT_VERSION}, which Requel sets.
+ * top-level {@code xsl:param} declarations, except the ones Requel sets: {@value #PROJECT_VERSION}
+ * and (#512) {@value #GENERATED_AT}.
  * A run's parameters must be ones the generator declares, given once each, at most
  * {@value #MAX_PARAMETERS} of them, each value at most {@value #MAX_VALUE_LENGTH} characters.
  */
@@ -49,6 +50,10 @@ public final class ReportParameters {
 
 	/** Set by Requel on every run (#275); a caller can't set it. */
 	public static final String PROJECT_VERSION = "projectVersion";
+	/** #512: when the run started, ISO-8601 UTC to the second; set by Requel on every run. */
+	public static final String GENERATED_AT = "generatedAt";
+	/** The parameters Requel sets on every run, which a caller can't. */
+	public static final java.util.Set<String> RESERVED = java.util.Set.of(PROJECT_VERSION, GENERATED_AT);
 	public static final int MAX_PARAMETERS = 16;
 	public static final int MAX_VALUE_LENGTH = 200;
 
@@ -73,7 +78,7 @@ public final class ReportParameters {
 	}
 
 	/**
-	 * The top-level {@code xsl:param} names of a template, {@value #PROJECT_VERSION} left out. A
+	 * The top-level {@code xsl:param} names of a template, the {@link #RESERVED} ones left out. A
 	 * template that doesn't parse declares none: running it reports what is wrong with it.
 	 */
 	public static List<String> declared(String template) {
@@ -115,9 +120,8 @@ public final class ReportParameters {
 			if (name == null || !NAME.matcher(name).matches()) {
 				throw new IllegalArgumentException("\"" + name + "\" is not a report parameter name.");
 			}
-			if (PROJECT_VERSION.equals(name)) {
-				throw new IllegalArgumentException(PROJECT_VERSION
-						+ " is set by Requel and can't be given.");
+			if (RESERVED.contains(name)) {
+				throw new IllegalArgumentException(name + " is set by Requel and can't be given.");
 			}
 			if (!declared.contains(name)) {
 				throw new IllegalArgumentException("The report " + generator.getName()
@@ -152,7 +156,7 @@ public final class ReportParameters {
 				if (child instanceof Element element && XSL.equals(element.getNamespaceURI())
 						&& "param".equals(element.getLocalName())) {
 					String name = element.getAttribute("name");
-					if (!name.isEmpty() && !PROJECT_VERSION.equals(name) && !names.contains(name)) {
+					if (!name.isEmpty() && !RESERVED.contains(name) && !names.contains(name)) {
 						names.add(name);
 					}
 				}
