@@ -53,11 +53,9 @@
     "typescript-eslint": "^8.73.0",
     "vitest": "^4.0.8"
   },
-  "//overrides": "#493: @angular/cli 21 pulls in glob 13, ignore-walk 8 and @tufjs/models 4, which still ask for minimatch ^10 (vulnerable below 11.0.1, GHSA in Dependabot alert 217). Drop each entry once that package asks for minimatch ^11 itself.",
+  "//overrides": "#493: @angular/cli 21 pulls in ignore-walk 8 and @tufjs/models 4, which still ask for minimatch ^10 (vulnerable below 11.0.1, GHSA in Dependabot alert 217). Drop each entry once that package asks for minimatch ^11 itself. #548: @angular/cli 21 pins pacote 21.5.1, whose cacache 20 and @npmcli/package-json 7 ask for glob ^13 (vulnerable through 14.0.5, GHSA-qxr8-q827-836c in Dependabot alert 218). Drop the top-level glob entry when Angular goes to 22 (CLI 22 no longer uses pacote).",
   "overrides": {
-    "glob": {
-      "minimatch": "^11.0.1"
-    },
+    "glob": "^14.0.7",
     "ignore-walk": {
       "minimatch": "^11.0.1"
     },
