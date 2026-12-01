@@ -173,6 +173,21 @@ Requel first, and registration is off by default. Turn on one of:
 Either way, registered clients get loopback-only redirects, PKCE, a consent screen and the `mcp`
 scope. If a client can't do any of this, give it a PAT.
 
+**What an MCP client gets.** Besides the tools, Requel offers (#508):
+
+- **Prompts**, which clients show as slash commands:
+  - `review-project` looks for problems the assistants miss and drafts an issue or note for each;
+  - `emit-ticket` drafts a ticket for a coding agent from the ticket export;
+  - `ingest-document` turns a document into requirements, recording it as their source. It is
+    offered only when the write tools are on.
+- **Resources** a client can attach:
+  - `requel://projects/{projectName}/content`, `/glossary` and `/open-issues`;
+  - `/reports/{generator}`, which takes `gherkin`, `reqif`, `ticket-markdown`, `project-html` or a
+    generator's id or name;
+  - `requel://projects`, which lists the projects you can read with these URIs.
+
+  Each resource reads as the matching tool does, with the same permissions.
+
 ## Monitoring
 
 Requel serves Spring Boot's Actuator endpoints under `/actuator`:

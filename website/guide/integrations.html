@@ -81,7 +81,11 @@
     <h2>AI clients over MCP</h2>
     <p>Requel is an MCP server at <code>/api/mcp</code> (Streamable HTTP). Claude, Codex, VS Code
       and other MCP clients can read a project, search it, list open issues, run its reports
-      (<code>runReport</code>, such as the Gherkin features) and make changes as tools. Add it to your client by URL, for example
+      (<code>runReport</code>, such as the Gherkin features) and make changes as tools. It also
+      offers prompts that clients show as slash commands: <code>review-project</code>,
+      <code>emit-ticket</code>, and <code>ingest-document</code> when writes are on. Its resources,
+      a project&rsquo;s content, glossary, open issues and reports, can be attached to a
+      conversation. Add it to your client by URL, for example
       <code>http://localhost:8080/api/mcp</code>; the client then signs in one of two ways:</p>
     <ul>
       <li><strong>OAuth</strong>, for interactive clients: a browser opens on Requel&rsquo;s login
