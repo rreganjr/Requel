@@ -216,6 +216,7 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 			case "application/json" -> ".json";
 			case "application/xml" -> ".xml";
 			case "text/x-gherkin" -> ".feature";
+			case "application/reqif+xml" -> ".reqif";
 			default -> ".html";
 		};
 	}

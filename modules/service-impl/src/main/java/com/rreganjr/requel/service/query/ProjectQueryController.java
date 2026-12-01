@@ -1590,7 +1590,8 @@ public class ProjectQueryController {
      * <p>Issue #275: the document is produced in full before anything is sent, so a failure is a
      * 422 {@code REPORT_FAILED} naming the cause rather than an empty 200. The content type and
      * file extension come from the generator's {@code xsl:output}. The generator is passed the
-     * project version as the {@code projectVersion} parameter.
+     * project version as the {@code projectVersion} parameter and (#512) the run time as
+     * {@code generatedAt}.
      *
      * <p>Issue #496: the query parameters are the generator's own parameters (its
      * {@code xsl:param}s, as {@link ReportGeneratorDto#parameters()} lists them), such as the
@@ -1724,6 +1725,9 @@ public class ProjectQueryController {
         if (projectFingerprint != null) {
             cmd.setParameter(ReportParameters.PROJECT_VERSION, projectFingerprint.of(project));
         }
+        // #512: the run time, for a generator that stamps its output (ReqIF's LAST-CHANGE).
+        cmd.setParameter(ReportParameters.GENERATED_AT, java.time.Instant.now()
+                .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString());
         GenerateReportCommand ran = commandHandler.execute(cmd);
         if (ran != null) {
             cmd = ran;

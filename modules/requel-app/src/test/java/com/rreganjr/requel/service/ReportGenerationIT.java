@@ -94,6 +94,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 	private static final String TICKET = BuiltinReportGenerators.TICKET_MARKDOWN.key();
 	private static final String HTML = BuiltinReportGenerators.PROJECT_HTML.key();
 	private static final String GHERKIN = BuiltinReportGenerators.GHERKIN.key();
+	private static final String REQIF = BuiltinReportGenerators.REQIF.key();
 
 	@Autowired
 	private ProjectQueryController projectQueryController;
@@ -354,10 +355,46 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 				.assertThrows(ProjectQueryController.NoSuchReportGeneratorException.class,
 						() -> output("cucumber", Map.of()));
 		assertTrue(missing.getMessage().contains("has no report generator cucumber; it has"
-				+ " Gherkin Features, HTML Specification, Ticket (Markdown)."), missing.getMessage());
+				+ " Gherkin Features, HTML Specification, ReqIF, Ticket (Markdown)."), missing.getMessage());
 		IllegalArgumentException wrong = org.junit.jupiter.api.Assertions.assertThrows(
 				IllegalArgumentException.class, () -> output(TICKET, Map.of("tag", List.of("x"))));
 		assertTrue(wrong.getMessage().contains("it takes none"), wrong.getMessage());
+	}
+
+	// --- the ReqIF generator (#512) ------------------------------------------------------------
+
+	@Test
+	void theReqifGeneratorWritesAValidReqifFile() throws Exception {
+		ResponseEntity<?> response = run(generator(REQIF));
+		assertEquals("application/reqif+xml;charset=UTF-8",
+				response.getHeaders().getContentType().toString());
+		assertTrue(response.getHeaders().getFirst("Content-Disposition").endsWith("ReqIF.reqif\""));
+		String reqif = body(response);
+		com.rreganjr.requel.project.report.ReqifSchema.validate(reqif);
+		assertTrue(reqif.contains("<TITLE>" + project.getName() + "</TITLE>"), reqif);
+		assertTrue(reqif.matches("(?s).*<SPEC-OBJECT IDENTIFIER=\"UC-" + RND + "\" .*"),
+				"a use case is a spec object identified by its key");
+		assertTrue(reqif.contains("RQ-RT-USECASE-SCENARIO"), "the use case's scenarios are related");
+	}
+
+	@Test
+	void theRunTimeIsSetByRequelAndOnlyItChanges() throws Exception {
+		String first = body(run(generator(REQIF)));
+		java.util.regex.Matcher at = java.util.regex.Pattern
+				.compile("<CREATION-TIME>([^<]+)</CREATION-TIME>").matcher(first);
+		assertTrue(at.find(), first);
+		java.time.Instant generated = java.time.Instant.parse(at.group(1));
+		assertTrue(Math.abs(java.time.Duration.between(generated, java.time.Instant.now()).toMinutes()) < 5,
+				"generatedAt is the run time: " + generated);
+		Thread.sleep(1100);
+		String second = body(run(generator(REQIF)));
+		assertEquals(first.replace(at.group(1), "T"), second.replaceAll(
+				"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z", "T"), "only the run time differs");
+
+		assertEquals("generatedAt is set by Requel and can't be given.", ((ErrorResponse) run(
+				generator(GHERKIN), "generatedAt", "x").getBody()).message());
+		assertEquals(List.of(), ProjectQueryController
+				.toReportGeneratorSummaryDto(generator(REQIF)).parameters());
 	}
 
 	// --- bundled generators --------------------------------------------------------------------
@@ -368,7 +405,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 				.filter(r -> r.getBuiltinKey() != null)
 				.collect(Collectors.toMap(ReportGenerator::getBuiltinKey, ReportGenerator::getName)));
 		assertEquals(Map.of(HTML, "HTML Specification", TICKET, "Ticket (Markdown)", GHERKIN,
-				"Gherkin Features"), keyed);
+				"Gherkin Features", REQIF, "ReqIF"), keyed);
 	}
 
 	@Test
@@ -415,6 +452,11 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		deleteGherkin.setEditedBy(admin);
 		deleteGherkin.setReportGenerator(generator(GHERKIN));
 		getCommandHandler().execute(deleteGherkin);
+		DeleteReportGeneratorCommand deleteReqif = getProjectCommandFactory()
+				.newDeleteReportGeneratorCommand();
+		deleteReqif.setEditedBy(admin);
+		deleteReqif.setReportGenerator(generator(REQIF));
+		getCommandHandler().execute(deleteReqif);
 		// And a second project whose HTML copy was edited.
 		Project other = createProject("emit-edited-" + System.nanoTime());
 		Long editedId = inTransaction(() -> {
@@ -431,8 +473,8 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 
 		List<String> keys = inTransaction(() -> reloaded().getReportGenerators().stream()
 				.map(ReportGenerator::getBuiltinKey).sorted().toList());
-		assertEquals(List.of(GHERKIN, HTML, TICKET), keys,
-				"adopted the copy, added the ticket and Gherkin generators once each");
+		assertEquals(List.of(GHERKIN, HTML, REQIF, TICKET), keys,
+				"adopted the copy, added the ticket, Gherkin and ReqIF generators once each");
 		assertNull(inTransaction(() -> getProjectRepository()
 				.findById(ReportGenerator.class, editedId).getBuiltinKey()), "edited copy left alone");
 	}
@@ -456,7 +498,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 
 		inTransaction(() -> {
 			Project imported = getProjectRepository().findProjectByName(importedName);
-			assertEquals(Set.of(HTML, TICKET, GHERKIN), imported.getReportGenerators().stream()
+			assertEquals(Set.of(HTML, TICKET, GHERKIN, REQIF), imported.getReportGenerators().stream()
 					.map(ReportGenerator::getBuiltinKey).collect(Collectors.toSet()),
 					"keys kept and no duplicate bundled generators added");
 			UseCase importedUseCase = imported.getUseCases().stream()

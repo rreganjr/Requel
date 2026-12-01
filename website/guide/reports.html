@@ -44,7 +44,7 @@
     <figure class="shot">
       <img src="../images/guide/reports.png" alt="The project's reports page listing HTML Specification, HTML Specification (bundled) and Ticket (Markdown), each with Edit and Run." loading="lazy" />
     </figure>
-    <p>Every new project gets three:</p>
+    <p>Every new project gets four:</p>
     <dl>
       <dt>HTML Specification</dt>
       <dd>The whole project as one web page: stakeholders, actors, goals, stories, use cases,
@@ -55,6 +55,9 @@
       <dd>The use cases as a Gherkin <code>.feature</code> file for Cucumber, behave or Reqnroll.
         <strong>Run</strong> asks for a <em>tag</em>; give one to export only the use cases with
         that tag, or leave it empty for all of them. <a href="#gherkin">How it maps.</a></dd>
+      <dt>ReqIF</dt>
+      <dd>The project as a ReqIF 1.2 <code>.reqif</code> file to import into DOORS, Polarion,
+        codebeamer or another requirements tool. <a href="#reqif">How it maps.</a></dd>
     </dl>
     <p>A project imported from an older export may also have its own copies, like the sample&rsquo;s
       <em>HTML Specification</em>; the bundled one is then named <em>(bundled)</em>.</p>
@@ -80,6 +83,20 @@
       <code>requel report Requel gherkin --tag smoke -o requel.feature</code>.</p>
   </section>
 
+  <section id="reqif">
+    <h2>ReqIF</h2>
+    <p>Each goal, story, actor, use case, scenario, step and glossary term becomes a ReqIF object
+      identified by its key. Re-importing a later export therefore updates the objects in the
+      other tool instead of adding copies. Each object carries its name, text, key, tags and
+      review status. The links between requirements become ReqIF relations. The file has one
+      specification with chapters for goals, actors, stories, use cases (with their scenarios and
+      steps) and the glossary.</p>
+    <p>The file needs a project exported from Requel 2.2 or later. Every element&rsquo;s
+      timestamp is the time of the run, so a re-import always counts as newer.
+      <code>requel report Requel reqif -o requel.reqif</code> runs it from the
+      <a href="integrations.html#cli">CLI</a>.</p>
+  </section>
+
   <section id="templates">
     <h2>Write your own</h2>
     <p>A report template is an XSLT stylesheet applied to the project&rsquo;s
@@ -97,7 +114,7 @@
       select. If a run fails, the message names the cause.</p>
     <p>A template&rsquo;s top-level <code>xsl:param</code>s are its parameters. <strong>Run</strong>
       asks for each one, and the API, MCP and CLI pass them by name
-      (<code>projectVersion</code> is set by Requel).</p>
+      (Requel sets <code>projectVersion</code> and <code>generatedAt</code>).</p>
   </section>
 
   <nav class="pager" aria-label="Previous and next page">
