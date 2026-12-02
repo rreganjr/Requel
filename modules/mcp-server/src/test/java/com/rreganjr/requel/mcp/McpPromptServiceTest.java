@@ -51,9 +51,10 @@ class McpPromptServiceTest {
 	}
 
 	@Test
-	void ingestDocumentIsOfferedOnlyWithTheWriteTools() {
+	void ingestDocumentAndReverseEngineerAreOfferedOnlyWithTheWriteTools() {
 		assertThat(withWrites().prompts()).extracting(McpSchema.Prompt::name)
-				.containsExactly("review-project", "ingest-document", "emit-ticket");
+				.containsExactly("review-project", "ingest-document", "emit-ticket",
+						"reverse-engineer-feature");
 		assertThat(readOnly().prompts()).extracting(McpSchema.Prompt::name)
 				.containsExactly("review-project", "emit-ticket");
 	}
@@ -88,6 +89,35 @@ class McpPromptServiceTest {
 	}
 
 	@Test
+	void reverseEngineerFeatureFillsInItsArgumentsAndNamesTheToolsAndRules() {
+		McpSchema.Prompt prompt = withWrites().prompts().get(3);
+		assertThat(prompt.arguments()).extracting(McpSchema.PromptArgument::name)
+				.containsExactly("projectName", "featureTag", "codePath", "issueSource");
+		assertThat(prompt.arguments()).extracting(McpSchema.PromptArgument::required)
+				.containsExactly(true, true, true, false);
+
+		String text = text(withWrites().get("reverse-engineer-feature", Map.of("projectName",
+				"Requel MCP", "featureTag", "feature: mcp", "codePath", "modules/mcp-server")));
+		assertThat(text).contains("\"Requel MCP\"").contains("\"feature: mcp\"")
+				.contains("git log --format=%B -- modules/mcp-server").contains("Closes #n")
+				.contains("getProjectContent").contains("UpsertFromSource").contains("`PATH`")
+				.contains("`URL`").contains("AssignTag").contains("EditGoalRelation")
+				.contains("ResolveIssue").contains("AddSourceAuthority").contains("`CITES`")
+				.contains("\"constraint\"").contains("through github")
+				.doesNotContain("{{");
+	}
+
+	@Test
+	void issueSourceDefaultsToGithubAndTakesAGivenValue() {
+		Map<String, Object> args = new java.util.HashMap<>(Map.of("projectName", "P",
+				"featureTag", "feature: x", "codePath", "src", "issueSource", "  "));
+		assertThat(text(withWrites().get("reverse-engineer-feature", args))).contains("through github");
+		args.put("issueSource", "the Jira connector");
+		assertThat(text(withWrites().get("reverse-engineer-feature", args)))
+				.contains("through the Jira connector").doesNotContain("through github");
+	}
+
+	@Test
 	void aMissingArgumentOrUnknownPromptIsRefused() {
 		assertThatThrownBy(() -> readOnly().get("review-project", Map.of()))
 				.isInstanceOf(McpInvalidParamsException.class)
@@ -98,6 +128,9 @@ class McpPromptServiceTest {
 		assertThatThrownBy(() -> withWrites().get("ingest-document", Map.of("projectName", "P",
 				"sourceTitle", " "))).isInstanceOf(McpInvalidParamsException.class)
 				.hasMessage("The prompt ingest-document needs sourceTitle.");
+		assertThatThrownBy(() -> withWrites().get("reverse-engineer-feature",
+				Map.of("projectName", "P", "featureTag", "t"))).isInstanceOf(McpInvalidParamsException.class)
+				.hasMessage("The prompt reverse-engineer-feature needs codePath.");
 	}
 
 	private static String text(McpSchema.GetPromptResult result) {

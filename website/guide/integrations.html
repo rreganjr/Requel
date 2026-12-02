@@ -83,7 +83,9 @@
       and other MCP clients can read a project, search it, list open issues, run its reports
       (<code>runReport</code>, such as the Gherkin features) and make changes as tools. It also
       offers prompts that clients show as slash commands: <code>review-project</code>,
-      <code>emit-ticket</code>, and <code>ingest-document</code> when writes are on. Its resources,
+      <code>emit-ticket</code>, and, when writes are on, <code>ingest-document</code> and
+      <code>reverse-engineer-feature</code>, which builds a feature&rsquo;s requirements from its
+      code and the issues behind it. Its resources,
       a project&rsquo;s content, glossary, open issues and reports, can be attached to a
       conversation. Add it to your client by URL, for example
       <code>http://localhost:8080/api/mcp</code>; the client then signs in one of two ways:</p>

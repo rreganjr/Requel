@@ -101,6 +101,18 @@ public class McpPromptsResourcesIT extends AbstractIntegrationTestCase {
 	}
 
 	@Test
+	void reverseEngineerFeatureIsOfferedAndNamesTheProject() {
+		McpSchema.GetPromptResult result = prompt("reverse-engineer-feature").promptHandler()
+				.apply(null, new McpSchema.GetPromptRequest("reverse-engineer-feature",
+						Map.of("projectName", project.getName(), "featureTag", "feature: mcp",
+								"codePath", "modules/mcp-server")));
+		String text = ((McpSchema.TextContent) result.messages().get(0).content()).text();
+		assertThat(text).contains("\"" + project.getName() + "\"").contains("UpsertFromSource")
+				.contains("through github");
+		assertThat(latest("prompts/get", "reverse-engineer-feature").getStatus()).isEqualTo("OK");
+	}
+
+	@Test
 	void aPromptNamesTheProjectAndIsAudited() {
 		McpSchema.GetPromptResult result = prompt("review-project").promptHandler().apply(null,
 				new McpSchema.GetPromptRequest("review-project", Map.of("projectName", project.getName())));
