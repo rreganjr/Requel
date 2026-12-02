@@ -53,11 +53,13 @@ import com.rreganjr.requel.gateway.tracker.UpsertGoalRequest;
  * {@code EditGoal}) and its JSON schema is derived from the command's registered input DTO, so the
  * tools can never drift from what the gateway actually permits.
  * <p>
- * Writes are <strong>opt-in</strong> via {@code requel.gateway.write.enabled} (default
- * {@code false}). When disabled, the write tools are omitted from {@code tools/list} and any direct
- * call is rejected with a clear message — reads are unaffected. The gateway still enforces its
- * allow/deny policy and per-stakeholder authorization for every write, and the command chain still
- * audits it; this flag is the coarse on/off switch for the whole write surface.
+ * Writes are <strong>opt-in</strong> via {@code requel.gateway.write.enabled}: off when the
+ * property is unset, but the shipped {@code application.properties} turns it on, so a locally run
+ * server offers them out of the box. When disabled, the write tools are omitted from
+ * {@code tools/list} and any direct call is rejected with a clear message — reads are unaffected.
+ * The gateway still enforces its allow/deny policy and per-stakeholder authorization for every
+ * write, and the command chain still audits it; this flag is the coarse on/off switch for the
+ * whole write surface.
  */
 @Service
 public class McpWriteService {

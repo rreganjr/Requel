@@ -173,13 +173,17 @@ Requel first, and registration is off by default. Turn on one of:
 Either way, registered clients get loopback-only redirects, PKCE, a consent screen and the `mcp`
 scope. If a client can't do any of this, give it a PAT.
 
-**What an MCP client gets.** Besides the tools, Requel offers (#508):
+**What an MCP client gets.** Besides the tools, Requel offers (#508, #509):
 
 - **Prompts**, which clients show as slash commands:
   - `review-project` looks for problems the assistants miss and drafts an issue or note for each;
   - `emit-ticket` drafts a ticket for a coding agent from the ticket export;
-  - `ingest-document` turns a document into requirements, recording it as their source. It is
-    offered only when the write tools are on.
+  - `ingest-document` turns a document into requirements, recording it as their source;
+  - `reverse-engineer-feature` builds a feature's requirements from its code and the issues and
+    plans behind it, each linked to where it came from (#509; a worked example is
+    `doc/work/2.2/509-reverse-engineer-findings.md`).
+
+  The last two are offered only when the write tools are on.
 - **Resources** a client can attach:
   - `requel://projects/{projectName}/content`, `/glossary` and `/open-issues`;
   - `/reports/{generator}`, which takes `gherkin`, `reqif`, `ticket-markdown`, `project-html` or a

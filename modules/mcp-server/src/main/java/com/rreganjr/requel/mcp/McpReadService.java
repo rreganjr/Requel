@@ -173,7 +173,7 @@ public class McpReadService {
 	public Map<String, Object> callTool(JsonNode params) {
 		String name = requiredText(params, "name");
 		JsonNode arguments = params != null ? params.get("arguments") : null;
-		// Single rate-limit chokepoint for every transport (JSON-RPC + Spring AI both route here).
+		// Single rate-limit chokepoint: every tool call and resource read routes here.
 		rateLimiter.check(McpClientContext.clientId(), name);
 		if (writeService.handles(name)) {
 			Object writeResult = writeService.call(name, arguments);

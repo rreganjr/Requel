@@ -107,7 +107,9 @@ public class DeleteStoryCommandImpl extends AbstractDeleteProjectEntityCommand i
 		// remove this entity as a referrer to any terms
 		// #386: by native delete; removing from the @ManyToAny referers set fails in Hibernate.
 		getProjectRepository().removeGlossaryTermReferer(null, story);
-		for (Actor actor : story.getActors()) {
+		// #509: iterate copies; each removal below changes the story's own set, and iterating
+		// the live set threw ConcurrentModificationException once a story had two goals or actors.
+		for (Actor actor : new HashSet<Actor>(story.getActors())) {
 			RemoveActorFromActorContainerCommand removeActorFromActorContainerCommand = getProjectCommandFactory().newRemoveActorFromActorContainerCommand();
 			removeActorFromActorContainerCommand.setEditedBy(editedBy);
 			// #75: a step of this operation, authorized by its permission (CascadeAuthorizable).
@@ -116,7 +118,7 @@ public class DeleteStoryCommandImpl extends AbstractDeleteProjectEntityCommand i
 			removeActorFromActorContainerCommand.setActorContainer(story);
 			getCommandHandler().execute(removeActorFromActorContainerCommand);
 		}
-		for (Goal goal : story.getGoals()) {
+		for (Goal goal : new HashSet<Goal>(story.getGoals())) {
 			RemoveGoalFromGoalContainerCommand removeGoalFromGoalContainerCommand = getProjectCommandFactory().newRemoveGoalFromGoalContainerCommand();
 			removeGoalFromGoalContainerCommand.setEditedBy(editedBy);
 			// #75: a step of this operation, authorized by its permission (CascadeAuthorizable).

@@ -36,9 +36,17 @@ import io.modelcontextprotocol.spec.McpSchema;
  */
 public class McpPromptService {
 
-	/** A prompt: its name, what it does, its arguments, and whether it names the write tools. */
+	/**
+	 * A prompt: its name, what it does, its arguments, whether it names the write tools, and the
+	 * value an optional argument takes when it isn't given (issue #509).
+	 */
 	record PromptDef(String name, String description, List<McpSchema.PromptArgument> arguments,
-			boolean needsWrites) {
+			boolean needsWrites, Map<String, String> defaults) {
+
+		PromptDef(String name, String description, List<McpSchema.PromptArgument> arguments,
+				boolean needsWrites) {
+			this(name, description, arguments, needsWrites, Map.of());
+		}
 	}
 
 	private static final McpSchema.PromptArgument PROJECT = new McpSchema.PromptArgument(
@@ -60,7 +68,21 @@ public class McpPromptService {
 					"Draft a ticket for a coding agent from a project: Requel's ticket export,"
 							+ " with a problem statement, blocking check and open questions above"
 							+ " it.",
-					List.of(PROJECT), false));
+					List.of(PROJECT), false),
+			new PromptDef("reverse-engineer-feature",
+					"Build a feature's requirements into a project from its code and the issues"
+							+ " and plans behind it, each entity tagged and linked to where it came"
+							+ " from.",
+					List.of(PROJECT,
+							new McpSchema.PromptArgument("featureTag",
+									"The tag every entity gets, for example \"feature: mcp\".", true),
+							new McpSchema.PromptArgument("codePath",
+									"The feature's code, relative to the checkout root.", true),
+							new McpSchema.PromptArgument("issueSource",
+									"How to read the issues the commits name: github (the default,"
+											+ " through gh) or any tracker you can read.",
+									false)),
+					true, Map.of("issueSource", "github")));
 
 	private final McpReadService readService;
 
@@ -90,6 +112,9 @@ public class McpPromptService {
 		for (McpSchema.PromptArgument argument : def.arguments()) {
 			Object value = arguments == null ? null : arguments.get(argument.name());
 			String given = value == null ? "" : value.toString().trim();
+			if (given.isEmpty()) {
+				given = def.defaults().getOrDefault(argument.name(), "");
+			}
 			if (given.isEmpty() && Boolean.TRUE.equals(argument.required())) {
 				throw new McpInvalidParamsException("The prompt " + name + " needs "
 						+ argument.name() + ".");

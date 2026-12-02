@@ -1116,6 +1116,10 @@ class ProjectXmlStreamingRoundTripIT {
 		provenanceStore.link(new com.rreganjr.requel.project.ProvenanceStore.LinkSpec(runbook,
 				com.rreganjr.requel.project.SourceLinkRelation.CITES, "Goal", goal.getId(), "§4",
 				null, null, null), projectUser);
+		// #509: a source with both links and a defers-to edge, which exported out of schema order.
+		provenanceStore.link(new com.rreganjr.requel.project.ProvenanceStore.LinkSpec(guide,
+				com.rreganjr.requel.project.SourceLinkRelation.CITES, "Goal", goal.getId(), "§2",
+				null, null, null), projectUser);
 		entityManager.flush();
 
 		byte[] exportedBytes = exportProject(originalProject);
@@ -1134,6 +1138,8 @@ class ProjectXmlStreamingRoundTripIT {
 				.orElseThrow();
 		assertThat(importedGuide.getKind()).isEqualTo("guide");
 		assertThat(importedGuide.getNote()).isEqualTo("Operator procedures");
+		assertThat(provenanceStore.linksForSource(importedGuide.getId()))
+				.as("the deferring source's own citation survives import").hasSize(1);
 		var importedRunbook = provenanceStore.findSource(reimported.getId(), "doc", "RUNBOOK-" + ts)
 				.orElseThrow();
 		var links = provenanceStore.linksForSource(importedRunbook.getId());

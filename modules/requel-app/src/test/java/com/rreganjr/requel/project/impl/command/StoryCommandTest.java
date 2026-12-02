@@ -25,11 +25,15 @@ import com.rreganjr.platform.exception.EntityException;
 import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.StoryType;
+import com.rreganjr.requel.project.command.AddActorToActorContainerCommand;
+import com.rreganjr.requel.project.command.AddGoalToGoalContainerCommand;
 import com.rreganjr.requel.project.command.DeleteStoryCommand;
 import com.rreganjr.requel.project.command.EditActorCommand;
+import com.rreganjr.requel.project.command.EditGoalCommand;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.EditStoryCommand;
 import com.rreganjr.requel.user.User;
@@ -280,6 +284,51 @@ public class StoryCommandTest extends AbstractIntegrationTestCase {
 
 		assertThrows(NoSuchEntityException.class,
 				() -> getProjectRepository().findStoryByProjectOrDomainAndName(project, "ToDelete"),
+				"deleted story should no longer be findable");
+	}
+
+	/**
+	 * #509: the delete removed the story's goals and actors while iterating the story's own sets,
+	 * so a story with two of either failed with ConcurrentModificationException (and so did
+	 * deleting its project).
+	 */
+	@Test
+	public void deleteStoryWithTwoGoalsAndTwoActors() throws Exception {
+		Project project = createProject("Story-delete-links");
+		User admin = getUserRepository().findUserByUsername("admin");
+		Story story = createStory(project, "Linked", "A story with goals and actors.",
+				StoryType.Success);
+		for (String name : new String[] { "First goal", "Second goal" }) {
+			EditGoalCommand goalCmd = getProjectCommandFactory().newEditGoalCommand();
+			goalCmd.setEditedBy(admin);
+			goalCmd.setGoalContainer(project);
+			goalCmd.setName(name);
+			goalCmd.setText(name);
+			Goal goal = getCommandHandler().execute(goalCmd).getGoal();
+			AddGoalToGoalContainerCommand add = getProjectCommandFactory()
+					.newAddGoalToGoalContainerCommand();
+			add.setEditedBy(admin);
+			add.setGoal(goal);
+			add.setGoalContainer(story);
+			getCommandHandler().execute(add);
+		}
+		for (String name : new String[] { "First actor", "Second actor" }) {
+			Actor actor = createActor(project, name);
+			AddActorToActorContainerCommand add = getProjectCommandFactory()
+					.newAddActorToActorContainerCommand();
+			add.setEditedBy(admin);
+			add.setActor(actor);
+			add.setActorContainer(story);
+			getCommandHandler().execute(add);
+		}
+
+		DeleteStoryCommand deleteCmd = getProjectCommandFactory().newDeleteStoryCommand();
+		deleteCmd.setEditedBy(admin);
+		deleteCmd.setStory(story);
+		getCommandHandler().execute(deleteCmd);
+
+		assertThrows(NoSuchEntityException.class,
+				() -> getProjectRepository().findStoryByProjectOrDomainAndName(project, "Linked"),
 				"deleted story should no longer be findable");
 	}
 
