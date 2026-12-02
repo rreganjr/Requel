@@ -29,6 +29,8 @@ import com.rreganjr.requel.service.auth.PasswordChangeRequiredFilter;
 import com.rreganjr.requel.service.auth.UserDtoMapper;
 import com.rreganjr.requel.service.auth.ApiTokenRepository;
 import com.rreganjr.requel.user.UserRepository;
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -90,7 +92,13 @@ public class McpResourceServerConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .cors(Customizer.withDefaults())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .authorizeHttpRequests(auth -> auth.anyRequest().authenticated())
+            // #555: the Streamable HTTP transport answers over SSE, which completes on an ASYNC
+            // dispatch. The token filters run once per request, so that dispatch has no
+            // authentication; denying it threw, and the request's open EntityManager never closed,
+            // leaking one pooled connection per tool call. The original request was authorized.
+            .authorizeHttpRequests(auth -> auth
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                .anyRequest().authenticated())
             // PAT + login-JWT handling (unchanged behavior) runs before the OAuth bearer filter; for
             // an AS token this filter's JWT branch fails (HS256 vs the AS's RS256) and clears the
             // context, so the request falls through to the resource server below.
