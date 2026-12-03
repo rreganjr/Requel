@@ -67,7 +67,7 @@ Never use `TL;DR` I hate that abbreviation, use `Summary`
 
 Each release has a GitHub project named for it (**Requel 2.1** for `release/2.1`, under `github.com/users/rreganjr/projects`); `./scripts/setup-project.sh <x.y>` creates or reuses it, and all issues for the release are added to it. We use the **Story Points** (estimate) and **Story Points (Retro)** (actual, filled after merge) custom fields to track effort.
 
-How releases, milestones, hotfixes and version bumps work is in `doc/guides/RELEASE_PROCESS.md`.
+How releases, milestones, hotfixes and version bumps work is in `doc/guides/RELEASE_PROCESS.md`. After a final release, the Docker Hub overview is edited at https://hub.docker.com/repository/docker/rreganjr/requel/general (the public `hub.docker.com/r/…` page has no edit button); its source is `doc/guides/DOCKER_HUB.md` (`RELEASE_PROCESS.md`, "Docker Hub").
 
 **`release/<x.y>` below is the active release branch**, and `<x.y>` is the major.minor of the root `pom.xml` version (`2.1.0-dev` → `release/2.1`), the same derivation as `doc/work/<release>/`. Claude fills it in when handing over a command, so the commands it hands over stay paste-ready; this file names no release so it never goes stale. On `master` the pom holds the shipped version (`2.0.2` → `2.0`), which is right for a hotfix's `doc/work/<release>/`; hotfixes branch from `master`, never from a release branch. When a script needs it:
 

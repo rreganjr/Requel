@@ -260,9 +260,11 @@ grep -rn "2\.0\.1" README.md doc/guides/INSTALL.md doc/guides/DOCKER_HUB.md webs
 hand after a final release ships, signed in to Docker Hub as `rreganjr`.
 
 **The overview.** `doc/guides/DOCKER_HUB.md` is its source; edit it there, never only on
-Docker Hub. Once the final tag's image is published, open
-https://hub.docker.com/r/rreganjr/requel, edit the overview and replace it with the file's
-contents. The short description (100 characters at most) is
+Docker Hub. Once the final tag's image is published, open the repository's settings page,
+https://hub.docker.com/repository/docker/rreganjr/requel/general (the public page,
+`hub.docker.com/r/rreganjr/requel`, has no edit button). Edit the overview there and replace
+it with the file's contents; `pbcopy < doc/guides/DOCKER_HUB.md` puts it on the clipboard. The
+short description (100 characters at most) is
 `Requel: web-based requirements management with NLP and AI review`.
 
 **Tags.** Users pin final tags (`2.1.0`, `2.1.1`), so those are never deleted. Release
