@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import { createImportFixture, createProject, deleteProject, listProjectNames } from './fixtures/api-helper';
 
@@ -39,6 +40,10 @@ test.afterAll(async ({ request }) => {
     }
   }
 });
+
+// A candidate by its extracted name: hasText would also match the use case that names a goal it serves.
+const candidate = (page: Page, name: string) =>
+  page.locator(`[data-testid="import-candidate"][data-candidate="${name}"]`);
 
 test.describe('Document import (#503)', () => {
 
@@ -63,23 +68,21 @@ test.describe('Document import (#503)', () => {
     await row.getByTestId('import-session-link').click();
     await expect(page).toHaveURL(new RegExp(`/projects/${enc}/imports/${sessionId}$`));
     await expect(page.getByTestId('import-candidate')).toHaveCount(5);
-    const useCase = page.getByTestId('import-candidate').filter({ hasText: 'Borrow a tool' });
+    const useCase = candidate(page, 'Borrow a tool');
     await expect(useCase.getByTestId('import-candidate-steps')).toContainText('Member picks a tool from the shelf');
 
     // Edit a goal's name, then accept it.
-    const goal = page.getByTestId('import-candidate').filter({ hasText: 'Loans end on time' });
+    const goal = candidate(page, 'Loans end on time');
     await goal.getByTestId('import-candidate-edit').click();
     await page.getByTestId('import-edit-name').fill('Loans end on schedule');
     await page.getByTestId('import-edit-save').click();
-    const edited = page.getByTestId('import-candidate').filter({ hasText: 'Loans end on schedule' });
-    await expect(edited.getByTestId('import-candidate-decision')).toContainText('Accepted');
+    await expect(goal).toContainText('Loans end on schedule');
+    await expect(goal.getByTestId('import-candidate-decision')).toContainText('Accepted');
 
     // Reject the term; accept the rest group by group.
-    await page.getByTestId('import-candidate').filter({ hasText: 'Loan' }).filter({ hasText: 'A tool out' })
-      .getByTestId('import-candidate-reject').click();
+    await candidate(page, 'Loan').getByTestId('import-candidate-reject').click();
     await page.getByTestId('import-accept-all-Actor').click();
-    await page.getByTestId('import-candidate').filter({ hasText: 'Tools stay in good repair' })
-      .getByTestId('import-candidate-accept').click();
+    await candidate(page, 'Tools stay in good repair').getByTestId('import-candidate-accept').click();
     await page.getByTestId('import-accept-all-UseCase').click();
 
     // Decisions survive a reload.
