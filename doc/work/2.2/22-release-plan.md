@@ -32,6 +32,10 @@ session and review machinery it reuses. #496 may grow by 1 for a tag-scoped run 
 issue). #509 grows from 3 to 5 to read the issues and plans behind the code. The release is now
 about 116 points.
 
+**Updated 2026-12-04.** #503 split at review: text and Markdown stay on #503 (8), and `.docx` and
+PDF moved to #563 (5). #565 (3) closes the release with a test coverage review, because several
+2.2 PRs merged with Codecov's patch check below target.
+
 ## Order
 
 ### Phase 1 — hardening and bugs
@@ -117,6 +121,12 @@ pages in Phase 4 start from the finished cleanup.
 | # | Issue | Size | Notes |
 |---|---|---|---|
 | 31 | #383 Research modeling languages and plan the modeling epic | 3 | Can run alongside any phase; it's research, not product code. Its comment adds the EARS/requirements-spec mapping. |
+
+### Last — test coverage
+
+| # | Issue | Size | Notes |
+|---|---|---|---|
+| 32 | #565 Review 2.2 test coverage and add tests where it is thin | 3 | After the feature work. Starts from the 2.2 PRs that merged below Codecov's patch target; #564 (#503) was 64.4% against 75.7%. |
 
 ## Scope
 
