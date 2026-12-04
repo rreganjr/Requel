@@ -63,6 +63,9 @@ public class GatewayPolicyConfig {
             "SetReviewStatus", "Approve", "RevokeApproval",
             // #500: baselines. Restore creates a project, gated like import by createProjects.
             "CreateBaseline", "EditBaseline", "DeleteBaseline", "RestoreBaseline",
+            // #503: document import
+            "StartDocumentImport", "DecideImportCandidates", "ApplyDocumentImport",
+            "DiscardDocumentImport",
             "AddGoalToGoalContainer", "RemoveGoalFromGoalContainer",
             // Stories
             "EditStory", "CopyStory", "DeleteStory",

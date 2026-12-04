@@ -95,6 +95,33 @@
       between them.</p>
   </section>
 
+  <section id="import">
+    <h2>Importing requirements from a document</h2>
+    <p><strong>Import</strong>, at the top of the project overview, reads a text or Markdown
+      document and finds the goals, stories, actors, use cases (with their steps) and glossary
+      terms in it. Upload a <code>.md</code> or <code>.txt</code> file, or paste the text with a
+      title. Nothing is created until you have reviewed what was found:</p>
+    <ul>
+      <li>Each candidate shows the words of the document it came from. One whose words aren&rsquo;t
+        in the document is flagged, since the model may have made it up.</li>
+      <li>A candidate named like something the project already has is shown as an update, with the
+        current text beside the imported one.</li>
+      <li><strong>Accept</strong>, <strong>Edit</strong> (then accept) or <strong>Reject</strong>
+        each one, or accept or reject a whole group. Decisions are saved as you go, so you can come
+        back to an import from the Import page.</li>
+      <li><strong>Apply</strong> creates or updates the accepted ones, each linked to the document
+        as its source, then adds the goals and actors each story and use case names. A candidate
+        you can&rsquo;t edit (no Edit on goals, say) is reported and the rest still apply.</li>
+    </ul>
+    <p>Import a revised version under the same title and the requirements it changed are updated;
+      one you edited in Requel since is left as it is and an issue carries the new wording. The
+      import uses the project&rsquo;s AI settings: it is off when AI is off, and refused when the
+      project doesn&rsquo;t allow sending its text to an external provider. The same steps are the
+      <code>StartDocumentImport</code>, <code>getImportSession</code>,
+      <code>DecideImportCandidates</code> and <code>ApplyDocumentImport</code> MCP tools and
+      <code>requel import</code> on the command line.</p>
+  </section>
+
   <section id="definitions">
     <h2>AI definitions</h2>
     <p>Every review, policy and corpus analysis follows a <em>definition</em>: the instructions to

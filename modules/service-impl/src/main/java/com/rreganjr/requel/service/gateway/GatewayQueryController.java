@@ -189,6 +189,20 @@ public class GatewayQueryController {
         return queryGateway.diffBaselines(name, from, to);
     }
 
+    /** #503: the project's document import sessions, newest first. */
+    @GetMapping("/projects/{name}/imports")
+    public java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
+            @PathVariable String name) {
+        return queryGateway.listImportSessions(name);
+    }
+
+    /** #503: a document import session with its candidates. */
+    @GetMapping("/projects/{name}/imports/{id}")
+    public com.rreganjr.requel.service.api.dto.ImportSessionDto getImportSession(
+            @PathVariable String name, @PathVariable Long id) {
+        return queryGateway.getImportSession(name, id);
+    }
+
     /** Issue #273: every source and reference of the project, with precedence. */
     @GetMapping("/projects/{name}/sources")
     public com.rreganjr.requel.service.api.dto.ProjectSourcesDto listSources(

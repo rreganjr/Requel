@@ -138,6 +138,28 @@ public class CliAiAnalysisClient implements AiAnalysisClient {
 		return mapper.toResponse(review, usage, metadata(result));
 	}
 
+	/** #503: as {@link #analyze}, with the reply read as {@code type}. */
+	@Override
+	public <T> com.rreganjr.requel.assistant.ai.AiTypedResponse<T> analyzeAs(
+			AiAnalysisRequest request, Class<T> type) throws AiAnalysisException {
+		Objects.requireNonNull(request, "request");
+		DataHandlingGuard.requireAllowed(request, AiProviderLocality.REMOTE);
+		Instant startedAt = clock.instant();
+		CliProcessResult result = execute(prompt(request).getBytes(StandardCharsets.UTF_8));
+		checkProcess(result);
+		String stdout = new String(result.stdout(), StandardCharsets.UTF_8);
+		Decoded decoded = switch (cliProperties.getOutputFormat()) {
+			case CLAUDE_JSON -> decodeClaudeEnvelope(stdout);
+			case RAW -> new Decoded(stdout, null, null, null, null);
+		};
+		T value = mapper.parseAs(decoded.reply(), type);
+		AiUsage usage = new AiUsage(aiProperties.getProvider(), aiProperties.getModel(),
+				decoded.inputTokens(), decoded.outputTokens(), decoded.cachedInputTokens(),
+				Duration.between(startedAt, clock.instant()), decoded.cost());
+		return new com.rreganjr.requel.assistant.ai.AiTypedResponse<>(value, usage,
+				metadata(result));
+	}
+
 	// ---- prompt + invocation (package-visible for the argv/stdin tests) ------
 
 	/** Task guidance, the JSON request body, then the output-format instruction and schema. */

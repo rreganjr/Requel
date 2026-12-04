@@ -200,6 +200,18 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 				.stream().anyMatch(d -> d.enabled() && !disabled.contains(d.key()));
 	}
 
+	/**
+	 * #503: whether a {@code REQUIREMENTS_EXTRACT} definition is enabled in {@code projectId}.
+	 * False when no AI analysis can run there (no executor).
+	 */
+	public boolean anyExtraction(Long projectId) {
+		if (definitionStore == null || executorFactory == null) {
+			return false;
+		}
+		return definitionStore.definitionsFor(projectId, AssistantDefinition.REQUIREMENTS_EXTRACT)
+				.stream().anyMatch(AssistantDefinition::enabled);
+	}
+
 	private List<AssistantDefinition> definitionsFor(Object target, Long projectId,
 			String taskType, Set<String> disabled) {
 		if (definitionStore == null || executorFactory == null || taskType == null) {
@@ -238,6 +250,11 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 			com.rreganjr.requel.assistant.core.corpus.CorpusMembers.SetKind kind =
 					com.rreganjr.requel.assistant.core.corpus.CorpusMembers.SetKind.of(target);
 			return kind == null ? null : kind.name();
+		}
+		if (AssistantDefinition.REQUIREMENTS_EXTRACT.equals(taskType)) {
+			// #503: an extraction runs on an import session, and nothing else
+			return target instanceof com.rreganjr.requel.project.DocumentImportTarget
+					? com.rreganjr.requel.project.DocumentImportTarget.TARGET_TYPE : null;
 		}
 		return target instanceof ProjectOrDomainEntity entity
 				? entity.getProjectOrDomainEntityInterface().getSimpleName() : null;
@@ -300,7 +317,8 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 			List<AssistantDefinition> definitions = projectId == null ? definitionStore.bundled()
 					: definitionStore.visible(projectId);
 			for (AssistantDefinition definition : definitions) {
-				if (definition.enabled()) {
+				// #503: an extraction runs only when a user starts an import; nothing to switch
+				if (definition.enabled() && !definition.isExtract()) {
 					switchable.add(new SwitchableAssistant(definition.key(),
 							definition.displayName(), definition.isPolicy()
 									? SwitchableAssistantCatalog.POLICIES

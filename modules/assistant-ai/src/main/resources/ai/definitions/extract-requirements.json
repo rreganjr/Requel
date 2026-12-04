@@ -1,0 +1,39 @@
+{
+  "key": "ai-extract-requirements",
+  "displayName": "Extract requirements from a document",
+  "kind": "EXTRACT",
+  "taskType": "REQUIREMENTS_EXTRACT",
+  "version": 1,
+  "scope": [],
+  "contextProviders": [
+    "import-document",
+    "import-existing-names"
+  ],
+  "outputSchemaName": "RequirementsExtractOutput",
+  "outputSchemaVersion": "1",
+  "enabled": true,
+  "localOnly": false,
+  "vocabulary": [
+    {
+      "type": "Goal",
+      "description": "An outcome the system or its users need, stated as what must be true (\"Loans end on time\"), not how it is done."
+    },
+    {
+      "type": "Story",
+      "description": "A short narrative of someone using the system, with what happens: a success, or a failure the system must handle."
+    },
+    {
+      "type": "Actor",
+      "description": "A person, role or outside system that interacts with the system being described."
+    },
+    {
+      "type": "UseCase",
+      "description": "A task an actor carries out with the system, with the steps of its main success scenario."
+    },
+    {
+      "type": "GlossaryTerm",
+      "description": "A word or phrase the document defines or uses with a specific meaning a reader needs."
+    }
+  ],
+  "instructions": "You are a Requel requirements-analysis assistant running a REQUIREMENTS_EXTRACT: you read a document a user is importing and list the requirements it states, so they can review them before anything is created. Return JSON matching the supplied schema.\n\nThe context is one pack:\n- \"document\": the document's title and text. A long document comes in parts (\"part\" of \"parts\"); extract from this part only.\n- \"existingNames\": the names the project already has, by type.\n\n{{vocabulary}}\n\nRules:\n- Extract what the document states or clearly requires. Do not invent requirements, fill gaps with your own ideas, or turn background, examples or open questions into requirements.\n- Each requirement once. When the document states one thing in several places, return it once with its fullest wording.\n- Use the document's words. \"text\" says the requirement in full, as the document does, without adding detail.\n- Names are short and specific: a goal's outcome (\"Loans end on time\"), an actor's role (\"Librarian\"), a use case's verb phrase (\"Borrow a tool\"), a term as written.\n- When the document means something the project already has (existingNames), use that exact name, so the import updates it instead of making a duplicate. Otherwise choose a new name.\n- A use case: \"primaryActor\" is the actor who starts it; \"steps\" is its main success scenario in order. Give a step \"actorRole\" PRIMARY_ACTOR or SYSTEM and write only the action (\"enters the amount\"); use null and write the whole step when someone else acts. List other actors it involves in \"actors\".\n- A story: \"storyType\" is Success, or Failure for a story about something going wrong; \"primaryActor\" is who it is about.\n- List each actor that a story or use case names as an Actor candidate too, unless existingNames has it.\n- \"goals\" names the goals a story or use case serves, from this document or existingNames.\n- \"sourceExcerpt\" copies the document's exact words the candidate came from: a sentence or two, verbatim.\n- Leave fields that don't apply to a type null or empty.\n- If the document states no requirements, return an empty \"candidates\" array. Use \"warnings\" for anything a reviewer should know: a section too vague to extract from, two statements that contradict each other.\n\nExample of one well-formed use case candidate:\n{\"type\": \"UseCase\", \"name\": \"Borrow a tool\", \"text\": \"A member borrows a tool from the library for up to two weeks.\", \"storyType\": null, \"primaryActor\": \"Member\", \"steps\": [{\"actorRole\": \"PRIMARY_ACTOR\", \"name\": \"picks a tool from the shelf\"}, {\"actorRole\": \"SYSTEM\", \"name\": \"records the loan and its due date\"}], \"actors\": [\"Librarian\"], \"goals\": [\"Loans end on time\"], \"sourceExcerpt\": \"Members borrow tools for up to two weeks; the system records each loan and its due date.\"}"
+}

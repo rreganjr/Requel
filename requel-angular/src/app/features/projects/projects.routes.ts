@@ -226,6 +226,20 @@ export const projectRoutes: Routes = [
     loadComponent: () => import('../baselines/baseline-list').then(m => m.BaselineListComponent),
   },
   {
+    // #503: import requirements from a document, and review an import's candidates.
+    path: 'projects/:name/imports',
+    title: 'Import requirements',
+    data: routeData({ section: 'project', breadcrumb: 'Import requirements' }),
+    loadComponent: () => import('../document-import/document-import').then(m => m.DocumentImportComponent),
+  },
+  {
+    path: 'projects/:name/imports/:id',
+    title: 'Review import',
+    data: routeData({ section: 'project', breadcrumb: 'Review import' }),
+    loadComponent: () => import('../document-import/document-import-review')
+      .then(m => m.DocumentImportReviewComponent),
+  },
+  {
     path: 'projects/:name/baselines/compare',
     title: 'Compare baselines',
     data: routeData({ section: 'project', breadcrumb: 'Compare baselines' }),

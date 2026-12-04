@@ -1,0 +1,132 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.cli;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.rreganjr.requel.gateway.CommandGateway;
+import com.rreganjr.requel.gateway.GatewayRequest;
+import com.rreganjr.requel.gateway.GatewayResult;
+import com.rreganjr.requel.gateway.QueryGateway;
+import com.rreganjr.requel.service.api.dto.ApplyDocumentImportResultDto;
+import com.rreganjr.requel.service.api.dto.ImportCandidateDto;
+import com.rreganjr.requel.service.api.dto.ImportSessionDto;
+
+/** #503: {@code requel import start|show|apply}. */
+class ImportCommandTest {
+
+	@TempDir
+	Path dir;
+
+	private final List<GatewayRequest> sent = new ArrayList<>();
+
+	@Test
+	void startSendsTheFileAndWaitsForTheExtraction() throws Exception {
+		Path file = Files.writeString(dir.resolve("library.md"), "# Library\nTools come back.");
+		QueryGateway queries = mock(QueryGateway.class);
+		when(queries.getImportSession("Demo", 7L)).thenReturn(session("READY", List.of()));
+		ImportCommand.Start start = new ImportCommand.Start();
+		start.parent = command(request -> new GatewayResult(request.commandType(),
+				session("EXTRACTING", List.of())), queries);
+		start.project = "Demo";
+		start.file = file;
+		start.waitForIt = true;
+		start.pollMillis = 1;
+
+		assertThat(start.call()).isEqualTo(ExitCode.SUCCESS);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> input = (Map<String, Object>) sent.get(0).input();
+		assertThat(input).containsEntry("sourceTitle", "library.md")
+				.containsEntry("mediaType", "text/markdown")
+				.containsEntry("text", "# Library\nTools come back.");
+	}
+
+	@Test
+	void startRefusesAFileThatIsntTextOrMarkdown() throws Exception {
+		ImportCommand.Start start = new ImportCommand.Start();
+		start.parent = command(request -> {
+			throw new AssertionError("nothing is sent");
+		}, mock(QueryGateway.class));
+		start.project = "Demo";
+		start.file = Files.writeString(dir.resolve("spec.pdf"), "x");
+		assertThat(start.call()).isEqualTo(ExitCode.USAGE);
+	}
+
+	@Test
+	void applyWithAcceptAllAcceptsThePendingCandidatesFirst() {
+		QueryGateway queries = mock(QueryGateway.class);
+		when(queries.getImportSession("Demo", 7L)).thenReturn(session("READY", List.of(
+				candidate(1L, "PENDING"), candidate(2L, "REJECTED"), candidate(3L, "PENDING"))));
+		ImportCommand.Apply apply = new ImportCommand.Apply();
+		apply.parent = command(request -> new GatewayResult(request.commandType(),
+				"ApplyDocumentImport".equals(request.commandType())
+						? new ApplyDocumentImportResultDto(7L, false, 2, 0, 0, 0, 0, 0, 0, List.of())
+						: null), queries);
+		apply.project = "Demo";
+		apply.session = 7L;
+		apply.acceptAll = true;
+
+		assertThat(apply.call()).isEqualTo(ExitCode.SUCCESS);
+		assertThat(sent).extracting(GatewayRequest::commandType)
+				.containsExactly("DecideImportCandidates", "ApplyDocumentImport");
+		@SuppressWarnings("unchecked")
+		Map<String, Object> decide = (Map<String, Object>) sent.get(0).input();
+		assertThat(decide).containsEntry("candidateIds", List.of(1L, 3L))
+				.containsEntry("decision", "ACCEPTED");
+	}
+
+	private ImportCommand command(CommandGateway commands, QueryGateway queries) {
+		RequelCli root = new RequelCli();
+		root.url = "http://localhost:8080";
+		root.output = OutputFormat.TEXT;
+		ImportCommand command = new ImportCommand();
+		command.parent = root;
+		command.commandGatewayOverride = request -> {
+			sent.add(request);
+			return commands.execute(request);
+		};
+		command.queryGatewayOverride = queries;
+		return command;
+	}
+
+	private static ImportSessionDto session(String status, List<ImportCandidateDto> candidates) {
+		return new ImportSessionDto(7L, "Demo", "library.md", "library.md", "text/markdown",
+				status, null, "ron", new Date(0), new Date(0), candidates.size(), 0, 0,
+				candidates.size(), List.of(), candidates);
+	}
+
+	private static ImportCandidateDto candidate(Long id, String decision) {
+		return new ImportCandidateDto(id, id.intValue(), "Goal", "Goal " + id, Map.of(), null,
+				"Goal:goal " + id, "x", true, null, null, null, decision, null, null, null);
+	}
+}

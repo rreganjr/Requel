@@ -131,6 +131,28 @@ class StubProjectQueryGateway implements QueryGateway {
 	}
 
 	@Override
+	public List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
+			String projectName) {
+		return List.of(importSession(5L, List.of()));
+	}
+
+	@Override
+	public com.rreganjr.requel.service.api.dto.ImportSessionDto getImportSession(String projectName,
+			Long sessionId) {
+		return importSession(sessionId, List.of(new com.rreganjr.requel.service.api.dto.ImportCandidateDto(
+				11L, 0, "Goal", "Loans end on time", Map.of("name", "Loans end on time"), null,
+				"Goal:loans end on time", "Tools come back on time", true, null, null, null,
+				"PENDING", null, null, null)));
+	}
+
+	private static com.rreganjr.requel.service.api.dto.ImportSessionDto importSession(Long id,
+			List<com.rreganjr.requel.service.api.dto.ImportCandidateDto> candidates) {
+		return new com.rreganjr.requel.service.api.dto.ImportSessionDto(id, "Sample", "Tool library",
+				"library.md", "text/markdown", "READY", null, "Ron", new java.util.Date(0),
+				new java.util.Date(0), 1, 0, 0, 1, List.of(), candidates);
+	}
+
+	@Override
 	public com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(String projectName,
 			Long from, String to) {
 		lastDiff = java.util.Arrays.asList(projectName, from, to);

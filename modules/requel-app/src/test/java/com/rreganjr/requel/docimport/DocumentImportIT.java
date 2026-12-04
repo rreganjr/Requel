@@ -1,0 +1,581 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.docimport;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rreganjr.AbstractIntegrationTestCase;
+import com.rreganjr.requel.assistant.core.AssistantRunWorker;
+import com.rreganjr.requel.gateway.CommandGateway;
+import com.rreganjr.requel.gateway.GatewayException;
+import com.rreganjr.requel.gateway.GatewayRequest;
+import com.rreganjr.requel.gateway.QueryGateway;
+import com.rreganjr.requel.mcp.McpReadService;
+import com.rreganjr.requel.mcp.McpWriteService;
+import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.DocumentImportStore;
+import com.rreganjr.requel.project.GlossaryTerm;
+import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.project.ProjectAssistantSettingsStore;
+import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.StakeholderPermissionType;
+import com.rreganjr.requel.project.Story;
+import com.rreganjr.requel.project.UseCase;
+import com.rreganjr.requel.project.command.DeleteProjectCommand;
+import com.rreganjr.requel.project.command.EditGoalCommand;
+import com.rreganjr.requel.project.command.EditProjectCommand;
+import com.rreganjr.requel.project.command.EditUserStakeholderCommand;
+import com.rreganjr.requel.project.impl.StakeholderPermissionImpl;
+import com.rreganjr.requel.service.api.dto.ApplyDocumentImportResultDto;
+import com.rreganjr.requel.service.api.dto.EntitySourceLinkDto;
+import com.rreganjr.requel.service.api.dto.ImportCandidateDto;
+import com.rreganjr.requel.service.api.dto.ImportSessionDto;
+import com.rreganjr.requel.service.api.dto.StartDocumentImportInput;
+import com.rreganjr.requel.service.command.ApiCommandFactory;
+import com.rreganjr.requel.user.User;
+import com.rreganjr.requel.user.command.EditUserCommand;
+
+/**
+ * #503: importing requirements from a text or Markdown document, end to end on H2 with a fake
+ * CLI provider standing in for the model: start, extraction on the run worker, review, apply
+ * through UpsertFromSource, re-import, and the refusals.
+ */
+@EnabledOnOs({ OS.LINUX, OS.MAC })
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@TestPropertySource(properties = {
+		"requel.ai.enabled=true",
+		"requel.ai.provider=cli",
+		"requel.ai.model=claude-cli",
+		"spring.ai.model.chat=none",
+		"requel.ai.cli.output-format=claude-json",
+		"requel.ai.cli.timeout=30s",
+		"requel.import.max-text-chars=5000",
+		"requel.import.max-upload-bytes=8000" })
+public class DocumentImportIT extends AbstractIntegrationTestCase {
+
+	private static final Path FAKE_CLI_DIR = createFakeCli();
+
+	private static final String DOCUMENT = """
+			# Tool library
+
+			Members borrow tools for up to two weeks. Every tool must come back on time.
+
+			## Borrowing
+			A member picks a tool from the shelf; the system records the loan and its due date.
+
+			The librarian keeps the tools in good repair.
+			""";
+
+	@DynamicPropertySource
+	static void cliCommand(DynamicPropertyRegistry registry) {
+		registry.add("requel.ai.cli.command", () -> FAKE_CLI_DIR.resolve("fake-claude").toString());
+	}
+
+	@Autowired
+	private CommandGateway gateway;
+	@Autowired
+	private QueryGateway queryGateway;
+	@Autowired
+	private AssistantRunWorker assistantRunWorker;
+	@Autowired
+	private DocumentImportStore store;
+	@Autowired
+	private ProjectAssistantSettingsStore settingsStore;
+	@Autowired
+	private ApiCommandFactory apiCommandFactory;
+	@Autowired
+	private McpWriteService mcpWriteService;
+	@Autowired
+	private McpReadService mcpReadService;
+	@Autowired
+	private PlatformTransactionManager transactionManager;
+
+	private final ObjectMapper objectMapper = new ObjectMapper();
+	private String editor;
+	private String noGoals;
+
+	@BeforeAll
+	void users() throws Exception {
+		initializeBaselineData();
+		long ts = System.currentTimeMillis();
+		editor = "import-editor-" + ts;
+		createUser(editor);
+		noGoals = "import-no-goals-" + ts;
+		createUser(noGoals);
+	}
+
+	@AfterEach
+	void reset() throws IOException {
+		SecurityContextHolder.clearContext();
+		Files.deleteIfExists(FAKE_CLI_DIR.resolve("prompt"));
+	}
+
+	// ---- the round trip ------------------------------------------------------------------------
+
+	@Test
+	void aMarkdownDocumentYieldsCandidatesAndApplyingCreatesThemLinkedToTheDocument() throws Exception {
+		Project project = project("Import");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+
+		ImportSessionDto session = extract(project, "Tool library");
+
+		assertEquals("READY", session.status(), session.errorSummary());
+		assertEquals(List.of("Goal", "Goal", "Actor", "UseCase", "GlossaryTerm"),
+				session.candidates().stream().map(ImportCandidateDto::entityType).toList());
+		assertTrue(session.candidates().get(0).excerptFound(), "the excerpt is in the document");
+		assertFalse(byName(session, "Loan").excerptFound(), "this one's excerpt is invented");
+		assertTrue(prompt().contains("REQUIREMENTS_EXTRACT") && prompt().contains("two weeks"),
+				"the document went to the provider");
+
+		decide(project, session, ids(session), "ACCEPTED", null);
+		ApplyDocumentImportResultDto applied = apply(project, session);
+
+		assertEquals(5, applied.created(), applied.toString());
+		assertFalse(applied.sessionKept());
+		assertTrue(store.find(session.id()).isEmpty(), "an applied session is deleted");
+		UseCase borrow = inTransaction(() -> useCase(project, "Borrow a tool"));
+		assertNotNull(borrow);
+		assertEquals(List.of("picks a tool from the shelf", "records the loan and its due date"),
+				inTransaction(() -> useCase(project, "Borrow a tool").getScenario().getSteps()
+						.stream().map(s -> s.getName()).toList()));
+		assertEquals(Set.of("Loans end on time"), inTransaction(() -> useCase(project,
+				"Borrow a tool").getGoals().stream().map(Goal::getName).collect(Collectors.toSet())),
+				"the goal the use case serves is linked");
+		List<EntitySourceLinkDto> links = queryGateway.findEntitiesBySource(project.getName(),
+				"document", "Tool library", null).links();
+		assertEquals(Set.of("Goal", "Actor", "UseCase", "Scenario", "GlossaryTerm"),
+				links.stream().map(EntitySourceLinkDto::entityType).collect(Collectors.toSet()));
+		assertEquals(6, links.size(), "two goals, an actor, a use case and its scenario, a term");
+	}
+
+	@Test
+	void decisionsAndEditsSurviveAReloadAndRejectedCandidatesCreateNothing() throws Exception {
+		Project project = project("Decide");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Decisions");
+		ImportCandidateDto goal = byName(session, "Loans end on time");
+		ImportCandidateDto term = byName(session, "Loan");
+
+		decide(project, session, List.of(goal.id()), "ACCEPTED",
+				Map.of("name", "Loans end on schedule", "text", "Tools are back by the due date."));
+		decide(project, session, List.of(term.id()), "REJECTED", null);
+
+		ImportSessionDto reloaded = queryGateway.getImportSession(project.getName(), session.id());
+		assertEquals("ACCEPTED", byId(reloaded, goal.id()).decision());
+		assertEquals("Loans end on schedule", byId(reloaded, goal.id()).editedPayload().get("name"));
+		assertEquals("REJECTED", byId(reloaded, term.id()).decision());
+		assertEquals(1, reloaded.accepted());
+		assertEquals(1, reloaded.rejected());
+
+		ApplyDocumentImportResultDto applied = apply(project, session);
+		assertEquals(1, applied.created());
+		assertNotNull(inTransaction(() -> goal(project, "Loans end on schedule")),
+				"the edit is what is applied");
+		assertNull(inTransaction(() -> goal(project, "Loans end on time")));
+		assertTrue(inTransaction(() -> getProjectRepository().findById(Project.class,
+				project.getId()).getGlossaryTerms().isEmpty()), "the rejected term isn't created");
+	}
+
+	// ---- re-import ------------------------------------------------------------------------------
+
+	@Test
+	void aReImportUpdatesTheRewordedGoalLeavesTheRestAndConflictsOnAnEditedOne() throws Exception {
+		Project project = project("Reimport");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto first = extract(project, "Library v1");
+		decide(project, first, ids(first), "ACCEPTED", null);
+		apply(project, first);
+		Long goalId = inTransaction(() -> goal(project, "Loans end on time").getId());
+
+		// v2 rewords the goal's excerpt; everything else is as it was
+		List<Map<String, Object>> v2 = libraryCandidates("Loans end on time",
+				"Every tool comes back on time.");
+		v2.get(0).put("text", "Every tool comes back within fourteen days.");
+		v2.get(0).put("sourceExcerpt", "Members borrow tools for up to two weeks.");
+		reply(v2);
+		ImportSessionDto second = extract(project, "Library v1");
+		ImportCandidateDto matched = byName(second, "Loans end on time");
+		assertEquals(goalId, matched.matchedEntityId(), "shown as an update to the goal");
+		assertEquals("Every tool comes back on time.", matched.matchedEntityText());
+		decide(project, second, ids(second), "ACCEPTED", null);
+		ApplyDocumentImportResultDto updated = apply(project, second);
+
+		assertEquals(1, updated.updated(), updated.toString());
+		assertEquals(4, updated.unchanged(), updated.toString());
+		assertEquals("Every tool comes back within fourteen days.",
+				inTransaction(() -> getProjectRepository().findById(Goal.class, goalId).getText()));
+
+		// edited in Requel, then reworded again in the document: a conflict, and the session stays
+		editGoalText(goalId, "Tools come back when the librarian says.");
+		List<Map<String, Object>> v3 = libraryCandidates("Loans end on time", "unused");
+		v3.get(0).put("text", "Every tool comes back within ten days.");
+		v3.get(0).put("sourceExcerpt", "Every tool must come back on time.");
+		reply(v3);
+		ImportSessionDto third = extract(project, "Library v1");
+		decide(project, third, ids(third), "ACCEPTED", null);
+		ApplyDocumentImportResultDto conflicted = apply(project, third);
+
+		assertEquals(1, conflicted.conflicts(), conflicted.toString());
+		assertTrue(conflicted.sessionKept());
+		assertEquals("APPLIED", queryGateway.getImportSession(project.getName(), third.id()).status());
+		assertEquals("Tools come back when the librarian says.",
+				inTransaction(() -> getProjectRepository().findById(Goal.class, goalId).getText()),
+				"the Requel edit is kept");
+	}
+
+	// ---- authorization and refusals ---------------------------------------------------------------
+
+	@Test
+	void withoutEditOnGoalsTheGoalCandidatesAreRefusedAndTheRestApply() throws Exception {
+		Project project = project("NoGoals");
+		addStakeholder(project, noGoals, keys(StakeholderPermissionType.Edit, Project.class,
+				Actor.class, UseCase.class, Scenario.class, GlossaryTerm.class, Story.class));
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "No goals", noGoals);
+		decide(project, session, ids(session), "ACCEPTED", null);
+
+		ApplyDocumentImportResultDto applied = apply(project, session);
+
+		assertEquals(2, applied.refused(), applied.toString());
+		assertEquals(3, applied.created(), applied.toString());
+		assertTrue(applied.candidates().stream().filter(c -> "Goal".equals(c.entityType()))
+				.allMatch(c -> "REFUSED".equals(c.applyStatus())));
+		assertNull(inTransaction(() -> goal(project, "Loans end on time")));
+	}
+
+	@Test
+	void withRemoteEgressOffTheImportIsRefusedBeforeAnyCall() throws Exception {
+		Project project = project("Egress");
+		settingsStore.setEnabled(project.getId(), "egress.external", false, null);
+		authenticate(editor);
+
+		GatewayException refused = assertThrows(GatewayException.class, () -> start(project,
+				"Egress", DOCUMENT));
+
+		assertEquals(GatewayException.Kind.INVALID_INPUT, refused.getKind());
+		assertTrue(refused.getMessage().contains("external AI provider"), refused.getMessage());
+		assertTrue(queryGateway.listImportSessions(project.getName()).isEmpty());
+		assertFalse(Files.exists(FAKE_CLI_DIR.resolve("prompt")), "no request was made");
+	}
+
+	@Test
+	void anOverlongDocumentAndAnOversizeFileAreRefusedAndDeletingTheProjectRemovesItsSessions()
+			throws Exception {
+		Project project = project("Limits");
+		authenticate(editor);
+
+		GatewayException tooLong = assertThrows(GatewayException.class,
+				() -> start(project, "Long", "x".repeat(5001)));
+		assertEquals(GatewayException.Kind.INVALID_INPUT, tooLong.getKind());
+		assertTrue(tooLong.getMessage().contains("requel.import.max-text-chars"));
+
+		MockMultipartFile big = new MockMultipartFile("file", "big.md", "text/markdown",
+				new byte[8001]);
+		IllegalArgumentException oversize = assertThrows(IllegalArgumentException.class,
+				() -> apiCommandFactory.newCommand("StartDocumentImport",
+						new StartDocumentImportInput(project.getName(), "Big", null, null, null), big));
+		assertTrue(oversize.getMessage().contains("requel.import.max-upload-bytes"));
+		MockMultipartFile pdf = new MockMultipartFile("file", "spec.pdf", "application/pdf",
+				new byte[10]);
+		assertThrows(IllegalArgumentException.class, () -> apiCommandFactory.newCommand(
+				"StartDocumentImport", new StartDocumentImportInput(project.getName(), "Pdf", null,
+						null, null), pdf));
+
+		reply(libraryCandidates("Loans end on time", "x"));
+		ImportSessionDto session = extract(project, "Kept until the project goes");
+		deleteProject(project);
+		assertTrue(store.find(session.id()).isEmpty());
+	}
+
+	@Test
+	void anExtractionTheProviderFailsLeavesTheSessionFailed() throws Exception {
+		Project project = project("Failed");
+		Files.writeString(FAKE_CLI_DIR.resolve("reply.json"), "this is not the CLI's JSON");
+
+		ImportSessionDto session = extract(project, "Broken");
+
+		assertEquals("FAILED", session.status());
+		assertNotNull(session.errorSummary());
+	}
+
+	@Test
+	void theImportToolsAreOnMcp() {
+		Set<String> writes = mcpWriteService.toolDescriptors().stream().map(t -> t.name())
+				.collect(Collectors.toSet());
+		assertTrue(writes.containsAll(Set.of("StartDocumentImport", "DecideImportCandidates",
+				"ApplyDocumentImport", "DiscardDocumentImport")), writes.toString());
+		String reads = objectMapper.valueToTree(mcpReadService.listTools()).toString();
+		assertTrue(reads.contains("\"listImportSessions\"") && reads.contains("\"getImportSession\""),
+				reads);
+	}
+
+	// ---- helpers ---------------------------------------------------------------------------------
+
+	/** Two goals, an actor, a use case with two steps that serves the first goal, and a term. */
+	private static List<Map<String, Object>> libraryCandidates(String goalName, String goalText) {
+		List<Map<String, Object>> candidates = new ArrayList<>();
+		candidates.add(candidate("Goal", goalName, goalText, "Every tool must come back on time."));
+		candidates.add(candidate("Goal", "Tools stay in good repair", "The librarian keeps the"
+				+ " tools in good repair.", "The librarian keeps the tools in good repair."));
+		candidates.add(candidate("Actor", "Member", "A person who borrows tools.",
+				"Members borrow tools for up to two weeks."));
+		Map<String, Object> useCase = candidate("UseCase", "Borrow a tool",
+				"A member borrows a tool.", "A member picks a tool from the shelf; the system"
+						+ " records the loan and its due date.");
+		useCase.put("primaryActor", "Member");
+		useCase.put("steps", List.of(Map.of("actorRole", "PRIMARY_ACTOR", "name",
+				"picks a tool from the shelf"), Map.of("actorRole", "SYSTEM", "name",
+				"records the loan and its due date")));
+		useCase.put("goals", List.of(goalName));
+		candidates.add(useCase);
+		candidates.add(candidate("GlossaryTerm", "Loan", "A tool out with a member until its due"
+				+ " date.", "a loan is when nothing at all"));
+		return candidates;
+	}
+
+	private static Map<String, Object> candidate(String type, String name, String text,
+			String excerpt) {
+		Map<String, Object> candidate = new LinkedHashMap<>();
+		candidate.put("type", type);
+		candidate.put("name", name);
+		candidate.put("text", text);
+		candidate.put("storyType", null);
+		candidate.put("primaryActor", null);
+		candidate.put("steps", List.of());
+		candidate.put("actors", List.of());
+		candidate.put("goals", List.of());
+		candidate.put("sourceExcerpt", excerpt);
+		return candidate;
+	}
+
+	private void reply(List<Map<String, Object>> candidates) throws IOException {
+		String reply = objectMapper.writeValueAsString(Map.of("candidates", candidates,
+				"warnings", List.of()));
+		Files.writeString(FAKE_CLI_DIR.resolve("reply.json"), objectMapper.writeValueAsString(
+				Map.of("type", "result", "is_error", false, "result", reply,
+						"total_cost_usd", 0.001,
+						"usage", Map.of("input_tokens", 100, "output_tokens", 20))));
+	}
+
+	private ImportSessionDto extract(Project project, String title) throws Exception {
+		return extract(project, title, editor);
+	}
+
+	/** Start an import as {@code username}, run its extraction, and read the session. */
+	private ImportSessionDto extract(Project project, String title, String username)
+			throws Exception {
+		authenticate(username);
+		ImportSessionDto started = start(project, title, DOCUMENT);
+		assertEquals("EXTRACTING", started.status());
+		String runId = store.find(started.id()).orElseThrow().getRunId();
+		assertNotNull(runId, "the extraction was queued");
+		assistantRunWorker.run(UUID.fromString(runId));
+		return queryGateway.getImportSession(project.getName(), started.id());
+	}
+
+	private ImportSessionDto start(Project project, String title, String text)
+			throws GatewayException {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("sourceTitle", title);
+		input.put("text", text);
+		input.put("mediaType", "text/markdown");
+		return (ImportSessionDto) gateway.execute(new GatewayRequest("StartDocumentImport", input))
+				.result();
+	}
+
+	private void decide(Project project, ImportSessionDto session, List<Long> ids,
+			String decision, Map<String, Object> edited) throws GatewayException {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("sessionId", session.id());
+		input.put("candidateIds", ids);
+		input.put("decision", decision);
+		input.put("editedPayload", edited);
+		gateway.execute(new GatewayRequest("DecideImportCandidates", input));
+	}
+
+	private ApplyDocumentImportResultDto apply(Project project, ImportSessionDto session)
+			throws GatewayException {
+		return (ApplyDocumentImportResultDto) gateway.execute(new GatewayRequest(
+				"ApplyDocumentImport", Map.of("projectName", project.getName(), "sessionId",
+						session.id()))).result();
+	}
+
+	private static List<Long> ids(ImportSessionDto session) {
+		return session.candidates().stream().map(ImportCandidateDto::id).toList();
+	}
+
+	private static ImportCandidateDto byName(ImportSessionDto session, String name) {
+		return session.candidates().stream().filter(c -> name.equals(c.name())).findFirst()
+				.orElseThrow(() -> new AssertionError("no candidate " + name));
+	}
+
+	private static ImportCandidateDto byId(ImportSessionDto session, Long id) {
+		return session.candidates().stream().filter(c -> id.equals(c.id())).findFirst()
+				.orElseThrow();
+	}
+
+	private String prompt() throws IOException {
+		return Files.readString(FAKE_CLI_DIR.resolve("prompt"));
+	}
+
+	private Goal goal(Project project, String name) {
+		return getProjectRepository().findById(Project.class, project.getId()).getGoals().stream()
+				.filter(g -> name.equals(g.getName())).findFirst().orElse(null);
+	}
+
+	private UseCase useCase(Project project, String name) {
+		return getProjectRepository().findById(Project.class, project.getId()).getUseCases()
+				.stream().filter(u -> name.equals(u.getName())).findFirst().orElse(null);
+	}
+
+	private <T> T inTransaction(java.util.function.Supplier<T> work) {
+		return new TransactionTemplate(transactionManager).execute(status -> work.get());
+	}
+
+	private Project project(String prefix) throws Exception {
+		User admin = getUserRepository().findUserByUsername("admin");
+		EditProjectCommand command = getProjectCommandFactory().newEditProjectCommand();
+		command.setEditedBy(admin);
+		command.setName(prefix + " import " + System.nanoTime());
+		command.setText("document import test project");
+		command.setOrganizationName("ImportTestOrg-" + System.nanoTime());
+		Project project = getCommandHandler().execute(command).getProject();
+		addStakeholder(project, editor, keys(StakeholderPermissionType.Edit, Project.class,
+				Goal.class, Actor.class, UseCase.class, Scenario.class, GlossaryTerm.class,
+				Story.class));
+		return project;
+	}
+
+	private void editGoalText(Long goalId, String text) throws Exception {
+		User admin = getUserRepository().findUserByUsername("admin");
+		EditGoalCommand command = getProjectCommandFactory().newEditGoalCommand();
+		command.setEditedBy(admin);
+		Goal goal = getProjectRepository().findById(Goal.class, goalId);
+		command.setGoal(goal);
+		command.setGoalContainer(goal.getProjectOrDomain());
+		command.setName(goal.getName());
+		command.setText(text);
+		getCommandHandler().execute(command);
+	}
+
+	private void deleteProject(Project project) throws Exception {
+		User admin = getUserRepository().findUserByUsername("admin");
+		DeleteProjectCommand command = getProjectCommandFactory().newDeleteProjectCommand();
+		command.setEditedBy(admin);
+		command.setProject(getProjectRepository().findById(Project.class, project.getId()));
+		getCommandHandler().execute(command);
+	}
+
+	private void authenticate(String username) {
+		SecurityContextHolder.getContext().setAuthentication(
+				new UsernamePasswordAuthenticationToken(username, null, List.of()));
+	}
+
+	private void createUser(String username) throws Exception {
+		User admin = getUserRepository().findUserByUsername("admin");
+		EditUserCommand cmd = getUserCommandFactory().newEditUserCommand();
+		cmd.setEditedBy(admin);
+		cmd.setUsername(username);
+		cmd.setPassword("pw");
+		cmd.setRepassword("pw");
+		cmd.setName(username);
+		cmd.setEmailAddress(username + "@example.com");
+		cmd.setPhoneNumber("");
+		cmd.setOrganizationName("ImportTestOrg");
+		cmd.addUserRoleName("ProjectUserRole");
+		getCommandHandler().execute(cmd);
+	}
+
+	private void addStakeholder(Project project, String username, Set<String> permissionKeys)
+			throws Exception {
+		User admin = getUserRepository().findUserByUsername("admin");
+		EditUserStakeholderCommand cmd = getProjectCommandFactory().newEditUserStakeholderCommand();
+		cmd.setEditedBy(admin);
+		cmd.setProjectOrDomain(project);
+		cmd.setUsername(username);
+		cmd.setStakeholderPermissions(permissionKeys);
+		getCommandHandler().execute(cmd);
+	}
+
+	private static Set<String> keys(StakeholderPermissionType type, Class<?>... entityTypes) {
+		return Arrays.stream(entityTypes)
+				.map(c -> StakeholderPermissionImpl.generatePermissionKey(c, type))
+				.collect(Collectors.toSet());
+	}
+
+	private static Path createFakeCli() {
+		try {
+			Path dir = Files.createTempDirectory("requel-fake-cli-import-");
+			dir.toFile().deleteOnExit();
+			Path script = dir.resolve("fake-claude");
+			Files.writeString(script, String.join("\n",
+					"#!/bin/sh",
+					"# Fake claude for DocumentImportIT.",
+					"here=$(dirname \"$0\")",
+					"cat > \"$here/prompt\"",
+					"cat \"$here/reply.json\"",
+					""));
+			Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwxr-xr-x"));
+			return dir;
+		} catch (IOException e) {
+			throw new IllegalStateException("could not create the fake CLI", e);
+		}
+	}
+}

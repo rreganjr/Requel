@@ -34,8 +34,10 @@ import com.rreganjr.requel.service.api.dto.DeleteProjectDictionaryWordInput;
 import com.rreganjr.requel.service.api.dto.DictionaryWordDto;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -575,16 +577,20 @@ public class ProjectCommandRegistrar {
                     EditUseCaseInput i = (EditUseCaseInput) input;
                     Project project = projectRepository.findProjectByName(i.projectName());
                     c.setProjectOrDomain(project);
+                    UseCase existingUseCase = null;
                     if (i.useCaseId() != null) {
-                        c.setUseCase(findUseCaseById(project, i.useCaseId()));
+                        existingUseCase = findUseCaseById(project, i.useCaseId());
+                        c.setUseCase(existingUseCase);
                         c.setExpectedVersion(i.version());
                     }
                     c.setName(i.name());
                     if (i.text() != null) c.setText(i.text());
                     if (i.primaryActorName() != null) c.setPrimaryActorName(i.primaryActorName());
-                    // No steps on this input, so leave them null: a non-null (even empty) list
-                    // replaces the primary scenario's steps, which is how every use-case save
-                    // used to wipe them (#325).
+                    // Absent steps stay null: a non-null (even empty) list replaces the primary
+                    // scenario's steps, which is how every use-case save used to wipe them
+                    // (#325). #503: a list is the primary scenario's whole step list.
+                    c.setStepCommands(i.steps() == null ? null
+                            : stepCommands(project, primaryStepsByName(existingUseCase, i.steps())));
                 },
                 null,
                 cmd -> ProjectQueryController.toUseCaseDetailDto(((EditUseCaseCommand) cmd).getUseCase()));
@@ -683,62 +689,8 @@ public class ProjectCommandRegistrar {
                     c.setActorRoleName(i.actorRole());
                     c.setActorName(i.actorName());
 
-                    List<EditScenarioStepCommand> stepCmds = new ArrayList<>();
-                    if (i.steps() != null) {
-                        for (EditStepInput si : i.steps()) {
-                            if (si.isScenario() && si.stepId() == null) {
-                                // New sub-scenario — create inline
-                                EditScenarioCommand subCmd = (EditScenarioCommand) factory.newEditScenarioCommand();
-                                subCmd.setProjectOrDomain(project);
-                                subCmd.setName(si.name());
-                                if (si.text() != null) subCmd.setText(si.text());
-                                subCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
-                                subCmd.setStepCommands(new ArrayList<>());
-                                subCmd.setActorRoleName(si.actorRole());
-                                subCmd.setActorName(si.actorName());
-                                stepCmds.add(subCmd);
-                            } else if (si.isScenario()) {
-                                // Existing sub-scenario reference — pass through as a step update
-                                // using EditScenarioStepCommand so we don't clear its own step list
-                                EditScenarioStepCommand subCmd = factory.newEditScenarioStepCommand();
-                                Scenario existingSub = findScenarioById(project, si.stepId());
-                                subCmd.setProjectOrDomain(project);
-                                subCmd.setStep(existingSub);
-                                subCmd.setName(si.name() != null ? si.name() : existingSub.getName());
-                                subCmd.setText(si.text() != null ? si.text() : existingSub.getText());
-                                subCmd.setScenarioTypeName(si.scenarioTypeName() != null
-                                        ? si.scenarioTypeName() : existingSub.getType().name());
-                                subCmd.setActorRoleName(si.actorRole());
-                                subCmd.setActorName(si.actorName());
-                                stepCmds.add(subCmd);
-                            } else if (si.stepId() == null) {
-                                // New plain step
-                                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
-                                stepCmd.setProjectOrDomain(project);
-                                stepCmd.setName(si.name());
-                                if (si.text() != null) stepCmd.setText(si.text());
-                                stepCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
-                                stepCmd.setActorRoleName(si.actorRole());
-                                stepCmd.setActorName(si.actorName());
-                                stepCmds.add(stepCmd);
-                            } else {
-                                // Existing plain step
-                                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
-                                Step existingStep = findStepByIdAcrossScenarios(project, si.stepId());
-                                stepCmd.setProjectOrDomain(project);
-                                stepCmd.setStep(existingStep);
-                                stepCmd.setName(si.name() != null ? si.name() : existingStep.getName());
-                                stepCmd.setText(si.text() != null ? si.text() : existingStep.getText());
-                                stepCmd.setScenarioTypeName(si.scenarioTypeName() != null
-                                        ? si.scenarioTypeName() : existingStep.getType().name());
-                                stepCmd.setActorRoleName(si.actorRole());
-                                stepCmd.setActorName(si.actorName());
-                                stepCmds.add(stepCmd);
-                            }
-                        }
-                    }
                     // Absent steps leave the list as it is; [] removes them all (#325).
-                    c.setStepCommands(i.steps() != null ? stepCmds : null);
+                    c.setStepCommands(i.steps() != null ? stepCommands(project, i.steps()) : null);
                 },
                 null,
                 cmd -> ProjectQueryController.toScenarioDetailDto(((EditScenarioCommand) cmd).getScenario()));
@@ -1273,6 +1225,91 @@ public class ProjectCommandRegistrar {
         }
         throw EntityValidationException.validationFailed(ActorContainer.class, "containerType",
                 "'" + containerType + "' is not a valid actor container type (expected Project, UseCase, or Story)");
+    }
+
+    /**
+     * The step commands for a scenario's whole step list (EditScenario's steps, and since #503 a
+     * use case's primary scenario): new and existing plain steps and sub-scenarios.
+     */
+    private List<EditScenarioStepCommand> stepCommands(Project project, List<EditStepInput> steps) {
+        List<EditScenarioStepCommand> stepCmds = new ArrayList<>();
+        for (EditStepInput si : steps) {
+            if (si.isScenario() && si.stepId() == null) {
+                // New sub-scenario — create inline
+                EditScenarioCommand subCmd = (EditScenarioCommand) factory.newEditScenarioCommand();
+                subCmd.setProjectOrDomain(project);
+                subCmd.setName(si.name());
+                if (si.text() != null) subCmd.setText(si.text());
+                subCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
+                subCmd.setStepCommands(new ArrayList<>());
+                subCmd.setActorRoleName(si.actorRole());
+                subCmd.setActorName(si.actorName());
+                stepCmds.add(subCmd);
+            } else if (si.isScenario()) {
+                // Existing sub-scenario reference — pass through as a step update
+                // using EditScenarioStepCommand so we don't clear its own step list
+                EditScenarioStepCommand subCmd = factory.newEditScenarioStepCommand();
+                Scenario existingSub = findScenarioById(project, si.stepId());
+                subCmd.setProjectOrDomain(project);
+                subCmd.setStep(existingSub);
+                subCmd.setName(si.name() != null ? si.name() : existingSub.getName());
+                subCmd.setText(si.text() != null ? si.text() : existingSub.getText());
+                subCmd.setScenarioTypeName(si.scenarioTypeName() != null
+                        ? si.scenarioTypeName() : existingSub.getType().name());
+                subCmd.setActorRoleName(si.actorRole());
+                subCmd.setActorName(si.actorName());
+                stepCmds.add(subCmd);
+            } else if (si.stepId() == null) {
+                // New plain step
+                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
+                stepCmd.setProjectOrDomain(project);
+                stepCmd.setName(si.name());
+                if (si.text() != null) stepCmd.setText(si.text());
+                stepCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
+                stepCmd.setActorRoleName(si.actorRole());
+                stepCmd.setActorName(si.actorName());
+                stepCmds.add(stepCmd);
+            } else {
+                // Existing plain step
+                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
+                Step existingStep = findStepByIdAcrossScenarios(project, si.stepId());
+                stepCmd.setProjectOrDomain(project);
+                stepCmd.setStep(existingStep);
+                stepCmd.setName(si.name() != null ? si.name() : existingStep.getName());
+                stepCmd.setText(si.text() != null ? si.text() : existingStep.getText());
+                stepCmd.setScenarioTypeName(si.scenarioTypeName() != null
+                        ? si.scenarioTypeName() : existingStep.getType().name());
+                stepCmd.setActorRoleName(si.actorRole());
+                stepCmd.setActorName(si.actorName());
+                stepCmds.add(stepCmd);
+            }
+        }
+        return stepCmds;
+    }
+
+    /**
+     * #503: a use case's steps are given by name (an import, an upsert from a source), so a step
+     * with no id named like a plain step already in the primary scenario is that step: it is
+     * kept rather than refused as a name clash.
+     */
+    private static List<EditStepInput> primaryStepsByName(UseCase useCase, List<EditStepInput> steps) {
+        if (useCase == null || useCase.getScenario() == null) {
+            return steps;
+        }
+        Map<String, Step> existing = new HashMap<>();
+        for (Step step : useCase.getScenario().getSteps()) {
+            if (!(step instanceof Scenario) && step.getName() != null) {
+                existing.putIfAbsent(step.getName().trim().toLowerCase(java.util.Locale.ROOT), step);
+            }
+        }
+        List<EditStepInput> resolved = new ArrayList<>(steps.size());
+        for (EditStepInput si : steps) {
+            Step match = (si.stepId() == null && !si.isScenario() && si.name() != null)
+                    ? existing.remove(si.name().trim().toLowerCase(java.util.Locale.ROOT)) : null;
+            resolved.add(match == null ? si : new EditStepInput(match.getId(), si.name(), si.text(),
+                    si.scenarioTypeName(), false, si.actorRole(), si.actorName()));
+        }
+        return resolved;
     }
 
     private static UseCase findUseCaseById(Project project, Long useCaseId) {

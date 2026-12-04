@@ -199,6 +199,19 @@ public interface QueryGateway {
         throw new UnsupportedOperationException("diffBaselines is not supported by this gateway");
     }
 
+    /** #503: the project's document import sessions, newest first, without candidates. */
+    default java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
+            String projectName) {
+        throw new UnsupportedOperationException(
+                "listImportSessions is not supported by this gateway");
+    }
+
+    /** #503: a document import session with its candidates. */
+    default com.rreganjr.requel.service.api.dto.ImportSessionDto getImportSession(
+            String projectName, Long sessionId) {
+        throw new UnsupportedOperationException("getImportSession is not supported by this gateway");
+    }
+
     default com.rreganjr.requel.service.api.dto.ProjectSourcesDto listSources(String projectName) {
         throw new UnsupportedOperationException("listSources is not supported by this gateway");
     }

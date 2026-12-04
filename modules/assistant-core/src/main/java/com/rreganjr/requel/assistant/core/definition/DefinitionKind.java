@@ -30,5 +30,7 @@ public enum DefinitionKind {
 	/** A cross-cutting check composed into other definitions (#265). */
 	POLICY,
 	/** Findings about relationships between the entities of a set (#266). */
-	CORPUS
+	CORPUS,
+	/** Candidate requirements extracted from an imported document (#503). */
+	EXTRACT
 }

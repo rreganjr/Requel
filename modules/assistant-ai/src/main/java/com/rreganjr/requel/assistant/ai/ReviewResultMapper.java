@@ -124,10 +124,34 @@ public final class ReviewResultMapper {
 	}
 
 	/**
+	 * #503: parse a model's JSON reply into {@code type}, as {@link #parse(String)} does for a
+	 * review: a surrounding code fence is stripped and unknown properties are ignored.
+	 *
+	 * @throws AiAnalysisException if the reply is blank or not a JSON object of that shape
+	 */
+	public <T> T parseAs(String reply, Class<T> type) throws AiAnalysisException {
+		String json = stripCodeFence(reply);
+		if (json == null || json.isBlank()) {
+			throw new AiAnalysisException("model reply was empty");
+		}
+		try {
+			JsonNode node = objectMapper.readTree(json);
+			if (node == null || !node.isObject()) {
+				throw new AiAnalysisException("model reply is not a JSON object");
+			}
+			return objectMapper.readerFor(type)
+					.without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(node);
+		} catch (java.io.IOException e) {
+			throw new AiAnalysisException("model reply is not valid JSON for "
+					+ type.getSimpleName() + ": " + e.getMessage(), e);
+		}
+	}
+
+	/**
 	 * Strip one surrounding Markdown code fence (```` ``` ```` or ```` ```json ````) if present;
 	 * otherwise return the trimmed text. {@code null} stays {@code null}.
 	 */
-	static String stripCodeFence(String reply) {
+	public static String stripCodeFence(String reply) {
 		if (reply == null) {
 			return null;
 		}

@@ -129,6 +129,10 @@ public class McpReadService {
 						projectNameSchema()),
 				new McpToolDescriptor("diffBaselines", QueryDescriptions.DIFF_BASELINES,
 						diffBaselinesSchema()),
+				new McpToolDescriptor("listImportSessions", QueryDescriptions.LIST_IMPORT_SESSIONS,
+						projectNameSchema()),
+				new McpToolDescriptor("getImportSession", QueryDescriptions.GET_IMPORT_SESSION,
+						importSessionSchema()),
 				new McpToolDescriptor("getAnnotations", QueryDescriptions.GET_ANNOTATIONS,
 						entityRefSchema(QueryDescriptions.ANNOTATABLE_ENTITY_TYPES,
 								QueryDescriptions.ANNOTATABLE_ENTITY_TYPE)),
@@ -232,6 +236,10 @@ public class McpReadService {
 			case "diffBaselines" -> projectQueryGateway.diffBaselines(
 					requiredText(arguments, "projectName"), requiredLong(arguments, "from"),
 					optionalText(arguments, "to"));
+			case "listImportSessions" -> projectQueryGateway.listImportSessions(
+					requiredText(arguments, "projectName"));
+			case "getImportSession" -> projectQueryGateway.getImportSession(
+					requiredText(arguments, "projectName"), requiredLong(arguments, "sessionId"));
 			case "compareSources" -> projectQueryGateway.compareSources(
 					requiredText(arguments, "projectName"), requiredText(arguments, "system"),
 					requiredText(arguments, "externalId"), requiredText(arguments, "otherSystem"),
@@ -514,6 +522,15 @@ public class McpReadService {
 		properties.put("to", property("string", QueryDescriptions.BASELINE_TO));
 		return Map.of("type", "object", "properties", properties,
 				"required", List.of("projectName", "from"), "additionalProperties", false);
+	}
+
+	/** #503: the project and the import session. */
+	private Map<String, Object> importSessionSchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("sessionId", property("integer", QueryDescriptions.IMPORT_SESSION_ID));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "sessionId"), "additionalProperties", false);
 	}
 
 	private Map<String, Object> searchSchema() {

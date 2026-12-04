@@ -1006,3 +1006,16 @@ export async function createBaseline(
   const result = await command(api, token, 'CreateBaseline', { projectName, name });
   return (result['entity'] as { id: number }).id;
 }
+
+/**
+ * #503: a document import that is already ready for review, with canned candidates (two goals, an
+ * actor, a use case with steps, a glossary term), from the dev-profile fixture endpoint: the e2e
+ * server runs with AI off, so nothing could extract them.
+ */
+export async function createImportFixture(api: APIRequestContext, projectName: string): Promise<number> {
+  const res = await api.post(`${BASE_URL}/api/dev/import-fixture?projectName=${encodeURIComponent(projectName)}`);
+  if (!res.ok()) {
+    throw new Error(`Import fixture failed: ${res.status()} ${await res.text()}`);
+  }
+  return ((await res.json()) as { sessionId: number }).sessionId;
+}

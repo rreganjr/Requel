@@ -188,6 +188,20 @@ public class RestQueryGateway implements QueryGateway {
     }
 
     @Override
+    public java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
+            String projectName) {
+        return http.get().uri(BASE + "/projects/{name}/imports", projectName)
+                .retrieve().body(new ParameterizedTypeReference<>() { });
+    }
+
+    @Override
+    public com.rreganjr.requel.service.api.dto.ImportSessionDto getImportSession(String projectName,
+            Long sessionId) {
+        return http.get().uri(BASE + "/projects/{name}/imports/{id}", projectName, sessionId)
+                .retrieve().body(com.rreganjr.requel.service.api.dto.ImportSessionDto.class);
+    }
+
+    @Override
     public com.rreganjr.requel.service.api.dto.ProjectSourcesDto listSources(String projectName) {
         return http.get().uri(BASE + "/projects/{name}/sources", projectName)
                 .retrieve().body(com.rreganjr.requel.service.api.dto.ProjectSourcesDto.class);

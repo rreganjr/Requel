@@ -66,13 +66,21 @@ public class AssistantDefinitionValidator {
 	/** {@code name:version} of the output schemas the executor can load. */
 	public static final Set<String> OUTPUT_SCHEMAS = Set.of("RequirementsReviewOutput:1",
 			"RequirementsReviewOutput:2", AssistantDefinition.POLICY_OUTPUT_SCHEMA + ":1",
-			AssistantDefinition.CORPUS_OUTPUT_SCHEMA + ":1");
+			AssistantDefinition.CORPUS_OUTPUT_SCHEMA + ":1",
+			AssistantDefinition.EXTRACT_OUTPUT_SCHEMA + ":1");
 
 	/**
 	 * Issue #266: the context a corpus definition reads. The corpus executor builds both; they are
 	 * not per-entity providers, so only a corpus definition may name them.
 	 */
 	public static final Set<String> CORPUS_PROVIDERS = Set.of("corpus-index", "corpus-candidates");
+
+	/**
+	 * #503: the context an extract definition reads: the document (a chunk of it) and the names
+	 * the project already has. The extraction builds both itself.
+	 */
+	public static final Set<String> EXTRACT_PROVIDERS = Set.of("import-document",
+			"import-existing-names");
 
 	/** Characters per token used to turn the token budget into a character cap. */
 	static final int CHARS_PER_TOKEN = 4;
@@ -146,7 +154,7 @@ public class AssistantDefinitionValidator {
 		checkKind(definition, problems);
 		// #266: a corpus definition's scope is set kinds, and it reads the corpus context only
 		Set<String> knownScope = definition.isCorpus() ? AssistantDefinition.CORPUS_SET_KINDS
-				: REVIEWABLE_TYPES;
+				: definition.isExtract() ? AssistantDefinition.EXTRACT_TARGETS : REVIEWABLE_TYPES;
 		Set<String> unknownTypes = new TreeSet<String>(definition.scope());
 		unknownTypes.removeAll(knownScope);
 		if (!unknownTypes.isEmpty()) {
@@ -159,7 +167,8 @@ public class AssistantDefinitionValidator {
 			problems.add(new Problem("contextProviders",
 					"at least one context provider is required"));
 		}
-		Set<String> knownProviders = definition.isCorpus() ? CORPUS_PROVIDERS : contextProviders;
+		Set<String> knownProviders = definition.isCorpus() ? CORPUS_PROVIDERS
+				: definition.isExtract() ? EXTRACT_PROVIDERS : contextProviders;
 		Set<String> unknownProviders = new TreeSet<String>(definition.contextProviders());
 		unknownProviders.removeAll(knownProviders);
 		if (!unknownProviders.isEmpty()) {
@@ -256,6 +265,8 @@ public class AssistantDefinitionValidator {
 				AssistantDefinition.POLICY_OUTPUT_SCHEMA);
 		checkPairing(definition, problems, DefinitionKind.CORPUS, AssistantDefinition.CORPUS_REVIEW,
 				AssistantDefinition.CORPUS_OUTPUT_SCHEMA);
+		checkPairing(definition, problems, DefinitionKind.EXTRACT,
+				AssistantDefinition.REQUIREMENTS_EXTRACT, AssistantDefinition.EXTRACT_OUTPUT_SCHEMA);
 	}
 
 	/**

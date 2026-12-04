@@ -326,6 +326,41 @@ public class InProcessQueryGateway implements QueryGateway {
 				com.rreganjr.requel.service.api.dto.BaselineDiffDto.class);
 	}
 
+	private com.rreganjr.requel.service.docimport.DocumentImportQueryController documentImportQueryController;
+
+	/** #503: setter-injected, as the baseline reads are. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setDocumentImportQueryController(
+			com.rreganjr.requel.service.docimport.DocumentImportQueryController controller) {
+		this.documentImportQueryController = controller;
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
+			String projectName) {
+		return (List<com.rreganjr.requel.service.api.dto.ImportSessionDto>) unwrap(
+				requireDocumentImports().listImportSessions(projectName));
+	}
+
+	@Override
+	public com.rreganjr.requel.service.api.dto.ImportSessionDto getImportSession(String projectName,
+			Long sessionId) {
+		if (sessionId == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "sessionId is required");
+		}
+		return unwrap(requireDocumentImports().getImportSession(projectName, sessionId),
+				com.rreganjr.requel.service.api.dto.ImportSessionDto.class);
+	}
+
+	private com.rreganjr.requel.service.docimport.DocumentImportQueryController requireDocumentImports() {
+		if (documentImportQueryController == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED,
+					"document import reads are not available");
+		}
+		return documentImportQueryController;
+	}
+
 	private com.rreganjr.requel.service.baseline.BaselineQueryController requireBaselines() {
 		if (baselineQueryController == null) {
 			throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED,
