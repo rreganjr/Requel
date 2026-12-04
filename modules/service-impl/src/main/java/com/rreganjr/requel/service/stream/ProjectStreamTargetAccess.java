@@ -27,6 +27,7 @@ import jakarta.persistence.EntityManagerFactory;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -35,7 +36,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rreganjr.requel.annotation.Annotatable;
 import com.rreganjr.requel.annotation.spi.AnnotatableTypeRegistry;
+import com.rreganjr.requel.project.DocumentImportSession;
+import com.rreganjr.requel.project.DocumentImportStore;
 import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.service.query.ProjectReadAccess;
 import com.rreganjr.requel.user.User;
 import com.rreganjr.requel.user.UserRepository;
@@ -85,6 +89,46 @@ public class ProjectStreamTargetAccess implements StreamTargetAccess {
         this.lookupTransaction.setReadOnly(true);
     }
 
+    /** #503: a document import session's updates, for whoever can read its project. */
+    static final String IMPORT_SESSION = "ImportSession";
+
+    private DocumentImportStore documentImportStore;
+    private ProjectRepository projectRepository;
+
+    @Autowired(required = false)
+    public void setDocumentImports(DocumentImportStore documentImportStore,
+            ProjectRepository projectRepository) {
+        this.documentImportStore = documentImportStore;
+        this.projectRepository = projectRepository;
+    }
+
+    private boolean canSubscribeToImportSession(String username, long id) {
+        if (documentImportStore == null || projectRepository == null) {
+            return false;
+        }
+        Object requestEntityManager = TransactionSynchronizationManager
+                .unbindResourceIfPossible(entityManagerFactory);
+        try {
+            Boolean allowed = lookupTransaction.execute(status -> {
+                Long projectId = documentImportStore.find(id)
+                        .map(DocumentImportSession::getProjectId).orElse(null);
+                if (projectId == null) {
+                    return false;
+                }
+                Project project = projectRepository.findById(Project.class, projectId);
+                return ProjectReadAccess.canRead(project, userRepository.findUserByUsername(username));
+            });
+            return Boolean.TRUE.equals(allowed);
+        } catch (Exception e) {
+            log.debug("canSubscribe user={} import session={} refused: {}", username, id, e.toString());
+            return false;
+        } finally {
+            if (requestEntityManager != null) {
+                TransactionSynchronizationManager.bindResource(entityManagerFactory, requestEntityManager);
+            }
+        }
+    }
+
     @Override
     public boolean canSubscribe(String username, String targetKey) {
         if (username == null || targetKey == null) {
@@ -97,15 +141,19 @@ public class ProjectStreamTargetAccess implements StreamTargetAccess {
         if (colon <= 0 || colon == targetKey.length() - 1) {
             return false;
         }
-        Optional<Class<? extends Annotatable>> type = annotatableTypeRegistry
-                .resolveEntityType(targetKey.substring(0, colon));
-        if (type.isEmpty()) {
-            return false;
-        }
         long id;
         try {
             id = Long.parseLong(targetKey.substring(colon + 1));
         } catch (NumberFormatException e) {
+            return false;
+        }
+        String typeName = targetKey.substring(0, colon);
+        if (IMPORT_SESSION.equals(typeName)) {
+            return canSubscribeToImportSession(username, id);
+        }
+        Optional<Class<? extends Annotatable>> type = annotatableTypeRegistry
+                .resolveEntityType(typeName);
+        if (type.isEmpty()) {
             return false;
         }
         // The request's open-in-view EntityManager, if any: unbound so the lookup can't pin a

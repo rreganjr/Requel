@@ -226,6 +226,22 @@ class McpReadServiceTest {
 		assertThat(gateway.lastDiff).containsExactly("Sample", 3L, "7");
 	}
 
+	/** #503: the import session reads. */
+	@Test
+	void callsTheImportSessionTools() {
+		Map<String, Object> list = service.callTool(json("""
+				{ "name": "listImportSessions", "arguments": { "projectName": "Sample" } }
+				"""));
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+				.contains("\"Tool library\"").contains("\"READY\"");
+
+		Map<String, Object> one = service.callTool(json("""
+				{ "name": "getImportSession", "arguments": { "projectName": "Sample", "sessionId": 5 } }
+				"""));
+		assertThat(objectMapper.valueToTree(one.get("content")).get(0).path("text").asText())
+				.contains("Loans end on time").contains("\"PENDING\"");
+	}
+
 	@Test
 	void callsTheEntityByKeyTool() {
 		Map<String, Object> found = service.callTool(json("""

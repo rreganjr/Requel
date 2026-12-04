@@ -123,6 +123,15 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 		this.baselineStore = baselineStore;
 	}
 
+	private com.rreganjr.requel.project.DocumentImportStore documentImportStore;
+
+	/** #503: the project's document import sessions; setter-injected like the baselines. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setDocumentImportStore(
+			com.rreganjr.requel.project.DocumentImportStore documentImportStore) {
+		this.documentImportStore = documentImportStore;
+	}
+
 	private Project project;
 
 	private Integer expectedVersion;
@@ -319,6 +328,10 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 		// Issue #260: the project's own assistant definitions. Keyed by project id, no foreign key.
 		if (assistantDefinitions != null) {
 			assistantDefinitions.deleteForProject(project.getId());
+		}
+		// #503: the project's document import sessions. Keyed by project id, no foreign key.
+		if (documentImportStore != null) {
+			documentImportStore.deleteForProject(project.getId());
 		}
 		// #500: the project's baselines. Keyed by project id, no foreign key to the project.
 		if (baselineStore != null) {

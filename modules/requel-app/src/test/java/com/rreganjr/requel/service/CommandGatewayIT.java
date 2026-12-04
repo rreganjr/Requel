@@ -947,6 +947,10 @@ public class CommandGatewayIT extends AbstractIntegrationTestCase {
                 Class<?> built = switch (type) {
                     case "ResolveIssue" -> com.rreganjr.requel.annotation.impl.command.ResolveIssueCommandImpl.class;
                     case "BulkResolveIssues" -> com.rreganjr.requel.service.command.BulkResolveIssuesCommand.class;
+                    // #503: built from the input too, to find the project
+                    case "StartDocumentImport", "DecideImportCandidates", "ApplyDocumentImport",
+                            "DiscardDocumentImport" ->
+                            com.rreganjr.requel.service.docimport.DocumentImportCommand.class;
                     default -> null;
                 };
                 assertNotNull(built, type + " is built from its input; check its commands");

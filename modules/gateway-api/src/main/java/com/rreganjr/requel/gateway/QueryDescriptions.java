@@ -148,6 +148,25 @@ public final class QueryDescriptions {
             + " issues lists the issues OPENED, RESOLVED, REOPENED or REMOVED, with the entities"
             + " they are on.";
 
+    /** #503. */
+    public static final String LIST_IMPORT_SESSIONS = "Lists a project's document imports in"
+            + " progress, newest first: each session's id, source title, status (EXTRACTING while"
+            + " the AI provider reads the document, READY for review, FAILED with an error, or"
+            + " APPLIED with a candidate left in conflict) and how many candidates are accepted,"
+            + " rejected and pending. Start one with StartDocumentImport; read one with"
+            + " getImportSession.";
+
+    /** #503. */
+    public static final String GET_IMPORT_SESSION = "Reads one document import session with its"
+            + " candidates: for each, its entity type, the extracted payload (name, text and the"
+            + " type's own fields) and any edit, the document excerpt it came from and whether that"
+            + " excerpt is in the document, the existing entity it would update (matched by name),"
+            + " the decision (PENDING, ACCEPTED, REJECTED) and, after an apply, its outcome. Decide"
+            + " with DecideImportCandidates and apply with ApplyDocumentImport.";
+
+    public static final String IMPORT_SESSION_ID = "The import session's id, from"
+            + " listImportSessions or StartDocumentImport.";
+
     public static final String BASELINE_FROM = "The id of the older baseline, from listBaselines.";
 
     public static final String BASELINE_TO = "The id of the newer baseline, or \"now\" (the"

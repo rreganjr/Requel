@@ -164,6 +164,36 @@ public class SpringAiAnalysisClient implements AiAnalysisClient {
 		return toResponse(result, chatResponse, latency);
 	}
 
+	/**
+	 * #503: as {@link #analyze}, with Spring AI's structured output bound to {@code type}.
+	 */
+	@Override
+	public <T> com.rreganjr.requel.assistant.ai.AiTypedResponse<T> analyzeAs(
+			AiAnalysisRequest request, Class<T> type) throws AiAnalysisException {
+		Objects.requireNonNull(request, "request");
+		DataHandlingGuard.requireAllowed(request, locality);
+		Instant startedAt = clock.instant();
+		T value;
+		ChatResponse chatResponse;
+		try {
+			var responseEntity = chat().prompt()
+					.system(promptBuilder.instructions(request))
+					.user(promptBuilder.prompt(request))
+					.call()
+					.responseEntity(type);
+			value = responseEntity.entity();
+			chatResponse = responseEntity.response();
+		} catch (RuntimeException e) {
+			throw new AiAnalysisException("Spring AI chat request failed", e);
+		}
+		if (value == null) {
+			throw new AiAnalysisException("model reply was empty");
+		}
+		return new com.rreganjr.requel.assistant.ai.AiTypedResponse<>(value,
+				usage(chatResponse, Duration.between(startedAt, clock.instant())),
+				providerMetadata(chatResponse));
+	}
+
 	// ---- mapping (pure; unit-tested without the network) ------------------
 
 	/** Maps a validated result: the reply via {@link ReviewResultMapper}, usage from Spring AI. */

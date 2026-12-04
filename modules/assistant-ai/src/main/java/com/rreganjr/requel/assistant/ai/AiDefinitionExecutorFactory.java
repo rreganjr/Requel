@@ -95,6 +95,15 @@ public class AiDefinitionExecutorFactory implements DefinitionExecutorFactory {
 		this.outputSchemas = new OutputSchemas(objectMapper);
 	}
 
+	/** #503: redacts an imported document as the project's settings say; none when absent. */
+	com.rreganjr.requel.assistant.core.context.RedactionPolicy redactionPolicy;
+
+	@Autowired(required = false)
+	public void setRedactionPolicy(
+			com.rreganjr.requel.assistant.core.context.RedactionPolicy redactionPolicy) {
+		this.redactionPolicy = redactionPolicy;
+	}
+
 	@Autowired(required = false)
 	public void setSettingsStore(ProjectAssistantSettingsStore settingsStore) {
 		this.settingsStore = settingsStore;
@@ -154,6 +163,9 @@ public class AiDefinitionExecutorFactory implements DefinitionExecutorFactory {
 	public RequelAssistant<?> executorFor(AssistantDefinition definition) {
 		if (definition.isCorpus()) {
 			return new CorpusAnalysisAssistant(definition, this);
+		}
+		if (definition.isExtract()) {
+			return new DocumentExtractionAssistant(definition, this);
 		}
 		return new DefinitionExecutorAssistant(definition, this);
 	}

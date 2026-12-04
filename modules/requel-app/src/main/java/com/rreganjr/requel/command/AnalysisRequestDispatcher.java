@@ -145,6 +145,20 @@ public class AnalysisRequestDispatcher {
 	}
 
 	/**
+	 * #503: dispatch a run on {@code targetRef} of {@code projectId} for {@code taskType}, on
+	 * behalf of {@code triggeringUser}: a document import's extraction, whose target is its session.
+	 *
+	 * @return the id of the run queued, or null when the dispatcher refused it
+	 */
+	public String dispatchTo(EntityRef targetRef, Long projectId, User triggeringUser,
+			String taskType) {
+		UserRef triggeringUserRef = new UserRef(triggeringUser.getId(), triggeringUser.getUsername());
+		return runId(assistantDispatcher.dispatch(new AnalysisRequest(targetRef,
+				EntityRef.of("Project", projectId), triggeringUserRef, assistantUserRef(), taskType,
+				Locale.getDefault(), Map.of())));
+	}
+
+	/**
 	 * Dispatch analysis of every text entity in {@code project} on behalf of
 	 * {@code triggeringUser} (#268): import and the explicit re-run. The entities are listed in
 	 * one read-only transaction, then handed to {@link AssistantDispatcher#dispatchAll} outside

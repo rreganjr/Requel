@@ -28,6 +28,7 @@ const EXPECTED = [
   'projects/:name/traceability',
   'projects/:name/baselines',
   'projects/:name/baselines/compare',
+  'projects/:name/imports', 'projects/:name/imports/:id',
   'projects/:name/search',
   'projects/:name/edit',
   'projects/:name',

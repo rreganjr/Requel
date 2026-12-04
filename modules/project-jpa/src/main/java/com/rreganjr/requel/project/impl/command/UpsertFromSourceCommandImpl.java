@@ -48,9 +48,11 @@ import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.ProvenanceStore;
 import com.rreganjr.requel.project.ProvenanceStore.RecordedSource;
+import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.SourceLinkRelation;
 import com.rreganjr.requel.project.SourceLinks;
 import com.rreganjr.requel.project.SourceLocatorType;
+import com.rreganjr.requel.project.UseCase;
 import com.rreganjr.requel.project.command.ProjectCommandFactory;
 import com.rreganjr.requel.project.command.UpsertFromSourceCommand;
 import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
@@ -80,6 +82,9 @@ public class UpsertFromSourceCommandImpl extends AbstractProjectCommand
 
 	/** Longest source wording carried into the conflict position. */
 	static final int MAX_POSITION_TEXT = 20_000;
+
+	/** #503: what a use case's fragment gets for its primary scenario's link. */
+	public static final String PRIMARY_SCENARIO_FRAGMENT = "#primary";
 
 	private Project project;
 	private Class<? extends ProjectOrDomainEntity> entityType;
@@ -297,6 +302,7 @@ public class UpsertFromSourceCommandImpl extends AbstractProjectCommand
 			link = store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
 					typeName, entity.getId(), fragment, fragmentHash, source.getContentHash(),
 					SourceLinks.fingerprint(entity)), by);
+			linkPrimaryScenario(store, by, fragmentHash, true);
 			return;
 		}
 
@@ -314,12 +320,14 @@ public class UpsertFromSourceCommandImpl extends AbstractProjectCommand
 			String fill = (existing.getEntityFingerprint() == null && !edited) ? current : null;
 			link = store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
 					typeName, entity.getId(), fragment, null, source.getContentHash(), fill), by);
+			linkPrimaryScenario(store, by, fragmentHash, false);
 		} else if (!edited) {
 			entity = runEdit(entity.getId());
 			status = Status.UPDATED;
 			link = store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
 					typeName, entity.getId(), fragment, fragmentHash, source.getContentHash(),
 					SourceLinks.fingerprint(entity)), by);
+			linkPrimaryScenario(store, by, fragmentHash, true);
 		} else {
 			status = Status.CONFLICT;
 			link = existing;
@@ -362,6 +370,30 @@ public class UpsertFromSourceCommandImpl extends AbstractProjectCommand
 			}
 		}
 		return live;
+	}
+
+	/**
+	 * #503: a use case's primary scenario, with the steps the edit sent, comes from the same
+	 * fragment as the use case, so it is linked to the source too (fragment
+	 * {@code <fragment>#primary}). The scenario then shows where it came from; change detection
+	 * stays on the use case, whose fragment text carries the steps.
+	 *
+	 * @param written whether the edit just wrote the scenario (its fingerprint is recorded then)
+	 */
+	private void linkPrimaryScenario(ProvenanceStore store, User by, String fragmentHash,
+			boolean written) {
+		if (!(entity instanceof UseCase useCase) || useCase.getScenario() == null
+				|| fragment == null) {
+			return;
+		}
+		Scenario scenario = getRepository().get(useCase.getScenario());
+		String scenarioFragment = fragment + PRIMARY_SCENARIO_FRAGMENT;
+		if (scenario == null || scenario.getId() == null || scenarioFragment.length() > 255) {
+			return;
+		}
+		store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
+				"Scenario", scenario.getId(), scenarioFragment, fragmentHash,
+				source.getContentHash(), written ? SourceLinks.fingerprint(scenario) : null), by);
 	}
 
 	private ProjectOrDomainEntity runEdit(Long id) throws Exception {

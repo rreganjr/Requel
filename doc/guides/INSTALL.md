@@ -226,6 +226,7 @@ Set these as environment variables (shown) or as `--property=value` arguments.
 | `REQUEL_OAUTH_DCR_ENABLED` / `_REGISTRAR_CLIENT_SECRET` | `false` / none | Gated OAuth client registration for MCP clients; see [Connect the CLI or an AI client](#connect-the-cli-or-an-ai-client) |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | none | Set to `native` behind a reverse proxy, so Requel sees each client's address; see [Sign-in limits](#sign-in-limits) |
 | `REQUEL_LOGIN_THROTTLE_*` | see below | The sign-in limits |
+| `REQUEL_IMPORT_*` | see the guide | Document import limits and retention; see [Document import](AI_ASSISTANT_SETUP.md#11d-document-import-requirements-from-a-text-or-markdown-file) |
 
 ### Sign-in limits
 

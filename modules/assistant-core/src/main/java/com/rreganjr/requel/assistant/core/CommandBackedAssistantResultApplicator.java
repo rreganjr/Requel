@@ -183,6 +183,14 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 	private final List<AssistantTargetLoader> targetLoaders;
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private com.rreganjr.requel.project.IgnoredFindingStore ignoredFindingStore;
+	private List<TargetResultHandler> targetResultHandlers = List.of();
+
+	/** #503: handlers for runs whose target is not a project entity. */
+	@Autowired(required = false)
+	public void setTargetResultHandlers(List<TargetResultHandler> targetResultHandlers) {
+		this.targetResultHandlers = targetResultHandlers == null ? List.of()
+				: List.copyOf(targetResultHandlers);
+	}
 	private final Clock clock;
 
 	@Autowired
@@ -293,6 +301,14 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 			CleanupPolicy cleanupPolicy, EntityRef dispatchTarget) {
 		Objects.requireNonNull(context, "context");
 		Objects.requireNonNull(result, "result");
+		// #503: a run on something other than a project entity is applied by its own handler
+		if (dispatchTarget != null) {
+			for (TargetResultHandler handler : targetResultHandlers) {
+				if (handler.handles(dispatchTarget)) {
+					return handler.apply(context, result, dispatchTarget);
+				}
+			}
+		}
 
 		User editedBy = resolveAssistantUser(context, result.assistantId());
 		String source = "ASSISTANT:" + result.assistantId();

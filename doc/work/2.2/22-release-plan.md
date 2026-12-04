@@ -98,7 +98,7 @@ pages in Phase 4 start from the finished cleanup.
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 23 | #503 Import requirements from a document | 13 | Largest item. New `EXTRACT` definition kind, draft tables, PDFBox and POI. Consider splitting at review (e.g. formats or review UI). |
+| 23 | #503 Import requirements from a document | 13 | Largest item. New `EXTRACT` definition kind, draft tables, PDFBox and POI. Consider splitting at review (e.g. formats or review UI). 2026-12-04: split at review; #503 is text and Markdown (8), and #563 adds `.docx` and PDF (5). |
 | 24 | #511 Draft requirements from a rough idea | 5 | After #503; reuses its session, candidate, review and apply steps. |
 | 25 | #370 Organization-level assistant definitions | 5 | Moved from 2.1. Decide: who authors, what a fork forks from, locking. |
 
@@ -133,7 +133,7 @@ on `v2.2` too, which would add more. Options at the first checkpoint (after Phas
 |---|---|
 | #526 | Register `ReportGenerator` as annotatable, or drop the report editor's Annotations section |
 | #468 | Migrating existing steps; scenario-name roles; reporting a named actor not in the use case |
-| #503 | Split or not |
+| #503 | Split or not. 2026-12-04: split by format; #563 has `.docx` and PDF |
 | #370 | Author role; fork base; locking |
 | #542 | Key format per type; how steps are cited (by scenario and position, or their own key) |
 | #512 | Carry tags, and #501's approval status, as attributes |

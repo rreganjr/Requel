@@ -849,6 +849,49 @@ what comes back:
 What a badly written definition *can* do is raise misleading issues in its own project. Grant the
 permission accordingly.
 
+## 11d. Document import: requirements from a text or Markdown file
+
+An *import* reads a document and extracts candidate requirements from it: goals, stories, actors,
+use cases with the steps of their main scenario, and glossary terms. The user reviews them, and
+only the accepted ones are created (#503).
+
+- **Start it.** *Import* on the project overview (upload a `.md` or `.txt` file, or paste the
+  text with a title); the `StartDocumentImport` command or MCP tool (pasted text); or
+  `requel import start --project P --file spec.md [--title T] [--wait]`. A file is also accepted
+  as the multipart `file` part of `POST /api/commands/StartDocumentImport`. It needs Edit on the
+  project.
+- **The extraction** runs in the background on the assistant run worker: one provider call per
+  piece of the document. A document longer than `requel.import.max-chunk-chars` is split at its
+  Markdown headings. The model gets the names the project already has, so it reuses them, and
+  copies the document's words for each candidate; a candidate whose words aren't in the document
+  is flagged. The same data-handling rules as reviews apply (section 11): with a remote provider
+  and `egress.external` off, the import is refused before any call, and the redaction settings
+  apply to the text.
+- **Review.** `getImportSession` (or the review page) lists the candidates. A candidate named like
+  an existing entity of its type is matched to it and shown as an update. `DecideImportCandidates`
+  accepts, rejects, or accepts with an edited payload.
+- **Apply.** `ApplyDocumentImport` runs each accepted candidate through `UpsertFromSource`, as
+  source system `document` with the session's title as the external id, actors and terms first,
+  then goals, stories and use cases, then the goals and actors each story and use case names. A
+  re-import under the same title updates what changed and leaves the rest; an entity edited in
+  Requel since is a conflict, with an issue carrying the new wording, and the import is kept until
+  it is resolved. Each candidate is authorized on its own: one the user can't edit is `REFUSED`
+  and the rest apply. Otherwise the import is deleted once applied.
+- **Abandoned imports** are deleted after `requel.import.retention-days` without a change.
+
+| Property | Default | What |
+|---|---|---|
+| `requel.import.max-text-chars` | 200000 | the longest document; a longer one is refused, not cut |
+| `requel.import.max-upload-bytes` | 10485760 | the largest uploaded file |
+| `requel.import.max-chunk-chars` | 24000 | the longest piece sent in one provider call |
+| `requel.import.retention-days` | 14 | how long an untouched import is kept |
+| `requel.import.retention.cron` | `0 43 3 * * *` | when the clean-up runs |
+
+The bundled definition is `ai-extract-requirements` (`kind: EXTRACT`, task
+`REQUIREMENTS_EXTRACT`, output schema `RequirementsExtractOutput` v1). Its vocabulary is the entity
+types it extracts; a project can fork it to change the instructions or drop a type. `.docx` and
+PDF documents are #563.
+
 ## 12. Measuring review quality
 
 `scripts/ai-eval/` holds a fixture project of deliberately flawed (and deliberately clean)
