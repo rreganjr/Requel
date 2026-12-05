@@ -27,6 +27,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.rreganjr.platform.command.AuthorizationException;
@@ -73,12 +74,19 @@ public class DocumentImportQueryController {
 		}
 	}
 
-	/** GET /api/projects/{name}/imports/availability — whether an import can start, and limits. */
+	/**
+	 * GET /api/projects/{name}/imports/availability[?mode=PROPOSE] — whether an import of the mode
+	 * (EXTRACT when none is given) can start, and limits.
+	 */
 	@GetMapping("/{name}/imports/availability")
-	public ResponseEntity<?> importAvailability(@PathVariable String name) {
+	public ResponseEntity<?> importAvailability(@PathVariable String name,
+			@RequestParam(required = false) String mode) {
 		try {
-			ImportAvailabilityDto availability = service.availability(readableProject(name));
+			ImportAvailabilityDto availability = service.availability(readableProject(name),
+					DocumentImportService.modeOf(mode));
 			return ResponseEntity.ok(availability);
+		} catch (IllegalArgumentException e) {
+			return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
 		} catch (NoSuchProjectException e) {
 			return ResponseEntity.notFound().build();
 		} catch (AuthorizationException e) {

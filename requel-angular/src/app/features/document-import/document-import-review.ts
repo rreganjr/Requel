@@ -68,7 +68,8 @@ export const IMPORT_POLL_MS = 3000;
  * #503: review a document import. Candidates are grouped by type; each can be accepted, edited
  * then accepted, or rejected, and a group all at once. One that matches an existing entity shows
  * that entity's text beside the imported one, since applying it updates the entity. Apply creates
- * or updates the accepted ones; Discard drops the import.
+ * or updates the accepted ones; Discard drops the import. #511: a session drafted from an idea
+ * marks the candidates the model inferred and shows the assumption each rests on.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -121,14 +122,21 @@ export const IMPORT_POLL_MS = 3000;
       @if (loading()) {
         <app-loading-state testid="import-review-loading" />
       } @else if (session(); as s) {
+        @if (s.mode === 'PROPOSE') {
+          <p class="hint" data-testid="import-origin">Drafted from an idea. Each candidate quotes the
+            idea or is marked inferred, with the assumption it rests on: check those before you
+            accept them.</p>
+        }
         @if (s.status === 'EXTRACTING') {
           <p class="extracting" role="status" data-testid="import-extracting">
             <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
-            Reading the document. The candidates appear here when the AI assistant is done.
+            {{ s.mode === 'PROPOSE' ? 'Drafting requirements from the idea.' : 'Reading the document.' }}
+            The candidates appear here when the AI assistant is done.
           </p>
         } @else if (s.status === 'FAILED') {
           <p class="failed" role="alert" data-testid="import-failed">
-            The extraction failed: {{ s.errorSummary ?? 'no reason given' }}. Discard this import and try again.
+            The {{ s.mode === 'PROPOSE' ? 'draft' : 'extraction' }} failed: {{ s.errorSummary ?? 'no reason given' }}.
+            Discard this import and try again.
           </p>
         } @else {
           <p class="summary" data-testid="import-summary">
@@ -140,7 +148,7 @@ export const IMPORT_POLL_MS = 3000;
             <p class="warning" data-testid="import-warning"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ w }}</p>
           }
           @if (s.candidateCount === 0) {
-            <p class="hint" data-testid="import-empty">The assistant found no requirements in this document.</p>
+            <p class="hint" data-testid="import-empty">The assistant found no requirements in this {{ source() }}.</p>
           }
           @for (g of groups(); track g.type) {
             <section class="group" [attr.data-testid]="'import-group-' + g.type">
@@ -162,6 +170,9 @@ export const IMPORT_POLL_MS = 3000;
                              data-testid="import-candidate-decision" />
                     @if (c.matchedEntityId) {
                       <app-tag tone="info" label="Updates existing" data-testid="import-candidate-update" />
+                    }
+                    @if (c.inferred && s.mode === 'PROPOSE') {
+                      <app-tag tone="warning" label="Inferred" data-testid="import-candidate-inferred" />
                     }
                     @if (c.editedPayload) {
                       <app-tag tone="neutral" label="Edited" />
@@ -197,12 +208,17 @@ export const IMPORT_POLL_MS = 3000;
                   @if (payload(c).actors?.length) {
                     <p class="detail">Also involves: {{ payload(c).actors!.join(', ') }}</p>
                   }
+                  @if (c.assumption) {
+                    <p class="assumption" data-testid="import-candidate-assumption">
+                      <span class="label">Assumes</span> {{ c.assumption }}
+                    </p>
+                  }
                   @if (c.sourceExcerpt) {
                     <blockquote [class.unfound]="!c.excerptFound">
                       {{ c.sourceExcerpt }}
                       @if (!c.excerptFound) {
                         <span class="unfound-note" data-testid="import-candidate-unfound">Not found in the
-                          document: check that this requirement is really there.</span>
+                          {{ source() }}: check that this requirement is really there.</span>
                       }
                     </blockquote>
                   }
@@ -285,6 +301,9 @@ export const IMPORT_POLL_MS = 3000;
       border-left: 3px solid var(--p-content-border-color); color: var(--p-text-secondary-color); }
     blockquote.unfound { border-left-color: var(--rq-tag-warning-fg); }
     .unfound-note { display: block; font-weight: 600; margin-top: var(--rq-space-1); }
+    .assumption { margin: var(--rq-space-2) 0; padding-left: var(--rq-space-3);
+      border-left: 3px solid var(--rq-tag-warning-fg); }
+    .assumption .label { font-weight: 600; margin-right: var(--rq-space-1); }
     .candidate-actions { display: flex; gap: var(--rq-space-2); margin-top: var(--rq-space-2); }
     .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-3); }
     .field label { font-weight: 600; }
@@ -311,6 +330,8 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
   readonly edit = signal<EditDraft | null>(null);
   readonly editError = signal<string | null>(null);
   readonly canEdit = computed(() => this.permissionService.canEdit('Project'));
+  /** #511: what the candidates came from, for the page's wording. */
+  readonly source = computed(() => this.session()?.mode === 'PROPOSE' ? 'idea' : 'document');
   readonly reviewable = computed(() => {
     const s = this.session();
     return !!s && (s.status === 'READY' || s.status === 'APPLIED');

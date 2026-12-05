@@ -57,6 +57,7 @@ public class DocumentImportCandidateImpl implements DocumentImportCandidate {
 	private String editedPayloadJson;
 	private String fragment;
 	private String fragmentText;
+	private String assumption;
 	private Long matchedEntityId;
 	private ImportCandidateDecision decision;
 	private String applyStatus;
@@ -65,7 +66,8 @@ public class DocumentImportCandidateImpl implements DocumentImportCandidate {
 
 	public DocumentImportCandidateImpl(DocumentImportSessionImpl session, int ordinal,
 			String entityType, String payloadJson, String fragment, String fragmentText,
-			Long matchedEntityId) {
+			Long matchedEntityId, String assumption) {
+		this.assumption = assumption;
 		this.session = session;
 		this.ordinal = ordinal;
 		this.entityType = entityType;
@@ -169,6 +171,16 @@ public class DocumentImportCandidateImpl implements DocumentImportCandidate {
 
 	protected void setFragmentText(String fragmentText) {
 		this.fragmentText = fragmentText;
+	}
+
+	@Override
+	@Column(name = "assumption", nullable = true, length = 2000)
+	public String getAssumption() {
+		return assumption;
+	}
+
+	protected void setAssumption(String assumption) {
+		this.assumption = assumption;
 	}
 
 	@Override

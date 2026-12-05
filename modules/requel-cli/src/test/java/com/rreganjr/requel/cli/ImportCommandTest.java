@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -83,6 +84,65 @@ class ImportCommandTest {
 	}
 
 	@Test
+	void startWithModeProposeDraftsFromTheIdea() throws Exception {
+		Path file = Files.writeString(dir.resolve("idea.txt"), "A neighborhood tool library.");
+		ImportCommand.Start start = new ImportCommand.Start();
+		start.parent = command(request -> new GatewayResult(request.commandType(),
+				session("EXTRACTING", List.of())), mock(QueryGateway.class));
+		start.project = "Demo";
+		start.file = file;
+		start.mode = "propose";
+
+		assertThat(start.call()).isEqualTo(ExitCode.SUCCESS);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> input = (Map<String, Object>) sent.get(0).input();
+		assertThat(input).containsEntry("mode", "PROPOSE")
+				.containsEntry("mediaType", "text/plain");
+	}
+
+	@Test
+	void startRefusesAnUnknownMode() throws Exception {
+		ImportCommand.Start start = new ImportCommand.Start();
+		start.parent = command(request -> {
+			throw new AssertionError("nothing is sent");
+		}, mock(QueryGateway.class));
+		start.project = "Demo";
+		start.file = Files.writeString(dir.resolve("idea.md"), "x");
+		start.mode = "guess";
+		assertThat(start.call()).isEqualTo(ExitCode.USAGE);
+	}
+
+	@Test
+	void showMarksAnInferredCandidateAndItsAssumption() {
+		ImportCandidateDto inferred = new ImportCandidateDto(4L, 4, "Story", "Reserve a tool ahead",
+				Map.of(), null, "Story:reserve a tool ahead", "", false, null, null, null,
+				"PENDING", null, null, null, "Members plan weekend projects.", true);
+		QueryGateway queries = mock(QueryGateway.class);
+		ImportSessionDto drafted = new ImportSessionDto(7L, "Demo", "Library", null, "text/plain",
+				"READY", null, "ron", new Date(0), new Date(0), 1, 0, 0, 1, List.of(),
+				List.of(inferred), "PROPOSE");
+		when(queries.getImportSession("Demo", 7L)).thenReturn(drafted);
+		ImportCommand.Show show = new ImportCommand.Show();
+		show.parent = command(request -> null, queries);
+		show.project = "Demo";
+		show.session = 7L;
+
+		java.io.PrintStream out = System.out;
+		java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
+		System.setOut(new java.io.PrintStream(printed, true, StandardCharsets.UTF_8));
+		try {
+			assertThat(show.call()).isEqualTo(ExitCode.SUCCESS);
+		} finally {
+			System.setOut(out);
+		}
+		assertThat(printed.toString(StandardCharsets.UTF_8))
+				.contains("\"Library\" (drafted from an idea): READY")
+				.contains("Story \"Reserve a tool ahead\"  [inferred]")
+				.contains("assumes: Members plan weekend projects.")
+				.doesNotContain("excerpt not in the document");
+	}
+
+	@Test
 	void applyWithAcceptAllAcceptsThePendingCandidatesFirst() {
 		QueryGateway queries = mock(QueryGateway.class);
 		when(queries.getImportSession("Demo", 7L)).thenReturn(session("READY", List.of(
@@ -122,11 +182,11 @@ class ImportCommandTest {
 	private static ImportSessionDto session(String status, List<ImportCandidateDto> candidates) {
 		return new ImportSessionDto(7L, "Demo", "library.md", "library.md", "text/markdown",
 				status, null, "ron", new Date(0), new Date(0), candidates.size(), 0, 0,
-				candidates.size(), List.of(), candidates);
+				candidates.size(), List.of(), candidates, "EXTRACT");
 	}
 
 	private static ImportCandidateDto candidate(Long id, String decision) {
 		return new ImportCandidateDto(id, id.intValue(), "Goal", "Goal " + id, Map.of(), null,
-				"Goal:goal " + id, "x", true, null, null, null, decision, null, null, null);
+				"Goal:goal " + id, "x", true, null, null, null, decision, null, null, null, null, false);
 	}
 }

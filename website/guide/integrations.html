@@ -124,6 +124,7 @@ requel baselines Requel               # the project's baselines
 requel baseline-diff Requel 12        # what changed since baseline 12
 requel entity-key Requel GO-7Q2K9M    # the item a key names
 requel import start -p Requel --file spec.md --wait   # extract requirements from a document
+requel import start -p Requel --file idea.txt --mode propose --wait   # draft them from an idea
 requel import show -p Requel --session 4              # review what was found
 requel import apply -p Requel --session 4 --accept-all
 requel report Requel gherkin --tag smoke -o requel.feature   # run a report

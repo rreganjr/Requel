@@ -33,6 +33,8 @@ import java.util.Map;
  * @param matchedEntityId the project's entity of this type with this name, if any: the candidate
  *        updates it rather than creating one
  * @param matchedEntityText that entity's text, for the comparison
+ * @param assumption #511: for an inferred proposal, the assumption the model made
+ * @param inferred #511: no words of the idea or document back the candidate; the model inferred it
  * @param applyStatus after an apply: CREATED, UPDATED, UNCHANGED, CONFLICT, AMBIGUOUS, REFUSED or
  *        FAILED
  */
@@ -52,6 +54,8 @@ public record ImportCandidateDto(
         String decision,
         String applyStatus,
         String applyMessage,
-        Long appliedEntityId
+        Long appliedEntityId,
+        String assumption,
+        boolean inferred
 ) {
 }

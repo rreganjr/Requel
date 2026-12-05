@@ -35,12 +35,18 @@ public interface DocumentImportStore {
 
 	/** A candidate to store, from the extraction. */
 	record CandidateSpec(String entityType, String payloadJson, String fragment,
-			String fragmentText, Long matchedEntityId) {
+			String fragmentText, Long matchedEntityId, String assumption) {
+
+		/** An extracted candidate (#503): no assumption. */
+		public CandidateSpec(String entityType, String payloadJson, String fragment,
+				String fragmentText, Long matchedEntityId) {
+			this(entityType, payloadJson, fragment, fragmentText, matchedEntityId, null);
+		}
 	}
 
 	/** Start a session, {@code EXTRACTING}. */
-	DocumentImportSession create(Long projectId, String sourceTitle, String fileName,
-			String mediaType, String text, User createdBy);
+	DocumentImportSession create(Long projectId, ImportMode mode, String sourceTitle,
+			String fileName, String mediaType, String text, User createdBy);
 
 	Optional<DocumentImportSession> find(Long sessionId);
 

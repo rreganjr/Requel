@@ -79,6 +79,12 @@ public record AssistantDefinition(String key, String displayName, DefinitionKind
 	/** #503: the output schema an extract definition uses (candidate requirements). */
 	public static final String EXTRACT_OUTPUT_SCHEMA = "RequirementsExtractOutput";
 
+	/** #511: the task type propose definitions serve, dispatched only by a draft from an idea. */
+	public static final String REQUIREMENTS_PROPOSE = "REQUIREMENTS_PROPOSE";
+
+	/** #511: the output schema a propose definition uses (candidates with assumptions). */
+	public static final String PROPOSE_OUTPUT_SCHEMA = "RequirementsProposeOutput";
+
 	/** #503: what an extract definition's scope may name: the import session it runs on. */
 	public static final Set<String> EXTRACT_TARGETS = Set.of("ImportSession");
 
@@ -129,6 +135,16 @@ public record AssistantDefinition(String key, String displayName, DefinitionKind
 	/** #503: extracts candidate requirements from an imported document. */
 	public boolean isExtract() {
 		return kind == DefinitionKind.EXTRACT;
+	}
+
+	/** #511: proposes candidate requirements from a rough idea. */
+	public boolean isPropose() {
+		return kind == DefinitionKind.PROPOSE;
+	}
+
+	/** #511: runs on an import session, extracting or proposing; never a project switch. */
+	public boolean isImport() {
+		return isExtract() || isPropose();
 	}
 
 	/**

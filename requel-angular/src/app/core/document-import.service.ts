@@ -25,19 +25,26 @@ import { projectApiUrl } from './api-url';
 import { CommandService } from './command.service';
 import { CommandResult } from '../models/command';
 import {
-  ApplyDocumentImportResultDto, ImportAvailabilityDto, ImportDecision, ImportPayload, ImportSessionDto,
+  ApplyDocumentImportResultDto, ImportAvailabilityDto, ImportDecision, ImportMode, ImportPayload,
+  ImportSessionDto,
 } from '../models/document-import';
 
-/** #503: importing requirements from a text or Markdown document. */
+/** #503: importing requirements from a text or Markdown document; #511 drafting them from an idea. */
 @Injectable({ providedIn: 'root' })
 export class DocumentImportService {
   private readonly http = inject(HttpClient);
   private readonly commandService = inject(CommandService);
 
-  /** Whether an import can start in the project, and the limits. */
-  availability(projectName: string): Promise<ImportAvailabilityDto> {
+  /** Whether an import of the mode can start in the project, and the limits. */
+  availability(projectName: string, mode: ImportMode = 'EXTRACT'): Promise<ImportAvailabilityDto> {
     return firstValueFrom(this.http.get<ImportAvailabilityDto>(
-      projectApiUrl(projectName, 'imports', 'availability')));
+      projectApiUrl(projectName, 'imports', 'availability'), { params: { mode } }));
+  }
+
+  /** #511: whether an import of the mode could start in a project not created yet. */
+  serverAvailability(mode: ImportMode = 'PROPOSE'): Promise<ImportAvailabilityDto> {
+    return firstValueFrom(this.http.get<ImportAvailabilityDto>('/api/imports/availability',
+      { params: { mode } }));
   }
 
   /** The project's import sessions, newest first, without candidates. */
@@ -54,6 +61,12 @@ export class DocumentImportService {
             mediaType: 'text/plain' | 'text/markdown' = 'text/markdown'): Promise<CommandResult<ImportSessionDto>> {
     return this.commandService.execute<ImportSessionDto>('StartDocumentImport',
       { projectName, sourceTitle, text, mediaType });
+  }
+
+  /** #511: draft requirements from a rough idea. */
+  startIdea(projectName: string, sourceTitle: string, idea: string): Promise<CommandResult<ImportSessionDto>> {
+    return this.commandService.execute<ImportSessionDto>('StartDocumentImport',
+      { projectName, sourceTitle, text: idea, mediaType: 'text/plain', mode: 'PROPOSE' });
   }
 
   /** Start from a .md or .txt file; the title defaults to the file's name. */

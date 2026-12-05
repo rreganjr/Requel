@@ -892,6 +892,35 @@ The bundled definition is `ai-extract-requirements` (`kind: EXTRACT`, task
 types it extracts; a project can fork it to change the instructions or drop a type. `.docx` and
 PDF documents are #563.
 
+## 11e. Drafting requirements from an idea
+
+A *proposal* is an import whose source is a rough idea, not a document: a few sentences on who a
+project is for and what they need. The model drafts the goals, stories, actors, use cases and
+glossary terms the idea implies, and the user reviews them exactly as for a document (#511).
+
+- **Start it.** The Import page's *From an idea* switch (or `/projects/{name}/imports?mode=idea`);
+  the optional *Start from an idea* step of the New project wizard, which starts the draft in the
+  project it just created, titled with the project's name; `StartDocumentImport` with
+  `"mode": "PROPOSE"`; or `requel import start --project P --file idea.txt --mode propose`.
+- **Quoted or inferred.** Each candidate either quotes the idea's words (checked like a
+  document's) or comes back with an empty excerpt and the *assumption* it rests on. The review page
+  and `getImportSession` mark those `inferred` with the assumption, and `requel import show` prints
+  `[inferred]` and an `assumes:` line, so a guess is never mistaken for something the user said.
+- **Apply** is the same as for a document, with source system `idea`: the drafted entities link to
+  the idea's title, and drafting again under the same title updates them.
+- **Availability** follows the same rules as a document import, per mode:
+  `GET /api/projects/{name}/imports/availability?mode=PROPOSE` for a project, and
+  `GET /api/imports/availability?mode=PROPOSE` for one not created yet (server settings and the
+  bundled definitions only; with `requel.ai.project-allowlist` set a new project is never on it,
+  so the wizard step is hidden). The wizard shows its step only when drafting is available; a
+  draft it can't start hands the idea and the reason to the Import page rather than holding up
+  the new project.
+
+The bundled definition is `ai-propose-requirements` (`kind: PROPOSE`, task
+`REQUIREMENTS_PROPOSE`, output schema `RequirementsProposeOutput` v1, which adds `assumption` to
+each candidate). It uses the same limits, chunking, context providers and data-handling rules as
+`ai-extract-requirements`, and a project can fork it the same way.
+
 ## 12. Measuring review quality
 
 `scripts/ai-eval/` holds a fixture project of deliberately flawed (and deliberately clean)

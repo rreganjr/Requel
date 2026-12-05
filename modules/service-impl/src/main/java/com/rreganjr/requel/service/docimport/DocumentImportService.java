@@ -65,6 +65,7 @@ import com.rreganjr.requel.project.DocumentImportStore;
 import com.rreganjr.requel.project.DocumentImportTarget;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.ImportCandidateDecision;
+import com.rreganjr.requel.project.ImportMode;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.ProjectRepository;
@@ -94,6 +95,9 @@ public class DocumentImportService {
 
 	/** The source system an imported entity is linked to. */
 	public static final String SOURCE_SYSTEM = "document";
+
+	/** #511: the source system an entity drafted from an idea is linked to. */
+	public static final String IDEA_SOURCE_SYSTEM = "idea";
 
 	/** The stream target type a session's changes are published on. */
 	public static final String STREAM_TYPE = DocumentImportTarget.TARGET_TYPE;
@@ -163,15 +167,19 @@ public class DocumentImportService {
 
 	// ---- availability and start ------------------------------------------------------------
 
-	/** Null when an import can start in {@code project}; otherwise why not. */
-	public String unavailableReason(Project project) {
+	/**
+	 * Null when an import of {@code mode} can start in {@code project}; otherwise why not. A null
+	 * project asks about one not created yet (server settings and bundled definitions).
+	 */
+	public String unavailableReason(Project project, ImportMode mode) {
 		DocumentImportExtraction ai = extraction.getIfAvailable();
-		return ai == null ? "AI is off on this server, so documents can't be imported."
-				: ai.unavailableReason(project);
+		return ai == null ? "AI is off on this server, so requirements can't be "
+				+ (mode == ImportMode.PROPOSE ? "drafted from an idea." : "imported.")
+				: ai.unavailableReason(project, mode);
 	}
 
-	public ImportAvailabilityDto availability(Project project) {
-		String reason = unavailableReason(project);
+	public ImportAvailabilityDto availability(Project project, ImportMode mode) {
+		String reason = unavailableReason(project, mode);
 		return new ImportAvailabilityDto(reason == null, reason, maxUploadBytes, maxTextChars,
 				MEDIA_TYPES);
 	}
@@ -208,6 +216,8 @@ public class DocumentImportService {
 	 */
 	@Transactional
 	public ImportSessionDto start(Project project, User user, StartDocumentImportInput input) {
+		ImportMode mode = modeOf(input.mode());
+		String what = mode == ImportMode.PROPOSE ? "idea" : "document";
 		String mediaType = input.mediaType() == null || input.mediaType().isBlank() ? TEXT_MARKDOWN
 				: input.mediaType().strip();
 		if (!MEDIA_TYPES.contains(mediaType)) {
@@ -216,25 +226,25 @@ public class DocumentImportService {
 		}
 		String text = input.text() == null ? "" : input.text();
 		if (text.isBlank()) {
-			throw new IllegalArgumentException("The document is empty.");
+			throw new IllegalArgumentException("The " + what + " is empty.");
 		}
 		if (text.length() > maxTextChars) {
-			throw new IllegalArgumentException("The document is " + text.length()
+			throw new IllegalArgumentException("The " + what + " is " + text.length()
 					+ " characters; the limit is " + maxTextChars
 					+ " (requel.import.max-text-chars). Split it and import the parts.");
 		}
 		String title = input.sourceTitle() == null ? "" : input.sourceTitle().strip();
 		if (title.isEmpty()) {
-			throw new IllegalArgumentException("sourceTitle is required: it names the document.");
+			throw new IllegalArgumentException("sourceTitle is required: it names the " + what + ".");
 		}
 		if (title.length() > 255) {
 			throw new IllegalArgumentException("sourceTitle is longer than 255 characters.");
 		}
-		String reason = unavailableReason(project);
+		String reason = unavailableReason(project, mode);
 		if (reason != null) {
 			throw new DocumentImportUnavailableException(reason);
 		}
-		DocumentImportSession session = store.create(project.getId(), title,
+		DocumentImportSession session = store.create(project.getId(), mode, title,
 				input.fileName() == null || input.fileName().isBlank() ? null
 						: input.fileName().strip(),
 				mediaType, text, user);
@@ -246,6 +256,18 @@ public class DocumentImportService {
 		}
 		publish(session.getId());
 		return toDto(project, store.find(session.getId()).orElseThrow(), true);
+	}
+
+	/** #511: the mode named on a start, EXTRACT when none is. */
+	public static ImportMode modeOf(String mode) {
+		if (mode == null || mode.isBlank()) {
+			return ImportMode.EXTRACT;
+		}
+		try {
+			return ImportMode.valueOf(mode.strip().toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException("mode must be EXTRACT or PROPOSE, not " + mode);
+		}
 	}
 
 	// ---- reads -------------------------------------------------------------------------------
@@ -330,6 +352,7 @@ public class DocumentImportService {
 		String title = session.getSourceTitle();
 		String locator = session.getFileName() != null ? session.getFileName() : title;
 		String version = sourceVersion(session.getText());
+		String system = session.getMode() == ImportMode.PROPOSE ? IDEA_SOURCE_SYSTEM : SOURCE_SYSTEM;
 		List<Pending> pending = new ArrayList<>();
 		for (DocumentImportCandidate c : session.getCandidates()) {
 			if (c.getDecision() == ImportCandidateDecision.ACCEPTED
@@ -348,7 +371,7 @@ public class DocumentImportService {
 
 		Map<Long, Outcome> outcomes = new LinkedHashMap<>();
 		for (Pending p : pending) {
-			outcomes.put(p.id, upsert(projectName, title, locator, version, p));
+			outcomes.put(p.id, upsert(projectName, system, title, locator, version, p));
 		}
 		for (Pending p : pending) {
 			Outcome outcome = outcomes.get(p.id);
@@ -395,13 +418,13 @@ public class DocumentImportService {
 		return (int) outcomes.values().stream().filter(o -> status.equals(o.status)).count();
 	}
 
-	private Outcome upsert(String projectName, String title, String locator, String version,
-			Pending p) {
+	private Outcome upsert(String projectName, String system, String title, String locator,
+			String version, Pending p) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("projectName", projectName);
 		request.put("command", EDIT_COMMANDS.get(p.entityType));
 		request.put("input", editInput(p.entityType, p.payload));
-		request.put("system", SOURCE_SYSTEM);
+		request.put("system", system);
 		request.put("externalId", title);
 		request.put("locatorType", "PATH");
 		request.put("locator", locator);
@@ -659,7 +682,7 @@ public class DocumentImportService {
 			// a run that ended without reaching the result handler (refused, skipped, failed)
 			DocumentImportExtraction ai = extraction.getIfAvailable();
 			Optional<DocumentImportExtraction.RunState> run = ai == null ? Optional.empty()
-					: ai.runState(session.getId());
+					: ai.runState(session.getId(), session.getMode());
 			if (run.isPresent() && !RUN_IN_FLIGHT.contains(run.get().status())) {
 				status = DocumentImportStatus.FAILED.name();
 				error = run.get().errorSummary() != null ? run.get().errorSummary()
@@ -686,7 +709,8 @@ public class DocumentImportService {
 				session.getFileName(), session.getMediaType(), status, error,
 				session.getCreatedBy() == null ? null : session.getCreatedBy().getUsername(),
 				session.getDateCreated(), session.getDateUpdated(), candidates.size(), accepted,
-				rejected, pendingCount, warnings(session.getWarningsJson()), candidateDtos);
+				rejected, pendingCount, warnings(session.getWarningsJson()), candidateDtos,
+				session.getMode().name());
 	}
 
 	private ImportCandidateDto candidateDto(Project project, DocumentImportCandidate c,
@@ -714,7 +738,8 @@ public class DocumentImportService {
 						: payloadMap(c.getEditedPayloadJson()),
 				c.getFragment(), excerpt, found, c.getAppliedEntityId() == null ? entityId : null,
 				entityName, entityText, c.getDecision().name(), c.getApplyStatus(),
-				c.getApplyMessage(), c.getAppliedEntityId());
+				c.getApplyMessage(), c.getAppliedEntityId(), c.getAssumption(),
+				excerpt == null || excerpt.isBlank());
 	}
 
 	private Map<String, Object> payloadOf(DocumentImportCandidate c) {

@@ -37,13 +37,15 @@ import com.rreganjr.requel.command.AnalysisRequestDispatcher;
 import com.rreganjr.requel.project.DataHandlingSettings;
 import com.rreganjr.requel.project.DocumentImportSession;
 import com.rreganjr.requel.project.DocumentImportTarget;
+import com.rreganjr.requel.project.ImportMode;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectAssistantSettingsStore;
 import com.rreganjr.requel.service.docimport.DocumentImportExtraction;
 
 /**
  * #503: runs a document import's extraction on the assistant run worker, as an
- * {@code REQUIREMENTS_EXTRACT} run on the import session.
+ * {@code REQUIREMENTS_EXTRACT} run on the import session; #511 a PROPOSE session runs
+ * {@code REQUIREMENTS_PROPOSE} instead.
  */
 @Component
 public class AiDocumentImportExtraction implements DocumentImportExtraction {
@@ -55,6 +57,16 @@ public class AiDocumentImportExtraction implements DocumentImportExtraction {
 			+ " extraction definition is enabled for this project.";
 	static final String NO_EGRESS = "This project doesn't allow sending its text to an external AI"
 			+ " provider, so documents can't be imported into it.";
+	static final String IDEA_AI_OFF = "AI is off on this server, so requirements can't be drafted"
+			+ " from an idea.";
+	static final String IDEA_NOT_ALLOWLISTED = "This project is not on the server's AI allowlist,"
+			+ " so requirements can't be drafted from an idea in it.";
+	static final String NEW_NOT_ALLOWLISTED = "The server's AI allowlist names the projects AI"
+			+ " may run in, so a new project can't start from an idea or a document.";
+	static final String IDEA_SWITCHED_OFF = "Drafting from an idea is switched off: no"
+			+ " requirements proposal definition is enabled for this project.";
+	static final String IDEA_NO_EGRESS = "This project doesn't allow sending its text to an"
+			+ " external AI provider, so requirements can't be drafted from an idea in it.";
 
 	private final AnalysisRequestDispatcher dispatcher;
 	private final AssistantRunReadService runReadService;
@@ -77,26 +89,30 @@ public class AiDocumentImportExtraction implements DocumentImportExtraction {
 	}
 
 	@Override
-	public String unavailableReason(Project project) {
+	public String unavailableReason(Project project, ImportMode mode) {
+		boolean propose = mode == ImportMode.PROPOSE;
 		AiProperties properties = aiProperties.getIfAvailable();
 		if (properties == null || !properties.isEnabled()) {
-			return AI_OFF;
+			return propose ? IDEA_AI_OFF : AI_OFF;
 		}
+		Long projectId = project == null ? null : project.getId();
 		List<String> allowlist = properties.getProjectAllowlist();
 		if (allowlist != null && !allowlist.isEmpty()
-				&& !allowlist.contains(String.valueOf(project.getId()))) {
-			return NOT_ALLOWLISTED;
+				&& (projectId == null || !allowlist.contains(String.valueOf(projectId)))) {
+			// a project not created yet can't be on the allowlist
+			return projectId == null ? NEW_NOT_ALLOWLISTED
+					: propose ? IDEA_NOT_ALLOWLISTED : NOT_ALLOWLISTED;
 		}
 		SimpleAssistantRegistry assistants = registry.getIfAvailable();
-		if (assistants == null || !assistants.anyExtraction(project.getId())) {
-			return SWITCHED_OFF;
+		if (assistants == null || !assistants.anyEnabled(projectId, taskType(mode))) {
+			return propose ? IDEA_SWITCHED_OFF : SWITCHED_OFF;
 		}
 		AiProviderLocality where = locality.getIfAvailable(
 				() -> AiProviderLocality.classify(properties.getProvider(), null));
 		if (where == AiProviderLocality.REMOTE && !DataHandlingSettings
-				.forProject(project.getId(), settingsStore.getIfAvailable())
+				.forProject(projectId, settingsStore.getIfAvailable())
 				.externalProviderAllowed()) {
-			return NO_EGRESS;
+			return propose ? IDEA_NO_EGRESS : NO_EGRESS;
 		}
 		return null;
 	}
@@ -104,14 +120,19 @@ public class AiDocumentImportExtraction implements DocumentImportExtraction {
 	@Override
 	public String start(DocumentImportSession session, User user) {
 		return dispatcher.dispatchTo(EntityRef.of(DocumentImportTarget.TARGET_TYPE,
-				session.getId()), session.getProjectId(), user,
-				AssistantDefinition.REQUIREMENTS_EXTRACT);
+				session.getId()), session.getProjectId(), user, taskType(session.getMode()));
+	}
+
+	/** #511: the assistant task a session of {@code mode} runs. */
+	static String taskType(ImportMode mode) {
+		return mode == ImportMode.PROPOSE ? AssistantDefinition.REQUIREMENTS_PROPOSE
+				: AssistantDefinition.REQUIREMENTS_EXTRACT;
 	}
 
 	@Override
-	public Optional<RunState> runState(Long sessionId) {
+	public Optional<RunState> runState(Long sessionId, ImportMode mode) {
 		return runReadService.latestRun(DocumentImportTarget.TARGET_TYPE, sessionId,
-				AssistantDefinition.REQUIREMENTS_EXTRACT)
+				taskType(mode))
 				.map(run -> new RunState(run.status(), run.errorSummary() != null
 						? run.errorSummary() : run.resultSummary()));
 	}

@@ -197,4 +197,46 @@ describe('DocumentImportReviewComponent (#503)', () => {
     expect(all(fixture, 'import-failed')[0].textContent).toContain('timeout');
     expect(all(fixture, 'import-apply')).toHaveLength(0);
   });
+
+  describe('#511 a session drafted from an idea', () => {
+    function drafted(): ImportSessionDto {
+      return session({ mode: 'PROPOSE', candidates: [
+        candidate(1, 'Goal', 'Loans end on time', { sourceExcerpt: 'bring them back on time' }),
+        candidate(2, 'Story', 'Reserve a tool ahead', { sourceExcerpt: '', excerptFound: false, inferred: true,
+          assumption: 'Members plan weekend projects.' }),
+      ], candidateCount: 2, pending: 2 });
+    }
+
+    it('says where the candidates came from and marks the inferred ones with their assumption', async () => {
+      service['get'].mockResolvedValue(drafted());
+      const fixture = await open();
+      expect(all(fixture, 'import-origin')[0].textContent).toContain('Drafted from an idea');
+      const story = el(fixture).querySelector('[data-candidate="Reserve a tool ahead"]') as HTMLElement;
+      expect(story.querySelector('[data-testid="import-candidate-inferred"]')).not.toBeNull();
+      expect(story.querySelector('[data-testid="import-candidate-assumption"]')!.textContent)
+        .toContain('Members plan weekend projects.');
+      expect(story.querySelector('[data-testid="import-candidate-unfound"]')).toBeNull();
+      const goal = el(fixture).querySelector('[data-candidate="Loans end on time"]') as HTMLElement;
+      expect(goal.querySelector('[data-testid="import-candidate-inferred"]')).toBeNull();
+      expect(goal.querySelector('[data-testid="import-candidate-assumption"]')).toBeNull();
+    });
+
+    it('words a running draft and an unfound excerpt for the idea', async () => {
+      service['get'].mockResolvedValue(session({ mode: 'PROPOSE', status: 'EXTRACTING', candidates: [] }));
+      let fixture = await open();
+      expect(all(fixture, 'import-extracting')[0].textContent).toContain('Drafting requirements from the idea');
+      fixture.destroy();
+
+      service['get'].mockResolvedValue(session({ mode: 'PROPOSE', candidates: [
+        candidate(1, 'Goal', 'Loans end on time', { excerptFound: false })], candidateCount: 1 }));
+      fixture = await open();
+      expect(all(fixture, 'import-candidate-unfound')[0].textContent).toContain('Not found in the idea');
+    });
+
+    it('keeps the document wording for an extraction', async () => {
+      const fixture = await open();
+      expect(all(fixture, 'import-origin')).toHaveLength(0);
+      expect(all(fixture, 'import-candidate-unfound')[0].textContent).toContain('Not found in the document');
+    });
+  });
 });

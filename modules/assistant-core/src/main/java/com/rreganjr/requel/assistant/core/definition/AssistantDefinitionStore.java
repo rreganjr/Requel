@@ -516,7 +516,7 @@ public class AssistantDefinitionStore implements ProjectAssistantDefinitions {
 			return DefinitionKind.valueOf(value == null ? "" : value.strip().toUpperCase(
 					java.util.Locale.ROOT));
 		} catch (IllegalArgumentException e) {
-			problems.add(new Problem("kind", "kind must be one of REVIEW, POLICY, CORPUS, EXTRACT"));
+			problems.add(new Problem("kind", "kind must be one of REVIEW, POLICY, CORPUS, EXTRACT, PROPOSE"));
 			return null;
 		}
 	}
@@ -528,6 +528,9 @@ public class AssistantDefinitionStore implements ProjectAssistantDefinitions {
 		}
 		if (kind == DefinitionKind.EXTRACT) {
 			return AssistantDefinition.REQUIREMENTS_EXTRACT;
+		}
+		if (kind == DefinitionKind.PROPOSE) {
+			return AssistantDefinition.REQUIREMENTS_PROPOSE;
 		}
 		return kind == DefinitionKind.CORPUS ? AssistantDefinition.CORPUS_REVIEW
 				: REQUIREMENTS_REVIEW;
@@ -542,6 +545,9 @@ public class AssistantDefinitionStore implements ProjectAssistantDefinitions {
 		}
 		if (kind == DefinitionKind.EXTRACT) {
 			return AssistantDefinition.EXTRACT_OUTPUT_SCHEMA;
+		}
+		if (kind == DefinitionKind.PROPOSE) {
+			return AssistantDefinition.PROPOSE_OUTPUT_SCHEMA;
 		}
 		return kind == DefinitionKind.CORPUS ? AssistantDefinition.CORPUS_OUTPUT_SCHEMA
 				: "RequirementsReviewOutput";
@@ -581,7 +587,7 @@ public class AssistantDefinitionStore implements ProjectAssistantDefinitions {
 	static List<String> inEffectFor(AssistantDefinition definition,
 			Collection<AssistantDefinition> effective) {
 		Set<String> types = definition.isCorpus() ? AssistantDefinition.CORPUS_SET_KINDS
-				: definition.isExtract() ? AssistantDefinition.EXTRACT_TARGETS
+				: definition.isImport() ? AssistantDefinition.EXTRACT_TARGETS
 						: AssistantDefinitionValidator.REVIEWABLE_TYPES;
 		Set<String> covered = new java.util.TreeSet<>();
 		if (definition.isPolicy() || !definition.isFallback()) {

@@ -135,7 +135,7 @@ export class ProjectDefinitionsComponent implements OnInit {
 
   /** By kind, in the Assistants panel's order. */
   readonly groups = computed(() => {
-    const order: DefinitionKind[] = ['REVIEW', 'POLICY', 'CORPUS', 'EXTRACT'];
+    const order: DefinitionKind[] = ['REVIEW', 'POLICY', 'CORPUS', 'EXTRACT', 'PROPOSE'];
     return order
       .map(kind => ({ kind, label: kindLabel(kind),
         definitions: this.definitions().filter(d => d.kind === kind) }))

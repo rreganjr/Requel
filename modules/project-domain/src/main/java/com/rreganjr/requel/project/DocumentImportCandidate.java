@@ -45,8 +45,11 @@ public interface DocumentImportCandidate {
 	/** {@code <type>:<normalized name>}: the source link's fragment. */
 	String getFragment();
 
-	/** The document's words it came from. */
+	/** The document's words it came from; empty for a proposal the model inferred (#511). */
 	String getFragmentText();
+
+	/** #511: for an inferred proposal, the assumption the model made; otherwise null. */
+	String getAssumption();
 
 	/** The existing entity of its type with its name, when there is one. */
 	Long getMatchedEntityId();

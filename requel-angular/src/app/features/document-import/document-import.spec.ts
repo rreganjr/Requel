@@ -21,10 +21,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { DocumentImportComponent } from './document-import';
+import { DocumentImportComponent, ideaTitle } from './document-import';
 import { DocumentImportService } from '../../core/document-import.service';
 import { PermissionService } from '../../core/permission.service';
 import { ImportAvailabilityDto, ImportSessionDto } from '../../models/document-import';
+import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
 const AVAILABLE: ImportAvailabilityDto = { available: true, reason: null, maxUploadBytes: 10_485_760,
   maxTextChars: 200_000, mediaTypes: ['text/plain', 'text/markdown'] };
@@ -56,19 +57,25 @@ describe('DocumentImportComponent (#503)', () => {
   const q = (fixture: { nativeElement: HTMLElement }, testid: string) =>
     el(fixture).querySelector(`[data-testid="${testid}"]`) as HTMLElement | null;
 
+  let route: { snapshot: { paramMap: ReturnType<typeof convertToParamMap>;
+    queryParamMap: ReturnType<typeof convertToParamMap> } };
+
   beforeEach(() => {
+    route = { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }), queryParamMap: convertToParamMap({}) } };
     service = {
       availability: vi.fn().mockResolvedValue(AVAILABLE),
       list: vi.fn().mockResolvedValue([SESSION]),
       startText: vi.fn().mockResolvedValue({ success: true, entity: { ...SESSION, id: 9, status: 'EXTRACTING' } }),
       startFile: vi.fn().mockResolvedValue({ success: true, entity: { ...SESSION, id: 10, status: 'EXTRACTING' } }),
+      startIdea: vi.fn().mockResolvedValue({ success: true, entity: { ...SESSION, id: 11, status: 'EXTRACTING',
+        mode: 'PROPOSE' } }),
     };
     TestBed.configureTestingModule({
       imports: [DocumentImportComponent],
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) } } },
+        { provide: ActivatedRoute, useValue: route },
         { provide: DocumentImportService, useValue: service },
         { provide: PermissionService, useValue: { canEdit: vi.fn().mockReturnValue(true),
           loadForProject: vi.fn().mockResolvedValue(undefined) } },
@@ -122,5 +129,83 @@ describe('DocumentImportComponent (#503)', () => {
     const fixture = await open();
     expect(q(fixture, 'import-unavailable')!.textContent).toContain('AI is off');
     expect(q(fixture, 'import-start-form')).toBeNull();
+  });
+
+  describe('#511 drafting from an idea', () => {
+    afterEach(() => history.replaceState(null, ''));
+
+    it('switches to the idea form, asks for the proposal availability and drafts with the first line as title', async () => {
+      const fixture = await open();
+      const comp = fixture.componentInstance;
+      expect(q(fixture, 'import-mode-document')!.getAttribute('aria-pressed')).toBe('true');
+      (q(fixture, 'import-mode-idea') as HTMLButtonElement).click();
+      await flush();
+      fixture.detectChanges();
+      expect(service['availability']).toHaveBeenCalledWith('proj1', 'PROPOSE');
+      expect(q(fixture, 'idea-start-form')).not.toBeNull();
+      expect(q(fixture, 'import-mode-idea')!.getAttribute('aria-pressed')).toBe('true');
+      expect(q(fixture, 'import-start-form')).toBeNull();
+      expect(q(fixture, 'import-upload')).toBeNull();
+
+      comp.text = 'A neighborhood tool library\nMembers borrow tools.';
+      await comp.startIdea();
+      expect(service['startIdea']).toHaveBeenCalledWith('proj1', 'A neighborhood tool library',
+        'A neighborhood tool library\nMembers borrow tools.');
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'imports', 11]);
+    });
+
+    it('opens in idea mode with the idea and the reason the wizard handed over', async () => {
+      route.snapshot.queryParamMap = convertToParamMap({ mode: 'idea' });
+      history.replaceState({ idea: 'A tool library', error: 'The draft could not start.' }, '');
+      const fixture = await open();
+      expect(fixture.componentInstance.mode()).toBe('PROPOSE');
+      expect(fixture.componentInstance.text).toBe('A tool library');
+      expect(q(fixture, 'import-start-error')!.textContent).toContain('could not start');
+    });
+
+    it('says why drafting is off for the idea mode only', async () => {
+      service['availability'].mockImplementation((_: string, mode: string) => Promise.resolve(mode === 'PROPOSE'
+        ? { ...AVAILABLE, available: false, reason: 'Drafting from an idea is switched off.' } : AVAILABLE));
+      const fixture = await open();
+      expect(q(fixture, 'import-start-form')).not.toBeNull();
+      fixture.componentInstance.setMode('PROPOSE');
+      await flush();
+      fixture.detectChanges();
+      expect(q(fixture, 'import-unavailable')!.textContent).toContain('switched off');
+      fixture.componentInstance.setMode('EXTRACT');
+      fixture.detectChanges();
+      expect(q(fixture, 'import-start-form')).not.toBeNull();
+      expect(service['availability']).toHaveBeenCalledTimes(2);
+    });
+
+    it('has no axe-core violations in either mode', async () => {
+      const fixture = await open();
+      await expectNoAxeViolations(el(fixture));
+      fixture.componentInstance.setMode('PROPOSE');
+      await flush();
+      fixture.detectChanges();
+      await expectNoAxeViolations(el(fixture));
+    });
+
+    it('refuses an empty idea without calling the server', async () => {
+      const fixture = await open();
+      fixture.componentInstance.setMode('PROPOSE');
+      fixture.componentInstance.text = '  ';
+      await fixture.componentInstance.startIdea();
+      expect(service['startIdea']).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.startError()).toContain('Describe the idea');
+    });
+
+    it('marks an idea session in the list', async () => {
+      service['list'].mockResolvedValue([{ ...SESSION, mode: 'PROPOSE' }]);
+      const fixture = await open();
+      expect(q(fixture, 'import-session-idea')).not.toBeNull();
+    });
+
+    it('titles an untitled idea with its first line, cut at a word', () => {
+      expect(ideaTitle('  Short idea \nmore')).toBe('Short idea');
+      expect(ideaTitle('word '.repeat(30), 20)).toBe('word word word word…');
+      expect(ideaTitle('')).toBe('');
+    });
   });
 });

@@ -105,7 +105,7 @@ public class ImportCandidateApplicator implements TargetResultHandler {
 			ProjectOrDomainEntity match = DocumentImportService.byName(project, type, name);
 			specs.add(new CandidateSpec(type, json(candidate.get("payload")),
 					(String) candidate.get("fragment"), (String) candidate.get("sourceExcerpt"),
-					match == null ? null : match.getId()));
+					match == null ? null : match.getId(), (String) candidate.get("assumption")));
 		}
 		Object warnings = result.metadata().get(DocumentExtractionAssistant.WARNINGS);
 		store.ready(sessionId, specs, warnings instanceof List<?> w && !w.isEmpty() ? json(w)

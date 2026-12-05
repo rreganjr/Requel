@@ -32,5 +32,7 @@ public enum DefinitionKind {
 	/** Findings about relationships between the entities of a set (#266). */
 	CORPUS,
 	/** Candidate requirements extracted from an imported document (#503). */
-	EXTRACT
+	EXTRACT,
+	/** Candidate requirements proposed from a rough idea (#511). */
+	PROPOSE
 }
