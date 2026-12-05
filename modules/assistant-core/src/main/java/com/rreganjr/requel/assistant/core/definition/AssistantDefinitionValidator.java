@@ -67,7 +67,8 @@ public class AssistantDefinitionValidator {
 	public static final Set<String> OUTPUT_SCHEMAS = Set.of("RequirementsReviewOutput:1",
 			"RequirementsReviewOutput:2", AssistantDefinition.POLICY_OUTPUT_SCHEMA + ":1",
 			AssistantDefinition.CORPUS_OUTPUT_SCHEMA + ":1",
-			AssistantDefinition.EXTRACT_OUTPUT_SCHEMA + ":1");
+			AssistantDefinition.EXTRACT_OUTPUT_SCHEMA + ":1",
+			AssistantDefinition.PROPOSE_OUTPUT_SCHEMA + ":1");
 
 	/**
 	 * Issue #266: the context a corpus definition reads. The corpus executor builds both; they are
@@ -154,7 +155,7 @@ public class AssistantDefinitionValidator {
 		checkKind(definition, problems);
 		// #266: a corpus definition's scope is set kinds, and it reads the corpus context only
 		Set<String> knownScope = definition.isCorpus() ? AssistantDefinition.CORPUS_SET_KINDS
-				: definition.isExtract() ? AssistantDefinition.EXTRACT_TARGETS : REVIEWABLE_TYPES;
+				: definition.isImport() ? AssistantDefinition.EXTRACT_TARGETS : REVIEWABLE_TYPES;
 		Set<String> unknownTypes = new TreeSet<String>(definition.scope());
 		unknownTypes.removeAll(knownScope);
 		if (!unknownTypes.isEmpty()) {
@@ -168,7 +169,7 @@ public class AssistantDefinitionValidator {
 					"at least one context provider is required"));
 		}
 		Set<String> knownProviders = definition.isCorpus() ? CORPUS_PROVIDERS
-				: definition.isExtract() ? EXTRACT_PROVIDERS : contextProviders;
+				: definition.isImport() ? EXTRACT_PROVIDERS : contextProviders;
 		Set<String> unknownProviders = new TreeSet<String>(definition.contextProviders());
 		unknownProviders.removeAll(knownProviders);
 		if (!unknownProviders.isEmpty()) {
@@ -267,6 +268,8 @@ public class AssistantDefinitionValidator {
 				AssistantDefinition.CORPUS_OUTPUT_SCHEMA);
 		checkPairing(definition, problems, DefinitionKind.EXTRACT,
 				AssistantDefinition.REQUIREMENTS_EXTRACT, AssistantDefinition.EXTRACT_OUTPUT_SCHEMA);
+		checkPairing(definition, problems, DefinitionKind.PROPOSE,
+				AssistantDefinition.REQUIREMENTS_PROPOSE, AssistantDefinition.PROPOSE_OUTPUT_SCHEMA);
 	}
 
 	/**

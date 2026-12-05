@@ -41,7 +41,10 @@ import jakarta.validation.constraints.Size;
         + " getImportSession until its status is READY (or FAILED), decide each candidate with"
         + " DecideImportCandidates, then ApplyDocumentImport. Refused when AI is off, the project"
         + " doesn't allow sending its text to the provider, or the text is empty or too long."
-        + " Returns the session.",
+        + " mode PROPOSE (#511) drafts from a rough idea instead: the provider proposes the"
+        + " requirements the idea implies, each quoting the idea's words or marked inferred with"
+        + " the assumption it made; review and apply them the same way. mode EXTRACT is the"
+        + " default. Returns the session.",
         authorization = "Edit on the project")
 public record StartDocumentImportInput(
         @NotBlank String projectName,
@@ -49,6 +52,8 @@ public record StartDocumentImportInput(
         String text,
         @Pattern(regexp = "\\s*text/(plain|markdown)\\s*", message = "must be text/plain or text/markdown")
         String mediaType,
-        @Size(max = 255) String fileName
+        @Size(max = 255) String fileName,
+        @Pattern(regexp = "(?i)\\s*(extract|propose)\\s*", message = "must be EXTRACT or PROPOSE")
+        String mode
 ) {
 }

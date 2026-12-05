@@ -26,7 +26,12 @@ export interface DefinitionVocabulary {
   category: string | null;
 }
 
-export type DefinitionKind = 'REVIEW' | 'POLICY' | 'CORPUS' | 'EXTRACT';
+export type DefinitionKind = 'REVIEW' | 'POLICY' | 'CORPUS' | 'EXTRACT' | 'PROPOSE';
+
+/** #503/#511: the kinds that run on an import session (a document or an idea). */
+export function isImportKind(kind: DefinitionKind): boolean {
+  return kind === 'EXTRACT' || kind === 'PROPOSE';
+}
 
 /** One of a project's assistant definitions, as GET /api/projects/{name}/definitions lists it. */
 export interface ProjectDefinitionDto {
@@ -79,7 +84,7 @@ export interface DefinitionDraft {
 export const REVIEWABLE_TYPES = ['Goal', 'Story', 'Actor', 'UseCase', 'Scenario', 'Step',
   'GlossaryTerm'];
 
-/** #503: what an extraction's scope may name: the import session it runs on (server: EXTRACT_TARGETS). */
+/** #503: what an extraction's (or #511 a proposal's) scope may name: the import session it runs on (server: EXTRACT_TARGETS). */
 export const EXTRACT_TARGETS = ['ImportSession'];
 
 /** #503: the context an extraction reads (server: EXTRACT_PROVIDERS). */
@@ -99,7 +104,8 @@ export const CORPUS_PROVIDERS = ['corpus-index', 'corpus-candidates'];
 /** The heading a definition shows under, as on the Assistants panel. */
 export function kindLabel(kind: DefinitionKind): string {
   return kind === 'POLICY' ? 'Policies' : kind === 'CORPUS' ? 'Corpus analysis'
-    : kind === 'EXTRACT' ? 'Document import' : 'AI review';
+    : kind === 'EXTRACT' ? 'Document import' : kind === 'PROPOSE' ? 'Drafting from an idea'
+    : 'AI review';
 }
 
 /** The risk of authoring, said wherever it is done (issue #264). */

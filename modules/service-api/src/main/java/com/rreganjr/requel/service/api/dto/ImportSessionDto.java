@@ -27,6 +27,8 @@ import java.util.List;
  * #503: a document import session. {@code candidates} is empty in a list of sessions.
  *
  * @param status EXTRACTING, READY, FAILED or APPLIED (applied with a candidate left to resolve)
+ * @param mode EXTRACT (requirements a document states, #503) or PROPOSE (requirements a rough idea
+ *        implies, #511)
  */
 public record ImportSessionDto(
         Long id,
@@ -44,6 +46,7 @@ public record ImportSessionDto(
         int rejected,
         int pending,
         List<String> warnings,
-        List<ImportCandidateDto> candidates
+        List<ImportCandidateDto> candidates,
+        String mode
 ) {
 }

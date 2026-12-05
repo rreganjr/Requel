@@ -108,7 +108,9 @@ public class ImportCommand implements Runnable {
 
     static String summary(ImportSessionDto s) {
         StringBuilder sb = new StringBuilder("Import #").append(s.id()).append(" \"")
-                .append(s.sourceTitle()).append("\": ").append(s.status());
+                .append(s.sourceTitle()).append('"')
+                .append("PROPOSE".equals(s.mode()) ? " (drafted from an idea)" : "")
+                .append(": ").append(s.status());
         if (s.errorSummary() != null) {
             sb.append(" (").append(s.errorSummary()).append(')');
         }
@@ -120,8 +122,9 @@ public class ImportCommand implements Runnable {
         return sb.toString();
     }
 
-    /** {@code requel import start --project P --file F [--title T] [--wait]}. */
-    @Command(name = "start", description = "Start importing a .md or .txt file into a project.")
+    /** {@code requel import start --project P --file F [--title T] [--mode M] [--wait]}. */
+    @Command(name = "start", description = "Start importing a .md or .txt file into a project,"
+            + " or (--mode propose) drafting requirements from the rough idea it holds.")
     static class Start implements Callable<Integer> {
 
         @ParentCommand
@@ -140,6 +143,12 @@ public class ImportCommand implements Runnable {
                         + " the file name). Use the same title to re-import a revised version.")
         String title;
 
+        @Option(names = "--mode", paramLabel = "MODE", defaultValue = "extract",
+                description = "extract (default): the requirements the document states. propose:"
+                        + " the requirements a rough idea implies, each quoting the idea or"
+                        + " marked inferred with the assumption it rests on.")
+        String mode;
+
         @Option(names = "--wait", description = "Wait for the extraction to finish.")
         boolean waitForIt;
 
@@ -152,6 +161,11 @@ public class ImportCommand implements Runnable {
 
         @Override
         public Integer call() {
+            String normalizedMode = mode == null ? "EXTRACT" : mode.strip().toUpperCase(Locale.ROOT);
+            if (!normalizedMode.equals("EXTRACT") && !normalizedMode.equals("PROPOSE")) {
+                System.err.println("--mode must be extract or propose, not " + mode);
+                return ExitCode.USAGE;
+            }
             String mediaType = mediaType(file);
             if (mediaType == null) {
                 System.err.println("Only .md and .txt files can be imported: " + file);
@@ -170,6 +184,7 @@ public class ImportCommand implements Runnable {
             input.put("text", text);
             input.put("mediaType", mediaType);
             input.put("fileName", file.getFileName().toString());
+            input.put("mode", normalizedMode);
             try {
                 ImportSessionDto session = parent.mapper.convertValue(parent.commands()
                         .execute(new GatewayRequest("StartDocumentImport", input)).result(),
@@ -234,8 +249,12 @@ public class ImportCommand implements Runnable {
                         + " \"" + c.name() + "\"" + (c.matchedEntityId() != null
                                 ? "  (updates " + c.entityType() + " " + c.matchedEntityId() + ")"
                                 : "")
-                        + (c.excerptFound() ? "" : "  [excerpt not in the document]")
+                        + (c.inferred() ? "  [inferred]"
+                                : c.excerptFound() ? "" : "  [excerpt not in the document]")
                         + (c.applyStatus() != null ? "  -> " + c.applyStatus() : ""));
+                if (c.assumption() != null && !c.assumption().isBlank()) {
+                    System.out.println("      assumes: " + c.assumption());
+                }
             }
             return ExitCode.SUCCESS;
         }

@@ -39,6 +39,7 @@ import com.rreganjr.requel.project.DocumentImportSession;
 import com.rreganjr.requel.project.DocumentImportStatus;
 import com.rreganjr.requel.project.DocumentImportStore;
 import com.rreganjr.requel.project.ImportCandidateDecision;
+import com.rreganjr.requel.project.ImportMode;
 import com.rreganjr.requel.project.impl.DocumentImportCandidateImpl;
 import com.rreganjr.requel.project.impl.DocumentImportSessionImpl;
 
@@ -54,10 +55,10 @@ public class JpaDocumentImportStore implements DocumentImportStore {
 	private EntityManager entityManager;
 
 	@Override
-	public DocumentImportSession create(Long projectId, String sourceTitle, String fileName,
-			String mediaType, String text, User createdBy) {
-		DocumentImportSessionImpl session = new DocumentImportSessionImpl(projectId, sourceTitle,
-				fileName, mediaType, text, createdBy);
+	public DocumentImportSession create(Long projectId, ImportMode mode, String sourceTitle,
+			String fileName, String mediaType, String text, User createdBy) {
+		DocumentImportSessionImpl session = new DocumentImportSessionImpl(projectId, mode,
+				sourceTitle, fileName, mediaType, text, createdBy);
 		entityManager.persist(session);
 		entityManager.flush();
 		return session;
@@ -104,7 +105,7 @@ public class JpaDocumentImportStore implements DocumentImportStore {
 		for (CandidateSpec spec : candidates) {
 			session.getCandidateImpls().add(new DocumentImportCandidateImpl(session, ordinal++,
 					spec.entityType(), spec.payloadJson(), spec.fragment(), spec.fragmentText(),
-					spec.matchedEntityId()));
+					spec.matchedEntityId(), truncate(spec.assumption(), 2000)));
 		}
 		session.setErrorSummary(null);
 		session.setWarningsJson(warningsJson);
@@ -186,6 +187,10 @@ public class JpaDocumentImportStore implements DocumentImportStore {
 		return deleteAll(entityManager.createQuery(
 				"select s from DocumentImportSessionImpl s where s.dateUpdated < :cutoff",
 				DocumentImportSessionImpl.class).setParameter("cutoff", cutoff).getResultList());
+	}
+
+	private static String truncate(String value, int max) {
+		return value == null || value.length() <= max ? value : value.substring(0, max - 3) + "...";
 	}
 
 	/** Through the entity manager, so the candidates go with each session. */

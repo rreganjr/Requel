@@ -164,7 +164,7 @@ public class AiDefinitionExecutorFactory implements DefinitionExecutorFactory {
 		if (definition.isCorpus()) {
 			return new CorpusAnalysisAssistant(definition, this);
 		}
-		if (definition.isExtract()) {
+		if (definition.isImport()) {
 			return new DocumentExtractionAssistant(definition, this);
 		}
 		return new DefinitionExecutorAssistant(definition, this);

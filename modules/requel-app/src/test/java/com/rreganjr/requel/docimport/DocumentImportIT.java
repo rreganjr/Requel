@@ -70,6 +70,7 @@ import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.DocumentImportStore;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.ImportMode;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectAssistantSettingsStore;
 import com.rreganjr.requel.project.Scenario;
@@ -87,6 +88,7 @@ import com.rreganjr.requel.service.api.dto.ImportCandidateDto;
 import com.rreganjr.requel.service.api.dto.ImportSessionDto;
 import com.rreganjr.requel.service.api.dto.StartDocumentImportInput;
 import com.rreganjr.requel.service.command.ApiCommandFactory;
+import com.rreganjr.requel.service.docimport.DocumentImportService;
 import com.rreganjr.requel.user.User;
 import com.rreganjr.requel.user.command.EditUserCommand;
 
@@ -144,6 +146,8 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 	private McpReadService mcpReadService;
 	@Autowired
 	private PlatformTransactionManager transactionManager;
+	@Autowired
+	private DocumentImportService documentImportService;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private String editor;
@@ -298,6 +302,87 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 		assertNull(inTransaction(() -> goal(project, "Loans end on time")));
 	}
 
+	// ---- #511: drafting from a rough idea -----------------------------------------------------
+
+	private static final String IDEA = "A tool library for our neighborhood: members borrow"
+			+ " tools and bring them back on time.";
+
+	@Test
+	void anIdeaYieldsProposalsKeepingAssumptionsAndApplyingLinksThemToTheIdea() throws Exception {
+		Project project = project("Idea");
+		Map<String, Object> goal = candidate("Goal", "Loans end on time",
+				"Every borrowed tool comes back on time.", "bring them back on time");
+		goal.put("assumption", null);
+		Map<String, Object> story = candidate("Story", "Reserve a tool ahead",
+				"A member reserves a tool for the weekend.", "");
+		story.put("storyType", "Success");
+		story.put("primaryActor", "Member");
+		story.put("assumption", "Members plan weekend projects, so they want a tool held.");
+		Map<String, Object> member = candidate("Actor", "Member", "A neighbor who borrows tools.",
+				"members borrow tools");
+		reply(List.of(goal, member, story));
+		authenticate(editor);
+
+		ImportSessionDto started = startIdea(project, "Neighborhood tools", IDEA);
+		assertEquals("EXTRACTING", started.status());
+		assertEquals("PROPOSE", started.mode());
+		assistantRunWorker.run(UUID.fromString(store.find(started.id()).orElseThrow().getRunId()));
+		ImportSessionDto session = queryGateway.getImportSession(project.getName(), started.id());
+
+		assertEquals("READY", session.status(), session.errorSummary());
+		assertTrue(prompt().contains("REQUIREMENTS_PROPOSE") && prompt().contains("neighborhood"),
+				"the idea went to the provider as a proposal");
+		ImportCandidateDto quoted = byName(session, "Loans end on time");
+		assertFalse(quoted.inferred());
+		assertTrue(quoted.excerptFound(), "the goal quotes the idea");
+		assertNull(quoted.assumption());
+		ImportCandidateDto inferred = byName(session, "Reserve a tool ahead");
+		assertTrue(inferred.inferred());
+		assertFalse(inferred.excerptFound());
+		assertEquals("Members plan weekend projects, so they want a tool held.",
+				inferred.assumption());
+
+		decide(project, session, ids(session), "ACCEPTED", null);
+		ApplyDocumentImportResultDto applied = apply(project, session);
+
+		assertEquals(3, applied.created(), applied.toString());
+		assertEquals(3, queryGateway.findEntitiesBySource(project.getName(), "idea",
+				"Neighborhood tools", null).links().size(), "the entities link to the idea");
+		assertNull(queryGateway.findEntitiesBySource(project.getName(), "document",
+				"Neighborhood tools", null), "there is no document source of that name");
+	}
+
+	@Test
+	void availabilityIsByModeAndServerWideForAProjectNotCreatedYet() throws Exception {
+		Project project = project("IdeaAvailability");
+		assertTrue(documentImportService.availability(project, ImportMode.PROPOSE).available());
+		assertTrue(documentImportService.availability(null, ImportMode.PROPOSE).available(),
+				"the bundled proposal definition is enabled");
+		assertEquals(ImportMode.EXTRACT, DocumentImportService.modeOf(null));
+		assertEquals(ImportMode.PROPOSE, DocumentImportService.modeOf(" propose "));
+		assertThrows(IllegalArgumentException.class, () -> DocumentImportService.modeOf("guess"));
+
+		settingsStore.setEnabled(project.getId(), "egress.external", false, null);
+		String reason = documentImportService.availability(project, ImportMode.PROPOSE).reason();
+		assertTrue(reason.contains("drafted from an idea"), reason);
+		authenticate(editor);
+		GatewayException refused = assertThrows(GatewayException.class,
+				() -> startIdea(project, "Refused", IDEA));
+		assertEquals(GatewayException.Kind.INVALID_INPUT, refused.getKind());
+	}
+
+	private ImportSessionDto startIdea(Project project, String title, String text)
+			throws GatewayException {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("sourceTitle", title);
+		input.put("text", text);
+		input.put("mediaType", "text/plain");
+		input.put("mode", "PROPOSE");
+		return (ImportSessionDto) gateway.execute(new GatewayRequest("StartDocumentImport", input))
+				.result();
+	}
+
 	@Test
 	void withRemoteEgressOffTheImportIsRefusedBeforeAnyCall() throws Exception {
 		Project project = project("Egress");
@@ -328,13 +413,13 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 				new byte[8001]);
 		IllegalArgumentException oversize = assertThrows(IllegalArgumentException.class,
 				() -> apiCommandFactory.newCommand("StartDocumentImport",
-						new StartDocumentImportInput(project.getName(), "Big", null, null, null), big));
+						new StartDocumentImportInput(project.getName(), "Big", null, null, null, null), big));
 		assertTrue(oversize.getMessage().contains("requel.import.max-upload-bytes"));
 		MockMultipartFile pdf = new MockMultipartFile("file", "spec.pdf", "application/pdf",
 				new byte[10]);
 		assertThrows(IllegalArgumentException.class, () -> apiCommandFactory.newCommand(
 				"StartDocumentImport", new StartDocumentImportInput(project.getName(), "Pdf", null,
-						null, null), pdf));
+						null, null, null), pdf));
 
 		reply(libraryCandidates("Loans end on time", "x"));
 		ImportSessionDto session = extract(project, "Kept until the project goes");
