@@ -24,6 +24,9 @@ export type ImportStatus = 'EXTRACTING' | 'READY' | 'FAILED' | 'APPLIED';
 
 export type ImportDecision = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
+/** #511: EXTRACT reads requirements a document states; PROPOSE drafts them from a rough idea. */
+export type ImportMode = 'EXTRACT' | 'PROPOSE';
+
 /** The entity types an import creates, in the order they are applied. */
 export const IMPORT_ENTITY_TYPES = ['Actor', 'GlossaryTerm', 'Goal', 'Story', 'UseCase'] as const;
 export type ImportEntityType = typeof IMPORT_ENTITY_TYPES[number];
@@ -75,6 +78,10 @@ export interface ImportCandidateDto {
   applyStatus: string | null;
   applyMessage: string | null;
   appliedEntityId: number | null;
+  /** #511: for an inferred proposal, the assumption the model made. */
+  assumption?: string | null;
+  /** #511: no words of the idea or document back the candidate; the model inferred it. */
+  inferred?: boolean;
 }
 
 export interface ImportSessionDto {
@@ -94,6 +101,8 @@ export interface ImportSessionDto {
   pending: number;
   warnings: string[];
   candidates: ImportCandidateDto[];
+  /** #511: EXTRACT for a document, PROPOSE for an idea. */
+  mode?: ImportMode;
 }
 
 export interface ApplyDocumentImportResultDto {

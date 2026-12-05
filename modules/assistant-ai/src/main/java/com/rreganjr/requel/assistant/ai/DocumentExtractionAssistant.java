@@ -165,36 +165,52 @@ public class DocumentExtractionAssistant
 		Set<String> types = types();
 		String text = document.text();
 		return () -> {
-			List<RequirementsExtraction.Candidate> extracted = new ArrayList<>();
+			List<Found> found = new ArrayList<>();
 			List<String> warnings = new ArrayList<>();
 			for (AiAnalysisRequest request : requests) {
-				AiTypedResponse<RequirementsExtraction> response;
+				List<String> replyWarnings;
 				try {
-					response = runtime.aiAnalysisClient.analyzeAs(request,
-							RequirementsExtraction.class);
+					if (definition.isPropose()) {
+						AiTypedResponse<RequirementsProposal> response = runtime.aiAnalysisClient
+								.analyzeAs(request, RequirementsProposal.class);
+						base.persistUsage(context.runId(), response.usage());
+						if (response.value().candidates() != null) {
+							response.value().candidates().stream().filter(c -> c != null)
+									.forEach(c -> found.add(Found.of(c)));
+						}
+						replyWarnings = response.value().warnings();
+					} else {
+						AiTypedResponse<RequirementsExtraction> response = runtime.aiAnalysisClient
+								.analyzeAs(request, RequirementsExtraction.class);
+						base.persistUsage(context.runId(), response.usage());
+						if (response.value().candidates() != null) {
+							response.value().candidates()
+									.forEach(c -> found.add(new Found(c, null)));
+						}
+						replyWarnings = response.value().warnings();
+					}
 				} catch (AiAnalysisException e) {
-					log.warn("Extraction {} failed for run {}: {}", definition.key(),
+					log.warn("{} {} failed for run {}: {}", verb(), definition.key(),
 							context.runId(), e.getMessage(), e);
-					throw new AssistantException("AI extraction failed: " + e.getMessage(), e);
+					throw new AssistantException("AI " + verb().toLowerCase(java.util.Locale.ROOT)
+							+ " failed: " + e.getMessage(), e);
 				}
-				base.persistUsage(context.runId(), response.usage());
-				if (response.value().candidates() != null) {
-					extracted.addAll(response.value().candidates());
-				}
-				if (response.value().warnings() != null) {
-					response.value().warnings().stream().filter(w -> w != null && !w.isBlank())
+				if (replyWarnings != null) {
+					replyWarnings.stream().filter(w -> w != null && !w.isBlank())
 							.forEach(warnings::add);
 				}
 			}
-			List<Map<String, Object>> candidates = merge(extracted, types, text);
+			List<Map<String, Object>> candidates = mergeFound(found, types, text);
 			Map<String, Object> metadata = new LinkedHashMap<>();
 			metadata.put(CANDIDATES, candidates);
 			metadata.put(WARNINGS, List.copyOf(warnings));
 			return List.of(AssistantResult.builder().assistantId(assistantId())
 					.runId(context.runId())
-					.summary("Extracted " + candidates.size() + " candidate requirement"
+					.summary((definition.isPropose() ? "Proposed " : "Extracted ")
+							+ candidates.size() + " candidate requirement"
 							+ (candidates.size() == 1 ? "" : "s") + " from " + requests.size()
-							+ " part" + (requests.size() == 1 ? "" : "s") + " of the document.")
+							+ " part" + (requests.size() == 1 ? "" : "s") + " of the "
+							+ (definition.isPropose() ? "idea." : "document."))
 					.metadata(metadata).build());
 		};
 	}
@@ -234,20 +250,49 @@ public class DocumentExtractionAssistant
 	 */
 	static List<Map<String, Object>> merge(List<RequirementsExtraction.Candidate> extracted,
 			Set<String> types, String documentText) {
-		Map<String, RequirementsExtraction.Candidate> byFragment = new LinkedHashMap<>();
-		for (RequirementsExtraction.Candidate candidate : extracted) {
+		List<Found> found = new ArrayList<>();
+		extracted.forEach(c -> found.add(new Found(c, null)));
+		return mergeFound(found, types, documentText);
+	}
+
+	/** #511: a candidate with the assumption a proposal made (null for an extraction). */
+	record Found(RequirementsExtraction.Candidate candidate, String assumption) {
+
+		static Found of(RequirementsProposal.Candidate p) {
+			return new Found(new RequirementsExtraction.Candidate(p.type(), p.name(), p.text(),
+					p.storyType(), p.primaryActor(), p.steps(), p.actors(), p.goals(),
+					p.sourceExcerpt()), p.assumption());
+		}
+	}
+
+	static List<Map<String, Object>> mergeFound(List<Found> found, Set<String> types,
+			String documentText) {
+		Map<String, Found> byFragment = new LinkedHashMap<>();
+		for (Found f : found) {
+			RequirementsExtraction.Candidate candidate = f.candidate();
 			if (candidate == null || candidate.type() == null || !types.contains(candidate.type())
 					|| candidate.name() == null || candidate.name().isBlank()) {
 				continue;
 			}
 			String fragment = DocumentImportTarget.fragment(candidate.type(), candidate.name());
-			byFragment.merge(fragment, candidate, DocumentExtractionAssistant::fill);
+			byFragment.merge(fragment, f, (first, later) -> new Found(
+					fill(first.candidate(), later.candidate()),
+					blank(first.assumption()) ? later.assumption() : first.assumption()));
 		}
 		String haystack = squash(documentText);
 		List<Map<String, Object>> merged = new ArrayList<>(byFragment.size());
-		byFragment.forEach((fragment, candidate) -> merged.add(candidateMap(fragment, candidate,
-				haystack)));
+		byFragment.forEach((fragment, f) -> {
+			Map<String, Object> map = candidateMap(fragment, f.candidate(), haystack);
+			if (!blank(f.assumption())) {
+				map.put("assumption", f.assumption().strip());
+			}
+			merged.add(map);
+		});
 		return merged;
+	}
+
+	private String verb() {
+		return definition.isPropose() ? "Proposal" : "Extraction";
 	}
 
 	private static RequirementsExtraction.Candidate fill(RequirementsExtraction.Candidate first,

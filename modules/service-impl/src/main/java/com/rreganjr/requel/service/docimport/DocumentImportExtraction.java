@@ -24,6 +24,7 @@ import java.util.Optional;
 
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.project.DocumentImportSession;
+import com.rreganjr.requel.project.ImportMode;
 import com.rreganjr.requel.project.Project;
 
 /**
@@ -36,17 +37,21 @@ public interface DocumentImportExtraction {
 	record RunState(String status, String errorSummary) {
 	}
 
-	/** Null when an extraction can run in {@code project}; otherwise why not, for the user. */
-	String unavailableReason(Project project);
+	/**
+	 * Null when a run of {@code mode} can run in {@code project}; otherwise why not, for the user.
+	 * A null project asks about a project not created yet (#511's New project wizard): server
+	 * settings and the bundled definitions only.
+	 */
+	String unavailableReason(Project project, ImportMode mode);
 
 	/**
-	 * Queue the extraction of {@code session} on behalf of {@code user}. The run starts when the
-	 * caller's transaction commits.
+	 * Queue the run of {@code session} (its mode picks the task) on behalf of {@code user}. The
+	 * run starts when the caller's transaction commits.
 	 *
 	 * @return the run's id, or null when it could not be queued
 	 */
 	String start(DocumentImportSession session, User user);
 
-	/** The latest extraction run of the session, if there is one. */
-	Optional<RunState> runState(Long sessionId);
+	/** The latest run of the session for its mode, if there is one. */
+	Optional<RunState> runState(Long sessionId, ImportMode mode);
 }

@@ -42,6 +42,9 @@ public interface DocumentImportSession {
 	/** The uploaded file's name, or null for pasted text. */
 	String getFileName();
 
+	/** #511: whether the run extracts from a document or proposes from an idea. */
+	ImportMode getMode();
+
 	/** {@code text/plain} or {@code text/markdown}. */
 	String getMediaType();
 

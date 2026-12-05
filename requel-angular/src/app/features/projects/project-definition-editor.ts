@@ -36,7 +36,7 @@ import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-fi
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import {
   CONTEXT_PROVIDERS, CORPUS_PROVIDERS, CORPUS_SET_KINDS, DEFINITION_RISK, DefinitionDraft, EXTRACT_PROVIDERS,
-  EXTRACT_TARGETS,
+  EXTRACT_TARGETS, isImportKind,
   DefinitionKind,
   ProjectDefinitionDto, REVIEWABLE_TYPES, kindLabel,
 } from '../../models/assistant-definition';
@@ -314,12 +314,12 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
 
   scopeOptions(): string[] {
     return this.draft.kind === 'CORPUS' ? CORPUS_SET_KINDS
-      : this.draft.kind === 'EXTRACT' ? EXTRACT_TARGETS : REVIEWABLE_TYPES;
+      : isImportKind(this.draft.kind) ? EXTRACT_TARGETS : REVIEWABLE_TYPES;
   }
 
   providerOptions(): string[] {
     return this.draft.kind === 'CORPUS' ? CORPUS_PROVIDERS
-      : this.draft.kind === 'EXTRACT' ? EXTRACT_PROVIDERS : CONTEXT_PROVIDERS;
+      : isImportKind(this.draft.kind) ? EXTRACT_PROVIDERS : CONTEXT_PROVIDERS;
   }
 
   async load(): Promise<void> {

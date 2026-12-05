@@ -64,7 +64,7 @@ class PerTypeDefinitionsTest {
 	private final AiAnalysisClient client = request -> reply;
 	/** The bundled review definitions; policies (#265) and corpus analyses (#266) are other tasks. */
 	private final List<AssistantDefinition> bundled = BundledDefinitions.load(objectMapper,
-			new AssistantDefinitionValidator(16000)).stream().filter(d -> !d.isPolicy() && !d.isCorpus() && !d.isExtract())
+			new AssistantDefinitionValidator(16000)).stream().filter(d -> !d.isPolicy() && !d.isCorpus() && !d.isImport())
 			.toList();
 
 	@Test

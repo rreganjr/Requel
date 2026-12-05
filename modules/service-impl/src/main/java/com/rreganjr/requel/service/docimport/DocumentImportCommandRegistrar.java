@@ -123,6 +123,6 @@ public class DocumentImportCommandRegistrar {
 		String title = input.sourceTitle() != null && !input.sourceTitle().isBlank()
 				? input.sourceTitle() : upload.fileName();
 		return new StartDocumentImportInput(input.projectName(), title, upload.text(),
-				upload.mediaType(), upload.fileName());
+				upload.mediaType(), upload.fileName(), input.mode());
 	}
 }

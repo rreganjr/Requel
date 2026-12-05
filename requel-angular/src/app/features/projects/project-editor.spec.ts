@@ -9,6 +9,7 @@ import { UserService } from '../../core/user.service';
 import { CommandService } from '../../core/command.service';
 import { PermissionService } from '../../core/permission.service';
 import { TagService } from '../../core/tag.service';
+import { DocumentImportService } from '../../core/document-import.service';
 
 const MOCK_PROJECT = {
   id: 42, version: 1, name: 'Existing Project', description: 'Desc',
@@ -29,6 +30,7 @@ describe('ProjectEditorComponent', () => {
   let userServiceMock: { listOrganizations: ReturnType<typeof vi.fn> };
   let commandServiceMock: { execute: ReturnType<typeof vi.fn> };
   let permissionServiceMock: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn> };
+  let importServiceMock: { serverAvailability: ReturnType<typeof vi.fn>; startIdea: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: ProjectEditorComponent;
@@ -50,6 +52,10 @@ describe('ProjectEditorComponent', () => {
       loadForProject: vi.fn().mockResolvedValue(undefined),
       canEdit: vi.fn().mockReturnValue(true)
     };
+    importServiceMock = {
+      serverAvailability: vi.fn().mockResolvedValue({ available: false, reason: 'AI is off' }),
+      startIdea: vi.fn().mockResolvedValue({ success: true, entity: { id: 21 } }),
+    };
 
     TestBed.configureTestingModule({
       imports: [ProjectEditorComponent],
@@ -67,7 +73,8 @@ describe('ProjectEditorComponent', () => {
             getCategories: vi.fn().mockResolvedValue([]),
             getTypedCategories: vi.fn().mockResolvedValue([])
           } },
-        { provide: MessageService, useValue: { add: vi.fn() } }
+        { provide: MessageService, useValue: { add: vi.fn() } },
+        { provide: DocumentImportService, useValue: importServiceMock }
       ]
     });
     fixture = TestBed.createComponent(ProjectEditorComponent);
@@ -193,6 +200,102 @@ describe('ProjectEditorComponent', () => {
       navigate.mockClear();
       comp.onWizardFinished();
       expect(navigate).toHaveBeenCalledWith(['/projects', 'My New Project']);
+    });
+  });
+
+  describe('create wizard: start from an idea (#511)', () => {
+    async function created(): Promise<ReturnType<typeof vi.spyOn>> {
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      commandServiceMock.execute.mockResolvedValue({
+        success: true,
+        entity: { id: 9, version: 1, name: 'Tool library', description: null, organizationName: null }
+      });
+      comp.detailsForm.controls.name.setValue('Tool library');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit({ step: { key: 'details' }, complete: vi.fn(), fail: vi.fn() } as any);
+      navigate.mockClear();
+      return navigate;
+    }
+
+    const ideaStep = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    it('offers the step only when the server can draft from an idea', async () => {
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(importServiceMock.serverAvailability).toHaveBeenCalledWith('PROPOSE');
+      expect(comp.ideaAvailable()).toBe(false);
+      expect(ideaStep()).not.toContain('Start from an idea');
+
+      importServiceMock.serverAvailability.mockResolvedValue({ available: true, reason: null });
+      paramMap$.next(convertToParamMap({ name: 'new' }));
+      await flush();
+      fixture.detectChanges();
+      expect(comp.ideaAvailable()).toBe(true);
+      expect(ideaStep()).toContain('Start from an idea');
+    });
+
+    it('hides the step when availability cannot be read', async () => {
+      importServiceMock.serverAvailability.mockRejectedValue(new Error('offline'));
+      fixture.detectChanges();
+      await flush();
+      expect(comp.ideaAvailable()).toBe(false);
+    });
+
+    it('an empty idea just finishes, to the project', async () => {
+      const navigate = await created();
+      const request = { step: { key: 'idea' }, complete: vi.fn(), fail: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit(request as any);
+      expect(request.complete).toHaveBeenCalled();
+      expect(importServiceMock.startIdea).not.toHaveBeenCalled();
+      comp.onWizardFinished();
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library']);
+    });
+
+    it('drafts from the idea in the new project and opens the review', async () => {
+      const navigate = await created();
+      comp.ideaControl.setValue('  A neighborhood tool library.  ');
+      const request = { step: { key: 'idea' }, complete: vi.fn(), fail: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit(request as any);
+      expect(importServiceMock.startIdea).toHaveBeenCalledWith('Tool library', 'Tool library',
+        'A neighborhood tool library.');
+      expect(request.complete).toHaveBeenCalled();
+      comp.onWizardFinished();
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library', 'imports', 21]);
+    });
+
+    it('a refused draft still finishes, handing the idea and the reason to the import page', async () => {
+      importServiceMock.startIdea.mockResolvedValue({ success: false, entity: null,
+        error: "This project doesn't allow sending its text to an external AI provider." });
+      const navigate = await created();
+      comp.ideaControl.setValue('A neighborhood tool library.');
+      const request = { step: { key: 'idea' }, complete: vi.fn(), fail: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit(request as any);
+      expect(request.complete).toHaveBeenCalled();
+      expect(request.fail).not.toHaveBeenCalled();
+      comp.onWizardFinished();
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library', 'imports'], {
+        queryParams: { mode: 'idea' },
+        state: { idea: 'A neighborhood tool library.', error: expect.stringContaining('external AI provider') },
+      });
+    });
+
+    it('a draft that throws is handed over the same way', async () => {
+      importServiceMock.startIdea.mockRejectedValue(new Error('offline'));
+      const navigate = await created();
+      comp.ideaControl.setValue('An idea');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit({ step: { key: 'idea' }, complete: vi.fn(), fail: vi.fn() } as any);
+      comp.onWizardFinished();
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library', 'imports'], {
+        queryParams: { mode: 'idea' }, state: { idea: 'An idea', error: 'The draft could not start.' },
+      });
     });
   });
 

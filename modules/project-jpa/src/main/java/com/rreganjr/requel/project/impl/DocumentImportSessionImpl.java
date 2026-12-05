@@ -50,6 +50,7 @@ import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.project.DocumentImportCandidate;
 import com.rreganjr.requel.project.DocumentImportSession;
 import com.rreganjr.requel.project.DocumentImportStatus;
+import com.rreganjr.requel.project.ImportMode;
 import com.rreganjr.requel.user.impl.UserImpl;
 
 /**
@@ -62,6 +63,7 @@ public class DocumentImportSessionImpl implements DocumentImportSession {
 
 	private Long id;
 	private Long projectId;
+	private ImportMode mode;
 	private String sourceTitle;
 	private String fileName;
 	private String mediaType;
@@ -75,9 +77,10 @@ public class DocumentImportSessionImpl implements DocumentImportSession {
 	private Date dateUpdated;
 	private List<DocumentImportCandidateImpl> candidateImpls = new ArrayList<>();
 
-	public DocumentImportSessionImpl(Long projectId, String sourceTitle, String fileName,
-			String mediaType, String text, User createdBy) {
+	public DocumentImportSessionImpl(Long projectId, ImportMode mode, String sourceTitle,
+			String fileName, String mediaType, String text, User createdBy) {
 		this.projectId = projectId;
+		this.mode = mode == null ? ImportMode.EXTRACT : mode;
 		this.sourceTitle = sourceTitle;
 		this.fileName = fileName;
 		this.mediaType = mediaType;
@@ -112,6 +115,18 @@ public class DocumentImportSessionImpl implements DocumentImportSession {
 
 	protected void setProjectId(Long projectId) {
 		this.projectId = projectId;
+	}
+
+	@Override
+	@Enumerated(EnumType.STRING)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(name = "mode", nullable = false, length = 16)
+	public ImportMode getMode() {
+		return mode;
+	}
+
+	protected void setMode(ImportMode mode) {
+		this.mode = mode;
 	}
 
 	@Override

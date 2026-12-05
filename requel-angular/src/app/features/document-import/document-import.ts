@@ -35,8 +35,17 @@ import { DocumentImportService } from '../../core/document-import.service';
 import { PermissionService } from '../../core/permission.service';
 import { CommandResult } from '../../models/command';
 import {
-  IMPORT_STATUS_LABELS, ImportAvailabilityDto, ImportSessionDto, ImportStatus,
+  IMPORT_STATUS_LABELS, ImportAvailabilityDto, ImportMode, ImportSessionDto, ImportStatus,
 } from '../../models/document-import';
+
+/** #511: the title of an idea left untitled: its first line, cut to a word boundary. */
+export function ideaTitle(idea: string, max = 80): string {
+  const line = (idea ?? '').trim().split(/\r?\n/)[0]?.trim() ?? '';
+  if (line.length <= max) return line;
+  const cut = line.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return (space > max / 2 ? cut.slice(0, space) : cut).trim() + '…';
+}
 
 /** The tag tone of a session's status. */
 export function importStatusTone(status: ImportStatus): RqTone {
@@ -50,8 +59,8 @@ export function importStatusTone(status: ImportStatus): RqTone {
 
 /**
  * #503: import requirements from a text or Markdown document: upload a file or paste the text,
- * and the project's AI provider extracts candidates to review. Lists the imports in progress, to
- * resume one.
+ * and the project's AI provider extracts candidates to review. #511: or draft them from a rough
+ * idea ({@code ?mode=idea}). Lists the imports in progress, to resume one.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,16 +70,62 @@ export function importStatusTone(status: ImportStatus): RqTone {
     FileUploadButtonComponent, ButtonModule, InputTextModule, TextareaModule, FormsModule, DatePipe, DecimalPipe, RouterLink],
   template: `
     <app-list-page title="Import requirements" [eyebrow]="projectName" [showSearch]="false">
-      <p class="hint">
-        Import a text or Markdown document: Requel's AI assistant finds the goals, stories, actors,
-        use cases and glossary terms in it, and you review them before anything is created. Each
-        one is linked to the document, so importing a revised version with the same title updates
-        them.
-      </p>
+      <div class="modes" role="group" aria-label="Start from" data-testid="import-mode">
+        <button pButton type="button" size="small" [outlined]="mode() !== 'EXTRACT'"
+                [attr.aria-pressed]="mode() === 'EXTRACT'" (click)="setMode('EXTRACT')"
+                data-testid="import-mode-document">
+          <i class="pi pi-file" pButtonIcon aria-hidden="true"></i>
+          <span pButtonLabel>From a document</span>
+        </button>
+        <button pButton type="button" size="small" [outlined]="mode() !== 'PROPOSE'"
+                [attr.aria-pressed]="mode() === 'PROPOSE'" (click)="setMode('PROPOSE')"
+                data-testid="import-mode-idea">
+          <i class="pi pi-lightbulb" pButtonIcon aria-hidden="true"></i>
+          <span pButtonLabel>From an idea</span>
+        </button>
+      </div>
+      @if (mode() === 'PROPOSE') {
+        <p class="hint">
+          Describe a rough idea in a few sentences: Requel's AI assistant drafts the goals,
+          stories, actors, use cases and glossary terms it implies. Each one either quotes your
+          words or is marked inferred with the assumption it rests on, and you review them before
+          anything is created.
+        </p>
+      } @else {
+        <p class="hint">
+          Import a text or Markdown document: Requel's AI assistant finds the goals, stories, actors,
+          use cases and glossary terms in it, and you review them before anything is created. Each
+          one is linked to the document, so importing a revised version with the same title updates
+          them.
+        </p>
+      }
 
       @if (availability(); as a) {
         @if (!a.available) {
           <p class="unavailable" role="status" data-testid="import-unavailable">{{ a.reason }}</p>
+        } @else if (canEdit() && mode() === 'PROPOSE') {
+          <form class="start" (ngSubmit)="startIdea()" data-testid="idea-start-form">
+            <app-submit-error [message]="startError()" testid="import-start-error" />
+            <div class="field">
+              <label for="idea-text">Your idea</label>
+              <textarea id="idea-text" name="idea" pTextarea rows="6" [(ngModel)]="text"
+                        data-testid="idea-text"
+                        placeholder="Who it's for, what they need to do, and why"></textarea>
+              <small class="hint">Up to {{ a.maxTextChars | number }} characters.</small>
+            </div>
+            <div class="field">
+              <label for="idea-title">Title</label>
+              <input id="idea-title" name="title" pInputText [(ngModel)]="title" maxlength="255"
+                     data-testid="idea-title" [placeholder]="ideaTitle(text) || 'What the idea is called'" />
+              <small class="hint">The drafted requirements are linked to it. The idea's first line is
+                used when left empty.</small>
+            </div>
+            <div class="actions">
+              <p-button label="Draft requirements" icon="pi pi-sparkles" type="submit"
+                        [loading]="starting()" [disabled]="!text.trim()"
+                        data-testid="idea-start" />
+            </div>
+          </form>
         } @else if (canEdit()) {
           <form class="start" (ngSubmit)="startText()" data-testid="import-start-form">
             <app-submit-error [message]="startError()" testid="import-start-error" />
@@ -114,6 +169,9 @@ export function importStatusTone(status: ImportStatus): RqTone {
           @for (s of sessions(); track s.id) {
             <li data-testid="import-session-row">
               <a [routerLink]="['/projects', projectName, 'imports', s.id]" data-testid="import-session-link">{{ s.sourceTitle }}</a>
+              @if (s.mode === 'PROPOSE') {
+                <app-tag tone="neutral" label="Idea" data-testid="import-session-idea" />
+              }
               <app-tag [tone]="tone(s.status)" [label]="statusLabel(s.status)" />
               <span class="meta">
                 @if (s.status !== 'EXTRACTING' && s.status !== 'FAILED') {
@@ -130,6 +188,7 @@ export function importStatusTone(status: ImportStatus): RqTone {
   styles: [`
     :host { display: block; }
     .hint { color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-3); }
+    .modes { display: flex; gap: var(--rq-space-2); margin-bottom: var(--rq-space-3); }
     .unavailable { padding: var(--rq-space-3); border: 1px solid var(--p-content-border-color);
       border-radius: var(--p-border-radius-md); }
     .start { display: flex; flex-direction: column; gap: var(--rq-space-2); margin-bottom: var(--rq-space-4); max-width: 60rem; }
@@ -152,7 +211,10 @@ export class DocumentImportComponent implements OnInit {
   projectName = '';
   title = '';
   text = '';
-  readonly availability = signal<ImportAvailabilityDto | null>(null);
+  readonly mode = signal<ImportMode>('EXTRACT');
+  private readonly availabilities = signal<Partial<Record<ImportMode, ImportAvailabilityDto>>>({});
+  readonly availability = computed(() => this.availabilities()[this.mode()] ?? null);
+  readonly ideaTitle = ideaTitle;
   readonly sessions = signal<ImportSessionDto[]>([]);
   readonly loading = signal(true);
   readonly loadFailed = signal(false);
@@ -163,18 +225,35 @@ export class DocumentImportComponent implements OnInit {
 
   ngOnInit(): void {
     this.projectName = this.route.snapshot.paramMap.get('name') ?? '';
+    if (this.route.snapshot.queryParamMap?.get('mode') === 'idea') {
+      this.mode.set('PROPOSE');
+      // the New project wizard hands over an idea it could not start, and why
+      const state = (globalThis.history?.state ?? {}) as { idea?: unknown; error?: unknown };
+      if (typeof state.idea === 'string') this.text = state.idea;
+      if (typeof state.error === 'string') this.startError.set(state.error);
+    }
     void this.permissionService.loadForProject(this.projectName);
     void this.loadAvailability();
     void this.load();
   }
 
+  setMode(mode: ImportMode): void {
+    if (mode === this.mode()) return;
+    this.mode.set(mode);
+    this.startError.set(null);
+    if (!this.availabilities()[mode]) void this.loadAvailability();
+  }
+
   async loadAvailability(): Promise<void> {
+    const mode = this.mode();
+    let availability: ImportAvailabilityDto;
     try {
-      this.availability.set(await this.service.availability(this.projectName));
+      availability = await this.service.availability(this.projectName, mode);
     } catch {
-      this.availability.set({ available: false, reason: 'Could not tell whether imports can run here.',
-        maxUploadBytes: 0, maxTextChars: 0, mediaTypes: [] });
+      availability = { available: false, reason: 'Could not tell whether imports can run here.',
+        maxUploadBytes: 0, maxTextChars: 0, mediaTypes: [] };
     }
+    this.availabilities.update(all => ({ ...all, [mode]: availability }));
   }
 
   async load(): Promise<void> {
@@ -205,6 +284,15 @@ export class DocumentImportComponent implements OnInit {
       return;
     }
     await this.start(() => this.service.startText(this.projectName, this.title.trim(), this.text));
+  }
+
+  async startIdea(): Promise<void> {
+    if (!this.text.trim()) {
+      this.startError.set('Describe the idea first.');
+      return;
+    }
+    const title = this.title.trim() || ideaTitle(this.text);
+    await this.start(() => this.service.startIdea(this.projectName, title, this.text));
   }
 
   async startFile(file: File): Promise<void> {

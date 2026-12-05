@@ -53,7 +53,7 @@ class DocumentExtractionAssistantTest {
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private final List<AiAnalysisRequest> requests = new ArrayList<>();
-	private final List<RequirementsExtraction> replies = new ArrayList<>();
+	private final List<Object> replies = new ArrayList<>();
 
 	private final AiAnalysisClient client = new AiAnalysisClient() {
 		@Override
@@ -141,6 +141,41 @@ class DocumentExtractionAssistantTest {
 		assertThat(candidates.get(1)).containsEntry("excerptFound", false);
 	}
 
+	/** #511: a proposal keeps its assumption; one quoting the idea has none. */
+	@Test
+	void aProposalFromAnIdeaKeepsItsAssumptions() throws Exception {
+		AssistantDefinition definition = BundledDefinitions.load(objectMapper,
+				new AssistantDefinitionValidator(16000)).stream()
+				.filter(AssistantDefinition::isPropose).findFirst().orElseThrow();
+		assertThat(definition.taskType()).isEqualTo(AssistantDefinition.REQUIREMENTS_PROPOSE);
+		assertThat(definition.isImport()).isTrue();
+		String idea = "Parents book a tutor and pay in the app.";
+		replies.add(new RequirementsProposal(List.of(
+				new RequirementsProposal.Candidate("Actor", "Parent", "A parent of a pupil.", null,
+						null, null, null, null, "Parents book a tutor", null),
+				new RequirementsProposal.Candidate("Goal", "Tutors are paid on time",
+						"Tutors get their money soon after a session.", null, null, null, null,
+						null, "", "Assumes the app pays tutors, not the parents directly.")),
+				List.of("Who sets the tutor's rate?")));
+
+		DocumentExtractionAssistant assistant = assistant(definition);
+		AssistantResult result = assistant.prepare(context(AssistantDefinition.REQUIREMENTS_PROPOSE),
+				target(idea, 24_000)).complete()
+				.get(0);
+
+		assertThat(requests.get(0).taskType()).isEqualTo(AssistantDefinition.REQUIREMENTS_PROPOSE);
+		assertThat(requests.get(0).outputSchemaName()).isEqualTo("RequirementsProposeOutput");
+		assertThat(result.summary()).startsWith("Proposed 2").endsWith("idea.");
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> candidates = (List<Map<String, Object>>) result.metadata()
+				.get(DocumentExtractionAssistant.CANDIDATES);
+		assertThat(candidates.get(0)).containsEntry("excerptFound", true)
+				.doesNotContainKey("assumption");
+		assertThat(candidates.get(1)).containsEntry("sourceExcerpt", "")
+				.containsEntry("excerptFound", false)
+				.containsEntry("assumption", "Assumes the app pays tutors, not the parents directly.");
+	}
+
 	@Test
 	void mergeDropsUnknownTypesAndNamelessCandidates() {
 		List<Map<String, Object>> merged = DocumentExtractionAssistant.merge(List.of(
@@ -199,8 +234,12 @@ class DocumentExtractionAssistantTest {
 	}
 
 	private static AssistantContext context() {
+		return context(AssistantDefinition.REQUIREMENTS_EXTRACT);
+	}
+
+	private static AssistantContext context(String taskType) {
 		return new AssistantContext(UUID.randomUUID(), new UserRef(3L, "human"),
-				new UserRef(4L, "assistant"), EntityRef.of("Project", 2L),
-				AssistantDefinition.REQUIREMENTS_EXTRACT, Locale.ROOT, Clock.systemUTC(), Map.of());
+				new UserRef(4L, "assistant"), EntityRef.of("Project", 2L), taskType, Locale.ROOT,
+				Clock.systemUTC(), Map.of());
 	}
 }

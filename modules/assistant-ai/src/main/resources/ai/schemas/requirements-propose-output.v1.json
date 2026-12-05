@@ -1,0 +1,132 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "candidates": {
+      "type": "array",
+      "description": "The requirements the idea implies, each once.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "Goal",
+              "Story",
+              "Actor",
+              "UseCase",
+              "GlossaryTerm"
+            ],
+            "description": "What kind of requirement it is, from the definition's list."
+          },
+          "name": {
+            "type": "string",
+            "description": "A short name; use a name the project already has when the idea means that requirement."
+          },
+          "text": {
+            "type": "string",
+            "description": "The requirement in full: a goal's statement, a story's narrative, an actor's or term's description, a use case's summary."
+          },
+          "storyType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "Success",
+              "Failure",
+              null
+            ],
+            "description": "A story's kind; null for other types."
+          },
+          "primaryActor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A use case's or story's primary actor, by name; null for other types."
+          },
+          "steps": {
+            "type": "array",
+            "description": "A use case's main success scenario, in order; empty for other types.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "actorRole": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "PRIMARY_ACTOR",
+                    "SYSTEM",
+                    null
+                  ],
+                  "description": "Who acts: the primary actor, the system, or null when the name says it."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The step: with a role, only the action (\"enters the amount\")."
+                }
+              },
+              "required": [
+                "actorRole",
+                "name"
+              ]
+            }
+          },
+          "actors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other actors a story or use case involves, by name."
+          },
+          "goals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the goals a story or use case serves."
+          },
+          "sourceExcerpt": {
+            "type": "string",
+            "description": "The idea's exact words this proposal came from; empty when it is inferred."
+          },
+          "assumption": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For an inferred proposal (empty sourceExcerpt), what you assumed; null when it quotes the idea."
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "text",
+          "storyType",
+          "primaryActor",
+          "steps",
+          "actors",
+          "goals",
+          "sourceExcerpt",
+          "assumption"
+        ]
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Anything about the idea a reviewer should know: an open question, a part too vague to draft from."
+    }
+  },
+  "required": [
+    "candidates",
+    "warnings"
+  ]
+}
