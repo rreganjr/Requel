@@ -31,9 +31,10 @@ describe('ProjectDefinitionsComponent (#264)', () => {
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let messages: { add: ReturnType<typeof vi.fn> };
 
-  async function render(canManage: boolean) {
+  async function render(canManage: boolean, organization = false,
+                        definitions: ProjectDefinitionDto[] = [BUNDLED, FORK, OWN]) {
     service = {
-      list: vi.fn().mockResolvedValue([BUNDLED, FORK, OWN]),
+      list: vi.fn().mockResolvedValue(definitions),
       fork: vi.fn().mockResolvedValue({ success: true, entity: FORK }),
       revert: vi.fn().mockResolvedValue({ success: true }),
       delete: vi.fn().mockResolvedValue({ success: true }),
@@ -44,7 +45,10 @@ describe('ProjectDefinitionsComponent (#264)', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ name: 'Proj A' })) } },
+        { provide: ActivatedRoute, useValue: {
+          paramMap: of(convertToParamMap({ name: organization ? 'Acme' : 'Proj A' })),
+          snapshot: { data: organization ? { definitionScope: 'organization' } : {} },
+        } },
         { provide: AssistantDefinitionsService, useValue: service },
         { provide: PermissionService, useValue: {
           loadForProject: vi.fn().mockResolvedValue(undefined),
@@ -145,5 +149,48 @@ describe('ProjectDefinitionsComponent (#264)', () => {
     const { el } = await render(false);
     expect(el.querySelector('[data-testid="definitions-forbidden"]')).not.toBeNull();
     expect(service['list']).not.toHaveBeenCalled();
+  });
+
+  describe('#370 organizations', () => {
+    const ORG_OWN = definition({ key: 'org-style', displayName: 'Org style', kind: 'POLICY',
+      taskType: 'POLICY_REVIEW', scope: [], source: 'ORGANIZATION', bundledVersion: null,
+      organizationVersion: 1, version: 1, lockVersion: 2 });
+    const ORG_FORK = definition({ source: 'ORGANIZATION', version: 2, forkedFromVersion: 3,
+      forkedFromSource: 'BUNDLED', lockVersion: 5 });
+
+    it('an organization\'s page lists and writes its definitions without a project permission', async () => {
+      const { el, comp, router } = await render(false, true, [ORG_FORK, ORG_OWN]);
+      expect(service['list']).toHaveBeenCalledWith({ kind: 'organization', name: 'Acme' });
+      expect(el.querySelector('[data-testid="definitions-organization"]')?.textContent).toContain('Acme');
+      expect(el.querySelector('[data-testid="definition-source-org-style"]')?.textContent)
+        .toContain('This organization\'s');
+      expect(el.querySelector('[data-testid="definition-revert-ai-review-goal"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="definition-delete-org-style"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="definition-link-org-style"]')?.getAttribute('href'))
+        .toBe('/organizations/Acme/definitions/org-style');
+
+      await comp.revert(ORG_FORK);
+      expect(service['revert']).toHaveBeenCalledWith({ kind: 'organization', name: 'Acme' },
+        'ai-review-goal', 5);
+      comp.create();
+      expect(router.navigate).toHaveBeenCalledWith(['/organizations', 'Acme', 'definitions', 'new']);
+    });
+
+    it('a project sees its organization\'s definitions as Organization, to customize', async () => {
+      const seen = definition({ key: 'org-style', displayName: 'Org style', source: 'ORGANIZATION',
+        bundledVersion: null, organizationVersion: 1 });
+      const fork = definition({ key: 'ai-review-story', displayName: 'Story', source: 'PROJECT',
+        forkedFromVersion: 1, forkedFromSource: 'ORGANIZATION', organizationVersion: 2,
+        bundledVersion: 3, lockVersion: 7 });
+      const { el, comp } = await render(true, false, [seen, fork]);
+      expect(el.querySelector('[data-testid="definition-source-org-style"]')?.textContent)
+        .toContain('Organization');
+      expect(el.querySelector('[data-testid="definition-fork-org-style"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="definition-newer-ai-review-story"]')?.textContent)
+        .toContain('Organization v2 is newer');
+      await comp.revert(fork);
+      expect(messages.add).toHaveBeenCalledWith(expect.objectContaining({
+        summary: 'Reverted "Story" to the organization\'s definition' }));
+    });
   });
 });

@@ -37,7 +37,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import {
   CONTEXT_PROVIDERS, CORPUS_PROVIDERS, CORPUS_SET_KINDS, DEFINITION_RISK, DefinitionDraft, EXTRACT_PROVIDERS,
   EXTRACT_TARGETS, isImportKind,
-  DefinitionKind,
+  DefinitionKind, DefinitionScope, definitionLayer, definitionsPath,
   ProjectDefinitionDto, REVIEWABLE_TYPES, kindLabel,
 } from '../../models/assistant-definition';
 import { CommandResult, FieldViolation } from '../../models/command';
@@ -49,7 +49,9 @@ const INSTRUCTION_CHARS = 64000;
 
 /**
  * One of a project's assistant definitions (issue #264), at
- * /projects/:name/definitions/:key, or a new one at .../definitions/new. A bundled definition is
+ * /projects/:name/definitions/:key, or a new one at .../definitions/new (#370: or an
+ * organization's at /organizations/:name/definitions/:key, with route data
+ * `definitionScope: 'organization'`). A bundled definition is
  * shown read-only with Customize; the project's copy is edited beside the bundled baseline it came
  * from. A refused save shows each problem on its field; a stale one says someone else changed it.
  */
@@ -67,7 +69,7 @@ const INSTRUCTION_CHARS = 64000;
         </p>
       } @else {
         <p class="hint">
-          <a [routerLink]="['/projects', projectName, 'definitions']">All AI definitions</a>
+          <a [routerLink]="path()">All AI definitions</a>
         </p>
         <p class="hint" data-testid="definition-risk">{{ risk }}</p>
         <app-submit-error [message]="errorMessage()" testid="definition-error"
@@ -75,15 +77,16 @@ const INSTRUCTION_CHARS = 64000;
         @if (loaded()) {
           @if (readOnly()) {
             <p class="hint" data-testid="definition-bundled-note">
-              This is the bundled definition. Customize it to change it for this project.
+              This is {{ current()?.source === 'ORGANIZATION' ? "the organization's" : 'the bundled' }}
+              definition. Customize it to change it for this {{ scope().kind }}.
             </p>
             <p-button label="Customize" size="small" (onClick)="fork()" [loading]="saving()"
                       data-testid="definition-fork" />
           }
-          @if (newerBundled()) {
+          @if (!isNew() && layer()?.note; as note) {
             <p class="newer" data-testid="definition-newer">
-              The bundled definition is now v{{ current()?.bundledVersion }}; this copy was made from
-              v{{ current()?.forkedFromVersion }}. Revert and customize again to start from it.
+              {{ note }}; this copy was made from v{{ current()?.forkedFromVersion }}. Revert and
+              customize again to start from it.
             </p>
           }
           <form class="definition-form" (ngSubmit)="save()" data-testid="definition-form">
@@ -198,11 +201,11 @@ const INSTRUCTION_CHARS = 64000;
               <div class="form-actions">
                 <p-button type="submit" [label]="isNew() ? 'Create' : 'Save'" [loading]="saving()"
                           data-testid="definition-save" />
-                @if (!isNew() && current()?.bundledVersion != null) {
-                  <p-button label="Revert to bundled" severity="secondary" [outlined]="true"
+                @if (!isNew() && layer()?.hasBelow) {
+                  <p-button [label]="revertLabel()" severity="secondary" [outlined]="true"
                             (onClick)="revert()" [disabled]="saving()" data-testid="definition-revert" />
                 }
-                @if (!isNew() && current()?.bundledVersion == null) {
+                @if (!isNew() && !layer()?.hasBelow) {
                   <p-button label="Delete" severity="danger" [outlined]="true"
                             (onClick)="remove()" [disabled]="saving()" data-testid="definition-delete" />
                 }
@@ -211,7 +214,8 @@ const INSTRUCTION_CHARS = 64000;
           </form>
 
           @if (baseline() && !readOnly()) {
-            <h2 class="section-title">Bundled baseline (v{{ baseline()!.version }})</h2>
+            <h2 class="section-title">{{ baseline()!.source === 'ORGANIZATION' ? 'Organization' : 'Bundled' }}
+              baseline (v{{ baseline()!.version }})</h2>
             <pre class="baseline" data-testid="definition-baseline">{{ baseline()!.instructions }}</pre>
           }
         }
@@ -255,13 +259,23 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
   readonly fieldErrors = signal<Record<string, string>>({});
   readonly otherErrors = signal<string[]>([]);
   readonly isNew = signal(false);
-  readonly canManage = computed(() => this.permissionService.canEdit('AssistantDefinition'));
-  readonly readOnly = computed(() => !this.isNew() && this.current()?.source === 'BUNDLED');
-  readonly newerBundled = computed(() => {
+  /** #370: a project's definition, or an organization's (SystemAdmin, gated by the route). */
+  readonly scope = signal<DefinitionScope>({ kind: 'project', name: '' });
+  readonly path = computed(() => definitionsPath(this.scope()));
+  /** What the service takes: a project's name, or the organization scope. */
+  private target(): string | DefinitionScope {
+    const scope = this.scope();
+    return scope.kind === 'project' ? scope.name : scope;
+  }
+  readonly canManage = computed(() => this.scope().kind === 'organization'
+    || this.permissionService.canEdit('AssistantDefinition'));
+  readonly layer = computed(() => {
     const d = this.current();
-    return d != null && d.source === 'PROJECT' && d.bundledVersion != null
-      && d.forkedFromVersion != null && d.bundledVersion > d.forkedFromVersion;
+    return d == null ? null : definitionLayer(d, this.scope().kind);
   });
+  readonly readOnly = computed(() => !this.isNew() && this.layer()?.writable === false);
+  readonly revertLabel = computed(() => this.layer()?.below === 'the bundled definition'
+    ? 'Revert to bundled' : 'Revert to the organization\'s');
   readonly title = computed(() => this.isNew() ? 'New AI definition'
     : this.current()?.displayName ?? 'AI definition');
 
@@ -297,10 +311,14 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
   }
 
   ngOnInit(): void {
+    const organization = this.route.snapshot?.data?.['definitionScope'] === 'organization';
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
       this.key = params.get('key') ?? '';
-      await this.permissionService.loadForProject(this.projectName);
+      this.scope.set({ kind: organization ? 'organization' : 'project', name: this.projectName });
+      if (!organization) {
+        await this.permissionService.loadForProject(this.projectName);
+      }
       if (this.canManage()) {
         await this.load();
       }
@@ -334,7 +352,7 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     }
     this.isNew.set(false);
     try {
-      const detail = await this.service.get(this.projectName, this.key);
+      const detail = await this.service.get(this.target(), this.key);
       this.show(detail.definition);
       this.baseline.set(detail.bundled);
       this.loaded.set(true);
@@ -370,14 +388,14 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     this.clearErrors();
     try {
       const result = this.isNew()
-        ? await this.service.create(this.projectName, this.draft)
-        : await this.service.edit(this.projectName, this.current()!.lockVersion, this.draft);
+        ? await this.service.create(this.target(), this.draft)
+        : await this.service.edit(this.target(), this.current()!.lockVersion, this.draft);
       if (result.success && result.entity) {
         this.messageService.add({ severity: 'success', life: 3000,
           summary: this.isNew() ? `Created "${result.entity.displayName}"` : 'Saved' });
         if (this.isNew()) {
           this.saved = JSON.stringify(this.draft);
-          this.router.navigate(['/projects', this.projectName, 'definitions', result.entity.key]);
+          this.router.navigate(this.path().concat(result.entity.key));
         } else {
           this.show(result.entity);
         }
@@ -394,7 +412,7 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     this.saving.set(true);
     this.clearErrors();
     try {
-      const result = await this.service.fork(this.projectName, this.key);
+      const result = await this.service.fork(this.target(), this.key);
       if (result.success) {
         await this.load();
       } else {
@@ -406,12 +424,13 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
   }
 
   async revert(): Promise<void> {
-    await this.drop(() => this.service.revert(this.projectName, this.key,
-      this.current()!.lockVersion), 'Reverted to the bundled definition');
+    const below = this.layer()?.below ?? 'the bundled definition';
+    await this.drop(() => this.service.revert(this.target(), this.key,
+      this.current()!.lockVersion), `Reverted to ${below}`);
   }
 
   async remove(): Promise<void> {
-    await this.drop(() => this.service.delete(this.projectName, this.key,
+    await this.drop(() => this.service.delete(this.target(), this.key,
       this.current()!.lockVersion), 'Deleted');
   }
 
@@ -424,7 +443,7 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
       if (result.success) {
         this.messageService.add({ severity: 'success', summary: done, life: 3000 });
         this.saved = JSON.stringify(this.draft);
-        this.router.navigate(['/projects', this.projectName, 'definitions']);
+        this.router.navigate(this.path());
       } else {
         this.showFailure(result.violations, result.error, isStaleVersion(result));
       }

@@ -28,7 +28,10 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 describe('ProjectDefinitionEditorComponent (#264)', () => {
   let service: Record<string, ReturnType<typeof vi.fn>>;
 
-  async function render(key: string, canManage = true, detail = { definition: FORK, bundled: BUNDLED }) {
+  async function render(key: string, canManage = true,
+                        detail: { definition: ProjectDefinitionDto; bundled: ProjectDefinitionDto | null }
+                          = { definition: FORK, bundled: BUNDLED },
+                        organization = false) {
     service = {
       get: vi.fn().mockResolvedValue(detail),
       create: vi.fn().mockResolvedValue({ success: true, entity: definition({ key: 'house-style',
@@ -45,7 +48,8 @@ describe('ProjectDefinitionEditorComponent (#264)', () => {
         provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: {
-          paramMap: of(convertToParamMap({ name: 'Proj A', key })) } },
+          paramMap: of(convertToParamMap({ name: organization ? 'Acme' : 'Proj A', key })),
+          snapshot: { data: organization ? { definitionScope: 'organization' } : {} } } },
         { provide: AssistantDefinitionsService, useValue: service },
         { provide: PermissionService, useValue: {
           loadForProject: vi.fn().mockResolvedValue(undefined),
@@ -210,5 +214,42 @@ describe('ProjectDefinitionEditorComponent (#264)', () => {
     service['get'].mockRejectedValue(new Error('down'));
     await comp.load();
     expect(comp.loadFailed()).toBe(true);
+  });
+
+  describe('#370 organizations', () => {
+    const ORG = definition({ source: 'ORGANIZATION', version: 2, forkedFromVersion: 4,
+      forkedFromSource: 'BUNDLED', lockVersion: 3, instructions: 'Organization rules.' });
+
+    it('edits an organization\'s copy beside the bundled baseline, with no project permission', async () => {
+      const { el, comp, router } = await render('ai-review-goal', false, { definition: ORG, bundled: BUNDLED },
+        true);
+      expect(service['get']).toHaveBeenCalledWith({ kind: 'organization', name: 'Acme' }, 'ai-review-goal');
+      expect(comp.readOnly()).toBe(false);
+      expect(comp.revertLabel()).toBe('Revert to bundled');
+      expect(el.querySelector('[data-testid="definition-baseline"]')?.textContent)
+        .toContain('The bundled instructions.');
+      await comp.revert();
+      expect(service['revert']).toHaveBeenCalledWith({ kind: 'organization', name: 'Acme' },
+        'ai-review-goal', 3);
+      expect(router.navigate).toHaveBeenCalledWith(['/organizations', 'Acme', 'definitions']);
+    });
+
+    it('in a project, the organization\'s definition is read-only to customize, and a copy of it reverts to it', async () => {
+      const seen = definition({ source: 'ORGANIZATION', organizationVersion: 2, lockVersion: 0 });
+      let rendered = await render('ai-review-goal', true, { definition: seen, bundled: BUNDLED });
+      expect(rendered.comp.readOnly()).toBe(true);
+      expect(rendered.el.querySelector('[data-testid="definition-bundled-note"]')?.textContent)
+        .toContain('the organization\'s');
+      TestBed.resetTestingModule();
+
+      const copy = definition({ source: 'PROJECT', forkedFromVersion: 2, forkedFromSource: 'ORGANIZATION',
+        organizationVersion: 3, lockVersion: 8 });
+      rendered = await render('ai-review-goal', true, { definition: copy,
+        bundled: definition({ source: 'ORGANIZATION', version: 3, instructions: 'Org baseline.' }) });
+      expect(rendered.comp.revertLabel()).toBe('Revert to the organization\'s');
+      expect(rendered.el.querySelector('[data-testid="definition-newer"]')?.textContent)
+        .toContain('Organization v3 is newer');
+      expect(rendered.el.textContent).toContain('Organization baseline (v3)');
+    });
   });
 });

@@ -94,8 +94,16 @@ public class AssistantDefinitionEntity {
 	@Column(name = "project_id")
 	private Long projectId;
 
+	/** Issue #370: the owning organization of an ORGANIZATION row; null otherwise. */
+	@Column(name = "organization_id")
+	private Long organizationId;
+
 	@Column(name = "forked_from_version")
 	private Integer forkedFromVersion;
+
+	/** Issue #370: the layer a customization copied, BUNDLED or ORGANIZATION. */
+	@Column(name = "forked_from_source", length = 20)
+	private String forkedFromSource;
 
 	@Column(name = "executor_bean", length = 200)
 	private String executorBean;
@@ -257,6 +265,22 @@ public class AssistantDefinitionEntity {
 
 	public Integer getForkedFromVersion() {
 		return forkedFromVersion;
+	}
+
+	public Long getOrganizationId() {
+		return organizationId;
+	}
+
+	public void setOrganizationId(Long organizationId) {
+		this.organizationId = organizationId;
+	}
+
+	public String getForkedFromSource() {
+		return forkedFromSource;
+	}
+
+	public void setForkedFromSource(String forkedFromSource) {
+		this.forkedFromSource = forkedFromSource;
 	}
 
 	public void setForkedFromVersion(Integer forkedFromVersion) {

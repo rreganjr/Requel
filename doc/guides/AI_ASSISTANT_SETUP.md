@@ -849,6 +849,37 @@ what comes back:
 What a badly written definition *can* do is raise misleading issues in its own project. Grant the
 permission accordingly.
 
+### Organization definitions (#370)
+
+An organization's definitions sit between the bundled ones and a project's own. Each key is
+resolved bottom up, each layer overriding the one below: bundled, then the project's organization's,
+then the project's.
+
+- **Who.** Only a SystemAdmin reads and writes them, at *Admin → Organizations*
+  (`/organizations`, then an organization's *AI definitions*). It is the same list and editor as a
+  project's.
+- **Customize** in an organization copies a bundled definition; **Revert** restores the bundled
+  one; **New definition** adds an organization-only key. A key one of the organization's projects
+  already has as its own can't be created there (the error names the projects); rename theirs
+  first.
+- **Defaults, not locks.** A project sees the organization's definitions as *Organization* and can
+  customize or switch each one off like a bundled one. A project's customization copies the
+  organization's definition when there is one, else the bundled one. Reverting it restores
+  whichever it copied. The list says when that layer has moved on ("Organization v4 is newer"), or
+  when the organization has since customized a definition the project copied from the bundled one.
+- **Deleting** an organization's own definition leaves projects that customized it with their
+  copies, now their own.
+- **Which projects.** The project's organization, set in the project wizard or the project editor.
+  Moving a project to another organization changes what it resolves on the next run.
+- **Limits.** An organization may own at most `requel.ai.definitions.max-per-organization`
+  (default: the per-project limit).
+- **Runs** record the source `ORGANIZATION` and its version.
+- **The API.**
+  - `GET /api/admin/organizations/{name}/definitions[/{key}]` read them.
+  - The five definition commands take `organizationName` in place of `projectName`.
+  - A project's `GET .../definitions/{key}` returns the organization's definition as the baseline
+    of a copy made from it.
+
 ## 11d. Document import: requirements from a document
 
 An *import* reads a document and extracts candidate requirements from it: goals, stories, actors,

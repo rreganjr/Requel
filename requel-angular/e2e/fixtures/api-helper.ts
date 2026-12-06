@@ -127,14 +127,15 @@ async function command(
 export async function createProject(
   api: APIRequestContext,
   name: string,
-  description = ''
+  description = '',
+  organizationName = 'E2E Test Org',
 ): Promise<ProjectFixture> {
   const token = await getAdminToken(api);
   const result = await command(api, token, 'EditProject', {
     projectName: null,
     name,
     description: description || null,
-    organizationName: 'E2E Test Org',
+    organizationName,
   });
   const entity = result['entity'] as { id: number; version: number; name: string };
   return { id: entity.id, version: entity.version, name: entity.name };

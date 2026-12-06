@@ -53,8 +53,8 @@ import com.rreganjr.requel.user.User;
  * <ul>
  * <li>{@code GET /api/projects/{name}/definitions}: every definition in effect in the project,
  * by task type then key, each with its switch (#268).</li>
- * <li>{@code GET /api/projects/{name}/definitions/{key}}: one of them, with the bundled
- * baseline when its key is bundled.</li>
+ * <li>{@code GET /api/projects/{name}/definitions/{key}}: one of them, with the baseline a copy
+ * is compared with: the organization's for a copy of it (#370), else the bundled one.</li>
  * </ul>
  */
 @RestController
@@ -123,13 +123,29 @@ public class ProjectDefinitionsController {
 			boolean enabled = !disabled(project).contains(key);
 			return ResponseEntity.ok(new DefinitionDetailDto(
 					AssistantDefinitionDtos.toDto(view.get(), enabled),
-					definitions.bundled(key).map(b -> AssistantDefinitionDtos.toDto(b, null))
+					baseline(project, view.get()).map(b -> AssistantDefinitionDtos.toDto(b, null))
 							.orElse(null)));
 		} catch (NoSuchProjectException e) {
 			return ResponseEntity.notFound().build();
 		} catch (AuthorizationException e) {
 			return forbidden(e);
 		}
+	}
+
+	/**
+	 * The definition a copy is compared with: #370 the organization's when the copy was made from
+	 * it (and the project's organization still has it), else the bundled one.
+	 */
+	private java.util.Optional<ProjectAssistantDefinitions.View> baseline(Project project,
+			ProjectAssistantDefinitions.View view) {
+		if ("ORGANIZATION".equals(view.forkedFromSource()) && project.getOrganization() != null) {
+			var organization = definitions.organizationFind(project.getOrganization().getId(),
+					view.key()).filter(v -> "ORGANIZATION".equals(v.source()));
+			if (organization.isPresent()) {
+				return organization;
+			}
+		}
+		return definitions.bundled(view.key());
 	}
 
 	private Project requirePermission(String name) {

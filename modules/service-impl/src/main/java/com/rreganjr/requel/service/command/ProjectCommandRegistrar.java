@@ -181,6 +181,18 @@ public class ProjectCommandRegistrar {
         this.dictionaryRepository = dictionaryRepository;
     }
 
+    /**
+     * Issue #370: a definition command writes a project's definitions, or an organization's when
+     * organizationName is given (the command refuses both or neither).
+     */
+    private void definitionScope(com.rreganjr.requel.project.command.AssistantDefinitionCommand c,
+            String projectName, String organizationName) {
+        if (projectName != null && !projectName.isBlank()) {
+            c.setProject(projectRepository.findProjectByName(projectName));
+        }
+        c.setOrganizationName(organizationName);
+    }
+
     @PostConstruct
     void registerCommands() {
         // Project
@@ -936,14 +948,15 @@ public class ProjectCommandRegistrar {
                     c.setEnabled(i.enabled());
                 });
 
-        // Issue #264: authoring the project's assistant definitions (AssistantDefinition[Edit]).
+        // Issue #264: authoring the project's assistant definitions (AssistantDefinition[Edit]);
+        // #370: or, with organizationName, an organization's (SystemAdmin).
         registry.register("CreateAssistantDefinition",
                 com.rreganjr.requel.service.api.dto.CreateAssistantDefinitionInput.class,
                 factory::newCreateAssistantDefinitionCommand,
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.CreateAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                     c.setDraft(com.rreganjr.requel.service.query.AssistantDefinitionDtos.toDraft(
                             i.kind(), i.key(), i.displayName(), i.scope(), i.contextProviders(),
@@ -958,7 +971,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.EditAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                     c.setLockVersion(i.version());
                     c.setDraft(com.rreganjr.requel.service.query.AssistantDefinitionDtos.toDraft(
@@ -974,7 +987,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.ForkAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                 },
                 null, AssistantDefinitionResults::definition);
@@ -985,7 +998,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.RevertAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                     c.setLockVersion(i.version());
                 });
@@ -996,7 +1009,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.DeleteAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                     c.setLockVersion(i.version());
                 });

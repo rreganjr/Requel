@@ -32,15 +32,43 @@ import org.springframework.data.repository.query.Param;
 public interface AssistantDefinitionRepository
 		extends JpaRepository<AssistantDefinitionEntity, Long> {
 
-	/** The bundled definitions and the project's own, in one query (the per-project cache fill). */
+	/**
+	 * The bundled definitions, the organization's (#370) and the project's own, in one query (the
+	 * per-project cache fill). A null organization matches no organization rows.
+	 */
 	@Query("select d from AssistantDefinitionEntity d"
-			+ " where d.projectId is null or d.projectId = :projectId")
-	List<AssistantDefinitionEntity> findVisibleTo(@Param("projectId") Long projectId);
+			+ " where (d.projectId is null and d.organizationId is null)"
+			+ " or (d.projectId is null and d.organizationId = :organizationId)"
+			+ " or d.projectId = :projectId")
+	List<AssistantDefinitionEntity> findVisibleTo(@Param("projectId") Long projectId,
+			@Param("organizationId") Long organizationId);
+
+	/** The bundled definitions and the organization's own (#370). */
+	@Query("select d from AssistantDefinitionEntity d where d.projectId is null"
+			+ " and (d.organizationId is null or d.organizationId = :organizationId)")
+	List<AssistantDefinitionEntity> findVisibleToOrganization(
+			@Param("organizationId") Long organizationId);
 
 	/** The bundled definitions alone. */
-	List<AssistantDefinitionEntity> findByProjectIdIsNull();
+	List<AssistantDefinitionEntity> findByProjectIdIsNullAndOrganizationIdIsNull();
 
-	Optional<AssistantDefinitionEntity> findByDefinitionKeyAndProjectIdIsNull(String key);
+	Optional<AssistantDefinitionEntity> findByDefinitionKeyAndProjectIdIsNullAndOrganizationIdIsNull(
+			String key);
+
+	/** Issue #370: an organization's definition. */
+	Optional<AssistantDefinitionEntity> findByDefinitionKeyAndOrganizationId(String key,
+			Long organizationId);
+
+	/** Issue #370: how many definitions the organization owns. */
+	long countByOrganizationId(Long organizationId);
+
+	/** Issue #370: the projects' own definitions with this key, among {@code projectIds}. */
+	List<AssistantDefinitionEntity> findByDefinitionKeyAndProjectIdIn(String key,
+			java.util.Collection<Long> projectIds);
+
+	/** Issue #370: the customizations of an organization's definition, among {@code projectIds}. */
+	List<AssistantDefinitionEntity> findByDefinitionKeyAndForkedFromSourceAndProjectIdIn(String key,
+			String forkedFromSource, java.util.Collection<Long> projectIds);
 
 	Optional<AssistantDefinitionEntity> findByDefinitionKeyAndProjectId(String key, Long projectId);
 
