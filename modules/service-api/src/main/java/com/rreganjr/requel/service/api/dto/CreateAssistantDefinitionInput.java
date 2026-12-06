@@ -32,7 +32,7 @@ import jakarta.validation.constraints.NotBlank;
  * Input for creating one of a project's own assistant definitions (issue #264). Needs
  * AssistantDefinition[Edit].
  *
- * @param projectName the project
+ * @param projectName the project; or, #370, organizationName instead
  * @param kind REVIEW, POLICY or CORPUS; the task type and output schema follow from it
  * @param key 3 to 80 lowercase letters, digits or hyphens; not a bundled or built-in key
  * @param displayName the name its switch and its issues show
@@ -45,9 +45,11 @@ import jakarta.validation.constraints.NotBlank;
  * @param executorBean never accepted from a project; present so naming one is refused
  */
 @CommandDescription("Creates one of the project's own AI assistant definitions: a review, a"
-        + " policy or a corpus analysis, with its instructions, scope and finding vocabulary.")
+        + " policy or a corpus analysis, with its instructions, scope and finding vocabulary."
+        + " With organizationName instead of projectName (SystemAdmin only, #370) it is the"
+        + " organization's, and every project in the organization sees it.")
 public record CreateAssistantDefinitionInput(
-        @NotBlank String projectName,
+        String projectName,
         @NotBlank String kind,
         @NotBlank String key,
         String displayName,
@@ -57,6 +59,16 @@ public record CreateAssistantDefinitionInput(
         String instructions,
         List<AssistantDefinitionVocabularyInput> vocabulary,
         boolean localOnly,
-        String executorBean
+        String executorBean,
+        String organizationName
 ) {
+    /** A project's definition (before #370's organizationName). */
+    public CreateAssistantDefinitionInput(String projectName, String kind, String key,
+            String displayName, Set<String> scope, List<String> contextProviders,
+            Map<String, Integer> contextBudgets, String instructions,
+            List<AssistantDefinitionVocabularyInput> vocabulary, boolean localOnly,
+            String executorBean) {
+        this(projectName, kind, key, displayName, scope, contextProviders, contextBudgets,
+                instructions, vocabulary, localOnly, executorBean, null);
+    }
 }

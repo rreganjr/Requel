@@ -11,6 +11,7 @@ const byPath = (p: string) => children.find(c => c.path === p);
 const EXPECTED = [
   '', 'account', 'settings',
   'users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
+  'organizations', 'organizations/:name/definitions', 'organizations/:name/definitions/:key',
   'projects', 'projects/new',
   'projects/:name/stakeholders', 'projects/:name/stakeholders/:stakeholderId',
   'projects/:name/goals', 'projects/:name/goals/:goalId',
@@ -34,7 +35,8 @@ const EXPECTED = [
   'projects/:name',
 ];
 
-const ADMIN = ['users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance'];
+const ADMIN = ['users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
+  'organizations', 'organizations/:name/definitions', 'organizations/:name/definitions/:key'];
 const EDITORS = [
   'account', 'users/:username', 'projects/new', 'projects/:name/edit',
   'projects/:name/stakeholders/:stakeholderId', 'projects/:name/goals/:goalId',
@@ -42,6 +44,7 @@ const EDITORS = [
   'projects/:name/scenarios/:scenarioId', 'projects/:name/use-cases/:useCaseId',
   'projects/:name/terms/:termId', 'projects/:name/reports/:reportId',
   'projects/:name/definitions/:key', 'projects/:name/steps/:stepId',
+  'organizations/:name/definitions/:key',
 ];
 
 describe('app routes (#142)', () => {

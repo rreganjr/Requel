@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -81,16 +82,39 @@ class ProjectAuthoringStoreTest {
 			return entity;
 		});
 		doAnswer(inv -> rows.remove(inv.getArgument(0))).when(repository).delete(any());
-		when(repository.findByProjectIdIsNull()).thenAnswer(inv -> rows.stream()
-				.filter(r -> r.getProjectId() == null).toList());
-		when(repository.findVisibleTo(anyLong())).thenAnswer(inv -> rows.stream()
-				.filter(r -> r.getProjectId() == null
-						|| Objects.equals(r.getProjectId(), inv.getArgument(0)))
+		when(repository.findByProjectIdIsNullAndOrganizationIdIsNull()).thenAnswer(inv -> rows
+				.stream().filter(r -> r.getProjectId() == null && r.getOrganizationId() == null)
 				.toList());
-		when(repository.findByDefinitionKeyAndProjectIdIsNull(anyString())).thenAnswer(inv -> rows
-				.stream().filter(r -> r.getProjectId() == null
-						&& r.getDefinitionKey().equals(inv.getArgument(0)))
-				.findFirst());
+		when(repository.findVisibleTo(anyLong(), nullable(Long.class))).thenAnswer(inv -> rows
+				.stream().filter(r -> Objects.equals(r.getProjectId(), inv.getArgument(0))
+						|| (r.getProjectId() == null && (r.getOrganizationId() == null
+								|| Objects.equals(r.getOrganizationId(), inv.getArgument(1)))))
+				.toList());
+		when(repository.findVisibleToOrganization(anyLong())).thenAnswer(inv -> rows.stream()
+				.filter(r -> r.getProjectId() == null && (r.getOrganizationId() == null
+						|| Objects.equals(r.getOrganizationId(), inv.getArgument(0))))
+				.toList());
+		when(repository.findByDefinitionKeyAndProjectIdIsNullAndOrganizationIdIsNull(anyString()))
+				.thenAnswer(inv -> rows.stream().filter(r -> r.getProjectId() == null
+						&& r.getOrganizationId() == null
+						&& r.getDefinitionKey().equals(inv.getArgument(0))).findFirst());
+		when(repository.findByDefinitionKeyAndOrganizationId(anyString(), anyLong())).thenAnswer(
+				inv -> rows.stream().filter(r -> Objects.equals(r.getOrganizationId(),
+						inv.getArgument(1)) && r.getDefinitionKey().equals(inv.getArgument(0)))
+						.findFirst());
+		when(repository.countByOrganizationId(anyLong())).thenAnswer(inv -> rows.stream()
+				.filter(r -> Objects.equals(r.getOrganizationId(), inv.getArgument(0))).count());
+		when(repository.findByDefinitionKeyAndProjectIdIn(anyString(), any())).thenAnswer(
+				inv -> rows.stream().filter(r -> r.getDefinitionKey().equals(inv.getArgument(0))
+						&& ((java.util.Collection<?>) inv.getArgument(1)).contains(r.getProjectId()))
+						.toList());
+		when(repository.findByDefinitionKeyAndForkedFromSourceAndProjectIdIn(anyString(),
+				anyString(), any())).thenAnswer(inv -> rows.stream()
+						.filter(r -> r.getDefinitionKey().equals(inv.getArgument(0))
+								&& Objects.equals(r.getForkedFromSource(), inv.getArgument(1))
+								&& ((java.util.Collection<?>) inv.getArgument(2))
+										.contains(r.getProjectId()))
+						.toList());
 		when(repository.findByDefinitionKeyAndProjectId(anyString(), anyLong())).thenAnswer(
 				inv -> rows.stream().filter(r -> Objects.equals(r.getProjectId(),
 						inv.getArgument(1)) && r.getDefinitionKey().equals(inv.getArgument(0)))
@@ -442,5 +466,220 @@ class ProjectAuthoringStoreTest {
 				.containsExactly("GOAL");
 		assertThat(AssistantDefinitionStore.taskType(DefinitionKind.CORPUS))
 				.isEqualTo(AssistantDefinition.CORPUS_REVIEW);
+	}
+
+	// ---- #370: the organization layer ---------------------------------------------------------
+
+	private static final Long ORG = 70L;
+	private static final Long OTHER_ORG = 71L;
+
+	/** PROJECT is in ORG, OTHER in OTHER_ORG; ORG's projects are listed by name. */
+	private void withOrganizations() {
+		store.setOrganizations(new ProjectOrganizations() {
+			@Override
+			public Long organizationOf(Long projectId) {
+				return projectId.equals(PROJECT) ? ORG : projectId.equals(OTHER) ? OTHER_ORG : null;
+			}
+
+			@Override
+			public List<ProjectRef> projectsIn(Long organizationId) {
+				return organizationId.equals(ORG) ? List.of(new ProjectRef(PROJECT, "Library"))
+						: List.of(new ProjectRef(OTHER, "Other"));
+			}
+		});
+	}
+
+	private View orgView(String key) {
+		return store.organizationFind(ORG, key).orElseThrow();
+	}
+
+	@Test
+	void anOrganizationDefinitionAppliesToItsProjectsOnlyBetweenBundledAndTheProjectsOwn() {
+		withOrganizations();
+		View created = store.organizationCreate(ORG, draft("POLICY", "house-style", b -> {
+		}), "admin");
+
+		assertThat(created.source()).isEqualTo("ORGANIZATION");
+		assertThat(created.lockVersion()).isEqualTo(1);
+		assertThat(store.definitionsFor(PROJECT, AssistantDefinition.POLICY_REVIEW))
+				.extracting(AssistantDefinition::key).containsExactly("house-style");
+		assertThat(store.definitionsFor(OTHER, AssistantDefinition.POLICY_REVIEW)).isEmpty();
+		// a project member reads it but can't write it as the organization's
+		View seen = store.find(PROJECT, "house-style").orElseThrow();
+		assertThat(seen.source()).isEqualTo("ORGANIZATION");
+		assertThat(seen.lockVersion()).isZero();
+		assertThat(seen.organizationVersion()).isEqualTo(1);
+		assertThat(fields(() -> store.delete(PROJECT, "house-style", 0))).containsExactly("key");
+	}
+
+	@Test
+	void aProjectCustomizesTheOrganizationsDefinitionAndRevertRestoresIt() {
+		withOrganizations();
+		store.organizationFork(ORG, "ai-review-goal", "admin");
+		View organization = store.organizationEdit(ORG, "ai-review-goal", 1,
+				draft("REVIEW", "ai-review-goal", b -> {
+					b.scope = Set.of("Goal");
+					b.instructions = "Organization goal rules.";
+				}), "admin");
+		assertThat(organization.forkedFromSource()).isEqualTo("BUNDLED");
+		assertThat(organization.forkedFromVersion()).isEqualTo(3);
+		assertThat(organization.version()).isEqualTo(2);
+
+		View fork = store.fork(PROJECT, "ai-review-goal", "ron");
+		assertThat(fork.forkedFromSource()).isEqualTo("ORGANIZATION");
+		assertThat(fork.forkedFromVersion()).isEqualTo(2);
+		assertThat(fork.instructions()).isEqualTo("Organization goal rules.");
+		// the project's copy wins in that project only
+		store.edit(PROJECT, "ai-review-goal", fork.lockVersion(), draft("REVIEW",
+				"ai-review-goal", b -> {
+					b.scope = Set.of("Goal");
+					b.instructions = "Project goal rules.";
+				}), "ron");
+		assertThat(store.definitionsFor(PROJECT, TASK)).filteredOn(d -> d.key()
+				.equals("ai-review-goal")).singleElement()
+				.extracting(AssistantDefinition::instructions).isEqualTo("Project goal rules.");
+
+		// the organization moves on past the fork: the project sees it is newer
+		store.organizationEdit(ORG, "ai-review-goal", orgView("ai-review-goal").lockVersion(),
+				draft("REVIEW", "ai-review-goal", b -> {
+					b.scope = Set.of("Goal");
+					b.instructions = "Organization goal rules, v3.";
+				}), "admin");
+		View mine = store.find(PROJECT, "ai-review-goal").orElseThrow();
+		assertThat(mine.organizationVersion()).isEqualTo(3);
+		assertThat(mine.forkedFromVersion()).isEqualTo(2);
+
+		store.revert(PROJECT, "ai-review-goal", mine.lockVersion());
+		assertThat(store.find(PROJECT, "ai-review-goal").orElseThrow().instructions())
+				.isEqualTo("Organization goal rules, v3.");
+		// and the organization's revert brings the bundled one back
+		store.organizationRevert(ORG, "ai-review-goal", orgView("ai-review-goal").lockVersion());
+		assertThat(store.find(PROJECT, "ai-review-goal").orElseThrow().source())
+				.isEqualTo("BUNDLED");
+	}
+
+	@Test
+	void theLayerBelowAProjectsCustomizationCanChange() {
+		withOrganizations();
+		store.fork(PROJECT, "ai-review-goal", "ron");
+		store.organizationFork(ORG, "ai-review-goal", "admin");
+
+		View mine = store.find(PROJECT, "ai-review-goal").orElseThrow();
+		assertThat(mine.source()).isEqualTo("PROJECT");
+		assertThat(mine.forkedFromSource()).isEqualTo("BUNDLED");
+		assertThat(mine.organizationVersion()).isEqualTo(1);
+	}
+
+	@Test
+	void anOrganizationKeyCantTakeABundledKeyOrOneOfItsProjectsOwnKeys() {
+		withOrganizations();
+		store.create(PROJECT, draft("POLICY", "house-style", b -> {
+		}), "ron");
+
+		InvalidDefinitionException e = catchThrowableOfType(() -> store.organizationCreate(ORG,
+				draft("POLICY", "house-style", b -> {
+				}), "admin"), InvalidDefinitionException.class);
+		assertThat(e.fieldProblems()).singleElement().satisfies(problem -> {
+			assertThat(problem.field()).isEqualTo("key");
+			assertThat(problem.message()).contains("Library");
+		});
+		assertThat(fields(() -> store.organizationCreate(ORG, draft("REVIEW", "ai-review-goal",
+				b -> b.scope = Set.of("Goal")), "admin"))).containsExactly("key");
+		// another organization's project doesn't stand in the way
+		store.organizationCreate(OTHER_ORG, draft("POLICY", "house-style", b -> {
+		}), "admin");
+		store.setMaxPerOrganization(1);
+		assertThat(fields(() -> store.organizationCreate(OTHER_ORG, draft("POLICY", "second",
+				b -> {
+				}), "admin"))).containsExactly("key");
+	}
+
+	@Test
+	void aProjectCantCreateAKeyItsOrganizationHas() {
+		withOrganizations();
+		store.organizationCreate(ORG, draft("POLICY", "house-style", b -> {
+		}), "admin");
+		InvalidDefinitionException e = catchThrowableOfType(() -> store.create(PROJECT,
+				draft("POLICY", "house-style", b -> {
+				}), "ron"), InvalidDefinitionException.class);
+		assertThat(e.fieldProblems()).singleElement().extracting(Problem::message)
+				.asString().contains("the organization's");
+		// but customizes it
+		assertThat(store.fork(PROJECT, "house-style", "ron").forkedFromSource())
+				.isEqualTo("ORGANIZATION");
+	}
+
+	@Test
+	void deletingAnOrganizationsOwnDefinitionLeavesProjectCopiesAsTheirOwn() {
+		withOrganizations();
+		store.organizationCreate(ORG, draft("POLICY", "house-style", b -> {
+		}), "admin");
+		store.fork(PROJECT, "house-style", "ron");
+
+		assertThat(fields(() -> store.organizationRevert(ORG, "house-style", 1)))
+				.containsExactly("key");
+		store.organizationDelete(ORG, "house-style", orgView("house-style").lockVersion());
+
+		View mine = store.find(PROJECT, "house-style").orElseThrow();
+		assertThat(mine.source()).isEqualTo("PROJECT");
+		assertThat(mine.forkedFromSource()).isNull();
+		assertThat(mine.forkedFromVersion()).isNull();
+		assertThat(store.organizationEffective(ORG)).extracting(View::key)
+				.doesNotContain("house-style");
+		// a bundled customization is reverted, not deleted
+		store.organizationFork(ORG, "ai-review-goal", "admin");
+		assertThat(fields(() -> store.organizationDelete(ORG, "ai-review-goal", 1)))
+				.containsExactly("key");
+	}
+
+	@Test
+	void anOrganizationWriteReachesItsProjectsOnTheNextReadAndAMoveIsForgotten() {
+		withOrganizations();
+		assertThat(store.definitionsFor(PROJECT, AssistantDefinition.POLICY_REVIEW)).isEmpty();
+		store.organizationCreate(ORG, draft("POLICY", "house-style", b -> {
+		}), "admin");
+		assertThat(store.definitionsFor(PROJECT, AssistantDefinition.POLICY_REVIEW)).hasSize(1);
+
+		// PROJECT leaves the organization
+		store.setOrganizations(new ProjectOrganizations() {
+			@Override
+			public Long organizationOf(Long projectId) {
+				return null;
+			}
+
+			@Override
+			public List<ProjectRef> projectsIn(Long organizationId) {
+				return List.of();
+			}
+		});
+		assertThat(store.definitionsFor(PROJECT, AssistantDefinition.POLICY_REVIEW)).hasSize(1);
+		store.organizationChanged(PROJECT);
+		assertThat(store.definitionsFor(PROJECT, AssistantDefinition.POLICY_REVIEW)).isEmpty();
+	}
+
+	@Test
+	void anImportedCustomizationIsOfTheDestinationsOrganizationWhenItHasTheKey() {
+		withOrganizations();
+		store.organizationFork(ORG, "ai-review-goal", "admin");
+		List<String> problems = store.importDefinition(PROJECT, draft("REVIEW", "ai-review-goal",
+				b -> {
+					b.scope = Set.of("Goal");
+					b.instructions = "Imported.";
+				}), 2, "ron");
+
+		assertThat(problems).isEmpty();
+		View imported = store.find(PROJECT, "ai-review-goal").orElseThrow();
+		assertThat(imported.forkedFromSource()).isEqualTo("ORGANIZATION");
+		assertThat(imported.forkedFromVersion()).isEqualTo(1);
+	}
+
+	@Test
+	void anOrganizationWithoutAProjectModelStillAuthors() {
+		View created = store.organizationCreate(ORG, draft("POLICY", "house-style", b -> {
+		}), "admin");
+		assertThat(created.key()).isEqualTo("house-style");
+		assertThat(store.organizationEffective(ORG)).extracting(View::key).contains("house-style",
+				"ai-review-goal");
+		assertThat(store.definitionsFor(PROJECT, AssistantDefinition.POLICY_REVIEW)).isEmpty();
 	}
 }

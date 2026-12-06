@@ -45,11 +45,11 @@ export interface ProjectDefinitionDto {
   instructions: string;
   vocabulary: DefinitionVocabulary[];
   localOnly: boolean;
-  /** BUNDLED or PROJECT. */
-  source: 'BUNDLED' | 'PROJECT';
+  /** BUNDLED, ORGANIZATION (#370) or PROJECT. */
+  source: DefinitionSource;
   /** The content version, recorded on each run. */
   version: number;
-  /** The bundled version a project copy was made from. */
+  /** The version of the layer below that a copy was made from. */
   forkedFromVersion: number | null;
   /** The bundled key's current version; above forkedFromVersion means the bundled one is newer. */
   bundledVersion: number | null;
@@ -59,6 +59,74 @@ export interface ProjectDefinitionDto {
   inEffectFor: string[];
   /** The project's switch (#268); null where not read. */
   enabled: boolean | null;
+  /** #370: the organization's version of the key; above forkedFromVersion, for a copy of it, means it is newer. */
+  organizationVersion?: number | null;
+  /** #370: the layer a copy was made from. */
+  forkedFromSource?: 'BUNDLED' | 'ORGANIZATION' | null;
+}
+
+/** #370: where a definition comes from. */
+export type DefinitionSource = 'BUNDLED' | 'ORGANIZATION' | 'PROJECT';
+
+/** #370: whose definitions a page shows and writes: a project's or (SystemAdmin) an organization's. */
+export interface DefinitionScope {
+  kind: 'project' | 'organization';
+  name: string;
+}
+
+/** #370: the route to a scope's definitions list. */
+export function definitionsPath(scope: DefinitionScope): string[] {
+  return scope.kind === 'organization'
+    ? ['/organizations', scope.name, 'definitions']
+    : ['/projects', scope.name, 'definitions'];
+}
+
+/** #370: how a definition stands in a scope: its label, whether the scope writes it, and notes. */
+export interface DefinitionLayer {
+  /** Bundled, Organization, Customized, This project's, This organization's. */
+  label: string;
+  /** The scope's own row: edit it, and revert or delete it. Otherwise Customize copies it. */
+  writable: boolean;
+  /** A layer below the scope's own row: revert restores it (otherwise delete). */
+  hasBelow: boolean;
+  /** "the bundled definition" or "the organization's definition", for the layer below. */
+  below: string | null;
+  /** A layer below that has moved on, or changed under a copy; null when there's nothing to say. */
+  note: string | null;
+}
+
+/** #370: {@link DefinitionLayer} for `d` as the scope sees it. */
+export function definitionLayer(d: ProjectDefinitionDto, scope: DefinitionScope['kind']): DefinitionLayer {
+  const own: DefinitionSource = scope === 'organization' ? 'ORGANIZATION' : 'PROJECT';
+  const orgVersion = d.organizationVersion ?? null;
+  const writable = d.source === own;
+  const orgBelow = scope === 'project' && orgVersion != null;
+  const hasBelow = writable && (d.bundledVersion != null || orgBelow);
+  const below = !hasBelow ? null : orgBelow ? "the organization's definition" : 'the bundled definition';
+  let label: string;
+  if (d.source === 'BUNDLED') {
+    label = 'Bundled';
+  } else if (!writable) {
+    label = 'Organization';
+  } else if (!hasBelow) {
+    label = scope === 'organization' ? "This organization's" : "This project's";
+  } else {
+    label = d.forkedFromSource === 'ORGANIZATION' ? "Customized from the organization's" : 'Customized';
+  }
+  let note: string | null = null;
+  if (writable && d.forkedFromVersion != null) {
+    const from = d.forkedFromSource ?? 'BUNDLED';
+    if (from === 'ORGANIZATION' && orgVersion == null) {
+      note = 'The organization no longer has this definition; this copy is the project\'s own.';
+    } else if (from === 'BUNDLED' && orgBelow) {
+      note = `The organization now customizes this (v${orgVersion}); revert to use the organization's.`;
+    } else if (from === 'ORGANIZATION' && orgVersion! > d.forkedFromVersion) {
+      note = `Organization v${orgVersion} is newer`;
+    } else if (from === 'BUNDLED' && d.bundledVersion != null && d.bundledVersion > d.forkedFromVersion) {
+      note = `Bundled v${d.bundledVersion} is newer`;
+    }
+  }
+  return { label, writable, hasBelow, below, note };
 }
 
 /** GET /api/projects/{name}/definitions/{key}: the definition and its bundled baseline. */

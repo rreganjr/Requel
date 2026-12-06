@@ -38,7 +38,7 @@ PDF moved to #563 (5). #565 (3) closes the release with a test coverage review, 
 
 **Updated 2026-12-05.** #563 had no place in the order; it goes right after #511, while the import
 code is fresh. The rows after it move down one. #566 (#511) also merged below Codecov's patch
-target, at 67.7%, for #565 to start from.
+target, at 67.7%, for #565 to start from. #370 is re-estimated from 5 to 8 points.
 
 ## Order
 
@@ -109,7 +109,7 @@ pages in Phase 4 start from the finished cleanup.
 | 23 | #503 Import requirements from a document | 13 | Largest item. New `EXTRACT` definition kind, draft tables, PDFBox and POI. Consider splitting at review (e.g. formats or review UI). 2026-12-04: split at review; #503 is text and Markdown (8), and #563 adds `.docx` and PDF (5). |
 | 24 | #511 Draft requirements from a rough idea | 5 | After #503; reuses its session, candidate, review and apply steps. |
 | 25 | #563 Import from `.docx` and PDF | 5 | Split from #503. POI and PDFBox readers into Markdown; the CLI and MCP send the file as `contentBase64`; `.doc` refused. |
-| 26 | #370 Organization-level assistant definitions | 5 | Moved from 2.1. Decide: who authors, what a fork forks from, locking. |
+| 26 | #370 Organization-level assistant definitions | 8 | Moved from 2.1. Re-estimated from 5 at review. SystemAdmin authors; a customization copies the layer below; no locking. |
 
 ### Phase 8 — domains (epic #513)
 

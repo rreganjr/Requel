@@ -130,6 +130,9 @@ function persistExpandedProjectNames(names: Set<string>): void {
               <a routerLink="/dictionary" routerLinkActive="active" class="sidebar-link" aria-label="Manage the installation dictionary">
                 <i class="pi pi-language"></i> Installation Dictionary
               </a>
+              <a routerLink="/organizations" routerLinkActive="active" class="sidebar-link" aria-label="Manage organizations' AI definitions">
+                <i class="pi pi-building"></i> Organizations
+              </a>
               <a routerLink="/maintenance" routerLinkActive="active" class="sidebar-link" aria-label="Run maintenance tasks">
                 <i class="pi pi-wrench"></i> Maintenance
               </a>

@@ -61,6 +61,34 @@ export const adminRoutes: Routes = [
     data: routeData({ section: 'admin', breadcrumb: 'Installation dictionary' }),
     loadComponent: () => import('./install-dictionary').then(m => m.InstallDictionaryComponent),
   },
+  // #370: organizations and their AI definitions; the list and editor are the project ones,
+  // scoped to the organization by route data
+  {
+    path: 'organizations',
+    canActivate: [adminGuard],
+    title: 'Organizations',
+    data: routeData({ section: 'admin', breadcrumb: 'Organizations' }),
+    loadComponent: () => import('./organizations').then(m => m.OrganizationsComponent),
+  },
+  {
+    path: 'organizations/:name/definitions',
+    canActivate: [adminGuard],
+    title: 'Organization AI definitions',
+    data: { ...routeData({ section: 'admin', breadcrumb: 'AI definitions' }),
+      definitionScope: 'organization' },
+    loadComponent: () => import('../projects/project-definitions')
+      .then(m => m.ProjectDefinitionsComponent),
+  },
+  {
+    path: 'organizations/:name/definitions/:key',
+    canActivate: [adminGuard],
+    title: 'Organization AI definition',
+    data: { ...routeData({ section: 'admin', breadcrumb: 'AI definition' }),
+      definitionScope: 'organization' },
+    loadComponent: () => import('../projects/project-definition-editor')
+      .then(m => m.ProjectDefinitionEditorComponent),
+    canDeactivate: [dirtyCheckGuard],
+  },
   {
     path: 'maintenance',
     canActivate: [adminGuard],

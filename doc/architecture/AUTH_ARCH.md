@@ -417,6 +417,13 @@ public class SecurityConfig {
 }
 ```
 
+An organization's AI definitions (#370) follow this split. The reads are under
+`/api/admin/organizations/{name}/definitions`, so only a SystemAdmin reaches them. The writes are
+the project definition commands given `organizationName` instead of `projectName`, and
+`AssistantDefinitionCommandImpl.getAuthorizationRequirement()` then returns
+`RequiresSystemRole(SystemAdminUserRole.class)` rather than `AssistantDefinition[Edit]` on a
+project.
+
 ## 4. Angular Permission Exposure
 
 The Angular app needs permission information to configure the UI (show/hide edit buttons, delete buttons, etc.).

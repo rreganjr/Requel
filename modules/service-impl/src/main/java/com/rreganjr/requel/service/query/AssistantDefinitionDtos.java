@@ -50,7 +50,8 @@ public final class AssistantDefinitionDtos {
 				view.instructions(), vocabulary, view.localOnly(), view.source(), view.version(),
 				view.forkedFromVersion(), view.bundledVersion(), view.lockVersion(),
 				// #486: a definition switched off for the project reviews nothing.
-				Boolean.FALSE.equals(enabled) ? List.of() : view.inEffectFor(), enabled);
+				Boolean.FALSE.equals(enabled) ? List.of() : view.inEffectFor(), enabled,
+				view.organizationVersion(), view.forkedFromSource());
 	}
 
 	/** The project author's definition as the store takes it. */

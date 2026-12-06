@@ -34,6 +34,12 @@ public interface AssistantDefinitionCommand extends EditCommand, ProjectScopedCo
 
 	void setProject(Project project);
 
+	/**
+	 * Issue #370: the organization whose definitions the command writes, instead of a project's.
+	 * Needs the SystemAdmin role.
+	 */
+	void setOrganizationName(String organizationName);
+
 	/** The definition's key (not read by create, which takes it from the draft). */
 	void setKey(String key);
 

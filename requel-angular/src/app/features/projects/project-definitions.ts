@@ -31,15 +31,19 @@ import { PermissionService } from '../../core/permission.service';
 import { ListPageComponent } from '../../shared/list-page';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import {
-  DEFINITION_RISK, DefinitionKind, ProjectDefinitionDto, kindLabel,
+  DEFINITION_RISK, DefinitionKind, DefinitionLayer, DefinitionScope, ProjectDefinitionDto,
+  definitionLayer, definitionsPath, kindLabel,
 } from '../../models/assistant-definition';
 
 
 /**
  * A project's assistant definitions (issue #264), at /projects/:name/definitions: every one in
  * effect, grouped as on the Assistants panel, with where it came from and what it covers.
- * Customizing a bundled one copies it into the project; reverting drops the copy; the project's
- * own can be deleted. Reading and writing both need AssistantDefinition[Edit].
+ * Customizing one copies the layer below into the project; reverting drops the copy; the
+ * project's own can be deleted. Reading and writing both need AssistantDefinition[Edit].
+ *
+ * <p>#370: with route data `definitionScope: 'organization'`, the same page at
+ * /organizations/:name/definitions shows and writes an organization's definitions (SystemAdmin).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,6 +63,12 @@ import {
           You don't have permission to manage AI definitions in this project.
         </p>
       } @else {
+        @if (scope().kind === 'organization') {
+          <p class="intro" data-testid="definitions-organization">
+            The definitions every project in {{ scope().name }} starts from. A project can still
+            customize or switch off each one.
+          </p>
+        }
         <p class="intro" data-testid="definitions-risk">{{ risk }}</p>
         <app-submit-error [message]="errorMessage()" testid="definitions-error"
                           [retryable]="loadFailed()" (retry)="load()" />
@@ -71,15 +81,13 @@ import {
             @for (d of g.definitions; track d.key) {
               <li class="definition-row" [attr.data-testid]="'definition-' + d.key">
                 <div class="definition-main">
-                  <a [routerLink]="['/projects', projectName, 'definitions', d.key]"
+                  <a [routerLink]="path().concat(d.key)"
                      [attr.data-testid]="'definition-link-' + d.key">{{ d.displayName }}</a>
                   <span class="source" [attr.data-testid]="'definition-source-' + d.key">
-                    {{ sourceLabel(d) }} · v{{ d.version }}{{ d.enabled === false ? ' · off' : '' }}
+                    {{ layer(d).label }} · v{{ d.version }}{{ d.enabled === false ? ' · off' : '' }}
                   </span>
-                  @if (newerBundled(d)) {
-                    <span class="newer" [attr.data-testid]="'definition-newer-' + d.key">
-                      Bundled v{{ d.bundledVersion }} is newer
-                    </span>
+                  @if (layer(d).note; as note) {
+                    <span class="newer" [attr.data-testid]="'definition-newer-' + d.key">{{ note }}</span>
                   }
                   <div class="covers">
                     <!-- #486: a definition that is off reviews nothing. -->
@@ -89,11 +97,11 @@ import {
                   </div>
                 </div>
                 <div class="definition-actions">
-                  @if (d.source === 'BUNDLED') {
+                  @if (!layer(d).writable) {
                     <p-button label="Customize" size="small" [outlined]="true"
                               [loading]="busy() === d.key" (onClick)="fork(d)"
                               [attr.data-testid]="'definition-fork-' + d.key" />
-                  } @else if (d.bundledVersion != null) {
+                  } @else if (layer(d).hasBelow) {
                     <p-button label="Revert" size="small" [outlined]="true" severity="secondary"
                               [loading]="busy() === d.key" (onClick)="revert(d)"
                               [attr.data-testid]="'definition-revert-' + d.key" />
@@ -130,7 +138,16 @@ export class ProjectDefinitionsComponent implements OnInit {
   readonly loadFailed = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly busy = signal<string | null>(null);
-  readonly canManage = computed(() => this.permissionService.canEdit('AssistantDefinition'));
+  /** #370: a project's definitions, or an organization's (SystemAdmin, gated by the route). */
+  readonly scope = signal<DefinitionScope>({ kind: 'project', name: '' });
+  readonly path = computed(() => definitionsPath(this.scope()));
+  /** What the service takes: a project's name, or the organization scope. */
+  private target(): string | DefinitionScope {
+    const scope = this.scope();
+    return scope.kind === 'project' ? scope.name : scope;
+  }
+  readonly canManage = computed(() => this.scope().kind === 'organization'
+    || this.permissionService.canEdit('AssistantDefinition'));
   readonly risk = DEFINITION_RISK;
 
   /** By kind, in the Assistants panel's order. */
@@ -151,11 +168,15 @@ export class ProjectDefinitionsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
+    const organization = this.route.snapshot?.data?.['definitionScope'] === 'organization';
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       const name = params.get('name') ?? '';
       if (name !== this.projectName) {
         this.projectName = name;
-        await this.permissionService.loadForProject(name);
+        this.scope.set({ kind: organization ? 'organization' : 'project', name });
+        if (!organization) {
+          await this.permissionService.loadForProject(name);
+        }
         if (this.canManage()) {
           await this.load();
         } else {
@@ -168,7 +189,7 @@ export class ProjectDefinitionsComponent implements OnInit {
   async load(): Promise<void> {
     this.loading.set(true);
     try {
-      this.definitions.set(await this.service.list(this.projectName));
+      this.definitions.set(await this.service.list(this.target()));
       if (this.loadFailed()) {
         this.loadFailed.set(false);
         this.errorMessage.set(null);
@@ -181,38 +202,34 @@ export class ProjectDefinitionsComponent implements OnInit {
     }
   }
 
-  sourceLabel(d: ProjectDefinitionDto): string {
-    if (d.source === 'BUNDLED') return 'Bundled';
-    return d.bundledVersion != null ? 'Customized' : 'This project\'s';
-  }
-
-  newerBundled(d: ProjectDefinitionDto): boolean {
-    return d.source === 'PROJECT' && d.bundledVersion != null && d.forkedFromVersion != null
-      && d.bundledVersion > d.forkedFromVersion;
+  /** #370: where `d` comes from in this scope, what can be done with it, and any note. */
+  layer(d: ProjectDefinitionDto): DefinitionLayer {
+    return definitionLayer(d, this.scope().kind);
   }
 
   create(): void {
-    this.router.navigate(['/projects', this.projectName, 'definitions', 'new']);
+    this.router.navigate(this.path().concat('new'));
   }
 
-  /** Copy a bundled definition into the project and open the copy. */
+  /** Copy the layer below into the scope and open the copy. */
   async fork(d: ProjectDefinitionDto): Promise<void> {
     await this.run(d, async () => {
-      const result = await this.service.fork(this.projectName, d.key);
+      const result = await this.service.fork(this.target(), d.key);
       if (result.success) {
-        this.router.navigate(['/projects', this.projectName, 'definitions', d.key]);
+        this.router.navigate(this.path().concat(d.key));
       }
       return result;
     }, `Customizing "${d.displayName}"`);
   }
 
   async revert(d: ProjectDefinitionDto): Promise<void> {
-    await this.run(d, () => this.service.revert(this.projectName, d.key, d.lockVersion),
-      `Reverted "${d.displayName}" to the bundled definition`);
+    const below = this.layer(d).below ?? 'the bundled definition';
+    await this.run(d, () => this.service.revert(this.target(), d.key, d.lockVersion),
+      `Reverted "${d.displayName}" to ${below}`);
   }
 
   async remove(d: ProjectDefinitionDto): Promise<void> {
-    await this.run(d, () => this.service.delete(this.projectName, d.key, d.lockVersion),
+    await this.run(d, () => this.service.delete(this.target(), d.key, d.lockVersion),
       `Deleted "${d.displayName}"`);
   }
 

@@ -28,6 +28,7 @@ import com.rreganjr.command.AbstractCommand;
 import com.rreganjr.platform.command.AuthorizableCommand;
 import com.rreganjr.platform.command.AuthorizationRequirement;
 import com.rreganjr.platform.command.AuthorizationRequirement.RequiresStakeholderPermission;
+import com.rreganjr.platform.command.AuthorizationRequirement.RequiresSystemRole;
 import com.rreganjr.platform.exception.EntityExceptionActionType;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.repository.jpa.BeanValidationException;
@@ -37,12 +38,16 @@ import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectAssistantDefinitions;
 import com.rreganjr.requel.project.ProjectAssistantSettingsStore;
 import com.rreganjr.requel.project.command.AssistantDefinitionCommand;
+import com.rreganjr.requel.user.Organization;
+import com.rreganjr.requel.user.UserRepository;
+import com.rreganjr.requel.user.impl.SystemAdminUserRole;
 import com.rreganjr.validator.EntityValidationException;
 
 /**
  * Issue #264: the commands that author a project's assistant definitions, through
  * {@link ProjectAssistantDefinitions}. Each needs {@code AssistantDefinition[Edit]} on the
- * project. A broken rule comes back as a validation failure naming the field, so the API reports
+ * project; #370: or, given an organization instead, writes the organization's definitions and
+ * needs the SystemAdmin role. A broken rule comes back as a validation failure naming the field, so the API reports
  * it against the form control; a stale lock version as the standard lock error.
  *
  * <p>Created through the application context ({@code ProjectCommandFactoryImpl}), which injects
@@ -57,6 +62,8 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 	}
 
 	private Project project;
+	private String organizationName;
+	private UserRepository userRepository;
 	private String key;
 	private Integer lockVersion;
 	private ProjectAssistantDefinitions.Draft draft;
@@ -73,6 +80,17 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 	@Autowired(required = false)
 	public void setSettingsStore(ProjectAssistantSettingsStore settingsStore) {
 		this.settingsStore = settingsStore;
+	}
+
+	@Autowired(required = false)
+	public void setUserRepository(UserRepository userRepository) {
+		this.userRepository = userRepository;
+	}
+
+	@Override
+	public void setOrganizationName(String organizationName) {
+		this.organizationName = organizationName == null || organizationName.isBlank() ? null
+				: organizationName.strip();
 	}
 
 	@Override
@@ -117,21 +135,37 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 
 	@Override
 	public AuthorizationRequirement getAuthorizationRequirement() {
+		if (organizationName != null) {
+			return new RequiresSystemRole(SystemAdminUserRole.class);
+		}
 		return new RequiresStakeholderPermission(AssistantDefinition.class, "Edit");
 	}
 
 	@Override
 	public void execute() throws Exception {
-		if (project == null) {
+		if (project != null && organizationName != null) {
+			throw fieldErrors(new InvalidDefinitionException(key, List.of(
+					new InvalidDefinitionException.Problem("organizationName",
+							"give a project or an organization, not both"))), actionType());
+		}
+		if (project == null && organizationName == null) {
 			throw EntityValidationException.emptyRequiredProperty(Project.class, null, "project",
 					actionType());
 		}
 		if (definitions == null) {
 			throw new IllegalStateException("assistant definitions are not available");
 		}
+		String by = editedBy == null ? null : editedBy.getUsername();
 		try {
-			definition = apply(definitions, project.getId(), editedBy == null ? null
-					: editedBy.getUsername());
+			if (organizationName != null) {
+				if (userRepository == null) {
+					throw new IllegalStateException("organizations are not available");
+				}
+				Organization organization = userRepository.findOrganizationByName(organizationName);
+				definition = applyToOrganization(definitions, organization.getId(), by);
+			} else {
+				definition = apply(definitions, project.getId(), by);
+			}
 		} catch (InvalidDefinitionException e) {
 			throw fieldErrors(e, actionType());
 		}
@@ -140,6 +174,10 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 	/** The change itself; returns the definition after it, or null. */
 	protected abstract ProjectAssistantDefinitions.View apply(
 			ProjectAssistantDefinitions definitions, Long projectId, String by);
+
+	/** Issue #370: the change to the organization's definitions; the definition after it, or null. */
+	protected abstract ProjectAssistantDefinitions.View applyToOrganization(
+			ProjectAssistantDefinitions definitions, Long organizationId, String by);
 
 	protected abstract EntityExceptionActionType actionType();
 
@@ -191,6 +229,12 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 		}
 
 		@Override
+		protected ProjectAssistantDefinitions.View applyToOrganization(
+				ProjectAssistantDefinitions definitions, Long organizationId, String by) {
+			return definitions.organizationCreate(organizationId, draft(), by);
+		}
+
+		@Override
 		protected EntityExceptionActionType actionType() {
 			return EntityExceptionActionType.Creating;
 		}
@@ -203,6 +247,12 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 		protected ProjectAssistantDefinitions.View apply(ProjectAssistantDefinitions definitions,
 				Long projectId, String by) {
 			return definitions.edit(projectId, key(), lockVersion(), draft(), by);
+		}
+
+		@Override
+		protected ProjectAssistantDefinitions.View applyToOrganization(
+				ProjectAssistantDefinitions definitions, Long organizationId, String by) {
+			return definitions.organizationEdit(organizationId, key(), lockVersion(), draft(), by);
 		}
 
 		@Override
@@ -221,6 +271,12 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 		}
 
 		@Override
+		protected ProjectAssistantDefinitions.View applyToOrganization(
+				ProjectAssistantDefinitions definitions, Long organizationId, String by) {
+			return definitions.organizationFork(organizationId, key(), by);
+		}
+
+		@Override
 		protected EntityExceptionActionType actionType() {
 			return EntityExceptionActionType.Creating;
 		}
@@ -233,6 +289,13 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 		protected ProjectAssistantDefinitions.View apply(ProjectAssistantDefinitions definitions,
 				Long projectId, String by) {
 			definitions.revert(projectId, key(), lockVersion());
+			return null;
+		}
+
+		@Override
+		protected ProjectAssistantDefinitions.View applyToOrganization(
+				ProjectAssistantDefinitions definitions, Long organizationId, String by) {
+			definitions.organizationRevert(organizationId, key(), lockVersion());
 			return null;
 		}
 
@@ -255,6 +318,13 @@ public abstract class AssistantDefinitionCommandImpl extends AbstractCommand
 			if (settingsStore() != null) {
 				settingsStore().setEnabled(projectId, key(), true, getEditedBy());
 			}
+			return null;
+		}
+
+		@Override
+		protected ProjectAssistantDefinitions.View applyToOrganization(
+				ProjectAssistantDefinitions definitions, Long organizationId, String by) {
+			definitions.organizationDelete(organizationId, key(), lockVersion());
 			return null;
 		}
 
