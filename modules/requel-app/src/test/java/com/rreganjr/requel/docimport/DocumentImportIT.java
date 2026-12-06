@@ -27,12 +27,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,6 +43,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -59,6 +69,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
+import com.rreganjr.command.Command;
+import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.assistant.core.AssistantRunWorker;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
@@ -148,6 +160,8 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 	private PlatformTransactionManager transactionManager;
 	@Autowired
 	private DocumentImportService documentImportService;
+	@Autowired
+	private CommandHandler commandHandler;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private String editor;
@@ -302,6 +316,164 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 		assertNull(inTransaction(() -> goal(project, "Loans end on time")));
 	}
 
+	// ---- #563: Word and PDF documents ----------------------------------------------------------
+
+	@Test
+	void aWordDocumentIsReadIntoMarkdownAndItsTableRowsAreExcerpts() throws Exception {
+		Project project = project("Docx");
+		reply(List.of(
+				candidate("Goal", "Loans end on time", "Every tool comes back on time.",
+						"Members borrow tools and bring them back on time."),
+				candidate("GlossaryTerm", "Loan", "A tool out with a member.",
+						"A tool out with a member")));
+		authenticate(editor);
+
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("sourceTitle", "Library spec");
+		input.put("fileName", "library.docx");
+		input.put("contentBase64", Base64.getEncoder().encodeToString(docx()));
+		ImportSessionDto started = (ImportSessionDto) gateway.execute(
+				new GatewayRequest("StartDocumentImport", input)).result();
+		assistantRunWorker.run(UUID.fromString(store.find(started.id()).orElseThrow().getRunId()));
+		ImportSessionDto session = queryGateway.getImportSession(project.getName(), started.id());
+
+		assertEquals("READY", session.status(), session.errorSummary());
+		assertEquals(DocumentImportService.DOCX, session.mediaType());
+		assertEquals("library.docx", session.fileName());
+		assertTrue(prompt().contains("# Goals") && prompt().contains("| Loan | A tool out with a member |"),
+				"the provider read the document as Markdown");
+		assertTrue(byName(session, "Loans end on time").excerptFound());
+		assertTrue(byName(session, "Loan").excerptFound(), "a table cell is an excerpt");
+	}
+
+	@Test
+	void aPdfUploadedAsAFileIsReadAndExtracted() throws Exception {
+		Project project = project("Pdf");
+		reply(List.of(candidate("Goal", "Loans end on time", "Every tool comes back on time.",
+				"Members borrow tools and bring them back on time.")));
+		authenticate(editor);
+		MockMultipartFile file = new MockMultipartFile("file", "library.pdf", "application/pdf",
+				pdf("Members borrow tools and bring them back on time."));
+
+		Command command = apiCommandFactory.newCommand("StartDocumentImport",
+				new StartDocumentImportInput(project.getName(), null, null, null, null, null, null),
+				file);
+		commandHandler.execute(command);
+		ImportSessionDto started = (ImportSessionDto) apiCommandFactory
+				.extractResult("StartDocumentImport", command);
+		assertEquals("library.pdf", started.sourceTitle(), "the file name is the default title");
+		assistantRunWorker.run(UUID.fromString(store.find(started.id()).orElseThrow().getRunId()));
+		ImportSessionDto session = queryGateway.getImportSession(project.getName(), started.id());
+
+		assertEquals("READY", session.status(), session.errorSummary());
+		assertEquals(DocumentImportService.PDF, session.mediaType());
+		assertTrue(byName(session, "Loans end on time").excerptFound());
+	}
+
+	@Test
+	void binaryDocumentsAreRefusedWhenMalformedMixedWithTextOrScanned() throws Exception {
+		Project project = project("BinaryRefusals");
+		authenticate(editor);
+
+		assertEquals(GatewayException.Kind.INVALID_INPUT, startBinary(project, "both.docx",
+				Base64.getEncoder().encodeToString(docx()), "and text").getKind());
+		GatewayException asText = assertThrows(GatewayException.class,
+				() -> startText(project, "spec.pdf", "text pretending to be a PDF"));
+		assertTrue(asText.getMessage().contains("contentBase64"), asText.getMessage());
+		assertTrue(startBinary(project, "x.docx", "not base64 !!", null).getMessage()
+				.contains("not valid base64"));
+		assertTrue(startBinary(project, "scan.pdf", Base64.getEncoder().encodeToString(
+				scannedPdf()), null).getMessage().contains("no text layer"));
+		assertTrue(startBinary(project, "big.pdf", Base64.getEncoder().encodeToString(
+				new byte[8001]), null).getMessage().contains("requel.import.max-upload-bytes"));
+		assertTrue(startBinary(project, "old.doc", "AAAA", null).getMessage()
+				.contains("Save it as .docx"));
+		assertTrue(documentImportService.availability(project, ImportMode.EXTRACT).mediaTypes()
+				.containsAll(List.of(DocumentImportService.DOCX, DocumentImportService.PDF)));
+	}
+
+	@Test
+	void aBinaryDocumentIsNotReadWhenTheImportCannotRun() throws Exception {
+		Project project = project("BinaryAiOff");
+		settingsStore.setEnabled(project.getId(), "egress.external", false, null);
+		authenticate(editor);
+		// a scanned PDF would be refused for its content; the egress refusal comes first
+		GatewayException refused = startBinary(project, "scan.pdf",
+				Base64.getEncoder().encodeToString(scannedPdf()), null);
+		assertTrue(refused.getMessage().contains("external AI provider"), refused.getMessage());
+	}
+
+	private GatewayException startBinary(Project project, String fileName, String base64,
+			String text) {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("sourceTitle", fileName);
+		input.put("fileName", fileName);
+		input.put("contentBase64", base64);
+		input.put("text", text);
+		return assertThrows(GatewayException.class,
+				() -> gateway.execute(new GatewayRequest("StartDocumentImport", input)));
+	}
+
+	private ImportSessionDto startText(Project project, String fileName, String text)
+			throws GatewayException {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("sourceTitle", fileName);
+		input.put("fileName", fileName);
+		input.put("text", text);
+		return (ImportSessionDto) gateway.execute(new GatewayRequest("StartDocumentImport", input))
+				.result();
+	}
+
+	/** A .docx with a heading, a paragraph and a two-column table. */
+	private static byte[] docx() throws IOException {
+		try (XWPFDocument doc = new XWPFDocument()) {
+			XWPFParagraph heading = doc.createParagraph();
+			heading.setStyle("Heading1");
+			heading.createRun().setText("Goals");
+			doc.createParagraph().createRun()
+					.setText("Members borrow tools and bring them back on time.");
+			XWPFTable table = doc.createTable(2, 2);
+			table.getRow(0).getCell(0).setText("Term");
+			table.getRow(0).getCell(1).setText("Meaning");
+			table.getRow(1).getCell(0).setText("Loan");
+			table.getRow(1).getCell(1).setText("A tool out with a member");
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			doc.write(out);
+			return out.toByteArray();
+		}
+	}
+
+	/** A one-page PDF with the line. */
+	private static byte[] pdf(String line) throws IOException {
+		try (PDDocument doc = new PDDocument()) {
+			PDPage page = new PDPage();
+			doc.addPage(page);
+			try (PDPageContentStream content = new PDPageContentStream(doc, page)) {
+				content.beginText();
+				content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
+				content.newLineAtOffset(72, 700);
+				content.showText(line);
+				content.endText();
+			}
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			doc.save(out);
+			return out.toByteArray();
+		}
+	}
+
+	/** A one-page PDF with no text. */
+	private static byte[] scannedPdf() throws IOException {
+		try (PDDocument doc = new PDDocument()) {
+			doc.addPage(new PDPage());
+			ByteArrayOutputStream out = new ByteArrayOutputStream();
+			doc.save(out);
+			return out.toByteArray();
+		}
+	}
+
 	// ---- #511: drafting from a rough idea -----------------------------------------------------
 
 	private static final String IDEA = "A tool library for our neighborhood: members borrow"
@@ -413,13 +585,24 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 				new byte[8001]);
 		IllegalArgumentException oversize = assertThrows(IllegalArgumentException.class,
 				() -> apiCommandFactory.newCommand("StartDocumentImport",
-						new StartDocumentImportInput(project.getName(), "Big", null, null, null, null), big));
+						new StartDocumentImportInput(project.getName(), "Big", null, null, null, null,
+								null), big));
 		assertTrue(oversize.getMessage().contains("requel.import.max-upload-bytes"));
-		MockMultipartFile pdf = new MockMultipartFile("file", "spec.pdf", "application/pdf",
+		MockMultipartFile slides = new MockMultipartFile("file", "deck.pptx",
+				"application/vnd.openxmlformats-officedocument.presentationml.presentation",
 				new byte[10]);
-		assertThrows(IllegalArgumentException.class, () -> apiCommandFactory.newCommand(
-				"StartDocumentImport", new StartDocumentImportInput(project.getName(), "Pdf", null,
-						null, null, null), pdf));
+		IllegalArgumentException unsupported = assertThrows(IllegalArgumentException.class,
+				() -> apiCommandFactory.newCommand("StartDocumentImport",
+						new StartDocumentImportInput(project.getName(), "Deck", null, null, null,
+								null, null), slides));
+		assertTrue(unsupported.getMessage().contains(".docx, .pdf"), unsupported.getMessage());
+		MockMultipartFile doc = new MockMultipartFile("file", "old.doc", "application/msword",
+				new byte[10]);
+		IllegalArgumentException oldWord = assertThrows(IllegalArgumentException.class,
+				() -> apiCommandFactory.newCommand("StartDocumentImport",
+						new StartDocumentImportInput(project.getName(), "Old", null, null, null,
+								null, null), doc));
+		assertTrue(oldWord.getMessage().contains("Save it as .docx"), oldWord.getMessage());
 
 		reply(libraryCandidates("Loans end on time", "x"));
 		ImportSessionDto session = extract(project, "Kept until the project goes");

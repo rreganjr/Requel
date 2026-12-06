@@ -21,14 +21,15 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { DocumentImportComponent, ideaTitle } from './document-import';
+import { DocumentImportComponent, acceptFor, fileTypes, ideaTitle } from './document-import';
 import { DocumentImportService } from '../../core/document-import.service';
 import { PermissionService } from '../../core/permission.service';
 import { ImportAvailabilityDto, ImportSessionDto } from '../../models/document-import';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
 const AVAILABLE: ImportAvailabilityDto = { available: true, reason: null, maxUploadBytes: 10_485_760,
-  maxTextChars: 200_000, mediaTypes: ['text/plain', 'text/markdown'] };
+  maxTextChars: 200_000, mediaTypes: ['text/plain', 'text/markdown',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/pdf'] };
 
 const SESSION: ImportSessionDto = {
   id: 7, projectName: 'proj1', sourceTitle: 'Tool library', fileName: 'library.md', mediaType: 'text/markdown',
@@ -129,6 +130,23 @@ describe('DocumentImportComponent (#503)', () => {
     const fixture = await open();
     expect(q(fixture, 'import-unavailable')!.textContent).toContain('AI is off');
     expect(q(fixture, 'import-start-form')).toBeNull();
+  });
+
+  describe('#563 file types', () => {
+    it('accepts the types the server reads, by extension and media type, and lists them', async () => {
+      const fixture = await open();
+      const input = q(fixture, 'import-file') as HTMLInputElement;
+      expect(input.accept).toContain('.docx');
+      expect(input.accept).toContain('application/pdf');
+      expect(q(fixture, 'import-file-types')!.textContent).toContain('.txt, .md, .docx, .pdf');
+      expect(q(fixture, 'import-file-types')!.textContent).toContain('10 MB');
+    });
+
+    it('maps media types to extensions, ignoring unknown ones', () => {
+      expect(acceptFor(['text/markdown', 'application/x-other']))
+        .toBe('.md,.markdown,text/markdown,application/x-other');
+      expect(fileTypes(['application/pdf', 'application/x-other'])).toBe('.pdf');
+    });
   });
 
   describe('#511 drafting from an idea', () => {

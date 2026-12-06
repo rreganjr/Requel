@@ -27,16 +27,21 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * #503: StartDocumentImport input. A file is uploaded through
+ * #503: StartDocumentImport input; #563 adds .docx and PDF, as contentBase64. A file is uploaded through
  * {@code POST /api/projects/{name}/imports}, which builds this input from it.
  */
 @CommandDescription(value = "Starts importing requirements into a project (projectName) from a"
-        + " text or Markdown document: text is the document (or a .txt or .md file sent as the"
+        + " text, Markdown, Word (.docx) or PDF document: text is a text or Markdown document,"
+        + " contentBase64 is a .docx or PDF file's bytes in base64 (or send any of the four as the"
         + " multipart file part), sourceTitle names it (required with text; a file's name is the"
         + " default for a file; it becomes the"
         + " source the created entities are linked to, so use the same title to re-import a"
-        + " revised version), mediaType is text/plain or text/markdown (the default), and fileName"
-        + " is optional. The project's AI provider extracts candidate goals, stories, actors, use"
+        + " revised version), mediaType is text/plain, text/markdown (the default),"
+        + " application/vnd.openxmlformats-officedocument.wordprocessingml.document or"
+        + " application/pdf, and fileName is optional (its extension names the type when"
+        + " mediaType is left out). A .docx keeps its headings, lists and tables; a PDF's running"
+        + " headers and footers are dropped; a scanned PDF, a password-protected file and a .doc"
+        + " are refused. The project's AI provider extracts candidate goals, stories, actors, use"
         + " cases with their steps, and glossary terms, in the background; read the session with"
         + " getImportSession until its status is READY (or FAILED), decide each candidate with"
         + " DecideImportCandidates, then ApplyDocumentImport. Refused when AI is off, the project"
@@ -50,10 +55,14 @@ public record StartDocumentImportInput(
         @NotBlank String projectName,
         @Size(max = 255) String sourceTitle,
         String text,
-        @Pattern(regexp = "\\s*text/(plain|markdown)\\s*", message = "must be text/plain or text/markdown")
+        @Pattern(regexp = "\\s*(text/(plain|markdown)|application/pdf"
+                + "|application/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document)\\s*",
+                message = "must be text/plain, text/markdown, application/pdf or the .docx type")
         String mediaType,
         @Size(max = 255) String fileName,
         @Pattern(regexp = "(?i)\\s*(extract|propose)\\s*", message = "must be EXTRACT or PROPOSE")
-        String mode
+        String mode,
+        /** #563: a .docx or PDF file's bytes, base64; instead of text. */
+        String contentBase64
 ) {
 }

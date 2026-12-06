@@ -1022,3 +1022,23 @@ export async function createImportFixture(api: APIRequestContext, projectName: s
   }
   return ((await res.json()) as { sessionId: number }).sessionId;
 }
+
+/**
+ * #563: upload a file to StartDocumentImport as the UI does (multipart, the file part beside an
+ * input part), as admin. Returns the status and body rather than throwing, so a refusal can be
+ * checked.
+ */
+export async function uploadImportFile(api: APIRequestContext, projectName: string,
+                                       file: { name: string; mimeType: string; buffer: Buffer }):
+  Promise<{ status: number; body: string }> {
+  const token = await getAdminToken(api);
+  const res = await api.post(`${BASE_URL}/api/commands/StartDocumentImport`, {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: {
+      input: { name: 'input.json', mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ projectName })) },
+      file,
+    },
+  });
+  return { status: res.status(), body: await res.text() };
+}

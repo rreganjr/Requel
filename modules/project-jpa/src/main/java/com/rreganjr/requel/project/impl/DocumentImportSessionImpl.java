@@ -150,7 +150,7 @@ public class DocumentImportSessionImpl implements DocumentImportSession {
 	}
 
 	@Override
-	@Column(name = "media_type", nullable = false, length = 64)
+	@Column(name = "media_type", nullable = false, length = 128)
 	public String getMediaType() {
 		return mediaType;
 	}

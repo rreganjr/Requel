@@ -38,6 +38,24 @@ import {
   IMPORT_STATUS_LABELS, ImportAvailabilityDto, ImportMode, ImportSessionDto, ImportStatus,
 } from '../../models/document-import';
 
+/** #563: the file extensions of each media type an import accepts. */
+const EXTENSIONS: Record<string, string[]> = {
+  'text/markdown': ['.md', '.markdown'],
+  'text/plain': ['.txt'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
+  'application/pdf': ['.pdf'],
+};
+
+/** #563: the file input's accept list for the media types the server reads. */
+export function acceptFor(mediaTypes: string[]): string {
+  return mediaTypes.flatMap(type => [...(EXTENSIONS[type] ?? []), type]).join(',');
+}
+
+/** #563: the extensions an upload may have, for the hint under the button. */
+export function fileTypes(mediaTypes: string[]): string {
+  return mediaTypes.flatMap(type => EXTENSIONS[type]?.slice(0, 1) ?? []).join(', ');
+}
+
 /** #511: the title of an idea left untitled: its first line, cut to a word boundary. */
 export function ideaTitle(idea: string, max = 80): string {
   const line = (idea ?? '').trim().split(/\r?\n/)[0]?.trim() ?? '';
@@ -58,7 +76,7 @@ export function importStatusTone(status: ImportStatus): RqTone {
 }
 
 /**
- * #503: import requirements from a text or Markdown document: upload a file or paste the text,
+ * #503: import requirements from a text or Markdown document (#563: or Word or PDF): upload a file or paste the text,
  * and the project's AI provider extracts candidates to review. #511: or draft them from a rough
  * idea ({@code ?mode=idea}). Lists the imports in progress, to resume one.
  */
@@ -93,7 +111,7 @@ export function importStatusTone(status: ImportStatus): RqTone {
         </p>
       } @else {
         <p class="hint">
-          Import a text or Markdown document: Requel's AI assistant finds the goals, stories, actors,
+          Import a text, Markdown, Word (.docx) or PDF document: Requel's AI assistant finds the goals, stories, actors,
           use cases and glossary terms in it, and you review them before anything is created. Each
           one is linked to the document, so importing a revised version with the same title updates
           them.
@@ -136,10 +154,12 @@ export function importStatusTone(status: ImportStatus): RqTone {
               <small class="hint">Required for pasted text. A file's name is used when left empty.</small>
             </div>
             <div class="upload">
-              <app-file-upload-button label="Upload a .md or .txt file" icon="pi pi-upload"
-                                      accept=".md,.markdown,.txt,text/markdown,text/plain"
+              <app-file-upload-button label="Upload a file" icon="pi pi-upload"
+                                      [accept]="acceptFor(a.mediaTypes)"
                                       [loading]="starting()" buttonTestid="import-upload"
                                       inputTestid="import-file" (fileSelected)="startFile($event)" />
+              <small class="hint" data-testid="import-file-types">{{ fileTypes(a.mediaTypes) }},
+                up to {{ a.maxUploadBytes / 1048576 | number: '1.0-1' }} MB.</small>
               <span class="or">or paste the text:</span>
             </div>
             <div class="field">
@@ -215,6 +235,8 @@ export class DocumentImportComponent implements OnInit {
   private readonly availabilities = signal<Partial<Record<ImportMode, ImportAvailabilityDto>>>({});
   readonly availability = computed(() => this.availabilities()[this.mode()] ?? null);
   readonly ideaTitle = ideaTitle;
+  readonly acceptFor = acceptFor;
+  readonly fileTypes = fileTypes;
   readonly sessions = signal<ImportSessionDto[]>([]);
   readonly loading = signal(true);
   readonly loadFailed = signal(false);

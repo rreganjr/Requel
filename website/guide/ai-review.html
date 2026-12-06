@@ -97,10 +97,13 @@
 
   <section id="import">
     <h2>Importing requirements from a document</h2>
-    <p><strong>Import</strong>, at the top of the project overview, reads a text or Markdown
-      document and finds the goals, stories, actors, use cases (with their steps) and glossary
-      terms in it. Upload a <code>.md</code> or <code>.txt</code> file, or paste the text with a
-      title. Nothing is created until you have reviewed what was found:</p>
+    <p><strong>Import</strong>, at the top of the project overview, reads a document and finds the
+      goals, stories, actors, use cases (with their steps) and glossary terms in it. Upload a
+      Markdown (<code>.md</code>), text (<code>.txt</code>), Word (<code>.docx</code>) or PDF
+      file, or paste the text with a title. A Word document keeps its headings, lists and tables;
+      a PDF&rsquo;s repeated headers, footers and page numbers are left out. A scanned PDF (an
+      image of text) can&rsquo;t be read, and an old Word <code>.doc</code> has to be saved as
+      <code>.docx</code> first. Nothing is created until you have reviewed what was found:</p>
     <ul>
       <li>Each candidate shows the words of the document it came from. One whose words aren&rsquo;t
         in the document is flagged, since the model may have made it up.</li>

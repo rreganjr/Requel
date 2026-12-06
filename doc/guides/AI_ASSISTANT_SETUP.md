@@ -849,17 +849,30 @@ what comes back:
 What a badly written definition *can* do is raise misleading issues in its own project. Grant the
 permission accordingly.
 
-## 11d. Document import: requirements from a text or Markdown file
+## 11d. Document import: requirements from a document
 
 An *import* reads a document and extracts candidate requirements from it: goals, stories, actors,
 use cases with the steps of their main scenario, and glossary terms. The user reviews them, and
 only the accepted ones are created (#503).
 
-- **Start it.** *Import* on the project overview (upload a `.md` or `.txt` file, or paste the
-  text with a title); the `StartDocumentImport` command or MCP tool (pasted text); or
-  `requel import start --project P --file spec.md [--title T] [--wait]`. A file is also accepted
-  as the multipart `file` part of `POST /api/commands/StartDocumentImport`. It needs Edit on the
-  project.
+- **Start it.** *Import* on the project overview (upload a `.md`, `.txt`, `.docx` or `.pdf`
+  file, or paste the text with a title); the `StartDocumentImport` command or MCP tool (pasted
+  text, or a `.docx` or PDF as `contentBase64`); or
+  `requel import start --project P --file spec.docx [--title T] [--wait]`. A file is also
+  accepted as the multipart `file` part of `POST /api/commands/StartDocumentImport`. It needs Edit
+  on the project.
+- **Word and PDF (#563)** are read into Markdown before anything else, and only once the import
+  can run. A `.docx` keeps its headings (the built-in *Title* and *Heading 1-6* styles; a heading
+  formatted by hand comes through as a paragraph), bulleted and numbered lists and tables;
+  headers, footers, comments, footnotes, deleted text and images are left out. A PDF is read page
+  by page in reading order (a multi-column layout may interleave); a line at the top or bottom of
+  at least half the pages, and at least 3, ignoring its digits, is a running header, footer or
+  page number and is dropped. Refused with a message: a scanned PDF (fewer than 20 characters of
+  text a page), a PDF that needs a password to open (one with only printing or copying
+  restrictions is read), a password-protected `.docx`, a Word 97-2003 `.doc` (save it as
+  `.docx`), and a `.docx` that inflates more than 100 times or past 100 MB an entry (a zip bomb).
+  The session keeps the uploaded media type and file name; its text is the Markdown read from the
+  file, which is what candidates' excerpts are checked against.
 - **The extraction** runs in the background on the assistant run worker: one provider call per
   piece of the document. A document longer than `requel.import.max-chunk-chars` is split at its
   Markdown headings. The model gets the names the project already has, so it reuses them, and
@@ -882,15 +895,15 @@ only the accepted ones are created (#503).
 | Property | Default | What |
 |---|---|---|
 | `requel.import.max-text-chars` | 200000 | the longest document; a longer one is refused, not cut |
-| `requel.import.max-upload-bytes` | 10485760 | the largest uploaded file |
+| `requel.import.max-upload-bytes` | 10485760 | the largest uploaded file, or decoded `contentBase64` |
 | `requel.import.max-chunk-chars` | 24000 | the longest piece sent in one provider call |
 | `requel.import.retention-days` | 14 | how long an untouched import is kept |
 | `requel.import.retention.cron` | `0 43 3 * * *` | when the clean-up runs |
 
 The bundled definition is `ai-extract-requirements` (`kind: EXTRACT`, task
 `REQUIREMENTS_EXTRACT`, output schema `RequirementsExtractOutput` v1). Its vocabulary is the entity
-types it extracts; a project can fork it to change the instructions or drop a type. `.docx` and
-PDF documents are #563.
+types it extracts; a project can fork it to change the instructions or drop a type. OCR, `.doc`,
+`.odt`, `.rtf`, HTML, `.pptx` and spreadsheets aren't read.
 
 ## 11e. Drafting requirements from an idea
 
