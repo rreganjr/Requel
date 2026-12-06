@@ -21,7 +21,7 @@
 package com.rreganjr.requel.service.docimport;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 import jakarta.annotation.PostConstruct;
 
@@ -91,7 +91,11 @@ public class DocumentImportCommandRegistrar {
 		log.info("Registered 4 document import command types");
 	}
 
-	/** The uploaded file as text: UTF-8, without a byte-order mark; refused over the size limit. */
+	/**
+	 * The uploaded file: text and Markdown as UTF-8 text without a byte-order mark; #563 Word and
+	 * PDF as base64, read once the import can run. Refused over the size limit or of a type no
+	 * reader reads.
+	 */
 	DocumentImportCommand.Upload upload(MultipartFile file) {
 		if (file.getSize() > service.maxUploadBytes()) {
 			throw new IllegalArgumentException("The file is " + file.getSize() + " bytes; the limit"
@@ -100,16 +104,17 @@ public class DocumentImportCommandRegistrar {
 		String fileName = file.getOriginalFilename();
 		String mediaType = DocumentImportService.mediaTypeOf(file.getContentType(), fileName);
 		if (!DocumentImportService.MEDIA_TYPES.contains(mediaType)) {
-			throw new IllegalArgumentException("Only text and Markdown files can be imported"
-					+ " (.txt, .md); " + (fileName == null ? "this file" : fileName) + " is "
-					+ mediaType + ".");
+			throw new IllegalArgumentException(DocumentImportService.unsupported(mediaType,
+					fileName));
 		}
 		try {
-			String text = new String(file.getBytes(), StandardCharsets.UTF_8);
-			if (text.startsWith("\uFEFF")) {
-				text = text.substring(1);
+			byte[] bytes = file.getBytes();
+			if (DocumentReaders.isBinary(mediaType)) {
+				return new DocumentImportCommand.Upload(null, fileName, mediaType,
+						Base64.getEncoder().encodeToString(bytes));
 			}
-			return new DocumentImportCommand.Upload(text, fileName, mediaType);
+			return new DocumentImportCommand.Upload(DocumentReaders.TEXT.read(bytes, fileName),
+					fileName, mediaType, null);
 		} catch (IOException e) {
 			throw new IllegalStateException("Failed to read the uploaded file", e);
 		}
@@ -123,6 +128,6 @@ public class DocumentImportCommandRegistrar {
 		String title = input.sourceTitle() != null && !input.sourceTitle().isBlank()
 				? input.sourceTitle() : upload.fileName();
 		return new StartDocumentImportInput(input.projectName(), title, upload.text(),
-				upload.mediaType(), upload.fileName(), input.mode());
+				upload.mediaType(), upload.fileName(), input.mode(), upload.contentBase64());
 	}
 }

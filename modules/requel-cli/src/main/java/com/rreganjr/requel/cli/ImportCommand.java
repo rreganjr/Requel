@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -103,8 +104,19 @@ public class ImportCommand implements Runnable {
         if (name.endsWith(".txt") || name.endsWith(".text")) {
             return "text/plain";
         }
+        if (name.endsWith(".docx")) {
+            return DOCX;
+        }
+        if (name.endsWith(".pdf")) {
+            return PDF;
+        }
         return null;
     }
+
+    /** #563: Word and PDF, sent as base64 bytes for the server to read. */
+    static final String DOCX =
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    static final String PDF = "application/pdf";
 
     static String summary(ImportSessionDto s) {
         StringBuilder sb = new StringBuilder("Import #").append(s.id()).append(" \"")
@@ -135,7 +147,8 @@ public class ImportCommand implements Runnable {
         String project;
 
         @Option(names = "--file", required = true, paramLabel = "FILE",
-                description = "The document: a Markdown (.md) or text (.txt) file.")
+                description = "The document: a Markdown (.md), text (.txt), Word (.docx) or PDF"
+                        + " (.pdf) file.")
         Path file;
 
         @Option(names = "--title", paramLabel = "TITLE",
@@ -168,20 +181,25 @@ public class ImportCommand implements Runnable {
             }
             String mediaType = mediaType(file);
             if (mediaType == null) {
-                System.err.println("Only .md and .txt files can be imported: " + file);
+                System.err.println("Only .md, .txt, .docx and .pdf files can be imported"
+                        + (file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".doc")
+                                ? " (save a .doc as .docx in Word)" : "") + ": " + file);
                 return ExitCode.USAGE;
             }
-            String text;
+            Map<String, Object> input = new HashMap<>();
             try {
-                text = Files.readString(file, StandardCharsets.UTF_8);
+                if (DOCX.equals(mediaType) || PDF.equals(mediaType)) {
+                    input.put("contentBase64",
+                            Base64.getEncoder().encodeToString(Files.readAllBytes(file)));
+                } else {
+                    input.put("text", Files.readString(file, StandardCharsets.UTF_8));
+                }
             } catch (IOException e) {
                 System.err.println("Could not read " + file + ": " + e.getMessage());
                 return ExitCode.USAGE;
             }
-            Map<String, Object> input = new HashMap<>();
             input.put("projectName", project);
             input.put("sourceTitle", title != null ? title : file.getFileName().toString());
-            input.put("text", text);
             input.put("mediaType", mediaType);
             input.put("fileName", file.getFileName().toString());
             input.put("mode", normalizedMode);

@@ -104,7 +104,13 @@ public class DocumentImportService {
 
 	public static final String TEXT_PLAIN = "text/plain";
 	public static final String TEXT_MARKDOWN = "text/markdown";
-	public static final List<String> MEDIA_TYPES = List.of(TEXT_PLAIN, TEXT_MARKDOWN);
+	/** #563: Word (.docx) and PDF, read from their bytes into Markdown. */
+	public static final String DOCX =
+			"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+	public static final String PDF = "application/pdf";
+	/** #563: Word 97-2003, refused with a message to save it as .docx. */
+	public static final String DOC = "application/msword";
+	public static final List<String> MEDIA_TYPES = List.of(TEXT_PLAIN, TEXT_MARKDOWN, DOCX, PDF);
 
 	/** Apply outcomes besides UpsertFromSource's statuses. */
 	public static final String REFUSED = "REFUSED";
@@ -193,6 +199,9 @@ public class DocumentImportService {
 			if (type.equals("text/x-markdown")) {
 				return TEXT_MARKDOWN;
 			}
+			if (type.equals("application/x-pdf")) {
+				return PDF;
+			}
 			if (MEDIA_TYPES.contains(type)) {
 				return type;
 			}
@@ -207,7 +216,26 @@ public class DocumentImportService {
 		if (name.endsWith(".txt") || name.endsWith(".text")) {
 			return TEXT_PLAIN;
 		}
+		if (name.endsWith(".docx")) {
+			return DOCX;
+		}
+		if (name.endsWith(".pdf")) {
+			return PDF;
+		}
+		if (name.endsWith(".doc")) {
+			return DOC;
+		}
 		return name.isEmpty() ? TEXT_MARKDOWN : "application/octet-stream";
+	}
+
+	/** #563: why a document of {@code mediaType} can't be imported, for the user. */
+	public static String unsupported(String mediaType, String fileName) {
+		if (DOC.equals(mediaType)) {
+			return DocxTextReader.OLD_WORD;
+		}
+		return "Only text, Markdown, Word (.docx) and PDF documents can be imported (.txt, .md,"
+				+ " .docx, .pdf); " + (fileName == null || fileName.isBlank() ? "this one"
+						: fileName) + " is " + mediaType + ".";
 	}
 
 	/**
@@ -218,20 +246,23 @@ public class DocumentImportService {
 	public ImportSessionDto start(Project project, User user, StartDocumentImportInput input) {
 		ImportMode mode = modeOf(input.mode());
 		String what = mode == ImportMode.PROPOSE ? "idea" : "document";
-		String mediaType = input.mediaType() == null || input.mediaType().isBlank() ? TEXT_MARKDOWN
-				: input.mediaType().strip();
+		String mediaType = mediaTypeOf(input.mediaType(), input.fileName());
 		if (!MEDIA_TYPES.contains(mediaType)) {
-			throw new IllegalArgumentException("Only text and Markdown documents can be imported"
-					+ " (text/plain, text/markdown), not " + mediaType + ".");
+			throw new IllegalArgumentException(unsupported(mediaType, input.fileName()));
 		}
 		String text = input.text() == null ? "" : input.text();
-		if (text.isBlank()) {
-			throw new IllegalArgumentException("The " + what + " is empty.");
-		}
-		if (text.length() > maxTextChars) {
-			throw new IllegalArgumentException("The " + what + " is " + text.length()
-					+ " characters; the limit is " + maxTextChars
-					+ " (requel.import.max-text-chars). Split it and import the parts.");
+		byte[] content = null;
+		if (input.contentBase64() != null && !input.contentBase64().isBlank()) {
+			if (!text.isBlank()) {
+				throw new IllegalArgumentException("Give the document as text or as contentBase64,"
+						+ " not both.");
+			}
+			content = decode(input.contentBase64());
+		} else if (DocumentReaders.isBinary(mediaType)) {
+			throw new IllegalArgumentException("A Word or PDF document is sent as contentBase64"
+					+ " (or uploaded as a file), not as text.");
+		} else {
+			checkText(text, what);
 		}
 		String title = input.sourceTitle() == null ? "" : input.sourceTitle().strip();
 		if (title.isEmpty()) {
@@ -243,6 +274,11 @@ public class DocumentImportService {
 		String reason = unavailableReason(project, mode);
 		if (reason != null) {
 			throw new DocumentImportUnavailableException(reason);
+		}
+		if (content != null) {
+			// read only once the import can run: a large PDF is not parsed to be refused
+			text = DocumentReaders.read(content, mediaType, input.fileName());
+			checkText(text, what);
 		}
 		DocumentImportSession session = store.create(project.getId(), mode, title,
 				input.fileName() == null || input.fileName().isBlank() ? null
@@ -256,6 +292,35 @@ public class DocumentImportService {
 		}
 		publish(session.getId());
 		return toDto(project, store.find(session.getId()).orElseThrow(), true);
+	}
+
+	private void checkText(String text, String what) {
+		if (text.isBlank()) {
+			throw new IllegalArgumentException("The " + what + " is empty.");
+		}
+		if (text.length() > maxTextChars) {
+			throw new IllegalArgumentException("The " + what + " is " + text.length()
+					+ " characters; the limit is " + maxTextChars
+					+ " (requel.import.max-text-chars). Split it and import the parts.");
+		}
+	}
+
+	/** #563: a document's bytes from contentBase64, within the upload limit. */
+	private byte[] decode(String contentBase64) {
+		byte[] bytes;
+		try {
+			bytes = java.util.Base64.getMimeDecoder().decode(contentBase64.strip());
+		} catch (IllegalArgumentException e) {
+			throw new IllegalArgumentException("contentBase64 is not valid base64.");
+		}
+		if (bytes.length > maxUploadBytes) {
+			throw new IllegalArgumentException("The file is " + bytes.length + " bytes; the limit"
+					+ " is " + maxUploadBytes + " (requel.import.max-upload-bytes).");
+		}
+		if (bytes.length == 0) {
+			throw new IllegalArgumentException("The file is empty.");
+		}
+		return bytes;
 	}
 
 	/** #511: the mode named on a start, EXTRACT when none is. */

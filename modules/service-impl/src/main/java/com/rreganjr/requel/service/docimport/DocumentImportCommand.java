@@ -48,7 +48,8 @@ public class DocumentImportCommand implements AuthorizableCommand, ProjectScoped
 	private Upload upload;
 
 	/** #503: a document uploaded with StartDocumentImport, in place of the input's text. */
-	public record Upload(String text, String fileName, String mediaType) {
+	/** An uploaded file: text and Markdown as text, #563 Word and PDF as base64 bytes. */
+	public record Upload(String text, String fileName, String mediaType, String contentBase64) {
 	}
 
 	DocumentImportCommand(Project project, Function<DocumentImportCommand, Object> action) {

@@ -73,13 +73,13 @@ class ImportCommandTest {
 	}
 
 	@Test
-	void startRefusesAFileThatIsntTextOrMarkdown() throws Exception {
+	void startRefusesAFileOfAnotherType() throws Exception {
 		ImportCommand.Start start = new ImportCommand.Start();
 		start.parent = command(request -> {
 			throw new AssertionError("nothing is sent");
 		}, mock(QueryGateway.class));
 		start.project = "Demo";
-		start.file = Files.writeString(dir.resolve("spec.pdf"), "x");
+		start.file = Files.writeString(dir.resolve("deck.pptx"), "x");
 		assertThat(start.call()).isEqualTo(ExitCode.USAGE);
 	}
 
@@ -98,6 +98,46 @@ class ImportCommandTest {
 		Map<String, Object> input = (Map<String, Object>) sent.get(0).input();
 		assertThat(input).containsEntry("mode", "PROPOSE")
 				.containsEntry("mediaType", "text/plain");
+	}
+
+	@Test
+	void startSendsAWordOrPdfFileAsBase64() throws Exception {
+		byte[] bytes = { 'P', 'K', 3, 4, 1, 2, 3 };
+		Path file = Files.write(dir.resolve("Spec.DOCX"), bytes);
+		ImportCommand.Start start = new ImportCommand.Start();
+		start.parent = command(request -> new GatewayResult(request.commandType(),
+				session("EXTRACTING", List.of())), mock(QueryGateway.class));
+		start.project = "Demo";
+		start.file = file;
+
+		assertThat(start.call()).isEqualTo(ExitCode.SUCCESS);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> input = (Map<String, Object>) sent.get(0).input();
+		assertThat(input).containsEntry("contentBase64",
+				java.util.Base64.getEncoder().encodeToString(bytes))
+				.containsEntry("mediaType", ImportCommand.DOCX)
+				.containsEntry("fileName", "Spec.DOCX").doesNotContainKey("text");
+		assertThat(ImportCommand.mediaType(Path.of("a.pdf"))).isEqualTo(ImportCommand.PDF);
+	}
+
+	@Test
+	void startRefusesAWord97DocWithAHint() throws Exception {
+		ImportCommand.Start start = new ImportCommand.Start();
+		start.parent = command(request -> {
+			throw new AssertionError("nothing is sent");
+		}, mock(QueryGateway.class));
+		start.project = "Demo";
+		start.file = Files.write(dir.resolve("old.doc"), new byte[] { 1 });
+
+		java.io.PrintStream err = System.err;
+		java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
+		System.setErr(new java.io.PrintStream(printed, true, StandardCharsets.UTF_8));
+		try {
+			assertThat(start.call()).isEqualTo(ExitCode.USAGE);
+		} finally {
+			System.setErr(err);
+		}
+		assertThat(printed.toString(StandardCharsets.UTF_8)).contains("save a .doc as .docx");
 	}
 
 	@Test

@@ -36,6 +36,10 @@ about 116 points.
 PDF moved to #563 (5). #565 (3) closes the release with a test coverage review, because several
 2.2 PRs merged with Codecov's patch check below target.
 
+**Updated 2026-12-05.** #563 had no place in the order; it goes right after #511, while the import
+code is fresh. The rows after it move down one. #566 (#511) also merged below Codecov's patch
+target, at 67.7%, for #565 to start from.
+
 ## Order
 
 ### Phase 1 — hardening and bugs
@@ -104,29 +108,30 @@ pages in Phase 4 start from the finished cleanup.
 |---|---|---|---|
 | 23 | #503 Import requirements from a document | 13 | Largest item. New `EXTRACT` definition kind, draft tables, PDFBox and POI. Consider splitting at review (e.g. formats or review UI). 2026-12-04: split at review; #503 is text and Markdown (8), and #563 adds `.docx` and PDF (5). |
 | 24 | #511 Draft requirements from a rough idea | 5 | After #503; reuses its session, candidate, review and apply steps. |
-| 25 | #370 Organization-level assistant definitions | 5 | Moved from 2.1. Decide: who authors, what a fork forks from, locking. |
+| 25 | #563 Import from `.docx` and PDF | 5 | Split from #503. POI and PDFBox readers into Markdown; the CLI and MCP send the file as `contentBase64`; `.doc` refused. |
+| 26 | #370 Organization-level assistant definitions | 5 | Moved from 2.1. Decide: who authors, what a fork forks from, locking. |
 
 ### Phase 8 — domains (epic #513)
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 26 | #514 Domain type, file format and loader, browse-only view | 8 | Decide at review: name uniqueness across projects and domains; whether assistants see domain entities. |
-| 27 | #517 File format guide and validation | 2 | Right after #514, while the format is fresh. |
-| 28 | #515 Option position applies its bundle | 5 | Provenance (#272) records domain, version and option. |
-| 29 | #516 Wizard checkboxes and Add domain | 3 | |
-| 30 | #518 Starter domain "Web application" | 3 | Content needs the maintainer's review. |
+| 27 | #514 Domain type, file format and loader, browse-only view | 8 | Decide at review: name uniqueness across projects and domains; whether assistants see domain entities. |
+| 28 | #517 File format guide and validation | 2 | Right after #514, while the format is fresh. |
+| 29 | #515 Option position applies its bundle | 5 | Provenance (#272) records domain, version and option. |
+| 30 | #516 Wizard checkboxes and Add domain | 3 | |
+| 31 | #518 Starter domain "Web application" | 3 | Content needs the maintainer's review. |
 
 ### Modeling research
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 31 | #383 Research modeling languages and plan the modeling epic | 3 | Can run alongside any phase; it's research, not product code. Its comment adds the EARS/requirements-spec mapping. |
+| 32 | #383 Research modeling languages and plan the modeling epic | 3 | Can run alongside any phase; it's research, not product code. Its comment adds the EARS/requirements-spec mapping. |
 
 ### Last — test coverage
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 32 | #565 Review 2.2 test coverage and add tests where it is thin | 3 | After the feature work. Starts from the 2.2 PRs that merged below Codecov's patch target; #564 (#503) was 64.4% against 75.7%. |
+| 33 | #565 Review 2.2 test coverage and add tests where it is thin | 3 | After the feature work. Starts from the 2.2 PRs that merged below Codecov's patch target; #564 (#503) was 64.4% against 75.7%, #566 (#511) 67.7%. |
 
 ## Scope
 

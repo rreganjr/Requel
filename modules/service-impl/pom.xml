@@ -21,6 +21,15 @@
             <artifactId>service-api</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- #563: read .docx (POI) and PDF (PDFBox) uploads into text for document import -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.rreganjr.requel</groupId>
             <artifactId>gateway-api</artifactId>
