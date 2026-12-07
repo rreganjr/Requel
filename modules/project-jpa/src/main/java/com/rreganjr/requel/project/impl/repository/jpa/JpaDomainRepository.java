@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.rreganjr.requel.project.Domain;
 import com.rreganjr.requel.project.DomainBundleMember;
+import com.rreganjr.requel.project.DomainOption;
 import com.rreganjr.requel.project.DomainRepository;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.impl.DomainImpl;
@@ -76,5 +77,29 @@ public class JpaDomainRepository implements DomainRepository {
 						ProjectOrDomainEntity.class)
 				.setParameter("id", member.entityId()).setParameter("domain", domain)
 				.getResultStream().findFirst();
+	}
+
+	@Override
+	public Optional<DomainOption> findOption(String key, String optionRef) {
+		if (key == null || optionRef == null) {
+			return Optional.empty();
+		}
+		return entityManager.createQuery("select o from DomainOptionImpl o join o.question q"
+				+ " join q.domain d where d.domainKey = :key and o.optionRef = :ref", DomainOption.class)
+				.setParameter("key", key).setParameter("ref", optionRef).getResultStream().findFirst();
+	}
+
+	@Override
+	public java.util.Set<DomainBundleMember.DomainEntityType> findOptionBundleTypes(String key,
+			String optionRef) {
+		if (key == null || optionRef == null) {
+			return java.util.Set.of();
+		}
+		return new java.util.LinkedHashSet<>(entityManager.createQuery(
+				"select distinct e.entityType from DomainOptionImpl o join o.bundleEntries e"
+						+ " join o.question q join q.domain d"
+						+ " where d.domainKey = :key and o.optionRef = :ref",
+				DomainBundleMember.DomainEntityType.class)
+				.setParameter("key", key).setParameter("ref", optionRef).getResultList());
 	}
 }

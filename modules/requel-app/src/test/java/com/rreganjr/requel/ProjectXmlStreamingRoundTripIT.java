@@ -813,6 +813,59 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(imported.getExpectedSecondName()).isEqualTo("Host starts " + ts);
 	}
 
+	/** #515: a domain question on the project round-trips with its options' domain, version and ref. */
+	@Test
+	@Transactional
+	void applyDomainOptionPositionRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(originalProject);
+		issueCommand.setText("Self-hosted or a site builder? " + ts);
+		issueCommand.setMustBeResolved(true);
+		com.rreganjr.requel.annotation.Issue issue = com.rreganjr.repository.jpa.EntityProxyInterceptor
+				.unwrap(commandHandler.execute(issueCommand).getIssue());
+		issue = entityManager.find(com.rreganjr.requel.annotation.impl.IssueImpl.class, issue.getId());
+		com.rreganjr.requel.project.impl.ApplyDomainOptionPosition option =
+				new com.rreganjr.requel.project.impl.ApplyDomainOptionPosition("Self-hosted",
+						entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, projectUser.getId()),
+						"fixture-domain", 3, "q1/o2");
+		entityManager.persist(option);
+		option.getIssues().add(issue);
+		issue.getPositions().add(option);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<applyDomainOptionPosition ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Domain " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		com.rreganjr.requel.project.impl.ApplyDomainOptionPosition imported = reimported
+				.getAnnotations().stream().map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Self-hosted or a site builder? " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no ApplyDomainOptionPosition imported"));
+		assertThat(imported.getText()).isEqualTo("Self-hosted");
+		assertThat(imported.getDomainKey()).isEqualTo("fixture-domain");
+		assertThat(imported.getDomainVersion()).isEqualTo(3);
+		assertThat(imported.getOptionRef()).isEqualTo("q1/o2");
+	}
+
 	/** #468: the two new positions round-trip with what they change. */
 	@Test
 	@Transactional

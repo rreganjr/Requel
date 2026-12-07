@@ -41,6 +41,15 @@ public interface DomainOption {
 	String getText();
 
 	/**
+	 * #515: the option's name across versions: its {@code id} in the file, or its place in the file
+	 * ({@code q1/o2/q1/o1}, counting from 1) when it has none. An id can't contain a slash, so the
+	 * two never collide.
+	 *
+	 * @return the ref, or null for a row loaded before #515 that the loader hasn't filled yet
+	 */
+	String getOptionRef();
+
+	/**
 	 * @return the domain entities the option adds
 	 */
 	Set<DomainBundleMember> getBundle();

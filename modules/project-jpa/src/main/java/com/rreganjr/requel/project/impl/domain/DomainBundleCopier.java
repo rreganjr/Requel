@@ -1,0 +1,721 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.project.impl.domain;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import com.rreganjr.command.CommandHandler;
+import com.rreganjr.platform.identity.User;
+import com.rreganjr.platform.exception.EntityException;
+import com.rreganjr.platform.exception.NoSuchEntityException;
+import com.rreganjr.repository.jpa.EntityProxyInterceptor;
+import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorContainer;
+import com.rreganjr.requel.project.Domain;
+import com.rreganjr.requel.project.DomainBundleMember;
+import com.rreganjr.requel.project.DomainBundleMember.DomainEntityType;
+import com.rreganjr.requel.project.ExternalSource;
+import com.rreganjr.requel.project.GlossaryTerm;
+import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.GoalContainer;
+import com.rreganjr.requel.project.GoalRelation;
+import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.project.ProjectOrDomainEntity;
+import com.rreganjr.requel.project.ProjectRepository;
+import com.rreganjr.requel.project.ProvenanceStore;
+import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SourceLinkRelation;
+import com.rreganjr.requel.project.SourceLinks;
+import com.rreganjr.requel.project.Step;
+import com.rreganjr.requel.project.Story;
+import com.rreganjr.requel.project.StoryContainer;
+import com.rreganjr.requel.project.TextEntity;
+import com.rreganjr.requel.project.UseCase;
+import com.rreganjr.requel.project.command.AddActorToActorContainerCommand;
+import com.rreganjr.requel.project.command.AddGoalToGoalContainerCommand;
+import com.rreganjr.requel.project.command.AddStoryToStoryContainerCommand;
+import com.rreganjr.requel.project.command.EditActorCommand;
+import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
+import com.rreganjr.requel.project.command.EditGoalCommand;
+import com.rreganjr.requel.project.command.EditGoalRelationCommand;
+import com.rreganjr.requel.project.command.EditScenarioCommand;
+import com.rreganjr.requel.project.command.EditScenarioStepCommand;
+import com.rreganjr.requel.project.command.EditStoryCommand;
+import com.rreganjr.requel.project.command.EditUseCaseCommand;
+import com.rreganjr.requel.project.command.ProjectCommandFactory;
+import com.rreganjr.requel.project.command.SetPrimaryScenarioOnUseCaseCommand;
+import com.rreganjr.requel.project.impl.ActorImpl;
+import com.rreganjr.requel.project.impl.GlossaryTermImpl;
+import com.rreganjr.requel.project.impl.GoalImpl;
+import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
+import com.rreganjr.requel.project.impl.ScenarioImpl;
+import com.rreganjr.requel.project.impl.StoryImpl;
+import com.rreganjr.requel.project.impl.UseCaseImpl;
+import com.rreganjr.requel.tagging.TagImportHandler;
+
+/**
+ * #515: copies a domain bundle (an option's entities, or #516's base set) into a project.
+ *
+ * <p>
+ * Each domain entity is matched to a project entity of the same type by name, as the project's
+ * own unique-name checks match. A missing one is created through its edit command, with what it
+ * needs to exist (a use case's primary actor and scenario, a scenario's steps and sub-scenarios, a
+ * story's primary actor). An existing one is linked and its gaps are filled: a blank description,
+ * the actors, goals and stories it lacks, goal relations it lacks between goals the project has,
+ * scenario steps it lacks (appended in the domain's order), and the domain entity's tags. Nothing
+ * is overwritten, reordered or removed, and a use case's primary actor is never changed.
+ *
+ * <p>
+ * Each entity it creates is linked, through #272's provenance, to the source
+ * {@value #SOURCE_SYSTEM}/{@code <domain key>} with the caller's fragment.
+ *
+ * <p>
+ * Runs inside the caller's command and transaction; the caller has checked {@code Edit} on each
+ * type the bundle may create (the nested edit commands check again).
+ */
+@Component
+public class DomainBundleCopier {
+
+	/** The provenance system a domain's entities are recorded under. */
+	public static final String SOURCE_SYSTEM = "requel-domain";
+
+	/** The tagging registry's names for the taggable types. */
+	private static final Map<Class<?>, String> TAGGABLE = Map.of(Goal.class, "Goal", Actor.class,
+			"Actor", Story.class, "Story", Scenario.class, "Scenario", UseCase.class, "UseCase");
+
+	private static final Map<DomainEntityType, Class<?>> IMPL = Map.of(DomainEntityType.GOAL,
+			GoalImpl.class, DomainEntityType.ACTOR, ActorImpl.class, DomainEntityType.STORY,
+			StoryImpl.class, DomainEntityType.USE_CASE, UseCaseImpl.class, DomainEntityType.SCENARIO,
+			ScenarioImpl.class, DomainEntityType.GLOSSARY_TERM, GlossaryTermImpl.class);
+
+	/**
+	 * What a copy did: the project entities it created and the existing ones it linked, each in
+	 * the order it reached them.
+	 */
+	public record CopyResult(List<ProjectOrDomainEntity> created, List<ProjectOrDomainEntity> linked) {
+	}
+
+	private final ProjectRepository projectRepository;
+	private final ProjectCommandFactory commands;
+	private final CommandHandler commandHandler;
+	private final ObjectProvider<ProvenanceStore> provenanceStore;
+	private final ObjectProvider<TagImportHandler> tagImportHandler;
+
+	@PersistenceContext
+	private EntityManager entityManager;
+
+	@Autowired
+	public DomainBundleCopier(ProjectRepository projectRepository, ProjectCommandFactory commands,
+			CommandHandler commandHandler, ObjectProvider<ProvenanceStore> provenanceStore,
+			ObjectProvider<TagImportHandler> tagImportHandler) {
+		this.projectRepository = projectRepository;
+		this.commands = commands;
+		this.commandHandler = commandHandler;
+		this.provenanceStore = provenanceStore;
+		this.tagImportHandler = tagImportHandler;
+	}
+
+	/**
+	 * The entity types a copy of {@code members} may create, with what they bring: a use case its
+	 * primary actor and scenario, a scenario its steps' actors, a story its primary actor.
+	 */
+	public Set<Class<?>> typesCreatedBy(Collection<DomainBundleMember> members) {
+		Set<Class<?>> types = new LinkedHashSet<>();
+		for (DomainBundleMember member : members) {
+			types.add(member.entityType().entityClass());
+			switch (member.entityType()) {
+			case USE_CASE -> {
+				types.add(Actor.class);
+				types.add(Scenario.class);
+			}
+			case STORY, SCENARIO -> types.add(Actor.class);
+			default -> {
+			}
+			}
+		}
+		return types;
+	}
+
+	/**
+	 * Copy {@code members} of {@code domain} into {@code project}.
+	 *
+	 * @param fragment
+	 *            the provenance fragment for what this copy creates ({@code <version>/<option ref>}
+	 *            for an option)
+	 */
+	public CopyResult copy(Project project, Domain domain, Collection<DomainBundleMember> members,
+			String fragment, User by) throws Exception {
+		// The caller's project may be detached (a gateway command's), and nested commands read its
+		// stakeholders; work on the managed one.
+		project = EntityProxyInterceptor.unwrap(projectRepository.get(project));
+		by = EntityProxyInterceptor.unwrap(projectRepository.get(by));
+		Copy copy = new Copy(project, by);
+		List<Object> sources = new ArrayList<>();
+		for (DomainEntityType type : DomainEntityType.values()) {
+			for (DomainBundleMember member : members) {
+				if (member.entityType() == type) {
+					Object entity = entityManager.find(IMPL.get(type), member.entityId());
+					if (entity != null) {
+						sources.add(entity);
+					}
+				}
+			}
+		}
+		// Terms and actors first: stories, steps and use cases name actors.
+		for (Object source : sources) {
+			if (source instanceof GlossaryTerm term) {
+				copy.term(term);
+			}
+		}
+		for (Object source : sources) {
+			if (source instanceof Actor actor) {
+				copy.actor(actor);
+			}
+		}
+		for (Object source : sources) {
+			if (source instanceof Goal goal) {
+				copy.goal(goal);
+			}
+		}
+		for (Object source : sources) {
+			if (source instanceof Story story) {
+				copy.story(story);
+			}
+		}
+		for (Object source : sources) {
+			if (source instanceof Scenario scenario) {
+				copy.scenario(scenario);
+			}
+		}
+		for (Object source : sources) {
+			if (source instanceof UseCase useCase) {
+				copy.useCase(useCase);
+			}
+		}
+		copy.links();
+		copy.tags();
+		copy.provenance(domain, fragment);
+		return new CopyResult(List.copyOf(copy.created), List.copyOf(copy.linked));
+	}
+
+	/** One copy's state: the domain entity each project entity came from. */
+	private final class Copy {
+		private final Project project;
+		private final User by;
+		private final Map<Object, ProjectOrDomainEntity> copies = new LinkedHashMap<>();
+		private final List<ProjectOrDomainEntity> created = new ArrayList<>();
+		private final List<ProjectOrDomainEntity> linked = new ArrayList<>();
+
+		Copy(Project project, User by) {
+			this.project = project;
+			this.by = by;
+		}
+
+		private void record(Object source, ProjectOrDomainEntity copy, boolean isNew) {
+			ProjectOrDomainEntity real = EntityProxyInterceptor.unwrap(copy);
+			copies.put(source, real);
+			List<ProjectOrDomainEntity> list = isNew ? created : linked;
+			if (!created.contains(real) && !linked.contains(real)) {
+				list.add(real);
+			}
+		}
+
+		GlossaryTerm term(GlossaryTerm source) throws Exception {
+			if (copies.get(source) instanceof GlossaryTerm done) {
+				return done;
+			}
+			GlossaryTerm existing = projectRepository.findGlossaryTermForProjectOrDomain(project,
+					source.getName());
+			EditGlossaryTermCommand command = commands.newEditGlossaryTermCommand();
+			command.setProjectOrDomain(project);
+			command.setEditedBy(by);
+			if (existing == null) {
+				command.setName(source.getName());
+				command.setText(textOf(source));
+			} else if (fills(existing, source)) {
+				command.setGlossaryTerm(existing);
+				command.setText(textOf(source));
+			} else {
+				record(source, existing, false);
+				return existing;
+			}
+			GlossaryTerm copy = commandHandler.execute(command).getGlossaryTerm();
+			record(source, copy, existing == null);
+			return copy;
+		}
+
+		Actor actor(Actor source) throws Exception {
+			if (copies.get(source) instanceof Actor done) {
+				return done;
+			}
+			Actor existing = find(() -> projectRepository.findActorByProjectOrDomainAndName(project,
+					source.getName()));
+			EditActorCommand command = commands.newEditActorCommand();
+			command.setEditedBy(by);
+			if (existing == null) {
+				command.setProjectOrDomain(project);
+				command.setActorContainer(project);
+				command.setName(source.getName());
+				command.setText(textOf(source));
+			} else if (fills(existing, source)) {
+				command.setActor(existing);
+				command.setText(textOf(source));
+			} else {
+				record(source, existing, false);
+				return existing;
+			}
+			Actor copy = commandHandler.execute(command).getActor();
+			record(source, copy, existing == null);
+			return copy;
+		}
+
+		Goal goal(Goal source) throws Exception {
+			if (copies.get(source) instanceof Goal done) {
+				return done;
+			}
+			Goal existing = find(() -> projectRepository.findGoalByProjectOrDomainAndName(project,
+					source.getName()));
+			EditGoalCommand command = commands.newEditGoalCommand();
+			command.setEditedBy(by);
+			if (existing == null) {
+				command.setGoalContainer(project);
+				command.setName(source.getName());
+				command.setText(textOf(source));
+			} else if (fills(existing, source)) {
+				command.setGoal(existing);
+				command.setText(textOf(source));
+			} else {
+				record(source, existing, false);
+				return existing;
+			}
+			Goal copy = commandHandler.execute(command).getGoal();
+			record(source, copy, existing == null);
+			return copy;
+		}
+
+		Story story(Story source) throws Exception {
+			if (copies.get(source) instanceof Story done) {
+				return done;
+			}
+			Story existing = find(() -> projectRepository.findStoryByProjectOrDomainAndName(project,
+					source.getName()));
+			Actor primary = source.getPrimaryActor() == null ? null : actor(source.getPrimaryActor());
+			EditStoryCommand command = commands.newEditStoryCommand();
+			command.setEditedBy(by);
+			if (existing == null) {
+				command.setStoryContainer(project);
+				command.setName(source.getName());
+				command.setText(textOf(source));
+				if (source.getStoryType() != null) {
+					command.setStoryTypeName(source.getStoryType().name());
+				}
+				if (primary != null) {
+					command.setPrimaryActorName(primary.getName());
+				}
+			} else if (fills(existing, source)) {
+				command.setStory(existing);
+				command.setText(textOf(source));
+			} else {
+				record(source, existing, false);
+				return existing;
+			}
+			Story copy = commandHandler.execute(command).getStory();
+			record(source, copy, existing == null);
+			return copy;
+		}
+
+		Scenario scenario(Scenario source) throws Exception {
+			if (copies.get(source) instanceof Scenario done) {
+				return done;
+			}
+			Scenario existing = find(() -> projectRepository.findScenarioByProjectOrDomainAndName(
+					project, source.getName()));
+			if (existing == null) {
+				refuseStepNamed(source.getName());
+				EditScenarioCommand command = commands.newEditScenarioCommand();
+				command.setEditedBy(by);
+				command.setProjectOrDomain(project);
+				command.setName(source.getName());
+				command.setText(textOf(source));
+				if (source.getType() != null) {
+					command.setScenarioTypeName(source.getType().name());
+				}
+				List<EditScenarioStepCommand> steps = new ArrayList<>();
+				for (Step step : source.getSteps()) {
+					steps.add(stepCommand(step));
+				}
+				command.setStepCommands(steps);
+				Scenario copy = commandHandler.execute(command).getScenario();
+				record(source, copy, true);
+				return copy;
+			}
+			// Fill: a blank description, and the domain's steps the scenario doesn't have, appended.
+			Set<String> have = new LinkedHashSet<>();
+			for (Step step : existing.getSteps()) {
+				have.add(normalize(step.getName()));
+			}
+			List<Step> missing = new ArrayList<>();
+			for (Step step : source.getSteps()) {
+				if (have.add(normalize(step.getName()))) {
+					missing.add(step);
+				}
+			}
+			boolean text = fills(existing, source);
+			if (missing.isEmpty() && !text) {
+				record(source, existing, false);
+				return existing;
+			}
+			EditScenarioCommand command = commands.newEditScenarioCommand();
+			command.setEditedBy(by);
+			command.setProjectOrDomain(project);
+			command.setScenario(existing);
+			if (text) {
+				command.setText(textOf(source));
+			}
+			if (!missing.isEmpty()) {
+				List<EditScenarioStepCommand> steps = new ArrayList<>();
+				for (Step step : existing.getSteps()) {
+					steps.add(keep(step));
+				}
+				for (Step step : missing) {
+					steps.add(stepCommand(step));
+				}
+				command.setStepCommands(steps);
+			}
+			Scenario copy = commandHandler.execute(command).getScenario();
+			record(source, copy, false);
+			return copy;
+		}
+
+		/** The command that puts a domain step (or sub-scenario) in a project scenario. */
+		private EditScenarioStepCommand stepCommand(Step step) throws Exception {
+			if (step instanceof Scenario sub) {
+				return keep(scenario(sub));
+			}
+			Step existing = find(() -> projectRepository.findStepByProjectOrDomainAndName(project,
+					step.getName()));
+			if (existing != null) {
+				return keep(existing);
+			}
+			EditScenarioStepCommand command = commands.newEditScenarioStepCommand();
+			command.setEditedBy(by);
+			command.setProjectOrDomain(project);
+			command.setName(step.getName());
+			command.setText(step.getText());
+			if (step.getType() != null) {
+				command.setScenarioTypeName(step.getType().name());
+			}
+			if (step.getActorRole() != null) {
+				command.setActorRoleName(step.getActorRole().name());
+			}
+			if (step.getActor() != null) {
+				command.setActorName(actor(step.getActor()).getName());
+			}
+			return command;
+		}
+
+		/** A step command that keeps a project step or sub-scenario as it is. */
+		private EditScenarioStepCommand keep(Step step) {
+			if (step instanceof Scenario scenario) {
+				EditScenarioCommand command = commands.newEditScenarioCommand();
+				command.setEditedBy(by);
+				command.setProjectOrDomain(project);
+				command.setScenario(scenario);
+				return command;
+			}
+			EditScenarioStepCommand command = commands.newEditScenarioStepCommand();
+			command.setEditedBy(by);
+			command.setProjectOrDomain(project);
+			command.setStep(step);
+			return command;
+		}
+
+		/** A plain step can't share a scenario's name (one table, one name constraint). */
+		private void refuseStepNamed(String name) {
+			Step step = find(() -> projectRepository.findStepByProjectOrDomainAndName(project, name));
+			if (step != null && !(EntityProxyInterceptor.unwrap(step) instanceof Scenario)) {
+				throw new IllegalStateException("the project has a step named \"" + name
+						+ "\", so the domain's scenario of that name can't be added");
+			}
+		}
+
+		UseCase useCase(UseCase source) throws Exception {
+			if (copies.get(source) instanceof UseCase done) {
+				return done;
+			}
+			UseCase existing = find(() -> projectRepository.findUseCaseByProjectOrDomainAndName(
+					project, source.getName()));
+			Scenario scenario = source.getScenario() == null ? null : scenario(source.getScenario());
+			if (existing == null) {
+				Actor primary = actor(source.getPrimaryActor());
+				UseCase copy;
+				if (scenario == null) {
+					EditUseCaseCommand command = commands.newEditUseCaseCommand();
+					command.setEditedBy(by);
+					command.setProjectOrDomain(project);
+					command.setName(source.getName());
+					command.setText(textOf(source));
+					command.setPrimaryActorName(primary.getName());
+					copy = commandHandler.execute(command).getUseCase();
+				} else {
+					// EditUseCase always makes a new scenario named for the use case; this one has
+					// the domain's, so the use case is stored as EditUseCase stores it, with that
+					// scenario. Its Edit permission was checked before the copy began.
+					User user = EntityProxyInterceptor.unwrap(projectRepository.get(by));
+					Actor actor = EntityProxyInterceptor.unwrap(projectRepository.get(primary));
+					Project target = EntityProxyInterceptor.unwrap(projectRepository.get(project));
+					UseCaseImpl impl = EntityProxyInterceptor.unwrap(projectRepository.persist(
+							new UseCaseImpl(target, actor, user, source.getName(), textOf(source),
+									EntityProxyInterceptor.unwrap(projectRepository.get(scenario)))));
+					target.getUseCases().add(impl);
+					actor.getReferers().add(impl);
+					copy = impl;
+				}
+				record(source, copy, true);
+				return copy;
+			}
+			UseCase copy = existing;
+			if (fills(existing, source)) {
+				EditUseCaseCommand command = commands.newEditUseCaseCommand();
+				command.setEditedBy(by);
+				command.setProjectOrDomain(project);
+				command.setUseCase(existing);
+				command.setText(textOf(source));
+				copy = commandHandler.execute(command).getUseCase();
+			}
+			if (scenario != null && copy.getScenario() == null) {
+				SetPrimaryScenarioOnUseCaseCommand command = commands
+						.newSetPrimaryScenarioOnUseCaseCommand();
+				command.setEditedBy(by);
+				command.setUseCase(copy);
+				command.setScenario(scenario);
+				copy = commandHandler.execute(command).getUseCase();
+			}
+			record(source, copy, false);
+			return copy;
+		}
+
+		/**
+		 * The links between the copied entities: each container's goals, actors and stories, and
+		 * goal relations, to the project's entities of the same name. One that the project lacks is
+		 * skipped.
+		 */
+		void links() throws Exception {
+			for (Map.Entry<Object, ProjectOrDomainEntity> entry : new ArrayList<>(copies.entrySet())) {
+				Object source = entry.getKey();
+				ProjectOrDomainEntity copy = entry.getValue();
+				if (source instanceof GoalContainer container && copy instanceof GoalContainer target) {
+					for (Goal goal : container.getGoals()) {
+						Goal match = match(goal, () -> projectRepository
+								.findGoalByProjectOrDomainAndName(project, goal.getName()));
+						if (match != null && !containsReal(target.getGoals(), match)) {
+							AddGoalToGoalContainerCommand command = commands
+									.newAddGoalToGoalContainerCommand();
+							command.setEditedBy(by);
+							command.setGoal(match);
+							command.setGoalContainer(target);
+							commandHandler.execute(command);
+						}
+					}
+				}
+				if (source instanceof ActorContainer container && copy instanceof ActorContainer target) {
+					for (Actor actor : container.getActors()) {
+						Actor match = match(actor, () -> projectRepository
+								.findActorByProjectOrDomainAndName(project, actor.getName()));
+						if (match != null && !containsReal(target.getActors(), match)) {
+							AddActorToActorContainerCommand command = commands
+									.newAddActorToActorContainerCommand();
+							command.setEditedBy(by);
+							command.setActor(match);
+							command.setActorContainer(target);
+							commandHandler.execute(command);
+						}
+					}
+				}
+				if (source instanceof StoryContainer container && copy instanceof StoryContainer target) {
+					for (Story story : container.getStories()) {
+						Story match = match(story, () -> projectRepository
+								.findStoryByProjectOrDomainAndName(project, story.getName()));
+						if (match != null && !containsReal(target.getStories(), match)) {
+							AddStoryToStoryContainerCommand command = commands
+									.newAddStoryToStoryContainerCommand();
+							command.setEditedBy(by);
+							command.setStory(match);
+							command.setStoryContainer(target);
+							commandHandler.execute(command);
+						}
+					}
+				}
+				if (source instanceof Goal goal && copy instanceof Goal from) {
+					for (GoalRelation relation : goal.getRelationsFromThisGoal()) {
+						Goal to = match(relation.getToGoal(), () -> projectRepository
+								.findGoalByProjectOrDomainAndName(project, relation.getToGoal().getName()));
+						if (to == null || hasRelation(from, to, relation)) {
+							continue;
+						}
+						EditGoalRelationCommand command = commands.newEditGoalRelationCommand();
+						command.setEditedBy(by);
+						command.setProjectOrDomain(project);
+						command.setFromGoal(from.getName());
+						command.setToGoal(to.getName());
+						command.setRelationType(relation.getRelationType().name());
+						commandHandler.execute(command);
+					}
+				}
+			}
+		}
+
+		/** The domain entities' tags, on the project entities they were matched to. */
+		void tags() {
+			TagImportHandler handler = tagImportHandler.getIfAvailable();
+			if (handler == null) {
+				return;
+			}
+			for (Map.Entry<Object, ProjectOrDomainEntity> entry : copies.entrySet()) {
+				String type = taggableType(entry.getKey());
+				if (type == null) {
+					continue;
+				}
+				Long id = ((ProjectOrDomainEntity) entry.getKey()).getId();
+				@SuppressWarnings("unchecked")
+				List<Object[]> rows = entityManager.createNativeQuery("SELECT t.category, t.`value` FROM tag t"
+						+ " JOIN tag_taggable tt ON tt.tag_id = t.id"
+						+ " WHERE tt.taggable_type = :type AND tt.taggable_id = :id")
+						.setParameter("type", type).setParameter("id", id).getResultList();
+				for (Object[] row : rows) {
+					String category = (String) row[0];
+					String value = (String) row[1];
+					String token = category == null || category.isBlank() ? value : category + ":" + value;
+					handler.assignImportedTag(entry.getValue(), token, by);
+				}
+			}
+		}
+
+		/** A DERIVED_FROM link from each entity this copy created to the domain. */
+		void provenance(Domain domain, String fragment) {
+			ProvenanceStore store = provenanceStore.getIfAvailable();
+			if (store == null || created.isEmpty()) {
+				return;
+			}
+			ExternalSource source = store.recordSource(new ProvenanceStore.SourceSpec(project.getId(),
+					SOURCE_SYSTEM, domain.getKey(), null, null, domain.getName(),
+					"v" + domain.getDomainVersion()), by).source();
+			for (ProjectOrDomainEntity entity : created) {
+				store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
+						ProvenanceEntityTypes.nameOf(entity), entity.getId(), fragment, null,
+						source.getContentHash(), SourceLinks.fingerprint(entity)), by);
+			}
+		}
+
+		@SuppressWarnings("unchecked")
+		private <T> T match(T source, java.util.function.Supplier<T> byName) {
+			ProjectOrDomainEntity copy = copies.get(source);
+			if (copy != null) {
+				return (T) copy;
+			}
+			return find(byName);
+		}
+	}
+
+	private static String taggableType(Object entity) {
+		for (Map.Entry<Class<?>, String> type : TAGGABLE.entrySet()) {
+			if (type.getKey().isInstance(entity)
+					&& !(type.getKey() == Scenario.class && !(entity instanceof Scenario))) {
+				return type.getValue();
+			}
+		}
+		return null;
+	}
+
+	private static boolean hasRelation(Goal from, Goal to, GoalRelation like) {
+		for (GoalRelation existing : from.getRelationsFromThisGoal()) {
+			if (existing.getRelationType() == like.getRelationType()
+					&& sameEntity(existing.getToGoal(), to)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean containsReal(Collection<?> items, Object wanted) {
+		for (Object item : items) {
+			if (sameEntity(item, wanted)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean sameEntity(Object a, Object b) {
+		Object ra = EntityProxyInterceptor.unwrap(a);
+		Object rb = EntityProxyInterceptor.unwrap(b);
+		if (ra == rb) {
+			return true;
+		}
+		if (ra instanceof ProjectOrDomainEntity ea && rb instanceof ProjectOrDomainEntity eb) {
+			return ea.getId() != null && ea.getId().equals(eb.getId());
+		}
+		return false;
+	}
+
+	/** The entity a finder names, or null when it throws "no such entity". */
+	private static <T> T find(java.util.function.Supplier<T> finder) {
+		try {
+			return EntityProxyInterceptor.unwrap(finder.get());
+		} catch (NoSuchEntityException e) {
+			return null;
+		} catch (EntityException e) {
+			if (e.getCause() instanceof NoSuchEntityException || e instanceof NoSuchEntityException) {
+				return null;
+			}
+			throw e;
+		}
+	}
+
+	/** True when {@code existing}'s description is blank and the domain's isn't. */
+	private static boolean fills(Object existing, Object source) {
+		String have = textOf(existing);
+		String domain = textOf(source);
+		return (have == null || have.isBlank()) && domain != null && !domain.isBlank();
+	}
+
+	private static String textOf(Object entity) {
+		return entity instanceof TextEntity text ? text.getText() : null;
+	}
+
+	private static String normalize(String name) {
+		return name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
+	}
+}

@@ -122,5 +122,9 @@
       <xs:element name="question" type="tns:domainQuestion" form="qualified" minOccurs="0"
                   maxOccurs="unbounded"/>
     </xs:sequence>
+    <!-- #515: names the option across versions, so a question raised from one version can still
+         be answered after a later one loads. Without it, the option is named by its place in the
+         file. -->
+    <xs:attribute name="id" type="xs:ID" use="optional"/>
   </xs:complexType>
 </xs:schema>

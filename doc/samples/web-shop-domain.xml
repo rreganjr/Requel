@@ -84,7 +84,7 @@
     <questions>
         <question severity="HIGH">
             <text>Who takes the card payments: a payment provider, or the shop itself?</text>
-            <option>
+            <option id="o-provider">
                 <text>A payment provider</text>
                 <adds>
                     <ref id="g-no-card-data"/>
@@ -92,10 +92,10 @@
                 </adds>
                 <question severity="MEDIUM">
                     <text>Does the payment provider host the checkout page?</text>
-                    <option>
+                    <option id="o-provider-hosted">
                         <text>Yes, the provider's hosted page</text>
                     </option>
-                    <option>
+                    <option id="o-provider-fields">
                         <text>No, the provider's fields in our page</text>
                         <adds>
                             <ref id="g-pci"/>
@@ -103,7 +103,7 @@
                     </option>
                 </question>
             </option>
-            <option>
+            <option id="o-shop">
                 <text>The shop itself</text>
                 <adds>
                     <ref id="g-pci"/>
@@ -112,10 +112,10 @@
         </question>
         <question severity="MEDIUM">
             <text>Do customers need accounts?</text>
-            <option>
+            <option id="o-guest">
                 <text>No, guest checkout only</text>
             </option>
-            <option>
+            <option id="o-accounts">
                 <text>Yes</text>
                 <adds>
                     <ref id="uc-sign-in"/>

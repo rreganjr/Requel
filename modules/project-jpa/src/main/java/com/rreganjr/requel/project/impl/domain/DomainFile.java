@@ -44,8 +44,11 @@ final class DomainFile {
 	record QuestionDraft(String severity, String text, List<OptionDraft> options) {
 	}
 
-	/** An option as written: its text, the ids it adds, and the questions it raises. */
-	record OptionDraft(String text, List<String> adds, List<QuestionDraft> questions) {
+	/**
+	 * An option as written: its id (#515, null when it has none), its text, the ids it adds, and the
+	 * questions it raises.
+	 */
+	record OptionDraft(String id, String text, List<String> adds, List<QuestionDraft> questions) {
 	}
 
 	private final String key;
@@ -160,6 +163,8 @@ final class DomainFile {
 	}
 
 	private static OptionDraft readOption(XMLStreamReader reader) throws XMLStreamException {
+		String id = reader.getAttributeValue(null, "id");
+		id = id == null || id.isBlank() ? null : id.trim();
 		String text = null;
 		List<String> adds = new ArrayList<>();
 		List<QuestionDraft> questions = new ArrayList<>();
@@ -184,7 +189,7 @@ final class DomainFile {
 			default -> skip(reader);
 			}
 		}
-		return new OptionDraft(text, adds, questions);
+		return new OptionDraft(id, text, adds, questions);
 	}
 
 	/** Skips past the end of the element the reader is on the start of. */

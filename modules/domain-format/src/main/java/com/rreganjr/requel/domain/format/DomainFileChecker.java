@@ -50,7 +50,8 @@ import javax.xml.stream.XMLStreamReader;
  * <ul>
  * <li>an option's {@code ref} must name a goal, actor, story, use case, scenario or glossary term
  * in the file; a dangling ref is reported at the ref (the schema reports it at the end of the
- * file), and a ref to a step is refused: a step comes with its scenario;</li>
+ * file), and a ref to a step is refused: a step comes with its scenario; so is a ref to an
+ * option's {@code id} (#515);</li>
  * <li>a use case needs a {@code primaryActorRef};</li>
  * <li>a question needs an option (the schema says so too);</li>
  * <li>a question may not raise, further down its own branch, a question with the same text. A
@@ -102,6 +103,7 @@ public final class DomainFileChecker {
 		String key = null;
 		Integer version = null;
 		Map<String, String> entityTypes = new HashMap<>();
+		Set<String> optionIds = new HashSet<>();
 		List<Ref> refs = new ArrayList<>();
 		boolean wellFormed = true;
 		try {
@@ -145,6 +147,10 @@ public final class DomainFileChecker {
 						if (name.equals("option") && "question".equals(parent) && !questions.isEmpty()) {
 							questions.peek().options++;
 							optionText = null;
+							String id = reader.getAttributeValue(null, "id");
+							if (id != null) {
+								optionIds.add(id.trim()); // #515
+							}
 						}
 						if (name.equals("text") && "question".equals(parent) && !questions.isEmpty()) {
 							Question question = questions.peek();
@@ -194,7 +200,10 @@ public final class DomainFileChecker {
 			for (Ref ref : refs) {
 				String type = entityTypes.get(ref.id());
 				String option = ref.option() == null ? "an option" : "the option \"" + ref.option() + "\"";
-				if (type == null) {
+				if (type == null && optionIds.contains(ref.id())) {
+					problems.add(new DomainProblem(ref.line(), option + " adds the option '" + ref.id()
+							+ "'; an option adds entities, and the questions written inside it follow on"));
+				} else if (type == null) {
 					danglingIds.add(ref.id());
 					problems.add(new DomainProblem(ref.line(), option + " adds '" + ref.id()
 							+ "', which no goal, actor, story, use case, scenario or glossary term in the file has"));

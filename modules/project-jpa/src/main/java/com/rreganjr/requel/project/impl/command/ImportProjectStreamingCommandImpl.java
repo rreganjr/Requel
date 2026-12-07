@@ -313,6 +313,9 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         var positionDrafts = positionStaxImporter.readPositions(new ByteArrayInputStream(xmlBytes));
         positionDrafts.forEach(draft -> positionAssembler.assemble(draft, unitOfWork));
 
+        // #515: the annotations on the project itself
+        recordAnnotationLinks(annotationLinks, targetProject, metadata.annotationRefs());
+
         // Import annotations (notes/issues) with positions already cached.
         var annotationDrafts = annotationStaxImporter.readAnnotations(new ByteArrayInputStream(xmlBytes));
         annotationDrafts.forEach(draft -> annotationAssembler.assemble(draft, unitOfWork));
@@ -779,6 +782,10 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             String projectName = null;
             String organizationName = null;
             String description = null;
+            // #515: the annotations on the project itself (a domain question is an issue on the
+            // project), which no entity draft carries
+            java.util.Set<String> annotationRefs = new java.util.LinkedHashSet<>();
+            boolean inProjectAnnotations = false;
             boolean insideProject = false;
             int depthWithinProject = 0;
             while (reader.hasNext()) {
@@ -801,11 +808,24 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                             description = reader.getElementText();
                             depthWithinProject--;
                             continue;
+                        } else if (depthWithinProject == 1 && "annotations".equals(reader.getLocalName())) {
+                            inProjectAnnotations = true;
+                        } else if (depthWithinProject == 2 && inProjectAnnotations
+                                && "annotationRef".equals(reader.getLocalName())) {
+                            String ref = reader.getElementText().trim();
+                            if (!ref.isEmpty()) {
+                                annotationRefs.add(ref);
+                            }
+                            // the reader is on the ref's end tag, which brings the depth back to 1
+                            continue;
                         }
                     }
                 } else if (eventType == XMLStreamConstants.END_ELEMENT && insideProject) {
                     if (depthWithinProject == 0 && "project".equals(reader.getLocalName())) {
                         break;
+                    }
+                    if (depthWithinProject == 1 && "annotations".equals(reader.getLocalName())) {
+                        inProjectAnnotations = false;
                     }
                     if (depthWithinProject > 0) {
                         depthWithinProject--;
@@ -814,7 +834,7 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                 reader.next();
             }
             reader.close();
-            return new ProjectMetadata(projectName, organizationName, description);
+            return new ProjectMetadata(projectName, organizationName, description, annotationRefs);
         } catch (XMLStreamException e) {
             throw new ImportException("Unable to parse project metadata", e);
         }
@@ -831,7 +851,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         }
     }
 
-    private record ProjectMetadata(String name, String organizationName, String description) {}
+    private record ProjectMetadata(String name, String organizationName, String description,
+            java.util.Set<String> annotationRefs) {}
 
     private void addUserAsStakeholder(Project project, User user, User editedBy) {
         addUserAsStakeholder(project, user, editedBy,

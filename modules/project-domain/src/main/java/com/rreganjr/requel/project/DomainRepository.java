@@ -42,4 +42,19 @@ public interface DomainRepository {
 	 * @return the domain entity a bundle member names, or empty if it is gone
 	 */
 	Optional<ProjectOrDomainEntity> findBundleMember(Domain domain, DomainBundleMember member);
+
+	/**
+	 * #515: the option of the loaded domain with the key that has the ref.
+	 *
+	 * @return the option, or empty when no domain has the key or its loaded version has no such
+	 *         option
+	 */
+	Optional<DomainOption> findOption(String key, String optionRef);
+
+	/**
+	 * #515: the entity types in that option's bundle, read without loading the option, for an
+	 * authorization check that may run outside a transaction.
+	 */
+	java.util.Set<DomainBundleMember.DomainEntityType> findOptionBundleTypes(String key,
+			String optionRef);
 }

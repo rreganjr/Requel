@@ -77,10 +77,10 @@ class DomainFileCheckerTest {
 	@Test
 	void anEmptyQuestionIsReportedAtTheQuestion() throws IOException {
 		String xml = example().replace("""
-				            <option>
+				            <option id="o-guest">
 				                <text>No, guest checkout only</text>
 				            </option>
-				            <option>
+				            <option id="o-accounts">
 				                <text>Yes</text>
 				                <adds>
 				                    <ref id="uc-sign-in"/>
@@ -95,6 +95,40 @@ class DomainFileCheckerTest {
 			assertThat(problem.message()).contains("has no options");
 		});
 		assertThat(problems).allMatch(problem -> problem.line() > 0);
+	}
+
+	@Test
+	void aRefToAnOptionIsReportedAtTheRef() throws IOException {
+		String xml = example().replace("<ref id=\"sc-sign-in\"/>", "<ref id=\"o-guest\"/>");
+		List<DomainProblem> problems = problems(xml);
+		assertThat(problems).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<ref id=\"o-guest\"/>"));
+			assertThat(problem.message()).contains("the option 'o-guest'");
+		});
+	}
+
+	@Test
+	void aDuplicateOptionIdIsReported() throws IOException {
+		String xml = example().replace("<option id=\"o-guest\">", "<option id=\"o-shop\">");
+		assertThat(problems(xml)).anySatisfy(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<text>No, guest checkout only</text>") - 1);
+			assertThat(problem.message()).contains("o-shop");
+		});
+	}
+
+	@Test
+	void anOptionIdThatIsAlsoAnEntityIdIsReported() throws IOException {
+		String xml = example().replace("<option id=\"o-guest\">", "<option id=\"g-pci\">");
+		assertThat(problems(xml)).anySatisfy(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<option id=\"g-pci\">"));
+			assertThat(problem.message()).contains("g-pci");
+		});
+	}
+
+	@Test
+	void anOptionNeedsNoId() throws IOException {
+		String xml = example().replace("<option id=\"o-guest\">", "<option>");
+		assertThat(problems(xml)).isEmpty();
 	}
 
 	@Test

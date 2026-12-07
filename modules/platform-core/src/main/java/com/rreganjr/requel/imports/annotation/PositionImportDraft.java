@@ -38,6 +38,10 @@ public class PositionImportDraft {
     private final String actorName;
     /** #468: addActorToUseCasePosition's use case. */
     private final String useCaseName;
+    /** #515: applyDomainOptionPosition's domain, version and option. */
+    private final String domainKey;
+    private final Integer domainVersion;
+    private final String optionRef;
     private final Set<String> argumentExternalIds;
     private final java.util.List<ArgumentDraft> arguments;
 
@@ -53,6 +57,9 @@ public class PositionImportDraft {
         this.actorRole = builder.actorRole;
         this.actorName = builder.actorName;
         this.useCaseName = builder.useCaseName;
+        this.domainKey = builder.domainKey;
+        this.domainVersion = builder.domainVersion;
+        this.optionRef = builder.optionRef;
         this.argumentExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.argumentExternalIds));
         this.arguments = java.util.List.copyOf(builder.arguments);
     }
@@ -109,6 +116,18 @@ public class PositionImportDraft {
         return useCaseName;
     }
 
+    public String getDomainKey() {
+        return domainKey;
+    }
+
+    public Integer getDomainVersion() {
+        return domainVersion;
+    }
+
+    public String getOptionRef() {
+        return optionRef;
+    }
+
     public Set<String> getArgumentExternalIds() {
         return argumentExternalIds;
     }
@@ -131,6 +150,9 @@ public class PositionImportDraft {
         private String actorRole;
         private String actorName;
         private String useCaseName;
+        private String domainKey;
+        private Integer domainVersion;
+        private String optionRef;
         private Set<String> argumentExternalIds = new HashSet<>();
         private java.util.List<ArgumentDraft> arguments = new java.util.ArrayList<>();
 
@@ -166,6 +188,15 @@ public class PositionImportDraft {
         }
         public Builder useCaseName(String useCaseName) {
             this.useCaseName = useCaseName; return this;
+        }
+        public Builder domainKey(String domainKey) {
+            this.domainKey = domainKey; return this;
+        }
+        public Builder domainVersion(Integer domainVersion) {
+            this.domainVersion = domainVersion; return this;
+        }
+        public Builder optionRef(String optionRef) {
+            this.optionRef = optionRef; return this;
         }
         public Builder argumentExternalIds(Set<String> ids) {
             if (ids != null) this.argumentExternalIds.addAll(ids);

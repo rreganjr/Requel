@@ -135,7 +135,18 @@ public class AuthorizingCommandHandler implements CommandHandler {
             return;
         }
 
-        if (req instanceof RequiresSystemRole r) {
+        check(command, user, req);
+        log.trace("Authorization check passed for {} by user {}",
+                command.getClass().getSimpleName(), user.getUsername());
+    }
+
+    private void check(AuthorizableCommand command, User user, AuthorizationRequirement req) {
+        if (req instanceof RequiresAll all) {
+            // #515: each in turn; the first that fails refuses the command
+            for (AuthorizationRequirement each : all.requirements()) {
+                check(command, user, each);
+            }
+        } else if (req instanceof RequiresSystemRole r) {
             if (!user.hasRole(r.roleType())) {
                 throw new AuthorizationException(
                         "Requires role: " + r.roleType().getSimpleName());
@@ -171,8 +182,6 @@ public class AuthorizingCommandHandler implements CommandHandler {
                 checkStakeholderPermission(command, user, r.entityType(), r.permissionType());
             }
         }
-        log.trace("Authorization check passed for {} by user {}",
-                command.getClass().getSimpleName(), user.getUsername());
     }
 
     /**

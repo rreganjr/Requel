@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- #514: the test fixture domain, loaded at startup in every IT context. -->
+<!-- #514: the test fixture domain, loaded at startup in every IT context. #515: two options have
+     ids and two don't, so a position names its option both ways. -->
 <domain xmlns="http://www.rreganjr.com/requel" key="fixture-domain" version="1">
     <name>Fixture Domain</name>
     <description>A small domain the domain tests load.</description>
@@ -75,7 +76,7 @@
     <questions>
         <question severity="HIGH">
             <text>Is this self-hosted, or built on a site builder?</text>
-            <option>
+            <option id="O-SELF">
                 <text>Self-hosted</text>
                 <adds>
                     <ref id="G3"/>
@@ -83,7 +84,7 @@
                 </adds>
                 <question severity="MEDIUM">
                     <text>Who patches the server?</text>
-                    <option>
+                    <option id="O-TEAM">
                         <text>Our team</text>
                     </option>
                     <option>
