@@ -41,6 +41,32 @@ class StubProjectQueryGateway implements QueryGateway {
 		return new ServerInfoDto("2.2.0", "8f67ab9", null, null);
 	}
 
+	/** #514. */
+	String lastDomainKey;
+
+	@Override
+	public List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
+		return List.of(new com.rreganjr.requel.service.api.dto.DomainSummaryDto("web-application",
+				"Web Application", "A starter for a website", 2, 12, 4));
+	}
+
+	@Override
+	public com.rreganjr.requel.service.api.dto.DomainDto getDomain(String key) {
+		lastDomainKey = key;
+		var none = new com.rreganjr.requel.service.api.dto.DomainDto.DomainEntitiesDto(List.of(),
+				List.of(), List.of(), List.of(), List.of(), List.of());
+		var goal = new com.rreganjr.requel.service.api.dto.DomainDto.DomainEntityDto(7L, "GOAL",
+				"Live within the plan", null, List.of("constraint"), List.of());
+		var adds = new com.rreganjr.requel.service.api.dto.DomainDto.DomainEntitiesDto(List.of(goal),
+				List.of(), List.of(), List.of(), List.of(), List.of());
+		var option = new com.rreganjr.requel.service.api.dto.DomainDto.DomainOptionDto(2L,
+				"A site builder", adds, List.of());
+		var question = new com.rreganjr.requel.service.api.dto.DomainDto.DomainQuestionDto(1L,
+				"Self-hosted or a site builder?", "HIGH", List.of(option));
+		return new com.rreganjr.requel.service.api.dto.DomainDto(key, "Web Application", null, 2,
+				none, List.of(question));
+	}
+
 	@Override
 	public List<ProjectDto> listProjects() {
 		return List.of(project());

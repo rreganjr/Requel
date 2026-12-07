@@ -424,6 +424,15 @@ the project definition commands given `organizationName` instead of `projectName
 `RequiresSystemRole(SystemAdminUserRole.class)` rather than `AssistantDefinition[Edit]` on a
 project.
 
+Domains (#514) are open to read and closed to write. `GET /api/domains` and
+`GET /api/domains/{key}` are under `/api/**`, so anyone signed in reads them; a domain has no
+stakeholders and no project permission applies. Loading one is the `LoadDomain` command, whose
+`getAuthorizationRequirement()` returns `RequiresSystemRole(SystemAdminUserRole.class)`: a domain is
+visible to every user of the install. `LoadDomain` is on the gateway allowlist so the CLI and MCP
+clients can load domains; the role check is still the command's. No project read or command
+reaches a domain's entities: project commands look entities up within the named project, and
+`ProjectRepository.findById` treats an entity a domain owns as not found.
+
 ## 4. Angular Permission Exposure
 
 The Angular app needs permission information to configure the UI (show/hide edit buttons, delete buttons, etc.).

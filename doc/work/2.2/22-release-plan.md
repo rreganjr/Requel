@@ -115,7 +115,7 @@ pages in Phase 4 start from the finished cleanup.
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 27 | #514 Domain type, file format and loader, browse-only view | 8 | Decide at review: name uniqueness across projects and domains; whether assistants see domain entities. |
+| 27 | #514 Domain type, file format and loader, browse-only view | 8 | Decided at review (2026-12-06): names stay unique per type, so a domain may share a project's name (no migration); assistants don't see domain entities. |
 | 28 | #517 File format guide and validation | 2 | Right after #514, while the format is fresh. |
 | 29 | #515 Option position applies its bundle | 5 | Provenance (#272) records domain, version and option. |
 | 30 | #516 Wizard checkboxes and Add domain | 3 | |

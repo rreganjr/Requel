@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.project.imports;
 
+import com.rreganjr.requel.project.ProjectOrDomain;
+
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.ActorRole;
 
@@ -27,7 +29,6 @@ import com.rreganjr.requel.imports.AggregateAssembler;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.ScenarioImportDraft;
-import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ScenarioType;
 import com.rreganjr.requel.project.impl.ScenarioImpl;
 import com.rreganjr.requel.project.impl.StepImpl;
@@ -41,11 +42,11 @@ import org.springframework.util.StringUtils;
  */
 public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft, StepImpl> {
 
-    private final Project project;
+    private final ProjectOrDomain project; // #514: a domain loads through the same assemblers
     private final UserRepository userRepository;
     private final User defaultCreatedBy;
 
-    public ScenarioAssembler(Project project, UserRepository userRepository, User defaultCreatedBy) {
+    public ScenarioAssembler(ProjectOrDomain project, UserRepository userRepository, User defaultCreatedBy) {
         this.project = project;
         this.userRepository = userRepository;
         this.defaultCreatedBy = defaultCreatedBy;

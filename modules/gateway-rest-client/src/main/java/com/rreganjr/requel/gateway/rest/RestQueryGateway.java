@@ -168,6 +168,18 @@ public class RestQueryGateway implements QueryGateway {
     }
 
     @Override
+    public java.util.List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
+        return http.get().uri(BASE + "/domains")
+                .retrieve().body(new ParameterizedTypeReference<>() { });
+    }
+
+    @Override
+    public com.rreganjr.requel.service.api.dto.DomainDto getDomain(String key) {
+        return http.get().uri(BASE + "/domains/{key}", key)
+                .retrieve().body(com.rreganjr.requel.service.api.dto.DomainDto.class);
+    }
+
+    @Override
     public java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
             String projectName) {
         return http.get().uri(BASE + "/projects/{name}/baselines", projectName)

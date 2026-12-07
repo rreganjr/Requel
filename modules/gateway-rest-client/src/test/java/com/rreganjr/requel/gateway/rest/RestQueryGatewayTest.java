@@ -65,6 +65,26 @@ class RestQueryGatewayTest {
         f.server().verify();
     }
 
+    /** #514. */
+    @Test
+    void listDomainsAndGetDomainCallTheGatewayEndpoints() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/domains"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("[{\"key\":\"web-application\",\"name\":\"Web\","
+                        + "\"version\":2,\"entityCount\":5,\"questionCount\":1}]",
+                        MediaType.APPLICATION_JSON));
+        f.server().expect(requestTo("/api/gateway/query/domains/web-application"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"key\":\"web-application\",\"name\":\"Web\","
+                        + "\"version\":2,\"questions\":[]}", MediaType.APPLICATION_JSON));
+
+        assertThat(f.gateway().listDomains()).singleElement()
+                .satisfies(d -> assertThat(d.questionCount()).isEqualTo(1));
+        assertThat(f.gateway().getDomain("web-application").version()).isEqualTo(2);
+        f.server().verify();
+    }
+
     /** Issue #449. */
     @Test
     void getServerInfoCallsGatewayEndpoint() {

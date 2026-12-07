@@ -78,7 +78,7 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
           @for (param of r.parameters ?? []; track param) {
             <div class="rrd-field">
               <label [for]="'rrd-' + param">{{ param }}</label>
-              <input pInputText [id]="'rrd-' + param" [value]="paramValues()[param] ?? ''"
+              <input pInputText [id]="'rrd-' + param" [value]="paramValue(param)"
                      (input)="setParam(param, $any($event.target).value)"
                      [attr.data-testid]="'report-run-param-' + param" maxlength="200" />
               @if (hintFor(param); as hint) {
@@ -167,6 +167,15 @@ export class ReportListComponent implements OnInit {
       return;
     }
     await this.run(r, {});
+  }
+
+  /**
+   * A parameter's value so far, or empty before anything is typed. In TypeScript rather than the
+   * template: the record's type says every key has a string, so the template's `?? ''` drew
+   * NG8102, but a parameter not yet typed in is undefined.
+   */
+  paramValue(name: string): string {
+    return this.paramValues()[name] ?? '';
   }
 
   setParam(name: string, value: string): void {

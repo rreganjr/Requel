@@ -20,12 +20,13 @@
  */
 package com.rreganjr.requel.project.imports;
 
+import com.rreganjr.requel.project.ProjectOrDomain;
+
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.imports.AggregateAssembler;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.GlossaryTermImportDraft;
-import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.requel.user.UserRepository;
 import java.util.Optional;
@@ -33,11 +34,11 @@ import org.springframework.util.StringUtils;
 
 public class GlossaryTermAssembler implements AggregateAssembler<GlossaryTermImportDraft, GlossaryTermImpl> {
 
-    private final Project project;
+    private final ProjectOrDomain project; // #514: a domain loads through the same assemblers
     private final UserRepository userRepository;
     private final User defaultCreatedBy;
 
-    public GlossaryTermAssembler(Project project, UserRepository userRepository, User defaultCreatedBy) {
+    public GlossaryTermAssembler(ProjectOrDomain project, UserRepository userRepository, User defaultCreatedBy) {
         this.project = project;
         this.userRepository = userRepository;
         this.defaultCreatedBy = defaultCreatedBy;

@@ -98,6 +98,31 @@ class McpReadServiceTest {
 		assertThat(objectMapper.valueToTree(tool.inputSchema()).path("properties").size()).isZero();
 	}
 
+	/** #514: the domain reads, by key. */
+	@Test
+	void callsTheDomainTools() {
+		Map<String, Object> list = service.callTool(json("""
+				{ "name": "listDomains", "arguments": {} }
+				"""));
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+				.contains("\"web-application\"").contains("\"questionCount\" : 4");
+
+		Map<String, Object> domain = service.callTool(json("""
+				{ "name": "getDomain", "arguments": { "key": "web-application" } }
+				"""));
+		assertThat(objectMapper.valueToTree(domain.get("content")).get(0).path("text").asText())
+				.contains("\"A site builder\"").contains("\"constraint\"");
+		assertThat(gateway.lastDomainKey).isEqualTo("web-application");
+	}
+
+	/** #514: getDomain needs a key. */
+	@Test
+	void getDomainWithoutAKeyIsInvalid() {
+		assertThatThrownBy(() -> service.callTool(json("""
+				{ "name": "getDomain", "arguments": {} }
+				"""))).isInstanceOf(McpInvalidParamsException.class).hasMessageContaining("key");
+	}
+
 	@Test
 	void callsOpenIssuesTool() {
 		Map<String, Object> response = service.callTool(json("""

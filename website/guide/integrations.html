@@ -128,6 +128,9 @@ requel import start -p Requel --file idea.txt --mode propose --wait   # draft th
 requel import show -p Requel --session 4              # review what was found
 requel import apply -p Requel --session 4 --accept-all
 requel report Requel gherkin --tag smoke -o requel.feature   # run a report
+requel domains                        # the domains on the server
+requel domain show web-application    # a domain's base set and questions
+requel domain load my-domain.xml      # load a domain file (system administrators)
 requel search Requel "project"
 requel commands                       # the commands you can run
 requel run EditGoal --input '{"projectName":"Requel","name":"A new goal"}'</code></pre>

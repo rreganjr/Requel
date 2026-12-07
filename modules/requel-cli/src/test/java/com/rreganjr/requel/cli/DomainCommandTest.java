@@ -1,0 +1,219 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.cli;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import com.rreganjr.requel.gateway.GatewayException;
+import com.rreganjr.requel.gateway.GatewayRequest;
+import com.rreganjr.requel.gateway.GatewayResult;
+import com.rreganjr.requel.gateway.QueryGateway;
+import com.rreganjr.requel.service.api.dto.DomainDto;
+import com.rreganjr.requel.service.api.dto.DomainDto.DomainEntitiesDto;
+import com.rreganjr.requel.service.api.dto.DomainDto.DomainEntityDto;
+import com.rreganjr.requel.service.api.dto.DomainDto.DomainOptionDto;
+import com.rreganjr.requel.service.api.dto.DomainDto.DomainQuestionDto;
+import com.rreganjr.requel.service.api.dto.DomainLoadResultDto;
+import com.rreganjr.requel.service.api.dto.DomainSummaryDto;
+
+import picocli.CommandLine;
+
+/** #514: {@code requel domains}, {@code requel domain show} and {@code requel domain load}. */
+class DomainCommandTest {
+
+	@TempDir
+	Path dir;
+
+	private final List<GatewayRequest> sent = new ArrayList<>();
+
+	@Test
+	void domainsListsEachKeyVersionAndCounts() {
+		QueryGateway gw = mock(QueryGateway.class);
+		when(gw.listDomains()).thenReturn(List.of(new DomainSummaryDto("web-application",
+				"Web Application", null, 2, 12, 4)));
+		DomainsCommand cmd = new DomainsCommand();
+		cmd.parent = root(OutputFormat.TEXT);
+		cmd.queryOverride = gw;
+
+		String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+		assertThat(out).contains("web-application  v2  Web Application  (entities=12 questions=4)");
+	}
+
+	@Test
+	void noDomains() {
+		QueryGateway gw = mock(QueryGateway.class);
+		when(gw.listDomains()).thenReturn(List.of());
+		DomainsCommand cmd = new DomainsCommand();
+		cmd.parent = root(OutputFormat.TEXT);
+		cmd.queryOverride = gw;
+
+		assertThat(capture(() -> cmd.call())).contains("No domains.");
+	}
+
+	@Test
+	void showPrintsTheBaseSetAndTheQuestionTree() {
+		QueryGateway gw = mock(QueryGateway.class);
+		when(gw.getDomain("web-application")).thenReturn(domain());
+		DomainCommand parent = new DomainCommand();
+		parent.parent = root(OutputFormat.TEXT);
+		DomainCommand.Show show = new DomainCommand.Show();
+		show.domainParent = parent;
+		show.key = "web-application";
+		show.queryOverride = gw;
+
+		String out = capture(() -> assertThat(show.call()).isEqualTo(ExitCode.SUCCESS));
+		assertThat(out).contains("Web Application  (web-application v2)")
+				.contains("Base set:\n  Goal: Pages load fast")
+				.contains("? [HIGH] Self-hosted or a site builder?")
+				.contains("  - A site builder")
+				.contains("+ Goal: Live within the plan  [constraint]")
+				.contains("? [MEDIUM] Which builder?");
+	}
+
+	@Test
+	void loadSendsTheFileAsBase64AndSaysWhatHappened() throws Exception {
+		byte[] xml = "<domain/>".getBytes(StandardCharsets.UTF_8);
+		Path file = Files.write(dir.resolve("web.xml"), xml);
+		DomainCommand.Load load = new DomainCommand.Load();
+		load.parent = command(request -> new GatewayResult(request.commandType(),
+				Map.of("key", "web-application", "version", 3, "outcome", "REPLACED",
+						"previousVersion", 2)));
+		load.file = file;
+
+		String out = capture(() -> assertThat(load.call()).isEqualTo(ExitCode.SUCCESS));
+		assertThat(sent.get(0).commandType()).isEqualTo("LoadDomain");
+		assertThat(sent.get(0).input()).isEqualTo(
+				Map.of("contentBase64", Base64.getEncoder().encodeToString(xml)));
+		assertThat(out).contains("Loaded web-application v3, replacing v2.");
+	}
+
+	@Test
+	void loadOfAMissingFileIsAUsageError() {
+		DomainCommand.Load load = new DomainCommand.Load();
+		load.parent = command(request -> {
+			throw new AssertionError("nothing is sent");
+		});
+		load.file = dir.resolve("missing.xml");
+		assertThat(load.call()).isEqualTo(ExitCode.USAGE);
+	}
+
+	@Test
+	void loadRefusedByTheServerExitsWithItsKind() {
+		DomainCommand.Load load = new DomainCommand.Load();
+		load.parent = command(request -> {
+			throw new GatewayException(GatewayException.Kind.UNAUTHORIZED, "SystemAdmin only");
+		});
+		load.file = writeQuietly("x.xml");
+		assertThat(load.call()).isEqualTo(ExitCode.forKind(GatewayException.Kind.UNAUTHORIZED));
+	}
+
+	@Test
+	void eachOutcomeReadsAsASentence() {
+		assertThat(DomainCommand.Load.describe(new DomainLoadResultDto("k", 1, "LOADED", null)))
+				.isEqualTo("Loaded k v1.");
+		assertThat(DomainCommand.Load.describe(new DomainLoadResultDto("k", 1, "UNCHANGED", 1)))
+				.isEqualTo("k v1 is already loaded; nothing changed.");
+		assertThat(DomainCommand.Load.describe(new DomainLoadResultDto("k", 1, "OLDER", 2)))
+				.isEqualTo("k v2 is loaded, newer than v1; nothing changed.");
+	}
+
+	@Test
+	void theyAreSubcommandsOfTheRoot() {
+		CommandLine root = new CommandLine(new RequelCli());
+		assertThat(root.getSubcommands()).containsKeys("domains", "domain");
+		assertThat(root.getSubcommands().get("domain").getSubcommands()).containsKeys("show", "load");
+	}
+
+	private Path writeQuietly(String name) {
+		try {
+			return Files.writeString(dir.resolve(name), "<domain/>");
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+	}
+
+	private DomainCommand command(com.rreganjr.requel.gateway.CommandGateway gateway) {
+		DomainCommand command = new DomainCommand();
+		command.parent = root(OutputFormat.TEXT);
+		command.commandGatewayOverride = request -> {
+			sent.add(request);
+			return gateway.execute(request);
+		};
+		return command;
+	}
+
+	private static RequelCli root(OutputFormat output) {
+		RequelCli root = new RequelCli();
+		root.url = "http://localhost:8080";
+		root.output = output;
+		return root;
+	}
+
+	private static DomainDto domain() {
+		DomainEntitiesDto none = new DomainEntitiesDto(List.of(), List.of(), List.of(), List.of(),
+				List.of(), List.of());
+		DomainEntitiesDto base = new DomainEntitiesDto(List.of(new DomainEntityDto(1L, "GOAL",
+				"Pages load fast", null, List.of(), List.of())), List.of(), List.of(), List.of(),
+				List.of(), List.of());
+		DomainEntitiesDto adds = new DomainEntitiesDto(List.of(new DomainEntityDto(2L, "GOAL",
+				"Live within the plan", null, List.of("constraint"), List.of())), List.of(),
+				List.of(), List.of(), List.of(), List.of());
+		DomainQuestionDto which = new DomainQuestionDto(3L, "Which builder?", "MEDIUM",
+				List.of(new DomainOptionDto(4L, "Wix", none, List.of())));
+		DomainQuestionDto hosting = new DomainQuestionDto(5L, "Self-hosted or a site builder?",
+				"HIGH", List.of(new DomainOptionDto(6L, "Self-hosted", none, List.of()),
+						new DomainOptionDto(7L, "A site builder", adds, List.of(which))));
+		return new DomainDto("web-application", "Web Application", null, 2, base, List.of(hosting));
+	}
+
+	private interface Body {
+		void run() throws Exception;
+	}
+
+	private static String capture(Body body) {
+		PrintStream original = System.out;
+		ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+		System.setOut(new PrintStream(buffer, true, StandardCharsets.UTF_8));
+		try {
+			body.run();
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		} finally {
+			System.setOut(original);
+		}
+		return buffer.toString(StandardCharsets.UTF_8);
+	}
+}

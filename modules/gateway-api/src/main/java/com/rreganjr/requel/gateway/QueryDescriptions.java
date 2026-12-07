@@ -61,6 +61,23 @@ public final class QueryDescriptions {
             + " stakeholder on. Each entry has the project's description, status, organization and"
             + " a count of each kind of entity. Use an entry's name as the project name elsewhere.";
 
+    /** #514. */
+    public static final String LIST_DOMAINS = "Lists the domains loaded on this server, by name."
+            + " A domain is a project starter: goals, actors, stories, use cases with scenarios and"
+            + " glossary terms, plus questions whose options each add some of them. Each entry has"
+            + " the domain's key, name, description, version, and how many entities and questions"
+            + " it holds. Takes no arguments; read one with getDomain.";
+
+    /** #514. */
+    public static final String GET_DOMAIN = "Reads one domain by its key (from listDomains):"
+            + " its base set (the entities no option adds, by type, each with its text and tags; a"
+            + " goal tagged constraint is a constraint) and its questions as a tree, each option"
+            + " with the entities it adds and the questions it raises. A domain is browse-only; no"
+            + " project tool reads or changes it.";
+
+    /** #514. */
+    public static final String DOMAIN_KEY = "The domain's key, e.g. web-application.";
+
     public static final String GET_PROJECT = "Reads one project's summary: its description,"
             + " status, organization, creator and a count of each kind of entity. A project that"
             + " does not exist is not found, and one you are not a stakeholder on is refused unless you"

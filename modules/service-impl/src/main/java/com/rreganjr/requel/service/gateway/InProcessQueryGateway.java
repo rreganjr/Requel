@@ -299,6 +299,33 @@ public class InProcessQueryGateway implements QueryGateway {
 		}
 	}
 
+	private com.rreganjr.requel.service.domain.DomainQueryService domainQueryService;
+
+	/** #514: setter-injected, as the baseline reads are. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setDomainQueryService(
+			com.rreganjr.requel.service.domain.DomainQueryService domainQueryService) {
+		this.domainQueryService = domainQueryService;
+	}
+
+	@Override
+	public List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
+		return requireDomains().listDomains();
+	}
+
+	@Override
+	public com.rreganjr.requel.service.api.dto.DomainDto getDomain(String key) {
+		return requireDomains().getDomain(key);
+	}
+
+	private com.rreganjr.requel.service.domain.DomainQueryService requireDomains() {
+		if (domainQueryService == null) {
+			throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED,
+					"domain reads are not available");
+		}
+		return domainQueryService;
+	}
+
 	private com.rreganjr.requel.service.baseline.BaselineQueryController baselineQueryController;
 
 	/** #500: setter-injected, as the provenance service is. */
