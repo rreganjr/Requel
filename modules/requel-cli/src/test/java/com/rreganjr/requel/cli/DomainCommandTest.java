@@ -140,6 +140,80 @@ class DomainCommandTest {
 		assertThat(load.call()).isEqualTo(ExitCode.forKind(GatewayException.Kind.UNAUTHORIZED));
 	}
 
+	/** #517: an offline check of a domain file. */
+	@Test
+	void validatePrintsEachProblemWithItsLineAndExitsNonZero() throws Exception {
+		Path file = Files.writeString(dir.resolve("bad.xml"), """
+				<?xml version="1.0" encoding="UTF-8"?>
+				<domain xmlns="http://www.rreganjr.com/requel" key="bad" version="1">
+				    <name>Bad</name>
+				    <goals>
+				        <goal id="g1" revision="1"><name>A goal</name></goal>
+				    </goals>
+				    <questions>
+				        <question severity="HIGH">
+				            <text>Which?</text>
+				            <option>
+				                <text>This</text>
+				                <adds><ref id="g9"/></adds>
+				            </option>
+				        </question>
+				    </questions>
+				</domain>
+				""");
+		DomainCommand.Validate validate = new DomainCommand.Validate();
+		validate.parent = command(request -> {
+			throw new AssertionError("validate never contacts the server");
+		});
+		validate.file = file;
+
+		String out = capture(() -> assertThat(validate.call()).isEqualTo(ExitCode.REQUEST_ERROR));
+		assertThat(out.strip()).isEqualTo(file + ":12: the option \"This\" adds 'g9', which no goal,"
+				+ " actor, story, use case, scenario or glossary term in the file has");
+	}
+
+	@Test
+	void validateSaysAValidFileIsValid() throws Exception {
+		DomainCommand.Validate validate = new DomainCommand.Validate();
+		validate.parent = command(request -> {
+			throw new AssertionError("validate never contacts the server");
+		});
+		validate.file = Files.writeString(dir.resolve("good.xml"), """
+				<?xml version="1.0" encoding="UTF-8"?>
+				<domain xmlns="http://www.rreganjr.com/requel" key="good" version="3">
+				    <name>Good</name>
+				</domain>
+				""");
+		String out = capture(() -> assertThat(validate.call()).isEqualTo(ExitCode.SUCCESS));
+		assertThat(out).contains("good.xml is a valid domain file (good v3).");
+	}
+
+	@Test
+	void validateAsJsonListsTheProblems() throws Exception {
+		DomainCommand.Validate validate = new DomainCommand.Validate();
+		validate.parent = command(request -> {
+			throw new AssertionError("validate never contacts the server");
+		});
+		validate.parent.parent.output = OutputFormat.JSON;
+		validate.file = Files.writeString(dir.resolve("empty.xml"), "");
+		String out = capture(() -> assertThat(validate.call()).isEqualTo(ExitCode.REQUEST_ERROR));
+		var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out);
+		assertThat(json.path("valid").asBoolean()).isFalse();
+		assertThat(json.path("problems").get(0).path("message").asText())
+				.isEqualTo("the domain file is empty");
+		assertThat(json.path("key").isNull()).isTrue();
+	}
+
+	@Test
+	void validateOfAMissingFileIsAUsageError() {
+		DomainCommand.Validate validate = new DomainCommand.Validate();
+		validate.parent = command(request -> {
+			throw new AssertionError("nothing is sent");
+		});
+		validate.file = dir.resolve("missing.xml");
+		assertThat(validate.call()).isEqualTo(ExitCode.USAGE);
+	}
+
 	@Test
 	void eachOutcomeReadsAsASentence() {
 		assertThat(DomainCommand.Load.describe(new DomainLoadResultDto("k", 1, "LOADED", null)))
@@ -154,7 +228,8 @@ class DomainCommandTest {
 	void theyAreSubcommandsOfTheRoot() {
 		CommandLine root = new CommandLine(new RequelCli());
 		assertThat(root.getSubcommands()).containsKeys("domains", "domain");
-		assertThat(root.getSubcommands().get("domain").getSubcommands()).containsKeys("show", "load");
+		assertThat(root.getSubcommands().get("domain").getSubcommands())
+				.containsKeys("show", "validate", "load");
 	}
 
 	private Path writeQuietly(String name) {

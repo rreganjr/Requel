@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  #517: the example domain in doc/guides/DOMAINS.md, which shows this file verbatim. A small shop
+  that sells online: a base set every shop gets, and two questions; the first branches into a
+  follow-on question, and one answer brings a constraint.
+-->
+<domain xmlns="http://www.rreganjr.com/requel" key="web-shop" version="1">
+    <name>Web Shop</name>
+    <description>A starter for a small shop that sells products online.</description>
+
+    <glossary>
+        <term id="t-customer" revision="1">
+            <text>Someone who buys from the shop.</text>
+            <name>Customer</name>
+        </term>
+    </glossary>
+
+    <goals>
+        <goal id="g-sell" revision="1">
+            <text>Customers can find a product and pay for it online.</text>
+            <name>Sell products online</name>
+        </goal>
+        <goal id="g-no-card-data" revision="1">
+            <text>Card numbers go to the payment provider and are never sent to or stored by the shop.</text>
+            <name>Card data never touches the shop</name>
+        </goal>
+        <goal id="g-pci" revision="1">
+            <text>The shop meets PCI DSS for the card data it handles.</text>
+            <name>Meet PCI DSS</name>
+        </goal>
+    </goals>
+
+    <actors>
+        <actor id="a-customer" revision="1">
+            <text>Someone who buys from the shop.</text>
+            <name>Customer</name>
+        </actor>
+        <actor id="a-provider" revision="1">
+            <text>The company that takes the card payments.</text>
+            <name>Payment Provider</name>
+        </actor>
+    </actors>
+
+    <stories>
+        <story id="s-checkout" storyType="Success" revision="1">
+            <text>A customer puts a product in the cart and pays for it in under a minute.</text>
+            <actors>
+                <actorRef>a-customer</actorRef>
+            </actors>
+            <name>Quick checkout</name>
+        </story>
+    </stories>
+
+    <scenarios>
+        <step id="p-open" scenarioType="Primary" revision="1">
+            <name>The customer opens the sign-in page</name>
+        </step>
+        <step id="p-sign-in" scenarioType="Primary" revision="1">
+            <name>The customer signs in with an email and a password</name>
+        </step>
+        <scenario id="sc-sign-in" scenarioType="Primary" revision="1">
+            <name>Sign in with a password</name>
+            <steps>
+                <stepRef>p-open</stepRef>
+                <stepRef>p-sign-in</stepRef>
+            </steps>
+        </scenario>
+    </scenarios>
+
+    <usecases>
+        <usecase id="uc-sign-in" revision="1">
+            <text>A customer signs in to see past orders and check out faster.</text>
+            <name>Sign in</name>
+            <primaryActorRef>a-customer</primaryActorRef>
+            <scenarioRef>sc-sign-in</scenarioRef>
+        </usecase>
+    </usecases>
+
+    <tags>
+        <tagAssignment entityType="Goal" entityRef="g-no-card-data" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="g-pci" token="constraint"/>
+    </tags>
+
+    <questions>
+        <question severity="HIGH">
+            <text>Who takes the card payments: a payment provider, or the shop itself?</text>
+            <option>
+                <text>A payment provider</text>
+                <adds>
+                    <ref id="g-no-card-data"/>
+                    <ref id="a-provider"/>
+                </adds>
+                <question severity="MEDIUM">
+                    <text>Does the payment provider host the checkout page?</text>
+                    <option>
+                        <text>Yes, the provider's hosted page</text>
+                    </option>
+                    <option>
+                        <text>No, the provider's fields in our page</text>
+                        <adds>
+                            <ref id="g-pci"/>
+                        </adds>
+                    </option>
+                </question>
+            </option>
+            <option>
+                <text>The shop itself</text>
+                <adds>
+                    <ref id="g-pci"/>
+                </adds>
+            </option>
+        </question>
+        <question severity="MEDIUM">
+            <text>Do customers need accounts?</text>
+            <option>
+                <text>No, guest checkout only</text>
+            </option>
+            <option>
+                <text>Yes</text>
+                <adds>
+                    <ref id="uc-sign-in"/>
+                    <ref id="sc-sign-in"/>
+                </adds>
+            </option>
+        </question>
+    </questions>
+</domain>

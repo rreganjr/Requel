@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-package com.rreganjr.requel.project.impl.domain;
+package com.rreganjr.requel.domain.format;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -66,16 +66,16 @@ class DomainSchemaTest {
 				.replace("key=\"schema-test\"", "key=\"Not A Key\"");
 		assertThat(DomainSchema.validate(invalid.getBytes(StandardCharsets.UTF_8)))
 				.hasSizeGreaterThanOrEqualTo(2)
-				.allMatch(problem -> problem.startsWith("line "))
-				.anyMatch(problem -> problem.contains("URGENT"))
-				.anyMatch(problem -> problem.contains("Not A Key"));
+				.allMatch(problem -> problem.line() > 0)
+				.anyMatch(problem -> problem.message().contains("URGENT"))
+				.anyMatch(problem -> problem.message().contains("Not A Key"));
 	}
 
 	@Test
 	void aRefToNothingInTheFileIsAProblem() {
 		String invalid = VALID.replace("<ref id=\"G1\"/>", "<ref id=\"G9\"/>");
 		assertThat(DomainSchema.validate(invalid.getBytes(StandardCharsets.UTF_8)))
-				.anyMatch(problem -> problem.contains("G9"));
+				.anyMatch(problem -> problem.message().contains("G9"));
 	}
 
 	@Test

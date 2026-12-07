@@ -30,6 +30,9 @@ import java.util.concurrent.Callable;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.rreganjr.requel.domain.format.DomainCheck;
+import com.rreganjr.requel.domain.format.DomainFileChecker;
+import com.rreganjr.requel.domain.format.DomainProblem;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.GatewayRequest;
@@ -48,10 +51,12 @@ import picocli.CommandLine.Parameters;
 import picocli.CommandLine.ParentCommand;
 
 /**
- * {@code requel domain show KEY} and {@code requel domain load FILE} (#514).
+ * {@code requel domain show KEY} and {@code requel domain load FILE} (#514), and
+ * {@code requel domain validate FILE} (#517).
  */
-@Command(name = "domain", description = "Show a domain, or load a domain file (system administrators).",
-        subcommands = { DomainCommand.Show.class, DomainCommand.Load.class })
+@Command(name = "domain", description = "Show a domain, check a domain file, or load one (system"
+        + " administrators).",
+        subcommands = { DomainCommand.Show.class, DomainCommand.Validate.class, DomainCommand.Load.class })
 public class DomainCommand implements Runnable {
 
     @ParentCommand
@@ -156,6 +161,59 @@ public class DomainCommand implements Runnable {
                 case "GLOSSARY_TERM" -> "Term:";
                 default -> type + ":";
             };
+        }
+    }
+
+    /**
+     * {@code requel domain validate FILE} (#517): checks a domain file against domain.xsd and the
+     * rules the server's loader applies, here, without a server or a login. Prints
+     * {@code FILE:LINE: message} for each problem.
+     */
+    @Command(name = "validate", description = "Check a domain file against domain.xsd and the loader's"
+            + " rules (refs, steps, primary actors, empty questions, follow-on cycles), offline. Prints"
+            + " FILE:LINE: message for each problem. Another domain's name and the loaded version are"
+            + " checked by the server when the file is loaded.")
+    static class Validate implements Callable<Integer> {
+
+        @ParentCommand
+        DomainCommand parent;
+
+        @Parameters(index = "0", paramLabel = "FILE", description = "The domain file (.xml).")
+        Path file;
+
+        @Override
+        public Integer call() {
+            byte[] xml;
+            try {
+                xml = Files.readAllBytes(file);
+            } catch (IOException e) {
+                System.err.println("Could not read " + file + ": " + e.getMessage());
+                return ExitCode.USAGE;
+            }
+            DomainCheck check = DomainFileChecker.check(xml);
+            if (parent != null && parent.parent != null && parent.parent.output == OutputFormat.JSON) {
+                try {
+                    Map<String, Object> out = new java.util.LinkedHashMap<>();
+                    out.put("file", file.toString());
+                    out.put("valid", check.valid());
+                    out.put("key", check.key());
+                    out.put("version", check.version());
+                    out.put("problems", check.problems());
+                    System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
+                            .writeValueAsString(out));
+                } catch (JsonProcessingException e) {
+                    System.out.println(check);
+                }
+            } else if (check.valid()) {
+                System.out.println(file + " is a valid domain file (" + check.key() + " v"
+                        + check.version() + ").");
+            } else {
+                for (DomainProblem problem : check.problems()) {
+                    System.out.println(file + ":" + (problem.line() > 0 ? problem.line() + ": " : " ")
+                            + problem.message());
+                }
+            }
+            return check.valid() ? ExitCode.SUCCESS : ExitCode.REQUEST_ERROR;
         }
     }
 

@@ -39,6 +39,9 @@ import org.springframework.util.StringUtils;
 
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.annotation.IssueSeverity;
+import com.rreganjr.requel.domain.format.DomainCheck;
+import com.rreganjr.requel.domain.format.DomainFileChecker;
+import com.rreganjr.requel.domain.format.DomainProblem;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.ActorImportDraft;
@@ -160,9 +163,12 @@ public class DomainLoaderImpl implements DomainLoader {
 			throw new IllegalArgumentException("no user has the id " + loadedBy.getId());
 		}
 		loadedBy = creator;
-		List<String> problems = DomainSchema.validate(xml);
-		if (!problems.isEmpty()) {
-			throw new InvalidDomainFileException(problems);
+		// #517: the schema and the file's own rules (refs, steps, primary actors, empty questions,
+		// follow-on cycles), each problem with its line, as requel domain validate reports them
+		DomainCheck check = DomainFileChecker.check(xml);
+		if (!check.valid()) {
+			throw new InvalidDomainFileException(
+					check.problems().stream().map(DomainProblem::toString).toList());
 		}
 		DomainFile file;
 		try {
@@ -201,12 +207,6 @@ public class DomainLoaderImpl implements DomainLoader {
 		Map<DomainFile.OptionDraft, List<ProjectOrDomainEntity>> bundles = new IdentityHashMap<>();
 		List<String> refProblems = new ArrayList<>();
 		resolveBundles(file.questions(), unitOfWork, bundles, refProblems);
-		for (com.rreganjr.requel.project.UseCase useCase : domain.getUseCases()) {
-			if (useCase.getPrimaryActor() == null) {
-				refProblems.add("the use case \"" + useCase.getName()
-						+ "\" has no primaryActorRef; a use case needs a primary actor");
-			}
-		}
 		if (!refProblems.isEmpty()) {
 			throw new InvalidDomainFileException(refProblems);
 		}
@@ -269,8 +269,9 @@ public class DomainLoaderImpl implements DomainLoader {
 	}
 
 	/**
-	 * Each option's refs, as the entities they name. A ref to a step, or to nothing in the file,
-	 * is a problem: a step comes with its scenario.
+	 * Each option's refs, as the entities they name. DomainFileChecker has already refused a ref to
+	 * a step or to nothing in the file; these problems only guard a file that passed it but still
+	 * didn't assemble as written.
 	 */
 	private void resolveBundles(List<DomainFile.QuestionDraft> questions, ImportUnitOfWork unitOfWork,
 			Map<DomainFile.OptionDraft, List<ProjectOrDomainEntity>> bundles, List<String> problems) {

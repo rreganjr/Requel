@@ -48,6 +48,8 @@
                 <includes>
                     <include>Requel.xml</include>
                     <include>project.xsd</include>
+                    <!-- #517: the domain format guide's example, which DomainLoaderIT loads -->
+                    <include>web-shop-domain.xml</include>
                 </includes>
                 <targetPath>doc/samples</targetPath>
             </testResource>

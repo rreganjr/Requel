@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!--
+  Issue #514: a domain file. A domain is a starter: goals, actors, stories, use cases with
+  scenarios and steps, and glossary terms, written in the same elements a project file uses, plus
+  a tree of questions. Each option of a question names the entities it adds (its bundle) by id,
+  and can raise further questions. The domain's base set is the entities in no option's bundle.
+
+  Entity elements are project.xsd's, unchanged, so their revision attribute is required as it is
+  there. A createdBy, key or review attribute on a domain entity is ignored when it loads.
+-->
+<xs:schema version="1.0" targetNamespace="http://www.rreganjr.com/requel"
+           xmlns:tns="http://www.rreganjr.com/requel" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <xs:include schemaLocation="project.xsd"/>
+
+  <xs:element name="domain" type="tns:domain"/>
+
+  <!-- Lowercase words joined by hyphens, e.g. web-application. -->
+  <xs:simpleType name="domainKey">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[a-z0-9]+(-[a-z0-9]+)*"/>
+      <xs:maxLength value="100"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="domain">
+    <xs:sequence>
+      <xs:element name="name" type="tns:artifactName" form="qualified"/>
+      <xs:element name="description" type="xs:string" form="qualified" minOccurs="0"/>
+      <xs:element name="glossary" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element ref="tns:term" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="goals" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element ref="tns:goal" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="actors" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element ref="tns:actor" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="stories" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element ref="tns:story" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="scenarios" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:choice minOccurs="0" maxOccurs="unbounded">
+              <xs:element ref="tns:step"/>
+              <xs:element ref="tns:scenario"/>
+            </xs:choice>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="usecases" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element ref="tns:usecase" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- Tags on the domain's entities; a goal tagged constraint is a constraint (#513). -->
+      <xs:element name="tags" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="tagAssignment" type="tns:tagAssignment" form="qualified"
+                        minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="questions" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="question" type="tns:domainQuestion" form="qualified"
+                        minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="key" type="tns:domainKey" use="required"/>
+    <xs:attribute name="version" type="xs:positiveInteger" use="required"/>
+  </xs:complexType>
+
+  <!-- A question becomes an issue in a project the domain is applied to (#515). -->
+  <xs:complexType name="domainQuestion">
+    <xs:sequence>
+      <xs:element name="text" type="xs:string" form="qualified"/>
+      <xs:element name="option" type="tns:domainOption" form="qualified" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="severity" type="tns:issueSeverity" use="required"/>
+  </xs:complexType>
+
+  <!-- An option: the entities it adds, by the id of their element above, and the questions it
+       raises. -->
+  <xs:complexType name="domainOption">
+    <xs:sequence>
+      <xs:element name="text" type="xs:string" form="qualified"/>
+      <xs:element name="adds" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="ref" form="qualified" minOccurs="0" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:attribute name="id" type="xs:IDREF" use="required"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="question" type="tns:domainQuestion" form="qualified" minOccurs="0"
+                  maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+</xs:schema>

@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-package com.rreganjr.requel.project.impl.domain;
+package com.rreganjr.requel.domain.format;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -40,7 +40,8 @@ import org.xml.sax.SAXParseException;
 
 /**
  * {@code domain.xsd} (#514), from the classpath copy of {@code doc/samples}. Validation collects
- * every error rather than stopping at the first, so a refused file reports all of them.
+ * every error rather than stopping at the first, so a refused file reports all of them. Used
+ * through {@link DomainFileChecker}, which adds the checks the schema can't make (#517).
  */
 final class DomainSchema {
 
@@ -54,8 +55,8 @@ final class DomainSchema {
 	/**
 	 * @return the problems, each with its line, or an empty list for a valid file
 	 */
-	static List<String> validate(byte[] xml) {
-		List<String> problems = new ArrayList<>();
+	static List<DomainProblem> validate(byte[] xml) {
+		List<DomainProblem> problems = new ArrayList<>();
 		Validator validator = schema().newValidator();
 		try {
 			validator.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
@@ -84,16 +85,16 @@ final class DomainSchema {
 			validator.validate(new StreamSource(new ByteArrayInputStream(xml)));
 		} catch (SAXException e) {
 			if (problems.isEmpty()) {
-				problems.add(e.getMessage());
+				problems.add(new DomainProblem(0, e.getMessage()));
 			}
 		} catch (IOException e) {
-			problems.add("the file could not be read: " + e.getMessage());
+			problems.add(new DomainProblem(0, "the file could not be read: " + e.getMessage()));
 		}
 		return problems;
 	}
 
-	private static String describe(SAXParseException e) {
-		return "line " + e.getLineNumber() + ": " + e.getMessage();
+	private static DomainProblem describe(SAXParseException e) {
+		return new DomainProblem(Math.max(e.getLineNumber(), 0), e.getMessage());
 	}
 
 	private static Schema schema() {

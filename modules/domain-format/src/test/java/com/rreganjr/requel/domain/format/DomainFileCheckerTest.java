@@ -1,0 +1,179 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.domain.format;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * #517: the checks a domain file must pass beyond the schema, each reported once at its line. The
+ * guide's example (doc/samples/web-shop-domain.xml) is the file the cases change.
+ */
+class DomainFileCheckerTest {
+
+	@Test
+	void theGuidesExampleHasNoProblems() throws IOException {
+		DomainCheck check = DomainFileChecker.check(example().getBytes(StandardCharsets.UTF_8));
+		assertThat(check.problems()).isEmpty();
+		assertThat(check.valid()).isTrue();
+		assertThat(check.key()).isEqualTo("web-shop");
+		assertThat(check.version()).isEqualTo(1);
+	}
+
+	@Test
+	void aDanglingRefIsReportedOnceAtTheRef() throws IOException {
+		String xml = example().replace("<ref id=\"a-provider\"/>", "<ref id=\"a-nobody\"/>");
+		List<DomainProblem> problems = problems(xml);
+		assertThat(problems).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<ref id=\"a-nobody\"/>"));
+			assertThat(problem.message()).contains("the option \"A payment provider\"")
+					.contains("'a-nobody'");
+		});
+	}
+
+	@Test
+	void aRefToAStepIsReportedAtTheRef() throws IOException {
+		String xml = example().replace("<ref id=\"sc-sign-in\"/>", "<ref id=\"p-open\"/>");
+		List<DomainProblem> problems = problems(xml);
+		assertThat(problems).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<ref id=\"p-open\"/>"));
+			assertThat(problem.message()).contains("the step 'p-open'").contains("its scenario");
+		});
+	}
+
+	@Test
+	void aUseCaseWithNoPrimaryActorIsReportedAtTheUseCase() throws IOException {
+		String xml = example().replace("<primaryActorRef>a-customer</primaryActorRef>", "");
+		assertThat(problems(xml)).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<usecase id=\"uc-sign-in\""));
+			assertThat(problem.message()).contains("'uc-sign-in'").contains("primaryActorRef");
+		});
+	}
+
+	@Test
+	void anEmptyQuestionIsReportedAtTheQuestion() throws IOException {
+		String xml = example().replace("""
+				            <option>
+				                <text>No, guest checkout only</text>
+				            </option>
+				            <option>
+				                <text>Yes</text>
+				                <adds>
+				                    <ref id="uc-sign-in"/>
+				                    <ref id="sc-sign-in"/>
+				                </adds>
+				            </option>
+				""", "");
+		List<DomainProblem> problems = problems(xml);
+		int line = lineOf(xml, "<text>Do customers need accounts?</text>") - 1;
+		assertThat(problems).anySatisfy(problem -> {
+			assertThat(problem.line()).isEqualTo(line);
+			assertThat(problem.message()).contains("has no options");
+		});
+		assertThat(problems).allMatch(problem -> problem.line() > 0);
+	}
+
+	@Test
+	void aQuestionRaisedAgainDownItsOwnBranchIsAFollowOnCycle() throws IOException {
+		String hosted = "<text>Yes, the provider's hosted page</text>\n";
+		String xml = example().replace(hosted, hosted
+				+ "                        <question severity=\"LOW\">\n"
+				+ "                            <text>Who takes the card  payments: a payment provider,"
+				+ " or the shop itself?</text>\n"
+				+ "                            <option>\n"
+				+ "                                <text>Still the provider</text>\n"
+				+ "                            </option>\n"
+				+ "                        </question>\n");
+		assertThat(xml).contains("severity=\"LOW\"");
+		List<DomainProblem> problems = problems(xml);
+		assertThat(problems).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<question severity=\"LOW\">"));
+			assertThat(problem.message()).contains("follow-on cycle")
+					.contains("first asked on line " + lineOf(xml, "<question severity=\"HIGH\">"));
+		});
+	}
+
+	@Test
+	void theSameQuestionOnAnotherBranchIsFine() throws IOException {
+		// after the shop's own option's adds (its refs are the ones indented 20 spaces)
+		String shop = "                    <ref id=\"g-pci\"/>\n                </adds>\n";
+		String xml = example().replace(shop, shop
+				+ "                <question severity=\"LOW\">\n"
+				+ "                    <text>Do customers need accounts?</text>\n"
+				+ "                    <option>\n"
+				+ "                        <text>No</text>\n"
+				+ "                    </option>\n"
+				+ "                </question>\n");
+		assertThat(xml).contains("severity=\"LOW\"");
+		assertThat(problems(xml)).isEmpty();
+	}
+
+	@Test
+	void schemaErrorsKeepTheirLinesAndComeInLineOrder() throws IOException {
+		String xml = example().replace("severity=\"MEDIUM\"", "severity=\"URGENT\"")
+				.replace("key=\"web-shop\"", "key=\"Web Shop\"");
+		List<DomainProblem> problems = problems(xml);
+		assertThat(problems).hasSizeGreaterThanOrEqualTo(3).allMatch(problem -> problem.line() > 0);
+		assertThat(problems).extracting(DomainProblem::line).isSorted();
+		assertThat(problems.get(0).line()).isEqualTo(lineOf(xml, "<domain "));
+		assertThat(problems.get(0).toString()).startsWith("line " + problems.get(0).line() + ": ");
+	}
+
+	@Test
+	void malformedXmlAndAnEmptyFileAreProblemsNotExceptions() {
+		assertThat(DomainFileChecker.check("<domain".getBytes(StandardCharsets.UTF_8)).valid())
+				.isFalse();
+		assertThat(DomainFileChecker.check(new byte[0]).problems()).singleElement()
+				.satisfies(problem -> assertThat(problem.toString()).isEqualTo("the domain file is empty"));
+		assertThat(DomainFileChecker.check(null).valid()).isFalse();
+	}
+
+	private static List<DomainProblem> problems(String xml) {
+		return DomainFileChecker.check(xml.getBytes(StandardCharsets.UTF_8)).problems();
+	}
+
+	/** The 1-based line of the first line containing the text. */
+	static int lineOf(String xml, String text) {
+		String[] lines = xml.split("\n", -1);
+		for (int i = 0; i < lines.length; i++) {
+			if (lines[i].contains(text)) {
+				return i + 1;
+			}
+		}
+		throw new AssertionError(text + " is not in the file");
+	}
+
+	static String example() throws IOException {
+		try (InputStream in = DomainFileCheckerTest.class.getClassLoader()
+				.getResourceAsStream("doc/samples/web-shop-domain.xml")) {
+			if (in == null) {
+				throw new IOException("doc/samples/web-shop-domain.xml is not on the test classpath");
+			}
+			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+		}
+	}
+}

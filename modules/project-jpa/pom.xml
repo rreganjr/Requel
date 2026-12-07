@@ -17,6 +17,12 @@
     <description>Project persistence entities, repositories, and commands.</description>
 
     <dependencies>
+        <!-- #514, #517: domain.xsd and the domain file checks, shared with the CLI -->
+        <dependency>
+            <groupId>com.rreganjr.requel</groupId>
+            <artifactId>domain-format</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.rreganjr.requel</groupId>
             <artifactId>project-domain</artifactId>
@@ -100,24 +106,4 @@
             </exclusions>
         </dependency>
     </dependencies>
-    <build>
-        <resources>
-            <resource>
-                <directory>${project.basedir}/src/main/resources</directory>
-            </resource>
-            <!--
-              #514: the domain loader validates a domain file against domain.xsd, which includes
-              project.xsd. Both are copied from doc/samples, their single source, onto the classpath
-              at schema/.
-            -->
-            <resource>
-                <directory>${project.basedir}/../../doc/samples</directory>
-                <includes>
-                    <include>project.xsd</include>
-                    <include>domain.xsd</include>
-                </includes>
-                <targetPath>schema</targetPath>
-            </resource>
-        </resources>
-    </build>
 </project>
