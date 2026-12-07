@@ -22,7 +22,8 @@ package com.rreganjr.requel.project.impl.domain;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.net.URL;
+import java.io.InputStream;
+import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +33,7 @@ import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
 
+import org.w3c.dom.ls.LSInput;
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
@@ -100,17 +102,17 @@ final class DomainSchema {
 			synchronized (DomainSchema.class) {
 				loaded = schema;
 				if (loaded == null) {
-					URL url = DomainSchema.class.getClassLoader().getResource(LOCATION);
-					if (url == null) {
-						throw new IllegalStateException(LOCATION + " is not on the classpath");
-					}
 					try {
 						SchemaFactory factory = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
-						// domain.xsd includes project.xsd beside it; nothing outside the jar.
+						// Nothing is fetched by URL. Inside the app's jar domain.xsd has a
+						// jar:nested: URL, which no accessExternalSchema setting reliably allows,
+						// so both schemas are read from the classpath here and the include of
+						// project.xsd is resolved to the classpath copy beside it.
 						factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-						factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "file,jar");
-						loaded = factory.newSchema(url);
-					} catch (SAXException e) {
+						factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+						factory.setResourceResolver(DomainSchema::resolve);
+						loaded = factory.newSchema(new StreamSource(open(LOCATION), LOCATION));
+					} catch (SAXException | IOException e) {
 						throw new IllegalStateException("domain.xsd could not be loaded", e);
 					}
 					schema = loaded;
@@ -118,5 +120,105 @@ final class DomainSchema {
 			}
 		}
 		return loaded;
+	}
+
+	/** An include or import, from the classpath folder domain.xsd is in; nothing else. */
+	private static LSInput resolve(String type, String namespace, String publicId, String systemId,
+			String baseUri) {
+		if (systemId == null) {
+			return null;
+		}
+		String name = systemId.substring(systemId.lastIndexOf('/') + 1);
+		String location = "schema/" + name;
+		try {
+			return new ClasspathInput(publicId, location, open(location));
+		} catch (IOException e) {
+			throw new IllegalStateException(location + " is not on the classpath", e);
+		}
+	}
+
+	private static InputStream open(String location) throws IOException {
+		InputStream in = DomainSchema.class.getClassLoader().getResourceAsStream(location);
+		if (in == null) {
+			throw new IOException(location + " is not on the classpath");
+		}
+		return in;
+	}
+
+	/** An included schema's bytes, for the resource resolver. */
+	private record ClasspathInput(String publicId, String systemId, InputStream bytes)
+			implements LSInput {
+
+		@Override
+		public Reader getCharacterStream() {
+			return null;
+		}
+
+		@Override
+		public void setCharacterStream(Reader characterStream) {
+		}
+
+		@Override
+		public InputStream getByteStream() {
+			return bytes;
+		}
+
+		@Override
+		public void setByteStream(InputStream byteStream) {
+		}
+
+		@Override
+		public String getStringData() {
+			return null;
+		}
+
+		@Override
+		public void setStringData(String stringData) {
+		}
+
+		@Override
+		public String getSystemId() {
+			return systemId;
+		}
+
+		@Override
+		public void setSystemId(String systemId) {
+		}
+
+		@Override
+		public String getPublicId() {
+			return publicId;
+		}
+
+		@Override
+		public void setPublicId(String publicId) {
+		}
+
+		@Override
+		public String getBaseURI() {
+			return null;
+		}
+
+		@Override
+		public void setBaseURI(String baseURI) {
+		}
+
+		@Override
+		public String getEncoding() {
+			return null;
+		}
+
+		@Override
+		public void setEncoding(String encoding) {
+		}
+
+		@Override
+		public boolean getCertifiedText() {
+			return false;
+		}
+
+		@Override
+		public void setCertifiedText(boolean certifiedText) {
+		}
 	}
 }
