@@ -20,13 +20,14 @@
  */
 package com.rreganjr.requel.project.imports;
 
+import com.rreganjr.requel.project.ProjectOrDomain;
+
 import com.rreganjr.requel.imports.AggregateAssembler;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.StoryImportDraft;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.Goal;
-import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.impl.StoryImpl;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.platform.identity.User;
@@ -39,11 +40,11 @@ import org.springframework.util.StringUtils;
  */
 public class StoryAssembler implements AggregateAssembler<StoryImportDraft, StoryImpl> {
 
-    private final Project project;
+    private final ProjectOrDomain project; // #514: a domain loads through the same assemblers
     private final UserRepository userRepository;
     private final User defaultCreatedBy;
 
-    public StoryAssembler(Project project, UserRepository userRepository, User defaultCreatedBy) {
+    public StoryAssembler(ProjectOrDomain project, UserRepository userRepository, User defaultCreatedBy) {
         this.project = project;
         this.userRepository = userRepository;
         this.defaultCreatedBy = defaultCreatedBy;

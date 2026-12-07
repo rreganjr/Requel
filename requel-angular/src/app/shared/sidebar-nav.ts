@@ -160,6 +160,9 @@ function persistExpandedProjectNames(names: Set<string>): void {
               <a routerLink="/projects" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link" aria-label="List projects">
                 <i class="pi pi-list"></i> List
               </a>
+              <a routerLink="/domains" routerLinkActive="active" class="sidebar-link" aria-label="Browse domains" data-testid="sidebar-domains">
+                <i class="pi pi-th-large"></i> Domains
+              </a>
             </div>
 
             @if (loading()) {

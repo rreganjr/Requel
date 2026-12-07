@@ -33,6 +33,8 @@ const EXPECTED = [
   'projects/:name/search',
   'projects/:name/edit',
   'projects/:name',
+  // #514
+  'domains', 'domains/:key',
 ];
 
 const ADMIN = ['users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
@@ -57,6 +59,10 @@ describe('app routes (#142)', () => {
 
   it('covers every expected child path exactly once', () => {
     expect([...children.map(c => c.path)].sort()).toEqual([...EXPECTED].sort());
+  });
+
+  it('leaves the domain pages open to anyone signed in (#514)', () => {
+    for (const p of ['domains', 'domains/:key']) expect(byPath(p)?.canActivate, p).toBeUndefined();
   });
 
   it('gates admin routes with adminGuard', () => {

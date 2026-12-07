@@ -111,6 +111,10 @@ public class McpReadService {
 				new McpToolDescriptor("listProjects", QueryDescriptions.LIST_PROJECTS,
 						Map.of("type", "object", "properties", Map.of(), "additionalProperties",
 								false)),
+				new McpToolDescriptor("listDomains", QueryDescriptions.LIST_DOMAINS,
+						Map.of("type", "object", "properties", Map.of(), "additionalProperties",
+								false)),
+				new McpToolDescriptor("getDomain", QueryDescriptions.GET_DOMAIN, domainKeySchema()),
 				new McpToolDescriptor("getProject", QueryDescriptions.GET_PROJECT,
 						projectNameSchema()),
 				new McpToolDescriptor("getProjectTree", QueryDescriptions.GET_PROJECT_TREE,
@@ -187,6 +191,8 @@ public class McpReadService {
 		Object result = switch (name) {
 			case "getServerInfo" -> projectQueryGateway.getServerInfo();
 			case "listProjects" -> projectQueryGateway.listProjects();
+			case "listDomains" -> projectQueryGateway.listDomains();
+			case "getDomain" -> projectQueryGateway.getDomain(requiredText(arguments, "key"));
 			case "getProject" -> projectQueryGateway.getProject(requiredText(arguments,
 					"projectName"));
 			case "getProjectTree" -> projectQueryGateway.getProjectTree(requiredText(
@@ -319,6 +325,13 @@ public class McpReadService {
 
 	private static Map<String, Object> enumProperty(List<String> values, String description) {
 		return Map.of("type", "string", "enum", values, "description", description);
+	}
+
+	/** #514: a domain's key. */
+	private Map<String, Object> domainKeySchema() {
+		return Map.of("type", "object",
+				"properties", Map.of("key", property("string", QueryDescriptions.DOMAIN_KEY)),
+				"required", List.of("key"), "additionalProperties", false);
 	}
 
 	private Map<String, Object> projectNameSchema() {

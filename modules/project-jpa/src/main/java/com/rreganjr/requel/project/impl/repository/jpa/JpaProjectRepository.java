@@ -138,7 +138,16 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 			Query query = getEntityManager()
 					.createQuery("select e from " + entityName + " as e where e.id = :id");
 			query.setParameter("id", id);
-			return entityType.cast(query.getSingleResult());
+			Object entity = query.getSingleResult();
+			// #514: an entity a domain owns is not part of any project; to a project read it isn't there.
+			if (entity instanceof com.rreganjr.requel.project.ProjectOrDomainEntity owned
+					&& org.hibernate.Hibernate.unproxy(owned.getProjectOrDomain()) instanceof com.rreganjr.requel.project.Domain) {
+				throw new NoResultException();
+			}
+			if (entity instanceof com.rreganjr.requel.project.Domain) {
+				throw new NoResultException();
+			}
+			return entityType.cast(entity);
 		} catch (NoResultException e) {
 			throw NoSuchEntityException.byQuery(entityType, new String[] { "id" },
 					new Object[] { id });

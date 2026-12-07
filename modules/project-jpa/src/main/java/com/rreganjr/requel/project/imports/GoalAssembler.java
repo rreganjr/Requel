@@ -20,13 +20,14 @@
  */
 package com.rreganjr.requel.project.imports;
 
+import com.rreganjr.requel.project.ProjectOrDomain;
+
 import com.rreganjr.requel.imports.AggregateAssembler;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.GoalImportDraft;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.GoalRelationType;
-import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.impl.GoalImpl;
 import com.rreganjr.requel.project.impl.GoalRelationImpl;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
@@ -44,11 +45,11 @@ public class GoalAssembler implements AggregateAssembler<GoalImportDraft, GoalIm
 
     private static final Logger log = LoggerFactory.getLogger(GoalAssembler.class);
 
-    private final Project project;
+    private final ProjectOrDomain project; // #514: a domain loads through the same assemblers
     private final UserRepository userRepository;
     private final User defaultCreatedBy;
 
-    public GoalAssembler(Project project, UserRepository userRepository, User defaultCreatedBy) {
+    public GoalAssembler(ProjectOrDomain project, UserRepository userRepository, User defaultCreatedBy) {
         this.project = project;
         this.userRepository = userRepository;
         this.defaultCreatedBy = defaultCreatedBy;

@@ -951,6 +951,8 @@ public class CommandGatewayIT extends AbstractIntegrationTestCase {
                     case "StartDocumentImport", "DecideImportCandidates", "ApplyDocumentImport",
                             "DiscardDocumentImport" ->
                             com.rreganjr.requel.service.docimport.DocumentImportCommand.class;
+                    // #514: built from its input, which carries the file
+                    case "LoadDomain" -> com.rreganjr.requel.service.domain.LoadDomainCommand.class;
                     default -> null;
                 };
                 assertNotNull(built, type + " is built from its input; check its commands");

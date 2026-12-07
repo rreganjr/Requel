@@ -65,6 +65,18 @@ public class GatewayQueryController {
         return queryGateway.getServerInfo();
     }
 
+    /** #514: the domains loaded on the server. */
+    @GetMapping("/domains")
+    public List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
+        return queryGateway.listDomains();
+    }
+
+    /** #514: one domain, by key. */
+    @GetMapping("/domains/{key}")
+    public com.rreganjr.requel.service.api.dto.DomainDto getDomain(@PathVariable String key) {
+        return queryGateway.getDomain(key);
+    }
+
     @GetMapping("/projects")
     public List<ProjectDto> listProjects() {
         return queryGateway.listProjects();

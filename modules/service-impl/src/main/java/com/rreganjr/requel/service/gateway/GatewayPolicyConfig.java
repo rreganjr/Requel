@@ -119,7 +119,10 @@ public class GatewayPolicyConfig {
             // Tagging / categorization (tags reuse the Annotation stakeholder permission:
             // Edit to create/assign, Delete to delete; global/system tags require admin)
             "EditTag", "DeleteTag", "AssignTag", "UnassignTag",
-            "EditTagCategory", "DeleteTagCategory");
+            "EditTagCategory", "DeleteTagCategory",
+            // #514: load a domain file. SystemAdmin at the command layer, not a project
+            // permission; on the gateway so the CLI and MCP clients can load domains.
+            "LoadDomain");
 
     /**
      * Commands that must never be exposed, even if mistakenly added to the allowlist. Covers

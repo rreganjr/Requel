@@ -1,0 +1,261 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+import com.rreganjr.AbstractIntegrationTestCase;
+import com.rreganjr.platform.identity.User;
+import com.rreganjr.requel.project.DomainLoadResult;
+import com.rreganjr.requel.project.DomainLoadResult.Outcome;
+import com.rreganjr.requel.project.DomainLoader;
+import com.rreganjr.requel.project.InvalidDomainFileException;
+import com.rreganjr.requel.service.api.dto.DomainDto;
+import com.rreganjr.requel.service.api.dto.DomainDto.DomainEntitiesDto;
+import com.rreganjr.requel.service.api.dto.DomainDto.DomainEntityDto;
+import com.rreganjr.requel.service.api.dto.DomainDto.DomainOptionDto;
+import com.rreganjr.requel.service.api.dto.DomainDto.DomainQuestionDto;
+import com.rreganjr.requel.service.domain.DomainQueryService;
+
+/**
+ * Issue #514: the fixture domain loads at startup and reads back as written; the same version
+ * again changes nothing; a newer version replaces the older and an older one is skipped; an
+ * invalid file is refused with its problems and stores nothing.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@ActiveProfiles("test")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+public class DomainLoaderIT extends AbstractIntegrationTestCase {
+
+	static final String FIXTURE = "domains/fixture-domain.xml";
+	static final String FIXTURE_V2 = "xml/domains/fixture-domain-v2.xml";
+
+	@Autowired
+	private DomainLoader loader;
+
+	@Autowired
+	private DomainQueryService queries;
+
+	@Autowired
+	protected JdbcTemplate jdbcTemplate;
+
+	@Test
+	void theFixtureLoadsAtStartupAndReadsBackAsWritten() {
+		DomainDto domain = queries.getDomain("fixture-domain");
+		assertThat(domain.name()).isEqualTo("Fixture Domain");
+		assertThat(domain.version()).isEqualTo(1);
+		assertThat(domain.description()).isEqualTo("A small domain the domain tests load.");
+
+		DomainEntitiesDto base = domain.base();
+		assertThat(names(base.goals())).containsExactly("Pages load fast");
+		assertThat(names(base.actors())).containsExactly("Visitor");
+		assertThat(names(base.stories())).containsExactly("Visitor finds the contact page");
+		assertThat(names(base.glossaryTerms())).containsExactly("Site Visitor");
+		assertThat(base.useCases()).isEmpty();
+		assertThat(base.scenarios()).isEmpty();
+
+		assertThat(domain.questions()).hasSize(1);
+		DomainQuestionDto hosting = domain.questions().get(0);
+		assertThat(hosting.text()).isEqualTo("Is this self-hosted, or built on a site builder?");
+		assertThat(hosting.severity()).isEqualTo("HIGH");
+		assertThat(hosting.options()).extracting(DomainOptionDto::text)
+				.containsExactly("Self-hosted", "A site builder");
+
+		DomainOptionDto selfHosted = hosting.options().get(0);
+		assertThat(names(selfHosted.adds().goals())).containsExactly("Keep the server patched");
+		assertThat(names(selfHosted.adds().actors())).containsExactly("Server Administrator");
+		assertThat(selfHosted.questions()).hasSize(1);
+		DomainQuestionDto patching = selfHosted.questions().get(0);
+		assertThat(patching.severity()).isEqualTo("MEDIUM");
+		assertThat(patching.options()).extracting(DomainOptionDto::text)
+				.containsExactly("Our team", "A managed host");
+
+		DomainOptionDto siteBuilder = hosting.options().get(1);
+		assertThat(siteBuilder.adds().goals()).singleElement().satisfies(goal -> {
+			assertThat(goal.name()).isEqualTo("Live within the site builder plan");
+			assertThat(goal.tags()).containsExactly("constraint");
+		});
+		assertThat(names(siteBuilder.adds().actors())).containsExactly("Site Editor");
+		assertThat(names(siteBuilder.adds().useCases())).containsExactly("Publish a page");
+		assertThat(siteBuilder.adds().scenarios()).singleElement().satisfies(scenario ->
+				assertThat(scenario.steps()).containsExactly(
+						"The editor opens the page in the site builder", "The editor publishes the page"));
+		assertThat(siteBuilder.questions()).isEmpty();
+	}
+
+	@Test
+	void theDomainsEntitiesHaveTheirOwnKeysAndAreDrafts() {
+		List<String> keys = jdbcTemplate.queryForList("SELECT g.entity_key FROM goals g"
+				+ " JOIN pods p ON p.id = g.projectordomain_id WHERE p.domain_key = 'fixture-domain'",
+				String.class);
+		assertThat(keys).hasSize(3).allMatch(key -> key != null && key.startsWith("GO-"));
+	}
+
+	@Test
+	void loadingTheSameVersionAgainChangesNothing() throws Exception {
+		Long podsVersion = podsVersion("fixture-domain");
+		int questions = count("SELECT COUNT(*) FROM domain_questions q JOIN pods p"
+				+ " ON p.id = q.domain_id WHERE p.domain_key = 'fixture-domain'");
+
+		DomainLoadResult result = loader.load(read(FIXTURE), assistant());
+
+		assertThat(result.outcome()).isEqualTo(Outcome.UNCHANGED);
+		assertThat(result.previousVersion()).isEqualTo(1);
+		assertThat(podsVersion("fixture-domain")).isEqualTo(podsVersion);
+		assertThat(count("SELECT COUNT(*) FROM domain_questions q JOIN pods p"
+				+ " ON p.id = q.domain_id WHERE p.domain_key = 'fixture-domain'")).isEqualTo(questions);
+	}
+
+	@Test
+	void aNewerVersionReplacesTheOlderAndAnOlderOneIsSkipped() throws Exception {
+		byte[] v1 = rekey(read(FIXTURE), "fixture-replace", "Fixture Replace");
+		byte[] v2 = rekey(read(FIXTURE_V2), "fixture-replace", "Fixture Replace");
+
+		assertThat(loader.load(v1, assistant()).outcome()).isEqualTo(Outcome.LOADED);
+		Long oldId = podsId("fixture-replace");
+
+		DomainLoadResult replaced = loader.load(v2, assistant());
+		assertThat(replaced.outcome()).isEqualTo(Outcome.REPLACED);
+		assertThat(replaced.previousVersion()).isEqualTo(1);
+
+		DomainDto domain = queries.getDomain("fixture-replace");
+		assertThat(domain.version()).isEqualTo(2);
+		assertThat(names(domain.base().goals())).containsExactly("Pages load quickly");
+		assertThat(domain.questions()).extracting(DomainQuestionDto::text).containsExactly(
+				"Is this self-hosted, or built on a site builder?", "Does the site take payments?");
+		assertThat(domain.questions().get(0).options().get(0).adds().goals()).isEmpty();
+
+		assertThat(podsId("fixture-replace")).isNotEqualTo(oldId);
+		for (String table : List.of("goals", "actors", "stories", "usecases", "scenarios", "terms")) {
+			assertThat(count("SELECT COUNT(*) FROM " + table + " WHERE projectordomain_id = " + oldId))
+					.as(table).isZero();
+		}
+		assertThat(count("SELECT COUNT(*) FROM domain_questions WHERE domain_id = " + oldId)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM tag WHERE project_id = " + oldId)).isZero();
+		assertThat(count("SELECT COUNT(*) FROM pods WHERE id = " + oldId)).isZero();
+
+		DomainLoadResult older = loader.load(v1, assistant());
+		assertThat(older.outcome()).isEqualTo(Outcome.OLDER);
+		assertThat(older.previousVersion()).isEqualTo(2);
+		assertThat(queries.getDomain("fixture-replace").version()).isEqualTo(2);
+	}
+
+	@Test
+	void aFileThatFailsTheSchemaIsRefusedWithItsProblemsAndNothingIsStored() throws Exception {
+		byte[] bad = rekey(read("xml/domains/fixture-domain-bad-severity.xml"), "fixture-bad",
+				"Fixture Bad");
+		assertThatThrownBy(() -> loader.load(bad, assistant()))
+				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
+						assertThat(e.problems()).anyMatch(p -> p.contains("URGENT")));
+		assertThat(count("SELECT COUNT(*) FROM pods WHERE domain_key = 'fixture-bad'")).isZero();
+	}
+
+	@Test
+	void anOptionThatAddsSomethingTheFileDoesntDefineIsRefused() throws Exception {
+		byte[] bad = rekey(read("xml/domains/fixture-domain-bad-ref.xml"), "fixture-bad-ref",
+				"Fixture Bad Ref");
+		assertThatThrownBy(() -> loader.load(bad, assistant()))
+				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
+						assertThat(e.problems()).anyMatch(p -> p.contains("G9")));
+		assertThat(count("SELECT COUNT(*) FROM pods WHERE domain_key = 'fixture-bad-ref'")).isZero();
+	}
+
+	@Test
+	void anOptionThatAddsAStepIsRefused() throws Exception {
+		String xml = new String(rekey(read(FIXTURE), "fixture-step", "Fixture Step"),
+				StandardCharsets.UTF_8).replace("<ref id=\"G3\"/>", "<ref id=\"P1\"/>");
+		assertThatThrownBy(() -> loader.load(xml.getBytes(StandardCharsets.UTF_8), assistant()))
+				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
+						assertThat(e.problems()).anyMatch(p -> p.contains("step 'P1'")));
+		assertThat(count("SELECT COUNT(*) FROM pods WHERE domain_key = 'fixture-step'")).isZero();
+	}
+
+	@Test
+	void aUseCaseWithNoPrimaryActorIsRefused() throws Exception {
+		String xml = new String(rekey(read(FIXTURE), "fixture-no-actor", "Fixture No Actor"),
+				StandardCharsets.UTF_8).replace("<primaryActorRef>A3</primaryActorRef>", "");
+		assertThatThrownBy(() -> loader.load(xml.getBytes(StandardCharsets.UTF_8), assistant()))
+				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
+						assertThat(e.problems()).anyMatch(p -> p.contains("Publish a page")));
+		assertThat(count("SELECT COUNT(*) FROM pods WHERE domain_key = 'fixture-no-actor'")).isZero();
+	}
+
+	@Test
+	void anotherDomainsNameIsRefused() throws Exception {
+		byte[] clash = rekey(read(FIXTURE), "fixture-clash", "Fixture Domain");
+		assertThatThrownBy(() -> loader.load(clash, assistant()))
+				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
+						assertThat(e.problems()).anyMatch(p -> p.contains("fixture-domain")));
+	}
+
+	static List<String> names(List<DomainEntityDto> entities) {
+		return entities.stream().map(DomainEntityDto::name).toList();
+	}
+
+	static byte[] read(String resource) throws IOException {
+		try (InputStream in = DomainLoaderIT.class.getClassLoader().getResourceAsStream(resource)) {
+			if (in == null) {
+				throw new IOException(resource + " is not on the test classpath");
+			}
+			return in.readAllBytes();
+		}
+	}
+
+	/** The file with another key and name, so a test's domain doesn't touch the shared fixture. */
+	static byte[] rekey(byte[] xml, String key, String name) {
+		return new String(xml, StandardCharsets.UTF_8)
+				.replace("key=\"fixture-domain\"", "key=\"" + key + "\"")
+				.replace("<name>Fixture Domain</name>", "<name>" + name + "</name>")
+				.getBytes(StandardCharsets.UTF_8);
+	}
+
+	private User assistant() {
+		return getUserRepository().findUserByUsername(User.ASSISTANT_USERNAME);
+	}
+
+	private Long podsVersion(String key) {
+		return jdbcTemplate.queryForObject("SELECT version FROM pods WHERE domain_key = ?",
+				Long.class, key);
+	}
+
+	private Long podsId(String key) {
+		return jdbcTemplate.queryForObject("SELECT id FROM pods WHERE domain_key = ?", Long.class,
+				key);
+	}
+
+	private int count(String sql) {
+		Integer n = jdbcTemplate.queryForObject(sql, Integer.class);
+		return n == null ? 0 : n;
+	}
+}

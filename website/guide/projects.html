@@ -188,6 +188,20 @@
       (<a href="https://github.com/rreganjr/Requel/blob/master/doc/guides/INSTALL.md#upgrading">Upgrading</a>).</p>
   </section>
 
+  <section id="domains">
+    <h2>Domains</h2>
+    <p>A <strong>domain</strong> is a starter for a kind of project, such as a web application. It
+      holds goals, actors, stories, use cases with their scenarios, and glossary terms, plus
+      questions. Each answer to a question adds more of them, and can raise further questions.</p>
+    <p><strong>Domains</strong> in the sidebar lists the domains on the server. Open one to see its
+      base set (what it brings whatever the answers) and its questions, each answer with what it
+      adds. A goal tagged <em>constraint</em> is a constraint the answer puts on the project. The
+      page is read-only.</p>
+    <p>Domains ship with Requel, and a system administrator can load more from a domain file
+      (<code>requel domain load FILE</code> with the CLI). Loading a newer version of a domain
+      replaces the older one.</p>
+  </section>
+
   <section id="delete">
     <h2>Delete a project</h2>
     <p><strong>Delete project</strong> on the overview removes the project and everything in it.

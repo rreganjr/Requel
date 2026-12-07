@@ -124,6 +124,15 @@ async function command(
   return res.json() as Promise<Record<string, unknown>>;
 }
 
+/**
+ * #514: load a domain file as admin (LoadDomain). Loading the same key and version again changes
+ * nothing, so a rerun against the same database is harmless.
+ */
+export async function loadDomain(api: APIRequestContext, xml: string): Promise<Record<string, unknown>> {
+  const token = await getAdminToken(api);
+  return command(api, token, 'LoadDomain', { content: xml });
+}
+
 export async function createProject(
   api: APIRequestContext,
   name: string,

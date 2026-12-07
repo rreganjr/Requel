@@ -203,7 +203,9 @@ the same dispatch path, not a second write path.
 `requel.getEntity`, `requel.getEntityNeighbors`, `requel.getAnnotations`,
 `requel.searchProjectEntities`, plus the non-persisting `requel.draftAnnotation`, and the three
 provenance reads `getSource`, `findEntitiesBySource` and `getEntitySources` (#272; see
-[Entity provenance](#entity-provenance-272)).
+[Entity provenance](#entity-provenance-272)). `requel.listDomains` and `requel.getDomain` read the
+domains on the server (#514): project starters, browse-only; a system administrator loads one with
+the `LoadDomain` write tool.
 
 With AI on for the server, `getAiReview` reads an entity's latest AI review and, when write tools
 are on too, `requestAiReview` asks for one (#387; see

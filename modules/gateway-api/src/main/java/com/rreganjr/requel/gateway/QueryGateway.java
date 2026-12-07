@@ -231,6 +231,16 @@ public interface QueryGateway {
     }
 
     /** Issue #449: the version (and commit and build time) of the Requel server answering. */
+    /** #514: the domains loaded on the server, by name. */
+    default List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
+        throw new UnsupportedOperationException("listDomains is not supported by this gateway");
+    }
+
+    /** #514: one domain, by key, with its base set and question tree. */
+    default com.rreganjr.requel.service.api.dto.DomainDto getDomain(String key) {
+        throw new UnsupportedOperationException("getDomain is not supported by this gateway");
+    }
+
     default ServerInfoDto getServerInfo() {
         throw new UnsupportedOperationException("getServerInfo is not supported by this gateway");
     }
