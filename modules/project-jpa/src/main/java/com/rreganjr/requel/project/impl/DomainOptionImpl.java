@@ -64,13 +64,15 @@ public class DomainOptionImpl implements DomainOption, Serializable {
 	private DomainQuestion question;
 	private int ordinal;
 	private String text;
+	private String optionRef;
 	private Set<BundleEntry> bundleEntries = new HashSet<>();
 	private List<DomainQuestion> raisedQuestions = new ArrayList<>();
 
-	public DomainOptionImpl(DomainQuestionImpl question, int ordinal, String text) {
+	public DomainOptionImpl(DomainQuestionImpl question, int ordinal, String text, String optionRef) {
 		this.question = question;
 		this.ordinal = ordinal;
 		this.text = text;
+		this.optionRef = optionRef;
 		question.getOptions().add(this);
 	}
 
@@ -119,6 +121,16 @@ public class DomainOptionImpl implements DomainOption, Serializable {
 
 	protected void setText(String text) {
 		this.text = text;
+	}
+
+	@Override
+	@Column(name = "option_ref", length = 100)
+	public String getOptionRef() {
+		return optionRef;
+	}
+
+	public void setOptionRef(String optionRef) {
+		this.optionRef = optionRef;
 	}
 
 	@ElementCollection(fetch = FetchType.LAZY)

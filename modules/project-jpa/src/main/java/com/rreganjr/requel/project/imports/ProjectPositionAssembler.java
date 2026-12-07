@@ -69,6 +69,9 @@ public class ProjectPositionAssembler extends PositionAssembler {
 			case "addActorToUseCasePosition": // #468
 				return new com.rreganjr.requel.project.impl.AddActorToUseCasePosition(
 						draft.getText(), createdBy, draft.getActorName(), draft.getUseCaseName());
+			case "applyDomainOptionPosition": // #515
+				return new com.rreganjr.requel.project.impl.ApplyDomainOptionPosition(draft.getText(),
+						createdBy, draft.getDomainKey(), draft.getDomainVersion(), draft.getOptionRef());
 			case "ignorePosition":
 				return new com.rreganjr.requel.annotation.impl.IgnorePosition(draft.getText(), createdBy);
 			default:

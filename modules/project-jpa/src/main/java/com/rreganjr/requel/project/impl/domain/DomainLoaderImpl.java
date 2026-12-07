@@ -38,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import com.rreganjr.platform.identity.User;
+import com.rreganjr.repository.jpa.EntityProxyInterceptor;
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.domain.format.DomainCheck;
 import com.rreganjr.requel.domain.format.DomainFileChecker;
@@ -51,6 +52,8 @@ import com.rreganjr.requel.imports.project.ScenarioImportDraft;
 import com.rreganjr.requel.imports.project.StoryImportDraft;
 import com.rreganjr.requel.imports.project.UseCaseImportDraft;
 import com.rreganjr.requel.project.Domain;
+import com.rreganjr.requel.project.DomainOption;
+import com.rreganjr.requel.project.DomainQuestion;
 import com.rreganjr.requel.project.DomainBundleMember;
 import com.rreganjr.requel.project.DomainBundleMember.DomainEntityType;
 import com.rreganjr.requel.project.DomainLoadResult;
@@ -180,6 +183,7 @@ public class DomainLoaderImpl implements DomainLoader {
 		Optional<Domain> existing = domainRepository.findDomainByKey(file.key());
 		Integer previous = existing.map(Domain::getDomainVersion).orElse(null);
 		if (previous != null && previous == file.version()) {
+			fillMissingOptionRefs(existing.get(), file);
 			return new DomainLoadResult(file.key(), file.version(), Outcome.UNCHANGED, previous);
 		}
 		if (previous != null && previous > file.version()) {
@@ -226,7 +230,7 @@ public class DomainLoaderImpl implements DomainLoader {
 
 		int ordinal = 0;
 		for (DomainFile.QuestionDraft question : file.questions()) {
-			addQuestion(domain, null, ordinal++, question, bundles);
+			addQuestion(domain, null, "", ordinal++, question, bundles);
 		}
 		applyTags(xml, unitOfWork, loadedBy);
 		entityManager.flush();
@@ -306,16 +310,19 @@ public class DomainLoaderImpl implements DomainLoader {
 		return null;
 	}
 
-	private void addQuestion(DomainImpl domain, DomainOptionImpl parent, int ordinal,
+	private void addQuestion(DomainImpl domain, DomainOptionImpl parent, String parentPath, int ordinal,
 			DomainFile.QuestionDraft draft,
 			Map<DomainFile.OptionDraft, List<ProjectOrDomainEntity>> bundles) {
+		String questionPath = parentPath + "q" + (ordinal + 1);
 		IssueSeverity severity = IssueSeverity.parse(draft.severity()).orElse(IssueSeverity.MEDIUM);
 		DomainQuestionImpl question = new DomainQuestionImpl(domain, parent, ordinal, draft.text(),
 				severity);
 		entityManager.persist(question);
 		int optionOrdinal = 0;
 		for (DomainFile.OptionDraft optionDraft : draft.options()) {
-			DomainOptionImpl option = new DomainOptionImpl(question, optionOrdinal++, optionDraft.text());
+			String optionPath = questionPath + "/o" + (optionOrdinal + 1);
+			DomainOptionImpl option = new DomainOptionImpl(question, optionOrdinal++, optionDraft.text(),
+					optionRef(optionDraft, optionPath));
 			Set<DomainBundleMember> members = new LinkedHashSet<>();
 			for (ProjectOrDomainEntity entity : bundles.getOrDefault(optionDraft, List.of())) {
 				members.add(new DomainBundleMember(DomainEntityType.of(entity).orElseThrow(),
@@ -325,7 +332,40 @@ public class DomainLoaderImpl implements DomainLoader {
 			entityManager.persist(option);
 			int raisedOrdinal = 0;
 			for (DomainFile.QuestionDraft raised : optionDraft.questions()) {
-				addQuestion(domain, option, raisedOrdinal++, raised, bundles);
+				addQuestion(domain, option, optionPath + "/", raisedOrdinal++, raised, bundles);
+			}
+		}
+	}
+
+	/** #515: the option's id, or its place in the file (q1/o2/q1/o1) when it has none. */
+	private static String optionRef(DomainFile.OptionDraft draft, String path) {
+		return draft.id() != null ? draft.id() : path;
+	}
+
+	/**
+	 * #515: a domain loaded before option refs existed has options without one; fill them from the
+	 * same version's file, which has the same questions and options in the same order.
+	 */
+	private void fillMissingOptionRefs(Domain domain, DomainFile file) {
+		fillMissingOptionRefs(domain.getTopLevelQuestions(), file.questions(), "");
+	}
+
+	private void fillMissingOptionRefs(List<DomainQuestion> questions,
+			List<DomainFile.QuestionDraft> drafts, String parentPath) {
+		for (int q = 0; q < questions.size() && q < drafts.size(); q++) {
+			String questionPath = parentPath + "q" + (q + 1);
+			List<DomainOption> options = new ArrayList<>(questions.get(q).getOptions());
+			options.sort(java.util.Comparator.comparingInt(DomainOption::getOrdinal));
+			List<DomainFile.OptionDraft> optionDrafts = drafts.get(q).options();
+			for (int o = 0; o < options.size() && o < optionDrafts.size(); o++) {
+				String optionPath = questionPath + "/o" + (o + 1);
+				DomainOptionImpl option = (DomainOptionImpl) EntityProxyInterceptor.unwrap(options.get(o));
+				if (option.getOptionRef() == null) {
+					option.setOptionRef(optionRef(optionDrafts.get(o), optionPath));
+				}
+				List<DomainQuestion> raised = new ArrayList<>(option.getRaisedQuestions());
+				raised.sort(java.util.Comparator.comparingInt(DomainQuestion::getOrdinal));
+				fillMissingOptionRefs(raised, optionDrafts.get(o).questions(), optionPath + "/");
 			}
 		}
 	}

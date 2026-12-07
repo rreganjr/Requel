@@ -56,5 +56,9 @@ public class PositionCommandRegistration {
 				ResolveIssueWithSetStepActorPositionCommandImpl.class);
 		AnnotationCommandFactoryImpl.addPositionResolverCommand(AddActorToUseCasePosition.class,
 				ResolveIssueWithAddActorToUseCasePositionCommandImpl.class);
+		// #515: apply a domain option's bundle and raise its follow-on questions
+		AnnotationCommandFactoryImpl.addPositionResolverCommand(
+				com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class,
+				com.rreganjr.requel.project.impl.command.ResolveIssueWithApplyDomainOptionPositionCommandImpl.class);
 	}
 }

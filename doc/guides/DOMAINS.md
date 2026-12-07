@@ -22,7 +22,8 @@ a project export.
 ## The parts of a domain
 
 - **The base set:** the entities no answer adds. Every project the domain is applied to gets them.
-- **Questions:** each becomes an issue in the project (#515), with a severity.
+- **Questions:** each becomes an issue in the project, with a severity (see "Answering a
+  question").
 - **Options:** the answers to a question. Each lists the entities it **adds** (its bundle) and the
   follow-on questions it raises. An entity can be in more than one option's bundle.
 - **Constraints:** a goal tagged `constraint`. There is no separate constraint element.
@@ -95,6 +96,7 @@ keys and start as drafts.
 
 | Part | Meaning |
 |---|---|
+| `id` attribute (optional) | Names the option across versions: unique in the file, and not an entity's id. A question raised from version 1 can still be answered after version 2 loads when an option there has the same `id` (#515). Without one, the option is named by its place in the file, and a later version must keep that place and the question's and the option's text. Give options ids. |
 | `<text>` | The answer. |
 | `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario or term. Not a step: add its scenario, which brings its steps. |
 | `<question>` (any number) | The follow-on questions this answer raises, written here, inside it. |
@@ -197,7 +199,7 @@ scenario.
     <questions>
         <question severity="HIGH">
             <text>Who takes the card payments: a payment provider, or the shop itself?</text>
-            <option>
+            <option id="o-provider">
                 <text>A payment provider</text>
                 <adds>
                     <ref id="g-no-card-data"/>
@@ -205,10 +207,10 @@ scenario.
                 </adds>
                 <question severity="MEDIUM">
                     <text>Does the payment provider host the checkout page?</text>
-                    <option>
+                    <option id="o-provider-hosted">
                         <text>Yes, the provider's hosted page</text>
                     </option>
-                    <option>
+                    <option id="o-provider-fields">
                         <text>No, the provider's fields in our page</text>
                         <adds>
                             <ref id="g-pci"/>
@@ -216,7 +218,7 @@ scenario.
                     </option>
                 </question>
             </option>
-            <option>
+            <option id="o-shop">
                 <text>The shop itself</text>
                 <adds>
                     <ref id="g-pci"/>
@@ -225,10 +227,10 @@ scenario.
         </question>
         <question severity="MEDIUM">
             <text>Do customers need accounts?</text>
-            <option>
+            <option id="o-guest">
                 <text>No, guest checkout only</text>
             </option>
-            <option>
+            <option id="o-accounts">
                 <text>Yes</text>
                 <adds>
                     <ref id="uc-sign-in"/>
@@ -254,12 +256,43 @@ applies, without a server, and prints `FILE:LINE: message` for each problem (exi
 | The schema | The parser's message, e.g. a missing `revision`, a severity that isn't `LOW`, `MEDIUM` or `HIGH`, or elements out of order. |
 | A ref to an id the file doesn't have | `the option "…" adds 'ID', which no goal, actor, story, use case, scenario or glossary term in the file has` (at the ref) |
 | A ref to a step | `the option "…" adds the step 'ID'; add its scenario instead` |
+| A ref to an option's `id` | `the option "…" adds the option 'ID'` |
 | A use case with no primary actor | `the use case 'ID' has no primaryActorRef` |
 | A question with no options | `the question "…" has no options` |
 | A follow-on cycle | `the question "…" is raised again further down its own branch (first asked on line N)`: a question whose text an enclosing question on the same branch already asks. An interactive Q&A would ask it forever. The same question on another branch is fine. |
 
 Loading checks two more things, which depend on what the server has: another domain can't have the
 same name, and a version at or below the loaded one changes nothing.
+
+## Answering a question
+
+A question raised on a project is an issue on the project itself. It has one position for each
+option, labelled **Choose**, and an Ignore position ("This question doesn't apply to this
+project."). It is raised once per project: if an issue on the project already offers one of its
+options, it isn't raised again.
+
+Choosing an option resolves the issue and:
+
+1. **Copies the option's bundle into the project.** This includes what each entity needs: a use
+   case's primary actor and scenario, a scenario's steps, and a story's primary actor.
+2. **Matches by name.** An entity whose name the project already has (of the same type) is linked,
+   not copied, and its gaps are filled. Filling only adds: a blank description, the actors, goals
+   and stories it lacks, goal relations between goals the project has, the scenario steps it
+   lacks (appended in the domain's order), and the domain entity's tags. Nothing is overwritten,
+   reordered or removed, and a use case's primary actor never changes.
+3. **Keeps tags.** A goal tagged `constraint` in the domain is tagged `constraint` in the project.
+4. **Records the source.** Each entity it creates records the domain as its source (provenance
+   system `requel-domain`, the domain's key, and the fragment `<version>/<option id or place>`).
+   A linked entity records none: it was the project's.
+5. **Raises the option's follow-on questions** as new issues.
+
+Choosing the same option again changes nothing. It needs `Edit` on each kind of entity the option
+adds, as well as on annotations, and without it nothing changes.
+
+If a later version of the domain has been loaded since the question was raised, the option is
+taken from the loaded version: by its `id`, or, for an option without one, by its place in the
+file, provided the question's and the option's text are unchanged. Otherwise choosing it is
+refused, with a message naming both versions.
 
 ## Loading
 

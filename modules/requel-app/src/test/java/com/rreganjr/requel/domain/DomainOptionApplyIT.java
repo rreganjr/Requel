@@ -1,0 +1,509 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import com.rreganjr.AbstractIntegrationTestCase;
+import com.rreganjr.platform.identity.User;
+import com.rreganjr.repository.jpa.EntityProxyInterceptor;
+import com.rreganjr.requel.annotation.Annotation;
+import com.rreganjr.requel.gateway.CommandGateway;
+import com.rreganjr.requel.gateway.GatewayException;
+import com.rreganjr.requel.gateway.GatewayRequest;
+import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.Domain;
+import com.rreganjr.requel.project.DomainLoader;
+import com.rreganjr.requel.project.DomainQuestion;
+import com.rreganjr.requel.project.DomainRepository;
+import com.rreganjr.requel.project.EntitySourceLink;
+import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.project.ProvenanceStore;
+import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.StakeholderPermissionType;
+import com.rreganjr.requel.project.Step;
+import com.rreganjr.requel.project.UseCase;
+import com.rreganjr.requel.project.command.EditActorCommand;
+import com.rreganjr.requel.project.command.EditGoalCommand;
+import com.rreganjr.requel.project.command.EditProjectCommand;
+import com.rreganjr.requel.project.command.EditScenarioCommand;
+import com.rreganjr.requel.project.command.EditScenarioStepCommand;
+import com.rreganjr.requel.project.command.EditUserStakeholderCommand;
+import com.rreganjr.requel.project.impl.StakeholderPermissionImpl;
+import com.rreganjr.requel.project.impl.domain.DomainBundleCopier;
+import com.rreganjr.requel.project.impl.domain.DomainQuestionRaiser;
+import com.rreganjr.requel.service.api.dto.BulkIssueOutcomeDto;
+import com.rreganjr.requel.service.api.dto.BulkResolveIssuesResultDto;
+import com.rreganjr.requel.user.command.EditUserCommand;
+
+/**
+ * #515: a domain question raised on a project, answered with an option: the option's bundle is
+ * copied, same-named entities are linked and their gaps filled, the copies record the domain as
+ * their source, and the option's follow-on questions are raised. The fixture domain
+ * (domains/fixture-domain.xml) is loaded at startup.
+ */
+public class DomainOptionApplyIT extends AbstractIntegrationTestCase {
+
+	private static final String SELF_HOSTED = "Self-hosted";
+	private static final String SITE_BUILDER = "A site builder";
+
+	@Autowired
+	private DomainRepository domainRepository;
+
+	@Autowired
+	private DomainQuestionRaiser raiser;
+
+	@Autowired
+	private DomainLoader loader;
+
+	@Autowired
+	private ProvenanceStore provenance;
+
+	@Autowired
+	private CommandGateway commandGateway;
+
+	@Autowired
+	private PlatformTransactionManager transactionManager;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	private User admin;
+	private String ts;
+
+	@BeforeEach
+	void setUp() throws Exception {
+		initializeBaselineData();
+		admin = getUserRepository().findUserByUsername("admin");
+		ts = Long.toString(System.nanoTime());
+	}
+
+	@Test
+	void optionAAddsItsEntitiesAndRaisesItsFollowOn() throws Exception {
+		Project project = createProject("apply-a");
+		Long issueId = raiseFirstQuestion(project, "fixture-domain");
+		assertThat(positionTexts(issueId)).containsExactly(SELF_HOSTED, SITE_BUILDER,
+				DomainQuestionRaiser.IGNORE_TEXT);
+
+		resolve("admin", project, issueId, SELF_HOSTED);
+
+		assertThat(goalNames(project)).containsExactly("Keep the server patched");
+		assertThat(actorNames(project)).containsExactly("Server Administrator");
+		assertThat(resolved(issueId)).isTrue();
+		Long followOn = openIssue(project, "Who patches the server?");
+		assertThat(positionTexts(followOn)).containsExactly("Our team", "A managed host",
+				DomainQuestionRaiser.IGNORE_TEXT);
+
+		EntitySourceLink link = sourceOf(project, "Goal", "Keep the server patched");
+		assertThat(link.getSource().getSystem()).isEqualTo(DomainBundleCopier.SOURCE_SYSTEM);
+		assertThat(link.getSource().getExternalId()).isEqualTo("fixture-domain");
+		assertThat(link.getFragment()).isEqualTo("1/O-SELF");
+	}
+
+	@Test
+	void optionBOnAFreshProjectAddsItsEntitiesInstead() throws Exception {
+		Project project = createProject("apply-b");
+		Long issueId = raiseFirstQuestion(project, "fixture-domain");
+
+		resolve("admin", project, issueId, SITE_BUILDER);
+
+		assertThat(goalNames(project)).containsExactly("Live within the site builder plan");
+		assertThat(actorNames(project)).containsExactly("Site Editor");
+		assertThat(tagsOn("Goal", goalId(project, "Live within the site builder plan")))
+				.containsExactly("constraint");
+		inTransaction(() -> {
+			Project p = reload(project);
+			UseCase useCase = single(p.getUseCases());
+			assertThat(useCase.getName()).isEqualTo("Publish a page");
+			assertThat(useCase.getPrimaryActor().getName()).isEqualTo("Site Editor");
+			assertThat(useCase.getScenario().getName()).isEqualTo("Publish a page in the site builder");
+			assertThat(stepNames(useCase.getScenario())).containsExactly(
+					"The editor opens the page in the site builder", "The editor publishes the page");
+			return null;
+		});
+		assertThat(openIssueTexts(project)).isEmpty();
+		// named by its place in the file: the option has no id
+		assertThat(sourceOf(project, "UseCase", "Publish a page").getFragment()).isEqualTo("1/q1/o2");
+	}
+
+	@Test
+	void sameNamedEntitiesAreLinkedAndTheirGapsFilled() throws Exception {
+		Project project = createProject("apply-link");
+		createGoal(project, "Live within the site builder plan", "");
+		createActor(project, "Site Editor", "Our own words for the editor.");
+		createScenario(project, "Publish a page in the site builder", "The editor publishes the page");
+		Long issueId = raiseFirstQuestion(project, "fixture-domain");
+
+		resolve("admin", project, issueId, SITE_BUILDER);
+
+		assertThat(goalNames(project)).containsExactly("Live within the site builder plan");
+		assertThat(actorNames(project)).containsExactly("Site Editor");
+		inTransaction(() -> {
+			Project p = reload(project);
+			Goal goal = getProjectRepository().findGoalByProjectOrDomainAndName(p,
+					"Live within the site builder plan");
+			assertThat(goal.getText()).isEqualTo(
+					"The site builder's plan limits storage, plugins and traffic.");
+			Actor actor = getProjectRepository().findActorByProjectOrDomainAndName(p, "Site Editor");
+			assertThat(actor.getText()).isEqualTo("Our own words for the editor.");
+			Scenario scenario = getProjectRepository().findScenarioByProjectOrDomainAndName(p,
+					"Publish a page in the site builder");
+			assertThat(stepNames(scenario)).containsExactly("The editor publishes the page",
+					"The editor opens the page in the site builder");
+			assertThat(single(p.getUseCases()).getScenario().getName())
+					.isEqualTo("Publish a page in the site builder");
+			return null;
+		});
+		assertThat(tagsOn("Goal", goalId(project, "Live within the site builder plan")))
+				.containsExactly("constraint");
+		// the linked goal was the project's, so it has no source; the new use case has
+		assertThat(sources("Goal", goalId(project, "Live within the site builder plan"))).isEmpty();
+		assertThat(sourceOf(project, "UseCase", "Publish a page").getFragment()).isEqualTo("1/q1/o2");
+	}
+
+	@Test
+	void resolvingAgainOrTheFollowOnNeverDuplicates() throws Exception {
+		Project project = createProject("apply-again");
+		Long issueId = raiseFirstQuestion(project, "fixture-domain");
+		resolve("admin", project, issueId, SELF_HOSTED);
+		Long followOn = openIssue(project, "Who patches the server?");
+		Map<String, Integer> before = counts(project);
+
+		resolve("admin", project, followOn, "Our team");
+		resolve("admin", project, issueId, SELF_HOSTED);
+		inTransaction(() -> {
+			Domain domain = domainRepository.findDomainByKey("fixture-domain").orElseThrow();
+			assertThat(raiser.raise(reload(project), domain, domain.getTopLevelQuestions().get(0),
+					admin)).isNull();
+			return null;
+		});
+
+		assertThat(counts(project)).isEqualTo(before);
+		assertThat(goalNames(project)).containsExactly("Keep the server patched");
+		assertThat(openIssueTexts(project)).isEmpty();
+	}
+
+	@Test
+	void withoutGoalEditAnOptionThatAddsGoalsIsRefused() throws Exception {
+		Project project = createProject("apply-refused");
+		Long issueId = raiseFirstQuestion(project, "fixture-domain");
+		String username = "apply-noedit-" + ts;
+		createProjectUser(username);
+		Set<String> permissions = new java.util.HashSet<>();
+		for (Class<?> type : List.of(Annotation.class, Actor.class, UseCase.class, Scenario.class,
+				com.rreganjr.requel.project.Story.class, com.rreganjr.requel.project.GlossaryTerm.class)) {
+			permissions.add(StakeholderPermissionImpl.generatePermissionKey(type,
+					StakeholderPermissionType.Edit));
+		}
+		addStakeholder(project, username, permissions);
+
+		assertThatThrownBy(() -> resolve(username, project, issueId, SITE_BUILDER))
+				.isInstanceOf(GatewayException.class);
+
+		assertThat(goalNames(project)).isEmpty();
+		assertThat(actorNames(project)).isEmpty();
+		assertThat(resolved(issueId)).isFalse();
+	}
+
+	@Test
+	void aLaterVersionIsUsedWhenTheOptionStillMatches() throws Exception {
+		String key = "fixture-apply-" + ts;
+		String v1 = new String(DomainLoaderIT.rekey(DomainLoaderIT.read(DomainLoaderIT.FIXTURE), key,
+				"Fixture Apply " + ts), StandardCharsets.UTF_8);
+		loader.load(v1.getBytes(StandardCharsets.UTF_8), assistant());
+		Project project = createProject("apply-v2");
+		Long issueId = raiseFirstQuestion(project, key);
+
+		String v2 = v1.replace("version=\"1\"", "version=\"2\"")
+				.replace("<text>Self-hosted</text>", "<text>On our own server</text>")
+				.replace("<text>A site builder</text>", "<text>A hosted site builder</text>");
+		loader.load(v2.getBytes(StandardCharsets.UTF_8), assistant());
+
+		// named by its place, and its text changed: refused, with what changed
+		assertThatThrownBy(() -> resolve("admin", project, issueId, SITE_BUILDER))
+				.isInstanceOf(GatewayException.class)
+				.hasMessageContaining("A hosted site builder");
+		assertThat(goalNames(project)).isEmpty();
+
+		// named by its id: still the same option
+		resolve("admin", project, issueId, SELF_HOSTED);
+		assertThat(goalNames(project)).containsExactly("Keep the server patched");
+		assertThat(sourceOf(project, "Goal", "Keep the server patched").getFragment())
+				.isEqualTo("2/O-SELF");
+	}
+
+	@Test
+	void bulkIgnoreClearsAQuestionAndApplyFixSkipsItAsAmbiguous() throws Exception {
+		Project project = createProject("apply-bulk");
+		Long issueId = raiseFirstQuestion(project, "fixture-domain");
+
+		BulkResolveIssuesResultDto fix = bulk(project, List.of(issueId), "APPLY_FIX");
+		assertThat(fix.outcomes()).singleElement().extracting(BulkIssueOutcomeDto::outcome)
+				.isEqualTo(BulkIssueOutcomeDto.SKIPPED_AMBIGUOUS);
+
+		BulkResolveIssuesResultDto ignore = bulk(project, List.of(issueId), "IGNORE");
+		assertThat(ignore.outcomes()).singleElement().extracting(BulkIssueOutcomeDto::outcome)
+				.isEqualTo(BulkIssueOutcomeDto.DONE);
+		assertThat(resolved(issueId)).isTrue();
+		assertThat(goalNames(project)).isEmpty();
+	}
+
+	// ---- helpers --------------------------------------------------------------------------------
+
+	private interface Work<T> {
+		T run() throws Exception;
+	}
+
+	private <T> T inTransaction(Work<T> work) {
+		return new TransactionTemplate(transactionManager).execute(status -> {
+			try {
+				return work.run();
+			} catch (RuntimeException | Error e) {
+				throw e;
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		});
+	}
+
+	private Project reload(Project project) throws Exception {
+		return EntityProxyInterceptor.unwrap(getProjectRepository().findProjectByName(project.getName()));
+	}
+
+	private Long raiseFirstQuestion(Project project, String key) {
+		return inTransaction(() -> {
+			Domain domain = domainRepository.findDomainByKey(key).orElseThrow();
+			DomainQuestion question = domain.getTopLevelQuestions().get(0);
+			return raiser.raise(reload(project), domain, question, admin).getId();
+		});
+	}
+
+	private List<String> positionTexts(Long issueId) {
+		return jdbcTemplate.queryForList("SELECT p.text FROM positions p JOIN position_issue pi"
+				+ " ON pi.position_id = p.id WHERE pi.issue_id = ? ORDER BY p.id", String.class, issueId);
+	}
+
+	private Long positionId(Long issueId, String text) {
+		return jdbcTemplate.queryForObject("SELECT p.id FROM positions p JOIN position_issue pi"
+				+ " ON pi.position_id = p.id WHERE pi.issue_id = ? AND p.text = ?", Long.class, issueId, text);
+	}
+
+	private boolean resolved(Long issueId) {
+		return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM annotations WHERE id = ?"
+				+ " AND resolved_by_position_id IS NOT NULL", Integer.class, issueId) == 1;
+	}
+
+	private void resolve(String username, Project project, Long issueId, String optionText)
+			throws GatewayException {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("issueId", issueId);
+		input.put("positionId", positionId(issueId, optionText));
+		asUser(username, () -> commandGateway.execute(new GatewayRequest("ResolveIssue", input, "apply-it")));
+	}
+
+	private BulkResolveIssuesResultDto bulk(Project project, List<Long> ids, String action)
+			throws GatewayException {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("issueIds", ids);
+		input.put("action", action);
+		return asUser("admin", () -> (BulkResolveIssuesResultDto) commandGateway
+				.execute(new GatewayRequest("BulkResolveIssues", input, "apply-it")).result());
+	}
+
+	private Long openIssue(Project project, String text) {
+		return jdbcTemplate.queryForObject("SELECT a.id FROM annotations a WHERE a.grouping_object_id = ?"
+				+ " AND a.text = ? AND a.resolved_by_position_id IS NULL", Long.class, project.getId(), text);
+	}
+
+	private List<String> openIssueTexts(Project project) {
+		return jdbcTemplate.queryForList("SELECT a.text FROM annotations a WHERE a.grouping_object_id = ?"
+				+ " AND a.annotation_type LIKE '%Issue%' AND a.resolved_by_position_id IS NULL",
+				String.class, project.getId());
+	}
+
+	private List<String> goalNames(Project project) {
+		return jdbcTemplate.queryForList("SELECT name FROM goals WHERE projectordomain_id = ? ORDER BY name",
+				String.class, project.getId());
+	}
+
+	private List<String> actorNames(Project project) {
+		return jdbcTemplate.queryForList("SELECT name FROM actors WHERE projectordomain_id = ? ORDER BY name",
+				String.class, project.getId());
+	}
+
+	private Long goalId(Project project, String name) {
+		return jdbcTemplate.queryForObject("SELECT id FROM goals WHERE projectordomain_id = ? AND name = ?",
+				Long.class, project.getId(), name);
+	}
+
+	private Map<String, Integer> counts(Project project) {
+		Map<String, Integer> counts = new TreeMap<>();
+		for (String table : List.of("goals", "actors", "stories", "usecases", "terms")) {
+			counts.put(table, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table
+					+ " WHERE projectordomain_id = ?", Integer.class, project.getId()));
+		}
+		counts.put("issues", jdbcTemplate.queryForObject("SELECT COUNT(*) FROM annotations"
+				+ " WHERE grouping_object_id = ? AND annotation_type LIKE '%Issue%'", Integer.class,
+				project.getId()));
+		return counts;
+	}
+
+	private List<String> tagsOn(String type, Long id) {
+		return jdbcTemplate.queryForList("SELECT t.`value` FROM tag t JOIN tag_taggable tt"
+				+ " ON tt.tag_id = t.id WHERE tt.taggable_type = ? AND tt.taggable_id = ?", String.class,
+				type, id);
+	}
+
+	private List<EntitySourceLink> sources(String type, Long id) {
+		return inTransaction(() -> new ArrayList<>(provenance.linksForTarget(type, id)));
+	}
+
+	private EntitySourceLink sourceOf(Project project, String type, String name) {
+		String table = Map.of("Goal", "goals", "UseCase", "usecases").get(type);
+		Long id = jdbcTemplate.queryForObject("SELECT id FROM " + table
+				+ " WHERE projectordomain_id = ? AND name = ?", Long.class, project.getId(), name);
+		return inTransaction(() -> {
+			List<EntitySourceLink> links = provenance.linksForTarget(type, id);
+			assertThat(links).hasSize(1);
+			EntitySourceLink link = links.get(0);
+			link.getSource().getSystem(); // initialize while the session is open
+			return link;
+		});
+	}
+
+	private static List<String> stepNames(Scenario scenario) {
+		List<String> names = new ArrayList<>();
+		for (Step step : scenario.getSteps()) {
+			names.add(step.getName());
+		}
+		return names;
+	}
+
+	private static <T> T single(java.util.Collection<T> items) {
+		assertThat(items).hasSize(1);
+		return items.iterator().next();
+	}
+
+	private interface GatewayCall<T> {
+		T call() throws GatewayException;
+	}
+
+	private static <T> T asUser(String username, GatewayCall<T> call) throws GatewayException {
+		SecurityContextHolder.getContext().setAuthentication(
+				new UsernamePasswordAuthenticationToken(username, "x", List.of()));
+		try {
+			return call.call();
+		} finally {
+			SecurityContextHolder.clearContext();
+		}
+	}
+
+	private User assistant() {
+		return getUserRepository().findUserByUsername(User.ASSISTANT_USERNAME);
+	}
+
+	private Project createProject(String label) throws Exception {
+		EditProjectCommand cmd = getProjectCommandFactory().newEditProjectCommand();
+		cmd.setEditedBy(admin);
+		cmd.setName(label + "-" + ts);
+		cmd.setText("domain option test project");
+		cmd.setOrganizationName("DomainApplyOrg-" + label + ts);
+		return getCommandHandler().execute(cmd).getProject();
+	}
+
+	private void createGoal(Project project, String name, String text) throws Exception {
+		EditGoalCommand cmd = getProjectCommandFactory().newEditGoalCommand();
+		cmd.setEditedBy(admin);
+		cmd.setGoalContainer(project);
+		cmd.setName(name);
+		cmd.setText(text);
+		getCommandHandler().execute(cmd);
+	}
+
+	private void createActor(Project project, String name, String text) throws Exception {
+		EditActorCommand cmd = getProjectCommandFactory().newEditActorCommand();
+		cmd.setEditedBy(admin);
+		cmd.setActorContainer(project);
+		cmd.setName(name);
+		cmd.setText(text);
+		getCommandHandler().execute(cmd);
+	}
+
+	private void createScenario(Project project, String name, String step) throws Exception {
+		EditScenarioStepCommand stepCommand = getProjectCommandFactory().newEditScenarioStepCommand();
+		stepCommand.setEditedBy(admin);
+		stepCommand.setProjectOrDomain(project);
+		stepCommand.setName(step);
+		stepCommand.setScenarioTypeName("Primary");
+		EditScenarioCommand cmd = getProjectCommandFactory().newEditScenarioCommand();
+		cmd.setEditedBy(admin);
+		cmd.setProjectOrDomain(project);
+		cmd.setName(name);
+		cmd.setScenarioTypeName("Primary");
+		cmd.setStepCommands(List.of(stepCommand));
+		getCommandHandler().execute(cmd);
+	}
+
+	private void createProjectUser(String username) throws Exception {
+		EditUserCommand cmd = getUserCommandFactory().newEditUserCommand();
+		cmd.setEditedBy((com.rreganjr.requel.user.User) admin);
+		cmd.setUsername(username);
+		cmd.setPassword("apply-test");
+		cmd.setRepassword("apply-test");
+		cmd.setName(username);
+		cmd.setEmailAddress(username + "@example.com");
+		cmd.setPhoneNumber("");
+		cmd.setOrganizationName("DomainApplyOrg");
+		cmd.addUserRoleName("ProjectUserRole");
+		getCommandHandler().execute(cmd);
+	}
+
+	private void addStakeholder(Project project, String username, Set<String> permissionKeys)
+			throws Exception {
+		EditUserStakeholderCommand cmd = getProjectCommandFactory().newEditUserStakeholderCommand();
+		cmd.setEditedBy(admin);
+		cmd.setProjectOrDomain(project);
+		cmd.setUsername(username);
+		cmd.setStakeholderPermissions(permissionKeys);
+		getCommandHandler().execute(cmd);
+	}
+}
