@@ -38,6 +38,11 @@
         </dependency>
         <dependency>
             <groupId>com.rreganjr.requel</groupId>
+            <artifactId>domain-format</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.rreganjr.requel</groupId>
             <artifactId>platform-identity</artifactId>
             <version>${project.version}</version>
         </dependency>

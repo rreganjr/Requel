@@ -130,6 +130,7 @@ requel import apply -p Requel --session 4 --accept-all
 requel report Requel gherkin --tag smoke -o requel.feature   # run a report
 requel domains                        # the domains on the server
 requel domain show web-application    # a domain's base set and questions
+requel domain validate my-domain.xml  # check a domain file, offline
 requel domain load my-domain.xml      # load a domain file (system administrators)
 requel search Requel "project"
 requel commands                       # the commands you can run

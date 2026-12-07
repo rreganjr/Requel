@@ -28,6 +28,12 @@
             <artifactId>gateway-rest-client</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- #517: requel domain validate checks a domain file offline -->
+        <dependency>
+            <groupId>com.rreganjr.requel</groupId>
+            <artifactId>domain-format</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>info.picocli</groupId>
             <artifactId>picocli</artifactId>

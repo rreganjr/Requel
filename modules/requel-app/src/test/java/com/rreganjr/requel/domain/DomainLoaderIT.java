@@ -177,7 +177,7 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 				"Fixture Bad");
 		assertThatThrownBy(() -> loader.load(bad, assistant()))
 				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
-						assertThat(e.problems()).anyMatch(p -> p.contains("URGENT")));
+						assertThat(e.problems()).anyMatch(p -> p.startsWith("line ") && p.contains("URGENT")));
 		assertThat(count("SELECT COUNT(*) FROM pods WHERE domain_key = 'fixture-bad'")).isZero();
 	}
 
@@ -187,7 +187,7 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 				"Fixture Bad Ref");
 		assertThatThrownBy(() -> loader.load(bad, assistant()))
 				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
-						assertThat(e.problems()).anyMatch(p -> p.contains("G9")));
+						assertThat(e.problems()).anyMatch(p -> p.startsWith("line ") && p.contains("G9")));
 		assertThat(count("SELECT COUNT(*) FROM pods WHERE domain_key = 'fixture-bad-ref'")).isZero();
 	}
 
@@ -197,7 +197,7 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 				StandardCharsets.UTF_8).replace("<ref id=\"G3\"/>", "<ref id=\"P1\"/>");
 		assertThatThrownBy(() -> loader.load(xml.getBytes(StandardCharsets.UTF_8), assistant()))
 				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
-						assertThat(e.problems()).anyMatch(p -> p.contains("step 'P1'")));
+						assertThat(e.problems()).anyMatch(p -> p.startsWith("line ") && p.contains("step 'P1'")));
 		assertThat(count("SELECT COUNT(*) FROM pods WHERE domain_key = 'fixture-step'")).isZero();
 	}
 
@@ -207,8 +207,33 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 				StandardCharsets.UTF_8).replace("<primaryActorRef>A3</primaryActorRef>", "");
 		assertThatThrownBy(() -> loader.load(xml.getBytes(StandardCharsets.UTF_8), assistant()))
 				.isInstanceOfSatisfying(InvalidDomainFileException.class, e ->
-						assertThat(e.problems()).anyMatch(p -> p.contains("Publish a page")));
+						assertThat(e.problems()).anyMatch(p -> p.startsWith("line ") && p.contains("'UC1'")));
 		assertThat(count("SELECT COUNT(*) FROM pods WHERE domain_key = 'fixture-no-actor'")).isZero();
+	}
+
+	/** #517: the format guide's example (doc/samples/web-shop-domain.xml) loads as the guide says. */
+	@Test
+	void theFormatGuidesExampleLoads() throws Exception {
+		DomainLoadResult result = loader.load(read("doc/samples/web-shop-domain.xml"), assistant());
+		assertThat(result.outcome()).isIn(Outcome.LOADED, Outcome.UNCHANGED);
+
+		DomainDto domain = queries.getDomain("web-shop");
+		assertThat(names(domain.base().goals())).containsExactly("Sell products online");
+		assertThat(names(domain.base().actors())).containsExactly("Customer");
+		assertThat(names(domain.base().stories())).containsExactly("Quick checkout");
+		assertThat(names(domain.base().glossaryTerms())).containsExactly("Customer");
+		assertThat(domain.questions()).extracting(DomainQuestionDto::text).containsExactly(
+				"Who takes the card payments: a payment provider, or the shop itself?",
+				"Do customers need accounts?");
+		DomainOptionDto provider = domain.questions().get(0).options().get(0);
+		assertThat(provider.adds().goals()).singleElement().satisfies(goal -> {
+			assertThat(goal.name()).isEqualTo("Card data never touches the shop");
+			assertThat(goal.tags()).containsExactly("constraint");
+		});
+		assertThat(provider.questions()).singleElement().satisfies(followOn ->
+				assertThat(followOn.text()).isEqualTo("Does the payment provider host the checkout page?"));
+		assertThat(names(domain.questions().get(1).options().get(1).adds().useCases()))
+				.containsExactly("Sign in");
 	}
 
 	@Test

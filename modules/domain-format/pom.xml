@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.rreganjr.requel</groupId>
+        <artifactId>Requel-parent</artifactId>
+        <version>2.2.0-dev</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>domain-format</artifactId>
+    <name>Requel Domain Format</name>
+    <description>The domain file format (#514, #517): domain.xsd, the project.xsd it includes, and the
+        checks a domain file must pass. JDK only, so the server's loader and the CLI's offline
+        validator share it.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <resources>
+            <!--
+              domain.xsd and the project.xsd it includes, copied from doc/samples, their single
+              source, onto the classpath at schema/.
+            -->
+            <resource>
+                <directory>${project.basedir}/../../doc/samples</directory>
+                <includes>
+                    <include>project.xsd</include>
+                    <include>domain.xsd</include>
+                </includes>
+                <targetPath>schema</targetPath>
+            </resource>
+        </resources>
+        <testResources>
+            <testResource>
+                <directory>${project.basedir}/src/test/resources</directory>
+            </testResource>
+            <!-- #517: the guide's example, so the tests check the text the guide shows. -->
+            <testResource>
+                <directory>${project.basedir}/../../doc/samples</directory>
+                <includes>
+                    <include>web-shop-domain.xml</include>
+                </includes>
+                <targetPath>doc/samples</targetPath>
+            </testResource>
+            <!-- #517: the guide, whose example must be the sample file verbatim -->
+            <testResource>
+                <directory>${project.basedir}/../../doc/guides</directory>
+                <includes>
+                    <include>DOMAINS.md</include>
+                </includes>
+                <targetPath>doc/guides</targetPath>
+            </testResource>
+            <!-- #517: the published schema, which must stay byte-identical to doc/samples -->
+            <testResource>
+                <directory>${project.basedir}/../../website/integration/2.1</directory>
+                <includes>
+                    <include>domain.xsd</include>
+                </includes>
+                <targetPath>website/integration/2.1</targetPath>
+            </testResource>
+        </testResources>
+    </build>
+</project>
