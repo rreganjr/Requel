@@ -33,6 +33,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.rreganjr.platform.identity.User;
+import com.rreganjr.requel.project.AppliedDomain;
+import com.rreganjr.requel.project.DomainApplier;
+import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.service.api.dto.ProjectDomainDto;
+import com.rreganjr.requel.service.auth.CurrentUserResolver;
+import com.rreganjr.requel.user.impl.SystemAdminUserRole;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.Domain;
 import com.rreganjr.requel.project.DomainBundleMember;
@@ -71,41 +78,72 @@ public class DomainQueryService {
 			DomainEntityType.USE_CASE, "UseCase", DomainEntityType.SCENARIO, "Scenario");
 
 	private final DomainRepository domainRepository;
+	private final ObjectProvider<DomainApplier> domainApplier;
+	private final ObjectProvider<CurrentUserResolver> currentUser;
 	private final ObjectProvider<TagRepository> tagRepository;
 
 	public DomainQueryService(DomainRepository domainRepository,
-			ObjectProvider<TagRepository> tagRepository) {
+			ObjectProvider<TagRepository> tagRepository, ObjectProvider<DomainApplier> domainApplier,
+			ObjectProvider<CurrentUserResolver> currentUser) {
 		this.domainRepository = domainRepository;
 		this.tagRepository = tagRepository;
+		this.domainApplier = domainApplier;
+		this.currentUser = currentUser;
 	}
 
+	/**
+	 * The loaded domains, by name. #516: a hidden domain is listed only for a system administrator.
+	 */
 	public List<DomainSummaryDto> listDomains() {
+		boolean admin = isSystemAdmin();
 		List<DomainSummaryDto> domains = new ArrayList<>();
 		for (Domain domain : domainRepository.findDomains()) {
+			if (domain.isHidden() && !admin) {
+				continue;
+			}
 			domains.add(new DomainSummaryDto(domain.getKey(), domain.getName(), domain.getText(),
-					domain.getDomainVersion(), entities(domain).size(), domain.getQuestions().size()));
+					domain.getDomainVersion(), entities(domain).size(), domain.getQuestions().size(),
+					domain.isHidden()));
 		}
 		return domains;
+	}
+
+	/** #516: the domains a project has, with the version the server has loaded of each. */
+	public List<ProjectDomainDto> projectDomains(Project project) {
+		DomainApplier applier = domainApplier.getIfAvailable();
+		if (applier == null) {
+			return List.of();
+		}
+		List<ProjectDomainDto> result = new ArrayList<>();
+		for (AppliedDomain applied : applier.appliedDomains(project)) {
+			Domain loaded = domainRepository.findDomainByKey(applied.key()).orElse(null);
+			result.add(new ProjectDomainDto(applied.key(), applied.name(), applied.version(),
+					loaded == null ? null : loaded.getDomainVersion(),
+					loaded != null && loaded.isHidden(),
+					applied.appliedAt() == null ? null : applied.appliedAt().toInstant().toString(),
+					applied.appliedBy() == null ? null : applied.appliedBy().getUsername()));
+		}
+		return result;
+	}
+
+	private boolean isSystemAdmin() {
+		CurrentUserResolver resolver = currentUser.getIfAvailable();
+		try {
+			User user = resolver == null ? null : resolver.resolveOrNull();
+			return user != null && user.hasRole(SystemAdminUserRole.class);
+		} catch (RuntimeException e) {
+			return false; // an unknown principal is not an administrator
+		}
 	}
 
 	public DomainDto getDomain(String key) {
 		Domain domain = domainRepository.findDomainByKey(key)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
 						"No domain has the key '" + key + "'."));
-		Set<String> bundled = new HashSet<>();
-		for (DomainQuestion question : domain.getQuestions()) {
-			for (DomainOption option : question.getOptions()) {
-				for (DomainBundleMember member : option.getBundle()) {
-					bundled.add(member.entityType() + ":" + member.entityId());
-				}
-			}
-		}
+		// #516: the base set is the domain's own rule, so the read and AddDomain can't disagree
 		List<ProjectOrDomainEntity> base = new ArrayList<>();
-		for (ProjectOrDomainEntity entity : entities(domain)) {
-			String id = DomainEntityType.of(entity).orElseThrow() + ":" + entity.getId();
-			if (!bundled.contains(id)) {
-				base.add(entity);
-			}
+		for (DomainBundleMember member : domain.getBaseSet()) {
+			domainRepository.findBundleMember(domain, member).ifPresent(base::add);
 		}
 		List<DomainQuestionDto> questions = new ArrayList<>();
 		for (DomainQuestion question : domain.getTopLevelQuestions()) {

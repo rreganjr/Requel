@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, OnInit, computed, signal, ChangeDetectionStrategy, inject, DestroyRef } from '@angular/core';
+import { Component, OnInit, computed, signal, ChangeDetectionStrategy, inject, DestroyRef, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -31,6 +31,8 @@ import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { ProjectDto } from '../../models/project';
 import { ProjectCorpusPanelComponent } from './project-corpus-panel';
+import { ProjectDomainsPanelComponent } from './project-domains-panel';
+import { AnnotationsSectionComponent } from '../../shared/annotations-section';
 import { projectApiUrl } from '../../core/api-url';
 import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-project-dialog';
 import { ProjectAssistantsPanelComponent } from './project-assistants-panel';
@@ -63,7 +65,7 @@ interface NextAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-workspace',
   standalone: true,
-  imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, ButtonModule, BadgeModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
+  imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, ProjectDomainsPanelComponent, AnnotationsSectionComponent, ButtonModule, BadgeModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
     ProjectAssistantsPanelComponent, ProjectReferencesComponent],
   template: `
     <div class="project-workspace" data-testid="project-workspace">
@@ -171,6 +173,9 @@ interface NextAction {
                                         [canAnalyze]="canAnalyze()"
                                         [canManageDefinitions]="canManageDefinitions()" />
 
+          <app-project-domains-panel [projectName]="projectName" [canEdit]="canAnalyze()"
+                                     (changed)="refreshAfterDomain()" />
+
           @if (project()?.id; as id) {
             <app-project-corpus-panel [projectName]="projectName" [projectId]="id"
                                       [canAnalyze]="canAnalyze()" />
@@ -178,6 +183,17 @@ interface NextAction {
         </div>
 
         <app-project-references [projectName]="projectName" />
+
+        @if (project()?.id; as id) {
+          <!-- #516: notes and issues on the project itself, such as a domain's questions (#515):
+               each answer's Choose adds what it brings. -->
+          <section class="ws-project-annotations" data-testid="workspace-project-annotations"
+                   aria-label="Notes and issues on the project">
+            <app-annotations-section #projectAnnotations [projectName]="projectName"
+                                     entityType="Project" [entityId]="id"
+                                     (resolved)="refreshAfterDomain()" />
+          </section>
+        }
       }
     </div>
 
@@ -189,6 +205,7 @@ interface NextAction {
   `,
   styles: [`
     :host { display: block; }
+    .ws-project-annotations { margin-top: var(--rq-space-6); }
     .ws-header {
       display: flex; align-items: flex-start; justify-content: space-between;
       gap: var(--rq-space-4); margin-bottom: var(--rq-space-6);
@@ -350,6 +367,28 @@ export class ProjectWorkspaceComponent implements OnInit {
       this.errorMessage.set('Failed to load the project workspace.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** #516: the project's own notes and issues, reloaded when a domain adds questions. */
+  private readonly projectAnnotations = viewChild<AnnotationsSectionComponent>('projectAnnotations');
+
+  /**
+   * #516: a domain was added: its entities change the counts and its questions are open issues.
+   * Quietly, so the panels (and the domains panel's message) stay where they are.
+   */
+  async refreshAfterDomain(): Promise<void> {
+    this.projectAnnotations()?.reload();
+    try {
+      const [project, issues] = await Promise.all([
+        this.projectService.getProject(this.projectName),
+        this.loadOpenIssues(),
+      ]);
+      this.project.set(project);
+      this.openIssueCount.set(issues.length);
+      this.mustResolveCount.set(issues.filter(i => i.mustBeResolved).length);
+    } catch {
+      // the next load shows them
     }
   }
 

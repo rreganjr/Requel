@@ -205,6 +205,14 @@ public class ProjectQueryController {
         this.userRepository = userRepository;
     }
 
+    /** #516: the project's domains read. */
+    private com.rreganjr.requel.service.domain.DomainQueryService domainQueryService;
+
+    @Autowired(required = false)
+    public void setDomainQueryService(com.rreganjr.requel.service.domain.DomainQueryService domainQueryService) {
+        this.domainQueryService = domainQueryService;
+    }
+
     @Autowired(required = false)
     public void setAnnotationFreshness(AnnotationFreshness annotationFreshness) {
         this.annotationFreshness = annotationFreshness != null ? annotationFreshness
@@ -394,6 +402,25 @@ public class ProjectQueryController {
         } catch (Exception e) {
             log.error("Could not export project '{}': {}", name, e.getMessage(), e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * GET /api/projects/{name}/domains — the domains added to the project (#516), each with the
+     * version the project has and the version the server has loaded (null when it hasn't the
+     * domain, e.g. a project imported from another server).
+     */
+    @GetMapping("/{name}/domains")
+    public ResponseEntity<?> listProjectDomains(@PathVariable String name) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return ResponseEntity.ok(domainQueryService == null ? List.of()
+                    : domainQueryService.projectDomains(project));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
     }
 
@@ -1761,7 +1788,8 @@ public class ProjectQueryController {
     }
 
     /**
-     * GET /api/projects/{name}/open-issues — all unresolved issues across every project entity.
+     * GET /api/projects/{name}/open-issues — all unresolved issues across every project entity,
+     * and (#516) on the project itself, as entity type "Project".
      * Used by the project-wide Open Issues view.
      *
      * @param minSeverity issue #338: optional, any case; only issues at or above it are listed.
@@ -1866,6 +1894,15 @@ public class ProjectQueryController {
                                 issue.getSource(),
                                 stale.isStale(entity, issue)));
                     }
+                }
+            }
+            // #516: issues on the project itself, such as a domain's questions (#515)
+            for (Annotation annotation : project.getAnnotations()) {
+                if (annotation instanceof IssueImpl issue && issue.getResolvedByPosition() == null
+                        && IssueSeverity.atLeast(issue.getSeverity(), minSeverity)) {
+                    issues.add(new OpenIssueDto(issue.getId(), issue.getText(),
+                            issue.isMustBeResolved(), issue.getSeverity().name(), "Project",
+                            project.getId(), project.getName(), issue.getSource(), false));
                 }
             }
             // #271: highest severity first; #270: then fresh before stale; within those, the

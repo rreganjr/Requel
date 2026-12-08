@@ -158,7 +158,7 @@ public class ResolveIssueWithApplyDomainOptionPositionCommandImpl extends Resolv
 		}
 		List<AuthorizationRequirement> all = new ArrayList<>();
 		all.add(resolve);
-		for (Class<?> type : copier.typesCreatedBy(members)) {
+		for (Class<?> type : DomainBundleCopier.typesCreatedBy(members)) {
 			all.add(new RequiresStakeholderPermission(type, "Edit"));
 		}
 		return all.size() == 1 ? resolve : new RequiresAll(all);

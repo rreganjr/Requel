@@ -151,7 +151,7 @@ public class DomainBundleCopier {
 	 * The entity types a copy of {@code members} may create, with what they bring: a use case its
 	 * primary actor and scenario, a scenario its steps' actors, a story its primary actor.
 	 */
-	public Set<Class<?>> typesCreatedBy(Collection<DomainBundleMember> members) {
+	public static Set<Class<?>> typesCreatedBy(Collection<DomainBundleMember> members) {
 		Set<Class<?>> types = new LinkedHashSet<>();
 		for (DomainBundleMember member : members) {
 			types.add(member.entityType().entityClass());
@@ -256,8 +256,8 @@ public class DomainBundleCopier {
 			if (copies.get(source) instanceof GlossaryTerm done) {
 				return done;
 			}
-			GlossaryTerm existing = projectRepository.findGlossaryTermForProjectOrDomain(project,
-					source.getName());
+			GlossaryTerm existing = find(() -> projectRepository.findGlossaryTermForProjectOrDomain(
+					project, source.getName()));
 			EditGlossaryTermCommand command = commands.newEditGlossaryTermCommand();
 			command.setProjectOrDomain(project);
 			command.setEditedBy(by);

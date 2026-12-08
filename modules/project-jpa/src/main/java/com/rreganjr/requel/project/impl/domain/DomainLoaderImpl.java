@@ -201,6 +201,8 @@ public class DomainLoaderImpl implements DomainLoader {
 		}
 
 		DomainImpl domain = new DomainImpl(file.key(), file.version(), file.name(), loadedBy);
+		// #516: a later version of a hidden domain stays hidden
+		domain.setHidden(existing.map(Domain::isHidden).orElse(false));
 		domain.setText(file.description());
 		ImportUnitOfWork unitOfWork = new DefaultImportUnitOfWork();
 		try {

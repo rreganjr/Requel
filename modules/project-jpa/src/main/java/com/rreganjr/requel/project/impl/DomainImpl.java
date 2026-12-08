@@ -22,11 +22,17 @@ package com.rreganjr.requel.project.impl;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.project.Domain;
+import com.rreganjr.requel.project.DomainBundleMember;
+import com.rreganjr.requel.project.DomainOption;
 import com.rreganjr.requel.project.DomainQuestion;
+import com.rreganjr.requel.project.ProjectOrDomainEntity;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -54,6 +60,7 @@ public class DomainImpl extends AbstractProjectOrDomain implements Domain {
 	private String key;
 	private Integer domainVersion;
 	private List<DomainQuestion> questions = new ArrayList<>();
+	private Boolean hidden = Boolean.FALSE;
 
 	public DomainImpl(String key, int domainVersion, String name, User createdBy) {
 		super(DomainImpl.class.getName(), name, createdBy);
@@ -128,5 +135,53 @@ public class DomainImpl extends AbstractProjectOrDomain implements Domain {
 		}
 		top.sort(Comparator.comparingInt(DomainQuestion::getOrdinal));
 		return top;
+	}
+
+	@Override
+	@Transient
+	public boolean isHidden() {
+		return Boolean.TRUE.equals(hidden);
+	}
+
+	/** #516: projects share pods, and leave the column at its default. */
+	@Column(name = "domain_hidden")
+	protected Boolean getHiddenColumn() {
+		return hidden;
+	}
+
+	protected void setHiddenColumn(Boolean hidden) {
+		this.hidden = hidden;
+	}
+
+	public void setHidden(boolean hidden) {
+		this.hidden = hidden;
+	}
+
+	@Override
+	@Transient
+	public Set<DomainBundleMember> getBaseSet() {
+		Set<DomainBundleMember> bundled = new HashSet<>();
+		for (DomainQuestion question : getQuestions()) {
+			for (DomainOption option : question.getOptions()) {
+				bundled.addAll(option.getBundle());
+			}
+		}
+		Set<DomainBundleMember> base = new LinkedHashSet<>();
+		List<ProjectOrDomainEntity> entities = new ArrayList<>();
+		entities.addAll(getGlossaryTerms());
+		entities.addAll(getActors());
+		entities.addAll(getGoals());
+		entities.addAll(getStories());
+		entities.addAll(getScenarios());
+		entities.addAll(getUseCases());
+		for (ProjectOrDomainEntity entity : entities) {
+			DomainBundleMember.DomainEntityType.of(entity).ifPresent(type -> {
+				DomainBundleMember member = new DomainBundleMember(type, entity.getId());
+				if (!bundled.contains(member)) {
+					base.add(member);
+				}
+			});
+		}
+		return base;
 	}
 }

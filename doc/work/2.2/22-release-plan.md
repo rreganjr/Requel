@@ -118,7 +118,7 @@ pages in Phase 4 start from the finished cleanup.
 | 27 | #514 Domain type, file format and loader, browse-only view | 8 | Decided at review (2026-12-06): names stay unique per type, so a domain may share a project's name (no migration); assistants don't see domain entities. |
 | 28 | #517 File format guide and validation | 3 | Right after #514, while the format is fresh. Re-estimated from 2 at review (2026-12-07): the checks move to a shared module so the CLI validates offline; the cycle check is a question repeated down its own branch. |
 | 29 | #515 Option position applies its bundle | 8 | Provenance (#272) records domain, version and option. Re-estimated from 5 at review (2026-12-07): options get an optional id, a later version's option is used when it still matches, and an existing entity's gaps are filled. |
-| 30 | #516 Wizard checkboxes and Add domain | 3 | |
+| 30 | #516 Wizard checkboxes and Add domain | 5 | Re-estimated from 3 at review (2026-12-07): the applied domains go in the project export, and a system administrator can hide a domain. |
 | 31 | #518 Starter domain "Web application" | 3 | Content needs the maintainer's review. |
 
 ### Modeling research

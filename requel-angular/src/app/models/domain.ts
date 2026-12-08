@@ -26,6 +26,33 @@ export interface DomainSummaryDto {
   version: number;
   entityCount: number;
   questionCount: number;
+  /** #516: listed only for a system administrator. */
+  hidden: boolean;
+}
+
+/** #516: a domain added to a project. */
+export interface ProjectDomainDto {
+  key: string;
+  name: string;
+  /** The version the project has. */
+  version: number;
+  /** The version the server has loaded; null when it hasn't the domain. */
+  loadedVersion: number | null;
+  hidden: boolean;
+  appliedAt: string | null;
+  appliedBy: string | null;
+}
+
+/** #516: what AddDomain did. */
+export interface AddDomainResultDto {
+  key: string;
+  name: string;
+  version: number;
+  previousVersion: number | null;
+  outcome: 'ADDED' | 'UPDATED' | 'UNCHANGED';
+  created: number;
+  linked: number;
+  questionsRaised: number;
 }
 
 export type DomainEntityType = 'GOAL' | 'ACTOR' | 'STORY' | 'USE_CASE' | 'SCENARIO' | 'GLOSSARY_TERM';

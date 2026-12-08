@@ -47,7 +47,7 @@ class StubProjectQueryGateway implements QueryGateway {
 	@Override
 	public List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
 		return List.of(new com.rreganjr.requel.service.api.dto.DomainSummaryDto("web-application",
-				"Web Application", "A starter for a website", 2, 12, 4));
+				"Web Application", "A starter for a website", 2, 12, 4, false));
 	}
 
 	@Override

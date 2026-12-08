@@ -371,6 +371,9 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         // dictionary words: they are keyed by the new ids of the project, the entity and the issue.
         importIgnoredFindings(xmlBytes, targetProject, unitOfWork, createdBy);
 
+        // #516: the domains the project had, whether or not this server has them
+        importAppliedDomains(xmlBytes, targetProject, createdBy);
+
         // Issue #272: the project's external sources and their entity links, after the persist:
         // the links are keyed by the entities' new ids.
         importExternalSources(xmlBytes, targetProject, unitOfWork, createdBy);
@@ -613,6 +616,45 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
     }
 
     /** An export timestamp, or null when absent or unreadable (the store's "now" then stands). */
+    /**
+     * #516: the project's {@code appliedDomains}. Kept whether or not this server has the domain:
+     * the overview shows one it hasn't as not loaded, and its questions work once it is loaded.
+     */
+    private void importAppliedDomains(byte[] xmlBytes, ProjectImpl targetProject, User createdBy) {
+        try {
+            XMLStreamReader reader = SecureXml.createStreamReader(new ByteArrayInputStream(xmlBytes));
+            while (reader.hasNext()) {
+                if (reader.next() == XMLStreamConstants.START_ELEMENT
+                        && PROJECT_NS.equals(reader.getNamespaceURI())
+                        && "appliedDomain".equals(reader.getLocalName())) {
+                    String key = reader.getAttributeValue(null, "key");
+                    String name = reader.getAttributeValue(null, "name");
+                    String version = reader.getAttributeValue(null, "version");
+                    if (!StringUtils.hasText(key) || !StringUtils.hasText(version)) {
+                        continue;
+                    }
+                    User appliedBy = createdBy;
+                    String username = reader.getAttributeValue(null, "appliedBy");
+                    if (StringUtils.hasText(username)) {
+                        try {
+                            appliedBy = getUserRepository().findUserByUsername(username);
+                        } catch (NoSuchUserException ignored) {
+                            // keep the importing user, as other createdBys do
+                        }
+                    }
+                    java.util.Date appliedAt = parseExportDate(reader.getAttributeValue(null, "appliedAt"));
+                    targetProject.getAppliedDomains().removeIf(d -> d.getDomainKey().equals(key.strip()));
+                    targetProject.getAppliedDomains().add(new com.rreganjr.requel.project.impl.AppliedDomainImpl(
+                            key.strip(), StringUtils.hasText(name) ? name : key.strip(),
+                            Integer.parseInt(version.strip()), appliedAt, appliedBy));
+                }
+            }
+            reader.close();
+        } catch (XMLStreamException | NumberFormatException e) {
+            throw new ImportException("Unable to read the project's applied domains", e);
+        }
+    }
+
     private static java.util.Date parseExportDate(String value) {
         if (!StringUtils.hasText(value)) {
             return null;

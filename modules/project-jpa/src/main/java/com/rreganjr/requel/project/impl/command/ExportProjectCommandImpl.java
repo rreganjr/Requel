@@ -319,6 +319,22 @@ public class ExportProjectCommandImpl extends AbstractProjectCommand implements
 				// Issue #371: the project's own assistant definitions; bundled ones aren't exported.
 				projectImpl.setExportAssistantDefinitions(exportAssistantDefinitions(projectImpl));
 
+				// #516: the domains added to the project, with the name so a server that hasn't
+				// the domain still shows it by name.
+				java.util.List<com.rreganjr.requel.project.impl.AppliedDomainXml> applied =
+						new java.util.ArrayList<>();
+				for (com.rreganjr.requel.project.impl.AppliedDomainImpl domain : projectImpl.getAppliedDomains()) {
+					applied.add(new com.rreganjr.requel.project.impl.AppliedDomainXml(domain.getDomainKey(),
+							domain.getDomainName(), domain.getDomainVersion(),
+							domain.getAppliedAt() == null ? null
+									: com.rreganjr.requel.utils.DateUtils.standardDateAndTime
+											.format(domain.getAppliedAt()),
+							domain.getAppliedBy() == null ? null : domain.getAppliedBy().getUsername()));
+				}
+				applied.sort(java.util.Comparator.comparing(
+						com.rreganjr.requel.project.impl.AppliedDomainXml::getKey));
+				projectImpl.setExportAppliedDomains(applied);
+
 				// Issue #275: which annotations are stale on which entities (#270).
 				staleMarked = markStale(projectImpl);
 			}

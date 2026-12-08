@@ -836,12 +836,30 @@
                 </xs:sequence>
               </xs:complexType>
             </xs:element>
+            <xs:element name="appliedDomains" form="qualified" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="appliedDomain" type="tns:appliedDomain" form="qualified"
+                              minOccurs="0" maxOccurs="unbounded"/>
+                </xs:sequence>
+              </xs:complexType>
+            </xs:element>
           </xs:choice>
           <xs:element ref="tns:organization"/>
           <xs:element name="status" type="xs:string" form="qualified" minOccurs="0"/>
         </xs:sequence>
       </xs:extension>
     </xs:complexContent>
+  </xs:complexType>
+
+  <!-- #516: a domain added to the project: its key, its name (so a server that hasn't the domain
+       still shows it by name), the version the project has, and when and by whom it was added. -->
+  <xs:complexType name="appliedDomain">
+    <xs:attribute name="key" type="xs:string" use="required"/>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="version" type="xs:int" use="required"/>
+    <xs:attribute name="appliedAt" type="xs:string"/>
+    <xs:attribute name="appliedBy" type="xs:string"/>
   </xs:complexType>
 
   <!-- An assistant finding a user chose to ignore on one entity and property (issue #320). The key

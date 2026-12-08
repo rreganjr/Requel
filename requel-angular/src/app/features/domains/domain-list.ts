@@ -18,7 +18,9 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ButtonModule } from 'primeng/button';
+import { AuthService } from '../../core/auth.service';
 import { RouterLink } from '@angular/router';
 import { DomainService } from '../../core/domain.service';
 import { DomainSummaryDto } from '../../models/domain';
@@ -33,7 +35,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-domain-list',
   standalone: true,
-  imports: [ListPageComponent, SubmitErrorComponent, RouterLink],
+  imports: [ListPageComponent, SubmitErrorComponent, RouterLink, ButtonModule],
   template: `
     <app-list-page title="Domains" [showSearch]="false" data-testid="domains">
       <p class="intro">A domain is a starter for a project: goals, actors, stories, use cases and
@@ -52,8 +54,19 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
             <span class="meta">{{ d.key }} · version {{ d.version }} · {{ d.entityCount }}
               {{ d.entityCount === 1 ? 'entity' : 'entities' }} · {{ d.questionCount }}
               {{ d.questionCount === 1 ? 'question' : 'questions' }}</span>
+            @if (d.hidden) {
+              <span class="hidden-tag" [attr.data-testid]="'domain-hidden-' + d.key">Hidden: not
+                offered for new projects</span>
+            }
             @if (d.description) {
               <p class="description">{{ d.description }}</p>
+            }
+            @if (isAdmin()) {
+              <!-- #516: a system administrator hides a domain from new projects, or shows it -->
+              <p-button [label]="d.hidden ? 'Show' : 'Hide'" size="small" [text]="true"
+                        [loading]="toggling() === d.key" class="toggle"
+                        [attr.data-testid]="'domain-toggle-' + d.key"
+                        (onClick)="toggleHidden(d)" />
             }
           </li>
         }
@@ -69,13 +82,20 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
     .name { font-weight: 600; }
     .meta { color: var(--p-text-muted-color); font-size: 0.875rem; }
     .description { margin: 0; }
+    .hidden-tag { color: var(--p-text-muted-color); font-size: 0.875rem; font-style: italic; }
+    .toggle { align-self: flex-start; }
   `]
 })
 export class DomainListComponent implements OnInit {
   readonly domains = signal<DomainSummaryDto[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly toggling = signal<string | null>(null);
   private readonly domainService = inject(DomainService);
+  private readonly authService = inject(AuthService);
+  /** #516: hiding a domain is a system administrator's. */
+  readonly isAdmin = computed(() =>
+    this.authService.user()?.roles?.includes('SystemAdminUserRole') ?? false);
 
   ngOnInit(): void {
     void this.load();
@@ -90,6 +110,22 @@ export class DomainListComponent implements OnInit {
       this.errorMessage.set('Failed to load the domains.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /** #516: hide a domain from new projects, or show it again. */
+  async toggleHidden(domain: DomainSummaryDto): Promise<void> {
+    this.toggling.set(domain.key);
+    this.errorMessage.set(null);
+    try {
+      const result = await this.domainService.setHidden(domain.key, !domain.hidden);
+      if (!result.success) {
+        this.errorMessage.set(result.error ?? 'The domain could not be changed.');
+        return;
+      }
+      this.domains.update(list => list.map(d => d.key === domain.key ? { ...d, hidden: !domain.hidden } : d));
+    } finally {
+      this.toggling.set(null);
     }
   }
 }

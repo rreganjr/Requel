@@ -122,7 +122,9 @@ public class GatewayPolicyConfig {
             "EditTagCategory", "DeleteTagCategory",
             // #514: load a domain file. SystemAdmin at the command layer, not a project
             // permission; on the gateway so the CLI and MCP clients can load domains.
-            "LoadDomain");
+            "LoadDomain",
+            // #516: add a domain to a project (project-scoped); hide or show one (SystemAdmin)
+            "AddDomain", "HideDomain");
 
     /**
      * Commands that must never be exposed, even if mistakenly added to the allowlist. Covers
