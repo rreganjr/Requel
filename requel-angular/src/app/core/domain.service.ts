@@ -21,12 +21,18 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { DomainDto, DomainSummaryDto } from '../models/domain';
+import { AddDomainResultDto, DomainDto, DomainSummaryDto, ProjectDomainDto } from '../models/domain';
+import { CommandService } from './command.service';
+import { CommandResult } from '../models/command';
 
-/** #514: domains, browse-only. Loading one is the LoadDomain command (SystemAdmin, REST and CLI). */
+/**
+ * #514: domains, browse-only. Loading one is the LoadDomain command (SystemAdmin, REST and CLI).
+ * #516: adding one to a project, a project's domains, and hiding one (SystemAdmin).
+ */
 @Injectable({ providedIn: 'root' })
 export class DomainService {
   private readonly http = inject(HttpClient);
+  private readonly commands = inject(CommandService);
 
   /** By name. */
   list(): Promise<DomainSummaryDto[]> {
@@ -35,5 +41,21 @@ export class DomainService {
 
   get(key: string): Promise<DomainDto> {
     return firstValueFrom(this.http.get<DomainDto>(`/api/domains/${encodeURIComponent(key)}`));
+  }
+
+  /** #516: the domains a project has. */
+  projectDomains(projectName: string): Promise<ProjectDomainDto[]> {
+    return firstValueFrom(this.http.get<ProjectDomainDto[]>(
+      `/api/projects/${encodeURIComponent(projectName)}/domains`));
+  }
+
+  /** #516: copies the domain's base set into the project and raises its first questions. */
+  add(projectName: string, domainKey: string): Promise<CommandResult<AddDomainResultDto>> {
+    return this.commands.execute<AddDomainResultDto>('AddDomain', { projectName, domainKey });
+  }
+
+  /** #516: hide a domain from the project wizard and Add domain, or show it again (SystemAdmin). */
+  setHidden(domainKey: string, hidden: boolean): Promise<CommandResult<unknown>> {
+    return this.commands.execute('HideDomain', { domainKey, hidden });
   }
 }

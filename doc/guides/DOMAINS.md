@@ -18,6 +18,8 @@ a project export.
 3. Load it: a system administrator runs `requel domain load my-domain.xml`, or puts it in
    `domains/` on the server's classpath to load at startup.
 4. To change it, raise its version and load it again: the new version replaces the old.
+5. Use it: check it in the New project wizard, or **Add domain** on a project's overview
+   (`AddDomain`).
 
 ## The parts of a domain
 
@@ -293,6 +295,33 @@ If a later version of the domain has been loaded since the question was raised, 
 taken from the loaded version: by its `id`, or, for an option without one, by its place in the
 file, provided the question's and the option's text are unchanged. Otherwise choosing it is
 refused, with a message naming both versions.
+
+## Adding a domain to a project
+
+`AddDomain` (the wizard's Domains step, **Add domain** on the overview, or
+`requel add-domain --project-name ... --domain-key ...` with the CLI) adds a loaded domain to a project:
+
+1. **Copies the base set** (the entities in no option's bundle), matching by name and filling gaps
+   as choosing an option does. Each entity it creates records the domain as its source, with the
+   fragment `<version>/base`.
+2. **Raises the domain's first questions** as issues on the project (see "Answering a question").
+3. **Records the domain on the project**, with its name and version. The overview lists it.
+
+Adding the version the project has changes nothing (`UNCHANGED`). When a later version is
+loaded, adding it again applies that version (`UPDATED`): its base set is copied, any new first
+questions are raised, and the recorded version moves. It needs `Edit` on annotations and on each
+kind of entity the base set adds.
+
+The project's domains are part of its XML export (`<appliedDomains>`). A project imported into a
+server that doesn't have one of its domains keeps the record and shows the domain as not loaded;
+its questions can be answered once an administrator loads the domain.
+
+### Hiding a domain
+
+A system administrator can hide a domain (`HideDomain`, or **Hide** on the Domains page). A hidden
+domain isn't listed for other users or offered in the wizard or **Add domain**, and `AddDomain`
+refuses it. Projects that have it, and their questions, keep working, and it can still be read by
+its key. Loading a later version keeps it hidden. **Show** offers it again.
 
 ## Loading
 

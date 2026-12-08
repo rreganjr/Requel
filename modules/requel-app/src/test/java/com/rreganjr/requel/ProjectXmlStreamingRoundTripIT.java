@@ -813,6 +813,42 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(imported.getExpectedSecondName()).isEqualTo("Host starts " + ts);
 	}
 
+	/**
+	 * #516: the project's applied domains round-trip, one this server doesn't have included: its
+	 * record is kept, by name, so the overview shows it as not loaded.
+	 */
+	@Test
+	@Transactional
+	void appliedDomainsRoundTripEvenWhenTheServerLacksTheDomain() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		com.rreganjr.requel.project.impl.ProjectImpl impl = entityManager.find(
+				com.rreganjr.requel.project.impl.ProjectImpl.class, originalProject.getId());
+		impl.getAppliedDomains().add(new com.rreganjr.requel.project.impl.AppliedDomainImpl(
+				"elsewhere-domain", "A Domain From Elsewhere", 4, new java.util.Date(),
+				entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, projectUser.getId())));
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<appliedDomain ").contains("key=\"elsewhere-domain\"");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Domains " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		com.rreganjr.requel.project.impl.ProjectImpl imported = entityManager.find(
+				com.rreganjr.requel.project.impl.ProjectImpl.class, reimported.getId());
+		assertThat(imported.getAppliedDomains()).singleElement().satisfies(applied -> {
+			assertThat(applied.getDomainKey()).isEqualTo("elsewhere-domain");
+			assertThat(applied.getDomainName()).isEqualTo("A Domain From Elsewhere");
+			assertThat(applied.getDomainVersion()).isEqualTo(4);
+			assertThat(applied.getAppliedBy().getUsername()).isEqualTo(projectUser.getUsername());
+		});
+	}
+
 	/** #515: a domain question on the project round-trips with its options' domain, version and ref. */
 	@Test
 	@Transactional

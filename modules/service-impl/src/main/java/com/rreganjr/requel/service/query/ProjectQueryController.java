@@ -205,6 +205,14 @@ public class ProjectQueryController {
         this.userRepository = userRepository;
     }
 
+    /** #516: the project's domains read. */
+    private com.rreganjr.requel.service.domain.DomainQueryService domainQueryService;
+
+    @Autowired(required = false)
+    public void setDomainQueryService(com.rreganjr.requel.service.domain.DomainQueryService domainQueryService) {
+        this.domainQueryService = domainQueryService;
+    }
+
     @Autowired(required = false)
     public void setAnnotationFreshness(AnnotationFreshness annotationFreshness) {
         this.annotationFreshness = annotationFreshness != null ? annotationFreshness
@@ -394,6 +402,25 @@ public class ProjectQueryController {
         } catch (Exception e) {
             log.error("Could not export project '{}': {}", name, e.getMessage(), e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    /**
+     * GET /api/projects/{name}/domains — the domains added to the project (#516), each with the
+     * version the project has and the version the server has loaded (null when it hasn't the
+     * domain, e.g. a project imported from another server).
+     */
+    @GetMapping("/{name}/domains")
+    public ResponseEntity<?> listProjectDomains(@PathVariable String name) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return ResponseEntity.ok(domainQueryService == null ? List.of()
+                    : domainQueryService.projectDomains(project));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
     }
 

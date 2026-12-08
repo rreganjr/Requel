@@ -63,7 +63,7 @@ class DomainCommandTest {
 	void domainsListsEachKeyVersionAndCounts() {
 		QueryGateway gw = mock(QueryGateway.class);
 		when(gw.listDomains()).thenReturn(List.of(new DomainSummaryDto("web-application",
-				"Web Application", null, 2, 12, 4)));
+				"Web Application", null, 2, 12, 4, false)));
 		DomainsCommand cmd = new DomainsCommand();
 		cmd.parent = root(OutputFormat.TEXT);
 		cmd.queryOverride = gw;

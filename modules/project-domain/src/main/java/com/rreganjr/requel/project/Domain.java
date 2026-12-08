@@ -49,4 +49,16 @@ public interface Domain extends ProjectOrDomain {
 	 * @return the questions no option raises, in file order
 	 */
 	List<DomainQuestion> getTopLevelQuestions();
+
+	/**
+	 * #516: the base set, what every project the domain is added to gets: the domain's entities in
+	 * no option's bundle, steps left out (a scenario brings its steps).
+	 */
+	java.util.Set<DomainBundleMember> getBaseSet();
+
+	/**
+	 * #516: a hidden domain is no longer offered for adding to a project; projects that have it,
+	 * and their questions, keep working. Only a system administrator hides one.
+	 */
+	boolean isHidden();
 }

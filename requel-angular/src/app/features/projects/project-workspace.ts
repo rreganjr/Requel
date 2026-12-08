@@ -31,6 +31,7 @@ import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { ProjectDto } from '../../models/project';
 import { ProjectCorpusPanelComponent } from './project-corpus-panel';
+import { ProjectDomainsPanelComponent } from './project-domains-panel';
 import { projectApiUrl } from '../../core/api-url';
 import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-project-dialog';
 import { ProjectAssistantsPanelComponent } from './project-assistants-panel';
@@ -63,7 +64,7 @@ interface NextAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-workspace',
   standalone: true,
-  imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, ButtonModule, BadgeModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
+  imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, ProjectDomainsPanelComponent, ButtonModule, BadgeModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
     ProjectAssistantsPanelComponent, ProjectReferencesComponent],
   template: `
     <div class="project-workspace" data-testid="project-workspace">
@@ -170,6 +171,9 @@ interface NextAction {
           <app-project-assistants-panel [projectName]="projectName" [canEdit]="canEditProject()"
                                         [canAnalyze]="canAnalyze()"
                                         [canManageDefinitions]="canManageDefinitions()" />
+
+          <app-project-domains-panel [projectName]="projectName" [canEdit]="canAnalyze()"
+                                     (changed)="refreshAfterDomain()" />
 
           @if (project()?.id; as id) {
             <app-project-corpus-panel [projectName]="projectName" [projectId]="id"
@@ -350,6 +354,24 @@ export class ProjectWorkspaceComponent implements OnInit {
       this.errorMessage.set('Failed to load the project workspace.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /**
+   * #516: a domain was added: its entities change the counts and its questions are open issues.
+   * Quietly, so the panels (and the domains panel's message) stay where they are.
+   */
+  async refreshAfterDomain(): Promise<void> {
+    try {
+      const [project, issues] = await Promise.all([
+        this.projectService.getProject(this.projectName),
+        this.loadOpenIssues(),
+      ]);
+      this.project.set(project);
+      this.openIssueCount.set(issues.length);
+      this.mustResolveCount.set(issues.filter(i => i.mustBeResolved).length);
+    } catch {
+      // the next load shows them
     }
   }
 

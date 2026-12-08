@@ -52,6 +52,9 @@ public class DomainsCommand extends AbstractQueryCommand {
             }
             sb.append(String.format("%-" + width + "s  v%d  %s  (entities=%d questions=%d)",
                     d.key(), d.version(), d.name(), d.entityCount(), d.questionCount()));
+            if (d.hidden()) {
+                sb.append("  hidden"); // #516: listed for a system administrator only
+            }
         }
         return sb.toString();
     }

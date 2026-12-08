@@ -74,6 +74,8 @@ public class ProjectImpl extends AbstractProjectOrDomain implements Project, Tag
 	private Set<Annotation> annotations = new TreeSet<Annotation>();
 	private Set<TagAssignmentXml> exportTagAssignments = new HashSet<TagAssignmentXml>();
 	private java.util.List<IgnoredFindingXml> exportIgnoredFindings = new java.util.ArrayList<IgnoredFindingXml>();
+	private java.util.Set<AppliedDomainImpl> appliedDomains = new java.util.HashSet<>();
+	private java.util.List<AppliedDomainXml> exportAppliedDomains = new java.util.ArrayList<>();
 	private java.util.List<ExternalSourceXml> exportExternalSources = new java.util.ArrayList<ExternalSourceXml>();
 	private java.util.List<com.rreganjr.requel.utils.jaxb.imports.AssistantDefinitionXml> exportAssistantDefinitions =
 			new java.util.ArrayList<>();
@@ -190,6 +192,37 @@ public class ProjectImpl extends AbstractProjectOrDomain implements Project, Tag
 
 	public void setExportIgnoredFindings(java.util.List<IgnoredFindingXml> exportIgnoredFindings) {
 		this.exportIgnoredFindings = exportIgnoredFindings;
+	}
+
+	/**
+	 * #516: the domains added to the project, one row per domain key. Deleted with the project.
+	 * Exported through {@link #getExportAppliedDomains()}.
+	 */
+	@jakarta.persistence.ElementCollection(fetch = FetchType.LAZY)
+	@jakarta.persistence.CollectionTable(name = "project_domains",
+			joinColumns = @jakarta.persistence.JoinColumn(name = "project_id"),
+			uniqueConstraints = @jakarta.persistence.UniqueConstraint(name = "uq_project_domains",
+					columnNames = { "project_id", "domain_key" }))
+	@jakarta.xml.bind.annotation.XmlTransient
+	@OptimisticLock(excluded = true)
+	public java.util.Set<AppliedDomainImpl> getAppliedDomains() {
+		return appliedDomains;
+	}
+
+	protected void setAppliedDomains(java.util.Set<AppliedDomainImpl> appliedDomains) {
+		this.appliedDomains = appliedDomains;
+	}
+
+	/** #516: export carrier for the applied domains; not persistent. */
+	@Transient
+	@XmlElementWrapper(name = "appliedDomains", namespace = "http://www.rreganjr.com/requel", required = false)
+	@XmlElement(name = "appliedDomain", namespace = "http://www.rreganjr.com/requel")
+	public java.util.List<AppliedDomainXml> getExportAppliedDomains() {
+		return exportAppliedDomains;
+	}
+
+	public void setExportAppliedDomains(java.util.List<AppliedDomainXml> exportAppliedDomains) {
+		this.exportAppliedDomains = exportAppliedDomains;
 	}
 
 	/**

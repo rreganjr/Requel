@@ -10,6 +10,7 @@ import { CommandService } from '../../core/command.service';
 import { PermissionService } from '../../core/permission.service';
 import { TagService } from '../../core/tag.service';
 import { DocumentImportService } from '../../core/document-import.service';
+import { DomainService } from '../../core/domain.service';
 
 const MOCK_PROJECT = {
   id: 42, version: 1, name: 'Existing Project', description: 'Desc',
@@ -31,6 +32,7 @@ describe('ProjectEditorComponent', () => {
   let commandServiceMock: { execute: ReturnType<typeof vi.fn> };
   let permissionServiceMock: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn> };
   let importServiceMock: { serverAvailability: ReturnType<typeof vi.fn>; startIdea: ReturnType<typeof vi.fn> };
+  let domainServiceMock: { list: ReturnType<typeof vi.fn>; add: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: ProjectEditorComponent;
@@ -57,6 +59,10 @@ describe('ProjectEditorComponent', () => {
       startIdea: vi.fn().mockResolvedValue({ success: true, entity: { id: 21 } }),
     };
 
+    domainServiceMock = {
+      list: vi.fn().mockResolvedValue([]),
+      add: vi.fn().mockResolvedValue({ success: true, entity: { outcome: 'ADDED' } }),
+    };
     TestBed.configureTestingModule({
       imports: [ProjectEditorComponent],
       providers: [
@@ -74,7 +80,8 @@ describe('ProjectEditorComponent', () => {
             getTypedCategories: vi.fn().mockResolvedValue([])
           } },
         { provide: MessageService, useValue: { add: vi.fn() } },
-        { provide: DocumentImportService, useValue: importServiceMock }
+        { provide: DocumentImportService, useValue: importServiceMock },
+        { provide: DomainService, useValue: domainServiceMock }
       ]
     });
     fixture = TestBed.createComponent(ProjectEditorComponent);
@@ -200,6 +207,90 @@ describe('ProjectEditorComponent', () => {
       navigate.mockClear();
       comp.onWizardFinished();
       expect(navigate).toHaveBeenCalledWith(['/projects', 'My New Project']);
+    });
+  });
+
+  describe('create wizard: domains (#516)', () => {
+    const domains = [
+      { key: 'web-app', name: 'Web application', description: 'A site or app in a browser', version: 1,
+        entityCount: 9, questionCount: 3, hidden: false },
+      { key: 'mobile', name: 'Mobile app', description: null, version: 2, entityCount: 4,
+        questionCount: 1, hidden: false },
+      { key: 'old', name: 'Retired', description: null, version: 1, entityCount: 1, questionCount: 0,
+        hidden: true },
+    ];
+
+    async function created(): Promise<void> {
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      commandServiceMock.execute.mockResolvedValue({
+        success: true,
+        entity: { id: 9, version: 1, name: 'Shop', description: null, organizationName: null }
+      });
+      comp.detailsForm.controls.name.setValue('Shop');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit({ step: { key: 'details' }, complete: vi.fn(), fail: vi.fn() } as any);
+    }
+
+    const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    it('offers no Domains step when no domain is loaded', async () => {
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(domainServiceMock.list).toHaveBeenCalled();
+      expect(comp.domainChoices()).toEqual([]);
+      expect(text()).not.toContain('Start from a kind of project');
+    });
+
+    it('offers the loaded domains, leaving hidden ones out', async () => {
+      domainServiceMock.list.mockResolvedValue(domains);
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(comp.domainChoices().map(d => d.key)).toEqual(['web-app', 'mobile']);
+      expect(text()).toContain('Domains');
+    });
+
+    it('adds each checked domain to the new project, in the list order', async () => {
+      domainServiceMock.list.mockResolvedValue(domains);
+      await created();
+      comp.toggleDomain('mobile', true);
+      comp.toggleDomain('web-app', true);
+      comp.toggleDomain('mobile', false);
+      comp.toggleDomain('mobile', true);
+      const request = { step: { key: 'domains' }, complete: vi.fn(), fail: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit(request as any);
+      expect(domainServiceMock.add.mock.calls).toEqual([['Shop', 'web-app'], ['Shop', 'mobile']]);
+      expect(request.complete).toHaveBeenCalled();
+    });
+
+    it('nothing checked adds nothing', async () => {
+      domainServiceMock.list.mockResolvedValue(domains);
+      await created();
+      const request = { step: { key: 'domains' }, complete: vi.fn(), fail: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit(request as any);
+      expect(domainServiceMock.add).not.toHaveBeenCalled();
+      expect(request.complete).toHaveBeenCalled();
+    });
+
+    it('reports a domain that was not added and still adds the others', async () => {
+      domainServiceMock.list.mockResolvedValue(domains);
+      domainServiceMock.add.mockImplementation(async (_: string, key: string) => key === 'web-app'
+        ? { success: false, entity: null, error: 'Requires stakeholder permission: Goal[Edit]' }
+        : { success: true, entity: { outcome: 'ADDED' } });
+      await created();
+      comp.toggleDomain('web-app', true);
+      comp.toggleDomain('mobile', true);
+      const request = { step: { key: 'domains' }, complete: vi.fn(), fail: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit(request as any);
+      expect(domainServiceMock.add).toHaveBeenCalledTimes(2);
+      expect(request.fail).toHaveBeenCalledWith(expect.stringContaining('web-app: Requires stakeholder permission'));
+      expect(request.complete).not.toHaveBeenCalled();
     });
   });
 

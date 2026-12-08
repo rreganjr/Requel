@@ -29,6 +29,13 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.rreganjr.requel.project.DomainAddResult;
+import com.rreganjr.requel.project.DomainApplier;
+import com.rreganjr.requel.project.ProjectRepository;
+import com.rreganjr.requel.service.api.dto.AddDomainInput;
+import com.rreganjr.requel.service.api.dto.AddDomainResultDto;
+import com.rreganjr.requel.service.api.dto.HideDomainInput;
+import com.rreganjr.requel.service.api.dto.HideDomainResultDto;
 import com.rreganjr.requel.project.DomainLoadResult;
 import com.rreganjr.requel.project.DomainLoader;
 import com.rreganjr.requel.service.api.CommandRegistry;
@@ -46,10 +53,15 @@ public class DomainCommandRegistrar {
 
 	private final CommandRegistry registry;
 	private final DomainLoader loader;
+	private final DomainApplier applier;
+	private final ProjectRepository projectRepository;
 
-	public DomainCommandRegistrar(CommandRegistry registry, DomainLoader loader) {
+	public DomainCommandRegistrar(CommandRegistry registry, DomainLoader loader, DomainApplier applier,
+			ProjectRepository projectRepository) {
 		this.registry = registry;
 		this.loader = loader;
+		this.applier = applier;
+		this.projectRepository = projectRepository;
 	}
 
 	@PostConstruct
@@ -63,6 +75,26 @@ public class DomainCommandRegistrar {
 				},
 				cmd -> toDto(((LoadDomainCommand) cmd).getResult()),
 				input -> new LoadDomainCommand(loader, content((LoadDomainInput) input)));
+
+		// #516: add a domain to a project; hide or show a domain
+		registry.registerWithBuilder("AddDomain", AddDomainInput.class,
+				(AddDomainInput input) -> new AddDomainCommand(applier,
+						projectRepository.findProjectByName(input.projectName()), input.domainKey()),
+				cmd -> toDto(((AddDomainCommand) cmd).getResult()));
+		registry.registerWithBuilder("HideDomain", HideDomainInput.class,
+				(HideDomainInput input) -> new HideDomainCommand(applier, input.domainKey(),
+						Boolean.TRUE.equals(input.hidden())),
+				cmd -> {
+					HideDomainCommand hide = (HideDomainCommand) cmd;
+					return new HideDomainResultDto(hide.getDomainKey(), hide.isHidden(), hide.isChanged());
+				});
+	}
+
+	static AddDomainResultDto toDto(DomainAddResult result) {
+		return result == null ? null
+				: new AddDomainResultDto(result.key(), result.name(), result.version(),
+						result.previousVersion(), result.outcome().name(), result.created(),
+						result.linked(), result.questionsRaised());
 	}
 
 	/** The file from the input: content as UTF-8, or contentBase64 decoded; null if neither. */

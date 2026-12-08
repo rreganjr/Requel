@@ -34,6 +34,8 @@ public record DomainSummaryDto(
         String description,
         int version,
         int entityCount,
-        int questionCount
+        int questionCount,
+        /** #516: hidden domains are listed only for a system administrator. */
+        boolean hidden
 ) {
 }
