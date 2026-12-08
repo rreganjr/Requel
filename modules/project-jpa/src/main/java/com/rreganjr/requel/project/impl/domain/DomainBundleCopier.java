@@ -529,8 +529,8 @@ public class DomainBundleCopier {
 
 		/**
 		 * The links between the copied entities: each container's goals, actors and stories, and
-		 * goal relations, to the project's entities of the same name. One that the project lacks is
-		 * skipped.
+		 * goal relations both ways, to the project's entities of the same name. One that the
+		 * project lacks is skipped.
 		 */
 		void links() throws Exception {
 			for (Map.Entry<Object, ProjectOrDomainEntity> entry : new ArrayList<>(copies.entrySet())) {
@@ -590,6 +590,26 @@ public class DomainBundleCopier {
 						command.setProjectOrDomain(project);
 						command.setFromGoal(from.getName());
 						command.setToGoal(to.getName());
+						command.setRelationType(relation.getRelationType().name());
+						commandHandler.execute(command);
+					}
+					// #518: and the relations to it from a goal the project already had, so the
+					// order the goals arrive in doesn't matter. A goal copied in this run brings
+					// its own relations in the loop above.
+					for (GoalRelation relation : goal.getRelationsToThisGoal()) {
+						if (copies.containsKey(relation.getFromGoal())) {
+							continue;
+						}
+						Goal earlier = find(() -> projectRepository
+								.findGoalByProjectOrDomainAndName(project, relation.getFromGoal().getName()));
+						if (earlier == null || hasRelation(earlier, from, relation)) {
+							continue;
+						}
+						EditGoalRelationCommand command = commands.newEditGoalRelationCommand();
+						command.setEditedBy(by);
+						command.setProjectOrDomain(project);
+						command.setFromGoal(earlier.getName());
+						command.setToGoal(from.getName());
 						command.setRelationType(relation.getRelationType().name());
 						commandHandler.execute(command);
 					}

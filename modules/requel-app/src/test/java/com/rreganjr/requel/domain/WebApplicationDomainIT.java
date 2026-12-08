@@ -1,0 +1,289 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import com.rreganjr.AbstractIntegrationTestCase;
+import com.rreganjr.platform.identity.User;
+import com.rreganjr.requel.domain.format.DomainCheck;
+import com.rreganjr.requel.domain.format.DomainFileChecker;
+import com.rreganjr.requel.gateway.CommandGateway;
+import com.rreganjr.requel.gateway.GatewayException;
+import com.rreganjr.requel.gateway.GatewayRequest;
+import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.project.command.EditProjectCommand;
+import com.rreganjr.requel.service.api.dto.AddDomainResultDto;
+import com.rreganjr.requel.service.api.dto.DomainSummaryDto;
+import com.rreganjr.requel.service.domain.DomainQueryService;
+
+/**
+ * #518: the bundled starter domain "Web application" (domains/web-application.xml) is valid, loads
+ * at startup, gives a project its base set and nine questions, and adds exactly the entities of the
+ * answers chosen, with their goal relations.
+ */
+public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
+
+	private static final String KEY = "web-application";
+	private static final String FILE = "domains/web-application.xml";
+
+	private static final String TEAM = "Who will build and look after the site?";
+	private static final String HOSTING = "Where will the site run?";
+	private static final String BUILDER_FOLLOW_ON = "Does the site need something the builder doesn't offer?";
+	private static final String SERVERS_FOLLOW_ON = "Who runs the servers?";
+	private static final String ACCOUNTS = "Do people sign in?";
+	private static final String PAYMENTS = "Does the site take payments?";
+	private static final String RECURRING = "Are there subscriptions or other recurring payments?";
+
+	private static final List<String> BASE_GOALS = List.of("Easy to run and keep current",
+			"Fast and reliable", "Pages load quickly", "Secure and trustworthy",
+			"Served over HTTPS with a valid TLS certificate", "Visitors find what they came for",
+			"Works on phones and desktops");
+
+	@Autowired
+	private CommandGateway commandGateway;
+
+	@Autowired
+	private DomainQueryService domainQueries;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	private User admin;
+	private String ts;
+
+	@BeforeEach
+	void setUp() throws Exception {
+		initializeBaselineData();
+		admin = getUserRepository().findUserByUsername("admin");
+		ts = Long.toString(System.nanoTime());
+	}
+
+	@Test
+	void theBundledFileIsValidAndLoadedAtStartup() throws Exception {
+		byte[] xml;
+		try (InputStream in = new ClassPathResource(FILE).getInputStream()) {
+			xml = in.readAllBytes();
+		}
+		DomainCheck check = DomainFileChecker.check(xml);
+		assertThat(check.problems()).isEmpty();
+		assertThat(check.key()).isEqualTo(KEY);
+		assertThat(check.version()).isEqualTo(1);
+
+		SecurityContextHolder.getContext().setAuthentication(
+				new UsernamePasswordAuthenticationToken("admin", "x", List.of()));
+		try {
+			assertThat(domainQueries.listDomains()).filteredOn(d -> d.key().equals(KEY))
+					.singleElement().satisfies(d -> {
+						assertThat(d.name()).isEqualTo("Web Application");
+						assertThat(d.version()).isEqualTo(1);
+						assertThat(d.hidden()).isFalse();
+					});
+		} finally {
+			SecurityContextHolder.clearContext();
+		}
+	}
+
+	@Test
+	void aProjectGetsTheBaseSetAndNineQuestions() throws Exception {
+		Project project = createProject("base");
+
+		AddDomainResultDto result = addDomain(project);
+
+		assertThat(result.outcome()).isEqualTo("ADDED");
+		assertThat(result.questionsRaised()).isEqualTo(9);
+		assertThat(names(project, "goals")).containsExactlyElementsOf(BASE_GOALS);
+		assertThat(names(project, "actors")).containsExactly("Site Administrator", "Visitor");
+		assertThat(names(project, "terms")).containsExactly("Domain Name", "Hosting", "Visitor");
+		assertThat(names(project, "usecases")).isEmpty();
+		assertThat(names(project, "scenarios")).isEmpty();
+		assertThat(constraints(project)).containsExactly("Pages load quickly",
+				"Served over HTTPS with a valid TLS certificate");
+		assertThat(relations(project)).containsExactly(
+				"Pages load quickly Refines Fast and reliable",
+				"Served over HTTPS with a valid TLS certificate Refines Secure and trustworthy");
+		assertThat(openIssues(project)).containsExactlyInAnyOrder(
+				TEAM + " HIGH", HOSTING + " HIGH", ACCOUNTS + " HIGH", PAYMENTS + " HIGH",
+				"How busy will the site be? MEDIUM",
+				"Where does the site's content come from? MEDIUM",
+				"Does the site collect personal data (names, emails, addresses, analytics)? MEDIUM",
+				"What accessibility standard must the site meet? LOW",
+				"Should people find the site through search engines? LOW");
+	}
+
+	@Test
+	void walkingOnePathAddsThatPathsEntitiesAndNoOthers() throws Exception {
+		Project project = createProject("walk");
+		addDomain(project);
+
+		answer(project, TEAM, "No one technical");
+		answer(project, HOSTING, "A site builder (Wix, GoDaddy, Squarespace)");
+		answer(project, BUILDER_FOLLOW_ON, "No");
+		answer(project, ACCOUNTS, "No, everything is public");
+		answer(project, PAYMENTS,
+				"Yes, through a hosted checkout (Stripe Checkout, PayPal, the site builder's store)");
+		answer(project, RECURRING, "No, one-off payments only");
+
+		List<String> goals = new ArrayList<>(BASE_GOALS);
+		goals.addAll(List.of("Card data never touches the site", "Runs without technical staff",
+				"Stays within the site builder's features", "Take payments online"));
+		goals.sort(null);
+		assertThat(names(project, "goals")).containsExactlyElementsOf(goals);
+		assertThat(names(project, "actors")).containsExactly("Payment Provider", "Site Administrator",
+				"Visitor");
+		assertThat(names(project, "usecases")).containsExactly("Check out");
+		assertThat(jdbcTemplate.queryForList("SELECT name FROM scenarios WHERE projectordomain_id = ?"
+				+ " AND type <> 'com.rreganjr.requel.project.Step'", String.class, project.getId()))
+				.containsExactly("Pay for an order");
+		assertThat(stepNames(project, "Pay for an order")).containsExactly(
+				"The visitor reviews what they chose", "The visitor pays through the payment form",
+				"The visitor gets a confirmation on screen and by email");
+		assertThat(constraints(project)).contains("Card data never touches the site",
+				"Runs without technical staff", "Stays within the site builder's features");
+		assertThat(relations(project)).contains(
+				"Card data never touches the site Refines Secure and trustworthy",
+				"Runs without technical staff Refines Easy to run and keep current");
+		assertThat(openIssues(project)).hasSize(5).noneMatch(i -> i.startsWith(TEAM)
+				|| i.startsWith(HOSTING) || i.startsWith(ACCOUNTS) || i.startsWith(PAYMENTS)
+				|| i.startsWith(BUILDER_FOLLOW_ON) || i.startsWith(RECURRING));
+	}
+
+	@Test
+	void noOneTechnicalThenSelfHostedShowsTheConflict() throws Exception {
+		Project project = createProject("conflict-a");
+		addDomain(project);
+
+		answer(project, TEAM, "No one technical");
+		answer(project, HOSTING, "On servers or a cloud account we run");
+
+		assertThat(conflicts(project)).containsExactly(
+				"Runs without technical staff Conflicts Someone looks after the servers");
+		assertThat(openIssues(project)).anyMatch(i -> i.startsWith(SERVERS_FOLLOW_ON));
+	}
+
+	@Test
+	void selfHostedThenNoOneTechnicalShowsTheConflict() throws Exception {
+		Project project = createProject("conflict-b");
+		addDomain(project);
+
+		answer(project, HOSTING, "On servers or a cloud account we run");
+		answer(project, TEAM, "No one technical");
+
+		assertThat(conflicts(project)).containsExactly(
+				"Runs without technical staff Conflicts Someone looks after the servers");
+	}
+
+	private Project createProject(String label) throws Exception {
+		EditProjectCommand cmd = getProjectCommandFactory().newEditProjectCommand();
+		cmd.setEditedBy(admin);
+		cmd.setName("web-app-" + label + "-" + ts);
+		cmd.setText("web application domain test project");
+		cmd.setOrganizationName("WebAppDomainOrg-" + label + ts);
+		return getCommandHandler().execute(cmd).getProject();
+	}
+
+	private AddDomainResultDto addDomain(Project project) throws GatewayException {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("domainKey", KEY);
+		return asAdmin(() -> (AddDomainResultDto) commandGateway
+				.execute(new GatewayRequest("AddDomain", input, "web-app-it")).result());
+	}
+
+	/** Resolves the open question with this text by choosing the answer with this text. */
+	private void answer(Project project, String question, String option) throws GatewayException {
+		Long issueId = jdbcTemplate.queryForObject("SELECT a.id FROM annotations a"
+				+ " WHERE a.grouping_object_id = ? AND a.text = ? AND a.resolved_by_position_id IS NULL",
+				Long.class, project.getId(), question);
+		Long positionId = jdbcTemplate.queryForObject("SELECT p.id FROM positions p"
+				+ " JOIN position_issue pi ON pi.position_id = p.id WHERE pi.issue_id = ? AND p.text = ?",
+				Long.class, issueId, option);
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", project.getName());
+		input.put("issueId", issueId);
+		input.put("positionId", positionId);
+		asAdmin(() -> commandGateway.execute(new GatewayRequest("ResolveIssue", input, "web-app-it")));
+	}
+
+	private List<String> names(Project project, String table) {
+		return jdbcTemplate.queryForList("SELECT name FROM " + table
+				+ " WHERE projectordomain_id = ? ORDER BY name", String.class, project.getId());
+	}
+
+	private List<String> stepNames(Project project, String scenario) {
+		return jdbcTemplate.queryForList("SELECT st.name FROM scenarios sc"
+				+ " JOIN scenario_steps ss ON ss.scenario_id = sc.id JOIN scenarios st ON st.id = ss.step_id"
+				+ " WHERE sc.projectordomain_id = ? AND sc.name = ? ORDER BY ss.step_index", String.class,
+				project.getId(), scenario);
+	}
+
+	private List<String> constraints(Project project) {
+		return jdbcTemplate.queryForList("SELECT g.name FROM goals g JOIN tag_taggable tt"
+				+ " ON tt.taggable_type = 'Goal' AND tt.taggable_id = g.id JOIN tag t ON t.id = tt.tag_id"
+				+ " WHERE g.projectordomain_id = ? AND t.`value` = 'constraint' ORDER BY g.name", String.class,
+				project.getId());
+	}
+
+	private List<String> relations(Project project) {
+		return jdbcTemplate.queryForList("SELECT CONCAT(f.name, ' ', r.relation_type, ' ', t.name)"
+				+ " FROM goal_relations r JOIN goals f ON f.id = r.from_goal_internal_id"
+				+ " JOIN goals t ON t.id = r.to_goal_internal_id WHERE f.projectordomain_id = ?"
+				+ " ORDER BY 1", String.class, project.getId());
+	}
+
+	private List<String> conflicts(Project project) {
+		return relations(project).stream().filter(r -> r.contains(" Conflicts ")).toList();
+	}
+
+	private List<String> openIssues(Project project) {
+		return jdbcTemplate.queryForList("SELECT CONCAT(a.text, ' ', a.severity) FROM annotations a"
+				+ " WHERE a.grouping_object_id = ? AND a.annotation_type LIKE '%Issue%'"
+				+ " AND a.resolved_by_position_id IS NULL", String.class, project.getId());
+	}
+
+	private interface GatewayCall<T> {
+		T call() throws GatewayException;
+	}
+
+	private static <T> T asAdmin(GatewayCall<T> call) throws GatewayException {
+		SecurityContextHolder.getContext().setAuthentication(
+				new UsernamePasswordAuthenticationToken("admin", "x", List.of()));
+		try {
+			return call.call();
+		} finally {
+			SecurityContextHolder.clearContext();
+		}
+	}
+}
