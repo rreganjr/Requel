@@ -65,7 +65,11 @@ test.describe('Domains in a project (#516)', () => {
       await expect(page).toHaveURL(/\/projects\/[^/]+$/);
 
       await expect(page.getByTestId(`workspace-domain-${KEY}`)).toContainText('version 1');
-      await expect(page.getByTestId('workspace-open-issues')).toContainText('1 open');
+      // the domain's first question is an issue on the project itself; the assistants may add
+      // more issues to the base set's entities, so count at least one rather than exactly one
+      await expect(page.getByTestId('workspace-open-issues')).toContainText(/\d+ open/);
+      await expect(page.getByTestId('workspace-project-annotations').getByTestId('annotation-issue'))
+        .toContainText('Is this self-hosted, or built on a site builder?');
       await expect(page.getByTestId('count-goals')).toContainText('1');
 
       await page.goto(`/projects/${encodeURIComponent(name)}/open-issues`);

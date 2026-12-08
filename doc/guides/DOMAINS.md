@@ -305,6 +305,8 @@ refused, with a message naming both versions.
    as choosing an option does. Each entity it creates records the domain as its source, with the
    fragment `<version>/base`.
 2. **Raises the domain's first questions** as issues on the project (see "Answering a question").
+   They are listed in the project's open issues and under **Annotations** on the overview,
+   where each answer's **Choose** applies it.
 3. **Records the domain on the project**, with its name and version. The overview lists it.
 
 Adding the version the project has changes nothing (`UNCHANGED`). When a later version is

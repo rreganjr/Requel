@@ -1788,7 +1788,8 @@ public class ProjectQueryController {
     }
 
     /**
-     * GET /api/projects/{name}/open-issues — all unresolved issues across every project entity.
+     * GET /api/projects/{name}/open-issues — all unresolved issues across every project entity,
+     * and (#516) on the project itself, as entity type "Project".
      * Used by the project-wide Open Issues view.
      *
      * @param minSeverity issue #338: optional, any case; only issues at or above it are listed.
@@ -1893,6 +1894,15 @@ public class ProjectQueryController {
                                 issue.getSource(),
                                 stale.isStale(entity, issue)));
                     }
+                }
+            }
+            // #516: issues on the project itself, such as a domain's questions (#515)
+            for (Annotation annotation : project.getAnnotations()) {
+                if (annotation instanceof IssueImpl issue && issue.getResolvedByPosition() == null
+                        && IssueSeverity.atLeast(issue.getSeverity(), minSeverity)) {
+                    issues.add(new OpenIssueDto(issue.getId(), issue.getText(),
+                            issue.isMustBeResolved(), issue.getSeverity().name(), "Project",
+                            project.getId(), project.getName(), issue.getSource(), false));
                 }
             }
             // #271: highest severity first; #270: then fresh before stale; within those, the

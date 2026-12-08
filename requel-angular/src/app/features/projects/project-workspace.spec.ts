@@ -10,6 +10,19 @@ import { PermissionService } from '../../core/permission.service';
 import { ProjectAssistantsService } from '../../core/project-assistants.service';
 import { CorpusService } from '../../core/corpus.service';
 import { ProjectDto } from '../../models/project';
+import { Component, Input, output } from '@angular/core';
+import { AnnotationsSectionComponent } from '../../shared/annotations-section';
+
+/** #516: stands in for the project's own annotations section, which loads over HTTP. */
+@Component({ selector: 'app-annotations-section', template: '' })
+class StubAnnotationsComponent {
+  @Input() projectName = '';
+  @Input() entityType = '';
+  @Input() entityId: number | null = null;
+  readonly resolved = output<void>();
+  reloads = 0;
+  reload(): void { this.reloads++; }
+}
 
 function makeProject(over: Partial<ProjectDto> = {}): ProjectDto {
   return {
@@ -53,6 +66,10 @@ describe('ProjectWorkspaceComponent (#154)', () => {
           request: vi.fn(),
         } },
       ],
+    });
+    TestBed.overrideComponent(ProjectWorkspaceComponent, {
+      remove: { imports: [AnnotationsSectionComponent] },
+      add: { imports: [StubAnnotationsComponent] },
     });
     const fixture = TestBed.createComponent(ProjectWorkspaceComponent);
     return fixture;
@@ -237,5 +254,22 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     fixture.componentInstance.onDeleteProject();
     expect(fixture.componentInstance.deleteVisible()).toBe(true);
     expect(fixture.componentInstance.deleteTarget()).toEqual({ name: 'Acme', version: 0 });
+  });
+  it('shows the notes and issues on the project itself, reloaded after a domain change (#516)', async () => {
+    const fixture = setup();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="workspace-project-annotations"]')).toBeTruthy();
+    const { By } = await import('@angular/platform-browser');
+    const stub = fixture.debugElement.query(By.directive(StubAnnotationsComponent))
+      .componentInstance as StubAnnotationsComponent;
+    expect(stub.entityType).toBe('Project');
+    expect(stub.entityId).toBe(1);
+    expect(stub.projectName).toBe('Acme');
+
+    await fixture.componentInstance.refreshAfterDomain();
+    expect(stub.reloads).toBe(1);
   });
 });

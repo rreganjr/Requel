@@ -118,6 +118,13 @@ public class AddDomainIT extends AbstractIntegrationTestCase {
 		assertThat(names(project, "terms")).containsExactly("Site Visitor");
 		assertThat(names(project, "usecases")).isEmpty();
 		assertThat(openIssueTexts(project)).containsExactly(FIRST_QUESTION);
+		// the project's Open Issues read lists a question on the project itself
+		assertThat(asUser("admin", () -> queryGateway.getOpenIssues(project.getName())))
+				.singleElement().satisfies(issue -> {
+					assertThat(issue.issueText()).isEqualTo(FIRST_QUESTION);
+					assertThat(issue.entityType()).isEqualTo("Project");
+					assertThat(issue.entityId()).isEqualTo(project.getId());
+				});
 		assertThat(projectDomains(project)).singleElement().satisfies(d -> {
 			assertThat(d.key()).isEqualTo("fixture-domain");
 			assertThat(d.name()).isEqualTo("Fixture Domain");
