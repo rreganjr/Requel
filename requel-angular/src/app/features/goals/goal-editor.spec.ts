@@ -19,6 +19,7 @@ import { StreamEventEnvelope } from '../../models/stream';
 import { AppWizardStepComponent, WizardCommitRequest } from '../../shared/app-form-wizard';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
+import { GoalGraphComponent } from './goal-graph';
 
 const MOCK_GOAL = {
   id: 10, version: 5, name: 'Improve UX', text: 'Make it great.',
@@ -826,5 +827,27 @@ describe('GoalEditorComponent', () => {
     fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
     fixture.detectChanges();
     expect(button.dirty()).toBe(true);
+  });
+
+  // #577: the Graph section sits after the relations in the edit view, never in the wizard.
+  it('shows the Graph section in the edit view, fed the goal', async () => {
+    goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, entityKey: 'GO-10' });
+    paramMap$.next(convertToParamMap({ name: 'proj1', goalId: '10' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
+    const de = fixture.debugElement.query(By.directive(GoalGraphComponent));
+    expect(de).not.toBeNull();
+    const graph = de.componentInstance as GoalGraphComponent;
+    expect(graph.projectName()).toBe('proj1');
+    expect(graph.goalId()).toBe(10);
+    expect(graph.fileStem()).toBe('GO-10');
+    expect(graph.open()).toBe(false);
+  });
+
+  it('has no Graph section in the create wizard', async () => {
+    await renderNew();
+    expect(fixture.debugElement.query(By.directive(GoalGraphComponent))).toBeNull();
   });
 });

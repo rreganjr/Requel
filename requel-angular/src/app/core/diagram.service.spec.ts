@@ -40,6 +40,26 @@ describe('DiagramService (#576)', () => {
     await promise;
   });
 
+  it('goalGraph() GETs the whole project goal graph without goal or depth', async () => {
+    const promise = service.goalGraph('P');
+    const req = httpMock.expectOne(r => r.url === '/api/projects/P/diagrams/goals');
+    expect(req.request.params.get('format')).toBe('mermaid');
+    expect(req.request.params.has('goal')).toBe(false);
+    expect(req.request.params.has('depth')).toBe(false);
+    req.flush({ type: 'goals', format: 'mermaid', title: 'P: goals', text: 'flowchart BT' });
+    expect((await promise).text).toBe('flowchart BT');
+  });
+
+  it('goalGraph() sends the focus goal and depth (#577)', async () => {
+    const promise = service.goalGraph('P', 'plantuml', 12, 2);
+    const req = httpMock.expectOne(r => r.url === '/api/projects/P/diagrams/goals');
+    expect(req.request.params.get('format')).toBe('plantuml');
+    expect(req.request.params.get('goal')).toBe('12');
+    expect(req.request.params.get('depth')).toBe('2');
+    req.flush({ type: 'goals', format: 'plantuml', title: 't', text: '@startuml' });
+    await promise;
+  });
+
   it('errorMessage() uses the API error text from a 400', () => {
     const e = new HttpErrorResponse({ status: 400, error: { error: 'Use case has no scenario.' } });
     expect(DiagramService.errorMessage(e)).toBe('Use case has no scenario.');

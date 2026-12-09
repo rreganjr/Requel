@@ -43,6 +43,7 @@ import com.rreganjr.requel.domain.format.DomainFileChecker;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.GatewayRequest;
+import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.service.api.dto.AddDomainResultDto;
@@ -80,6 +81,9 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
+
+	@Autowired
+	private QueryGateway queryGateway;
 
 	private User admin;
 	private String ts;
@@ -203,6 +207,47 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 
 		assertThat(conflicts(project)).containsExactly(
 				"Runs without technical staff Conflicts Someone looks after the servers");
+	}
+
+	/** #577: the goal graph puts each quality goal above the goals that refine it. */
+	@Test
+	void theGoalGraphShowsRefiningGoalsBeneathTheQualityGoals() throws Exception {
+		Project project = createProject("graph");
+		addDomain(project);
+		answer(project, TEAM, "No one technical");
+		answer(project, HOSTING, "On servers or a cloud account we run");
+
+		String puml = asAdmin(() -> queryGateway.getDiagram(project.getName(), "goals", null, null,
+				null, null, "plantuml")).text();
+
+		List<String> refines = relations(project).stream().filter(r -> r.contains(" Refines ")).toList();
+		assertThat(refines).hasSizeGreaterThanOrEqualTo(3);
+		for (String relation : refines) {
+			String[] goals = relation.split(" Refines ");
+			assertThat(puml).as(relation).contains(goalId(project, goals[0]) + " -up-> "
+					+ goalId(project, goals[1]) + " : refines");
+		}
+		String noTech = goalId(project, "Runs without technical staff");
+		String servers = goalId(project, "Someone looks after the servers");
+		assertThat(puml).containsAnyOf(noTech + " -[#D32F2F,dashed]- " + servers + " : conflicts",
+				servers + " -[#D32F2F,dashed]- " + noTech + " : conflicts");
+		for (String constraint : constraints(project)) {
+			assertThat(puml).contains(" as " + goalId(project, constraint) + " <<constraint>>");
+		}
+
+		// Around one quality goal: it and the goals that refine it, nothing two relations away.
+		String secure = goalId(project, "Secure and trustworthy");
+		String https = goalId(project, "Served over HTTPS with a valid TLS certificate");
+		String around = asAdmin(() -> queryGateway.getDiagram(project.getName(), "goals", null, null,
+				secure.substring(1), 1, "mermaid")).text();
+		assertThat(around).contains(https + " -->|refines| " + secure)
+				.contains("class " + secure + " focus").doesNotContainPattern("\\b" + noTech + "\\b");
+	}
+
+	/** The goal graph's id for the project's goal with this name. */
+	private String goalId(Project project, String name) {
+		return "G" + jdbcTemplate.queryForObject("SELECT id FROM goals WHERE projectordomain_id = ?"
+				+ " AND name = ?", Long.class, project.getId(), name);
 	}
 
 	private Project createProject(String label) throws Exception {

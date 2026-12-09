@@ -268,12 +268,16 @@ public class InProcessQueryGateway implements QueryGateway {
 				externalId, otherSystem, otherExternalId));
 	}
 
-	/** #542 */
+	/** #575; #577 the goal graph, around a goal given by id or key. */
 	@Override
 	public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName, String type,
-			String useCase, Long scenarioId, String format) {
+			String useCase, Long scenarioId, String goal, Integer depth, String format) {
 		if (com.rreganjr.requel.service.api.dto.DiagramDto.USE_CASES.equals(type)) {
 			return diagram(projectQueryController.getUseCaseDiagram(projectName, format));
+		}
+		if (com.rreganjr.requel.service.api.dto.DiagramDto.GOALS.equals(type)) {
+			Long goalId = goal == null || goal.isBlank() ? null : entityId(projectName, goal.trim(), "Goal", "goal");
+			return diagram(projectQueryController.getGoalGraph(projectName, format, goalId, depth));
 		}
 		if (useCase == null || useCase.isBlank()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -293,13 +297,18 @@ public class InProcessQueryGateway implements QueryGateway {
 
 	/** #575: a use case given by id, or by key (#542). */
 	private Long useCaseId(String projectName, String useCase) {
-		if (useCase.chars().allMatch(Character::isDigit)) {
-			return Long.valueOf(useCase);
+		return entityId(projectName, useCase, "UseCase", "use case");
+	}
+
+	/** An entity of one type given by id, or by key (#542). */
+	private Long entityId(String projectName, String idOrKey, String entityType, String what) {
+		if (idOrKey.chars().allMatch(Character::isDigit)) {
+			return Long.valueOf(idOrKey);
 		}
-		EntityReferenceDto entity = getEntityByKey(projectName, useCase);
-		if (!"UseCase".equals(entity.entityType())) {
+		EntityReferenceDto entity = getEntityByKey(projectName, idOrKey);
+		if (!entityType.equals(entity.entityType())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-					useCase + " is a " + entity.entityType() + ", not a use case.");
+					idOrKey + " is a " + entity.entityType() + ", not a " + what + ".");
 		}
 		return entity.id();
 	}

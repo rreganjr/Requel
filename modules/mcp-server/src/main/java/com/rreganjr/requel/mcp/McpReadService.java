@@ -239,6 +239,7 @@ public class McpReadService {
 			case "getDiagram" -> projectQueryGateway.getDiagram(
 					requiredText(arguments, "projectName"), requiredText(arguments, "type"),
 					idOrKey(arguments, "useCase"), optionalLongValue(arguments, "scenarioId"),
+					idOrKey(arguments, "goal"), optionalInteger(arguments, "depth"),
 					optionalText(arguments, "format"));
 			case "runReport" -> projectQueryGateway.runReport(
 					requiredText(arguments, "projectName"), requiredText(arguments, "generator"),
@@ -502,6 +503,8 @@ public class McpReadService {
 				QueryDescriptions.DIAGRAM_TYPE));
 		properties.put("useCase", property("string", QueryDescriptions.DIAGRAM_USE_CASE));
 		properties.put("scenarioId", property("integer", QueryDescriptions.DIAGRAM_SCENARIO));
+		properties.put("goal", property("string", QueryDescriptions.DIAGRAM_GOAL));
+		properties.put("depth", property("integer", QueryDescriptions.DIAGRAM_DEPTH));
 		properties.put("format", enumProperty(QueryDescriptions.DIAGRAM_FORMATS,
 				QueryDescriptions.DIAGRAM_FORMAT));
 		return Map.of("type", "object", "properties", properties,

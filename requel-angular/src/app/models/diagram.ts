@@ -21,7 +21,7 @@
 
 /** #575/#576: a generated diagram as the REST API returns it. */
 export interface DiagramDto {
-  /** `usecases`, `activity` or `sequence`. */
+  /** `usecases`, `activity`, `sequence` or `goals` (#577). */
   type: string;
   /** `mermaid` or `plantuml`. */
   format: string;

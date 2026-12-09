@@ -46,6 +46,7 @@ import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
 import { RelationshipSectionComponent } from '../../shared/app-relationship-section';
+import { GoalGraphComponent } from './goal-graph';
 import { AiReviewButtonComponent } from '../../shared/ai-review-button';
 import { TagSelectorComponent } from '../../shared/tag-selector';
 import { AppCardComponent } from '../../shared/app-card';
@@ -67,7 +68,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-goal-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, RouterLink, FormsModule, ReactiveFormsModule, NgTemplateOutlet,
+  imports: [GoalGraphComponent, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, RouterLink, FormsModule, ReactiveFormsModule, NgTemplateOutlet,
             ButtonModule, InputText, TextareaModule, SelectModule,
             DialogModule, ConfirmDialogModule, EntitySelectorDialogComponent,
             RelationshipSectionComponent,
@@ -152,6 +153,12 @@ const STALE_VERSION_MESSAGE =
 
             <ng-container [ngTemplateOutlet]="relationsSection"
                           [ngTemplateOutletContext]="{ heading: true }" />
+
+            <!-- #577: this goal and the goals near it as a graph. -->
+            @if (goalId != null && goal(); as g) {
+              <app-goal-graph [projectName]="projectName" [goalId]="goalId"
+                              [fileStem]="entityKey() ?? g.name" [refreshKey]="g" />
+            }
 
             <app-relationship-section #goalReferencedBySection
               title="Referenced By" [colWidths]="relColWidths"

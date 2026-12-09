@@ -295,6 +295,34 @@ class McpReadServiceTest {
 				.contains("useCase=42 scenarioId=null");
 	}
 
+	/** #577: the goal graph's goal (a key or a number) and depth reach the gateway. */
+	@Test
+	void callsTheGetDiagramToolForTheGoalGraph() {
+		Map<String, Object> byKey = service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "goals",
+				  "goal": "GO-7Q2K9M", "depth": 2 } }
+				"""));
+		Map<String, Object> whole = service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "goals" } }
+				"""));
+
+		assertThat(objectMapper.valueToTree(byKey.get("content")).get(0).path("text").asText())
+				.contains("\"goals\"").contains("goal=GO-7Q2K9M depth=2");
+		assertThat(objectMapper.valueToTree(whole.get("content")).get(0).path("text").asText())
+				.contains("goal=null depth=null");
+	}
+
+	/** #577: the getDiagram tool offers the goals type and its goal and depth arguments. */
+	@Test
+	@SuppressWarnings("unchecked")
+	void theGetDiagramToolDescribesTheGoalGraph() {
+		McpToolDescriptor tool = ((List<McpToolDescriptor>) service.listTools().get("tools")).stream()
+				.filter(t -> "getDiagram".equals(t.name())).findFirst().orElseThrow();
+		String schema = objectMapper.valueToTree(tool.inputSchema()).toString();
+		assertThat(schema).contains("\"goals\"").contains("\"goal\"").contains("\"depth\"");
+		assertThat(tool.description()).contains("goal graph");
+	}
+
 	/** #575: a scenario id that isn't a whole number is an invalid-params error. */
 	@Test
 	void getDiagramRefusesAScenarioThatIsNotANumber() {

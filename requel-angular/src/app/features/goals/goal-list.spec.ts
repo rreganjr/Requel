@@ -7,6 +7,9 @@ import { GoalListComponent } from './goal-list';
 import { GoalService } from '../../core/goal.service';
 import { TagService } from '../../core/tag.service';
 import { PermissionService } from '../../core/permission.service';
+import { DiagramService } from '../../core/diagram.service';
+import { MERMAID_RENDERER } from '../../shared/mermaid-renderer';
+import { ThemeService } from '../../core/theme.service';
 
 const MOCK_GOALS = [
   { id: 1, version: 0, name: 'Improve login', text: 'Make login faster.', createdBy: 'alice',
@@ -26,9 +29,17 @@ describe('GoalListComponent', () => {
   let fixture: any;
   let comp: GoalListComponent;
   let router: Router;
+  let queryParams$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let diagramServiceMock: { goalGraph: ReturnType<typeof vi.fn>; download: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1' }));
+    queryParams$ = new BehaviorSubject(convertToParamMap({}));
+    diagramServiceMock = {
+      goalGraph: vi.fn().mockImplementation((_p: string, format = 'mermaid') => Promise.resolve(
+        { type: 'goals', format, title: 'proj1: goals', text: format === 'plantuml' ? '@startuml' : 'flowchart BT' })),
+      download: vi.fn(),
+    };
 
     goalServiceMock = { listGoals: vi.fn().mockResolvedValue(MOCK_GOALS) };
     tagServiceMock = {
@@ -45,7 +56,10 @@ describe('GoalListComponent', () => {
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParams$.asObservable() } },
+        { provide: DiagramService, useValue: diagramServiceMock },
+        { provide: MERMAID_RENDERER, useValue: { render: vi.fn().mockResolvedValue('<svg></svg>') } },
+        { provide: ThemeService, useValue: { isDark: signal(false) } },
         { provide: GoalService, useValue: goalServiceMock },
         { provide: TagService, useValue: tagServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
@@ -174,5 +188,65 @@ describe('GoalListComponent', () => {
 
     granted.set(true);
     expect(comp.canEdit()).toBe(true);
+  });
+
+  describe('Table / Graph view (#577)', () => {
+    it('shows the table and fetches no graph by default', async () => {
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(comp.view()).toBe('table');
+      expect(diagramServiceMock.goalGraph).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('app-data-table')).not.toBeNull();
+    });
+
+    it('?view=graph replaces the table with the project goal graph', async () => {
+      queryParams$.next(convertToParamMap({ view: 'graph' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(comp.view()).toBe('graph');
+      expect(diagramServiceMock.goalGraph).toHaveBeenCalledWith('proj1');
+      expect(comp.graph()?.text).toBe('flowchart BT');
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="goal-list-graph"]')).not.toBeNull();
+      expect(el.querySelector('app-data-table')).toBeNull();
+    });
+
+    it('fetches the graph once per project across view switches', async () => {
+      queryParams$.next(convertToParamMap({ view: 'graph' }));
+      fixture.detectChanges();
+      await flush();
+      queryParams$.next(convertToParamMap({}));
+      fixture.detectChanges();
+      queryParams$.next(convertToParamMap({ view: 'graph' }));
+      fixture.detectChanges();
+      await flush();
+      expect(diagramServiceMock.goalGraph).toHaveBeenCalledTimes(1);
+
+      paramMap$.next(convertToParamMap({ name: 'proj2' }));
+      fixture.detectChanges();
+      await flush();
+      expect(diagramServiceMock.goalGraph).toHaveBeenLastCalledWith('proj2');
+    });
+
+    it('shows the error when the graph fails to load', async () => {
+      diagramServiceMock.goalGraph.mockRejectedValue(new Error('x'));
+      queryParams$.next(convertToParamMap({ view: 'graph' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="diagram-error"]').textContent)
+        .toContain('could not be loaded');
+    });
+
+    it('downloads the goal graph as PlantUML', async () => {
+      fixture.detectChanges();
+      await flush();
+      await comp.downloadPlantUml();
+      expect(diagramServiceMock.goalGraph).toHaveBeenCalledWith('proj1', 'plantuml');
+      expect(diagramServiceMock.download).toHaveBeenCalledWith(
+        expect.objectContaining({ text: '@startuml' }), 'proj1-goals');
+    });
   });
 });

@@ -284,6 +284,19 @@ export async function createGoalRelation(
   });
 }
 
+/** #577: tags a goal with a flat project tag (e.g. `constraint`), creating the tag if needed. */
+export async function tagGoal(
+  api: APIRequestContext,
+  projectName: string,
+  goalId: number,
+  value: string
+): Promise<void> {
+  const token = await getAdminToken(api);
+  const tag = await command(api, token, 'EditTag', { projectName, value });
+  const tagId = (tag['entity'] as { id: number }).id;
+  await command(api, token, 'AssignTag', { tagId, entityType: 'Goal', entityId: goalId });
+}
+
 export async function createStory(
   api: APIRequestContext,
   projectName: string,

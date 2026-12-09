@@ -1890,6 +1890,38 @@ public class ProjectQueryController {
     }
 
     /**
+     * #577: GET /api/projects/{name}/diagrams/goals?format=mermaid|plantuml&goal=&depth= — the goal
+     * graph: every goal of the project, or the goal given and the goals within depth (1 to 3,
+     * default 1) relations of it. 400 for an unknown format or a depth out of range; 404 for no
+     * such project or a goal that isn't the project's; 403 without read access.
+     */
+    @GetMapping("/{name}/diagrams/goals")
+    public ResponseEntity<?> getGoalGraph(@PathVariable String name,
+            @RequestParam(required = false) String format,
+            @RequestParam(name = "goal", required = false) Long goalId,
+            @RequestParam(required = false) Integer depth) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            Goal focus = null;
+            if (goalId != null) {
+                focus = project.getGoals().stream().filter(g -> g.getId().equals(goalId)).findFirst()
+                        .orElse(null);
+                if (focus == null) {
+                    return ResponseEntity.notFound().build();
+                }
+            }
+            return ResponseEntity.ok(umlDiagramService.goalGraph(project, focus, depth, format));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
      * #575: GET /api/projects/{name}/use-cases/{useCaseId}/diagrams/{activity|sequence}
      * ?format=mermaid|plantuml&scenarioId= — one of the use case's scenarios (its primary scenario
      * when scenarioId is left out) as an activity or sequence diagram. 400 for an unknown type or

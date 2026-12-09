@@ -165,14 +165,19 @@ public interface QueryGateway {
     /**
      * #575: a UML diagram as Mermaid or PlantUML text: the project's use case diagram (type
      * {@code usecases}), or an {@code activity} or {@code sequence} diagram of a use case's
-     * scenario.
+     * scenario. #577: type {@code goals} is the goal graph, of the whole project or around one
+     * goal.
      *
      * @param useCase    the use case's id or key; required for activity and sequence
      * @param scenarioId one of the use case's scenarios; null for its primary scenario
+     * @param goal       #577: the goal to draw the goal graph around, by id or key; null for
+     *                   every goal
+     * @param depth      #577: how many relations out from {@code goal} (1 to 3); null for 1
      * @param format     {@code mermaid} (the default when null) or {@code plantuml}
      */
     default com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName,
-            String type, String useCase, Long scenarioId, String format) {
+            String type, String useCase, Long scenarioId, String goal, Integer depth,
+            String format) {
         throw new UnsupportedOperationException("getDiagram is not supported by this gateway");
     }
 

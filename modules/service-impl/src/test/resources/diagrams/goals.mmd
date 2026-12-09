@@ -1,0 +1,22 @@
+---
+title: "Web Shop: goals"
+---
+flowchart BT
+  G137["Builder hosting"]
+  G135["Easy to update"]
+  G132["Fast pages"]
+  G133{{"«constraint»<br/>Pages load in under two seconds"}}
+  G134["Rich media on every page"]
+  G138["Say #quot;hi#quot;#59; #lt;b#gt;#35;1#lt;/b#gt; -- now"]
+  G129["Secure and trustworthy"]
+  G130{{"«constraint»<br/>Serve every page over HTTPS"}}
+  G131{{"«constraint»<br/>Store only password hashes"}}
+  G136["Use a site builder"]
+  G132 -.-|conflicts| G134
+  G133 -->|measures| G132
+  G138 ---|duplicates| G132
+  G130 -->|refines| G129
+  G131 -->|refines| G129
+  G136 -->|supports| G135
+  G136 -->|depends on| G137
+  linkStyle 0 stroke:#d32f2f,stroke-width:2px,color:#d32f2f

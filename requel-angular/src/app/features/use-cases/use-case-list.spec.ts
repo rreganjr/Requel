@@ -144,16 +144,6 @@ describe('UseCaseListComponent', () => {
       expect(el.querySelector('app-data-table')).toBeNull();
     });
 
-    it('chooseView() keeps the view in the query string', async () => {
-      fixture.detectChanges();
-      await flush();
-      comp.chooseView('diagram');
-      expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({
-        queryParams: { view: 'diagram' }, queryParamsHandling: 'merge', replaceUrl: true }));
-      comp.chooseView('table');
-      expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { view: null } }));
-    });
-
     it('fetches the diagram once across view switches', async () => {
       queryParams.next(convertToParamMap({ view: 'diagram' }));
       fixture.detectChanges();

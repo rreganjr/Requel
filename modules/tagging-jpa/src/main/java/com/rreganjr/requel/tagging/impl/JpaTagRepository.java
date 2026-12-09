@@ -119,6 +119,21 @@ public class JpaTagRepository extends AbstractJpaRepository implements TagReposi
 	}
 
 	@Override
+	public List<Long> findTaggedIds(Long tagId, String taggableType) {
+		if (tagId == null) {
+			return List.of();
+		}
+		@SuppressWarnings("unchecked")
+		List<Number> ids = getEntityManager()
+				.createNativeQuery("select taggable_id from tag_taggable "
+						+ "where tag_id = :tagId and taggable_type = :taggableType")
+				.setParameter("tagId", tagId)
+				.setParameter("taggableType", taggableType)
+				.getResultList();
+		return ids.stream().map(Number::longValue).toList();
+	}
+
+	@Override
 	public List<String> findDistinctCategories(Long projectId) {
 		TypedQuery<String> query;
 		if (projectId == null) {

@@ -72,6 +72,15 @@ public interface TagRepository extends Repository {
 	List<Tag> findTagsOnEntity(String taggableType, Long taggableId);
 
 	/**
+	 * #577
+	 *
+	 * @param tagId        the tag's id
+	 * @param taggableType the registry discriminator (e.g. {@code "Goal"})
+	 * @return the ids of the entities of that type carrying the tag
+	 */
+	List<Long> findTaggedIds(Long tagId, String taggableType);
+
+	/**
 	 * @param projectId the project id, or {@code null} for global-only
 	 * @return the distinct non-null categories in scope, for autocomplete
 	 */

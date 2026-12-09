@@ -28,27 +28,36 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.ActorRole;
+import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.GoalRelation;
+import com.rreganjr.requel.project.GoalRelationType;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.StepNames;
 import com.rreganjr.requel.project.UseCase;
 import com.rreganjr.requel.service.api.dto.DiagramDto;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Flow;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalEdge;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalGraph;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalNode;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Kind;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Link;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Node;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Step;
 import com.rreganjr.requel.service.query.diagram.UmlModel.UseCases;
+import com.rreganjr.requel.tagging.Tag;
+import com.rreganjr.requel.tagging.TagRepository;
 
 /**
  * #575: UML drawn from a project's use cases, as Mermaid or PlantUML text: a use case diagram for
- * the project, and an activity or sequence diagram for one scenario of a use case. Nothing is
- * stored; the same project gives the same text.
+ * the project, and an activity or sequence diagram for one scenario of a use case. #577 adds the
+ * goal graph. Nothing is stored; the same project gives the same text.
  */
 @Service
 @Transactional(readOnly = true)
@@ -63,6 +72,24 @@ public class UmlDiagramService {
 	private static final Comparator<UseCase> USE_CASE_ORDER = Comparator
 			.comparing((UseCase u) -> u.getName() == null ? "" : u.getName(), String.CASE_INSENSITIVE_ORDER)
 			.thenComparing(UseCase::getId);
+
+	/** #577: how far {@link #goalGraph} reaches from its focus goal at most. */
+	public static final int MAX_GOAL_DEPTH = 3;
+
+	/** #577: the tag that makes a goal a constraint (doc/guides/DOMAINS.md). */
+	static final String CONSTRAINT_TAG = "constraint";
+
+	private static final Comparator<Goal> GOAL_ORDER = Comparator
+			.comparing((Goal g) -> g.getName() == null ? "" : g.getName(), String.CASE_INSENSITIVE_ORDER)
+			.thenComparing(Goal::getId);
+
+	/** #577: finds the goals tagged constraint; without it no goal is marked. */
+	private TagRepository tagRepository;
+
+	@Autowired(required = false)
+	public void setTagRepository(TagRepository tagRepository) {
+		this.tagRepository = tagRepository;
+	}
 
 	/**
 	 * The use case diagram: every use case, its primary actor, and as a secondary actor each actor
@@ -136,6 +163,114 @@ public class UmlDiagramService {
 		return new DiagramDto(type, f, flow.title(), text);
 	}
 
+	/**
+	 * #577: the goal graph: one node per goal, one edge per relation, the from goal beneath the to
+	 * goal. Constraints (goals tagged {@code constraint}) are marked; conflicts are drawn apart from
+	 * the other relations; a symmetric relation stored both ways is drawn once.
+	 *
+	 * @param focus the goal to draw around, with the goals within {@code depth} relations of it
+	 *              (either way); null for every goal of the project
+	 * @param depth 1 to {@value #MAX_GOAL_DEPTH}; null for 1. Ignored without a focus.
+	 * @throws IllegalArgumentException for an unknown format, a depth out of range, or a focus
+	 *                                  goal that isn't the project's
+	 */
+	public DiagramDto goalGraph(Project project, Goal focus, Integer depth, String format) {
+		String f = format(format);
+		int reach = depth == null ? 1 : depth;
+		if (reach < 1 || reach > MAX_GOAL_DEPTH) {
+			throw new IllegalArgumentException("depth must be 1 to " + MAX_GOAL_DEPTH + ", not " + depth + ".");
+		}
+		Map<Long, Goal> inProject = new LinkedHashMap<>();
+		for (Goal goal : project.getGoals()) {
+			inProject.put(goal.getId(), goal);
+		}
+		if (focus != null && !inProject.containsKey(focus.getId())) {
+			throw new IllegalArgumentException("The goal '" + focus.getName() + "' is not one of the project's goals.");
+		}
+		List<Goal> goals = new ArrayList<>(focus == null ? inProject.values()
+				: neighbourhood(focus, reach, inProject.keySet()));
+		goals.sort(GOAL_ORDER);
+		Set<Long> drawn = new java.util.HashSet<>();
+		goals.forEach(g -> drawn.add(g.getId()));
+		Set<Long> constraints = constraintGoalIds(project);
+
+		List<GoalRelation> relations = new ArrayList<>();
+		Set<String> seen = new java.util.HashSet<>();
+		for (Goal goal : goals) {
+			for (GoalRelation relation : goal.getRelationsFromThisGoal()) {
+				Goal to = relation.getToGoal();
+				GoalRelationType type = relation.getRelationType();
+				if (to == null || type == null || !drawn.contains(to.getId())) {
+					continue;
+				}
+				long a = goal.getId();
+				long b = to.getId();
+				String key = type.isSymmetric() ? type + ":" + Math.min(a, b) + ":" + Math.max(a, b)
+						: type + ":" + a + ":" + b;
+				if (seen.add(key)) {
+					relations.add(relation);
+				}
+			}
+		}
+		relations.sort(Comparator
+				.comparing((GoalRelation r) -> r.getFromGoal(), GOAL_ORDER)
+				.thenComparing(GoalRelation::getRelationType)
+				.thenComparing(r -> r.getToGoal(), GOAL_ORDER));
+
+		String title = focus == null ? project.getName() + ": goals"
+				: project.getName() + ": goals around " + focus.getName();
+		GoalGraph model = new GoalGraph(title,
+				goals.stream().map(g -> new GoalNode(goalId(g), g.getName(), constraints.contains(g.getId()),
+						focus != null && focus.getId().equals(g.getId()))).toList(),
+				relations.stream().map(r -> new GoalEdge(goalId(r.getFromGoal()), goalId(r.getToGoal()),
+						r.getRelationType().getLabel().toLowerCase(java.util.Locale.ROOT),
+						r.getRelationType().isSymmetric(),
+						r.getRelationType() == GoalRelationType.Conflicts)).toList());
+		String text = DiagramDto.MERMAID.equals(f) ? MermaidWriter.goals(model) : PlantUmlWriter.goals(model);
+		return new DiagramDto(DiagramDto.GOALS, f, title, text);
+	}
+
+	/** The focus goal and every project goal within {@code depth} relations of it, either way. */
+	private static Set<Goal> neighbourhood(Goal focus, int depth, Set<Long> inProject) {
+		Map<Long, Goal> found = new LinkedHashMap<>();
+		found.put(focus.getId(), focus);
+		List<Goal> frontier = List.of(focus);
+		for (int hop = 0; hop < depth && !frontier.isEmpty(); hop++) {
+			List<Goal> next = new ArrayList<>();
+			for (Goal goal : frontier) {
+				for (GoalRelation r : goal.getRelationsFromThisGoal()) {
+					visit(r.getToGoal(), inProject, found, next);
+				}
+				for (GoalRelation r : goal.getRelationsToThisGoal()) {
+					visit(r.getFromGoal(), inProject, found, next);
+				}
+			}
+			frontier = next;
+		}
+		return new LinkedHashSet<>(found.values());
+	}
+
+	private static void visit(Goal goal, Set<Long> inProject, Map<Long, Goal> found, List<Goal> next) {
+		if (goal != null && inProject.contains(goal.getId()) && found.putIfAbsent(goal.getId(), goal) == null) {
+			next.add(goal);
+		}
+	}
+
+	/** The ids of the goals tagged constraint, by a project tag or a global one. */
+	private Set<Long> constraintGoalIds(Project project) {
+		Set<Long> ids = new java.util.HashSet<>();
+		if (tagRepository == null) {
+			return ids;
+		}
+		for (Long scope : java.util.Arrays.asList(project.getId(), null)) {
+			Tag tag = tagRepository.findTag(scope, null, CONSTRAINT_TAG);
+			if (tag != null) {
+				ids.addAll(tagRepository.findTaggedIds(tag.getId(), "Goal"));
+			}
+		}
+		return ids;
+	}
+
 	/** True when the scenario is the use case's primary scenario or one of its others. */
 	public static boolean isScenarioOf(UseCase useCase, Scenario scenario) {
 		return scenario != null
@@ -200,5 +335,9 @@ public class UmlDiagramService {
 
 	private static String useCaseId(UseCase useCase) {
 		return "UC" + useCase.getId();
+	}
+
+	private static String goalId(Goal goal) {
+		return "G" + goal.getId();
 	}
 }

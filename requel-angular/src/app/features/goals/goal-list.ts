@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, OnInit, TemplateRef, ViewChild, computed, signal, ChangeDetectionStrategy, inject, DestroyRef } from '@angular/core';
+import { Component, OnInit, TemplateRef, ViewChild, computed, signal, ChangeDetectionStrategy, inject, DestroyRef, effect, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -37,16 +37,32 @@ import { ListPageComponent } from '../../shared/list-page';
 import { AppChipComponent } from '../../shared/app-chip';
 import { EmptyStateComponent } from '../../shared/empty-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
+import { DiagramComponent } from '../../shared/app-diagram';
+import { ListViewOption, ListViewToggleComponent } from '../../shared/list-view-toggle';
+import { DiagramService } from '../../core/diagram.service';
+import { DiagramDto } from '../../models/diagram';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-goal-list',
   standalone: true,
-  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SelectModule, FormsModule, SlicePipe, AppChipComponent, EmptyStateComponent],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SelectModule, FormsModule, SlicePipe, AppChipComponent, EmptyStateComponent,
+            ListViewToggleComponent, DiagramComponent],
   template: `
     <app-list-page title="Goals" [eyebrow]="projectContext()" [fill]="true" [showSearch]="false">
+      <app-list-view-toggle actions [options]="viewOptions" [(value)]="view"
+                            ariaLabel="Show goals as" testid="goal-list-view" />
       <app-submit-error [message]="errorMessage()" testid="goal-list-error" [retryable]="true" (retry)="loadGoals()" />
 
+      @if (view() === 'graph') {
+        <!-- #577: every goal and its relations; a refining goal sits beneath the goal it refines. -->
+        <div class="goal-list-graph">
+          <app-diagram [text]="graph()?.text ?? null" [title]="graph()?.title ?? 'Goal graph'"
+                       [loading]="graphLoading()" [error]="graphError()"
+                       downloadLabel="Download PlantUML" (download)="downloadPlantUml()"
+                       testid="goal-list-graph" />
+        </div>
+      } @else {
       <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search goals..."
                       [globalFilterFields]="['name', 'text', 'createdBy', 'entityKey']" testid="goal-list"
@@ -74,6 +90,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
           }
         </ng-template>
       </app-data-table>
+      }
     </app-list-page>
 
     <ng-template #textCell let-g>
@@ -97,6 +114,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
       text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
     .tag-filter { min-width: 200px; }
     .chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+    .goal-list-graph { flex: 1 1 auto; min-height: 0; overflow: auto; }
   `]
 })
 export class GoalListComponent implements OnInit {
@@ -132,6 +150,19 @@ export class GoalListComponent implements OnInit {
   @ViewChild('textCell', { static: true }) textCell!: TemplateRef<{ $implicit: GoalDto }>;
   @ViewChild('tagsCell', { static: true }) tagsCell!: TemplateRef<{ $implicit: GoalDto }>;
 
+  /** #577: table or graph, kept in the `view` query parameter by the toggle. */
+  readonly view = signal('table');
+  readonly viewOptions: ListViewOption[] = [
+    { label: 'Table', value: 'table', icon: 'pi pi-table' },
+    { label: 'Graph', value: 'graph', icon: 'pi pi-sitemap' },
+  ];
+  readonly graph = signal<DiagramDto | null>(null);
+  readonly graphLoading = signal(false);
+  readonly graphError = signal<string | null>(null);
+  private readonly diagramService = inject(DiagramService);
+  /** The project the graph was loaded for, so a project switch refetches it. */
+  private graphProject: string | null = null;
+
   /** Data-table column config, wired to the cell templates in ngOnInit. */
   columns: DataTableColumn<GoalDto>[] = [];
 
@@ -153,7 +184,12 @@ export class GoalListComponent implements OnInit {
     private goalService: GoalService,
     private tagService: TagService,
     private permissionService: PermissionService
-  ) {}
+  ) {
+    // #577: the graph is fetched the first time the Graph view is shown for a project.
+    effect(() => {
+      if (this.view() === 'graph') untracked(() => this.loadGraphIfNeeded());
+    });
+  }
 
   ngOnInit(): void {
     this.columns = [
@@ -169,11 +205,43 @@ export class GoalListComponent implements OnInit {
       if (name !== this.projectName) {
         this.projectName = name;
         this.projectContext.set(name);
+        if (this.view() === 'graph') this.loadGraphIfNeeded();
         await this.permissionService.loadForProject(name);
         await this.loadGoals();
         await this.loadTags();
       }
     });
+  }
+
+  private loadGraphIfNeeded(): void {
+    if (this.projectName && this.graphProject !== this.projectName && !this.graphLoading()) {
+      void this.loadGraph();
+    }
+  }
+
+  async loadGraph(): Promise<void> {
+    const project = this.projectName;
+    this.graphProject = project;
+    this.graph.set(null);
+    this.graphLoading.set(true);
+    this.graphError.set(null);
+    try {
+      const dto = await this.diagramService.goalGraph(project);
+      if (project === this.projectName) this.graph.set(dto);
+    } catch (e) {
+      if (project === this.projectName) this.graphError.set(DiagramService.errorMessage(e));
+    } finally {
+      this.graphLoading.set(false);
+    }
+  }
+
+  async downloadPlantUml(): Promise<void> {
+    try {
+      const dto = await this.diagramService.goalGraph(this.projectName, 'plantuml');
+      this.diagramService.download(dto, `${this.projectName}-goals`);
+    } catch (e) {
+      this.graphError.set(DiagramService.errorMessage(e));
+    }
   }
 
   async loadGoals(): Promise<void> {

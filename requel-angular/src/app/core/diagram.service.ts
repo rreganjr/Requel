@@ -47,6 +47,19 @@ export class DiagramService {
       projectApiUrl(projectName, 'use-cases', useCaseId, 'diagrams', type), { params }));
   }
 
+  /**
+   * #577: the goal graph: every goal of the project, or the goal given and the goals within
+   * `depth` (1 to 3) relations of it.
+   */
+  goalGraph(projectName: string, format = 'mermaid', goalId: number | null = null,
+            depth: number | null = null): Promise<DiagramDto> {
+    let params = new HttpParams().set('format', format);
+    if (goalId != null) params = params.set('goal', goalId);
+    if (goalId != null && depth != null) params = params.set('depth', depth);
+    return firstValueFrom(this.http.get<DiagramDto>(
+      projectApiUrl(projectName, 'diagrams', 'goals'), { params }));
+  }
+
   /** Saves the diagram text as a file; `.puml` for PlantUML, `.mmd` otherwise. */
   download(diagram: DiagramDto, fileStem: string): void {
     const ext = diagram.format === 'plantuml' ? 'puml' : 'mmd';

@@ -18,10 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, TemplateRef, ViewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { SelectButtonModule } from 'primeng/selectbutton';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, TemplateRef, untracked, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
@@ -33,27 +30,21 @@ import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 import { DiagramComponent } from '../../shared/app-diagram';
+import { ListViewOption, ListViewToggleComponent } from '../../shared/list-view-toggle';
 import { DiagramService } from '../../core/diagram.service';
 import { DiagramDto } from '../../models/diagram';
 
-/** #576: the list shows the table or the project's use case diagram (`?view=diagram`). */
-export type UseCaseListView = 'table' | 'diagram';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-use-case-list',
   standalone: true,
   imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent,
-            SelectButtonModule, FormsModule, DiagramComponent],
+            ListViewToggleComponent, DiagramComponent],
   template: `
     <app-list-page title="Use Cases" [fill]="true" [showSearch]="false">
-      <p-selectbutton actions [options]="viewOptions" optionLabel="label" optionValue="value"
-                      [ngModel]="view()" (ngModelChange)="chooseView($event)" [allowEmpty]="false"
-                      aria-label="Show use cases as" data-testid="use-case-list-view">
-        <ng-template #item let-option>
-          <i [class]="option.icon" aria-hidden="true"></i><span>{{ option.label }}</span>
-        </ng-template>
-      </p-selectbutton>
+      <app-list-view-toggle actions [options]="viewOptions" [(value)]="view"
+                            ariaLabel="Show use cases as" testid="use-case-list-view" />
       <app-submit-error [message]="errorMessage()" testid="use-case-list-error" />
 
       @if (view() === 'diagram') {
@@ -90,7 +81,6 @@ export type UseCaseListView = 'table' | 'diagram';
        scrolls between a pinned header and the paginator. */
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .uc-list-diagram { flex: 1 1 auto; min-height: 0; overflow: auto; }
-    p-selectbutton i { margin-right: 0.375rem; }
   `]
 })
 export class UseCaseListComponent implements OnInit {
@@ -110,9 +100,9 @@ export class UseCaseListComponent implements OnInit {
     { label: 'Open', icon: 'pi pi-eye', command: uc => this.onSelect({ data: uc }) }
   ];
 
-  /** #576: table or diagram, kept in the `view` query parameter. */
-  readonly view = signal<UseCaseListView>('table');
-  readonly viewOptions = [
+  /** #576: table or diagram, kept in the `view` query parameter by the toggle. */
+  readonly view = signal<string>('table');
+  readonly viewOptions: ListViewOption[] = [
     { label: 'Table', value: 'table', icon: 'pi pi-table' },
     { label: 'Diagram', value: 'diagram', icon: 'pi pi-sitemap' },
   ];
@@ -121,7 +111,6 @@ export class UseCaseListComponent implements OnInit {
   readonly diagramError = signal<string | null>(null);
 
   private readonly diagramService = inject(DiagramService);
-  private readonly destroyRef = inject(DestroyRef);
   private projectName = '';
 
   constructor(
@@ -129,7 +118,16 @@ export class UseCaseListComponent implements OnInit {
     private router: Router,
     private useCaseService: UseCaseService,
     private permissionService: PermissionService
-  ) {}
+  ) {
+    // #576: the diagram is fetched the first time the Diagram view is shown.
+    effect(() => {
+      if (this.view() === 'diagram') {
+        untracked(() => {
+          if (!this.diagram() && !this.diagramLoading()) void this.loadDiagram();
+        });
+      }
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     this.columns = [
@@ -140,11 +138,6 @@ export class UseCaseListComponent implements OnInit {
       { field: 'createdBy', header: 'Created By', sortable: true }
     ];
     this.projectName = this.route.snapshot.paramMap.get('name') ?? '';
-    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
-      const view: UseCaseListView = params.get('view') === 'diagram' ? 'diagram' : 'table';
-      this.view.set(view);
-      if (view === 'diagram' && !this.diagram() && !this.diagramLoading()) void this.loadDiagram();
-    });
     await this.permissionService.loadForProject(this.projectName);
     try {
       this.useCases.set(await this.useCaseService.listUseCases(this.projectName));
@@ -158,15 +151,6 @@ export class UseCaseListComponent implements OnInit {
   onSelect(event: { data?: UseCaseDto | UseCaseDto[] }): void {
     const uc = Array.isArray(event.data) ? event.data[0] : event.data;
     if (uc) this.router.navigate(['/projects', this.projectName, 'use-cases', uc.id]);
-  }
-
-  chooseView(view: UseCaseListView): void {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { view: view === 'diagram' ? 'diagram' : null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
   }
 
   async loadDiagram(): Promise<void> {
