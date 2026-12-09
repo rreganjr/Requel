@@ -125,7 +125,31 @@ pages in Phase 4 start from the finished cleanup.
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 32 | #383 Research modeling languages and plan the modeling epic | 3 | Can run alongside any phase; it's research, not product code. Its comment adds the EARS/requirements-spec mapping. |
+| 32 | #383 Research modeling languages and plan the modeling epic | 5 | Can run alongside any phase; it's research, not product code. Its comment adds the EARS/requirements-spec mapping. Re-estimated from 3 at review (2026-12-08); its epic is filed on `v2.2`. |
+
+### Modeling epic (from #383)
+
+Filed by `scripts/create-modeling-epic.sh` from `383-modeling-epic.md`; #383's review
+(2026-12-08) put it on `v2.2`. Fourteen children, 46 points, in three phases that each stand
+alone; the issue numbers are on the epic. Phase 1 needs no model change and can start at once;
+phase 2 adds solution elements (systems, containers, components); phase 3 is AI drafting on top.
+
+| Phase | Child | Size |
+|---|---|---|
+| 1 | UML diagrams from use cases (generator, REST and MCP) | 3 |
+| 1 | Show UML diagrams in the app with Mermaid | 3 |
+| 1 | Goal graph diagram | 2 |
+| 1 | Requirements spec (EARS) report generator | 3 |
+| 1 | Agent context (steering) report generator | 2 |
+| 1 | Lean project model read for agents over MCP | 3 |
+| 1 | Web Application domain v2 with step roles | 2 |
+| 2 | Solution elements (systems, containers, components) as entities | 5 |
+| 2 | Relationships between actors and solution elements | 5 |
+| 2 | Edit solution elements and relationships in the app | 5 |
+| 2 | C4 views in the app and Structurizr DSL export | 3 |
+| 2 | Solution elements in traceability | 2 |
+| 3 | Propose a C4 model from the requirements with AI | 5 |
+| 3 | Design and tasks report generator | 3 |
 
 ### Last — test coverage
 
