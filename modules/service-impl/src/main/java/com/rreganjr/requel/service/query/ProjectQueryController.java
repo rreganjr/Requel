@@ -200,6 +200,15 @@ public class ProjectQueryController {
         this.traceabilityService = traceabilityService;
     }
 
+    /** #575: UML from the use cases. */
+    private com.rreganjr.requel.service.query.diagram.UmlDiagramService umlDiagramService;
+
+    @Autowired
+    public void setUmlDiagramService(
+            com.rreganjr.requel.service.query.diagram.UmlDiagramService umlDiagramService) {
+        this.umlDiagramService = umlDiagramService;
+    }
+
     @Autowired
     public void setUserRepository(UserRepository userRepository) {
         this.userRepository = userRepository;
@@ -1852,6 +1861,66 @@ public class ProjectQueryController {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
             return ResponseEntity.ok(traceabilityService.traceability(project));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
+     * #575: GET /api/projects/{name}/diagrams/usecases?format=mermaid|plantuml — the project's use
+     * case diagram (format defaults to mermaid). 400 for an unknown format; 403 without read
+     * access; 404 for no such project.
+     */
+    @GetMapping("/{name}/diagrams/usecases")
+    public ResponseEntity<?> getUseCaseDiagram(@PathVariable String name,
+            @RequestParam(required = false) String format) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return ResponseEntity.ok(umlDiagramService.useCaseDiagram(project, format));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
+     * #575: GET /api/projects/{name}/use-cases/{useCaseId}/diagrams/{activity|sequence}
+     * ?format=mermaid|plantuml&scenarioId= — one of the use case's scenarios (its primary scenario
+     * when scenarioId is left out) as an activity or sequence diagram. 400 for an unknown type or
+     * format or a use case with no scenario; 404 for no such project or use case, or a scenario
+     * that isn't the use case's; 403 without read access.
+     */
+    @GetMapping("/{name}/use-cases/{useCaseId}/diagrams/{type}")
+    public ResponseEntity<?> getUseCaseScenarioDiagram(@PathVariable String name,
+            @PathVariable Long useCaseId, @PathVariable String type,
+            @RequestParam(required = false) String format,
+            @RequestParam(required = false) Long scenarioId) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            UseCase useCase = project.getUseCases().stream()
+                    .filter(u -> u.getId().equals(useCaseId)).findFirst().orElse(null);
+            if (useCase == null) {
+                return ResponseEntity.notFound().build();
+            }
+            Scenario scenario = null;
+            if (scenarioId != null) {
+                scenario = project.getScenarios().stream()
+                        .filter(s -> s.getId().equals(scenarioId)).findFirst().orElse(null);
+                if (!com.rreganjr.requel.service.query.diagram.UmlDiagramService
+                        .isScenarioOf(useCase, scenario)) {
+                    return ResponseEntity.notFound().build();
+                }
+            }
+            return ResponseEntity.ok(umlDiagramService.scenarioDiagram(useCase, scenario, type, format));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (NoSuchProjectException e) {
             return ResponseEntity.notFound().build();
         } catch (AuthorizationException e) {

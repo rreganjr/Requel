@@ -364,6 +364,26 @@ class QueryCommandsTest {
                 .doesNotContain("Actors nothing uses");
     }
 
+    /** #575: the diagram's source alone, so it can be piped into a file or a renderer. */
+    @Test
+    void diagramPrintsJustTheSource() {
+        QueryGateway gw = mock(QueryGateway.class);
+        when(gw.getDiagram("Demo", "sequence", "UC-6PZ68X", null, "plantuml")).thenReturn(
+                new com.rreganjr.requel.service.api.dto.DiagramDto("sequence", "plantuml", "Check out",
+                        "@startuml\nP -> System : pays\n@enduml\n"));
+        DiagramCommand cmd = new DiagramCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+        cmd.type = "sequence";
+        cmd.useCase = "UC-6PZ68X";
+        cmd.format = "plantuml";
+
+        String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+
+        assertThat(out).isEqualTo("@startuml\nP -> System : pays\n@enduml\n");
+    }
+
     @Test
     void entityKeyShowsTheKeyTypeIdAndName() {
         QueryGateway gw = mock(QueryGateway.class);

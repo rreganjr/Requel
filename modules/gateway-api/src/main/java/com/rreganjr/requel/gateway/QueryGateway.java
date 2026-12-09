@@ -163,6 +163,20 @@ public interface QueryGateway {
     }
 
     /**
+     * #575: a UML diagram as Mermaid or PlantUML text: the project's use case diagram (type
+     * {@code usecases}), or an {@code activity} or {@code sequence} diagram of a use case's
+     * scenario.
+     *
+     * @param useCase    the use case's id or key; required for activity and sequence
+     * @param scenarioId one of the use case's scenarios; null for its primary scenario
+     * @param format     {@code mermaid} (the default when null) or {@code plantuml}
+     */
+    default com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName,
+            String type, String useCase, Long scenarioId, String format) {
+        throw new UnsupportedOperationException("getDiagram is not supported by this gateway");
+    }
+
+    /**
      * #542: the entity with this key (any case, with Crockford's look-alikes), as its type, id,
      * name and key.
      */

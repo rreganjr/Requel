@@ -1,0 +1,8 @@
+@startuml
+title Cancel a subscription: Cancel from the subscription page
+actor "Registered User" as P
+participant "System" as System
+P -> System : opens their subscription
+ref over P, System : Confirm the cancellation
+System --> P : ends the subscription
+@enduml

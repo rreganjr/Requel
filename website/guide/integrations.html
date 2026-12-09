@@ -81,7 +81,8 @@
     <h2>AI clients over MCP</h2>
     <p>Requel is an MCP server at <code>/api/mcp</code> (Streamable HTTP). Claude, Codex, VS Code
       and other MCP clients can read a project, search it, list open issues, run its reports
-      (<code>runReport</code>, such as the Gherkin features), import requirements from a document
+      (<code>runReport</code>, such as the Gherkin features), draw its use cases as UML in Mermaid
+      or PlantUML (<code>getDiagram</code>), import requirements from a document
       (<code>StartDocumentImport</code>, then <code>getImportSession</code>,
       <code>DecideImportCandidates</code> and <code>ApplyDocumentImport</code>) and make changes
       as tools. It also
@@ -123,6 +124,8 @@ requel traceability Requel            # the goal matrix and the gaps
 requel baselines Requel               # the project's baselines
 requel baseline-diff Requel 12        # what changed since baseline 12
 requel entity-key Requel GO-7Q2K9M    # the item a key names
+requel diagram Requel usecases > use-cases.mmd                  # the use case diagram, as Mermaid
+requel diagram Requel sequence --use-case UC-6PZ68X --format plantuml > checkout.puml
 requel import start -p Requel --file spec.md --wait   # extract requirements from a document (.md, .txt, .docx, .pdf)
 requel import start -p Requel --file idea.txt --mode propose --wait   # draft them from an idea
 requel import show -p Requel --session 4              # review what was found

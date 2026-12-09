@@ -127,6 +127,8 @@ public class McpReadService {
 						projectNameSchema()),
 				new McpToolDescriptor("getEntityByKey", QueryDescriptions.GET_ENTITY_BY_KEY,
 						entityKeySchema()),
+				new McpToolDescriptor("getDiagram", QueryDescriptions.GET_DIAGRAM,
+						diagramSchema()),
 				new McpToolDescriptor("runReport", QueryDescriptions.RUN_REPORT,
 						runReportSchema()),
 				new McpToolDescriptor("listBaselines", QueryDescriptions.LIST_BASELINES,
@@ -234,6 +236,10 @@ public class McpReadService {
 					requiredText(arguments, "projectName"));
 			case "getEntityByKey" -> projectQueryGateway.getEntityByKey(
 					requiredText(arguments, "projectName"), requiredText(arguments, "key"));
+			case "getDiagram" -> projectQueryGateway.getDiagram(
+					requiredText(arguments, "projectName"), requiredText(arguments, "type"),
+					idOrKey(arguments, "useCase"), optionalLongValue(arguments, "scenarioId"),
+					optionalText(arguments, "format"));
 			case "runReport" -> projectQueryGateway.runReport(
 					requiredText(arguments, "projectName"), requiredText(arguments, "generator"),
 					reportParameters(arguments));
@@ -486,6 +492,47 @@ public class McpReadService {
 		properties.put("key", property("string", QueryDescriptions.ENTITY_KEY));
 		return Map.of("type", "object", "properties", properties,
 				"required", List.of("projectName", "key"), "additionalProperties", false);
+	}
+
+	/** #575: the project, the diagram type, the use case and scenario, and the format. */
+	private Map<String, Object> diagramSchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("type", enumProperty(QueryDescriptions.DIAGRAM_TYPES,
+				QueryDescriptions.DIAGRAM_TYPE));
+		properties.put("useCase", property("string", QueryDescriptions.DIAGRAM_USE_CASE));
+		properties.put("scenarioId", property("integer", QueryDescriptions.DIAGRAM_SCENARIO));
+		properties.put("format", enumProperty(QueryDescriptions.DIAGRAM_FORMATS,
+				QueryDescriptions.DIAGRAM_FORMAT));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "type"), "additionalProperties", false);
+	}
+
+	/** #575: an id or a key, given as text or as a whole number. */
+	private static String idOrKey(JsonNode params, String fieldName) {
+		JsonNode value = params == null ? null : params.get(fieldName);
+		if (value == null || value.isNull()) {
+			return null;
+		}
+		if (value.isIntegralNumber()) {
+			return value.asText();
+		}
+		if (!value.isTextual()) {
+			throw new McpInvalidParamsException("Field " + fieldName + " must be an id or a key.");
+		}
+		return value.asText();
+	}
+
+	/** #575: an optional whole number. */
+	private static Long optionalLongValue(JsonNode params, String fieldName) {
+		JsonNode value = params == null ? null : params.get(fieldName);
+		if (value == null || value.isNull()) {
+			return null;
+		}
+		if (!value.canConvertToLong() || !value.isIntegralNumber()) {
+			throw new McpInvalidParamsException("Field " + fieldName + " must be an integer.");
+		}
+		return value.asLong();
 	}
 
 	/** #496: the project, the generator, and its parameters; tag is the Gherkin one, by name. */

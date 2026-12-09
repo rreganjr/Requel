@@ -124,6 +124,28 @@ public final class QueryDescriptions {
 
     public static final String ENTITY_KEY = "The entity's key, such as GO-7Q2K9M.";
 
+    // #575
+    public static final String GET_DIAGRAM = "Draws part of a project as a UML diagram, returned as"
+            + " Mermaid or PlantUML text (title and text). type usecases is the use case diagram:"
+            + " every use case in a box named for the project, its primary actor, and as a"
+            + " secondary actor each actor a step names. type activity or sequence draws one"
+            + " scenario of a use case (its primary scenario unless scenarioId is given): steps"
+            + " with an actor role (primary actor, system, a named actor) become swimlanes and"
+            + " messages; a system step is addressed to the next step's named actor, or answers"
+            + " the primary actor; steps with no role are drawn as the primary actor's. Render"
+            + " the text with Mermaid or PlantUML to show it.";
+    public static final java.util.List<String> DIAGRAM_TYPES = java.util.List.of("usecases",
+            "activity", "sequence");
+    public static final String DIAGRAM_TYPE = "usecases for the project's use case diagram;"
+            + " activity or sequence for a use case's scenario.";
+    public static final String DIAGRAM_USE_CASE = "The use case, by id or key (UC-...). Required"
+            + " for activity and sequence.";
+    public static final String DIAGRAM_SCENARIO = "One of the use case's scenarios, by id."
+            + " Leave out for its primary scenario.";
+    public static final java.util.List<String> DIAGRAM_FORMATS = java.util.List.of("mermaid",
+            "plantuml");
+    public static final String DIAGRAM_FORMAT = "mermaid (the default) or plantuml.";
+
     /** #496. */
     public static final String RUN_REPORT = "Runs one of the project's report generators and"
             + " returns its document as text, with its media type and file extension. The"

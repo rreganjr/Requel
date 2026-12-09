@@ -157,6 +157,15 @@ public class GatewayQueryController {
         return queryGateway.getTraceability(name);
     }
 
+    /** #575: a UML diagram of the project, or of a use case's scenario. */
+    @GetMapping("/projects/{name}/diagrams/{type}")
+    public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(@PathVariable String name,
+            @PathVariable String type, @RequestParam(required = false) String useCase,
+            @RequestParam(required = false) Long scenarioId,
+            @RequestParam(required = false) String format) {
+        return queryGateway.getDiagram(name, type, useCase, scenarioId, format);
+    }
+
     /** #542: the entity with a key. */
     @GetMapping("/projects/{name}/entities/by-key/{key}")
     public com.rreganjr.requel.service.api.dto.EntityReferenceDto getEntityByKey(
