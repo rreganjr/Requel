@@ -66,6 +66,7 @@ import { CommandResult } from '../../models/command';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { readsAs } from '../../shared/actor-role';
 import { TermsUsedComponent } from '../../shared/terms-used';
+import { UseCaseDiagramsComponent } from './use-case-diagrams';
 
 
 /** Joins page-level violations that resolved to no control. */
@@ -79,7 +80,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-use-case-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
+  imports: [UseCaseDiagramsComponent, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
             ButtonModule, InputText, TextareaModule, ConfirmDialogModule, TableModule, TooltipModule, SelectModule, RelationshipSectionComponent,
             EntitySelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
             AppFormWizardComponent, AppWizardStepComponent],
@@ -174,6 +175,14 @@ const STALE_VERSION_MESSAGE =
 
             <ng-container [ngTemplateOutlet]="scenariosSection"
                           [ngTemplateOutletContext]="{ heading: true }" />
+            <!-- #576: activity and sequence diagrams of the use case's scenarios. -->
+            @if (useCaseId != null && useCase(); as uc) {
+              <app-use-case-diagrams [projectName]="projectName" [useCaseId]="useCaseId"
+                                     [fileStem]="entityKey() ?? uc.name"
+                                     [primaryScenarioName]="uc.scenarioId ? (primaryScenario()?.name ?? uc.scenarioName ?? '') : null"
+                                     [additionalScenarios]="additionalScenarios()"
+                                     [refreshKey]="diagramRefreshKey()" />
+            }
             <ng-container [ngTemplateOutlet]="goalsSection"
                           [ngTemplateOutletContext]="{ heading: true }" />
             <ng-container [ngTemplateOutlet]="storiesSection"
@@ -476,6 +485,8 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
   actors = signal<ActorDto[]>([]);
   additionalScenarios = signal<ScenarioDto[]>([]);
   primaryScenario = signal<ScenarioDto | null>(null);
+  /** #576: changes on every load or reload, so an open Diagrams section refetches. */
+  readonly diagramRefreshKey = computed(() => [this.useCase(), this.primaryScenario(), this.additionalScenarios()]);
 
   /** #468: a step of this use case's scenario reads with this use case's primary actor. */
   stepReadsAs(step: StepDto): string {

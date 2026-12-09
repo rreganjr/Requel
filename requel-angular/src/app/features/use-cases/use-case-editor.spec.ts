@@ -17,6 +17,7 @@ import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { TermsUsedComponent } from '../../shared/terms-used';
+import { UseCaseDiagramsComponent } from './use-case-diagrams';
 
 const MOCK_ACTORS = [
   { id: 1, version: 0, name: 'Customer', text: null, goals: null, referencedByUseCases: null, referencedByStories: null }
@@ -583,5 +584,31 @@ describe('UseCaseEditorComponent', () => {
     fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
     fixture.detectChanges();
     expect(button.dirty()).toBe(true);
+  });
+
+  // #576: the Diagrams section sits after the scenarios in the edit view, never in the wizard.
+  it('shows the Diagrams section in the edit view, fed the use case and its scenarios', async () => {
+    useCaseServiceMock.getUseCase.mockResolvedValue({ ...MOCK_USE_CASE, entityKey: 'UC-30', scenarioId: null });
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
+    const de = fixture.debugElement.query(By.directive(UseCaseDiagramsComponent));
+    expect(de).not.toBeNull();
+    const diagrams = de.componentInstance as UseCaseDiagramsComponent;
+    expect(diagrams.projectName()).toBe('proj1');
+    expect(diagrams.useCaseId()).toBe(30);
+    expect(diagrams.fileStem()).toBe('UC-30');
+    expect(diagrams.primaryScenarioName()).toBeNull();
+    expect(diagrams.open()).toBe(false);
+  });
+
+  it('has no Diagrams section in the create wizard', async () => {
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: 'new' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(UseCaseDiagramsComponent))).toBeNull();
   });
 });

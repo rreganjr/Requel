@@ -519,14 +519,18 @@ export async function addStepsToUseCaseScenario(
 export async function setScenarioSteps(
   api: APIRequestContext,
   scenario: ScenarioFixture,
-  stepNames: string[]
+  stepNames: (string | { name: string; actorRole?: string; actorName?: string })[]
 ): Promise<number[]> {
   const token = await getAdminToken(api);
   const result = await command(api, token, 'EditScenario', {
     projectName: scenario.projectName,
     scenarioId: scenario.id,
     name: scenario.name,
-    steps: stepNames.map(name => ({ name, scenarioTypeName: 'Primary', isScenario: false })),
+    // #576: a step can carry an actor role (PRIMARY_ACTOR, SYSTEM, NAMED with actorName).
+    steps: stepNames.map(step => ({
+      ...(typeof step === 'string' ? { name: step } : step),
+      scenarioTypeName: 'Primary', isScenario: false,
+    })),
   });
   const entity = result['entity'] as { steps: { id: number }[] };
   return entity.steps.map(step => step.id);
