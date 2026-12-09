@@ -70,7 +70,7 @@ By type:
 | Element | Notes |
 |---|---|
 | `<term>` | A glossary term. `canonicalTerm="ID"` makes it a synonym of another term. |
-| `<goal>` | A goal. Tag it `constraint` to make it a constraint. |
+| `<goal>` | A goal. Tag it `constraint` to make it a constraint. `<goalRelations>` (after `<name>`) holds a `<goalRelation relationType="Refines" toGoal="ID"/>` for each relation from it (`Supports`, `Conflicts`, `Refines` and the rest, as in a project file). A relation reaches a project once it has both goals, whichever arrived first. |
 | `<actor>` | An actor. |
 | `<story>` | `storyType="Success"` or `"Exception"`. `<actors><actorRef>ID</actorRef></actors>` lists its actors (before `<name>`). |
 | `<step>` | A step, in `<scenarios>`, with `scenarioType="Primary"` (or `PreCondition`, `Optional`, `Alternative`, `Exception`). It is only used through a scenario. |
@@ -100,7 +100,7 @@ keys and start as drafts.
 |---|---|
 | `id` attribute (optional) | Names the option across versions: unique in the file, and not an entity's id. A question raised from version 1 can still be answered after version 2 loads when an option there has the same `id` (#515). Without one, the option is named by its place in the file, and a later version must keep that place and the question's and the option's text. Give options ids. |
 | `<text>` | The answer. |
-| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario or term. Not a step: add its scenario, which brings its steps. |
+| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario or term. Not a step: add its scenario, which brings its steps. List a use case's scenario with it: the use case brings its scenario when it is copied, but a scenario no option lists is in the base set. |
 | `<question>` (any number) | The follow-on questions this answer raises, written here, inside it. |
 
 Because a follow-on question is written inside the option that raises it, the questions form a
@@ -328,7 +328,11 @@ its key. Loading a later version keeps it hidden. **Show** offers it again.
 ## Loading
 
 - **Bundled:** every `domains/*.xml` on the server's classpath loads at startup, in file-name order.
-  A file that fails is logged and skipped; startup goes on.
+  A file that fails is logged and skipped; startup goes on. Requel ships one: **Web Application**
+  (`web-application`, in `modules/requel-app/src/main/resources/domains/`), a starter for a website
+  or web app. Its base set is three quality goals (secure and trustworthy, fast and reliable, easy
+  to run and keep current) and what every site needs; nine questions cover who builds it, hosting,
+  sign-in, payments, traffic, content, privacy, accessibility and search engines.
 - **Uploaded:** a system administrator loads a file with `requel domain load FILE`, or the
   `LoadDomain` command (REST `POST /api/commands/LoadDomain` with `content` or `contentBase64`, or
   a multipart file; the gateway and MCP take the same input). An invalid file is refused with every
