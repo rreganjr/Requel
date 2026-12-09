@@ -41,11 +41,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.ActorRole;
+import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.GoalRelation;
+import com.rreganjr.requel.project.GoalRelationType;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.UseCase;
 import com.rreganjr.requel.service.api.dto.DiagramDto;
+import com.rreganjr.requel.tagging.Tag;
+import com.rreganjr.requel.tagging.TagRepository;
 
 import net.sourceforge.plantuml.SourceStringReader;
 import net.sourceforge.plantuml.core.DiagramDescription;
@@ -57,6 +62,11 @@ import net.sourceforge.plantuml.core.DiagramDescription;
  * The fixture is a small web shop: Check out (primary actor Visitor) whose steps carry roles and
  * call the Payment Provider; Sign up (Visitor) whose steps have no roles; Cancel a subscription
  * (Registered User), whose second scenario is used to draw one that isn't primary.
+ * <p>
+ * #577 adds goals: Secure and trustworthy, refined by two constraints; Fast pages, measured by a
+ * constraint and in conflict with Rich media (stored both ways); Easy to update, supported by Use
+ * a site builder, which depends on Builder hosting; and a goal with an awkward name that
+ * duplicates Fast pages.
  * <p>
  * To refresh the golden files after a deliberate change, run with
  * {@code -Ddiagrams.golden.write=true}, then check the diff.
@@ -77,6 +87,18 @@ class UmlDiagramServiceTest {
 	private UseCase cancel;
 	private Scenario cancelByEmail;
 	private UseCase odd;
+
+	private Goal secure;
+	private Goal https;
+	private Goal hashes;
+	private Goal fast;
+	private Goal pageLoad;
+	private Goal richMedia;
+	private Goal easy;
+	private Goal builder;
+	private Goal hosting;
+	private Goal awkward;
+	private TagRepository tags;
 
 	@BeforeEach
 	void setUp() {
@@ -108,6 +130,35 @@ class UmlDiagramServiceTest {
 		project = mock(Project.class);
 		when(project.getName()).thenReturn("Web Shop");
 		when(project.getUseCases()).thenReturn(new LinkedHashSet<>(List.of(signUp, checkOut, cancel)));
+
+		secure = goal("Secure and trustworthy");
+		https = goal("Serve every page over HTTPS");
+		hashes = goal("Store only password hashes");
+		fast = goal("Fast pages");
+		pageLoad = goal("Pages load in under two seconds");
+		richMedia = goal("Rich media on every page");
+		easy = goal("Easy to update");
+		builder = goal("Use a site builder");
+		hosting = goal("Builder hosting");
+		awkward = goal("Say \"hi\"; <b>#1</b> -- now");
+		relate(https, GoalRelationType.Refines, secure);
+		relate(hashes, GoalRelationType.Refines, secure);
+		relate(pageLoad, GoalRelationType.Measures, fast);
+		relate(richMedia, GoalRelationType.Conflicts, fast);
+		relate(fast, GoalRelationType.Conflicts, richMedia);
+		relate(builder, GoalRelationType.Supports, easy);
+		relate(builder, GoalRelationType.DependsOn, hosting);
+		relate(awkward, GoalRelationType.Duplicates, fast);
+		when(project.getId()).thenReturn(1L);
+		when(project.getGoals()).thenReturn(new LinkedHashSet<>(List.of(easy, awkward, fast, hashes,
+				richMedia, builder, secure, pageLoad, hosting, https)));
+		tags = mock(TagRepository.class);
+		Tag constraint = mock(Tag.class);
+		when(constraint.getId()).thenReturn(900L);
+		when(tags.findTag(1L, null, "constraint")).thenReturn(constraint);
+		List<Long> constraintIds = List.of(https.getId(), hashes.getId(), pageLoad.getId());
+		when(tags.findTaggedIds(900L, "Goal")).thenReturn(constraintIds);
+		service.setTagRepository(tags);
 	}
 
 	// ── golden files: the text, PlantUML's parser, and (in the Angular suite) Mermaid's ───────
@@ -124,6 +175,8 @@ class UmlDiagramServiceTest {
 		golden("cancel-sequence" + ext, service.scenarioDiagram(cancel, null, "sequence", format).text());
 		golden("escaped-sequence" + ext, service.scenarioDiagram(odd, null, "sequence", format).text());
 		golden("escaped-activity" + ext, service.scenarioDiagram(odd, null, "activity", format).text());
+		golden("goals" + ext, service.goalGraph(project, null, null, format).text());
+		golden("goals-around" + ext, service.goalGraph(project, builder, 1, format).text());
 	}
 
 	@Test
@@ -240,6 +293,121 @@ class UmlDiagramServiceTest {
 		assertPlantUmlParses(service.useCaseDiagram(empty, "plantuml").text());
 	}
 
+	// ── #577: the goal graph ──────────────────────────────────────────────────────────────────
+
+	@Test
+	void aRefiningGoalIsDrawnBeneathTheGoalItRefines() {
+		String puml = service.goalGraph(project, null, null, "plantuml").text();
+		String mmd = service.goalGraph(project, null, null, "mermaid").text();
+
+		assertThat(puml).contains(id(https) + " -up-> " + id(secure) + " : refines")
+				.contains(id(hashes) + " -up-> " + id(secure) + " : refines")
+				.contains(id(builder) + " -up-> " + id(hosting) + " : depends on");
+		assertThat(mmd).contains("flowchart BT\n")
+				.contains(id(https) + " -->|refines| " + id(secure))
+				.contains(id(pageLoad) + " -->|measures| " + id(fast));
+	}
+
+	@Test
+	void aConflictIsDashedRedAndDrawnOnceEvenWhenStoredBothWays() {
+		String puml = service.goalGraph(project, null, null, "plantuml").text();
+		String mmd = service.goalGraph(project, null, null, "mermaid").text();
+
+		assertThat(puml).containsOnlyOnce(": conflicts")
+				.contains(id(fast) + " -[#D32F2F,dashed]- " + id(richMedia) + " : conflicts");
+		assertThat(mmd).containsOnlyOnce("|conflicts|")
+				.contains(id(fast) + " -.-|conflicts| " + id(richMedia));
+		// linkStyle counts edges in the order they're written; the conflict's index must match.
+		List<String> edges = mmd.lines().filter(l -> l.matches("\\s+G\\d+ -[-.].*")).toList();
+		int index = 0;
+		while (!edges.get(index).contains("|conflicts|")) {
+			index++;
+		}
+		assertThat(mmd).contains("linkStyle " + index + " stroke:#d32f2f");
+		// A symmetric relation other than a conflict is undirected and plain.
+		assertThat(mmd).contains(id(awkward) + " ---|duplicates| " + id(fast));
+		assertThat(puml).contains(id(awkward) + " -- " + id(fast) + " : duplicates");
+	}
+
+	@Test
+	void aConstraintIsMarkedByShapeAndByText() {
+		String puml = service.goalGraph(project, null, null, "plantuml").text();
+		String mmd = service.goalGraph(project, null, null, "mermaid").text();
+
+		assertThat(puml).contains("rectangle \"Serve every page over HTTPS\" as " + id(https) + " <<constraint>>")
+				.contains("rectangle \"Secure and trustworthy\" as " + id(secure) + "\n");
+		assertThat(mmd).contains(id(https) + "{{\"«constraint»<br/>Serve every page over HTTPS\"}}")
+				.contains(id(secure) + "[\"Secure and trustworthy\"]");
+	}
+
+	@Test
+	void aGlobalConstraintTagCountsToo() {
+		when(tags.findTag(1L, null, "constraint")).thenReturn(null);
+		Tag global = mock(Tag.class);
+		when(global.getId()).thenReturn(901L);
+		when(tags.findTag(null, null, "constraint")).thenReturn(global);
+		List<Long> secureId = List.of(secure.getId());
+		when(tags.findTaggedIds(901L, "Goal")).thenReturn(secureId);
+
+		String puml = service.goalGraph(project, null, null, "plantuml").text();
+
+		assertThat(puml).contains(id(secure) + " <<constraint>>").doesNotContain(id(https) + " <<constraint>>");
+	}
+
+	@Test
+	void withoutTheTagRepositoryNoGoalIsAConstraint() {
+		UmlDiagramService bare = new UmlDiagramService();
+		assertThat(bare.goalGraph(project, null, null, "plantuml").text()).doesNotContain("<<constraint>>");
+	}
+
+	@Test
+	void aFocusGoalShowsItsNeighboursToTheDepthAsked() {
+		String one = service.goalGraph(project, builder, 1, "plantuml").text();
+		String two = service.goalGraph(project, https, 2, "plantuml").text();
+		String oneFromHttps = service.goalGraph(project, https, null, "plantuml").text();
+
+		assertThat(one).contains(id(builder) + " #line.bold").contains(id(easy)).contains(id(hosting))
+				.doesNotContain(id(fast)).doesNotContain(id(secure));
+		assertThat(oneFromHttps).contains(id(secure)).doesNotContain("as " + id(hashes));
+		// Two hops from HTTPS: up to Secure, then down to the other goal that refines it.
+		assertThat(two).contains("as " + id(hashes)).doesNotContain("as " + id(fast));
+		assertThat(service.goalGraph(project, builder, 1, "mermaid").text())
+				.contains("class " + id(builder) + " focus")
+				.startsWith("---\ntitle: \"Web Shop: goals around Use a site builder\"\n---\n");
+	}
+
+	@Test
+	void theGoalGraphRefusesABadDepthAndAGoalFromElsewhere() {
+		Goal stranger = goal("Elsewhere");
+		assertThatThrownBy(() -> service.goalGraph(project, builder, 0, null))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("depth must be 1 to 3");
+		assertThatThrownBy(() -> service.goalGraph(project, builder, 4, null))
+				.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> service.goalGraph(project, stranger, 1, null))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Elsewhere");
+		assertThatThrownBy(() -> service.goalGraph(project, null, null, "svg"))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("svg");
+	}
+
+	@Test
+	void goalNamesAreEscaped() {
+		String puml = service.goalGraph(project, null, null, "plantuml").text();
+		String mmd = service.goalGraph(project, null, null, "mermaid").text();
+		assertThat(puml).contains("Say <U+0022>hi<U+0022>; ~<b>#1~</b> ~-~- now");
+		assertThat(mmd).contains("Say #quot;hi#quot;#59; #lt;b#gt;#35;1#lt;/b#gt; -- now");
+		assertPlantUmlParses(puml);
+	}
+
+	@Test
+	void aProjectWithoutGoalsHasAnEmptyGoalGraph() {
+		Project empty = mock(Project.class);
+		when(empty.getName()).thenReturn("Empty");
+		when(empty.getGoals()).thenReturn(Set.of());
+		assertThat(service.goalGraph(empty, null, null, "mermaid").text())
+				.isEqualTo("---\ntitle: \"Empty: goals\"\n---\nflowchart BT\n");
+		assertPlantUmlParses(service.goalGraph(empty, null, null, "plantuml").text());
+	}
+
 	// ── helpers ──────────────────────────────────────────────────────────────────────────────
 
 	private static void golden(String name, String actual) throws IOException {
@@ -263,6 +431,29 @@ class UmlDiagramServiceTest {
 		when(actor.getId()).thenReturn(id);
 		when(actor.getName()).thenReturn(name);
 		return actor;
+	}
+
+	private Goal goal(String name) {
+		Goal goal = mock(Goal.class);
+		when(goal.getId()).thenReturn(++ids);
+		when(goal.getName()).thenReturn(name);
+		when(goal.getRelationsFromThisGoal()).thenReturn(new LinkedHashSet<>());
+		when(goal.getRelationsToThisGoal()).thenReturn(new LinkedHashSet<>());
+		return goal;
+	}
+
+	private void relate(Goal from, GoalRelationType type, Goal to) {
+		GoalRelation relation = mock(GoalRelation.class);
+		when(relation.getId()).thenReturn(++ids);
+		when(relation.getFromGoal()).thenReturn(from);
+		when(relation.getToGoal()).thenReturn(to);
+		when(relation.getRelationType()).thenReturn(type);
+		from.getRelationsFromThisGoal().add(relation);
+		to.getRelationsToThisGoal().add(relation);
+	}
+
+	private static String id(Goal goal) {
+		return "G" + goal.getId();
 	}
 
 	private Step step(String name, ActorRole role, Actor named) {

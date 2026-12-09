@@ -114,8 +114,8 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 				String rest = ok(rest("/use-cases/" + checkOut + "/diagrams/" + type + "?format=" + format))
 						.get("text").asText();
 				String byId = asAdmin(() -> queryGateway.getDiagram(projectName, type,
-						Long.toString(checkOut), null, format)).text();
-				String byKey = asAdmin(() -> queryGateway.getDiagram(projectName, type, key, null, format))
+						Long.toString(checkOut), null, null, null, format)).text();
+				String byKey = asAdmin(() -> queryGateway.getDiagram(projectName, type, key, null, null, null, format))
 						.text();
 				String mcp = mcp(Map.of("projectName", projectName, "type", type, "useCase", key,
 						"format", format));
@@ -125,7 +125,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 			}
 		}
 		String usecases = ok(rest("/diagrams/usecases?format=plantuml")).get("text").asText();
-		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "usecases", null, null, "plantuml"))
+		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "usecases", null, null, null, null, "plantuml"))
 				.text()).isEqualTo(usecases);
 		assertThat(usecases).contains("usecase \"Check out\" as UC" + checkOut)
 				.contains("actor \"Payment Provider\"");
@@ -134,7 +134,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 	@Test
 	void theSequenceFollowsTheStepRoles() throws Exception {
 		DiagramDto d = asAdmin(() -> queryGateway.getDiagram(projectName, "sequence",
-				Long.toString(checkOut), null, "plantuml"));
+				Long.toString(checkOut), null, null, null, "plantuml"));
 
 		assertThat(d.title()).isEqualTo("Check out: Check out");
 		assertThat(d.text()).contains("P -> System : reviews what they chose")
@@ -150,11 +150,56 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		assertStatus(rest("/diagrams/usecases?format=svg"), 400);
 		assertStatus(rest("/use-cases/999999999/diagrams/activity"), 404);
 		assertStatus(rest("/use-cases/" + checkOut + "/diagrams/activity?scenarioId=" + otherScenario), 404);
-		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "activity", null, null, null)))
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "activity", null, null, null, null, null)))
 				.isInstanceOf(ResponseStatusException.class).hasMessageContaining("needs a use case");
 		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "sequence",
-				Long.toString(checkOut), null, "svg")))
+				Long.toString(checkOut), null, null, null, "svg")))
 				.isInstanceOf(ResponseStatusException.class).hasMessageContaining("svg");
+	}
+
+	/** #577: the goal graph over REST, the gateway (goal by id or key) and MCP, and its refusals. */
+	@Test
+	void theGoalGraphIsTheSameEverywhereAndMarksConstraintsAndConflicts() throws Exception {
+		long secure = goal("Secure and trustworthy");
+		long https = goal("Served over HTTPS");
+		long fast = goal("Fast pages");
+		long media = goal("Rich media on every page");
+		long unrelated = goal("Unrelated");
+		relate("Served over HTTPS", "Refines", "Secure and trustworthy");
+		relate("Rich media on every page", "Conflicts", "Fast pages");
+		JsonNode tag = ok(command("EditTag", Map.of("projectName", projectName, "value", "constraint")));
+		ok(command("AssignTag", Map.of("tagId", tag.get("id").asLong(), "entityType", "Goal",
+				"entityId", https)));
+		String key = jdbcTemplate.queryForObject("SELECT entity_key FROM goals WHERE id = ?", String.class,
+				https);
+
+		String rest = ok(rest("/diagrams/goals?format=plantuml")).get("text").asText();
+		assertThat(rest).contains("G" + https + " -up-> G" + secure + " : refines")
+				.contains("as G" + https + " <<constraint>>")
+				.containsPattern("G(" + fast + "|" + media + ") -\\[#D32F2F,dashed\\]- G(" + fast + "|" + media
+						+ ") : conflicts")
+				.contains("as G" + unrelated);
+		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null, null, null,
+				"plantuml")).text()).isEqualTo(rest);
+		assertThat(mcp(Map.of("projectName", projectName, "type", "goals", "format", "plantuml")))
+				.isEqualTo(rest);
+
+		String around = ok(rest("/diagrams/goals?goal=" + https + "&depth=1")).get("text").asText();
+		assertThat(around).contains("class G" + https + " focus").contains("G" + secure + "[")
+				.doesNotContain("G" + unrelated + "[");
+		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null, key, 1, null))
+				.text()).isEqualTo(around);
+		assertThat(mcp(Map.of("projectName", projectName, "type", "goals", "goal", key, "depth", 1)))
+				.isEqualTo(around);
+
+		assertStatus(rest("/diagrams/goals?goal=" + https + "&depth=4"), 400);
+		assertStatus(rest("/diagrams/goals?format=svg"), 400);
+		assertStatus(rest("/diagrams/goals?goal=999999999"), 404);
+		String useCaseKey = jdbcTemplate.queryForObject("SELECT entity_key FROM usecases WHERE id = ?",
+				String.class, checkOut);
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null,
+				useCaseKey, null, null))).isInstanceOf(ResponseStatusException.class)
+				.hasMessageContaining("not a goal");
 	}
 
 	@Test
@@ -177,6 +222,16 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 			step.put("actorName", actor);
 		}
 		return step;
+	}
+
+	private long goal(String name) throws Exception {
+		return ok(command("EditGoal", Map.of("projectName", projectName, "name", name, "text", name)))
+				.get("id").asLong();
+	}
+
+	private void relate(String from, String type, String to) throws Exception {
+		ok(command("EditGoalRelation", Map.of("projectName", projectName, "fromGoalName", from,
+				"toGoalName", to, "relationType", type)));
 	}
 
 	private String mcp(Map<String, Object> arguments) throws Exception {

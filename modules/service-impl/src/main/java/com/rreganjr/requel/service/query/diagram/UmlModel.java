@@ -71,4 +71,24 @@ final class UmlModel {
 			return steps.stream().anyMatch(s -> s.kind() != Kind.NONE);
 		}
 	}
+
+	/**
+	 * #577: a goal in a goal graph.
+	 *
+	 * @param constraint the goal is tagged {@code constraint}
+	 * @param focus      the goal the graph was drawn around
+	 */
+	record GoalNode(String id, String label, boolean constraint, boolean focus) {
+	}
+
+	/**
+	 * #577: a goal relation. The from goal is drawn beneath the to goal; a symmetric relation
+	 * (Conflicts, Duplicates) has no direction.
+	 */
+	record GoalEdge(String fromId, String toId, String label, boolean symmetric, boolean conflict) {
+	}
+
+	/** #577: goals and the relations between them. */
+	record GoalGraph(String title, List<GoalNode> goals, List<GoalEdge> edges) {
+	}
 }

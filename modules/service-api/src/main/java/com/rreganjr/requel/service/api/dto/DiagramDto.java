@@ -24,7 +24,8 @@ package com.rreganjr.requel.service.api.dto;
  * #575: a diagram of part of a project, as text in a diagram language.
  *
  * @param type   {@code usecases} (the project's use case diagram), {@code activity} or
- *               {@code sequence} (one scenario of a use case)
+ *               {@code sequence} (one scenario of a use case), {@code goals} (#577: the goal
+ *               graph)
  * @param format {@code mermaid} or {@code plantuml}
  * @param title  what the diagram shows, as its title reads
  * @param text   the diagram source, ready for Mermaid or PlantUML
@@ -34,6 +35,7 @@ public record DiagramDto(String type, String format, String title, String text) 
 	public static final String USE_CASES = "usecases";
 	public static final String ACTIVITY = "activity";
 	public static final String SEQUENCE = "sequence";
+	public static final String GOALS = "goals";
 	public static final String MERMAID = "mermaid";
 	public static final String PLANTUML = "plantuml";
 }

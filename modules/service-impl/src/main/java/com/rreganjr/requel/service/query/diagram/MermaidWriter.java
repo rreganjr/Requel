@@ -24,9 +24,13 @@ import static com.rreganjr.requel.service.query.diagram.DiagramText.mermaid;
 import static com.rreganjr.requel.service.query.diagram.DiagramText.mermaidAlias;
 import static com.rreganjr.requel.service.query.diagram.DiagramText.yaml;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.rreganjr.requel.service.query.diagram.UmlModel.Flow;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalEdge;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalGraph;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalNode;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Link;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Node;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Step;
@@ -98,6 +102,48 @@ final class MermaidWriter {
 		}
 		return out.toString();
 	}
+
+	/**
+	 * #577: bottom to top, so the from goal of a relation sits beneath the to goal. A constraint is
+	 * a hexagon with a «constraint» line; a conflict is a dotted red line, the focus goal has a
+	 * heavy border.
+	 */
+	static String goals(GoalGraph g) {
+		StringBuilder out = start(g.title()).append("flowchart BT\n");
+		List<String> focus = new ArrayList<>();
+		for (GoalNode goal : g.goals()) {
+			String label = mermaid((goal.constraint() ? "«constraint»\n" : "") + goal.label());
+			out.append("  ").append(goal.id()).append(goal.constraint() ? "{{\"" : "[\"").append(label)
+					.append(goal.constraint() ? "\"}}\n" : "\"]\n");
+			if (goal.focus()) {
+				focus.add(goal.id());
+			}
+		}
+		List<String> conflicts = new ArrayList<>();
+		List<GoalEdge> edges = g.edges();
+		for (int i = 0; i < edges.size(); i++) {
+			GoalEdge e = edges.get(i);
+			String link = e.conflict() ? " -.-|" : e.symmetric() ? " ---|" : " -->|";
+			out.append("  ").append(e.fromId()).append(link).append(mermaid(e.label())).append("| ")
+					.append(e.toId()).append('\n');
+			if (e.conflict()) {
+				conflicts.add(String.valueOf(i));
+			}
+		}
+		if (!focus.isEmpty()) {
+			out.append("  classDef focus stroke-width:4px\n  class ").append(String.join(",", focus))
+					.append(" focus\n");
+		}
+		if (!conflicts.isEmpty()) {
+			out.append("  linkStyle ").append(String.join(",", conflicts))
+					.append(" stroke:").append(CONFLICT_COLOUR).append(",stroke-width:2px,color:")
+					.append(CONFLICT_COLOUR).append('\n');
+		}
+		return out.toString();
+	}
+
+	/** #577: the colour of a conflict, readable on the light and the dark theme. */
+	static final String CONFLICT_COLOUR = "#d32f2f";
 
 	private static StringBuilder start(String title) {
 		return new StringBuilder("---\ntitle: ").append(yaml(title)).append("\n---\n");

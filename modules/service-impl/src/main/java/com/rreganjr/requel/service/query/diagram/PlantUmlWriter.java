@@ -28,6 +28,9 @@ import java.util.List;
 import java.util.Map;
 
 import com.rreganjr.requel.service.query.diagram.UmlModel.Flow;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalEdge;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalGraph;
+import com.rreganjr.requel.service.query.diagram.UmlModel.GoalNode;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Kind;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Link;
 import com.rreganjr.requel.service.query.diagram.UmlModel.Node;
@@ -104,6 +107,32 @@ final class PlantUmlWriter {
 			Arrow a = Arrow.of(f, steps, i);
 			out.append(a.from()).append(a.reply() ? " --> " : " -> ").append(a.to()).append(" : ")
 					.append(plantUml(step.action())).append('\n');
+		}
+		return end(out);
+	}
+
+	/**
+	 * #577: each relation points up from its from goal to its to goal; a symmetric relation has no
+	 * direction and a conflict is red and dashed. A constraint carries the {@code <<constraint>>}
+	 * stereotype; the focus goal has a bold border.
+	 */
+	static String goals(GoalGraph g) {
+		StringBuilder out = start(g.title());
+		for (GoalNode goal : g.goals()) {
+			out.append("rectangle \"").append(plantUml(goal.label())).append("\" as ").append(goal.id());
+			if (goal.constraint()) {
+				out.append(" <<constraint>>");
+			}
+			if (goal.focus()) {
+				out.append(" #line.bold");
+			}
+			out.append('\n');
+		}
+		for (GoalEdge e : g.edges()) {
+			String link = e.conflict() ? " -[" + MermaidWriter.CONFLICT_COLOUR.toUpperCase() + ",dashed]- "
+					: e.symmetric() ? " -- " : " -up-> ";
+			out.append(e.fromId()).append(link).append(e.toId()).append(" : ").append(plantUml(e.label()))
+					.append('\n');
 		}
 		return end(out);
 	}

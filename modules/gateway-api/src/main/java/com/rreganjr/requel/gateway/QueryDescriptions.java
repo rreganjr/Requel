@@ -132,12 +132,19 @@ public final class QueryDescriptions {
             + " scenario of a use case (its primary scenario unless scenarioId is given): steps"
             + " with an actor role (primary actor, system, a named actor) become swimlanes and"
             + " messages; a system step is addressed to the next step's named actor, or answers"
-            + " the primary actor; steps with no role are drawn as the primary actor's. Render"
-            + " the text with Mermaid or PlantUML to show it.";
+            + " the primary actor; steps with no role are drawn as the primary actor's. type"
+            + " goals is the goal graph: each goal (constraints marked) and its relations, the"
+            + " from goal beneath the to goal (a refining goal under the goal it refines),"
+            + " conflicts dashed and red; give goal to draw only that goal and the goals within"
+            + " depth relations of it. Render the text with Mermaid or PlantUML to show it.";
     public static final java.util.List<String> DIAGRAM_TYPES = java.util.List.of("usecases",
-            "activity", "sequence");
+            "activity", "sequence", "goals");
     public static final String DIAGRAM_TYPE = "usecases for the project's use case diagram;"
-            + " activity or sequence for a use case's scenario.";
+            + " activity or sequence for a use case's scenario; goals for the goal graph.";
+    public static final String DIAGRAM_GOAL = "For goals: the goal to draw around, by id or key"
+            + " (GO-...). Leave out for every goal of the project.";
+    public static final String DIAGRAM_DEPTH = "For goals with a goal: how many relations out"
+            + " to reach, 1 to 3 (default 1).";
     public static final String DIAGRAM_USE_CASE = "The use case, by id or key (UC-...). Required"
             + " for activity and sequence.";
     public static final String DIAGRAM_SCENARIO = "One of the use case's scenarios, by id."

@@ -368,7 +368,7 @@ class QueryCommandsTest {
     @Test
     void diagramPrintsJustTheSource() {
         QueryGateway gw = mock(QueryGateway.class);
-        when(gw.getDiagram("Demo", "sequence", "UC-6PZ68X", null, "plantuml")).thenReturn(
+        when(gw.getDiagram("Demo", "sequence", "UC-6PZ68X", null, null, null, "plantuml")).thenReturn(
                 new com.rreganjr.requel.service.api.dto.DiagramDto("sequence", "plantuml", "Check out",
                         "@startuml\nP -> System : pays\n@enduml\n"));
         DiagramCommand cmd = new DiagramCommand();
@@ -382,6 +382,26 @@ class QueryCommandsTest {
         String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
 
         assertThat(out).isEqualTo("@startuml\nP -> System : pays\n@enduml\n");
+    }
+
+    /** #577: --goal and --depth reach the gateway for the goal graph. */
+    @Test
+    void diagramPassesTheGoalAndDepthForTheGoalGraph() {
+        QueryGateway gw = mock(QueryGateway.class);
+        when(gw.getDiagram("Demo", "goals", null, null, "GO-7Q2K9M", 2, null)).thenReturn(
+                new com.rreganjr.requel.service.api.dto.DiagramDto("goals", "mermaid", "Demo: goals",
+                        "flowchart BT\n"));
+        DiagramCommand cmd = new DiagramCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+        cmd.type = "goals";
+        cmd.goal = "GO-7Q2K9M";
+        cmd.depth = 2;
+
+        String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+
+        assertThat(out).isEqualTo("flowchart BT\n");
     }
 
     @Test
