@@ -136,6 +136,32 @@ public class RestQueryGateway implements QueryGateway {
                 .retrieve().body(com.rreganjr.requel.service.api.dto.TraceabilityDto.class);
     }
 
+    /** #575: optional arguments go on the query string only when given. */
+    @Override
+    public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName, String type,
+            String useCase, Long scenarioId, String format) {
+        return http.get().uri(builder -> {
+                    Map<String, Object> variables = new java.util.HashMap<>();
+                    variables.put("name", projectName);
+                    variables.put("type", type);
+                    builder.path(BASE + "/projects/{name}/diagrams/{type}");
+                    if (useCase != null) {
+                        builder.queryParam("useCase", "{useCase}");
+                        variables.put("useCase", useCase);
+                    }
+                    if (scenarioId != null) {
+                        builder.queryParam("scenarioId", "{scenarioId}");
+                        variables.put("scenarioId", scenarioId);
+                    }
+                    if (format != null) {
+                        builder.queryParam("format", "{format}");
+                        variables.put("format", format);
+                    }
+                    return builder.build(variables);
+                })
+                .retrieve().body(com.rreganjr.requel.service.api.dto.DiagramDto.class);
+    }
+
     @Override
     public com.rreganjr.requel.service.api.dto.EntityReferenceDto getEntityByKey(
             String projectName, String key) {

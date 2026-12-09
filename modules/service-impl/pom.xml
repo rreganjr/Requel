@@ -141,5 +141,12 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- #575: parses the generated PlantUML in tests; the MIT build keeps the license simple -->
+        <dependency>
+            <groupId>net.sourceforge.plantuml</groupId>
+            <artifactId>plantuml-mit</artifactId>
+            <version>1.2026.10</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

@@ -270,6 +270,41 @@ public class InProcessQueryGateway implements QueryGateway {
 
 	/** #542 */
 	@Override
+	public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName, String type,
+			String useCase, Long scenarioId, String format) {
+		if (com.rreganjr.requel.service.api.dto.DiagramDto.USE_CASES.equals(type)) {
+			return diagram(projectQueryController.getUseCaseDiagram(projectName, format));
+		}
+		if (useCase == null || useCase.isBlank()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"A " + type + " diagram needs a use case: its id or key.");
+		}
+		return diagram(projectQueryController.getUseCaseScenarioDiagram(projectName,
+				useCaseId(projectName, useCase.trim()), type, format, scenarioId));
+	}
+
+	/** #575: a 400 keeps its message (unknown type or format), so the caller can fix the call. */
+	private com.rreganjr.requel.service.api.dto.DiagramDto diagram(ResponseEntity<?> response) {
+		if (response.getStatusCode().value() == 400 && response.getBody() instanceof Map<?, ?> body) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.valueOf(body.get("error")));
+		}
+		return unwrap(response, com.rreganjr.requel.service.api.dto.DiagramDto.class);
+	}
+
+	/** #575: a use case given by id, or by key (#542). */
+	private Long useCaseId(String projectName, String useCase) {
+		if (useCase.chars().allMatch(Character::isDigit)) {
+			return Long.valueOf(useCase);
+		}
+		EntityReferenceDto entity = getEntityByKey(projectName, useCase);
+		if (!"UseCase".equals(entity.entityType())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					useCase + " is a " + entity.entityType() + ", not a use case.");
+		}
+		return entity.id();
+	}
+
+	@Override
 	public EntityReferenceDto getEntityByKey(String projectName, String key) {
 		return unwrap(projectQueryController.getEntityByKey(projectName, key),
 				EntityReferenceDto.class);

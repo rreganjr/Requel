@@ -1,0 +1,16 @@
+@startuml
+title Web Shop: use cases
+left to right direction
+actor "Payment Provider" as A102
+actor "Registered User" as A103
+actor "Visitor" as A101
+rectangle "Web Shop" {
+  usecase "Cancel a subscription" as UC124
+  usecase "Check out" as UC110
+  usecase "Sign up" as UC115
+}
+A103 --> UC124
+A101 --> UC110
+UC110 -- A102
+A101 --> UC115
+@enduml

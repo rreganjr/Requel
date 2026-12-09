@@ -276,6 +276,34 @@ class McpReadServiceTest {
 				.contains("\"GO-7Q2K9M\"").contains("Improve login").contains("\"Goal\"");
 	}
 
+	/** #575: the use case as a key or a number, the scenario and the format reach the gateway. */
+	@Test
+	void callsTheGetDiagramTool() {
+		Map<String, Object> byKey = service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "sequence",
+				  "useCase": "UC-6PZ68X", "scenarioId": 7, "format": "plantuml" } }
+				"""));
+		Map<String, Object> byNumber = service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "activity",
+				  "useCase": 42 } }
+				"""));
+
+		assertThat(objectMapper.valueToTree(byKey.get("content")).get(0).path("text").asText())
+				.contains("\"sequence\"").contains("\"plantuml\"")
+				.contains("useCase=UC-6PZ68X scenarioId=7");
+		assertThat(objectMapper.valueToTree(byNumber.get("content")).get(0).path("text").asText())
+				.contains("useCase=42 scenarioId=null");
+	}
+
+	/** #575: a scenario id that isn't a whole number is an invalid-params error. */
+	@Test
+	void getDiagramRefusesAScenarioThatIsNotANumber() {
+		assertThatThrownBy(() -> service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "activity",
+				  "useCase": "42", "scenarioId": "seven" } }
+				"""))).isInstanceOf(McpInvalidParamsException.class).hasMessageContaining("scenarioId");
+	}
+
 	/** #496: tag and the parameters object both reach the gateway. */
 	@Test
 	void callsTheRunReportTool() {

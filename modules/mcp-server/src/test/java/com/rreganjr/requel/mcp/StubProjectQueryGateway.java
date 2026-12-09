@@ -141,6 +141,14 @@ class StubProjectQueryGateway implements QueryGateway {
 				key.toUpperCase());
 	}
 
+	/** #575: echoes its arguments, so a test sees what reached the gateway. */
+	@Override
+	public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName, String type,
+			String useCase, Long scenarioId, String format) {
+		return new com.rreganjr.requel.service.api.dto.DiagramDto(type, format, projectName,
+				"useCase=" + useCase + " scenarioId=" + scenarioId);
+	}
+
 	/** #496: echoes the generator and its parameters, so a test sees what reached the gateway. */
 	@Override
 	public com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(String projectName,

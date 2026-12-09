@@ -41,7 +41,7 @@ import picocli.CommandLine.Option;
                 ProjectsCommand.class, ProjectCommand.class, GlossaryCommand.class,
                 OpenIssuesCommand.class, TraceabilityCommand.class, BaselinesCommand.class,
                 BaselineDiffCommand.class, SearchCommand.class, EntityCommand.class,
-                EntityKeyCommand.class, ReportCommand.class, ContextCommand.class, ContentCommand.class, ReviewCommand.class,
+                EntityKeyCommand.class, DiagramCommand.class, ReportCommand.class, ContextCommand.class, ContentCommand.class, ReviewCommand.class,
                 ServerInfoCommand.class, ImportCommand.class, DomainsCommand.class,
                 DomainCommand.class, LoginCommand.class,
                 LogoutCommand.class})
