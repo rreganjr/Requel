@@ -69,9 +69,13 @@ public final class BuiltinReportGenerators {
 	public static final Builtin REQUIREMENTS_EARS = new Builtin("requirements-ears",
 			"Requirements (EARS)", "xslt/project2requirements-md.xslt");
 
+	/** #579: the project as an AGENTS.md, the context every coding-agent session should have. */
+	public static final Builtin AGENTS_MD = new Builtin("agents-md", "AGENTS",
+			"xslt/project2agents-md.xslt");
+
 	/** In creation order. */
 	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN, REQIF,
-			REQUIREMENTS_EARS);
+			REQUIREMENTS_EARS, AGENTS_MD);
 
 	private BuiltinReportGenerators() {
 	}

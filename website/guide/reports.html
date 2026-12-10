@@ -44,7 +44,7 @@
     <figure class="shot">
       <img src="../images/guide/reports.png" alt="The project's reports page listing HTML Specification, HTML Specification (bundled) and Ticket (Markdown), each with Edit and Run." loading="lazy" />
     </figure>
-    <p>Every project gets five:</p>
+    <p>Every project gets six:</p>
     <dl>
       <dt>HTML Specification</dt>
       <dd>The whole project as one web page: stakeholders, actors, goals, stories, use cases,
@@ -62,6 +62,9 @@
       <dd>A <code>requirements.md</code> for spec-driven tools such as Kiro or GitHub Spec Kit:
         each story with its acceptance criteria written in EARS, citing keys.
         <a href="#ears">How it maps.</a></dd>
+      <dt>AGENTS</dt>
+      <dd>An <code>AGENTS.md</code> for the root of a code repository: what every coding-agent
+        session should know about the project. <a href="#agents">What it holds.</a></dd>
     </dl>
     <p>A project imported from an older export may also have its own copies, like the sample&rsquo;s
       <em>HTML Specification</em>; the bundled one is then named <em>(bundled)</em>.</p>
@@ -118,6 +121,18 @@
       <li><strong>Stable.</strong> An unchanged project gives the same file byte for byte.</li>
     </ul>
     <p><code>requel report Requel requirements-ears -o requirements.md</code> runs it from the
+      <a href="integrations.html#cli">CLI</a>.</p>
+  </section>
+
+  <section id="agents">
+    <h2>AGENTS</h2>
+    <p>The file Kiro calls steering and Spec Kit a constitution: short, read by every agent
+      session. It holds the project&rsquo;s purpose, its actors, its goals tagged
+      <em>constraint</em> as rules, the glossary, and how to cite requirement keys in commits and
+      pull requests. Each item is one line: its key, its name and the first sentence of its text.
+      There are no scenarios; the <a href="#ears">Requirements (EARS)</a> report has those.</p>
+    <p>An unchanged project gives the same file byte for byte, so commit it and regenerate it when
+      the project changes. <code>requel report Requel agents-md -o AGENTS.md</code> runs it from the
       <a href="integrations.html#cli">CLI</a>.</p>
   </section>
 

@@ -233,6 +233,26 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 				.contains("P -> System : reviews what they chose");
 	}
 
+	/** #579: the AGENTS file for a Web Application project has every section, each on one screen. */
+	@Test
+	void theAgentsFileFitsOneScreenPerSection() throws Exception {
+		Project project = createProject("agents");
+		addDomain(project);
+
+		String md = asAdmin(() -> queryGateway.runReport(project.getName(), "agents-md", Map.of()))
+				.content();
+
+		assertThat(md).startsWith("# AGENTS.md: " + project.getName() + "\n")
+				.contains("## Purpose\n", "## Actors\n", "## Rules\n", "## Glossary\n",
+						"## Citing requirements\n")
+				.containsPattern("- AC-\\w+ Visitor: Someone who uses the site")
+				.containsPattern("- GO-\\w+ Served over HTTPS with a valid TLS certificate");
+		for (String section : md.split("\n## ")) {
+			assertThat(section.lines().count()).as(section.lines().findFirst().orElse(""))
+					.isLessThanOrEqualTo(40);
+		}
+	}
+
 	/** #578: Check out reads as EARS in the requirements report, each criterion citing its key. */
 	@Test
 	void checkOutsRequirementsReadAsEars() throws Exception {

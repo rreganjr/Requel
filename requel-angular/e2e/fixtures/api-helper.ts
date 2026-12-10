@@ -444,10 +444,11 @@ export async function createActor(
   text = ''
 ): Promise<ActorFixture> {
   const token = await getAdminToken(api);
+  // EditActor takes the text as description; #579 found the old `text` key was ignored.
   const result = await command(api, token, 'EditActor', {
     projectName,
     name,
-    text: text || name,
+    ...(text ? { description: text } : {}),
   });
   const entity = result['entity'] as { id: number; version: number; name: string };
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
