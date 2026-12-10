@@ -258,6 +258,13 @@ public class GatewayQueryController {
         return queryGateway.getProjectContent(name, annotations);
     }
 
+    /** Issue #580: the project's lean model; {@code entityTypes} narrows it. */
+    @GetMapping("/projects/{name}/model")
+    public com.rreganjr.requel.service.api.dto.ProjectModelDto getProjectModel(
+            @PathVariable String name, @RequestParam(required = false) String entityTypes) {
+        return queryGateway.getProjectModel(name, entityTypes);
+    }
+
     /** Issue #338: {@code minSeverity} narrows the context's open issues only. */
     @GetMapping("/projects/{name}/context")
     public Map<String, Object> getProjectContext(@PathVariable String name,

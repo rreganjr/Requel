@@ -233,6 +233,68 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 				.contains("P -> System : reviews what they chose");
 	}
 
+	/**
+	 * #580: the #383 spike's "Web Shop Spike" rebuilt (the same four answers): the lean model is
+	 * under half of getProjectContent, and every entity it relates to is one it names. (The spike
+	 * measured a quarter against a database carrying the old NLP parse notes, which today's
+	 * assistants no longer write; a fresh project's content is its text and structure.)
+	 */
+	@Test
+	void theLeanModelOfTheSpikeProjectIsSmallAndNamesEveryRelatedEntity() throws Exception {
+		Project project = createProject("spike");
+		addDomain(project);
+		answer(project, TEAM, "Our own developers");
+		answer(project, HOSTING, "A managed platform (Netlify, Vercel, Heroku)");
+		answer(project, ACCOUNTS, "Yes, with an email and a password");
+		answer(project, PAYMENTS,
+				"Yes, through a hosted checkout (Stripe Checkout, PayPal, the site builder's store)");
+
+		com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+		String content = json.writeValueAsString(asAdmin(
+				() -> queryGateway.getProjectContent(project.getName(), null)));
+		com.rreganjr.requel.service.api.dto.ProjectModelDto model = asAdmin(
+				() -> queryGateway.getProjectModel(project.getName(), null));
+		String lean = json.writeValueAsString(model);
+
+		assertThat(lean.length()).as("model %d vs content %d", lean.length(), content.length())
+				.isLessThan(content.length() / 2);
+		assertThat(model.useCases()).extracting(u -> u.name())
+				.contains("Sign in", "Reset a forgotten password", "Sign up", "Check out");
+
+		// Every relation names an entity the read has, by key and name.
+		java.util.Set<String> named = new java.util.HashSet<>();
+		model.goals().forEach(g -> named.add(g.key() + " " + g.name()));
+		model.actors().forEach(a -> named.add(a.key() + " " + a.name()));
+		model.stories().forEach(st -> named.add(st.key() + " " + st.name()));
+		model.useCases().forEach(u -> named.add(u.key() + " " + u.name()));
+		model.scenarios().forEach(sc -> named.add(sc.key() + " " + sc.name()));
+		model.glossary().forEach(t -> named.add(t.key() + " " + t.name()));
+		java.util.List<com.rreganjr.requel.service.api.dto.ProjectModelDto.Ref> refs = new java.util.ArrayList<>();
+		model.goals().forEach(g -> g.relations().forEach(r -> refs.add(
+				new com.rreganjr.requel.service.api.dto.ProjectModelDto.Ref(r.key(), r.name()))));
+		model.actors().forEach(a -> refs.addAll(a.goals()));
+		model.useCases().forEach(u -> {
+			refs.add(u.primaryActor());
+			refs.add(u.primaryScenario());
+			refs.addAll(u.additionalScenarios());
+			refs.addAll(u.goals());
+			refs.addAll(u.actors());
+		});
+		model.scenarios().forEach(sc -> sc.steps().forEach(step -> {
+			if (step.actor() != null) {
+				refs.add(step.actor());
+			}
+			if (step.scenario() != null) {
+				refs.add(step.scenario());
+			}
+		}));
+		assertThat(refs).isNotEmpty().allSatisfy(r -> {
+			assertThat(r.name()).isNotBlank();
+			assertThat(named).contains(r.key() + " " + r.name());
+		});
+		assertThat(lean).doesNotContain("Phrase Structure", "\"version\"", "Id\"");
+	}
+
 	/** #579: the AGENTS file for a Web Application project has every section, each on one screen. */
 	@Test
 	void theAgentsFileFitsOneScreenPerSection() throws Exception {

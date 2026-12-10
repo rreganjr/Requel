@@ -131,6 +131,21 @@ public interface QueryGateway {
     }
 
     /**
+     * Issue #580: a project in the compact shape an agent building a model from it needs: each
+     * entity with its id, key, name, text and tags, relations by key and name, steps inside their
+     * scenario with their role, and no annotations, versions or stakeholders.
+     *
+     * @param entityTypes a comma-separated subset of goals, actors, stories, useCases, scenarios
+     *                    and glossary, any case; null for all
+     * @throws ProjectContentTooLargeException when the read is over the configured cap
+     */
+    default com.rreganjr.requel.service.api.dto.ProjectModelDto getProjectModel(String projectName,
+            String entityTypes) {
+        throw new UnsupportedOperationException(
+                "getProjectModel is not supported by this gateway");
+    }
+
+    /**
      * Issue #272: a project's external source by system and external id (exact), or null when the
      * project has none. Its {@code contentHash} is the version last recorded, so comparing it with
      * the source's current hash tells a changed source from an unchanged one without reading any

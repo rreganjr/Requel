@@ -21,6 +21,7 @@
 package com.rreganjr.requel.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -185,6 +186,20 @@ public class RequelMcpEndToEndIT extends AbstractIntegrationTestCase {
 					Map.of("projectName", projectName));
 			assertThat(content.path("goals").toString()).contains("E2E Goal")
 					.contains("a note added over MCP");
+
+			// 7. #580: the lean model names the goal and carries no annotations.
+			JsonNode model = callTool("getProjectModel", Map.of("projectName", projectName));
+			assertThat(model.path("goals").toString()).contains("E2E Goal")
+					.doesNotContain("a note added over MCP");
+
+			// 8. #580: the #383 spike's EditIssue with argument names not in its schema is refused
+			// naming them, not with a NullPointerException.
+			assertThatThrownBy(() -> callTool("EditIssue", Map.of("projectName", projectName,
+					"annotatableEntityType", "Goal", "annotatableEntityId", goalId,
+					"text", "Is this right?")))
+					.hasMessageStartingWith("Unknown arguments \"annotatableEntityId\","
+							+ " \"annotatableEntityType\" for EditIssue. Valid arguments: ")
+					.hasMessageNotContaining("hashCode");
 		} finally {
 			SecurityContextHolder.clearContext();
 		}
@@ -204,6 +219,19 @@ public class RequelMcpEndToEndIT extends AbstractIntegrationTestCase {
 	 * Invoke a tool through the live Spring AI {@link ToolCallback} transport (the same callbacks the
 	 * Streamable HTTP server serves) and return the parsed result payload.
 	 */
+	/** #580: the lockstep over the live catalog: every tool refuses an argument not in its schema. */
+	@Test
+	void everyLiveToolRefusesAnArgumentNotInItsSchema() {
+		ToolCallback[] tools = requelToolCallbackProvider.getToolCallbacks();
+		assertThat(tools.length).isGreaterThan(100);
+		for (ToolCallback tool : tools) {
+			String name = tool.getToolDefinition().name();
+			assertThatThrownBy(() -> tool.call("{\"notAnArgument\":1}")).as(name)
+					.hasMessageStartingWith("Unknown argument \"notAnArgument\" for " + name
+							+ ". Valid arguments: ");
+		}
+	}
+
 	private JsonNode callTool(String toolName, Map<String, Object> arguments) throws Exception {
 		ToolCallback tool = null;
 		for (ToolCallback candidate : requelToolCallbackProvider.getToolCallbacks()) {

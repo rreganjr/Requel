@@ -49,7 +49,15 @@ public class ProjectContentTooLargeException extends RuntimeException {
 
 	public ProjectContentTooLargeException(String projectName, int characters, int maxCharacters,
 			Map<String, SectionSize> sections) {
-		super(message(projectName, characters, maxCharacters, sections));
+		this(projectName, characters, maxCharacters, sections,
+				"Retry with annotations=open or annotations=none, or read entities one at a time with"
+						+ " getEntity.");
+	}
+
+	/** #580: the same refusal with the read's own advice on how to retry. */
+	public ProjectContentTooLargeException(String projectName, int characters, int maxCharacters,
+			Map<String, SectionSize> sections, String retryHint) {
+		super(message(projectName, characters, maxCharacters, sections, retryHint));
 		this.characters = characters;
 		this.maxCharacters = maxCharacters;
 		this.sections = Collections.unmodifiableMap(new LinkedHashMap<>(sections));
@@ -79,7 +87,7 @@ public class ProjectContentTooLargeException extends RuntimeException {
 	}
 
 	private static String message(String projectName, int characters, int maxCharacters,
-			Map<String, SectionSize> sections) {
+			Map<String, SectionSize> sections, String retryHint) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(String.format("Project '%s' content is %,d characters; the cap is %,d"
 				+ " (requel.gateway.content.max-characters).", projectName, characters,
@@ -90,8 +98,7 @@ public class ProjectContentTooLargeException extends RuntimeException {
 					section.getValue().count(), section.getValue().characters()));
 			separator = "; ";
 		}
-		sb.append(". Retry with annotations=open or annotations=none, or read entities one at a"
-				+ " time with getEntity.");
+		sb.append(". ").append(retryHint);
 		return sb.toString();
 	}
 }

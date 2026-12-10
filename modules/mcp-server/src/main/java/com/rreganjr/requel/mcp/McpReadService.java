@@ -21,10 +21,15 @@
 package com.rreganjr.requel.mcp;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -77,12 +82,14 @@ public class McpReadService {
 	@Autowired(required = false)
 	public void setAiReviewGateway(AiReviewGateway aiReviewGateway) {
 		this.aiReviewGateway = aiReviewGateway;
+		this.argumentNames = null; // the tool list changed
 	}
 
 	/** #387: whether AI is on for the server; the AI review tools are offered only then. */
 	@Value("${requel.ai.enabled:false}")
 	public void setAiEnabled(boolean aiEnabled) {
 		this.aiEnabled = aiEnabled;
+		this.argumentNames = null; // the tool list changed
 	}
 
 	/** #387: getAiReview is offered when AI is on and the backend is present. */
@@ -154,6 +161,8 @@ public class McpReadService {
 						minSeveritySchema()),
 				new McpToolDescriptor("getProjectContent", QueryDescriptions.GET_PROJECT_CONTENT,
 						projectContentSchema()),
+				new McpToolDescriptor("getProjectModel", QueryDescriptions.GET_PROJECT_MODEL,
+						projectModelSchema()),
 				new McpToolDescriptor("draftAnnotation", QueryDescriptions.DRAFT_ANNOTATION,
 						draftAnnotationSchema()),
 				new McpToolDescriptor("getSource", QueryDescriptions.GET_SOURCE,
@@ -180,11 +189,67 @@ public class McpReadService {
 		return Map.of("tools", tools);
 	}
 
+	/**
+	 * #580: the #383 spike called a tool with argument names its schema doesn't have and got a
+	 * NullPointerException from deep in the call. Every tool whose schema closes its properties
+	 * ({@code additionalProperties: false}) now refuses an argument not among them up front, as
+	 * invalid params naming it and listing the valid ones. An unknown tool is left to the dispatch,
+	 * which reports it.
+	 */
+	void rejectUnknownArguments(String toolName, JsonNode arguments) {
+		if (arguments == null || !arguments.isObject() || arguments.isEmpty()) {
+			return;
+		}
+		Set<String> valid = argumentNames().get(toolName);
+		if (valid == null) {
+			return;
+		}
+		List<String> unknown = new ArrayList<>();
+		arguments.fieldNames().forEachRemaining(field -> {
+			if (!valid.contains(field)) {
+				unknown.add(field);
+			}
+		});
+		if (!unknown.isEmpty()) {
+			Collections.sort(unknown);
+			throw new McpInvalidParamsException((unknown.size() == 1 ? "Unknown argument " : "Unknown arguments ")
+					+ unknown.stream().map(u -> "\"" + u + "\"").collect(Collectors.joining(", "))
+					+ " for " + toolName + ". Valid arguments: "
+					+ (valid.isEmpty() ? "none" : String.join(", ", new TreeSet<>(valid))) + ".");
+		}
+	}
+
+	/** Each closed tool's property names, built once from {@link #listTools()}. */
+	private Map<String, Set<String>> argumentNames() {
+		Map<String, Set<String>> names = this.argumentNames;
+		if (names == null) {
+			Map<String, Set<String>> built = new HashMap<>();
+			@SuppressWarnings("unchecked")
+			List<McpToolDescriptor> tools = (List<McpToolDescriptor>) listTools().get("tools");
+			for (McpToolDescriptor tool : tools) {
+				Map<String, Object> schema = tool.inputSchema();
+				if (schema == null || !Boolean.FALSE.equals(schema.get("additionalProperties"))) {
+					continue;
+				}
+				Object properties = schema.get("properties");
+				built.put(tool.name(), properties instanceof Map<?, ?> map
+						? map.keySet().stream().map(String::valueOf).collect(Collectors.toSet())
+						: Set.of());
+			}
+			names = Map.copyOf(built);
+			this.argumentNames = names;
+		}
+		return names;
+	}
+
+	private volatile Map<String, Set<String>> argumentNames;
+
 	public Map<String, Object> callTool(JsonNode params) {
 		String name = requiredText(params, "name");
 		JsonNode arguments = params != null ? params.get("arguments") : null;
 		// Single rate-limit chokepoint: every tool call and resource read routes here.
 		rateLimiter.check(McpClientContext.clientId(), name);
+		rejectUnknownArguments(name, arguments);
 		if (writeService.handles(name)) {
 			Object writeResult = writeService.call(name, arguments);
 			return Map.of("content", List.of(new McpTextContent("text", toJson(writeResult))),
@@ -220,6 +285,8 @@ public class McpReadService {
 					requiredText(arguments, "projectName"), minSeverity(arguments));
 			case "getProjectContent" -> projectQueryGateway.getProjectContent(
 					requiredText(arguments, "projectName"), optionalText(arguments, "annotations"));
+			case "getProjectModel" -> projectQueryGateway.getProjectModel(
+					requiredText(arguments, "projectName"), optionalText(arguments, "entityTypes"));
 			case "draftAnnotation" -> draftAnnotation(arguments);
 			case "getSource" -> projectQueryGateway.getSource(
 					requiredText(arguments, "projectName"), requiredText(arguments, "system"),
@@ -371,6 +438,14 @@ public class McpReadService {
 	}
 
 	/** #274: the project name plus the optional annotation mode. */
+	private Map<String, Object> projectModelSchema() {
+		return Map.of("type", "object",
+				"properties", Map.of(
+						"projectName", property("string", QueryDescriptions.PROJECT_NAME),
+						"entityTypes", property("string", QueryDescriptions.MODEL_ENTITY_TYPES)),
+				"required", List.of("projectName"), "additionalProperties", false);
+	}
+
 	private Map<String, Object> projectContentSchema() {
 		return Map.of("type", "object",
 				"properties", Map.of(

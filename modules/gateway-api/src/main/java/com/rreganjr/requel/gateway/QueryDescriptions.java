@@ -298,6 +298,25 @@ public final class QueryDescriptions {
             + " the client, so on a large project read with annotations open or none."
             + STALE_ANNOTATIONS;
 
+    /** #580: the lean project model read. */
+    public static final String GET_PROJECT_MODEL = "Reads a project in the compact shape for building"
+            + " a model from it: every goal, actor, story, use case, scenario and glossary term with"
+            + " its id (for the write tools), key, name, text and tags, each list in creation order."
+            + " Relations name the related entity by key and name, never by id: a goal's relations"
+            + " (type, key, name), an actor's goals, a story's goals, actors and scenarios, a use"
+            + " case's primary actor, primary scenario, additional scenarios, goals, actors and"
+            + " stories, a term's canonical term. A scenario lists its steps in order, each with its"
+            + " key, name, role (PRIMARY_ACTOR, SYSTEM or NAMED), the actor a NAMED role names,"
+            + " reads (a PRIMARY_ACTOR step with its use case's primary actor filled in) and, for a"
+            + " scenario used as a step, that scenario. No annotations, versions or stakeholders: read those with"
+            + " getProjectContent, getAnnotations or getOpenIssues. A project over the configured"
+            + " character cap is refused with each section's size; narrow it with entityTypes.";
+
+    /** #580: the {@code entityTypes} parameter of the lean project model read. */
+    public static final String MODEL_ENTITY_TYPES = "Optional comma-separated list of the sections to"
+            + " read, any case: goals, actors, stories, useCases, scenarios, glossary. Absent: all."
+            + " A section left out is absent, as are empty lists and null values.";
+
     /** #274: the {@code annotations} parameter of the project content read. */
     public static final String CONTENT_ANNOTATIONS = "Which annotations to include, ignoring case:"
             + " all (the default) for every note and issue with its positions and arguments, open"
