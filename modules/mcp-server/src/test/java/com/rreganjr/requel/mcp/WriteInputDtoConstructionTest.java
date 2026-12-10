@@ -40,6 +40,7 @@ class WriteInputDtoConstructionTest {
 	private static final List<String> WRITE_INPUT_DTOS = List.of(
 			"AddActorToActorContainerInput",
 			"AddGoalToGoalContainerInput",
+			"AddScenarioToStoryInput",
 			"AddScenarioToUseCaseInput",
 			"AddStoryToStoryContainerInput",
 			"CopyActorInput",
@@ -76,6 +77,7 @@ class WriteInputDtoConstructionTest {
 			"EditUseCaseInput",
 			"RemoveActorFromActorContainerInput",
 			"RemoveGoalFromGoalContainerInput",
+			"RemoveScenarioFromStoryInput",
 			"RemoveScenarioFromUseCaseInput",
 			"RemoveStoryFromStoryContainerInput",
 			"ReplaceTermTextInput",

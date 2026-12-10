@@ -157,6 +157,7 @@ const STALE_VERSION_MESSAGE =
                           [ngTemplateOutletContext]="{ heading: true }" />
             <ng-container [ngTemplateOutlet]="actorsSection"
                           [ngTemplateOutletContext]="{ heading: true }" />
+            <ng-container [ngTemplateOutlet]="criteriaSection" />
             <ng-container [ngTemplateOutlet]="referencedBySection"
                           [ngTemplateOutletContext]="{ heading: true }" />
           }
@@ -177,6 +178,15 @@ const STALE_VERSION_MESSAGE =
             [excludeIds]="existingActorIds()"
             (selected)="onActorSelected($event)"
             (closed)="showActorSelector = false" />
+
+          <app-entity-selector-dialog
+            [visible]="showScenarioSelector"
+            [projectName]="projectName"
+            entityType="Scenario"
+            title="Add a Scenario"
+            [excludeIds]="existingScenarioIds()"
+            (selected)="onScenarioSelected($event)"
+            (closed)="showScenarioSelector = false" />
 
           <app-entity-selector-dialog
             [visible]="showReferrerSelector"
@@ -276,6 +286,34 @@ const STALE_VERSION_MESSAGE =
             <td><a class="entity-link" data-testid="story-additional-actor-link" [routerLink]="['/projects', projectName, 'actors', a.id]">{{ a.name }}</a></td>
           </ng-template>
         </app-relationship-section>
+      </ng-template>
+
+      <!--
+        #578: the scenarios that realize the story are its acceptance criteria. The requirements
+        (EARS) report reads each one's steps as WHEN / THE SYSTEM SHALL.
+      -->
+      <ng-template #criteriaSection>
+        <app-relationship-section #storyScenariosSection
+          title="Acceptance Criteria"
+          description="The scenarios that realize this story, in order."
+          [items]="story()?.scenarios ?? []" [headers]="['Scenario']"
+          [canAdd]="canEdit() && storyId != null"
+          addLabel="Add Scenario" addTestid="story-add-scenario"
+          removeTestid="story-remove-scenario" rowTestid="story-scenario-row" testid="story-scenarios"
+          emptyText="No scenarios yet. Create one for this story or add one the project has."
+          [removeAriaLabel]="scenarioRemoveAria" [trackBy]="refTrackBy"
+          (add)="showScenarioSelector = true" (remove)="onRemoveScenario($event)">
+          <ng-template #row let-sc>
+            <td><a class="entity-link" data-testid="story-scenario-link" [routerLink]="['/projects', projectName, 'scenarios', sc.id]">{{ sc.name }}</a></td>
+          </ng-template>
+        </app-relationship-section>
+        @if (canEdit() && storyId != null) {
+          <div class="form-actions">
+            <p-button label="Create a scenario for this story" icon="pi pi-plus" size="small"
+                      [outlined]="true" data-testid="story-create-scenario"
+                      (onClick)="onCreateScenario()" />
+          </div>
+        }
       </ng-template>
 
       <ng-template #referencedBySection let-heading="heading">
@@ -397,6 +435,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   wizardStep = 'details';
 
   showGoalSelector = false;
+  showScenarioSelector = false;
   showActorSelector = false;
   showReferrerSelector = false;
   storyTypeOptions = [
@@ -807,6 +846,60 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   @ViewChild('storyGoalsSection') storyGoalsSection?: RelationshipSectionComponent<EntityReferenceDto>;
   @ViewChild('storyActorsSection') storyActorsSection?: RelationshipSectionComponent<EntityReferenceDto>;
   @ViewChild('storyReferencedBySection') storyReferencedBySection?: RelationshipSectionComponent<EntityReferenceDto>;
+  @ViewChild('storyScenariosSection') storyScenariosSection?: RelationshipSectionComponent<EntityReferenceDto>;
+  scenarioRemoveAria = (sc: EntityReferenceDto): string => 'Remove scenario ' + sc.name;
+
+  existingScenarioIds(): number[] {
+    return (this.story()?.scenarios ?? [])
+      .filter(sc => sc.id != null)
+      .map(sc => sc.id!);
+  }
+
+  /** #578: a new scenario, named for the story, that realizes it once it is created. */
+  onCreateScenario(): void {
+    this.router.navigate(['/projects', this.projectName, 'scenarios', 'new'], {
+      queryParams: { story: this.storyId, scenarioName: this.storyName() || this.story()?.name || '' },
+    });
+  }
+
+  async onScenarioSelected(ref: EntityReferenceDto): Promise<void> {
+    this.showScenarioSelector = false;
+    try {
+      const result = await this.commandService.execute('AddScenarioToStory', {
+        projectName: this.projectName,
+        storyId: this.storyId,
+        scenarioId: ref.id
+      });
+      if (result.success) {
+        this.applyAssociationResult(result.entity as StoryDto | null);
+        this.messageService.add({ severity: 'success', summary: 'Scenario added', detail: 'Scenario added.' });
+        this.storyScenariosSection?.announceAdded(ref.name);
+      } else {
+        this.showError(result.error ?? 'Failed to add scenario.');
+      }
+    } catch {
+      this.showError('Failed to add scenario.');
+    }
+  }
+
+  async onRemoveScenario(ref: EntityReferenceDto): Promise<void> {
+    try {
+      const result = await this.commandService.execute('RemoveScenarioFromStory', {
+        projectName: this.projectName,
+        storyId: this.storyId,
+        scenarioId: ref.id
+      });
+      if (result.success) {
+        this.applyAssociationResult(result.entity as StoryDto | null);
+        this.messageService.add({ severity: 'success', summary: 'Scenario removed', detail: 'Scenario removed.' });
+        this.storyScenariosSection?.announceRemoved(ref.name);
+      } else {
+        this.showError(result.error ?? 'Failed to remove scenario.');
+      }
+    } catch {
+      this.showError('Failed to remove scenario.');
+    }
+  }
   /** Accessible names + row identity for the relationship lists. */
   goalRemoveAria = (g: EntityReferenceDto): string => 'Remove goal ' + g.name;
   actorRemoveAria = (a: EntityReferenceDto): string => 'Remove actor ' + a.name;

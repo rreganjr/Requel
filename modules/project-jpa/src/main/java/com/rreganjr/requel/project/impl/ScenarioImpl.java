@@ -57,6 +57,7 @@ public class ScenarioImpl extends StepImpl implements Scenario, Taggable {
 
 	private List<Step> steps = new ArrayList<>();
 	private Set<UseCase> usedByUseCases = new TreeSet<>();
+	private Set<com.rreganjr.requel.project.Story> realizedStories = new java.util.HashSet<>();
 
 	/**
 	 * Create a scenario.
@@ -114,6 +115,18 @@ public class ScenarioImpl extends StepImpl implements Scenario, Taggable {
 
 	protected void setUsingUseCases(Set<UseCase> usingUseCases) {
 		this.usedByUseCases = usingUseCases;
+	}
+
+	/** #578: the stories this scenario realizes (the inverse of {@link StoryImpl#getScenarios()}). */
+	@Override
+	@XmlTransient
+	@ManyToMany(targetEntity = StoryImpl.class, mappedBy = "scenarios", fetch = FetchType.LAZY)
+	public Set<com.rreganjr.requel.project.Story> getRealizedStories() {
+		return realizedStories;
+	}
+
+	protected void setRealizedStories(Set<com.rreganjr.requel.project.Story> realizedStories) {
+		this.realizedStories = realizedStories;
 	}
 
 	/**

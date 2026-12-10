@@ -44,7 +44,7 @@
     <figure class="shot">
       <img src="../images/guide/reports.png" alt="The project's reports page listing HTML Specification, HTML Specification (bundled) and Ticket (Markdown), each with Edit and Run." loading="lazy" />
     </figure>
-    <p>Every new project gets four:</p>
+    <p>Every project gets five:</p>
     <dl>
       <dt>HTML Specification</dt>
       <dd>The whole project as one web page: stakeholders, actors, goals, stories, use cases,
@@ -58,6 +58,10 @@
       <dt>ReqIF</dt>
       <dd>The project as a ReqIF 1.2 <code>.reqif</code> file to import into DOORS, Polarion,
         codebeamer or another requirements tool. <a href="#reqif">How it maps.</a></dd>
+      <dt>Requirements (EARS)</dt>
+      <dd>A <code>requirements.md</code> for spec-driven tools such as Kiro or GitHub Spec Kit:
+        each story with its acceptance criteria written in EARS, citing keys.
+        <a href="#ears">How it maps.</a></dd>
     </dl>
     <p>A project imported from an older export may also have its own copies, like the sample&rsquo;s
       <em>HTML Specification</em>; the bundled one is then named <em>(bundled)</em>.</p>
@@ -94,6 +98,26 @@
     <p>The file needs a project exported from Requel 2.2 or later. Every element&rsquo;s
       timestamp is the time of the run, so a re-import always counts as newer.
       <code>requel report Requel reqif -o requel.reqif</code> runs it from the
+      <a href="integrations.html#cli">CLI</a>.</p>
+  </section>
+
+  <section id="ears">
+    <h2>Requirements (EARS)</h2>
+    <p>Each story is a requirement, headed by its key, with its text as the user story and the
+      scenarios that realize it as its <a href="requirements.html#stories">acceptance
+      criteria</a>. A use case none of whose scenarios realize a story is a requirement too, its
+      scenarios its criteria. Goals tagged <em>constraint</em> are listed at the end.</p>
+    <ul>
+      <li><strong>Criteria.</strong> Each system step closes one criterion: the steps of the
+        primary actor or a named actor before it are its <code>WHEN</code>, joined by
+        <code>AND</code>, and the system step is <code>THE SYSTEM SHALL</code>, its verb in the
+        base form (<em>sends</em> reads <em>send</em>). A precondition&rsquo;s steps are a
+        <code>WHILE</code> on every criterion of the scenario. In an Exception scenario the
+        trigger reads <code>IF &hellip; THEN THE SYSTEM SHALL</code>. A step with no actor, or an
+        actor step no system step answers, is quoted as written.</li>
+      <li><strong>Stable.</strong> An unchanged project gives the same file byte for byte.</li>
+    </ul>
+    <p><code>requel report Requel requirements-ears -o requirements.md</code> runs it from the
       <a href="integrations.html#cli">CLI</a>.</p>
   </section>
 

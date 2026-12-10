@@ -40,6 +40,8 @@ public class StoryImportDraft {
     private final String storyType;
     private final String primaryActorExternalId;
     private final Set<String> goalExternalIds;
+    /** #578: the scenarios that realize the story, in order. */
+    private final java.util.List<String> scenarioExternalIds;
     private final Set<String> actorExternalIds;
     private final Set<String> annotationExternalIds;
     private final Set<String> glossaryTermExternalIds;
@@ -54,6 +56,7 @@ public class StoryImportDraft {
         this.storyType = builder.storyType;
         this.primaryActorExternalId = builder.primaryActorExternalId;
         this.goalExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.goalExternalIds));
+        this.scenarioExternalIds = java.util.List.copyOf(builder.scenarioExternalIds);
         this.actorExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.actorExternalIds));
         this.annotationExternalIds =
                 Collections.unmodifiableSet(new HashSet<>(builder.annotationExternalIds));
@@ -85,6 +88,10 @@ public class StoryImportDraft {
 
     public Set<String> getGoalExternalIds() {
         return goalExternalIds;
+    }
+
+    public java.util.List<String> getScenarioExternalIds() {
+        return scenarioExternalIds;
     }
 
     public Set<String> getActorExternalIds() {
@@ -137,6 +144,7 @@ public class StoryImportDraft {
         private String storyType;
         private String primaryActorExternalId;
         private Set<String> goalExternalIds = new HashSet<>();
+        private java.util.List<String> scenarioExternalIds = new java.util.ArrayList<>();
         private Set<String> actorExternalIds = new HashSet<>();
         private Set<String> annotationExternalIds = new HashSet<>();
         private Set<String> glossaryTermExternalIds = new HashSet<>();
@@ -168,6 +176,13 @@ public class StoryImportDraft {
 
         public Builder primaryActorExternalId(String primaryActorExternalId) {
             this.primaryActorExternalId = primaryActorExternalId;
+            return this;
+        }
+
+        public Builder scenarioExternalIds(java.util.List<String> scenarioExternalIds) {
+            if (scenarioExternalIds != null) {
+                this.scenarioExternalIds.addAll(scenarioExternalIds);
+            }
             return this;
         }
 

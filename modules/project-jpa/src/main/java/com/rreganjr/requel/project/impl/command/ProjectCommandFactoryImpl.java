@@ -378,6 +378,18 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	}
 
 	@Override
+	public com.rreganjr.requel.project.command.AddScenarioToStoryCommand newAddScenarioToStoryCommand() {
+		return (com.rreganjr.requel.project.command.AddScenarioToStoryCommand) getCreationStrategy()
+				.newInstance(AddScenarioToStoryCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RemoveScenarioFromStoryCommand newRemoveScenarioFromStoryCommand() {
+		return (com.rreganjr.requel.project.command.RemoveScenarioFromStoryCommand) getCreationStrategy()
+				.newInstance(RemoveScenarioFromStoryCommandImpl.class);
+	}
+
+	@Override
 	public AddScenarioToUseCaseCommand newAddScenarioToUseCaseCommand() {
 		return (AddScenarioToUseCaseCommand) getCreationStrategy().newInstance(AddScenarioToUseCaseCommandImpl.class);
 	}

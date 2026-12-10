@@ -375,6 +375,70 @@ describe('ScenarioEditorComponent', () => {
   // the scenario twice, so every accepted save bumps @Version. If the wizard held the version
   // captured at step 1, coming back to Details and continuing again would 409. This asserts
   // the held version is re-read from each result instead.
+  describe('stories and primary use cases (#578)', () => {
+    const withReferrers = {
+      ...MOCK_SCENARIO,
+      primaryOf: [{ entityType: 'UseCase', id: 5, name: 'Buy' }],
+      referencedBy: [{ entityType: 'UseCase', id: 6, name: 'Return' },
+        { entityType: 'Story', id: 5, name: 'Check out' }],
+    };
+
+    async function renderExisting(): Promise<void> {
+      scenarioServiceMock.getScenario.mockResolvedValue(withReferrers);
+      paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: '15' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+    }
+
+    it('lists the use cases it is the primary scenario of, with no remove', async () => {
+      await renderExisting();
+      const rows = Array.from(fixture.nativeElement.querySelectorAll('[data-testid="scenario-referrer-row"]')) as HTMLElement[];
+      expect(rows.map(r => r.querySelector('[data-testid="scenario-referrer-type"]')?.textContent?.trim()))
+        .toEqual(['Use Case (primary scenario)', 'Use Case', 'Story']);
+      expect(rows.map(r => !!r.querySelector('[data-testid="scenario-remove-referrer"]')))
+        .toEqual([false, true, true]);
+      expect(rows[2].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/stories/5');
+    });
+
+    it('leaves only use cases out of the Add to Use Case picker, not a story with the same id', async () => {
+      await renderExisting();
+      expect(comp.existingReferrerIds()).toEqual([5, 6]);
+      expect(comp.referrers().filter(r => r.entityType === 'UseCase').map(r => r.id)).toEqual([5, 6]);
+    });
+
+    it('removes a story with RemoveScenarioFromStory and a use case with RemoveScenarioFromUseCase', async () => {
+      await renderExisting();
+      await comp.onRemoveReferrer({ entityType: 'Story', id: 5, name: 'Check out' });
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('RemoveScenarioFromStory',
+        { projectName: 'proj1', storyId: 5, scenarioId: 15 });
+      await comp.onRemoveReferrer({ entityType: 'UseCase', id: 6, name: 'Return' });
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('RemoveScenarioFromUseCase',
+        { projectName: 'proj1', useCaseId: 6, scenarioId: 15 });
+    });
+
+    it('a scenario started from a story is named for it and realizes it once created', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(ActivatedRoute) as any).snapshot = {
+        queryParamMap: convertToParamMap({ story: '20', scenarioName: 'User logs in' }) };
+      fixture.detectChanges();
+      await flush();
+      expect(comp.detailsForm.controls.name.value).toBe('User logs in');
+
+      const request = { step: { key: 'details' }, complete: vi.fn(), fail: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit(request as any);
+      expect(request.complete).toHaveBeenCalled();
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('AddScenarioToStory',
+        { projectName: 'proj1', storyId: 20, scenarioId: 15 });
+
+      // a second save of the same new scenario does not link it again
+      await comp.onStepCommit(request as any);
+      expect(commandServiceMock.execute.mock.calls.filter(c => c[0] === 'AddScenarioToStory'))
+        .toHaveLength(1);
+    });
+  });
+
   describe('wizard version contract (#173)', () => {
     const created = { ...MOCK_SCENARIO, id: 15, version: 1, name: 'Created' };
 

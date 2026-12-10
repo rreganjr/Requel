@@ -55,6 +55,11 @@ public class StoryImportXml extends ReviewableImportXml {
     @XmlElement(name = "goalRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> goalRefs = new ArrayList<>();
 
+    /** #578: the scenarios that realize the story, in order. */
+    @XmlElementWrapper(name = "scenarios", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "scenarioRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> scenarioRefs = new ArrayList<>();
+
     @XmlElementWrapper(name = "actors", namespace = "http://www.rreganjr.com/requel")
     @XmlElement(name = "actorRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> actorRefs = new ArrayList<>();
@@ -75,6 +80,7 @@ public class StoryImportXml extends ReviewableImportXml {
     public String getPrimaryActorRef() { return primaryActorRef; }
     public List<String> getGoalRefs() { return goalRefs; }
     public List<String> getActorRefs() { return actorRefs; }
+    public List<String> getScenarioRefs() { return scenarioRefs; }
     public List<String> getAnnotationRefs() { return annotationRefs; }
     public List<String> getGlossaryTermRefs() { return glossaryTermRefs; }
 }

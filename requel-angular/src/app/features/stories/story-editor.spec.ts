@@ -594,6 +594,54 @@ describe('StoryEditorComponent', () => {
     });
   });
 
+  describe('acceptance criteria (#578)', () => {
+    const PAY = { entityType: 'Scenario', id: 31, name: 'Pay for the cart' };
+
+    it('lists the story\'s scenarios in order, each linked to its editor', async () => {
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY,
+        scenarios: [PAY, { entityType: 'Scenario', id: 32, name: 'Card declined' }] });
+      await renderExisting();
+      const rows = fixture.nativeElement.querySelectorAll('[data-testid="story-scenario-row"]');
+      expect(Array.from(rows).map((r: unknown) => (r as HTMLElement).textContent?.trim()))
+        .toEqual(['Pay for the cart', 'Card declined']);
+      const link = fixture.nativeElement.querySelector('[data-testid="story-scenario-link"]') as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe('/projects/proj1/scenarios/31');
+    });
+
+    it('adds and removes a scenario, taking the story from the response', async () => {
+      await renderExisting();
+      const bumped = { ...MOCK_STORY, version: 5, scenarios: [PAY] };
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: bumped });
+      await comp.onScenarioSelected(PAY);
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('AddScenarioToStory',
+        { projectName: 'proj1', storyId: 20, scenarioId: 31 });
+      expect(comp.story()?.scenarios).toEqual([PAY]);
+      expect(comp.existingScenarioIds()).toEqual([31]);
+
+      commandServiceMock.execute.mockResolvedValue({ success: true,
+        entity: { ...MOCK_STORY, version: 6, scenarios: [] } });
+      await comp.onRemoveScenario(PAY);
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('RemoveScenarioFromStory',
+        { projectName: 'proj1', storyId: 20, scenarioId: 31 });
+      expect(comp.story()?.scenarios).toEqual([]);
+    });
+
+    it('creates a scenario for the story, named for it', async () => {
+      await renderExisting();
+      const button = fixture.nativeElement.querySelector('[data-testid="story-create-scenario"] button') as HTMLButtonElement;
+      button.click();
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 'new'],
+        { queryParams: { story: 20, scenarioName: 'User logs in' } });
+    });
+
+    it('offers no scenario actions to a reader', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      await renderExisting();
+      expect(fixture.nativeElement.querySelector('[data-testid="story-add-scenario"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="story-create-scenario"]')).toBeNull();
+    });
+  });
+
   it('onDelete triggers confirm then calls execute("DeleteStory")', async () => {
     await renderExisting();
 

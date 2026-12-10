@@ -118,6 +118,7 @@ Every project has one of each bundled generator, linked by its `builtin_key`:
 | `ticket-markdown` | Ticket (Markdown) | `xslt/project2ticket-md.xslt` |
 | `gherkin` | Gherkin Features | `xslt/project2gherkin.xslt`, see [emit-gherkin-format.md](emit-gherkin-format.md) |
 | `reqif` | ReqIF | `xslt/project2reqif.xslt`, see [emit-reqif-format.md](emit-reqif-format.md) |
+| `requirements-ears` | Requirements (EARS) | `xslt/project2requirements-md.xslt`, see [emit-requirements-format.md](emit-requirements-format.md) |
 
 - A keyed generator renders the current bundled template, not its stored copy, so an updated
   bundle reaches every project.

@@ -58,8 +58,8 @@ public class McpResourceService {
 	 * The built-in report generators' keys (BuiltinReportGenerators in project-jpa), listed in the
 	 * index. A project's own generators are reachable by id or name through the template.
 	 */
-	static final List<String> BUILTIN_REPORTS = List.of("gherkin", "reqif", "ticket-markdown",
-			"project-html");
+	static final List<String> BUILTIN_REPORTS = List.of("gherkin", "reqif", "requirements-ears",
+			"ticket-markdown", "project-html");
 	private static final Pattern PROJECT_URI = Pattern.compile(
 			"requel://projects/([^/]+)/(content|glossary|open-issues|reports/([^/]+))");
 
@@ -85,7 +85,8 @@ public class McpResourceService {
 						.name("project-report")
 						.title("Project report")
 						.description("One of the project's reports, run now: gherkin (a .feature"
-								+ " file), reqif (ReqIF 1.2), ticket-markdown or project-html, or a"
+								+ " file), reqif (ReqIF 1.2), requirements-ears (EARS requirements.md),"
+								+ " ticket-markdown or project-html, or a"
 								+ " report generator's id or name. Its media type is the report's.")
 						.build());
 	}

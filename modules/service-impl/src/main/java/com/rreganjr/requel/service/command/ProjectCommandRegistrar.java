@@ -619,6 +619,35 @@ public class ProjectCommandRegistrar {
                 null,
                 cmd -> ProjectQueryController.toUseCaseDetailDto(((AddScenarioToUseCaseCommand) cmd).getUseCase()));
 
+        // #578: a story's acceptance criteria
+        registry.register("AddScenarioToStory",
+                com.rreganjr.requel.service.api.dto.AddScenarioToStoryInput.class,
+                factory::newAddScenarioToStoryCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.AddScenarioToStoryCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.AddScenarioToStoryInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setStory(findStoryById(project, i.storyId()));
+                    c.setScenario(findScenarioById(project, i.scenarioId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toStoryDetailDto(
+                        ((com.rreganjr.requel.project.command.AddScenarioToStoryCommand) cmd).getStory()));
+
+        registry.register("RemoveScenarioFromStory",
+                com.rreganjr.requel.service.api.dto.RemoveScenarioFromStoryInput.class,
+                factory::newRemoveScenarioFromStoryCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.RemoveScenarioFromStoryCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.RemoveScenarioFromStoryInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setStory(findStoryById(project, i.storyId()));
+                    c.setScenario(findScenarioById(project, i.scenarioId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toStoryDetailDto(
+                        ((com.rreganjr.requel.project.command.RemoveScenarioFromStoryCommand) cmd).getStory()));
+
         registry.register("RemoveScenarioFromUseCase", RemoveScenarioFromUseCaseInput.class,
                 factory::newRemoveScenarioFromUseCaseCommand,
                 (cmd, input) -> {

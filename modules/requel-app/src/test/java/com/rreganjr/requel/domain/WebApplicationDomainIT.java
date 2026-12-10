@@ -233,6 +233,28 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 				.contains("P -> System : reviews what they chose");
 	}
 
+	/** #578: Check out reads as EARS in the requirements report, each criterion citing its key. */
+	@Test
+	void checkOutsRequirementsReadAsEars() throws Exception {
+		Project project = createProject("ears");
+		addDomain(project);
+		answer(project, PAYMENTS,
+				"Yes, through a hosted checkout (Stripe Checkout, PayPal, the site builder's store)");
+
+		String md = asAdmin(() -> queryGateway.runReport(project.getName(), "requirements-ears",
+				Map.of())).content();
+
+		assertThat(md).startsWith("# Requirements: " + project.getName() + "\n")
+				.containsPattern("### UC-\\w+ Check out\n")
+				.containsPattern("From SC-\\w+ Pay for an order:\n")
+				.contains("1. WHEN Visitor reviews what they chose AND Visitor enters their payment"
+						+ " details in the payment form, THE SYSTEM SHALL send the order total to the"
+						+ " payment provider.\n")
+				.contains("2. WHEN Payment Provider takes the payment, THE SYSTEM SHALL record the"
+						+ " order.\n")
+				.contains("3. THE SYSTEM SHALL show a confirmation and email it.\n");
+	}
+
 	/**
 	 * #581: a project on version 1, updated to version 2, keeps its scenarios' steps and is asked,
 	 * on each scenario whose steps changed, whether to use version 2's; Use gives it the new steps.
