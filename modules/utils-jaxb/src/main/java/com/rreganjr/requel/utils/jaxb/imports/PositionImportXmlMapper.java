@@ -56,6 +56,7 @@ public class PositionImportXmlMapper {
                 .domainKey(xml.getDomainKey())
                 .domainVersion(xml.getDomainVersion())
                 .optionRef(xml.getOptionRef())
+                .domainScenarioName(xml.getDomainScenarioName())
                 .argumentExternalIds(new HashSet<>())
                 .arguments(argumentDrafts)
                 .build();

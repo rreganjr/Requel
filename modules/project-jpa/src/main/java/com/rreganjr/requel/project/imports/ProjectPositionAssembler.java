@@ -72,6 +72,10 @@ public class ProjectPositionAssembler extends PositionAssembler {
 			case "applyDomainOptionPosition": // #515
 				return new com.rreganjr.requel.project.impl.ApplyDomainOptionPosition(draft.getText(),
 						createdBy, draft.getDomainKey(), draft.getDomainVersion(), draft.getOptionRef());
+			case "useDomainStepsPosition": // #581
+				return new com.rreganjr.requel.project.impl.UseDomainStepsPosition(draft.getText(),
+						createdBy, draft.getDomainKey(), draft.getDomainVersion(),
+						draft.getDomainScenarioName());
 			case "ignorePosition":
 				return new com.rreganjr.requel.annotation.impl.IgnorePosition(draft.getText(), createdBy);
 			default:

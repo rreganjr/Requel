@@ -91,6 +91,9 @@ public class DomainOptionApplyIT extends AbstractIntegrationTestCase {
 	private DomainQuestionRaiser raiser;
 
 	@Autowired
+	private com.rreganjr.requel.project.impl.domain.DomainBundleCopier copier;
+
+	@Autowired
 	private DomainLoader loader;
 
 	@Autowired
@@ -163,6 +166,72 @@ public class DomainOptionApplyIT extends AbstractIntegrationTestCase {
 		assertThat(sourceOf(project, "UseCase", "Publish a page").getFragment()).isEqualTo("1/q1/o2");
 	}
 
+	/** #581: the issue raised on a project scenario whose steps differ from the domain's. */
+	private static final String DIFFERING_STEPS =
+			"The Fixture Domain domain's version 1 has different steps for this scenario.";
+
+	/** #581: Use gives the scenario the domain's steps; the issue is raised once. */
+	@Test
+	void aScenarioWithOtherStepsIsAskedAboutAndUseGivesItTheDomainsSteps() throws Exception {
+		Project project = createProject("apply-use-steps");
+		createScenario(project, "Publish a page in the site builder", "The editor publishes the page");
+		resolve("admin", project, raiseFirstQuestion(project, "fixture-domain"), SITE_BUILDER);
+		Long issueId = openIssue(project, DIFFERING_STEPS);
+		assertThat(positionTexts(issueId)).containsExactly("Use version 1's steps.",
+				"Keep this scenario's steps.");
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM annotation_annotatable aa"
+				+ " JOIN scenarios s ON s.id = aa.annotatable_id WHERE aa.annotation_id = ?"
+				+ " AND s.name = 'Publish a page in the site builder'", Integer.class, issueId)).isEqualTo(1);
+
+		// asked once per scenario and version
+		assertThat(inTransaction(() -> {
+			Project p = reload(project);
+			Domain domain = domainRepository.findDomainByKey("fixture-domain").orElseThrow();
+			return copier.differingScenarios(p, domain).stream()
+					.map(d -> raiserRaisesAgain(p, domain, d)).toList();
+		})).containsOnly(false);
+
+		resolve("admin", project, issueId, "Use version 1's steps.");
+
+		assertThat(resolved(issueId)).isTrue();
+		inTransaction(() -> {
+			Scenario scenario = getProjectRepository().findScenarioByProjectOrDomainAndName(reload(project),
+					"Publish a page in the site builder");
+			assertThat(stepNames(scenario)).containsExactly(
+					"The editor opens the page in the site builder", "The editor publishes the page");
+			return null;
+		});
+		assertThat(openIssueTexts(project)).isEmpty();
+	}
+
+	/** #581: Keep resolves the issue and leaves the scenario's steps as they were. */
+	@Test
+	void keepLeavesTheScenariosSteps() throws Exception {
+		Project project = createProject("apply-keep-steps");
+		createScenario(project, "Publish a page in the site builder", "The editor publishes the page");
+		resolve("admin", project, raiseFirstQuestion(project, "fixture-domain"), SITE_BUILDER);
+		Long issueId = openIssue(project, DIFFERING_STEPS);
+
+		resolve("admin", project, issueId, "Keep this scenario's steps.");
+
+		assertThat(resolved(issueId)).isTrue();
+		inTransaction(() -> {
+			Scenario scenario = getProjectRepository().findScenarioByProjectOrDomainAndName(reload(project),
+					"Publish a page in the site builder");
+			assertThat(stepNames(scenario)).containsExactly("The editor publishes the page");
+			return null;
+		});
+	}
+
+	private boolean raiserRaisesAgain(Project project, Domain domain,
+			com.rreganjr.requel.project.impl.domain.DomainBundleCopier.DifferingSteps differing) {
+		try {
+			return raiser.raiseDifferingSteps(project, domain, differing, admin) != null;
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	@Test
 	void sameNamedEntitiesAreLinkedAndTheirGapsFilled() throws Exception {
 		Project project = createProject("apply-link");
@@ -185,12 +254,13 @@ public class DomainOptionApplyIT extends AbstractIntegrationTestCase {
 			assertThat(actor.getText()).isEqualTo("Our own words for the editor.");
 			Scenario scenario = getProjectRepository().findScenarioByProjectOrDomainAndName(p,
 					"Publish a page in the site builder");
-			assertThat(stepNames(scenario)).containsExactly("The editor publishes the page",
-					"The editor opens the page in the site builder");
+			// #581: a scenario with other steps keeps them; the project is asked instead
+			assertThat(stepNames(scenario)).containsExactly("The editor publishes the page");
 			assertThat(single(p.getUseCases()).getScenario().getName())
 					.isEqualTo("Publish a page in the site builder");
 			return null;
 		});
+		assertThat(openIssueTexts(project)).containsExactly(DIFFERING_STEPS);
 		assertThat(tagsOn("Goal", goalId(project, "Live within the site builder plan")))
 				.containsExactly("constraint");
 		// the linked goal was the project's, so it has no source; the new use case has

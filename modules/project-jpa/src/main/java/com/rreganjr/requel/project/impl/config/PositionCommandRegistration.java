@@ -60,5 +60,9 @@ public class PositionCommandRegistration {
 		AnnotationCommandFactoryImpl.addPositionResolverCommand(
 				com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class,
 				com.rreganjr.requel.project.impl.command.ResolveIssueWithApplyDomainOptionPositionCommandImpl.class);
+		// #581: give a scenario its domain's (changed) steps
+		AnnotationCommandFactoryImpl.addPositionResolverCommand(
+				com.rreganjr.requel.project.impl.UseDomainStepsPosition.class,
+				com.rreganjr.requel.project.impl.command.ResolveIssueWithUseDomainStepsPositionCommandImpl.class);
 	}
 }

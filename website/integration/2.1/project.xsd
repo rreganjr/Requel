@@ -39,6 +39,7 @@
 
   <xs:element name="addActorToUseCasePosition" type="tns:addActorToUseCasePosition"/>
   <xs:element name="applyDomainOptionPosition" type="tns:applyDomainOptionPosition"/>
+  <xs:element name="useDomainStepsPosition" type="tns:useDomainStepsPosition"/>
 
   <xs:element name="argument" type="tns:argument"/>
 
@@ -238,6 +239,20 @@
         <xs:attribute name="domainKey" type="xs:string"/>
         <xs:attribute name="domainVersion" type="xs:int"/>
         <xs:attribute name="optionRef" type="xs:string"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!-- #581: an answer to "the domain has different steps for this scenario": using it gives the
+       scenario the issue is on the steps of the domain's scenario of domainScenarioName, from the
+       domain domainKey whose version domainVersion differed. -->
+  <xs:complexType name="useDomainStepsPosition">
+    <xs:complexContent>
+      <xs:extension base="tns:position">
+        <xs:sequence/>
+        <xs:attribute name="domainKey" type="xs:string"/>
+        <xs:attribute name="domainVersion" type="xs:int"/>
+        <xs:attribute name="domainScenarioName" type="xs:string"/>
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>
@@ -800,6 +815,7 @@
                     <xs:element ref="tns:setStepActorPosition"/>
                     <xs:element ref="tns:addActorToUseCasePosition"/>
                     <xs:element ref="tns:applyDomainOptionPosition"/>
+                    <xs:element ref="tns:useDomainStepsPosition"/>
                   </xs:choice>
                 </xs:sequence>
               </xs:complexType>

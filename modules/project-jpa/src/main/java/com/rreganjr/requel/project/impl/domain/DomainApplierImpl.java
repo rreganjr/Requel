@@ -93,6 +93,16 @@ public class DomainApplierImpl implements DomainApplier {
 		}
 		DomainBundleCopier.CopyResult copy = copier.copy(target, domain, domain.getBaseSet(),
 				version + "/" + BASE_FRAGMENT, by);
+		// #581: a scenario whose steps differ from the domain's is asked about, not overwritten; on
+		// an update every scenario the project has from the domain is checked, since the options it
+		// chose aren't copied again.
+		List<DomainBundleCopier.DifferingSteps> differing = new ArrayList<>(copy.differing());
+		if (previous != null) {
+			differing.addAll(copier.differingScenarios(target, domain));
+		}
+		for (DomainBundleCopier.DifferingSteps steps : differing) {
+			raiser.raiseDifferingSteps(target, domain, steps, by);
+		}
 		int raised = 0;
 		for (DomainQuestion question : domain.getTopLevelQuestions()) {
 			if (raiser.raise(target, domain, question, by) != null) {

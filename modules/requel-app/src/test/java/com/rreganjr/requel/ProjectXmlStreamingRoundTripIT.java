@@ -902,6 +902,58 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(imported.getOptionRef()).isEqualTo("q1/o2");
 	}
 
+	/** #581: a differing-steps question round-trips with its domain, version and scenario name. */
+	@Test
+	@Transactional
+	void useDomainStepsPositionRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(originalProject);
+		issueCommand.setText("Version 2 has different steps " + ts);
+		com.rreganjr.requel.annotation.Issue issue = com.rreganjr.repository.jpa.EntityProxyInterceptor
+				.unwrap(commandHandler.execute(issueCommand).getIssue());
+		issue = entityManager.find(com.rreganjr.requel.annotation.impl.IssueImpl.class, issue.getId());
+		com.rreganjr.requel.project.impl.UseDomainStepsPosition use =
+				new com.rreganjr.requel.project.impl.UseDomainStepsPosition("Use version 2's steps.",
+						entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, projectUser.getId()),
+						"web-application", 2, "Pay for an order");
+		entityManager.persist(use);
+		use.getIssues().add(issue);
+		issue.getPositions().add(use);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<useDomainStepsPosition ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Steps " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		com.rreganjr.requel.project.impl.UseDomainStepsPosition imported = reimported
+				.getAnnotations().stream().map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Version 2 has different steps " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.project.impl.UseDomainStepsPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.UseDomainStepsPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no UseDomainStepsPosition imported"));
+		assertThat(imported.getText()).isEqualTo("Use version 2's steps.");
+		assertThat(imported.getDomainKey()).isEqualTo("web-application");
+		assertThat(imported.getDomainVersion()).isEqualTo(2);
+		assertThat(imported.getDomainScenarioName()).isEqualTo("Pay for an order");
+	}
+
 	/** #468: the two new positions round-trip with what they change. */
 	@Test
 	@Transactional

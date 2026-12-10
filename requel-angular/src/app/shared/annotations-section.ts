@@ -734,6 +734,8 @@ export class AnnotationsSectionComponent implements OnChanges {
       case 'IgnorePosition': return 'Ignore';
       // #515: an answer to a domain question; choosing it adds the answer's requirements
       case 'ApplyDomainOptionPosition': return 'Choose';
+      // #581: give the scenario its domain's changed steps
+      case 'UseDomainStepsPosition': return 'Use';
       // #386: a plain position (Add Position) is the resolution itself, not an ignore.
       default: return 'Resolve';
     }
