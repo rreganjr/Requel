@@ -161,13 +161,14 @@ public final class QueryDescriptions {
             + " Cucumber, behave or Reqnroll), reqif (the project as a ReqIF 1.2 file for DOORS,"
             + " Polarion or codebeamer, each requirement identified by its key), requirements-ears"
             + " (a requirements.md for Kiro or Spec Kit: each story with its scenarios as EARS"
-            + " acceptance criteria, citing keys), ticket-markdown"
+            + " acceptance criteria, citing keys), agents-md (an AGENTS.md: purpose, actors,"
+            + " constraints, glossary and how to cite keys, for every agent session), ticket-markdown"
             + " (the project as a Markdown ticket to hand to a coding agent) and project-html (the"
             + " HTML specification). A"
             + " generator is named by its id, built-in key or name. Running one changes nothing.";
 
     public static final String REPORT_GENERATOR = "The report generator: its id, built-in key"
-            + " (gherkin, reqif, requirements-ears, ticket-markdown, project-html) or name.";
+            + " (gherkin, reqif, requirements-ears, agents-md, ticket-markdown, project-html) or name.";
 
     public static final String REPORT_PARAMETERS = "The generator's own parameters, name to"
             + " value; gherkin takes tag, which keeps only the use cases with that tag (any case,"
