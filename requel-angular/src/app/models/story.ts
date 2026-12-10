@@ -32,6 +32,8 @@ export interface StoryDto {
   goals: EntityReferenceDto[] | null;
   actors: EntityReferenceDto[] | null;
   referencedBy: EntityReferenceDto[] | null;
+  /** #578: the scenarios that realize the story, its acceptance criteria, in order. */
+  scenarios?: EntityReferenceDto[] | null;
   /** #501: the review status and approval. */
   review?: ReviewDto | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */

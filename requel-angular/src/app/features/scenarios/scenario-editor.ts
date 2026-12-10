@@ -108,6 +108,9 @@ type StepGroup = FormGroup<{
 /** #483: how many existing steps a new step's name suggests at most. */
 const STEP_SUGGESTION_LIMIT = 10;
 
+/** #578: a Referenced By row; `primary` marks a use case this is the primary scenario of. */
+type ReferrerRow = EntityReferenceDto & { primary?: boolean };
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-scenario-editor',
@@ -280,15 +283,16 @@ const STEP_SUGGESTION_LIMIT = 10;
       <ng-template #referencedBySection let-heading="heading">
         <app-relationship-section #scenarioReferencedBySection
           title="Referenced By" [showHeading]="heading"
-          [items]="scenario()?.referencedBy ?? []" [headers]="['Type', 'Name']"
+          [items]="referrers()" [headers]="['Type', 'Name']"
           [canAdd]="canEdit() && scenarioId != null"
           addLabel="Add to Use Case" addTestid="scenario-add-referrer"
           removeTestid="scenario-remove-referrer" rowTestid="scenario-referrer-row" testid="scenario-referenced-by"
-          emptyText="Not referenced by any use case yet."
-          [removeAriaLabel]="referrerRemoveAria" [trackBy]="refTrackBy"
+          emptyText="Not referenced by any use case or story yet."
+          [removeAriaLabel]="referrerRemoveAria" [trackBy]="referrerTrackBy"
+          [canRemoveRow]="canRemoveReferrer"
           (add)="showReferrerSelector = true" (remove)="onRemoveReferrer($event)">
           <ng-template #row let-r>
-            <td>{{ r.entityType }}</td>
+            <td data-testid="scenario-referrer-type">{{ referrerType(r) }}</td>
             <td>
               @if (referrerLink(r); as link) {
                 <a class="entity-link" data-testid="scenario-referrer-link" [routerLink]="link">{{ r.name }}</a>
@@ -585,6 +589,11 @@ const STEP_SUGGESTION_LIMIT = 10;
 })
 export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   isNew = signal(true);
+  /**
+   * #578: the story a new scenario was started from (`?story=<id>`); the scenario realizes it
+   * once it is created.
+   */
+  private forStoryId: number | null = null;
   scenarioName = signal('');
   /** #468: the project's actors, for the "Who does it" choices. */
   private readonly actorService = inject(ActorService);
@@ -794,7 +803,12 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
         this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
-        this.detailsForm.reset({ who: '', name: '', scenarioType: 'Primary', text: '' });
+        // #578: "Create a scenario for this story" passes the story and a name to start from.
+        const query = this.route.snapshot?.queryParamMap;
+        const story = Number(query?.get('story'));
+        this.forStoryId = Number.isInteger(story) && story > 0 ? story : null;
+        this.detailsForm.reset({ who: '', name: query?.get('scenarioName') ?? '',
+          scenarioType: 'Primary', text: '' });
         this.stepsForm.clear();
         this.stepsForm.markAsPristine();
         // New scenarios don't load — resolve the loading/error state so the
@@ -1399,6 +1413,9 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
         this.takeReview(saved);
         this.scenarioName.set(saved.displayName ?? saved.name);
       }
+      if (wasCreate && this.forStoryId != null && this.scenarioId != null) {
+        await this.linkToStory(this.forStoryId);
+      }
       this.detailsForm.markAsPristine();
       this.stepsForm.markAsPristine();
       this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Scenario saved.' });
@@ -1498,9 +1515,47 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     });
   }
 
-  @ViewChild('scenarioReferencedBySection') scenarioReferencedBySection?: RelationshipSectionComponent<EntityReferenceDto>;
+  @ViewChild('scenarioReferencedBySection') scenarioReferencedBySection?: RelationshipSectionComponent<ReferrerRow>;
   referrerRemoveAria = (r: EntityReferenceDto): string => 'Remove reference from ' + r.name;
   refTrackBy = (x: EntityReferenceDto) => x.id;
+  referrerTrackBy = (x: ReferrerRow) => (x.primary ? 'primary-' : x.entityType + '-') + x.id;
+  /** #578: a use case's primary scenario is changed on the use case, so its row has no remove. */
+  canRemoveReferrer = (r: ReferrerRow): boolean => !r.primary;
+
+  /**
+   * #578: everything that uses this scenario: the use cases it is the primary scenario of, then
+   * the use cases it is an additional scenario of and the stories it realizes.
+   */
+  referrers(): ReferrerRow[] {
+    const scenario = this.scenario();
+    return [
+      ...(scenario?.primaryOf ?? []).map(r => ({ ...r, primary: true })),
+      ...(scenario?.referencedBy ?? []),
+    ];
+  }
+
+  referrerType(r: ReferrerRow): string {
+    const label: Record<string, string> = { UseCase: 'Use Case', Story: 'Story' };
+    const type = label[r.entityType] ?? r.entityType;
+    return r.primary ? type + ' (primary scenario)' : type;
+  }
+
+  /** #578: the new scenario realizes the story it was started from. */
+  private async linkToStory(storyId: number): Promise<void> {
+    const result = await this.commandService.execute('AddScenarioToStory', {
+      projectName: this.projectName,
+      storyId,
+      scenarioId: this.scenarioId,
+    });
+    if (result.success) {
+      this.forStoryId = null;
+      const story = result.entity as { name?: string } | null;
+      this.messageService.add({ severity: 'success', summary: 'Linked',
+        detail: 'This scenario is an acceptance criterion of ' + (story?.name ?? 'the story') + '.' });
+    } else {
+      this.showError(result.error ?? 'The scenario was saved but could not be linked to the story.');
+    }
+  }
 
   /** Route for a referring container row, or null when its type has no editor route. */
   referrerLink(r: EntityReferenceDto): unknown[] | null {
@@ -1512,9 +1567,10 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     return path && r.id != null ? ['/projects', this.projectName, path, r.id] : null;
   }
 
+  /** The use cases already using this scenario, left out of the Add to Use Case picker. */
   existingReferrerIds(): number[] {
-    return (this.scenario()?.referencedBy ?? [])
-      .filter(r => r.id != null)
+    return this.referrers()
+      .filter(r => r.id != null && r.entityType === 'UseCase')
       .map(r => r.id!);
   }
 
@@ -1543,13 +1599,19 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     }
   }
 
-  async onRemoveReferrer(ref: EntityReferenceDto): Promise<void> {
+  async onRemoveReferrer(ref: ReferrerRow): Promise<void> {
     try {
-      const result = await this.commandService.execute('RemoveScenarioFromUseCase', {
-        projectName: this.projectName,
-        useCaseId: ref.id,
-        scenarioId: this.scenarioId
-      });
+      const result = ref.entityType === 'Story'
+        ? await this.commandService.execute('RemoveScenarioFromStory', {
+          projectName: this.projectName,
+          storyId: ref.id,
+          scenarioId: this.scenarioId
+        })
+        : await this.commandService.execute('RemoveScenarioFromUseCase', {
+          projectName: this.projectName,
+          useCaseId: ref.id,
+          scenarioId: this.scenarioId
+        });
       if (result.success) {
         await this.loadScenario(false);
         this.messageService.add({ severity: 'success', summary: 'Reference removed', detail: 'Reference removed.' });

@@ -1092,6 +1092,43 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(byName.get("Someone tidies up " + ts).getActorRole()).isNull();
 	}
 
+	/** Issue #578: a story's scenarios round-trip in the story's order. */
+	@Test
+	@Transactional
+	void storyScenariosRoundTripInOrder() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Story story = originalProject.getStories().iterator().next();
+		Scenario standalone = originalProject.getScenarios().stream()
+				.filter(s -> s.getName().startsWith("Standalone Scenario ")).findFirst().orElseThrow();
+		Scenario primary = originalProject.getUseCases().iterator().next().getScenario();
+		for (Scenario scenario : List.of(standalone, primary)) {
+			com.rreganjr.requel.project.command.AddScenarioToStoryCommand add = projectCommandFactory
+					.newAddScenarioToStoryCommand();
+			add.setEditedBy(projectUser);
+			add.setStory(story);
+			add.setScenario(scenario);
+			commandHandler.execute(add);
+		}
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.containsPattern("<(\\w+:)?scenarios>\\s*<(\\w+:)?scenarioRef>");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Stories " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		Story imported = findStoryByName(reimported, story.getName());
+		assertThat(imported.getScenarios()).extracting(Scenario::getName)
+				.containsExactly(standalone.getName(), primary.getName());
+		assertThat(imported.getScenarios()).allSatisfy(
+				s -> assertThat(s.getProjectOrDomain()).isEqualTo(reimported));
+	}
+
 	/**
 	 * Issue #320: ignored findings and the IgnorePosition marker round-trip, with each key
 	 * rebuilt for the entity's new id and pointing at the imported issue.

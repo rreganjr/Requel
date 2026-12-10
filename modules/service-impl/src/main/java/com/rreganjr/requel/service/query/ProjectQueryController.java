@@ -1151,13 +1151,18 @@ public class ProjectQueryController {
                         .thenComparing(EntityReferenceDto::name))
                 .toList();
 
+        // #578: in the story's order, which is the order of its acceptance criteria
+        List<EntityReferenceDto> scenarios = story.getScenarios().stream()
+                .map(s -> new EntityReferenceDto("Scenario", s.getId(), s.getName(), keyOf(s)))
+                .toList();
+
         return new StoryDto(
                 story.getId(), story.getVersion(), story.getName(), story.getText(),
                 story.getStoryType().name(),
                 story.getCreatedBy() != null ? story.getCreatedBy().getDisplayName() : null,
                 story.getPrimaryActor() != null ? story.getPrimaryActor().getName() : null,
                 goals, actors, referencedBy,
-                reviewOf(story, true), keyOf(story));
+                reviewOf(story, true), keyOf(story), scenarios);
     }
 
     // ── Actor DTO mappers ─────────────────────────────────────────────
@@ -1224,10 +1229,23 @@ public class ProjectQueryController {
                     StepNames.renderFor(step, scenarioUseCases), keyOf(step)));
         }
         List<EntityReferenceDto> referencedBy = List.of();
+        List<EntityReferenceDto> primaryOf = List.of();
         if (scenario.getProjectOrDomain() instanceof Project project) {
-            referencedBy = project.getUseCases().stream()
+            // the use cases it is an additional scenario of, then (#578) the stories it realizes
+            List<EntityReferenceDto> refs = new ArrayList<>(project.getUseCases().stream()
                     .filter(uc -> uc.getAdditionalScenarios().stream()
                             .anyMatch(s -> s.getId().equals(scenario.getId())))
+                    .map(uc -> new EntityReferenceDto("UseCase", uc.getId(), uc.getName(), keyOf(uc)))
+                    .sorted(Comparator.comparing(EntityReferenceDto::name))
+                    .toList());
+            refs.addAll(scenario.getRealizedStories().stream()
+                    .map(st -> new EntityReferenceDto("Story", st.getId(), st.getName(), keyOf(st)))
+                    .sorted(Comparator.comparing(EntityReferenceDto::name))
+                    .toList());
+            referencedBy = refs;
+            // #578: the use cases it is the primary scenario of
+            primaryOf = project.getUseCases().stream()
+                    .filter(uc -> uc.getScenario() != null && uc.getScenario().getId().equals(scenario.getId()))
                     .map(uc -> new EntityReferenceDto("UseCase", uc.getId(), uc.getName(), keyOf(uc)))
                     .sorted(Comparator.comparing(EntityReferenceDto::name))
                     .toList();
@@ -1241,7 +1259,7 @@ public class ProjectQueryController {
                 StepNames.renderFor(scenario, scenarioUseCases),
                 readsIn(scenario, scenarioUseCases),
                 nameOf(StepNames.singlePrimaryActor(scenarioUseCases)),
-                reviewOf(scenario, true), keyOf(scenario));
+                reviewOf(scenario, true), keyOf(scenario), primaryOf);
     }
 
     public static UseCaseDto toUseCaseSummaryDto(UseCase uc) {

@@ -47,6 +47,12 @@ public interface Story extends Reviewable, Keyed, GoalContainer, ActorContainer,
 	public Set<StoryContainer> getReferers();
 
 	/**
+	 * #578: the scenarios that realize this story, in the order they were added: its acceptance
+	 * criteria.
+	 */
+	public java.util.List<Scenario> getScenarios();
+
+	/**
 	 * @return The type of story: Success or Exceptional
 	 */
 	public StoryType getStoryType();

@@ -194,7 +194,8 @@ public interface QueryGateway {
      * #496: run one of the project's report generators and return its document.
      *
      * @param generator  the generator's id, built-in key ({@code gherkin}, {@code ticket-markdown},
-     *                   {@code project-html}) or name, any case
+     *                   {@code project-html}, {@code reqif}, {@code requirements-ears}) or name, any
+     *                   case
      * @param parameters the generator's own parameters, such as the Gherkin generator's
      *                   {@code tag}; null or empty for none
      */

@@ -108,6 +108,22 @@ public class StoryAssembler implements AggregateAssembler<StoryImportDraft, Stor
         return story;
     }
 
+    /**
+     * #578: the scenarios that realize the story, in order. Called once the scenarios are
+     * assembled, since stories are assembled before them.
+     */
+    public void attachScenarios(StoryImportDraft draft, ImportUnitOfWork unitOfWork) {
+        if (draft == null || draft.getScenarioExternalIds().isEmpty()) {
+            return;
+        }
+        unitOfWork.resolve(StoryImpl.class, draft.getExternalId()).ifPresent(story -> {
+            for (String scenarioId : draft.getScenarioExternalIds()) {
+                unitOfWork.resolve(com.rreganjr.requel.project.Scenario.class, scenarioId)
+                        .ifPresent(scenario -> story.getScenarios().add(scenario));
+            }
+        });
+    }
+
     private User resolveCreatedBy(StoryImportDraft draft, ImportUnitOfWork unitOfWork) {
         if (StringUtils.hasText(draft.getCreatedByExternalId())) {
             Optional<User> resolved = unitOfWork.resolve(User.class, draft.getCreatedByExternalId());

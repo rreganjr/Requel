@@ -693,6 +693,22 @@ public class DomainBundleCopier {
 						commandHandler.execute(command);
 					}
 				}
+				// #578: the scenarios that realize a story, the ones the project has, in order
+				if (source instanceof Story story && copy instanceof Story target) {
+					for (Scenario scenario : story.getScenarios()) {
+						Scenario match = match(scenario, () -> projectRepository
+								.findScenarioByProjectOrDomainAndName(project, scenario.getName()));
+						if (match != null && target.getScenarios().stream()
+								.noneMatch(s -> s.getId().equals(match.getId()))) {
+							com.rreganjr.requel.project.command.AddScenarioToStoryCommand command = commands
+									.newAddScenarioToStoryCommand();
+							command.setEditedBy(by);
+							command.setStory(target);
+							command.setScenario(match);
+							commandHandler.execute(command);
+						}
+					}
+				}
 			}
 		}
 

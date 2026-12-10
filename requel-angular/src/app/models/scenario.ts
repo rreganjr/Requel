@@ -90,6 +90,8 @@ export interface ScenarioDto extends ActorRoleDto {
   review?: ReviewDto | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
   entityKey?: string | null;
+  /** #578: the use cases this is the primary scenario of (detail read only). */
+  primaryOf?: EntityReferenceDto[] | null;
 }
 
 export interface EditStepInput {

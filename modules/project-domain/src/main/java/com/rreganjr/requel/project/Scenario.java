@@ -42,6 +42,9 @@ public interface Scenario extends Step, Reviewable {
 	 */
 	public Set<UseCase> getUsingUseCases();
 
+	/** #578: the stories this scenario is an acceptance criterion of. */
+	public Set<Story> getRealizedStories();
+
 	/**
 	 * This function searches through all reachable scenarios at all levels
 	 * below this scenario.

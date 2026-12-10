@@ -50,8 +50,19 @@ public record ScenarioDto(
         /** #501: the review status and approval; absent where a DTO is built without it. */
         ReviewDto review,
     /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
-    String entityKey
+    String entityKey,
+    /**
+     * #578: the use cases this is the primary scenario of (detail read only). Apart from
+     * referencedBy, whose entries (additional scenario of a use case, acceptance criterion of a
+     * story) can be removed from here.
+     */
+    List<EntityReferenceDto> primaryOf
 ) {
+    /** Without the #578 primary use cases. */
+    public ScenarioDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<StepDto> steps, List<EntityReferenceDto> referencedBy, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn, String primaryActorName, ReviewDto review, String entityKey) {
+        this(id, version, name, text, scenarioType, createdBy, steps, referencedBy, actorRole, actorId, actorName, displayName, readsIn, primaryActorName, review, entityKey, null);
+    }
+
     /** Without the #542 key. */
     public ScenarioDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<StepDto> steps, List<EntityReferenceDto> referencedBy, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn, String primaryActorName, ReviewDto review) {
         this(id, version, name, text, scenarioType, createdBy, steps, referencedBy, actorRole, actorId, actorName, displayName, readsIn, primaryActorName, review, null);

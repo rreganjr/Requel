@@ -269,6 +269,7 @@ public class DomainLoaderImpl implements DomainLoader {
 		scenarioDrafts.forEach(draft -> scenarios.assemble(draft, unitOfWork));
 		scenarioDrafts.stream().filter(ScenarioImportDraft::isScenarioElement)
 				.forEach(draft -> scenarios.attachSteps(draft, unitOfWork));
+		storyDrafts.forEach(draft -> stories.attachScenarios(draft, unitOfWork)); // #578
 
 		List<UseCaseImportDraft> useCaseDrafts = useCaseImporter.readUseCases(in(xml));
 		useCaseDrafts.forEach(draft -> useCases.assemble(draft, unitOfWork));

@@ -295,6 +295,12 @@ public interface ProjectCommandFactory extends CommandFactory {
 
 	public RemoveScenarioFromUseCaseCommand newRemoveScenarioFromUseCaseCommand();
 
+	/** #578 */
+	public AddScenarioToStoryCommand newAddScenarioToStoryCommand();
+
+	/** #578 */
+	public RemoveScenarioFromStoryCommand newRemoveScenarioFromStoryCommand();
+
 	public SetPrimaryScenarioOnUseCaseCommand newSetPrimaryScenarioOnUseCaseCommand();
 
 	/** #501 */

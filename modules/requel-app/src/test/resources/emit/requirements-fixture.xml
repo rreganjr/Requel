@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Issue #578: an export-shaped project for Project2RequirementsXsltTest. Elements are
+     deliberately out of id order: the generator must sort, not follow export order. STR_2 is
+     realized by SCN_6 (with a precondition sub-scenario, SCN_12) and SCN_8 (an Exception); STR_1
+     has no scenarios; UC_5 is covered by STR_2 and so left out; UC_15 is in no story; GOL_10 is a
+     constraint. -->
+<project xmlns="http://www.rreganjr.com/requel" revision="7" id="PRJ_1">
+    <name>Fixture Shop</name>
+    <description>The fixture
+        shop.</description>
+    <actors>
+        <actor id="ACT_4" key="AC-000004"><name>Clerk</name></actor>
+        <actor id="ACT_3" key="AC-000003"><name>Customer</name></actor>
+    </actors>
+    <goals>
+        <goal id="GOL_10" key="GO-000010">
+            <name>Cards stay private</name>
+            <text>Card numbers are never stored.</text>
+        </goal>
+        <goal id="GOL_9" key="GO-000009">
+            <name>Orders ship fast</name>
+        </goal>
+    </goals>
+    <stories>
+        <story id="STR_2" key="ST-000002" storyType="Success">
+            <goals><goalRef>GOL_10</goalRef><goalRef>GOL_9</goalRef></goals>
+            <name>Check out</name>
+            <primaryActorRef>ACT_3</primaryActorRef>
+            <scenarios><scenarioRef>SCN_6</scenarioRef><scenarioRef>SCN_8</scenarioRef></scenarios>
+            <text>As a customer I want to pay for my cart so that my order ships.</text>
+        </story>
+        <story id="STR_1" key="ST-000001" storyType="Failure">
+            <name>Lose the cart</name>
+        </story>
+    </stories>
+    <usecases>
+        <usecase id="UC_15" key="UC-000015">
+            <name>Restock a shelf</name>
+            <primaryActorRef>ACT_4</primaryActorRef>
+            <scenarioRef>SCN_13</scenarioRef>
+        </usecase>
+        <usecase id="UC_5" key="UC-000005">
+            <name>Buy</name>
+            <primaryActorRef>ACT_3</primaryActorRef>
+            <scenarioRef>SCN_6</scenarioRef>
+        </usecase>
+    </usecases>
+    <scenarios>
+        <scenario id="SCN_8" key="SC-000008" scenarioType="Exception">
+            <name>Card declined</name>
+            <steps><stepRef>STP_21</stepRef><stepRef>STP_22</stepRef><stepRef>STP_23</stepRef></steps>
+        </scenario>
+        <scenario id="SCN_6" key="SC-000006" scenarioType="Primary">
+            <name>Pay for the cart</name>
+            <steps>
+                <stepRef>SCN_12</stepRef><stepRef>STP_1</stepRef><stepRef>STP_16</stepRef>
+                <stepRef>STP_2</stepRef><stepRef>STP_17</stepRef><stepRef>STP_18</stepRef>
+            </steps>
+        </scenario>
+        <scenario id="SCN_12" key="SC-000012" scenarioType="PreCondition">
+            <name>The cart is ready</name>
+            <steps><stepRef>STP_10</stepRef><stepRef>STP_11</stepRef></steps>
+        </scenario>
+        <scenario id="SCN_13" key="SC-000013" scenarioType="Primary">
+            <name>Restock</name>
+            <steps><stepRef>STP_24</stepRef><stepRef>STP_25</stepRef><stepRef>STP_26</stepRef></steps>
+        </scenario>
+        <step id="STP_1" key="SP-000001" scenarioType="Primary" actorRole="PRIMARY_ACTOR"><name>presses Pay</name></step>
+        <step id="STP_2" key="SP-000002" scenarioType="Primary" actorRole="SYSTEM"><name>charges the card</name></step>
+        <step id="STP_10" key="SP-000010" scenarioType="PreCondition"><name>the cart has items</name></step>
+        <step id="STP_11" key="SP-000011" scenarioType="Primary" actorRole="PRIMARY_ACTOR"><name>is signed in</name></step>
+        <step id="STP_16" key="SP-000016" scenarioType="Primary" actorRole="PRIMARY_ACTOR"><name>confirms the address</name></step>
+        <step id="STP_17" key="SP-000017" scenarioType="Primary" actorRole="SYSTEM"><name>sends a receipt</name></step>
+        <step id="STP_18" key="SP-000018" scenarioType="Primary"><name>the order appears in the history</name></step>
+        <step id="STP_21" key="SP-000021" scenarioType="Exception" actorRole="PRIMARY_ACTOR"><name>enters an expired card</name></step>
+        <step id="STP_22" key="SP-000022" scenarioType="Exception" actorRole="SYSTEM"><name>shows the reason</name></step>
+        <step id="STP_23" key="SP-000023" scenarioType="Exception" actorRole="PRIMARY_ACTOR"><name>gives up</name></step>
+        <step id="STP_24" key="SP-000024" scenarioType="Primary" actorRole="PRIMARY_ACTOR"><name>scans the shelf</name></step>
+        <step id="STP_25" key="SP-000025" scenarioType="Primary" actorRole="SYSTEM"><name>applies the restock</name></step>
+        <step id="STP_26" key="SP-000026" scenarioType="Primary" actorRole="NAMED"><actorRef>ACT_3</actorRef><name>is told</name></step>
+    </scenarios>
+    <tags>
+        <tagAssignment entityType="Goal" entityRef="GOL_10" token="Constraint[red]"/>
+        <tagAssignment entityType="Goal" entityRef="GOL_9" token="speed"/>
+    </tags>
+</project>

@@ -76,6 +76,7 @@ public class GatewayPolicyConfig {
             // Use cases
             "EditUseCase", "CopyUseCase", "DeleteUseCase",
             "AddScenarioToUseCase", "RemoveScenarioFromUseCase", "SetPrimaryScenarioOnUseCase",
+            "AddScenarioToStory", "RemoveScenarioFromStory", // #578
             // Scenarios (EditScenario / ConvertStepToScenario inherit auth from EditScenarioStep).
             // Steps are managed through EditScenario's steps array, which replaces the whole list
             // on save: send a step with no stepId to create it, with its stepId to edit it, and

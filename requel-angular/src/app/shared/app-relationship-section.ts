@@ -99,11 +99,13 @@ import { ButtonModule } from 'primeng/button';
                               [ngTemplateOutletContext]="{ $implicit: item }" />
                 @if (canRemove) {
                   <td class="rq-rel-actions-col">
-                    <p-button icon="pi pi-trash" [text]="true" [rounded]="true"
-                              severity="danger" size="small"
-                              [attr.data-testid]="removeTestid"
-                              [ariaLabel]="removeAriaLabel(item)"
-                              (onClick)="remove.emit(item)" />
+                    @if (canRemoveRow(item)) {
+                      <p-button icon="pi pi-trash" [text]="true" [rounded]="true"
+                                severity="danger" size="small"
+                                [attr.data-testid]="removeTestid"
+                                [ariaLabel]="removeAriaLabel(item)"
+                                (onClick)="remove.emit(item)" />
+                    }
                   </td>
                 }
               </tr>
@@ -163,6 +165,8 @@ export class RelationshipSectionComponent<T = unknown> {
   @Input() canAdd = false;
   /** When false, the section is read-only: no actions column, no per-row remove button. */
   @Input() canRemove = true;
+  /** #578: when the section can remove, whether this row can; a row that can't has no button. */
+  @Input() canRemoveRow: (row: T) => boolean = () => true;
   /** Optional CSS widths per data column (parallel to headers; '' = auto). When set, the
    *  table uses a fixed layout and reserves the actions column, so sibling sections whose
    *  columns share these widths line up even when one is read-only. */

@@ -292,6 +292,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         scenarioDrafts.stream()
                 .filter(ScenarioImportDraft::isScenarioElement)
                 .forEach(draft -> scenarioAssembler.attachSteps(draft, unitOfWork));
+        // #578: a story's scenarios, now that they exist
+        storyDrafts.forEach(draft -> storyAssembler.attachScenarios(draft, unitOfWork));
 
         // Import report generators.
         List<ReportGeneratorImportDraft> reportDrafts =

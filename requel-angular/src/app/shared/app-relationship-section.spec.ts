@@ -16,7 +16,7 @@ const ROWS: Row[] = [
   template: `
     <app-relationship-section
       [title]="title" [showHeading]="showHeading" [headingLevel]="headingLevel"
-      [items]="items" [headers]="['Name', 'Type']" [canAdd]="canAdd" [canRemove]="canRemove"
+      [items]="items" [headers]="['Name', 'Type']" [canAdd]="canAdd" [canRemove]="canRemove" [canRemoveRow]="canRemoveRow"
       addLabel="Add Relation" addTestid="rel-add" removeTestid="rel-remove"
       rowTestid="rel-row" testid="rel"
       [emptyText]="emptyText" [unsavedHint]="unsavedHint"
@@ -36,6 +36,7 @@ class HostComponent {
   items: Row[] = ROWS;
   canAdd = true;
   canRemove = true;
+  canRemoveRow = (_r: Row) => true;
   colWidths: string[] | undefined = undefined;
   description: string | undefined = undefined;
   emptyText = 'No relations defined.';
@@ -121,6 +122,15 @@ describe('RelationshipSectionComponent (issue #130)', () => {
     const { el, host } = setup();
     const removeBtns = el.querySelectorAll('[data-testid="rel-remove"] button');
     (removeBtns[1] as HTMLButtonElement).click();
+    expect(host.removed).toEqual([ROWS[1]]);
+  });
+
+  it('leaves the remove button off a row canRemoveRow refuses, keeping its actions cell (#578)', () => {
+    const { el, host } = setup({ canRemoveRow: (r: Row) => r.id !== ROWS[0].id });
+    const rows = el.querySelectorAll('tbody tr[data-testid="rel-row"]');
+    expect(rows[0].querySelector('[data-testid="rel-remove"]')).toBeNull();
+    expect(rows[0].querySelector('.rq-rel-actions-col')).not.toBeNull();
+    (rows[1].querySelector('[data-testid="rel-remove"] button') as HTMLButtonElement).click();
     expect(host.removed).toEqual([ROWS[1]]);
   });
 

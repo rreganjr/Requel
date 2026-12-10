@@ -65,8 +65,13 @@ public final class BuiltinReportGenerators {
 	/** #512: the project as a ReqIF 1.2 file, for DOORS, Polarion, codebeamer and the like. */
 	public static final Builtin REQIF = new Builtin("reqif", "ReqIF", "xslt/project2reqif.xslt");
 
+	/** #578: the project as a requirements.md, user stories with EARS acceptance criteria. */
+	public static final Builtin REQUIREMENTS_EARS = new Builtin("requirements-ears",
+			"Requirements (EARS)", "xslt/project2requirements-md.xslt");
+
 	/** In creation order. */
-	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN, REQIF);
+	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN, REQIF,
+			REQUIREMENTS_EARS);
 
 	private BuiltinReportGenerators() {
 	}

@@ -702,6 +702,14 @@
           </xs:element>
           <xs:element name="name" type="tns:artifactName" form="qualified" minOccurs="0"/>
           <xs:element name="primaryActorRef" type="xs:IDREF" form="qualified" minOccurs="0"/>
+          <!-- #578: the scenarios that realize the story (its acceptance criteria), in order. -->
+          <xs:element name="scenarios" form="qualified" minOccurs="0">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="scenarioRef" type="xs:IDREF" form="qualified" minOccurs="0" maxOccurs="unbounded"/>
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>
         </xs:sequence>
         <xs:attribute name="storyType" type="xs:string"/>
         <xs:attribute name="id" type="xs:ID"/>

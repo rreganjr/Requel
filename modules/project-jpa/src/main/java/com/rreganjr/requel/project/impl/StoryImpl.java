@@ -88,6 +88,7 @@ public class StoryImpl extends AbstractKeyedEntity implements Story, Taggable {
 	private Actor primaryActor;
 	private Set<Goal> goals = new TreeSet<Goal>();
 	private Set<Actor> actors = new TreeSet<Actor>();
+	private java.util.List<com.rreganjr.requel.project.Scenario> scenarios = new java.util.ArrayList<>();
 
 	/**
 	 * @param projectOrDomain
@@ -221,6 +222,27 @@ public class StoryImpl extends AbstractKeyedEntity implements Story, Taggable {
 
 	protected void setActors(Set<Actor> actors) {
 		this.actors = actors;
+	}
+
+	/**
+	 * #578: the scenarios that realize this story, in the order they were added. A peer link: no
+	 * REFRESH cascade, so refreshing a story never reloads its scenarios' graph.
+	 */
+	@Override
+	@XmlElementWrapper(name = "scenarios", namespace = "http://www.rreganjr.com/requel")
+	@XmlIDREF
+	@XmlElement(name = "scenarioRef", type = ScenarioImpl.class, namespace = "http://www.rreganjr.com/requel")
+	@ManyToMany(targetEntity = ScenarioImpl.class, cascade = { CascadeType.MERGE,
+			CascadeType.PERSIST }, fetch = FetchType.LAZY)
+	@JoinTable(name = "story_scenarios", joinColumns = { @JoinColumn(name = "story_id") },
+			inverseJoinColumns = { @JoinColumn(name = "scenario_id") })
+	@jakarta.persistence.OrderColumn(name = "scenario_index")
+	public java.util.List<com.rreganjr.requel.project.Scenario> getScenarios() {
+		return scenarios;
+	}
+
+	protected void setScenarios(java.util.List<com.rreganjr.requel.project.Scenario> scenarios) {
+		this.scenarios = scenarios;
 	}
 
 	@Override
