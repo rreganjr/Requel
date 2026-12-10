@@ -88,11 +88,20 @@ import com.rreganjr.requel.service.api.dto.GoalContentDto;
 import com.rreganjr.requel.service.api.dto.IssueDto;
 import com.rreganjr.requel.service.api.dto.ProjectContentDto;
 import com.rreganjr.requel.service.api.dto.ProjectDto;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.GoalModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.Ref;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.ScenarioModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.StepModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.StoryModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.TermModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.UseCaseModel;
 import com.rreganjr.requel.service.api.dto.ScenarioContentDto;
 import com.rreganjr.requel.service.api.dto.StepRefDto;
 import com.rreganjr.requel.service.api.dto.UseCaseContentDto;
 import com.rreganjr.requel.service.auth.CurrentUserResolver;
 import com.rreganjr.requel.service.query.ProjectContentQueryService;
+import com.rreganjr.requel.service.query.ProjectModelQueryService;
 import com.rreganjr.requel.service.query.ProjectQueryController;
 import com.rreganjr.requel.tagging.TagRepository;
 import com.rreganjr.requel.tagging.Taggable;
@@ -411,6 +420,99 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 				"none"));
 		assertEquals(entitiesOnly, withoutAnnotations.characters(),
 				"the same project fits without its annotations");
+	}
+
+	// ---- #580: the lean model read over the same fixture -------------------------------------------
+
+	@Test
+	void theModelNamesRelationsByKeyAndNameAndKeepsEachEntitysOwnId() throws Exception {
+		authenticate(readerUsername);
+		ProjectModelDto model = queryGateway.getProjectModel(projectName, null);
+
+		GoalModel supporting = model.goals().stream().filter(g -> g.id().equals(supportingGoalId))
+				.findFirst().orElseThrow();
+		assertEquals("More than one person can fill the Operator role.", supporting.text());
+		assertEquals(List.of("area:admin"), supporting.tags());
+		GoalModel supported = model.goals().stream().filter(g -> g.id().equals(supportedGoalId))
+				.findFirst().orElseThrow();
+		assertEquals(1, supporting.relations().size());
+		assertEquals(supported.key(), supporting.relations().get(0).key());
+		assertEquals("Conduit owns the stack", supporting.relations().get(0).name());
+
+		UseCaseModel useCase = model.useCases().get(0);
+		assertEquals(useCaseId, useCase.id());
+		assertEquals("Operator", useCase.primaryActor().name());
+		assertNotNull(useCase.primaryActor().key());
+		assertEquals(List.of("End from the room list"), useCase.additionalScenarios().stream()
+				.map(Ref::name).toList());
+
+		TermModel alternate = model.glossary().stream().filter(t -> t.id().equals(alternateTermId))
+				.findFirst().orElseThrow();
+		assertEquals("webinar", alternate.canonicalTerm().name());
+
+		StoryModel story = model.stories().get(0);
+		assertEquals(List.of("Operators are replaceable"), story.goals().stream().map(Ref::name).toList());
+		assertEquals(List.of("Operator"), story.actors().stream().map(Ref::name).toList());
+
+		String json = objectMapper.writeValueAsString(model);
+		for (String left : List.of("\"version\"", "Id\"", "annotations", "stakeholders",
+				"Raised in the hand-over meeting", "Who holds the second seat?")) {
+			assertFalse(json.contains(left), left + " is not in the lean read: " + json);
+		}
+	}
+
+	@Test
+	void aScenarioListsItsStepsInOrderWithASubScenarioAsAReference() {
+		authenticate(readerUsername);
+		ProjectModelDto model = queryGateway.getProjectModel(projectName, "scenarios");
+		ScenarioModel alternative = model.scenarios().stream()
+				.filter(sc -> sc.id().equals(alternativeScenarioId)).findFirst().orElseThrow();
+		assertEquals(List.of("Open the admin console", "Confirm the end"),
+				alternative.steps().stream().map(StepModel::name).toList());
+		assertNull(alternative.steps().get(0).scenario());
+		assertEquals("Confirm the end", alternative.steps().get(1).scenario().name());
+		assertTrue(model.scenarios().stream().anyMatch(sc -> sc.id().equals(subScenarioId)),
+				"the sub-scenario is listed in full too");
+		assertNull(model.goals(), "a section entityTypes leaves out is not read");
+		assertNull(model.glossary());
+	}
+
+	@Test
+	void entityTypesAreCheckedAndTheReadIsCheckedLikeTheOtherReads() {
+		authenticate(readerUsername);
+		ProjectModelDto some = queryGateway.getProjectModel(projectName, " Goals , USECASES ");
+		assertEquals(2, some.goals().size());
+		assertEquals(1, some.useCases().size());
+		assertNull(some.actors());
+
+		ResponseStatusException badType = assertThrows(ResponseStatusException.class,
+				() -> queryGateway.getProjectModel(projectName, "goals,widgets"));
+		assertEquals(400, badType.getStatusCode().value());
+		assertTrue(String.valueOf(badType.getReason()).contains("widgets"), badType.getReason());
+
+		authenticate(outsiderUsername);
+		ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+				() -> queryGateway.getProjectModel(projectName, null));
+		assertEquals(403, refused.getStatusCode().value());
+	}
+
+	@Test
+	void aModelOverTheCapIsRefusedWithEachSectionAndTheFilterHint() {
+		authenticate(readerUsername);
+		ProjectModelDto full = queryGateway.getProjectModel(projectName, null);
+		int goalsOnly = queryGateway.getProjectModel(projectName, "goals").characters();
+		assertTrue(full.characters() > goalsOnly);
+
+		ProjectModelQueryService capped = new ProjectModelQueryService(getProjectRepository(),
+				currentUserResolver, tagRepository, taggableTypeRegistry, goalsOnly);
+		ProjectContentTooLargeException tooLarge = assertThrows(
+				ProjectContentTooLargeException.class,
+				() -> inTransaction(() -> capped.read(projectName, null)));
+		assertEquals(ProjectModelQueryService.ENTITY_TYPES,
+				new ArrayList<>(tooLarge.getSections().keySet()));
+		assertTrue(tooLarge.getMessage().contains("Retry with entityTypes"), tooLarge.getMessage());
+		assertEquals(goalsOnly, inTransaction(() -> capped.read(projectName, "goals")).characters(),
+				"the same project fits narrowed to its goals");
 	}
 
 	// ---- helpers ---------------------------------------------------------------------------------

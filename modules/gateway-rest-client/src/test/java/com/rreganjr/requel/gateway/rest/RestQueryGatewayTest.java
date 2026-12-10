@@ -252,4 +252,42 @@ class RestQueryGatewayTest {
         assertThatThrownBy(() -> f.gateway().getProjectContent("Demo", null))
                 .isInstanceOf(RestClientResponseException.class);
     }
+
+    // ---- #580: the lean project model read -----------------------------------------------------
+
+    @Test
+    void getProjectModelPassesEntityTypesWhenGivenAndReadsTheRefs() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/projects/Demo/model?entityTypes=goals"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"goals\":[{\"id\":7,\"key\":\"GO-AAAAAA\",\"name\":\"G\","
+                        + "\"relations\":[{\"type\":\"Supports\",\"key\":\"GO-BBBBBB\",\"name\":\"H\"}]}]}",
+                        MediaType.APPLICATION_JSON));
+
+        com.rreganjr.requel.service.api.dto.ProjectModelDto model =
+                f.gateway().getProjectModel("Demo", "goals");
+
+        assertThat(model.goals()).singleElement().satisfies(g -> {
+            assertThat(g.key()).isEqualTo("GO-AAAAAA");
+            assertThat(g.relations()).singleElement()
+                    .satisfies(r -> assertThat(r.name()).isEqualTo("H"));
+        });
+        assertThat(model.actors()).isNull();
+        f.server().verify();
+    }
+
+    @Test
+    void aModelTooLargeResponseComesBackAsTheTypedException() {
+        Fixture f = newFixture();
+        String message = "Project 'Demo' content is 900 characters; the cap is 100";
+        f.server().expect(requestTo("/api/gateway/query/projects/Demo/model"))
+                .andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":\"CONTENT_TOO_LARGE\",\"message\":\"" + message
+                                + "\",\"timestamp\":\"2026-12-10T00:00:00Z\"}"));
+
+        assertThatThrownBy(() -> f.gateway().getProjectModel("Demo", null))
+                .isInstanceOf(ProjectContentTooLargeException.class)
+                .hasMessage(message);
+    }
 }

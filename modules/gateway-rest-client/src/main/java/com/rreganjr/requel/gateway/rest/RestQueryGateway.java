@@ -353,6 +353,28 @@ public class RestQueryGateway implements QueryGateway {
         }
     }
 
+    /** Issue #580: as {@link #getProjectContent}, a 422 over the cap comes back as the exception. */
+    @Override
+    public com.rreganjr.requel.service.api.dto.ProjectModelDto getProjectModel(String projectName,
+            String entityTypes) {
+        try {
+            return http.get()
+                    .uri(entityTypes == null
+                                    ? BASE + "/projects/{name}/model"
+                                    : BASE + "/projects/{name}/model?entityTypes={entityTypes}",
+                            projectName, entityTypes)
+                    .retrieve().body(com.rreganjr.requel.service.api.dto.ProjectModelDto.class);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 422) {
+                String message = contentTooLargeMessage(e);
+                if (message != null) {
+                    throw new ProjectContentTooLargeException(message);
+                }
+            }
+            throw e;
+        }
+    }
+
     /** The server's message when the body is a {@code CONTENT_TOO_LARGE} error, else null. */
     private static String contentTooLargeMessage(RestClientResponseException e) {
         try {

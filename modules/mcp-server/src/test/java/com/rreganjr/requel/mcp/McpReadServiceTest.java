@@ -797,4 +797,21 @@ class McpReadServiceTest {
 			throw new AssertionError(e);
 		}
 	}
+
+	// ---- #580: the lean project model read -------------------------------------------------------
+
+	@Test
+	void getProjectModelIsOfferedAndPassesEntityTypes() throws Exception {
+		JsonNode schema = schemaOf("getProjectModel");
+		assertThat(schema.at("/properties/entityTypes/type").asText()).isEqualTo("string");
+		assertThat(schema.at("/required").toString()).isEqualTo("[\"projectName\"]");
+		assertThat(schema.at("/additionalProperties").asBoolean(true)).isFalse();
+
+		Map<String, Object> result = service.callTool(json("""
+				{ "name": "getProjectModel",
+				  "arguments": { "projectName": "Sample", "entityTypes": "goals" } }
+				"""));
+		assertThat(result.get("isError")).isEqualTo(false);
+		assertThat(result.toString()).contains("GO-STUB01").doesNotContain("annotations");
+	}
 }

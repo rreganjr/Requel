@@ -224,6 +224,17 @@ class StubProjectQueryGateway implements QueryGateway {
 				getOpenIssues(projectName, minSeverity));
 	}
 
+	/** #580: one goal, so a test can see the read went through. */
+	@Override
+	public com.rreganjr.requel.service.api.dto.ProjectModelDto getProjectModel(String projectName,
+			String entityTypes) {
+		return new com.rreganjr.requel.service.api.dto.ProjectModelDto(
+				new com.rreganjr.requel.service.api.dto.ProjectModelDto.ProjectModel(projectName, null),
+				0, 400000, List.of(new com.rreganjr.requel.service.api.dto.ProjectModelDto.GoalModel(
+						11L, "GO-STUB01", "Stub goal", "Stub goal text", List.of(), List.of())),
+				null, null, null, null, null);
+	}
+
 	/** #274: echoes the mode it was asked for ("ALL" when absent) so a test can see it passed. */
 	@Override
 	public com.rreganjr.requel.service.api.dto.ProjectContentDto getProjectContent(

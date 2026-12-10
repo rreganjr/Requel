@@ -199,11 +199,14 @@ the same dispatch path, not a second write path.
 
 `requel.getServerInfo` (the server's version, commit and build time, #449),
 `requel.listProjects`, `requel.getProject`, `requel.getProjectContext`,
-`requel.getProjectContent` (the whole project's content in one call, #274), `requel.getProjectTree`,
+`requel.getProjectContent` (the whole project's content in one call, #274), `requel.getProjectModel`
+(the same project in the compact shape for building a model from it: relations by key and name,
+steps with their roles, no annotations, #580), `requel.getProjectTree`,
 `requel.getEntity`, `requel.getEntityNeighbors`, `requel.getAnnotations`,
 `requel.searchProjectEntities`, plus the non-persisting `requel.draftAnnotation`, and the three
 provenance reads `getSource`, `findEntitiesBySource` and `getEntitySources` (#272; see
-[Entity provenance](#entity-provenance-272)). `requel.listDomains` and `requel.getDomain` read the
+[Entity provenance](#entity-provenance-272)). Every tool refuses an argument its schema doesn't
+have, naming it and listing the valid ones, as a tool error the model can read (#580). `requel.listDomains` and `requel.getDomain` read the
 domains on the server (#514): project starters, browse-only; a system administrator loads one with
 the `LoadDomain` write tool.
 

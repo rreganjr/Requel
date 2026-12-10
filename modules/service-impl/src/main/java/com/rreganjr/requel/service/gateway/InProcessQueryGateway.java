@@ -441,12 +441,32 @@ public class InProcessQueryGateway implements QueryGateway {
 	}
 
 	private com.rreganjr.requel.service.query.ProjectContentQueryService projectContentQueryService;
+	private com.rreganjr.requel.service.query.ProjectModelQueryService projectModelQueryService;
 
 	/** Issue #274: setter-injected, as the provenance service is. */
 	@org.springframework.beans.factory.annotation.Autowired(required = false)
 	public void setProjectContentQueryService(
 			com.rreganjr.requel.service.query.ProjectContentQueryService projectContentQueryService) {
 		this.projectContentQueryService = projectContentQueryService;
+	}
+
+	/** Issue #580: setter-injected, as the content read is. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setProjectModelQueryService(
+			com.rreganjr.requel.service.query.ProjectModelQueryService projectModelQueryService) {
+		this.projectModelQueryService = projectModelQueryService;
+	}
+
+	@Override
+	public com.rreganjr.requel.service.api.dto.ProjectModelDto getProjectModel(String projectName,
+			String entityTypes) {
+		return serviceRead(() -> {
+			if (projectModelQueryService == null) {
+				throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED,
+						"the project model read is not available");
+			}
+			return projectModelQueryService.read(projectName, entityTypes);
+		});
 	}
 
 	@Override
