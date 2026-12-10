@@ -279,9 +279,15 @@ Choosing an option resolves the issue and:
    case's primary actor and scenario, a scenario's steps, and a story's primary actor.
 2. **Matches by name.** An entity whose name the project already has (of the same type) is linked,
    not copied, and its gaps are filled. Filling only adds: a blank description, the actors, goals
-   and stories it lacks, goal relations between goals the project has, the scenario steps it
-   lacks (appended in the domain's order), and the domain entity's tags. Nothing is overwritten,
-   reordered or removed, and a use case's primary actor never changes.
+   and stories it lacks, goal relations between goals the project has, the domain's steps for a
+   scenario that has none, and the domain entity's tags. Nothing is overwritten, reordered or
+   removed, and a use case's primary actor never changes.
+   A scenario that already has other steps keeps them (other means a different name, role or
+   named actor, or a different order). Instead the project gets an issue on that scenario: "The
+   <domain> domain's version N has different steps for this scenario.", with the answers **Use
+   version N's steps** and **Keep this scenario's steps**. It is raised once per scenario and
+   domain version. Using the domain's steps gives the scenario the domain's steps in order, with
+   their roles; steps that drop out stay in the project. (#581)
 3. **Keeps tags.** A goal tagged `constraint` in the domain is tagged `constraint` in the project.
 4. **Records the source.** Each entity it creates records the domain as its source (provenance
    system `requel-domain`, the domain's key, and the fragment `<version>/<option id or place>`).
@@ -311,7 +317,10 @@ refused, with a message naming both versions.
 
 Adding the version the project has changes nothing (`UNCHANGED`). When a later version is
 loaded, adding it again applies that version (`UPDATED`): its base set is copied, any new first
-questions are raised, and the recorded version moves. It needs `Edit` on annotations and on each
+questions are raised, and the recorded version moves. Every scenario the project has with the name
+of one of the domain's is checked too, since the answers the project chose aren't copied again:
+one whose steps changed gets the "different steps" issue above. That is how a project on the Web
+Application domain's version 1 gets version 2's steps with actor roles. It needs `Edit` on annotations and on each
 kind of entity the base set adds.
 
 The project's domains are part of its XML export (`<appliedDomains>`). A project imported into a

@@ -42,6 +42,8 @@ public class PositionImportDraft {
     private final String domainKey;
     private final Integer domainVersion;
     private final String optionRef;
+    /** #581: useDomainStepsPosition's domain scenario (with domainKey and domainVersion). */
+    private final String domainScenarioName;
     private final Set<String> argumentExternalIds;
     private final java.util.List<ArgumentDraft> arguments;
 
@@ -60,6 +62,7 @@ public class PositionImportDraft {
         this.domainKey = builder.domainKey;
         this.domainVersion = builder.domainVersion;
         this.optionRef = builder.optionRef;
+        this.domainScenarioName = builder.domainScenarioName;
         this.argumentExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.argumentExternalIds));
         this.arguments = java.util.List.copyOf(builder.arguments);
     }
@@ -128,6 +131,10 @@ public class PositionImportDraft {
         return optionRef;
     }
 
+    public String getDomainScenarioName() {
+        return domainScenarioName;
+    }
+
     public Set<String> getArgumentExternalIds() {
         return argumentExternalIds;
     }
@@ -153,6 +160,7 @@ public class PositionImportDraft {
         private String domainKey;
         private Integer domainVersion;
         private String optionRef;
+        private String domainScenarioName;
         private Set<String> argumentExternalIds = new HashSet<>();
         private java.util.List<ArgumentDraft> arguments = new java.util.ArrayList<>();
 
@@ -197,6 +205,9 @@ public class PositionImportDraft {
         }
         public Builder optionRef(String optionRef) {
             this.optionRef = optionRef; return this;
+        }
+        public Builder domainScenarioName(String domainScenarioName) {
+            this.domainScenarioName = domainScenarioName; return this;
         }
         public Builder argumentExternalIds(Set<String> ids) {
             if (ids != null) this.argumentExternalIds.addAll(ids);

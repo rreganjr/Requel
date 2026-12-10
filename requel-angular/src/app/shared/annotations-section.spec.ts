@@ -541,6 +541,7 @@ describe('AnnotationsSectionComponent (method coverage)', () => {
     expect(comp.resolveLabel('SetStepActorPosition')).toBe('Set Actor');
     expect(comp.resolveLabel('AddActorToUseCasePosition')).toBe('Add to Use Case');
     expect(comp.resolveLabel('ApplyDomainOptionPosition')).toBe('Choose');
+    expect(comp.resolveLabel('UseDomainStepsPosition')).toBe('Use'); // #581
     expect(comp.resolveLabel('AddActorPosition')).toBe('Add as Actor');
     expect(comp.resolveLabel('AddGlossaryTermPosition')).toBe('Add to Glossary');
     expect(comp.resolveLabel('IgnorePosition')).toBe('Ignore');

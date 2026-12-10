@@ -104,7 +104,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		DomainCheck check = DomainFileChecker.check(xml);
 		assertThat(check.problems()).isEmpty();
 		assertThat(check.key()).isEqualTo(KEY);
-		assertThat(check.version()).isEqualTo(1);
+		assertThat(check.version()).isEqualTo(2);
 
 		SecurityContextHolder.getContext().setAuthentication(
 				new UsernamePasswordAuthenticationToken("admin", "x", List.of()));
@@ -112,7 +112,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 			assertThat(domainQueries.listDomains()).filteredOn(d -> d.key().equals(KEY))
 					.singleElement().satisfies(d -> {
 						assertThat(d.name()).isEqualTo("Web Application");
-						assertThat(d.version()).isEqualTo(1);
+						assertThat(d.version()).isEqualTo(2);
 						assertThat(d.hidden()).isFalse();
 					});
 		} finally {
@@ -171,9 +171,14 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		assertThat(jdbcTemplate.queryForList("SELECT name FROM scenarios WHERE projectordomain_id = ?"
 				+ " AND type <> 'com.rreganjr.requel.project.Step'", String.class, project.getId()))
 				.containsExactly("Pay for an order");
-		assertThat(stepNames(project, "Pay for an order")).containsExactly(
-				"The visitor reviews what they chose", "The visitor pays through the payment form",
-				"The visitor gets a confirmation on screen and by email");
+		// #581: version 2's steps carry roles, and the Payment Provider takes the payment
+		assertThat(stepRoles(project, "Pay for an order")).containsExactly(
+				"reviews what they chose PRIMARY_ACTOR",
+				"enters their payment details in the payment form PRIMARY_ACTOR",
+				"sends the order total to the payment provider SYSTEM",
+				"takes the payment NAMED Payment Provider",
+				"records the order SYSTEM",
+				"shows a confirmation and emails it SYSTEM");
 		assertThat(constraints(project)).contains("Card data never touches the site",
 				"Runs without technical staff", "Stays within the site builder's features");
 		assertThat(relations(project)).contains(
@@ -207,6 +212,61 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 
 		assertThat(conflicts(project)).containsExactly(
 				"Runs without technical staff Conflicts Someone looks after the servers");
+	}
+
+	/** #581: Check out's sequence diagram shows the Payment Provider taking the payment. */
+	@Test
+	void checkOutsSequenceDiagramShowsThePaymentProvider() throws Exception {
+		Project project = createProject("sequence");
+		addDomain(project);
+		answer(project, PAYMENTS,
+				"Yes, through a hosted checkout (Stripe Checkout, PayPal, the site builder's store)");
+		String key = jdbcTemplate.queryForObject("SELECT entity_key FROM usecases WHERE"
+				+ " projectordomain_id = ? AND name = 'Check out'", String.class, project.getId());
+
+		String puml = asAdmin(() -> queryGateway.getDiagram(project.getName(), "sequence", key, null,
+				null, null, "plantuml")).text();
+
+		assertThat(puml).containsPattern("participant \"Payment Provider\" as N\\d+|actor \"Payment Provider\" as N\\d+")
+				.containsPattern("System -> N\\d+ : sends the order total to the payment provider")
+				.containsPattern("N\\d+ --> System : takes the payment")
+				.contains("P -> System : reviews what they chose");
+	}
+
+	/**
+	 * #581: a project on version 1, updated to version 2, keeps its scenarios' steps and is asked,
+	 * on each scenario whose steps changed, whether to use version 2's; Use gives it the new steps.
+	 */
+	@Test
+	void anUpdateFromVersion1AsksAboutEachChangedScenario() throws Exception {
+		Project project = createProject("update");
+		addDomain(project);
+		// version 1's Check out, as a project on version 1 has it
+		Map<String, Object> scenario = new HashMap<>();
+		scenario.put("projectName", project.getName());
+		scenario.put("name", "Pay for an order");
+		scenario.put("steps", List.of(
+				Map.of("name", "The visitor reviews what they chose", "isScenario", false),
+				Map.of("name", "The visitor pays through the payment form", "isScenario", false),
+				Map.of("name", "The visitor gets a confirmation on screen and by email", "isScenario", false)));
+		asAdmin(() -> commandGateway.execute(new GatewayRequest("EditScenario", scenario, "web-app-it")));
+		jdbcTemplate.update("UPDATE project_domains SET domain_version = 1 WHERE project_id = ?"
+				+ " AND domain_key = ?", project.getId(), KEY);
+
+		AddDomainResultDto result = addDomain(project);
+
+		assertThat(result.outcome()).isEqualTo("UPDATED");
+		String asked = "The Web Application domain's version 2 has different steps for this scenario.";
+		assertThat(openIssues(project)).contains(asked + " LOW");
+		assertThat(stepRoles(project, "Pay for an order")).containsExactly(
+				"The visitor reviews what they chose", "The visitor pays through the payment form",
+				"The visitor gets a confirmation on screen and by email");
+
+		answer(project, asked, "Use version 2's steps.");
+
+		assertThat(stepRoles(project, "Pay for an order")).hasSize(6)
+				.contains("takes the payment NAMED Payment Provider");
+		assertThat(openIssues(project)).noneMatch(i -> i.startsWith(asked));
 	}
 
 	/** #577: the goal graph puts each quality goal above the goals that refine it. */
@@ -287,10 +347,14 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 				+ " WHERE projectordomain_id = ? ORDER BY name", String.class, project.getId());
 	}
 
-	private List<String> stepNames(Project project, String scenario) {
-		return jdbcTemplate.queryForList("SELECT st.name FROM scenarios sc"
+	/** #581: each step of the scenario as "name role named-actor", in order. */
+	private List<String> stepRoles(Project project, String scenario) {
+		return jdbcTemplate.query("SELECT st.name, st.actor_role, a.name FROM scenarios sc"
 				+ " JOIN scenario_steps ss ON ss.scenario_id = sc.id JOIN scenarios st ON st.id = ss.step_id"
-				+ " WHERE sc.projectordomain_id = ? AND sc.name = ? ORDER BY ss.step_index", String.class,
+				+ " LEFT JOIN actors a ON a.id = st.actor_id"
+				+ " WHERE sc.projectordomain_id = ? AND sc.name = ? ORDER BY ss.step_index",
+				(rs, row) -> String.join(" ", java.util.stream.Stream.of(rs.getString(1), rs.getString(2),
+						rs.getString(3)).filter(v -> v != null && !v.isEmpty()).toList()),
 				project.getId(), scenario);
 	}
 

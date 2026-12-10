@@ -99,8 +99,12 @@ public class ResolveIssueWithApplyDomainOptionPositionCommandImpl extends Resolv
 		Project project = getProject();
 		User by = getRepository().get(getEditedBy());
 
-		copier.copy(project, domain, option.getBundle(),
+		DomainBundleCopier.CopyResult copy = copier.copy(project, domain, option.getBundle(),
 				domain.getDomainVersion() + "/" + option.getOptionRef(), by);
+		// #581: scenarios the project already had, with other steps, are asked about
+		for (DomainBundleCopier.DifferingSteps steps : copy.differing()) {
+			raiser.raiseDifferingSteps(project, domain, steps, by);
+		}
 		List<DomainQuestion> raised = new ArrayList<>(option.getRaisedQuestions());
 		raised.sort(Comparator.comparingInt(DomainQuestion::getOrdinal));
 		for (DomainQuestion question : raised) {

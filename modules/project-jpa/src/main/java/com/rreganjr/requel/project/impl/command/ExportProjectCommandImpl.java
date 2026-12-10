@@ -97,6 +97,7 @@ public class ExportProjectCommandImpl extends AbstractProjectCommand implements
 		// #472
 		classes.add(com.rreganjr.requel.project.impl.MergeStepsPosition.class);
 		classes.add(com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class); // #515
+		classes.add(com.rreganjr.requel.project.impl.UseDomainStepsPosition.class); // #581
 		// #468
 		classes.add(com.rreganjr.requel.project.impl.SetStepActorPosition.class);
 		classes.add(com.rreganjr.requel.project.impl.AddActorToUseCasePosition.class);

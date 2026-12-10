@@ -4,8 +4,11 @@
   goals (secure, fast, easy to run) and what every site needs; nine questions add the rest.
   Concrete goals refine their quality goal. The content was reviewed in
   doc/work/2.2/518-web-application-domain-plan.md; a change here is a new version.
+  Version 2 (#581): every step has an actor role (the primary actor, the system, or a named
+  actor such as the Payment Provider) and the system's responses; doc/work/2.2/581-web-
+  application-domain-v2-plan.md.
 -->
-<domain xmlns="http://www.rreganjr.com/requel" key="web-application" version="1">
+<domain xmlns="http://www.rreganjr.com/requel" key="web-application" version="2">
     <name>Web Application</name>
     <description>A starter for a website or web app: who builds it, where it runs, sign-in, payments, traffic, content, privacy, accessibility and search.</description>
 
@@ -303,14 +306,20 @@
     </actors>
 
     <scenarios>
-        <step id="p-sign-up-1" scenarioType="Primary" revision="1">
-            <name>The visitor opens the sign-up page</name>
+        <step id="p-sign-up-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens the sign-up page</name>
         </step>
-        <step id="p-sign-up-2" scenarioType="Primary" revision="1">
-            <name>The visitor enters an email and a password</name>
+        <step id="p-sign-up-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>enters an email and a password</name>
         </step>
-        <step id="p-sign-up-3" scenarioType="Primary" revision="1">
-            <name>The visitor confirms the email from a link sent to it</name>
+        <step id="p-sign-up-3" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>creates the account and sends a confirmation link to the email</name>
+        </step>
+        <step id="p-sign-up-4" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens the confirmation link</name>
+        </step>
+        <step id="p-sign-up-5" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>confirms the email and signs the new user in</name>
         </step>
         <scenario id="sc-sign-up" scenarioType="Primary" revision="1">
             <name>Sign up with an email and a password</name>
@@ -318,16 +327,21 @@
                 <stepRef>p-sign-up-1</stepRef>
                 <stepRef>p-sign-up-2</stepRef>
                 <stepRef>p-sign-up-3</stepRef>
+                <stepRef>p-sign-up-4</stepRef>
+                <stepRef>p-sign-up-5</stepRef>
             </steps>
         </scenario>
-        <step id="p-sign-in-1" scenarioType="Primary" revision="1">
-            <name>The user opens the sign-in page</name>
+        <step id="p-sign-in-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens the sign-in page</name>
         </step>
-        <step id="p-sign-in-2" scenarioType="Primary" revision="1">
-            <name>The user enters their email and password</name>
+        <step id="p-sign-in-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>enters their email and password</name>
         </step>
-        <step id="p-sign-in-3" scenarioType="Primary" revision="1">
-            <name>The user lands on their account page</name>
+        <step id="p-sign-in-3" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>checks the email and password</name>
+        </step>
+        <step id="p-sign-in-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the user's account page</name>
         </step>
         <scenario id="sc-sign-in" scenarioType="Primary" revision="1">
             <name>Sign in with an email and a password</name>
@@ -335,16 +349,23 @@
                 <stepRef>p-sign-in-1</stepRef>
                 <stepRef>p-sign-in-2</stepRef>
                 <stepRef>p-sign-in-3</stepRef>
+                <stepRef>p-sign-in-4</stepRef>
             </steps>
         </scenario>
-        <step id="p-reset-password-1" scenarioType="Primary" revision="1">
-            <name>The user asks for a reset on the sign-in page</name>
+        <step id="p-reset-password-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>asks for a password reset on the sign-in page</name>
         </step>
-        <step id="p-reset-password-2" scenarioType="Primary" revision="1">
-            <name>The user opens the link sent to their email</name>
+        <step id="p-reset-password-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>sends a reset link to the account's email</name>
         </step>
-        <step id="p-reset-password-3" scenarioType="Primary" revision="1">
-            <name>The user sets a new password</name>
+        <step id="p-reset-password-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens the reset link</name>
+        </step>
+        <step id="p-reset-password-4" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>sets a new password</name>
+        </step>
+        <step id="p-reset-password-5" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>saves the new password and signs the user in</name>
         </step>
         <scenario id="sc-reset-password" scenarioType="Primary" revision="1">
             <name>Reset a password by email</name>
@@ -352,16 +373,22 @@
                 <stepRef>p-reset-password-1</stepRef>
                 <stepRef>p-reset-password-2</stepRef>
                 <stepRef>p-reset-password-3</stepRef>
+                <stepRef>p-reset-password-4</stepRef>
+                <stepRef>p-reset-password-5</stepRef>
             </steps>
         </scenario>
-        <step id="p-sign-in-sso-1" scenarioType="Primary" revision="1">
-            <name>The user picks the identity provider on the sign-in page</name>
+        <step id="p-sign-in-sso-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>picks the identity provider on the sign-in page</name>
         </step>
-        <step id="p-sign-in-sso-2" scenarioType="Primary" revision="1">
-            <name>The user signs in with the identity provider</name>
+        <step id="p-sign-in-sso-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>sends the user to the identity provider</name>
         </step>
-        <step id="p-sign-in-sso-3" scenarioType="Primary" revision="1">
-            <name>The user returns to the site signed in</name>
+        <step id="p-sign-in-sso-3" actorRole="NAMED" scenarioType="Primary" revision="1">
+            <actorRef>a-idp</actorRef>
+            <name>checks who the user is and sends them back to the site</name>
+        </step>
+        <step id="p-sign-in-sso-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>signs the user in and shows their account page</name>
         </step>
         <scenario id="sc-sign-in-sso" scenarioType="Primary" revision="1">
             <name>Sign in through the identity provider</name>
@@ -369,16 +396,27 @@
                 <stepRef>p-sign-in-sso-1</stepRef>
                 <stepRef>p-sign-in-sso-2</stepRef>
                 <stepRef>p-sign-in-sso-3</stepRef>
+                <stepRef>p-sign-in-sso-4</stepRef>
             </steps>
         </scenario>
-        <step id="p-checkout-1" scenarioType="Primary" revision="1">
-            <name>The visitor reviews what they chose</name>
+        <step id="p-checkout-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>reviews what they chose</name>
         </step>
-        <step id="p-checkout-2" scenarioType="Primary" revision="1">
-            <name>The visitor pays through the payment form</name>
+        <step id="p-checkout-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>enters their payment details in the payment form</name>
         </step>
-        <step id="p-checkout-3" scenarioType="Primary" revision="1">
-            <name>The visitor gets a confirmation on screen and by email</name>
+        <step id="p-checkout-3" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>sends the order total to the payment provider</name>
+        </step>
+        <step id="p-checkout-4" actorRole="NAMED" scenarioType="Primary" revision="1">
+            <actorRef>a-payments</actorRef>
+            <name>takes the payment</name>
+        </step>
+        <step id="p-checkout-5" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>records the order</name>
+        </step>
+        <step id="p-checkout-6" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows a confirmation and emails it</name>
         </step>
         <scenario id="sc-checkout" scenarioType="Primary" revision="1">
             <name>Pay for an order</name>
@@ -386,16 +424,26 @@
                 <stepRef>p-checkout-1</stepRef>
                 <stepRef>p-checkout-2</stepRef>
                 <stepRef>p-checkout-3</stepRef>
+                <stepRef>p-checkout-4</stepRef>
+                <stepRef>p-checkout-5</stepRef>
+                <stepRef>p-checkout-6</stepRef>
             </steps>
         </scenario>
-        <step id="p-cancel-subscription-1" scenarioType="Primary" revision="1">
-            <name>The user opens their subscription</name>
+        <step id="p-cancel-subscription-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens their subscription</name>
         </step>
-        <step id="p-cancel-subscription-2" scenarioType="Primary" revision="1">
-            <name>The user chooses to cancel</name>
+        <step id="p-cancel-subscription-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>chooses to cancel</name>
         </step>
-        <step id="p-cancel-subscription-3" scenarioType="Primary" revision="1">
-            <name>The user gets a confirmation of the end date</name>
+        <step id="p-cancel-subscription-3" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>tells the payment provider to stop the recurring payment</name>
+        </step>
+        <step id="p-cancel-subscription-4" actorRole="NAMED" scenarioType="Primary" revision="1">
+            <actorRef>a-payments</actorRef>
+            <name>stops the recurring payment</name>
+        </step>
+        <step id="p-cancel-subscription-5" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows and emails the date the subscription ends</name>
         </step>
         <scenario id="sc-cancel-subscription" scenarioType="Primary" revision="1">
             <name>Cancel from the subscription page</name>
@@ -403,16 +451,21 @@
                 <stepRef>p-cancel-subscription-1</stepRef>
                 <stepRef>p-cancel-subscription-2</stepRef>
                 <stepRef>p-cancel-subscription-3</stepRef>
+                <stepRef>p-cancel-subscription-4</stepRef>
+                <stepRef>p-cancel-subscription-5</stepRef>
             </steps>
         </scenario>
-        <step id="p-publish-page-1" scenarioType="Primary" revision="1">
-            <name>The editor writes the page</name>
+        <step id="p-publish-page-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>writes the page</name>
         </step>
-        <step id="p-publish-page-2" scenarioType="Primary" revision="1">
-            <name>The editor previews the page</name>
+        <step id="p-publish-page-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>previews the page</name>
         </step>
-        <step id="p-publish-page-3" scenarioType="Primary" revision="1">
-            <name>The editor publishes the page</name>
+        <step id="p-publish-page-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>publishes the page</name>
+        </step>
+        <step id="p-publish-page-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>puts the page on the live site</name>
         </step>
         <scenario id="sc-publish-page" scenarioType="Primary" revision="1">
             <name>Write, preview and publish a page</name>
@@ -420,16 +473,25 @@
                 <stepRef>p-publish-page-1</stepRef>
                 <stepRef>p-publish-page-2</stepRef>
                 <stepRef>p-publish-page-3</stepRef>
+                <stepRef>p-publish-page-4</stepRef>
             </steps>
         </scenario>
-        <step id="p-report-post-1" scenarioType="Primary" revision="1">
-            <name>The visitor reports a post and says why</name>
+        <step id="p-report-post-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>reports a post and says why</name>
         </step>
-        <step id="p-report-post-2" scenarioType="Primary" revision="1">
-            <name>A moderator reviews the report</name>
+        <step id="p-report-post-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>adds the report to the moderation queue</name>
         </step>
-        <step id="p-report-post-3" scenarioType="Primary" revision="1">
-            <name>The moderator removes the post or keeps it</name>
+        <step id="p-report-post-3" actorRole="NAMED" scenarioType="Primary" revision="1">
+            <actorRef>a-moderator</actorRef>
+            <name>reviews the report</name>
+        </step>
+        <step id="p-report-post-4" actorRole="NAMED" scenarioType="Primary" revision="1">
+            <actorRef>a-moderator</actorRef>
+            <name>removes the post or keeps it</name>
+        </step>
+        <step id="p-report-post-5" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>tells the visitor what was decided</name>
         </step>
         <scenario id="sc-report-post" scenarioType="Primary" revision="1">
             <name>Report a post and have it reviewed</name>
@@ -437,16 +499,21 @@
                 <stepRef>p-report-post-1</stepRef>
                 <stepRef>p-report-post-2</stepRef>
                 <stepRef>p-report-post-3</stepRef>
+                <stepRef>p-report-post-4</stepRef>
+                <stepRef>p-report-post-5</stepRef>
             </steps>
         </scenario>
-        <step id="p-data-request-1" scenarioType="Primary" revision="1">
-            <name>The visitor asks for their data or its deletion</name>
+        <step id="p-data-request-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>asks for their data or its deletion</name>
         </step>
-        <step id="p-data-request-2" scenarioType="Primary" revision="1">
-            <name>The site confirms who they are</name>
+        <step id="p-data-request-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>emails a link to the account's address to check who is asking</name>
         </step>
-        <step id="p-data-request-3" scenarioType="Primary" revision="1">
-            <name>The site sends the data or confirms the deletion</name>
+        <step id="p-data-request-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens the link to confirm the request</name>
+        </step>
+        <step id="p-data-request-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>sends the data or confirms the deletion</name>
         </step>
         <scenario id="sc-data-request" scenarioType="Primary" revision="1">
             <name>Request personal data or its deletion</name>
@@ -454,6 +521,7 @@
                 <stepRef>p-data-request-1</stepRef>
                 <stepRef>p-data-request-2</stepRef>
                 <stepRef>p-data-request-3</stepRef>
+                <stepRef>p-data-request-4</stepRef>
             </steps>
         </scenario>
     </scenarios>

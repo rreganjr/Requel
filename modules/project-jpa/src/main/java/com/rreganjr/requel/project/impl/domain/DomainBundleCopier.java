@@ -94,8 +94,14 @@ import com.rreganjr.requel.tagging.TagImportHandler;
  * needs to exist (a use case's primary actor and scenario, a scenario's steps and sub-scenarios, a
  * story's primary actor). An existing one is linked and its gaps are filled: a blank description,
  * the actors, goals and stories it lacks, goal relations it lacks between goals the project has,
- * scenario steps it lacks (appended in the domain's order), and the domain entity's tags. Nothing
- * is overwritten, reordered or removed, and a use case's primary actor is never changed.
+ * the steps of a scenario that has none, and the domain entity's tags. Nothing is overwritten,
+ * reordered or removed, and a use case's primary actor is never changed.
+ *
+ * <p>
+ * #581: a project scenario that has steps other than the domain scenario's (by name, role and
+ * named actor, in order) keeps its steps; the pair is reported in {@link CopyResult#differing()}
+ * so the caller can ask, through {@link DomainQuestionRaiser#raiseDifferingSteps}, whether to use
+ * the domain's steps ({@link #replaceSteps}).
  *
  * <p>
  * Each entity it creates is linked, through #272's provenance, to the source
@@ -124,7 +130,12 @@ public class DomainBundleCopier {
 	 * What a copy did: the project entities it created and the existing ones it linked, each in
 	 * the order it reached them.
 	 */
-	public record CopyResult(List<ProjectOrDomainEntity> created, List<ProjectOrDomainEntity> linked) {
+	public record CopyResult(List<ProjectOrDomainEntity> created, List<ProjectOrDomainEntity> linked,
+			List<DifferingSteps> differing) {
+	}
+
+	/** #581: a project scenario whose steps differ from those of the domain scenario of its name. */
+	public record DifferingSteps(Scenario projectScenario, Scenario domainScenario) {
 	}
 
 	private final ProjectRepository projectRepository;
@@ -227,7 +238,81 @@ public class DomainBundleCopier {
 		copy.links();
 		copy.tags();
 		copy.provenance(domain, fragment);
-		return new CopyResult(List.copyOf(copy.created), List.copyOf(copy.linked));
+		return new CopyResult(List.copyOf(copy.created), List.copyOf(copy.linked),
+				List.copyOf(copy.differing));
+	}
+
+	/**
+	 * #581: give {@code projectScenario} the steps of {@code domainScenario}, in its order, with
+	 * their roles and named actors. A step the project has by name is used as it is; the others
+	 * (and a named actor the project lacks) are created. Steps that drop out stay in the project,
+	 * as when a step is removed in the editor.
+	 */
+	public CopyResult replaceSteps(Project project, Domain domain, Scenario projectScenario,
+			Scenario domainScenario, User by) throws Exception {
+		project = EntityProxyInterceptor.unwrap(projectRepository.get(project));
+		by = EntityProxyInterceptor.unwrap(projectRepository.get(by));
+		Copy copy = new Copy(project, by);
+		Scenario target = EntityProxyInterceptor.unwrap(projectRepository.get(projectScenario));
+		List<EditScenarioStepCommand> steps = new ArrayList<>();
+		for (Step step : domainScenario.getSteps()) {
+			steps.add(copy.stepCommand(step));
+		}
+		EditScenarioCommand command = commands.newEditScenarioCommand();
+		command.setEditedBy(by);
+		command.setProjectOrDomain(project);
+		command.setScenario(target);
+		command.setStepCommands(steps);
+		commandHandler.execute(command);
+		copy.provenance(domain, domain.getDomainVersion() + "/steps");
+		return new CopyResult(List.copyOf(copy.created), List.copyOf(copy.linked),
+				List.copyOf(copy.differing));
+	}
+
+	/**
+	 * #581: the project's scenarios, named as one of the domain's, whose steps differ from it. A
+	 * domain update (#516) asks about these, since the options a project chose aren't copied again.
+	 */
+	public List<DifferingSteps> differingScenarios(Project project, Domain domain) {
+		Project target = EntityProxyInterceptor.unwrap(projectRepository.get(project));
+		List<Scenario> scenarios = new ArrayList<>();
+		for (ProjectOrDomainEntity entity : domain.getProjectEntities()) {
+			Object real = org.hibernate.Hibernate.unproxy(EntityProxyInterceptor.unwrap(entity));
+			if (real instanceof Scenario scenario) {
+				scenarios.add(scenario);
+			}
+		}
+		scenarios.sort(java.util.Comparator.comparing(Scenario::getName, String.CASE_INSENSITIVE_ORDER));
+		List<DifferingSteps> differing = new ArrayList<>();
+		for (Scenario source : scenarios) {
+			Scenario existing = find(() -> projectRepository.findScenarioByProjectOrDomainAndName(target,
+					source.getName()));
+			if (existing != null && !existing.getSteps().isEmpty()
+					&& !sameSteps(existing.getSteps(), source.getSteps())) {
+				differing.add(new DifferingSteps(existing, source));
+			}
+		}
+		return differing;
+	}
+
+	/** #581: the same steps, by kind, name, role and named actor, in the same order. */
+	static boolean sameSteps(List<? extends Step> a, List<? extends Step> b) {
+		if (a.size() != b.size()) {
+			return false;
+		}
+		for (int i = 0; i < a.size(); i++) {
+			if (!stepKey(a.get(i)).equals(stepKey(b.get(i)))) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static String stepKey(Step step) {
+		Step real = (Step) org.hibernate.Hibernate.unproxy(EntityProxyInterceptor.unwrap(step));
+		return (real instanceof Scenario ? "scenario:" : "step:") + normalize(real.getName()) + "|"
+				+ (real.getActorRole() == null ? "" : real.getActorRole().name()) + "|"
+				+ (real.getActor() == null ? "" : normalize(real.getActor().getName()));
 	}
 
 	/** One copy's state: the domain entity each project entity came from. */
@@ -237,6 +322,7 @@ public class DomainBundleCopier {
 		private final Map<Object, ProjectOrDomainEntity> copies = new LinkedHashMap<>();
 		private final List<ProjectOrDomainEntity> created = new ArrayList<>();
 		private final List<ProjectOrDomainEntity> linked = new ArrayList<>();
+		private final List<DifferingSteps> differing = new ArrayList<>();
 
 		Copy(Project project, User by) {
 			this.project = project;
@@ -381,19 +467,15 @@ public class DomainBundleCopier {
 				record(source, copy, true);
 				return copy;
 			}
-			// Fill: a blank description, and the domain's steps the scenario doesn't have, appended.
-			Set<String> have = new LinkedHashSet<>();
-			for (Step step : existing.getSteps()) {
-				have.add(normalize(step.getName()));
-			}
-			List<Step> missing = new ArrayList<>();
-			for (Step step : source.getSteps()) {
-				if (have.add(normalize(step.getName()))) {
-					missing.add(step);
-				}
+			// Fill: a blank description, and the domain's steps when the scenario has none. #581: a
+			// scenario with other steps keeps them, and the caller asks whether to use the domain's.
+			boolean hasSteps = !existing.getSteps().isEmpty();
+			boolean steps = !hasSteps && !source.getSteps().isEmpty();
+			if (hasSteps && !sameSteps(existing.getSteps(), source.getSteps())) {
+				differing.add(new DifferingSteps(existing, source));
 			}
 			boolean text = fills(existing, source);
-			if (missing.isEmpty() && !text) {
+			if (!steps && !text) {
 				record(source, existing, false);
 				return existing;
 			}
@@ -404,15 +486,12 @@ public class DomainBundleCopier {
 			if (text) {
 				command.setText(textOf(source));
 			}
-			if (!missing.isEmpty()) {
-				List<EditScenarioStepCommand> steps = new ArrayList<>();
-				for (Step step : existing.getSteps()) {
-					steps.add(keep(step));
+			if (steps) {
+				List<EditScenarioStepCommand> stepCommands = new ArrayList<>();
+				for (Step step : source.getSteps()) {
+					stepCommands.add(stepCommand(step));
 				}
-				for (Step step : missing) {
-					steps.add(stepCommand(step));
-				}
-				command.setStepCommands(steps);
+				command.setStepCommands(stepCommands);
 			}
 			Scenario copy = commandHandler.execute(command).getScenario();
 			record(source, copy, false);
