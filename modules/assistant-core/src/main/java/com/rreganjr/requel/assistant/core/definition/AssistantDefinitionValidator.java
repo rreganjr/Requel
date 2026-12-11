@@ -52,7 +52,7 @@ public class AssistantDefinitionValidator {
 
 	/** Entity types a review can target ({@code AiReviewService.REVIEWABLE_TYPES}). */
 	public static final Set<String> REVIEWABLE_TYPES = Set.of("Goal", "Story", "Actor", "UseCase",
-			"Scenario", "Step", "GlossaryTerm");
+			"Scenario", "Step", "GlossaryTerm", "SolutionElement");
 
 	/**
 	 * Issue #261: the built-in context provider ids, used when no {@code ContextProviderRegistry}

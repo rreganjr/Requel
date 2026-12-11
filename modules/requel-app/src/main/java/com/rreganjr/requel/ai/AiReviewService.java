@@ -85,12 +85,14 @@ public class AiReviewService {
 			"Scenario", Scenario.class,
 			"Step", Step.class,
 			// #263: reviewable, with its own definition and the glossary-related provider
-			"GlossaryTerm", GlossaryTerm.class);
+			"GlossaryTerm", GlossaryTerm.class,
+			// #582: the fallback review definition covers it
+			"SolutionElement", com.rreganjr.requel.project.SolutionElement.class);
 
 	/** #387: how an unavailable reason names a type's entities. */
 	private static final Map<String, String> TYPE_PLURALS = Map.of("Goal", "goals", "Story",
 			"stories", "Actor", "actors", "UseCase", "use cases", "Scenario", "scenarios", "Step",
-			"steps", "GlossaryTerm", "glossary terms");
+			"steps", "GlossaryTerm", "glossary terms", "SolutionElement", "solution elements");
 
 	/** #387: run statuses that mean a review is still in flight. */
 	private static final List<String> IN_FLIGHT = List.of("QUEUED", "RUNNING");

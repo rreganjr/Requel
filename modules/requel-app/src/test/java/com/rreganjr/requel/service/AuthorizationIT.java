@@ -490,6 +490,104 @@ public class AuthorizationIT extends AbstractIntegrationTestCase {
     }
 
     // -------------------------------------------------------------------------
+    // #582 solution elements — SolutionElement[Edit]/[Delete], implied by Actor's
+    // -------------------------------------------------------------------------
+
+    @Test
+    void anActorEditorCanCreateAndEditASolutionElement() throws Exception {
+        String name = "editor-system-" + System.currentTimeMillis();
+        mockMvc.perform(post("/api/commands/EditSolutionElement")
+                        .header("Authorization", "Bearer " + editorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "projectName", testProjectName, "name", name, "kind", "SYSTEM"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void aReaderOrADeleterCannotEditASolutionElement() throws Exception {
+        for (String token : List.of(deleterToken, noAccessToken)) {
+            mockMvc.perform(post("/api/commands/EditSolutionElement")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "projectName", testProjectName,
+                                    "name", "refused-" + System.nanoTime(), "kind", "SYSTEM"))))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void anEditorBuildsMovesAndReadsBackASolutionTree() throws Exception {
+        long ts = System.currentTimeMillis();
+        Long shop = createElementOverRest(Map.of("projectName", testProjectName,
+                "name", "rest-shop-" + ts, "kind", "SYSTEM"));
+        Long other = createElementOverRest(Map.of("projectName", testProjectName,
+                "name", "rest-other-" + ts, "kind", "system", "external", true,
+                "technology", "SaaS"));
+        Long api = createElementOverRest(Map.of("projectName", testProjectName,
+                "name", "rest-api-" + ts, "kind", "CONTAINER", "parentId", shop,
+                "description", "Serves the apps."));
+
+        mockMvc.perform(post("/api/commands/MoveSolutionElement")
+                        .header("Authorization", "Bearer " + editorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("projectName",
+                                testProjectName, "solutionElementId", api, "parentId", other))))
+                .andExpect(status().isOk());
+
+        MvcResult detail = mockMvc.perform(get("/api/projects/{name}/solution-elements/{id}",
+                        testProjectName, api).header("Authorization", "Bearer " + editorToken))
+                .andExpect(status().isOk()).andReturn();
+        Map<?, ?> element = objectMapper.readValue(detail.getResponse().getContentAsString(), Map.class);
+        org.assertj.core.api.Assertions.assertThat(((Map<?, ?>) element.get("parent")).get("id"))
+                .isEqualTo(other.intValue());
+        org.assertj.core.api.Assertions.assertThat(element.get("depth")).isEqualTo(1);
+
+        MvcResult list = mockMvc.perform(get("/api/projects/{name}/solution-elements", testProjectName)
+                        .header("Authorization", "Bearer " + editorToken))
+                .andExpect(status().isOk()).andReturn();
+        List<?> elements = objectMapper.readValue(list.getResponse().getContentAsString(), List.class);
+        List<Object> ids = elements.stream().<Object>map(e -> ((Map<?, ?>) e).get("id")).toList();
+        org.assertj.core.api.Assertions.assertThat(ids.indexOf(api.intValue()))
+                .isEqualTo(ids.indexOf(other.intValue()) + 1);
+        mockMvc.perform(get("/api/projects/{name}/solution-elements/{id}", testProjectName, -1L)
+                        .header("Authorization", "Bearer " + editorToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/projects/{name}/solution-elements", testProjectName)
+                        .header("Authorization", "Bearer " + noAccessToken))
+                .andExpect(status().isForbidden());
+    }
+
+    private Long createElementOverRest(Map<String, Object> input) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/commands/EditSolutionElement")
+                        .header("Authorization", "Bearer " + editorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(input)))
+                .andExpect(status().isOk()).andReturn();
+        Map<?, ?> body = objectMapper.readValue(result.getResponse().getContentAsString(), Map.class);
+        Object dto = body.get("entity");
+        return ((Number) ((Map<?, ?>) dto).get("id")).longValue();
+    }
+
+    @Test
+    void anActorDeleterCanDeleteASolutionElementAndAnEditorCannot() throws Exception {
+        Long id = createSolutionElementForDeleteTest("delete-system-" + System.currentTimeMillis());
+        String delete = objectMapper.writeValueAsString(Map.of(
+                "projectName", testProjectName, "solutionElementId", id));
+        mockMvc.perform(post("/api/commands/DeleteSolutionElement")
+                        .header("Authorization", "Bearer " + editorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(delete))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/commands/DeleteSolutionElement")
+                        .header("Authorization", "Bearer " + deleterToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(delete))
+                .andExpect(status().isOk());
+    }
+
+    // -------------------------------------------------------------------------
     // EditUserStakeholder — requires Stakeholder[Edit]
     // SystemAdminUserRole does NOT grant project access — stakeholder permissions only.
     // TDD: editor→200, admin(no perms)→403, granter→403, noaccess→403
@@ -1321,6 +1419,18 @@ public class AuthorizationIT extends AbstractIntegrationTestCase {
         cmd.setText("delete target");
         cmd = getCommandHandler().execute(cmd);
         return cmd.getActor().getId();
+    }
+
+    private Long createSolutionElementForDeleteTest(String name) throws Exception {
+        Project project = getProjectRepository().findProjectByName(testProjectName);
+        User editor = getUserRepository().findUserByUsername(editorUsername);
+        com.rreganjr.requel.project.command.EditSolutionElementCommand cmd =
+                getProjectCommandFactory().newEditSolutionElementCommand();
+        cmd.setEditedBy(editor);
+        cmd.setProjectOrDomain(project);
+        cmd.setName(name);
+        cmd.setKind(com.rreganjr.requel.project.SolutionElementKind.SYSTEM);
+        return getCommandHandler().execute(cmd).getSolutionElement().getId();
     }
 
     private String loginAndGetToken(String username, String password) throws Exception {

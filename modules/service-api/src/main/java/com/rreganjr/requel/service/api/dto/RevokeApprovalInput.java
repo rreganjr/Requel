@@ -28,7 +28,7 @@ import jakarta.validation.constraints.NotNull;
 /**
  * #501: RevokeApproval input.
  *
- * @param entityType Goal, Story, UseCase, Scenario, Actor or GlossaryTerm
+ * @param entityType Goal, Story, UseCase, Scenario, Actor, GlossaryTerm or SolutionElement
  */
 @CommandDescription(value = "Withdraws the approval of a goal, story, use case, scenario, actor or"
         + " glossary term (entityType, entityId): it goes back to Draft and the approver, time and"

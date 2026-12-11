@@ -36,7 +36,8 @@ import jakarta.validation.constraints.Size;
  *
  * @param projectName   the project
  * @param command       the edit command that writes the entity: EditGoal, EditStory, EditActor,
- *                      EditUseCase, EditScenario, EditGlossaryTerm or EditNonUserStakeholder
+ *                      EditUseCase, EditScenario, EditGlossaryTerm, EditNonUserStakeholder or
+ *                      EditSolutionElement
  * @param input         that command's input, without its id (Requel fills it in)
  * @param system        the source family, e.g. jira
  * @param externalId    the source's own identifier, e.g. PROJ-1234
@@ -68,9 +69,9 @@ public record UpsertFromSourceInput(
         @NotBlank String projectName,
         @NotBlank
         @Pattern(regexp = "EditGoal|EditStory|EditActor|EditUseCase|EditScenario|EditGlossaryTerm"
-                + "|EditNonUserStakeholder",
+                + "|EditNonUserStakeholder|EditSolutionElement",
                 message = "must be one of EditGoal, EditStory, EditActor, EditUseCase, EditScenario,"
-                        + " EditGlossaryTerm, EditNonUserStakeholder")
+                        + " EditGlossaryTerm, EditNonUserStakeholder, EditSolutionElement")
         String command,
         @NotNull Map<String, Object> input,
         @NotBlank @Size(max = 40) String system,

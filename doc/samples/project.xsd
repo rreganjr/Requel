@@ -461,6 +461,33 @@
     </xs:complexContent>
   </xs:complexType>
 
+  <!-- #582: a part of the solution. A SYSTEM holds CONTAINERs, a CONTAINER holds COMPONENTs, a
+       COMPONENT or MODULE holds MODULEs; the nesting is the tree. external is true only on a
+       SYSTEM someone else builds. -->
+  <xs:complexType name="solutionElement">
+    <xs:complexContent>
+      <xs:extension base="tns:abstractTextEntity">
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+          <xs:element name="name" type="tns:artifactName" form="qualified"/>
+          <xs:element name="technology" type="xs:string" form="qualified"/>
+          <xs:element name="solutionElement" type="tns:solutionElement" form="qualified"/>
+        </xs:choice>
+        <xs:attribute name="id" type="xs:ID"/>
+        <xs:attribute name="kind" type="tns:solutionElementKind" use="required"/>
+        <xs:attribute name="external" type="xs:boolean"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:simpleType name="solutionElementKind">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="SYSTEM"/>
+      <xs:enumeration value="CONTAINER"/>
+      <xs:enumeration value="COMPONENT"/>
+      <xs:enumeration value="MODULE"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="reviewStatus">
     <xs:restriction base="xs:string">
       <xs:enumeration value="Draft"/>
@@ -470,10 +497,11 @@
   </xs:simpleType>
 
   <!-- #542: an entity's key, a two-letter type prefix (GO goal, ST story, AC actor, UC use case,
-       SC scenario, SP step, GT glossary term), a hyphen and six Crockford base32 characters. -->
+       SC scenario, SP step, GT glossary term, SE solution element (#582)), a hyphen and six
+       Crockford base32 characters. -->
   <xs:simpleType name="entityKey">
     <xs:restriction base="xs:string">
-      <xs:pattern value="(GO|ST|AC|UC|SC|SP|GT)-[0-9A-HJKMNP-TV-Z]{6}"/>
+      <xs:pattern value="(GO|ST|AC|UC|SC|SP|GT|SE)-[0-9A-HJKMNP-TV-Z]{6}"/>
     </xs:restriction>
   </xs:simpleType>
 
@@ -857,6 +885,16 @@
                 <xs:sequence>
                   <xs:element name="assistantDefinition" type="tns:assistantDefinition"
                               form="qualified" minOccurs="0" maxOccurs="unbounded"/>
+                </xs:sequence>
+              </xs:complexType>
+            </xs:element>
+            <!-- #582: the solution tree, each system with its descendants nested. Optional: files
+                 from before 2.2 have none. -->
+            <xs:element name="solutionElements" form="qualified" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="solutionElement" type="tns:solutionElement" form="qualified"
+                              minOccurs="0" maxOccurs="unbounded"/>
                 </xs:sequence>
               </xs:complexType>
             </xs:element>

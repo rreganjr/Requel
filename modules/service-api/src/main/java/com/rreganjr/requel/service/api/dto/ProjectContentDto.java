@@ -46,6 +46,17 @@ public record ProjectContentDto(
         List<UseCaseContentDto> useCases,
         List<ScenarioContentDto> scenarios,
         List<StepContentDto> steps,
-        List<GlossaryTermContentDto> glossary
+        List<GlossaryTermContentDto> glossary,
+        /** #582: in tree order. */
+        List<SolutionElementContentDto> solutionElements
 ) {
+    /** Without the #582 solution elements. */
+    public ProjectContentDto(ProjectDto project, String annotations, int characters,
+            int maxCharacters, List<StakeholderContentDto> stakeholders, List<GoalContentDto> goals,
+            List<StoryContentDto> stories, List<ActorContentDto> actors,
+            List<UseCaseContentDto> useCases, List<ScenarioContentDto> scenarios,
+            List<StepContentDto> steps, List<GlossaryTermContentDto> glossary) {
+        this(project, annotations, characters, maxCharacters, stakeholders, goals, stories, actors,
+                useCases, scenarios, steps, glossary, List.of());
+    }
 }

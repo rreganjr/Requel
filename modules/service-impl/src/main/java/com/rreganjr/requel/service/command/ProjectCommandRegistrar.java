@@ -581,6 +581,67 @@ public class ProjectCommandRegistrar {
                     c.setExpectedVersion(i.version()); // #296: was accepted and dropped
                 });
 
+        // #582 Solution elements
+        registry.register("EditSolutionElement",
+                com.rreganjr.requel.service.api.dto.EditSolutionElementInput.class,
+                factory::newEditSolutionElementCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.EditSolutionElementCommand c =
+                            (com.rreganjr.requel.project.command.EditSolutionElementCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.EditSolutionElementInput i =
+                            (com.rreganjr.requel.service.api.dto.EditSolutionElementInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    if (i.solutionElementId() != null) {
+                        c.setSolutionElement(findSolutionElementById(project, i.solutionElementId()));
+                        c.setExpectedVersion(i.version());
+                    }
+                    c.setName(i.name());
+                    c.setText(i.description());
+                    if (i.kind() != null) {
+                        c.setKind(com.rreganjr.requel.project.SolutionElementKind.parse(i.kind()));
+                    }
+                    if (i.parentId() != null) {
+                        c.setParent(findSolutionElementById(project, i.parentId()));
+                    }
+                    c.setTechnology(i.technology());
+                    c.setExternal(i.external());
+                    c.setProjectOrDomain(project);
+                },
+                null,
+                cmd -> ProjectQueryController.toSolutionElementDto(
+                        ((com.rreganjr.requel.project.command.EditSolutionElementCommand) cmd)
+                                .getSolutionElement(), true));
+
+        registry.register("MoveSolutionElement",
+                com.rreganjr.requel.service.api.dto.MoveSolutionElementInput.class,
+                factory::newMoveSolutionElementCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.MoveSolutionElementCommand c =
+                            (com.rreganjr.requel.project.command.MoveSolutionElementCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.MoveSolutionElementInput i =
+                            (com.rreganjr.requel.service.api.dto.MoveSolutionElementInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setSolutionElement(findSolutionElementById(project, i.solutionElementId()));
+                    c.setParent(i.parentId() == null ? null : findSolutionElementById(project, i.parentId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toSolutionElementDto(
+                        ((com.rreganjr.requel.project.command.MoveSolutionElementCommand) cmd)
+                                .getSolutionElement(), true));
+
+        registry.register("DeleteSolutionElement",
+                com.rreganjr.requel.service.api.dto.DeleteSolutionElementInput.class,
+                factory::newDeleteSolutionElementCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.DeleteSolutionElementCommand c =
+                            (com.rreganjr.requel.project.command.DeleteSolutionElementCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.DeleteSolutionElementInput i =
+                            (com.rreganjr.requel.service.api.dto.DeleteSolutionElementInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setSolutionElement(findSolutionElementById(project, i.solutionElementId()));
+                    c.setExpectedVersion(i.version());
+                });
+
         // Use Cases & Scenarios
         registry.register("EditUseCase", EditUseCaseInput.class,
                 factory::newEditUseCaseCommand,
@@ -1161,8 +1222,9 @@ public class ProjectCommandRegistrar {
             case "Scenario" -> findScenarioById(project, entityId);
             case "Actor" -> findActorById(project, entityId);
             case "GlossaryTerm" -> findTermById(project, entityId);
+            case "SolutionElement" -> findSolutionElementById(project, entityId); // #582
             default -> throw new IllegalArgumentException("entityType must be Goal, Story, UseCase,"
-                    + " Scenario, Actor or GlossaryTerm: " + entityType);
+                    + " Scenario, Actor, GlossaryTerm or SolutionElement: " + entityType);
         };
     }
 
@@ -1174,6 +1236,9 @@ public class ProjectCommandRegistrar {
         if (entity instanceof Scenario sc) return ProjectQueryController.toScenarioDetailDto(sc);
         if (entity instanceof Actor a) return ProjectQueryController.toActorDetailDto(a);
         if (entity instanceof GlossaryTerm t) return ProjectQueryController.toGlossaryTermDetailDto(t);
+        if (entity instanceof com.rreganjr.requel.project.SolutionElement e) {
+            return ProjectQueryController.toSolutionElementDto(e, true); // #582
+        }
         throw new IllegalStateException("not a reviewable: " + entity);
     }
 
@@ -1366,6 +1431,13 @@ public class ProjectCommandRegistrar {
             if (a.getId().equals(actorId)) return a;
         }
         throw new NotFoundInputException("Actor not found: " + actorId);
+    }
+
+    private static com.rreganjr.requel.project.SolutionElement findSolutionElementById(Project project, Long id) {
+        for (com.rreganjr.requel.project.SolutionElement e : project.getSolutionElements()) {
+            if (e.getId().equals(id)) return e;
+        }
+        throw new NotFoundInputException("SolutionElement not found: " + id);
     }
 
     private static List<EntityReferenceDto> refs(List<ReplaceTermTextCommand.Outcome> outcomes) {

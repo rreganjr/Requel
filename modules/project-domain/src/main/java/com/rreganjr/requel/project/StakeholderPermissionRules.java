@@ -58,7 +58,7 @@ public final class StakeholderPermissionRules {
 	/** Content types whose delete removes the notes and issues only on them. */
 	private static final List<Class<?>> ANNOTATED = List.of(Goal.class, Actor.class, Story.class,
 			UseCase.class, Scenario.class, GlossaryTerm.class, Stakeholder.class,
-			ReportGenerator.class);
+			ReportGenerator.class, SolutionElement.class);
 
 	public static final List<Implied> IMPLIED = List.of(
 			new Implied(key(UseCase.class, StakeholderPermissionType.Edit),
@@ -66,7 +66,18 @@ public final class StakeholderPermissionRules {
 					"Editing a use case creates and edits its primary scenario."),
 			new Implied(key(UseCase.class, StakeholderPermissionType.Edit),
 					key(Actor.class, StakeholderPermissionType.Edit),
-					"Editing a use case creates its primary actor when it names a new one."));
+					"Editing a use case creates its primary actor when it names a new one."),
+			// #582: solution elements were added after projects had editors; whoever maintains the
+			// actors maintains the parts of the solution, without a manual grant.
+			new Implied(key(Actor.class, StakeholderPermissionType.Edit),
+					key(SolutionElement.class, StakeholderPermissionType.Edit),
+					"Whoever edits the actors edits the solution elements."),
+			new Implied(key(Actor.class, StakeholderPermissionType.Delete),
+					key(SolutionElement.class, StakeholderPermissionType.Delete),
+					"Whoever deletes actors deletes solution elements."),
+			new Implied(key(Actor.class, StakeholderPermissionType.Grant),
+					key(SolutionElement.class, StakeholderPermissionType.Grant),
+					"Whoever grants on actors grants on solution elements."));
 
 	public static final List<OwnedDelete> OWNED_DELETES = ownedDeletes();
 
@@ -144,6 +155,7 @@ public final class StakeholderPermissionRules {
 			case "UseCase" -> "use case";
 			case "GlossaryTerm" -> "glossary term";
 			case "ReportGenerator" -> "report generator";
+			case "SolutionElement" -> "solution element";
 			default -> type.getSimpleName().toLowerCase(java.util.Locale.ROOT);
 		};
 		return ("aeiou".indexOf(name.charAt(0)) >= 0 ? "an " : "a ") + name;

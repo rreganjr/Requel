@@ -28,7 +28,7 @@ import jakarta.validation.constraints.NotNull;
 /**
  * #501: SetReviewStatus input.
  *
- * @param entityType Goal, Story, UseCase, Scenario, Actor or GlossaryTerm
+ * @param entityType Goal, Story, UseCase, Scenario, Actor, GlossaryTerm or SolutionElement
  * @param status     Draft or InReview
  */
 @CommandDescription(value = "Moves a goal, story, use case, scenario, actor or glossary term"

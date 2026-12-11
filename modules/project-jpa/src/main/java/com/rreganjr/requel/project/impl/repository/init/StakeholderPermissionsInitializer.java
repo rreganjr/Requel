@@ -252,6 +252,13 @@ public class StakeholderPermissionsInitializer extends AbstractSystemInitializer
 		entityTypes.add(new StakeholderPermissionImpl(Scenario.class,
 				StakeholderPermissionType.Delete));
 
+		// #582
+		for (StakeholderPermissionType type : java.util.List.of(StakeholderPermissionType.Edit,
+				StakeholderPermissionType.Grant, StakeholderPermissionType.Delete)) {
+			entityTypes.add(new StakeholderPermissionImpl(
+					com.rreganjr.requel.project.SolutionElement.class, type));
+		}
+
 		entityTypes.add(new StakeholderPermissionImpl(ReportGenerator.class,
 				StakeholderPermissionType.Edit));
 		entityTypes.add(new StakeholderPermissionImpl(ReportGenerator.class,
@@ -269,5 +276,6 @@ public class StakeholderPermissionsInitializer extends AbstractSystemInitializer
 
 	/** #501: the types that carry a review status. */
 	private static final java.util.List<Class<?>> REVIEWABLE_TYPES = java.util.List.of(Goal.class,
-			Story.class, UseCase.class, Scenario.class, Actor.class, GlossaryTerm.class);
+			Story.class, UseCase.class, Scenario.class, Actor.class, GlossaryTerm.class,
+			com.rreganjr.requel.project.SolutionElement.class); // #582
 }

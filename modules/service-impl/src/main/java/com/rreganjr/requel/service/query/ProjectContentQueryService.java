@@ -199,6 +199,9 @@ public class ProjectContentQueryService {
 				.map(s -> build.step(s)).toList();
 		List<GlossaryTermContentDto> glossary = sorted(project.getGlossaryTerms()).stream()
 				.map(t -> build.term(t)).toList();
+		List<com.rreganjr.requel.service.api.dto.SolutionElementContentDto> solutionElements =
+				com.rreganjr.requel.project.SolutionElements.inTreeOrder(project.getSolutionElements())
+						.stream().map(e -> build.solutionElement(e)).toList();
 
 		int characters = build.totalCharacters();
 		if (enforceCap && maxCharacters > 0 && characters > maxCharacters) {
@@ -207,7 +210,8 @@ public class ProjectContentQueryService {
 		}
 		ProjectDto summary = projectQueryController.toProjectDto(project);
 		return new ProjectContentDto(summary, mode.name(), characters, maxCharacters,
-				stakeholders, goals, stories, actors, useCases, scenarioDtos, stepDtos, glossary);
+				stakeholders, goals, stories, actors, useCases, scenarioDtos, stepDtos, glossary,
+				solutionElements);
 	}
 
 	/**
@@ -249,6 +253,7 @@ public class ProjectContentQueryService {
 		all.addAll(scenarios);
 		all.addAll(steps);
 		all.addAll(project.getGlossaryTerms());
+		all.addAll(project.getSolutionElements());
 		return freshness.staleAnnotations(all);
 	}
 
@@ -285,7 +290,7 @@ public class ProjectContentQueryService {
 			this.mode = mode;
 			this.stale = stale;
 			for (String section : List.of("stakeholders", "goals", "stories", "actors", "useCases",
-					"scenarios", "steps", "glossary", "annotations")) {
+					"scenarios", "steps", "glossary", "solutionElements", "annotations")) {
 				tallies.put(section, new int[2]);
 			}
 		}
@@ -352,6 +357,15 @@ public class ProjectContentQueryService {
 					nameOf(s.getType()), tags(s), annotations(s),
 					ProjectQueryController.actorRoleOf(s), ProjectQueryController.actorIdOf(s),
 					ProjectQueryController.actorNameOf(s), StepNames.display(s), ProjectQueryController.keyOf(s));
+		}
+
+		com.rreganjr.requel.service.api.dto.SolutionElementContentDto solutionElement(
+				com.rreganjr.requel.project.SolutionElement e) {
+			count("solutionElements", e.getName(), e.getText());
+			return new com.rreganjr.requel.service.api.dto.SolutionElementContentDto(e.getId(),
+					e.getVersion(), e.getName(), e.getText(), e.getKind().name(),
+					e.getParent() == null ? null : e.getParent().getId(), e.getTechnology(),
+					e.isExternal(), tags(e), annotations(e), ProjectQueryController.keyOf(e));
 		}
 
 		GlossaryTermContentDto term(GlossaryTerm t) {

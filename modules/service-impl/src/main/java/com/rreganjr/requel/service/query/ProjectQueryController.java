@@ -603,6 +603,47 @@ public class ProjectQueryController {
 
     // ── Actors ─────────────────────────────────────────────────────────
 
+    // ── #582 Solution elements ──────────────────────────────────────────
+
+    /**
+     * GET /api/projects/{name}/solution-elements — every element, in tree order: each system,
+     * then its descendants depth first, each level by name.
+     */
+    @GetMapping("/{name}/solution-elements")
+    public ResponseEntity<?> listSolutionElements(@PathVariable String name) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return ResponseEntity.ok(com.rreganjr.requel.project.SolutionElements
+                    .inTreeOrder(project.getSolutionElements()).stream()
+                    .map(e -> toSolutionElementDto(e, false))
+                    .toList());
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /** GET /api/projects/{name}/solution-elements/{id} — one element, with its blocking issues. */
+    @GetMapping("/{name}/solution-elements/{elementId}")
+    public ResponseEntity<?> getSolutionElement(@PathVariable String name, @PathVariable Long elementId) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            for (com.rreganjr.requel.project.SolutionElement e : project.getSolutionElements()) {
+                if (e.getId().equals(elementId)) {
+                    return ResponseEntity.ok(toSolutionElementDto(e, true));
+                }
+            }
+            return ResponseEntity.notFound().build();
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
     /**
      * GET /api/projects/{name}/actors — list all actors (summary).
      */
@@ -1173,6 +1214,25 @@ public class ProjectQueryController {
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
                 null, null, null,
                 reviewOf(actor, false), keyOf(actor));
+    }
+
+    /** #582: an element with its parent and children as references, in tree order. */
+    public static com.rreganjr.requel.service.api.dto.SolutionElementDto toSolutionElementDto(
+            com.rreganjr.requel.project.SolutionElement element, boolean withBlockers) {
+        com.rreganjr.requel.project.SolutionElement parent = element.getParent();
+        List<EntityReferenceDto> children = element.getChildren().stream()
+                .sorted(com.rreganjr.requel.project.SolutionElement.BY_NAME)
+                .map(c -> new EntityReferenceDto("SolutionElement", c.getId(), c.getName(), keyOf(c)))
+                .toList();
+        return new com.rreganjr.requel.service.api.dto.SolutionElementDto(
+                element.getId(), element.getVersion(), keyOf(element), element.getName(),
+                element.getText(), element.getKind().name(), element.getTechnology(),
+                element.isExternal(), com.rreganjr.requel.project.SolutionElements.depthOf(element),
+                parent == null ? null
+                        : new EntityReferenceDto("SolutionElement", parent.getId(), parent.getName(), keyOf(parent)),
+                children,
+                element.getCreatedBy() != null ? element.getCreatedBy().getDisplayName() : null,
+                reviewOf(element, withBlockers));
     }
 
     public static ActorDto toActorDetailDto(Actor actor) {

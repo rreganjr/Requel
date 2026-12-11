@@ -83,7 +83,8 @@ public class ProjectSearchService {
 			"UseCase", new String[] { "UseCaseImpl", "" },
 			"Scenario", new String[] { "ScenarioImpl", "" },
 			"Step", new String[] { "StepImpl", " and type(e) = StepImpl" },
-			"GlossaryTerm", new String[] { "GlossaryTermImpl", "" });
+			"GlossaryTerm", new String[] { "GlossaryTermImpl", "" },
+			"SolutionElement", new String[] { "SolutionElementImpl", "" }); // #582
 
 	private final EntityManager entityManager;
 

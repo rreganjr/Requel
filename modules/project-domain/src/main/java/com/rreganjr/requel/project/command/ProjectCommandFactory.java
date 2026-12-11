@@ -388,6 +388,15 @@ public interface ProjectCommandFactory extends CommandFactory {
 
 	public DeleteActorCommand newDeleteActorCommand();
 
+	/** Issue #582. */
+	public EditSolutionElementCommand newEditSolutionElementCommand();
+
+	/** Issue #582. */
+	public MoveSolutionElementCommand newMoveSolutionElementCommand();
+
+	/** Issue #582. */
+	public DeleteSolutionElementCommand newDeleteSolutionElementCommand();
+
 	public DeleteGlossaryTermCommand newDeleteGlossaryTermCommand();
 
 	/**

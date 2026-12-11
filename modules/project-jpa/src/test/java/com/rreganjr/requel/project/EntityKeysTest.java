@@ -60,6 +60,7 @@ class EntityKeysTest {
 		assertThat(EntityKeys.prefixFor(mock(Scenario.class))).isEqualTo("SC");
 		assertThat(EntityKeys.prefixFor(mock(Step.class))).isEqualTo("SP");
 		assertThat(EntityKeys.prefixFor(mock(GlossaryTerm.class))).isEqualTo("GT");
+		assertThat(EntityKeys.prefixFor(mock(SolutionElement.class))).isEqualTo("SE"); // #582
 		assertThatThrownBy(() -> EntityKeys.prefixFor("x"))
 				.isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> EntityKeys.next("XX")).isInstanceOf(IllegalArgumentException.class);
@@ -90,6 +91,7 @@ class EntityKeysTest {
 		assertThat(EntityKeys.typeOf("UC-7Q2K9M")).isEqualTo("UseCase");
 		assertThat(EntityKeys.typeOf("SP-7Q2K9M")).isEqualTo("Step");
 		assertThat(EntityKeys.typeOf("GT-7Q2K9M")).isEqualTo("GlossaryTerm");
+		assertThat(EntityKeys.typeOf("SE-7Q2K9M")).isEqualTo("SolutionElement");
 		assertThatThrownBy(() -> EntityKeys.typeOf("XX-7Q2K9M"))
 				.isInstanceOf(IllegalArgumentException.class);
 	}

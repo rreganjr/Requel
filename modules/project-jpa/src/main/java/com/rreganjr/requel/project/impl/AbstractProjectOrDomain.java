@@ -74,6 +74,7 @@ import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.ProjectTeam;
 import com.rreganjr.requel.project.ReportGenerator;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.Stakeholder;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
@@ -102,6 +103,7 @@ public abstract class AbstractProjectOrDomain implements ProjectOrDomain, Serial
 	private User createdBy;
 	private Date dateCreated = new Date();
 	private Set<Actor> actors = new TreeSet<Actor>();
+	private Set<SolutionElement> solutionElements = new java.util.LinkedHashSet<SolutionElement>();
 	private Set<Goal> goals = new TreeSet<Goal>();
 	private Set<Story> stories = new TreeSet<Story>();
 	private Set<UseCase> useCases = new TreeSet<UseCase>();
@@ -277,6 +279,17 @@ public abstract class AbstractProjectOrDomain implements ProjectOrDomain, Serial
 		this.actors = actors;
 	}
 
+	/** #582: every level of the solution tree; exported nested by {@code ProjectImpl}. */
+	@XmlTransient
+	@OneToMany(targetEntity = SolutionElementImpl.class, cascade = { CascadeType.PERSIST, CascadeType.REFRESH }, fetch = FetchType.LAZY, mappedBy = "projectOrDomain")
+	public Set<SolutionElement> getSolutionElements() {
+		return solutionElements;
+	}
+
+	protected void setSolutionElements(Set<SolutionElement> solutionElements) {
+		this.solutionElements = solutionElements;
+	}
+
 	@XmlElementWrapper(name = "goals", namespace = "http://www.rreganjr.com/requel")
 	@XmlElementRef(type = GoalImpl.class)
 	@OneToMany(targetEntity = GoalImpl.class, cascade = { CascadeType.PERSIST, CascadeType.REFRESH }, fetch = FetchType.LAZY, mappedBy = "projectOrDomain")
@@ -426,6 +439,7 @@ public abstract class AbstractProjectOrDomain implements ProjectOrDomain, Serial
 		projectEntities.addAll(getStories());
 		projectEntities.addAll(getUseCases());
 		projectEntities.addAll(getGlossaryTerms());
+		projectEntities.addAll(getSolutionElements()); // #582
 		projectEntities.addAll(getReportGenerators());
 		projectEntities.addAll(getTeams());
 		return projectEntities;

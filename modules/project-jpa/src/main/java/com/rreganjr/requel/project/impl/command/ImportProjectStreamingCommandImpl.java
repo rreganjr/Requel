@@ -265,6 +265,15 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             recordAnnotationLinks(annotationLinks, actor, draft.getAnnotationExternalIds());
         });
 
+        // #582: the solution tree, parents before children, held to the level rules.
+        new com.rreganjr.requel.project.imports.SolutionElementAssembler(targetProject,
+                getUserRepository(), createdBy).assemble(
+                        new com.rreganjr.requel.utils.jaxb.imports.SolutionElementStaxImporter()
+                                .readSolutionElements(new ByteArrayInputStream(xmlBytes)),
+                        unitOfWork,
+                        (element, annotationIds) -> recordAnnotationLinks(annotationLinks, element,
+                                annotationIds));
+
         // Import stories (needs goals + actors).
         List<com.rreganjr.requel.imports.project.StoryImportDraft> storyDrafts =
                 storyStaxImporter.readStories(new ByteArrayInputStream(xmlBytes));

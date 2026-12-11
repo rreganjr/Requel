@@ -37,7 +37,7 @@ public final class QueryDescriptions {
 
     /** The {@code entityType} values {@code getEntity} and {@code getEntityNeighbors} accept. */
     public static final List<String> READABLE_ENTITY_TYPES = List.of(
-            "Goal", "Story", "Actor", "UseCase", "Scenario", "GlossaryTerm");
+            "Goal", "Story", "Actor", "UseCase", "Scenario", "GlossaryTerm", "SolutionElement");
 
     /**
      * The {@code entityType} values notes and issues attach to: {@code getAnnotations},
@@ -46,8 +46,8 @@ public final class QueryDescriptions {
      */
     public static final List<String> ANNOTATABLE_ENTITY_TYPES = List.of(
             "Project", "ProjectTeam", "Goal", "GoalRelation", "UseCase", "Scenario", "Step",
-            "Story", "Actor", "GlossaryTerm", "NonUserStakeholder", "UserStakeholder",
-            "ReportGenerator");
+            "Story", "Actor", "GlossaryTerm", "SolutionElement", "NonUserStakeholder",
+            "UserStakeholder", "ReportGenerator");
 
     // ---- tools / commands ----------------------------------------------------------------------
 
@@ -237,7 +237,8 @@ public final class QueryDescriptions {
     public static final String GET_ENTITY = "Reads one entity's full detail by type and id,"
             + " including its relationships: a goal's relations and their types, a story's or use"
             + " case's primary actor, actors, goals and stories, a use case's scenarios, a"
-            + " scenario's steps, and a glossary term's alternate terms and referring entities."
+            + " scenario's steps, a glossary term's alternate terms and referring entities, and a"
+            + " solution element's kind, technology, parent and children."
             + " A scenario and its steps carry actorRole and displayName: with a role the name is"
             + " only the action, and displayName reads it with the actor filled in for this"
             + " scenario's use cases."
@@ -252,7 +253,8 @@ public final class QueryDescriptions {
             + " see them.";
 
     public static final String SEARCH_PROJECT_ENTITIES = "Searches a project's goals, stories,"
-            + " actors, use cases, scenarios, steps, glossary terms and stakeholders by name and"
+            + " actors, use cases, scenarios, steps, glossary terms, solution elements and"
+            + " stakeholders by name and"
             + " text, and its issues (open and resolved) by text, for the query: at least 2"
             + " characters, ignoring case, taken literally (no wildcards). Positions,"
             + " arguments and notes are not searched. Each result has entityType, id, name (as it"
@@ -264,8 +266,8 @@ public final class QueryDescriptions {
 
     /** #504: the entity types the project search covers, in result order. */
     public static final java.util.List<String> SEARCHABLE_ENTITY_TYPES = java.util.List.of(
-            "Goal", "Story", "Actor", "UseCase", "Scenario", "Step", "GlossaryTerm", "Stakeholder",
-            "Issue");
+            "Goal", "Story", "Actor", "UseCase", "Scenario", "Step", "GlossaryTerm",
+            "SolutionElement", "Stakeholder", "Issue");
 
     public static final String SEARCH_ENTITY_TYPE = "Only results of this type.";
 
@@ -294,7 +296,9 @@ public final class QueryDescriptions {
             + " account details are left out. Sources and references are not included; list"
             + " them separately. A project over the configured character cap is refused with a"
             + " message giving each section's size rather than cut short; the result also reports"
-            + " the characters it counted and the cap. A large result may still be truncated by"
+            + " the characters it counted and the cap. solutionElements lists the solution's"
+            + " systems, containers, components and modules in tree order, each child after its"
+            + " parent (parentId). A large result may still be truncated by"
             + " the client, so on a large project read with annotations open or none."
             + STALE_ANNOTATIONS;
 
@@ -308,13 +312,16 @@ public final class QueryDescriptions {
             + " stories, a term's canonical term. A scenario lists its steps in order, each with its"
             + " key, name, role (PRIMARY_ACTOR, SYSTEM or NAMED), the actor a NAMED role names,"
             + " reads (a PRIMARY_ACTOR step with its use case's primary actor filled in) and, for a"
-            + " scenario used as a step, that scenario. No annotations, versions or stakeholders: read those with"
+            + " scenario used as a step, that scenario. solutionElements lists the systems,"
+            + " containers, components and modules in tree order, each with its kind, parent (key"
+            + " and name), technology and external (true only). No annotations, versions or stakeholders: read those with"
             + " getProjectContent, getAnnotations or getOpenIssues. A project over the configured"
             + " character cap is refused with each section's size; narrow it with entityTypes.";
 
     /** #580: the {@code entityTypes} parameter of the lean project model read. */
     public static final String MODEL_ENTITY_TYPES = "Optional comma-separated list of the sections to"
-            + " read, any case: goals, actors, stories, useCases, scenarios, glossary. Absent: all."
+            + " read, any case: goals, actors, stories, useCases, scenarios, glossary,"
+            + " solutionElements. Absent: all."
             + " A section left out is absent, as are empty lists and null values.";
 
     /** #274: the {@code annotations} parameter of the project content read. */
@@ -423,11 +430,11 @@ public final class QueryDescriptions {
     public static final String PROJECT_NAME = "The project's name, exactly as it is listed.";
 
     public static final String READABLE_ENTITY_TYPE = "The entity's type, case-sensitive: Goal,"
-            + " Story, Actor, UseCase, Scenario or GlossaryTerm.";
+            + " Story, Actor, UseCase, Scenario, GlossaryTerm or SolutionElement.";
 
     public static final String ANNOTATABLE_ENTITY_TYPE = "The entity's type, case-sensitive:"
             + " Project, ProjectTeam, Goal, GoalRelation, UseCase, Scenario, Step, Story, Actor,"
-            + " GlossaryTerm, NonUserStakeholder, UserStakeholder or ReportGenerator.";
+            + " GlossaryTerm, SolutionElement, NonUserStakeholder, UserStakeholder or ReportGenerator.";
 
     public static final String ENTITY_ID = "The entity's numeric id, as the project tree, a search"
             + " or another read returns it.";

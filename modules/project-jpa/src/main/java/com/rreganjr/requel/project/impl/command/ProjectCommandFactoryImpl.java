@@ -514,6 +514,24 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	}
 
 	@Override
+	public com.rreganjr.requel.project.command.EditSolutionElementCommand newEditSolutionElementCommand() {
+		return (com.rreganjr.requel.project.command.EditSolutionElementCommand) getCreationStrategy()
+				.newInstance(EditSolutionElementCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.MoveSolutionElementCommand newMoveSolutionElementCommand() {
+		return (com.rreganjr.requel.project.command.MoveSolutionElementCommand) getCreationStrategy()
+				.newInstance(MoveSolutionElementCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.DeleteSolutionElementCommand newDeleteSolutionElementCommand() {
+		return (com.rreganjr.requel.project.command.DeleteSolutionElementCommand) getCreationStrategy()
+				.newInstance(DeleteSolutionElementCommandImpl.class);
+	}
+
+	@Override
 	public DeleteGlossaryTermCommand newDeleteGlossaryTermCommand() {
 		return (DeleteGlossaryTermCommand) getCreationStrategy().newInstance(
 				DeleteGlossaryTermCommandImpl.class);

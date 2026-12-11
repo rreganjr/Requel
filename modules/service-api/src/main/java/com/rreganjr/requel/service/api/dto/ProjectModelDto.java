@@ -41,8 +41,24 @@ public record ProjectModelDto(
         List<StoryModel> stories,
         List<UseCaseModel> useCases,
         List<ScenarioModel> scenarios,
-        List<TermModel> glossary
+        List<TermModel> glossary,
+        /** #582: in tree order, each with its parent by key and name. */
+        List<SolutionElementModel> solutionElements
 ) {
+
+    /** Without the #582 solution elements. */
+    public ProjectModelDto(ProjectModel project, int characters, int maxCharacters,
+            List<GoalModel> goals, List<ActorModel> actors, List<StoryModel> stories,
+            List<UseCaseModel> useCases, List<ScenarioModel> scenarios, List<TermModel> glossary) {
+        this(project, characters, maxCharacters, goals, actors, stories, useCases, scenarios,
+                glossary, null);
+    }
+
+    /** #582: {@code external} is given only when true. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public record SolutionElementModel(Long id, String key, String name, String text,
+            List<String> tags, String kind, Ref parent, String technology, Boolean external) {
+    }
 
     /** A related entity by key and name; the key is null for an entity that has none. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)

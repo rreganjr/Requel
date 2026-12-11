@@ -53,6 +53,7 @@ public final class ProvenanceEntityTypes {
 			"Scenario", Scenario.class,
 			"Step", Step.class,
 			"GlossaryTerm", GlossaryTerm.class,
+			"SolutionElement", com.rreganjr.requel.project.SolutionElement.class, // #582
 			"NonUserStakeholder", NonUserStakeholder.class);
 
 	private ProvenanceEntityTypes() {

@@ -70,6 +70,9 @@ public class AiReviewDispatchIT extends AbstractIntegrationTestCase {
 	private ProjectAssistantSettingsStore assistantSettingsStore;
 
 	@Autowired
+	private org.springframework.jdbc.core.JdbcTemplate elementJdbc;
+
+	@Autowired
 	protected void setAiReviewService(AiReviewService aiReviewService) {
 		this.aiReviewService = aiReviewService;
 	}
@@ -233,6 +236,51 @@ public class AiReviewDispatchIT extends AbstractIntegrationTestCase {
 		goalCommand.setName("Reviewable goal " + ts);
 		goalCommand.setText("Users can log in.");
 		return new GoalInProject(getCommandHandler().execute(goalCommand).getGoal(), project);
+	}
+
+	/**
+	 * #582: a solution element is reviewable: the fallback definition reviews it, and saving it
+	 * queues the lexical assistant, as for an actor.
+	 */
+	@Test
+	public void aSolutionElementIsReviewedByTheFallbackAndCheckedOnSave() throws Exception {
+		ensureDictionaryLoaded();
+		long ts = System.nanoTime();
+		User creator = getUserRepository().findUserByUsername("project");
+		EditProjectCommand projectCommand = getProjectCommandFactory().newEditProjectCommand();
+		projectCommand.setEditedBy(creator);
+		projectCommand.setName("AiReview element " + ts);
+		projectCommand.setOrganizationName("AiReview Org " + ts);
+		Project project = getCommandHandler().execute(projectCommand).getProject();
+		com.rreganjr.requel.project.command.EditSolutionElementCommand element = getProjectCommandFactory()
+				.newEditSolutionElementCommand();
+		element.setEditedBy(creator);
+		element.setProjectOrDomain(project);
+		element.setName("groal shop");
+		element.setText("Sells tools.");
+		element.setKind(com.rreganjr.requel.project.SolutionElementKind.SYSTEM);
+		com.rreganjr.requel.project.SolutionElement shop = getCommandHandler().execute(element)
+				.getSolutionElement();
+
+		AssistantRunEntity lexical = assistantRunRepository.findAll().stream()
+				.filter(run -> "SolutionElement".equals(run.getTargetType())
+						&& shop.getId().equals(run.getTargetId()) && run.getTaskType() == null)
+				.findFirst().orElseThrow(() -> new AssertionError("saving queued no lexical run"));
+		assistantRunWorker.run(lexical.getRunId());
+		assertEquals("SUCCEEDED", runById(lexical.getRunId().toString()).getStatus());
+		assertTrue(elementJdbc.queryForObject("SELECT COUNT(*) FROM solution_elements_annotations"
+				+ " WHERE solution_element_impl_id = ?", Integer.class, shop.getId()) > 0,
+				"the lexical assistant should annotate the unknown word");
+
+		authenticateAs("project");
+		AiReviewAvailabilityDto availability = aiReviewService.availability("SolutionElement", shop.getId());
+		assertTrue(availability.available(), "an element review should be available: " + availability);
+		AiReviewRequestDto request = aiReviewService.requestReview("SolutionElement", shop.getId());
+		AssistantRunEntity review = runById(request.runId());
+		assertEquals("REQUIREMENTS_REVIEW", review.getTaskType());
+		assertEquals("SolutionElement", review.getTargetType());
+		assistantRunWorker.run(review.getRunId());
+		assertEquals("SUCCEEDED", runById(request.runId()).getStatus());
 	}
 
 	@Test
