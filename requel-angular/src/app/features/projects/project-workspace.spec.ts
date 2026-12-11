@@ -93,7 +93,7 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     const goals = el.querySelector('[data-testid="count-goals"]') as HTMLAnchorElement;
     expect(goals?.textContent).toContain('3');
     expect(goals?.getAttribute('href')).toContain('/goals');
-    expect(el.querySelectorAll('.count-card').length).toBe(10);
+    expect(el.querySelectorAll('.count-card').length).toBe(11); // #584: Model
     const dictionary = el.querySelector('[data-testid="count-dictionary"]') as HTMLAnchorElement;
     expect(dictionary?.getAttribute('href')).toContain('/dictionary');
     // sanity on the model too
@@ -151,6 +151,26 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(changed.getAttribute('href')).toBe('/projects/Acme/goals?review=Changed');
     const rows = Array.from(panel.querySelectorAll('li')).map(li => li.getAttribute('data-testid'));
     expect(rows).toEqual(['workspace-review-goals', 'workspace-review-stories']);
+  });
+
+  it('#584: counts the model and lists its review rows, both linking to the Model page', async () => {
+    getProject = vi.fn().mockResolvedValue(makeProject({ solutionElementCount: 3, modelRelationshipCount: 2,
+      reviewSummary: { types: [
+        { entityType: 'ModelRelationship', draft: 2, inReview: 0, approved: 0, changedSinceApproval: 0 },
+        { entityType: 'SolutionElement', draft: 3, inReview: 0, approved: 0, changedSinceApproval: 0 },
+        { entityType: 'Goal', draft: 1, inReview: 0, approved: 0, changedSinceApproval: 0 },
+      ] } }));
+    const fixture = setup();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const model = el.querySelector('[data-testid="count-model"]') as HTMLAnchorElement;
+    expect(model.textContent).toContain('5');
+    expect(model.getAttribute('href')).toBe('/projects/Acme/model');
+    const rows = Array.from(el.querySelectorAll('[data-testid="workspace-review"] li')).map(li => li.getAttribute('data-testid'));
+    expect(rows).toEqual(['workspace-review-goals', 'workspace-review-model-elements', 'workspace-review-model-relationships']);
+    expect(el.querySelector('[data-testid="workspace-review-model-elements"] a')!.getAttribute('href')).toBe('/projects/Acme/model');
   });
 
   it('has no Review status panel without a summary', async () => {

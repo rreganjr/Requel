@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, computed, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ChangeDetectionStrategy, Injector, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { TableModule } from 'primeng/table';
@@ -34,6 +34,8 @@ import { ActorService } from '../core/actor.service';
 import { ScenarioService } from '../core/scenario.service';
 import { StakeholderService } from '../core/stakeholder.service';
 import { UseCaseService } from '../core/use-case.service';
+import { SolutionElementService } from '../core/solution-element.service';
+import { SOLUTION_ELEMENT_KIND_LABELS } from '../models/solution-element';
 
 /**
  * Shared dialog for selecting an entity from a project.
@@ -89,7 +91,7 @@ import { UseCaseService } from '../core/use-case.service';
           <tr [pSelectableRow]="e" data-testid="entity-selector-row">
             <td>{{ e.name }}</td>
             @if (hasTypes()) {
-              <td>{{ e.typeName }}</td>
+              <td>{{ typeLabel(e.typeName) }}</td>
             }
           </tr>
         </ng-template>
@@ -118,6 +120,11 @@ export class EntitySelectorDialogComponent implements OnChanges {
   /** Optional dialog header override (defaults to "Select {entityType}"). */
   @Input() title?: string;
   @Input() excludeIds: number[] = [];
+  /**
+   * #584: entities to hide by type and id, for a list of several types where an id alone is
+   * ambiguous (actor 3 and element 3 are different rows).
+   */
+  @Input() excludeRefs: { entityType: string; id: number | null }[] = [];
   /** typeName values to hide entirely from the list (e.g. ['Primary'] when one already exists). */
   @Input() excludeTypes: string[] = [];
   /** When non-empty, show ONLY entities whose typeName is in this list (e.g. ['Primary'] for the primary selector). */
@@ -144,6 +151,14 @@ export class EntitySelectorDialogComponent implements OnChanges {
     return filter ? this.entities().filter(e => e.typeName === filter) : this.entities();
   });
 
+  /** Resolved on first use, so hosts and specs that never list elements need not provide it. */
+  private readonly injector = inject(Injector);
+
+  /** The type column's text: the API's type name, spelled for people where it differs. */
+  typeLabel(typeName: string | null | undefined): string {
+    return typeName === 'SolutionElement' ? 'Solution element' : (typeName ?? '');
+  }
+
   constructor(
     private goalService: GoalService,
     private storyService: StoryService,
@@ -165,6 +180,7 @@ export class EntitySelectorDialogComponent implements OnChanges {
     this.typeFilter.set('');
     try {
       const excludeSet = new Set(this.excludeIds);
+      const excludeRefSet = new Set(this.excludeRefs.map(r => r.entityType + ':' + r.id));
       const excludeTypeSet = new Set(this.excludeTypes);
       const multi = (this.entityTypes?.length ?? 0) > 0;
       const types = multi ? this.entityTypes! : [this.entityType];
@@ -181,6 +197,7 @@ export class EntitySelectorDialogComponent implements OnChanges {
       this.entities.set(refs.filter(r =>
         r.id != null &&
         !excludeSet.has(r.id) &&
+        !excludeRefSet.has(r.entityType + ':' + r.id) &&
         (excludeTypeSet.size === 0 || r.typeName == null || !excludeTypeSet.has(r.typeName)) &&
         (includeTypeSet.size === 0 || (r.typeName != null && includeTypeSet.has(r.typeName)))
       ));
@@ -215,6 +232,12 @@ export class EntitySelectorDialogComponent implements OnChanges {
       case 'UseCase': {
         const useCases = await this.useCaseService.listUseCases(this.projectName);
         return useCases.map(u => ({ entityType: 'UseCase', id: u.id, name: u.name }));
+      }
+      case 'SolutionElement': {
+        // #584: the kind is the row's type, so a single-type list can be filtered by it.
+        const elements = await this.injector.get(SolutionElementService).listElements(this.projectName);
+        return elements.map(e => ({ entityType: 'SolutionElement', id: e.id, name: e.name,
+          typeName: SOLUTION_ELEMENT_KIND_LABELS[e.kind] ?? e.kind }));
       }
       default:
         return [];

@@ -454,6 +454,19 @@ export async function createActor(
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
 }
 
+/** #584: a solution element; kind is SYSTEM, CONTAINER, COMPONENT or MODULE, and parentId is required below a system. */
+export async function createSolutionElement(
+  api: APIRequestContext,
+  projectName: string,
+  name: string,
+  kind: 'SYSTEM' | 'CONTAINER' | 'COMPONENT' | 'MODULE',
+  parentId: number | null = null,
+): Promise<{ id: number; version: number; name: string }> {
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditSolutionElement', { projectName, name, kind, parentId });
+  return result['entity'] as { id: number; version: number; name: string };
+}
+
 /**
  * Create a use case. primaryActorName is required by the backend (primary_actor_id NOT NULL).
  * If the actor doesn't exist in the project, the backend creates it automatically.

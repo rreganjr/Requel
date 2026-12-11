@@ -43,6 +43,9 @@ export interface ProjectDto {
   canDelete: boolean;
   /** #501: review status counts; on the single-project read only. */
   reviewSummary?: ReviewSummaryDto | null;
+  /** #584: the solution model's size; absent from older servers. */
+  solutionElementCount?: number;
+  modelRelationshipCount?: number;
 }
 
 export interface ProjectPermissions {

@@ -1631,7 +1631,10 @@ public class ProjectCommandRegistrar {
                 dictionaryRepository.countProjectWords(project.getId()),
                 // canDelete is only meaningful on the list query (ProjectQueryController),
                 // which resolves the caller; command-result DTOs report false.
-                false
+                false,
+                null,
+                project.getSolutionElements().size(),
+                project.getModelRelationships().size()
         );
     }
 

@@ -142,8 +142,8 @@ interface NextAction {
                 {{ reviewTotals().draft }} draft{{ reviewTotals().changed > 0 ? '; ' + reviewTotals().changed + ' changed since approval' : '' }}.
               </p>
               <ul class="ws-review-rows">
-                @for (r of reviewRows(); track r.segment) {
-                  <li [attr.data-testid]="'workspace-review-' + r.segment">
+                @for (r of reviewRows(); track r.key) {
+                  <li [attr.data-testid]="'workspace-review-' + r.key">
                     <a [routerLink]="['/projects', projectName, r.segment]">{{ r.label }}</a>:
                     {{ r.approved }} approved, {{ r.inReview }} in review, {{ r.draft }} draft
                     @if (r.changed > 0) {
@@ -278,19 +278,24 @@ export class ProjectWorkspaceComponent implements OnInit {
   readonly reviewRows = computed(() => {
     const summary = this.project()?.reviewSummary;
     if (!summary) return [];
-    const where: Record<string, { label: string; segment: string }> = {
+    const where: Record<string, { label: string; segment: string; key?: string }> = {
       Goal: { label: 'Goals', segment: 'goals' },
       Story: { label: 'Stories', segment: 'stories' },
       Actor: { label: 'Actors', segment: 'actors' },
       Scenario: { label: 'Scenarios', segment: 'scenarios' },
       UseCase: { label: 'Use cases', segment: 'use-cases' },
       GlossaryTerm: { label: 'Glossary', segment: 'terms' },
+      // #584: both live on the Model page.
+      SolutionElement: { label: 'Solution elements', segment: 'model', key: 'model-elements' },
+      ModelRelationship: { label: 'Relationships', segment: 'model', key: 'model-relationships' },
     };
-    const order = ['Goal', 'Story', 'Actor', 'Scenario', 'UseCase', 'GlossaryTerm'];
+    const order = ['Goal', 'Story', 'Actor', 'Scenario', 'UseCase', 'GlossaryTerm', 'SolutionElement',
+      'ModelRelationship'];
     return [...summary.types]
       .filter(t => where[t.entityType] && t.draft + t.inReview + t.approved > 0)
       .sort((a, b) => order.indexOf(a.entityType) - order.indexOf(b.entityType))
-      .map(t => ({ ...where[t.entityType], draft: t.draft, inReview: t.inReview,
+      .map(t => ({ ...where[t.entityType], key: where[t.entityType].key ?? where[t.entityType].segment,
+                   draft: t.draft, inReview: t.inReview,
                    approved: t.approved, changed: t.changedSinceApproval }));
   });
 
@@ -310,6 +315,8 @@ export class ProjectWorkspaceComponent implements OnInit {
       { label: 'Scenarios', segment: 'scenarios', count: p.scenarioCount, icon: 'pi pi-list-check' },
       { label: 'Steps', segment: 'steps', count: p.stepCount, icon: 'pi pi-step-forward' },
       { label: 'Use cases', segment: 'use-cases', count: p.useCaseCount, icon: 'pi pi-sitemap' },
+      { label: 'Model', segment: 'model', icon: 'pi pi-share-alt',
+        count: (p.solutionElementCount ?? 0) + (p.modelRelationshipCount ?? 0) },
       { label: 'Glossary', segment: 'terms', count: p.glossaryTermCount, icon: 'pi pi-list' },
       { label: 'Dictionary', segment: 'dictionary', count: p.dictionaryWordCount, icon: 'pi pi-language' },
       { label: 'Reports', segment: 'reports', count: p.reportGeneratorCount, icon: 'pi pi-file' },

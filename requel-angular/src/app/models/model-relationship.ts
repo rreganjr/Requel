@@ -19,6 +19,7 @@
  *
  */
 import { EntityReferenceDto } from './entity-reference';
+import { ReviewDto } from './review';
 
 /**
  * #583: a relationship as a use case lists it: from and to are an actor or a solution element
@@ -30,4 +31,20 @@ export interface RelationshipSummaryDto {
   from: EntityReferenceDto;
   to: EntityReferenceDto;
   technology?: string | null;
+}
+
+/** #583, #584: a relationship as its own read returns it. */
+export interface ModelRelationshipDto {
+  id: number;
+  version: number;
+  entityKey?: string | null;
+  /** The ends' label, "Customer → Web App". */
+  name: string;
+  text?: string | null;
+  from: EntityReferenceDto;
+  to: EntityReferenceDto;
+  technology?: string | null;
+  useCases?: EntityReferenceDto[] | null;
+  createdBy?: string | null;
+  review?: ReviewDto | null;
 }

@@ -414,6 +414,8 @@ export class SidebarNavComponent implements OnInit {
       this.router.navigate(['/projects', data.projectName, 'steps']);
     } else if (data.type === 'Use Cases') {
       this.router.navigate(['/projects', data.projectName, 'use-cases']);
+    } else if (data.type === 'Model') {
+      this.router.navigate(['/projects', data.projectName, 'model']);
     } else if (data.type === 'Glossary') {
       this.router.navigate(['/projects', data.projectName, 'terms']);
     } else if (data.type === 'Dictionary') {
@@ -444,6 +446,9 @@ export class SidebarNavComponent implements OnInit {
       { label: 'Scenarios', type: 'Scenarios', count: project.scenarioCount, icon: 'pi pi-list-check' },
       { label: 'Steps', type: 'Steps', count: project.stepCount, icon: 'pi pi-step-forward' },
       { label: 'Use Cases', type: 'Use Cases', count: project.useCaseCount, icon: 'pi pi-sitemap' },
+      // #584: elements and relationships together.
+      { label: 'Model', type: 'Model', icon: 'pi pi-share-alt',
+        count: (project.solutionElementCount ?? 0) + (project.modelRelationshipCount ?? 0) },
       { label: 'Glossary', type: 'Glossary', count: project.glossaryTermCount, icon: 'pi pi-list' },
       { label: 'Dictionary', type: 'Dictionary', count: project.dictionaryWordCount, icon: 'pi pi-language' },
       { label: 'Reports', type: 'Reports', count: project.reportGeneratorCount, icon: 'pi pi-file' },

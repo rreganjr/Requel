@@ -151,6 +151,30 @@ export const projectRoutes: Routes = [
     canDeactivate: [dirtyCheckGuard],
   },
 
+  // #584: the solution model, one page with its two editors under it.
+  {
+    path: 'projects/:name/model',
+    title: 'Model',
+    data: routeData({ section: 'project', breadcrumb: 'Model' }),
+    loadComponent: () => import('../model/model-page').then(m => m.ModelPageComponent),
+  },
+  {
+    path: 'projects/:name/model/elements/:elementId',
+    title: 'Solution element',
+    data: routeData({ section: 'project', artifactType: 'solution-element' }),
+    resolve: { entityName: artifactNameResolver },
+    loadComponent: () => import('../model/solution-element-editor').then(m => m.SolutionElementEditorComponent),
+    canDeactivate: [dirtyCheckGuard],
+  },
+  {
+    path: 'projects/:name/model/relationships/:relationshipId',
+    title: 'Relationship',
+    data: routeData({ section: 'project', artifactType: 'model-relationship' }),
+    resolve: { entityName: artifactNameResolver },
+    loadComponent: () => import('../model/model-relationship-editor').then(m => m.ModelRelationshipEditorComponent),
+    canDeactivate: [dirtyCheckGuard],
+  },
+
   {
     path: 'projects/:name/terms',
     title: 'Terms',
