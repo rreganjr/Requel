@@ -479,6 +479,29 @@
     </xs:complexContent>
   </xs:complexType>
 
+  <!-- #583: an arrow from an actor or solution element to another; from and to are the ids of
+       the actor or solutionElement at each end. One per direction; the use cases are the ones it
+       realizes. -->
+  <xs:complexType name="relationship">
+    <xs:complexContent>
+      <xs:extension base="tns:abstractTextEntity">
+        <xs:choice minOccurs="0" maxOccurs="unbounded">
+          <xs:element name="technology" type="xs:string" form="qualified"/>
+          <xs:element name="useCases" form="qualified">
+            <xs:complexType>
+              <xs:sequence>
+                <xs:element name="useCaseRef" type="xs:IDREF" form="qualified" minOccurs="0" maxOccurs="unbounded"/>
+              </xs:sequence>
+            </xs:complexType>
+          </xs:element>
+        </xs:choice>
+        <xs:attribute name="id" type="xs:ID"/>
+        <xs:attribute name="from" type="xs:IDREF" use="required"/>
+        <xs:attribute name="to" type="xs:IDREF" use="required"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
   <xs:simpleType name="solutionElementKind">
     <xs:restriction base="xs:string">
       <xs:enumeration value="SYSTEM"/>
@@ -497,11 +520,11 @@
   </xs:simpleType>
 
   <!-- #542: an entity's key, a two-letter type prefix (GO goal, ST story, AC actor, UC use case,
-       SC scenario, SP step, GT glossary term, SE solution element (#582)), a hyphen and six
-       Crockford base32 characters. -->
+       SC scenario, SP step, GT glossary term, SE solution element (#582), RL relationship (#583)),
+       a hyphen and six Crockford base32 characters. -->
   <xs:simpleType name="entityKey">
     <xs:restriction base="xs:string">
-      <xs:pattern value="(GO|ST|AC|UC|SC|SP|GT|SE)-[0-9A-HJKMNP-TV-Z]{6}"/>
+      <xs:pattern value="(GO|ST|AC|UC|SC|SP|GT|SE|RL)-[0-9A-HJKMNP-TV-Z]{6}"/>
     </xs:restriction>
   </xs:simpleType>
 
@@ -894,6 +917,15 @@
               <xs:complexType>
                 <xs:sequence>
                   <xs:element name="solutionElement" type="tns:solutionElement" form="qualified"
+                              minOccurs="0" maxOccurs="unbounded"/>
+                </xs:sequence>
+              </xs:complexType>
+            </xs:element>
+            <!-- #583: the relationships between actors and solution elements. Optional. -->
+            <xs:element name="relationships" form="qualified" minOccurs="0" maxOccurs="1">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:element name="relationship" type="tns:relationship" form="qualified"
                               minOccurs="0" maxOccurs="unbounded"/>
                 </xs:sequence>
               </xs:complexType>

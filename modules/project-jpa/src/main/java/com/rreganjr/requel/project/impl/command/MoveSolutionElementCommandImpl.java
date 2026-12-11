@@ -104,6 +104,7 @@ public class MoveSolutionElementCommandImpl extends AbstractEditProjectCommand
 		}
 		EditSolutionElementCommandImpl.requireUniqueAmongSiblings(element.getProjectOrDomain(),
 				newParent, element.getName(), element);
+		refuseRelationshipsBrokenBy(element, newParent);
 		if (oldParent != null) {
 			oldParent.getChildren().remove(element);
 		}
@@ -112,6 +113,37 @@ public class MoveSolutionElementCommandImpl extends AbstractEditProjectCommand
 			newParent.getChildren().add(element);
 		}
 		setSolutionElement(getProjectRepository().merge(element));
+	}
+
+	/**
+	 * #583: refuses the move when it would put one end of a relationship inside the other,
+	 * naming the relationship.
+	 */
+	private static void refuseRelationshipsBrokenBy(SolutionElement moved, SolutionElement newParent) {
+		for (com.rreganjr.requel.project.ModelRelationship relationship : moved.getProjectOrDomain()
+				.getModelRelationships()) {
+			if (relationship.getFrom() instanceof SolutionElement a
+					&& relationship.getTo() instanceof SolutionElement b
+					&& (isAncestorAfterMove(a, b, moved, newParent)
+							|| isAncestorAfterMove(b, a, moved, newParent))) {
+				throw invalid("Moving " + moved.getName() + " there would put " + relationship.getName()
+						+ (relationship.getEntityKey() == null ? "" : " (" + relationship.getEntityKey() + ")")
+						+ " inside one of its own ends; delete that relationship first.");
+			}
+		}
+	}
+
+	/** Whether {@code ancestor} would be above {@code element} once {@code moved} sits in {@code newParent}. */
+	private static boolean isAncestorAfterMove(SolutionElement ancestor, SolutionElement element,
+			SolutionElement moved, SolutionElement newParent) {
+		SolutionElement up = element.getId().equals(moved.getId()) ? newParent : element.getParent();
+		while (up != null) {
+			if (up.getId().equals(ancestor.getId())) {
+				return true;
+			}
+			up = up.getId().equals(moved.getId()) ? newParent : up.getParent();
+		}
+		return false;
 	}
 
 	private static EntityValidationException invalid(String message) {

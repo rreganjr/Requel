@@ -70,3 +70,46 @@ without a new grant.
 Files from before 2.2 have no such section and import as before. The importer builds parents
 before children and holds the file to the level rules, refusing a broken tree as an import
 error that names the rule.
+
+## Relationships
+
+A **relationship** (#583, key `RL-`) says one end uses or talks to another: a customer uses the
+web app, the web app calls the API over HTTPS. The ends are an actor and an element, or two
+elements. These are refused, each with a message that names the rule
+(`ModelRelationshipEnds`):
+
+- an end that is neither an actor nor a solution element;
+- two actors;
+- an element related to itself;
+- an element related to one of its own ancestors or descendants, since the outer one already
+  holds the inner.
+
+There is one relationship per direction: a second Customer → Web App is refused and points at
+the first, so a new use case is added to the existing relationship. Web App → Customer is a
+different relationship. A relationship has no name of its own; it reads as its ends,
+"Customer → Web App", and the ends can't change after it is created. It carries an optional
+technology ("HTTPS", "JDBC") and the use cases it realizes. Like the other entities it can be
+annotated, tagged, reviewed and cited in the glossary.
+
+| | |
+| --- | --- |
+| `EditModelRelationship` | Creates a relationship (from and to, each with its type `Actor` or `SolutionElement`), or edits its description, technology and use cases. |
+| `AddUseCaseToRelationship` / `RemoveUseCaseFromRelationship` | Adds or removes one use case. |
+| `DeleteModelRelationship` | Deletes the relationship. The use cases and ends stay. |
+| `GET /api/projects/{name}/relationships` | Every relationship, ordered by its ends. |
+| `GET /api/projects/{name}/relationships/{id}` | One relationship, with its ends and use cases. |
+
+A use case's detail lists the relationships that realize it, which the use case page shows
+read-only under "Realized by".
+
+Deleting an actor or an element deletes the relationships at it; for an element that covers its
+whole subtree. Deleting a use case takes it off the relationships that cite it. A move that would
+put a relationship's end inside its other end is refused until that relationship is deleted.
+
+Permissions are `ModelRelationship[Edit]`, `[Delete]`, `[Grant]` and `[Approve]`. Whoever holds the
+matching `SolutionElement` permission holds the relationship one (so, through #582, an actor
+editor does too).
+
+The export has an optional `<relationships>` section after the use cases. Each `<relationship>`
+names its ends by their `from` and `to` ids and lists its use cases as `<useCaseRef>`s; the
+importer holds the file to the same end and duplicate rules.

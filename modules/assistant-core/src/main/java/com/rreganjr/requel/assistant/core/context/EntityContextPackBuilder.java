@@ -234,6 +234,9 @@ public class EntityContextPackBuilder {
 		if (target instanceof GlossaryTerm term) {
 			return EntityRef.of("GlossaryTerm", term.getId());
 		}
+		if (target instanceof com.rreganjr.requel.project.ModelRelationship relationship) {
+			return EntityRef.of("ModelRelationship", relationship.getId());
+		}
 		if (target instanceof SolutionElement element) {
 			return EntityRef.of("SolutionElement", element.getId());
 		}
@@ -348,6 +351,26 @@ public class EntityContextPackBuilder {
 			budget.add(name, text);
 			return new SolutionElementSnapshot(element.getId(), element.getVersion(), name, text,
 					element.getKind().name(), element.getTechnology(), element.isExternal(), parent);
+		}
+		if (target instanceof com.rreganjr.requel.project.ModelRelationship relationship) {
+			// #583
+			String name = ContextPackTextUtils.prepareName("relationship.name", relationship.getName(),
+					policy, redacted);
+			String text = ContextPackTextUtils.prepareText("relationship.text", relationship.getText(),
+					maxField, policy, redacted, truncated);
+			String fromName = ContextPackTextUtils.prepareName("relationship.from",
+					relationship.getFrom().getName(), policy, redacted);
+			String toName = ContextPackTextUtils.prepareName("relationship.to",
+					relationship.getTo().getName(), policy, redacted);
+			java.util.List<EntityRef> useCases = relationship.getUseCases().stream()
+					.map(u -> EntityRef.of("UseCase", u.getId()))
+					.sorted(java.util.Comparator.comparing(EntityRef::entityId))
+					.toList();
+			budget.add(name, text);
+			return new ModelRelationshipSnapshot(relationship.getId(), relationship.getVersion(), name,
+					text, EntityRef.of(relationship.getFromType(), relationship.getFrom().getId()),
+					fromName, EntityRef.of(relationship.getToType(), relationship.getTo().getId()), toName,
+					relationship.getTechnology(), useCases);
 		}
 		throw new IllegalArgumentException(
 				"Unsupported target type for EntityContextPack: " + target.getClass().getName());

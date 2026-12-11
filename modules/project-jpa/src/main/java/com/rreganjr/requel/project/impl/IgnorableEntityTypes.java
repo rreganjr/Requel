@@ -47,6 +47,7 @@ public final class IgnorableEntityTypes {
 			"Step", Step.class,
 			"GlossaryTerm", GlossaryTerm.class,
 			"SolutionElement", com.rreganjr.requel.project.SolutionElement.class, // #582
+			"ModelRelationship", com.rreganjr.requel.project.ModelRelationship.class, // #583
 			"ReportGenerator", ReportGenerator.class);
 
 	private IgnorableEntityTypes() {

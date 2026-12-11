@@ -100,6 +100,28 @@ class BaselineDiffTest {
 				.containsExactly("SolutionElement API");
 	}
 
+	/** #583: a relationship is named by its ends; its use cases are links. */
+	@Test
+	void relationshipsAreNamedByTheirEndsAndTheirUseCasesAreLinks() {
+		String ends = "<actors><actor id=\"ACT_1\"><name>Customer</name></actor></actors>"
+				+ "<usecases><usecase id=\"UC_5\"><name>Browse</name></usecase>"
+				+ "<usecase id=\"UC_6\"><name>Buy</name></usecase></usecases>"
+				+ "<solutionElements><solutionElement id=\"SEL_2\" kind=\"SYSTEM\"><name>Shop</name>"
+				+ "</solutionElement></solutionElements>";
+		BaselineDiff.Result result = compare(
+				ends + "<relationships><relationship id=\"REL_3\" from=\"ACT_1\" to=\"SEL_2\">"
+						+ "<useCases><useCaseRef>UC_5</useCaseRef></useCases></relationship></relationships>",
+				ends + "<relationships><relationship id=\"REL_3\" from=\"ACT_1\" to=\"SEL_2\">"
+						+ "<useCases><useCaseRef>UC_6</useCaseRef></useCases></relationship>"
+						+ "<relationship id=\"REL_4\" from=\"SEL_2\" to=\"ACT_1\"/></relationships>");
+		assertThat(result.entities()).extracting(c -> c.change() + " " + c.type() + " " + c.name())
+				.containsExactly("CHANGED ModelRelationship Customer \u2192 Shop",
+						"ADDED ModelRelationship Shop \u2192 Customer");
+		EntityChangeDto changed = result.entities().get(0);
+		assertThat(changed.linksAdded()).extracting(r -> r.name()).containsExactly("Buy");
+		assertThat(changed.linksRemoved()).extracting(r -> r.name()).containsExactly("Browse");
+	}
+
 	@Test
 	void linksAndGoalRelationsAddedAndRemoved() {
 		BaselineDiff.Result result = compare(

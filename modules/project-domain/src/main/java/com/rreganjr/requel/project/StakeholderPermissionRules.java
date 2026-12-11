@@ -58,7 +58,7 @@ public final class StakeholderPermissionRules {
 	/** Content types whose delete removes the notes and issues only on them. */
 	private static final List<Class<?>> ANNOTATED = List.of(Goal.class, Actor.class, Story.class,
 			UseCase.class, Scenario.class, GlossaryTerm.class, Stakeholder.class,
-			ReportGenerator.class, SolutionElement.class);
+			ReportGenerator.class, SolutionElement.class, ModelRelationship.class);
 
 	public static final List<Implied> IMPLIED = List.of(
 			new Implied(key(UseCase.class, StakeholderPermissionType.Edit),
@@ -77,7 +77,17 @@ public final class StakeholderPermissionRules {
 					"Whoever deletes actors deletes solution elements."),
 			new Implied(key(Actor.class, StakeholderPermissionType.Grant),
 					key(SolutionElement.class, StakeholderPermissionType.Grant),
-					"Whoever grants on actors grants on solution elements."));
+					"Whoever grants on actors grants on solution elements."),
+			// #583: the arrows belong to whoever maintains the boxes
+			new Implied(key(SolutionElement.class, StakeholderPermissionType.Edit),
+					key(ModelRelationship.class, StakeholderPermissionType.Edit),
+					"Whoever edits the solution elements edits their relationships."),
+			new Implied(key(SolutionElement.class, StakeholderPermissionType.Delete),
+					key(ModelRelationship.class, StakeholderPermissionType.Delete),
+					"Whoever deletes solution elements deletes relationships."),
+			new Implied(key(SolutionElement.class, StakeholderPermissionType.Grant),
+					key(ModelRelationship.class, StakeholderPermissionType.Grant),
+					"Whoever grants on solution elements grants on relationships."));
 
 	public static final List<OwnedDelete> OWNED_DELETES = ownedDeletes();
 
@@ -131,6 +141,8 @@ public final class StakeholderPermissionRules {
 		rules.add(new OwnedDelete(key(Scenario.class, StakeholderPermissionType.Edit),
 				key(Scenario.class, StakeholderPermissionType.Delete),
 				"Removing a step from a scenario deletes the step when no other scenario uses it."));
+		// #583: deleting an actor or element deletes its relationships, but Actor[Delete] and
+		// SolutionElement[Delete] imply ModelRelationship[Delete], so no owned-delete rule is needed.
 		for (Class<?> type : ANNOTATED) {
 			rules.add(new OwnedDelete(key(type, StakeholderPermissionType.Delete), annotationDelete,
 					"Deleting " + article(type) + " deletes the notes and issues that are only on it."));
@@ -156,6 +168,7 @@ public final class StakeholderPermissionRules {
 			case "GlossaryTerm" -> "glossary term";
 			case "ReportGenerator" -> "report generator";
 			case "SolutionElement" -> "solution element";
+			case "ModelRelationship" -> "relationship";
 			default -> type.getSimpleName().toLowerCase(java.util.Locale.ROOT);
 		};
 		return ("aeiou".indexOf(name.charAt(0)) >= 0 ? "an " : "a ") + name;

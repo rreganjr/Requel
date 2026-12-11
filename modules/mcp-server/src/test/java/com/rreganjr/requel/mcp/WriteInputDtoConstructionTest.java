@@ -43,6 +43,7 @@ class WriteInputDtoConstructionTest {
 			"AddScenarioToStoryInput",
 			"AddScenarioToUseCaseInput",
 			"AddStoryToStoryContainerInput",
+			"AddUseCaseToRelationshipInput",
 			"CopyActorInput",
 			"CopyGoalInput",
 			"CopyScenarioInput",
@@ -59,6 +60,7 @@ class WriteInputDtoConstructionTest {
 			"DeleteProjectInput",
 			"DeleteReportGeneratorInput",
 			"DeleteScenarioInput",
+			"DeleteModelRelationshipInput",
 			"DeleteSolutionElementInput",
 			"DeleteStakeholderInput",
 			"DeleteStoryInput",
@@ -74,6 +76,7 @@ class WriteInputDtoConstructionTest {
 			"EditPositionInput",
 			"EditReportGeneratorInput",
 			"EditScenarioInput",
+			"EditModelRelationshipInput",
 			"EditSolutionElementInput",
 			"EditStoryInput",
 			"EditUseCaseInput",
@@ -83,6 +86,7 @@ class WriteInputDtoConstructionTest {
 			"RemoveScenarioFromStoryInput",
 			"RemoveScenarioFromUseCaseInput",
 			"RemoveStoryFromStoryContainerInput",
+			"RemoveUseCaseFromRelationshipInput",
 			"ReplaceTermTextInput",
 			"SetPrimaryScenarioInput");
 

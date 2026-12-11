@@ -104,6 +104,8 @@ public class DeleteActorCommandImpl extends AbstractDeleteProjectEntityCommand i
 		// #296: refuse before touching anything if the caller read an older version.
 		refuseStaleDelete(Actor.class, actor, actor.getVersion());
 		User editedBy = getRepository().get(getEditedBy());
+		// #583: the relationships at this actor go with it.
+		deleteRelationshipsAt(actor, editedBy);
 		// #468: a step whose role names this actor goes back to plain wording ("Operator ends the
 		// room"), so it keeps its meaning; refused if that wording is already another step's name.
 		releaseStepsNamingActor(actor);

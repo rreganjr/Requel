@@ -104,6 +104,7 @@ public abstract class AbstractProjectOrDomain implements ProjectOrDomain, Serial
 	private Date dateCreated = new Date();
 	private Set<Actor> actors = new TreeSet<Actor>();
 	private Set<SolutionElement> solutionElements = new java.util.LinkedHashSet<SolutionElement>();
+	private Set<com.rreganjr.requel.project.ModelRelationship> modelRelationships = new java.util.LinkedHashSet<>();
 	private Set<Goal> goals = new TreeSet<Goal>();
 	private Set<Story> stories = new TreeSet<Story>();
 	private Set<UseCase> useCases = new TreeSet<UseCase>();
@@ -290,6 +291,17 @@ public abstract class AbstractProjectOrDomain implements ProjectOrDomain, Serial
 		this.solutionElements = solutionElements;
 	}
 
+	/** #583: the relationships; exported by {@code ProjectImpl}. */
+	@XmlTransient
+	@OneToMany(targetEntity = ModelRelationshipImpl.class, cascade = { CascadeType.PERSIST, CascadeType.REFRESH }, fetch = FetchType.LAZY, mappedBy = "projectOrDomain")
+	public Set<com.rreganjr.requel.project.ModelRelationship> getModelRelationships() {
+		return modelRelationships;
+	}
+
+	protected void setModelRelationships(Set<com.rreganjr.requel.project.ModelRelationship> modelRelationships) {
+		this.modelRelationships = modelRelationships;
+	}
+
 	@XmlElementWrapper(name = "goals", namespace = "http://www.rreganjr.com/requel")
 	@XmlElementRef(type = GoalImpl.class)
 	@OneToMany(targetEntity = GoalImpl.class, cascade = { CascadeType.PERSIST, CascadeType.REFRESH }, fetch = FetchType.LAZY, mappedBy = "projectOrDomain")
@@ -440,6 +452,7 @@ public abstract class AbstractProjectOrDomain implements ProjectOrDomain, Serial
 		projectEntities.addAll(getUseCases());
 		projectEntities.addAll(getGlossaryTerms());
 		projectEntities.addAll(getSolutionElements()); // #582
+		projectEntities.addAll(getModelRelationships()); // #583
 		projectEntities.addAll(getReportGenerators());
 		projectEntities.addAll(getTeams());
 		return projectEntities;

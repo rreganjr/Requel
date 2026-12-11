@@ -94,6 +94,8 @@ public class DeleteSolutionElementCommandImpl extends AbstractDeleteProjectEntit
 	}
 
 	private void delete(SolutionElement element, User editedBy) throws Exception {
+		// #583: the relationships at this element go with it.
+		deleteRelationshipsAt(element, editedBy);
 		Set<Annotation> annotations = new HashSet<>(element.getAnnotations());
 		for (Annotation annotation : annotations) {
 			RemoveAnnotationFromAnnotatableCommand remove = CascadeAuthorizable.cascade(this,

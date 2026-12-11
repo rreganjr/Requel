@@ -189,6 +189,32 @@ const STALE_VERSION_MESSAGE =
                           [ngTemplateOutletContext]="{ heading: true }" />
             <ng-container [ngTemplateOutlet]="actorsSection"
                           [ngTemplateOutletContext]="{ heading: true }" />
+            <!-- #583: the relationships in the solution model that realize this use case (read-only). -->
+            @if (relationships().length) {
+              <div class="section" data-testid="use-case-realized-by">
+                <h3>Realized by</h3>
+                <ul class="realized-by">
+                  @for (r of relationships(); track r.id) {
+                    <li data-testid="use-case-realized-by-row">
+                      @if (r.from.entityType === 'Actor') {
+                        <a class="entity-link" [routerLink]="['/projects', projectName, 'actors', r.from.id]">{{ r.from.name }}</a>
+                      } @else {
+                        <span>{{ r.from.name }}</span>
+                      }
+                      <span aria-label="to"> &rarr; </span>
+                      @if (r.to.entityType === 'Actor') {
+                        <a class="entity-link" [routerLink]="['/projects', projectName, 'actors', r.to.id]">{{ r.to.name }}</a>
+                      } @else {
+                        <span>{{ r.to.name }}</span>
+                      }
+                      @if (r.technology) {
+                        <span class="technology"> &middot; {{ r.technology }}</span>
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
           }
         </ng-template>
         <ng-container ngProjectAs="[after]">
@@ -426,6 +452,9 @@ const STALE_VERSION_MESSAGE =
     .primary-scenario-card { display: flex; flex-direction: column; gap: 0.5rem; }
     .primary-scenario-name { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     .step-count { color: var(--p-text-muted-color); font-size: 0.875rem; }
+    .realized-by { margin: 0; padding-left: 1.25rem; }
+    .realized-by li { margin: 0.25rem 0; }
+    .technology { color: var(--p-text-muted-color); }
   `]
 })
 export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
@@ -440,6 +469,8 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
     }
   });
   useCase = signal<UseCaseDto | null>(null);
+  /** #583: the relationships that cite this use case, from the loaded use case. */
+  readonly relationships = computed(() => this.useCase()?.relationships ?? []);
   errorMessage = signal<string | null>(null);
   retryable = signal(false);
   /** Sets the inline submit error and, by default, marks it non-retryable. */

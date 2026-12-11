@@ -126,6 +126,7 @@ public class InProcessQueryGateway implements QueryGateway {
 			case "Scenario" -> projectQueryController.getScenario(projectName, entityId);
 			case "GlossaryTerm" -> projectQueryController.getTerm(projectName, entityId);
 			case "SolutionElement" -> projectQueryController.getSolutionElement(projectName, entityId); // #582
+			case "ModelRelationship" -> projectQueryController.getModelRelationship(projectName, entityId); // #583
 			default -> throw new IllegalArgumentException("Unsupported entity type: " + entityType);
 		};
 		return unwrap(response);
@@ -172,6 +173,11 @@ public class InProcessQueryGateway implements QueryGateway {
 			// #582
 			neighbors.put("parent", element.parent() == null ? List.of() : List.of(element.parent()));
 			neighbors.put("children", nullToEmpty(element.children()));
+		} else if (entity instanceof com.rreganjr.requel.service.api.dto.ModelRelationshipDto relationship) {
+			// #583
+			neighbors.put("from", relationship.from() == null ? List.of() : List.of(relationship.from()));
+			neighbors.put("to", relationship.to() == null ? List.of() : List.of(relationship.to()));
+			neighbors.put("useCases", nullToEmpty(relationship.useCases()));
 		}
 		return neighbors;
 	}

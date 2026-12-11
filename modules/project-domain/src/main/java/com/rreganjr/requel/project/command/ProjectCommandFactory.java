@@ -397,6 +397,18 @@ public interface ProjectCommandFactory extends CommandFactory {
 	/** Issue #582. */
 	public DeleteSolutionElementCommand newDeleteSolutionElementCommand();
 
+	/** Issue #583. */
+	public EditModelRelationshipCommand newEditModelRelationshipCommand();
+
+	/** Issue #583. */
+	public DeleteModelRelationshipCommand newDeleteModelRelationshipCommand();
+
+	/** Issue #583. */
+	public AddUseCaseToRelationshipCommand newAddUseCaseToRelationshipCommand();
+
+	/** Issue #583. */
+	public RemoveUseCaseFromRelationshipCommand newRemoveUseCaseFromRelationshipCommand();
+
 	public DeleteGlossaryTermCommand newDeleteGlossaryTermCommand();
 
 	/**

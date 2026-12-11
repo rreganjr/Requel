@@ -86,6 +86,36 @@ public abstract class AbstractProjectCommand extends AbstractUserCommand
 		return annotationCommandFactory;
 	}
 
+	/**
+	 * #583: delete every relationship with {@code end} (an actor or a solution element) at either
+	 * end, as steps of this command, before the end itself goes.
+	 */
+	protected void deleteRelationshipsAt(com.rreganjr.requel.project.ProjectOrDomainEntity end,
+			com.rreganjr.platform.identity.User editedBy) throws Exception {
+		String type = com.rreganjr.requel.project.ModelRelationshipEnds.typeOf(end);
+		java.util.List<com.rreganjr.requel.project.ModelRelationship> doomed = new java.util.ArrayList<>();
+		for (com.rreganjr.requel.project.ModelRelationship relationship : end.getProjectOrDomain()
+				.getModelRelationships()) {
+			if (isEnd(relationship.getFrom(), end, type) || isEnd(relationship.getTo(), end, type)) {
+				doomed.add(relationship);
+			}
+		}
+		for (com.rreganjr.requel.project.ModelRelationship relationship : doomed) {
+			com.rreganjr.requel.project.command.DeleteModelRelationshipCommand delete = getProjectCommandFactory()
+					.newDeleteModelRelationshipCommand();
+			delete.setEditedBy(editedBy);
+			com.rreganjr.platform.command.CascadeAuthorizable.cascade(this, delete);
+			delete.setModelRelationship(relationship);
+			getCommandHandler().execute(delete);
+		}
+	}
+
+	private static boolean isEnd(com.rreganjr.requel.project.ProjectOrDomainEntity candidate,
+			com.rreganjr.requel.project.ProjectOrDomainEntity end, String type) {
+		return candidate != null && candidate.getId() != null && candidate.getId().equals(end.getId())
+				&& type != null && type.equals(com.rreganjr.requel.project.ModelRelationshipEnds.typeOf(candidate));
+	}
+
 	protected CommandHandler getCommandHandler() {
 		return commandHandler;
 	}

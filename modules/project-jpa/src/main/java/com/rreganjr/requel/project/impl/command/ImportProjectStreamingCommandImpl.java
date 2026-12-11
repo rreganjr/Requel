@@ -320,6 +320,15 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             recordAnnotationLinks(annotationLinks, useCase, draft.getAnnotationExternalIds());
         });
 
+        // #583: the relationships, after the actors, solution elements and use cases they join.
+        new com.rreganjr.requel.project.imports.RelationshipAssembler(targetProject,
+                getUserRepository(), createdBy).assemble(
+                        new com.rreganjr.requel.utils.jaxb.imports.RelationshipStaxImporter()
+                                .readRelationships(new ByteArrayInputStream(xmlBytes)),
+                        unitOfWork,
+                        (relationship, annotationIds) -> recordAnnotationLinks(annotationLinks,
+                                relationship, annotationIds));
+
         // Import positions.
         var positionDrafts = positionStaxImporter.readPositions(new ByteArrayInputStream(xmlBytes));
         positionDrafts.forEach(draft -> positionAssembler.assemble(draft, unitOfWork));

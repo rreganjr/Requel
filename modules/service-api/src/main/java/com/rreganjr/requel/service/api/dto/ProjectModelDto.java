@@ -43,15 +43,32 @@ public record ProjectModelDto(
         List<ScenarioModel> scenarios,
         List<TermModel> glossary,
         /** #582: in tree order, each with its parent by key and name. */
-        List<SolutionElementModel> solutionElements
+        List<SolutionElementModel> solutionElements,
+        /** #583: by from name, then to name. */
+        List<RelationshipModel> relationships
 ) {
+
+    /** Without the #583 relationships. */
+    public ProjectModelDto(ProjectModel project, int characters, int maxCharacters,
+            List<GoalModel> goals, List<ActorModel> actors, List<StoryModel> stories,
+            List<UseCaseModel> useCases, List<ScenarioModel> scenarios, List<TermModel> glossary,
+            List<SolutionElementModel> solutionElements) {
+        this(project, characters, maxCharacters, goals, actors, stories, useCases, scenarios,
+                glossary, solutionElements, null);
+    }
+
+    /** #583: an arrow, its ends and use cases by key and name. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    public record RelationshipModel(Long id, String key, String text, List<String> tags,
+            Ref from, Ref to, String technology, List<Ref> useCases) {
+    }
 
     /** Without the #582 solution elements. */
     public ProjectModelDto(ProjectModel project, int characters, int maxCharacters,
             List<GoalModel> goals, List<ActorModel> actors, List<StoryModel> stories,
             List<UseCaseModel> useCases, List<ScenarioModel> scenarios, List<TermModel> glossary) {
         this(project, characters, maxCharacters, goals, actors, stories, useCases, scenarios,
-                glossary, null);
+                glossary, null, null);
     }
 
     /** #582: {@code external} is given only when true. */

@@ -559,6 +559,63 @@ public class AuthorizationIT extends AbstractIntegrationTestCase {
                 .andExpect(status().isForbidden());
     }
 
+    /** #583: relationship permissions follow the element's, which follow the actor's. */
+    @Test
+    void anActorEditorRelatesElementsAndOnlyADeleterDeletesTheRelationship() throws Exception {
+        long ts = System.currentTimeMillis();
+        Long system = createElementOverRest(Map.of("projectName", testProjectName,
+                "name", "rel-system-" + ts, "kind", "SYSTEM"));
+        Long other = createElementOverRest(Map.of("projectName", testProjectName,
+                "name", "rel-other-" + ts, "kind", "SYSTEM"));
+        MvcResult created = mockMvc.perform(post("/api/commands/EditModelRelationship")
+                        .header("Authorization", "Bearer " + editorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("projectName", testProjectName,
+                                "fromType", "SolutionElement", "fromId", system,
+                                "toType", "SolutionElement", "toId", other,
+                                "description", "Sends orders", "technology", "AMQP"))))
+                .andExpect(status().isOk()).andReturn();
+        Map<?, ?> body = objectMapper.readValue(created.getResponse().getContentAsString(), Map.class);
+        Long id = ((Number) ((Map<?, ?>) body.get("entity")).get("id")).longValue();
+
+        mockMvc.perform(post("/api/commands/EditModelRelationship")
+                        .header("Authorization", "Bearer " + noAccessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("projectName", testProjectName,
+                                "relationshipId", id, "description", "refused"))))
+                .andExpect(status().isForbidden());
+
+        MvcResult detail = mockMvc.perform(get("/api/projects/{name}/relationships/{id}",
+                        testProjectName, id).header("Authorization", "Bearer " + editorToken))
+                .andExpect(status().isOk()).andReturn();
+        Map<?, ?> relationship = objectMapper.readValue(detail.getResponse().getContentAsString(), Map.class);
+        org.assertj.core.api.Assertions.assertThat(relationship.get("technology")).isEqualTo("AMQP");
+        org.assertj.core.api.Assertions.assertThat(((Map<?, ?>) relationship.get("from")).get("entityType"))
+                .isEqualTo("SolutionElement");
+        MvcResult list = mockMvc.perform(get("/api/projects/{name}/relationships", testProjectName)
+                        .header("Authorization", "Bearer " + editorToken))
+                .andExpect(status().isOk()).andReturn();
+        org.assertj.core.api.Assertions.assertThat(list.getResponse().getContentAsString())
+                .contains("rel-system-" + ts);
+        mockMvc.perform(get("/api/projects/{name}/relationships/{id}", testProjectName, -1L)
+                        .header("Authorization", "Bearer " + editorToken))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/projects/{name}/relationships", testProjectName)
+                        .header("Authorization", "Bearer " + noAccessToken))
+                .andExpect(status().isForbidden());
+
+        String delete = objectMapper.writeValueAsString(Map.of("projectName", testProjectName,
+                "relationshipId", id));
+        mockMvc.perform(post("/api/commands/DeleteModelRelationship")
+                        .header("Authorization", "Bearer " + editorToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(delete))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/commands/DeleteModelRelationship")
+                        .header("Authorization", "Bearer " + deleterToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(delete))
+                .andExpect(status().isOk());
+    }
+
     private Long createElementOverRest(Map<String, Object> input) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/commands/EditSolutionElement")
                         .header("Authorization", "Bearer " + editorToken)

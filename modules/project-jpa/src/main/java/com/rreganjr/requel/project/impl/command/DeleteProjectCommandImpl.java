@@ -199,6 +199,15 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 		// them belongs to the tagging module (it owns TagRepository, which project-jpa
 		// does not depend on) - a follow-up, not this command.
 
+		// 0) #583 Relationships, before the actors, elements and use cases at their ends.
+		for (com.rreganjr.requel.project.ModelRelationship relationship : new java.util.ArrayList<>(
+				project.getModelRelationships())) {
+			com.rreganjr.requel.project.command.DeleteModelRelationshipCommand command =
+					getProjectCommandFactory().newDeleteModelRelationshipCommand();
+			command.setModelRelationship(relationship);
+			executeStep(command, editedBy);
+		}
+
 		// 1) Use-cases first (#247). DeleteUseCase deletes the use-case's own primary and
 		// additional scenarios (and their steps) with it: scenarios a use case owns are not
 		// reliably reachable from project.getScenarios(), and one that IS also there must
