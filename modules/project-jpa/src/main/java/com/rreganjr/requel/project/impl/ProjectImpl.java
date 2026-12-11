@@ -214,6 +214,18 @@ public class ProjectImpl extends AbstractProjectOrDomain implements Project, Tag
 	}
 
 	/** #516: export carrier for the applied domains; not persistent. */
+	/** #582: the solution tree, each system with its descendants nested. */
+	@Transient
+	@XmlElementWrapper(name = "solutionElements", namespace = "http://www.rreganjr.com/requel", required = false)
+	@jakarta.xml.bind.annotation.XmlElement(name = "solutionElement", type = SolutionElementImpl.class,
+			namespace = "http://www.rreganjr.com/requel")
+	public java.util.List<com.rreganjr.requel.project.SolutionElement> getExportSolutionElements() {
+		java.util.List<com.rreganjr.requel.project.SolutionElement> systems = getSolutionElements().stream()
+				.filter(e -> e.getParent() == null)
+				.sorted(com.rreganjr.requel.project.SolutionElement.BY_NAME).toList();
+		return systems.isEmpty() ? null : systems;
+	}
+
 	@Transient
 	@XmlElementWrapper(name = "appliedDomains", namespace = "http://www.rreganjr.com/requel", required = false)
 	@XmlElement(name = "appliedDomain", namespace = "http://www.rreganjr.com/requel")

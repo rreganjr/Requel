@@ -87,7 +87,10 @@ class PerTypeDefinitionsTest {
 			assertThat(d.vocabulary()).extracting(VocabularyEntry::type).as(d.key())
 					.contains("OTHER");
 		}
-		assertThat(covered).isEqualTo(AssistantDefinitionValidator.REVIEWABLE_TYPES);
+		// #582: a solution element has no definition of its own; the fallback reviews it
+		Set<String> ownDefinitions = new HashSet<>(AssistantDefinitionValidator.REVIEWABLE_TYPES);
+		ownDefinitions.remove("SolutionElement");
+		assertThat(covered).isEqualTo(ownDefinitions);
 		assertThat(bundled).hasSize(8);
 	}
 

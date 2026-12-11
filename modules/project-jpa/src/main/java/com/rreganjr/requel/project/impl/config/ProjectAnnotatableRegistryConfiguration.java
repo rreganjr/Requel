@@ -67,6 +67,7 @@ public class ProjectAnnotatableRegistryConfiguration {
 		mappings.put("Story", StoryImpl.class);
 		mappings.put("Actor", ActorImpl.class);
 		mappings.put("GlossaryTerm", GlossaryTermImpl.class);
+		mappings.put("SolutionElement", com.rreganjr.requel.project.impl.SolutionElementImpl.class); // #582
 		mappings.put("NonUserStakeholder", NonUserStakeholderImpl.class);
 		mappings.put("UserStakeholder", UserStakeholderImpl.class);
 		// #526: report generators always carried annotations (reports_annotations, V1) but were never

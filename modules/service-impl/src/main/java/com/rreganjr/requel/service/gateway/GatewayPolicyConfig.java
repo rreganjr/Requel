@@ -72,6 +72,7 @@ public class GatewayPolicyConfig {
             "AddStoryToStoryContainer", "RemoveStoryFromStoryContainer",
             // Actors
             "EditActor", "CopyActor", "DeleteActor",
+            "EditSolutionElement", "MoveSolutionElement", "DeleteSolutionElement", // #582
             "AddActorToActorContainer", "RemoveActorFromActorContainer",
             // Use cases
             "EditUseCase", "CopyUseCase", "DeleteUseCase",

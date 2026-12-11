@@ -73,6 +73,11 @@ public interface ProjectOrDomain extends CreatedEntity, NamedEntity, Describable
 	public Set<UseCase> getUseCases();
 
 	/**
+	 * Issue #582: the solution elements, every level, in no order. Domains carry none.
+	 */
+	public Set<SolutionElement> getSolutionElements();
+
+	/**
 	 * @return The set of all stakeholders defined for this domain or project.
 	 *         For a domain this should only be non-user stakeholders that will
 	 *         be consistent for future projects.

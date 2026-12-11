@@ -105,7 +105,11 @@ public class ProvenanceCommandRegistrar {
 			"EditGlossaryTerm", new EditTarget(GlossaryTerm.class, "termId",
 					c -> ((EditGlossaryTermCommand) c).getGlossaryTerm()),
 			"EditNonUserStakeholder", new EditTarget(NonUserStakeholder.class, "stakeholderId",
-					c -> ((EditNonUserStakeholderCommand) c).getStakeholder()));
+					c -> ((EditNonUserStakeholderCommand) c).getStakeholder()),
+			"EditSolutionElement", new EditTarget(com.rreganjr.requel.project.SolutionElement.class,
+					"solutionElementId", // #582
+					c -> ((com.rreganjr.requel.project.command.EditSolutionElementCommand) c)
+							.getSolutionElement()));
 
 	private final ProjectCommandFactory factory;
 	private final ProjectRepository projectRepository;

@@ -81,7 +81,7 @@ public class ProjectModelQueryService {
 
 	/** The entity types a read can be narrowed to, in read order. */
 	public static final List<String> ENTITY_TYPES = List.of("goals", "actors", "stories",
-			"useCases", "scenarios", "glossary");
+			"useCases", "scenarios", "glossary", "solutionElements");
 
 	private final ProjectRepository projectRepository;
 	private final CurrentUserResolver currentUserResolver;
@@ -134,6 +134,11 @@ public class ProjectModelQueryService {
 		List<TermModel> glossary = types.contains("glossary")
 				? sorted(project.getGlossaryTerms()).stream().map(build::term).toList() : null;
 
+		List<ProjectModelDto.SolutionElementModel> solutionElements = types.contains("solutionElements")
+				? com.rreganjr.requel.project.SolutionElements.inTreeOrder(project.getSolutionElements())
+						.stream().map(build::solutionElement).toList()
+				: null;
+
 		int characters = build.totalCharacters();
 		if (maxCharacters > 0 && characters > maxCharacters) {
 			throw new ProjectContentTooLargeException(project.getName(), characters, maxCharacters,
@@ -141,7 +146,8 @@ public class ProjectModelQueryService {
 							+ String.join(", ", ENTITY_TYPES) + ".");
 		}
 		return new ProjectModelDto(new ProjectModel(project.getName(), project.getText()),
-				characters, maxCharacters, goals, actors, stories, useCases, scenarios, glossary);
+				characters, maxCharacters, goals, actors, stories, useCases, scenarios, glossary,
+				solutionElements);
 	}
 
 	/** @throws IllegalArgumentException naming each type not in {@link #ENTITY_TYPES} */
@@ -191,6 +197,7 @@ public class ProjectModelQueryService {
 				: entity instanceof Story s ? s.getName()
 				: entity instanceof UseCase u ? u.getName()
 				: entity instanceof GlossaryTerm t ? t.getName()
+				: entity instanceof com.rreganjr.requel.project.SolutionElement e ? e.getName()
 				: String.valueOf(entity);
 		return new Ref(ProjectQueryController.keyOf(entity), name);
 	}
@@ -262,6 +269,14 @@ public class ProjectModelQueryService {
 			return new ScenarioModel(s.getId(), ProjectQueryController.keyOf(s), s.getName(),
 					s.getText(), tags(s), s.getType() != null ? s.getType().name() : null,
 					ProjectQueryController.actorRoleOf(s), ref(s.getActor()), steps);
+		}
+
+		ProjectModelDto.SolutionElementModel solutionElement(
+				com.rreganjr.requel.project.SolutionElement e) {
+			count("solutionElements", e.getName(), e.getText());
+			return new ProjectModelDto.SolutionElementModel(e.getId(), ProjectQueryController.keyOf(e),
+					e.getName(), e.getText(), tags(e), e.getKind().name(), ref(e.getParent()),
+					e.getTechnology(), e.isExternal() ? Boolean.TRUE : null);
 		}
 
 		TermModel term(GlossaryTerm t) {

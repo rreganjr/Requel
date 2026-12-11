@@ -415,14 +415,15 @@ public class ProjectRepositoryTest extends AbstractIntegrationTestCase {
         Set<StakeholderPermission> perms =
                 getProjectRepository().findAvailableStakeholderPermissions();
 
-        // 10 types × 3 = 30 entries. Project now has Delete too (issue #240),
+        // 11 types × 3 = 33 entries. Project now has Delete too (issue #240),
         // so every type carries Edit/Grant/Delete. Plus AssistantDefinition[Edit] (issue #264),
-        // and Approve on the six reviewable types (issue #501).
+        // and Approve on the seven reviewable types (issue #501, SolutionElement per #582).
         assertNotNull(perms);
-        assertEquals(37, perms.size(),
-                "expected 37 stakeholder permissions (10 types × 3, Project now includes Delete per"
-                        + " #240, plus AssistantDefinition[Edit] per #264, plus Approve on Goal, Story,"
-                        + " UseCase, Scenario, Actor and GlossaryTerm per #501)");
+        assertEquals(41, perms.size(),
+                "expected 41 stakeholder permissions (11 types × 3 with SolutionElement per #582,"
+                        + " Project now includes Delete per #240, plus AssistantDefinition[Edit] per"
+                        + " #264, plus Approve on Goal, Story, UseCase, Scenario, Actor, GlossaryTerm"
+                        + " and SolutionElement per #501)");
     }
 
     // -------------------------------------------------------------------------

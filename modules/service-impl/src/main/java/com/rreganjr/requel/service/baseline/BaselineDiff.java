@@ -80,7 +80,7 @@ public final class BaselineDiff {
 	}
 
 	private static final List<String> TYPE_ORDER = List.of("Goal", "Story", "Actor", "UseCase",
-			"Scenario", "Step", "GlossaryTerm", "Stakeholder");
+			"Scenario", "Step", "GlossaryTerm", "SolutionElement", "Stakeholder");
 
 	/** The sections of the project element that hold entities. */
 	private static final Set<String> SECTIONS = Set.of("goals", "stories", "actors", "usecases",
@@ -261,6 +261,8 @@ public final class BaselineDiff {
 						entities.put(xmlId, entity(element, type, xmlId));
 					}
 				}
+			} else if ("solutionElements".equals(sectionName)) {
+				solutionElements(section, null, entities);
 			} else if ("annotations".equals(sectionName)) {
 				for (Element annotation : children(section)) {
 					if (annotation.hasAttribute("mustBeResolved")) {
@@ -273,6 +275,27 @@ public final class BaselineDiff {
 			}
 		}
 		return new Export(entities, issues);
+	}
+
+	/**
+	 * #582: the solution tree is nested, each element inside its parent; every level is an entity,
+	 * and a move shows as its parent link changing.
+	 */
+	private static void solutionElements(Element container, String parentXmlId,
+			Map<String, Entity> entities) {
+		for (Element element : children(container)) {
+			String xmlId = element.getAttribute("id");
+			if (!"solutionElement".equals(element.getLocalName()) || xmlId.isEmpty()) {
+				continue;
+			}
+			Entity entity = entity(element, "SolutionElement", xmlId);
+			if (parentXmlId != null) {
+				entity.links().put("parent:" + parentXmlId,
+						new Link("parent:" + parentXmlId, parentXmlId, "parent"));
+			}
+			entities.put(xmlId, entity);
+			solutionElements(element, xmlId, entities);
+		}
 	}
 
 	private static Entity entity(Element element, String type, String xmlId) {
@@ -308,7 +331,7 @@ public final class BaselineDiff {
 	private static void collectLinks(Element parent, Map<String, Link> links) {
 		for (Element child : children(parent)) {
 			String local = child.getLocalName();
-			if (SKIPPED_CONTAINERS.contains(local)) {
+			if (SKIPPED_CONTAINERS.contains(local) || "solutionElement".equals(local)) {
 				continue;
 			}
 			if ("goalRelation".equals(local)) {

@@ -21,6 +21,7 @@
 package com.rreganjr.requel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -1127,6 +1128,98 @@ class ProjectXmlStreamingRoundTripIT {
 				.containsExactly(standalone.getName(), primary.getName());
 		assertThat(imported.getScenarios()).allSatisfy(
 				s -> assertThat(s.getProjectOrDomain()).isEqualTo(reimported));
+	}
+
+	/**
+	 * Issue #582: the solution tree round-trips as nesting, with each element's kind, technology,
+	 * external flag, key and annotations.
+	 */
+	@Test
+	@Transactional
+	void solutionElementsRoundTripAsATree() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		com.rreganjr.requel.project.SolutionElement shop = solutionElement(originalProject, projectUser,
+				"Shop", com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+		solutionElement(originalProject, projectUser, "Stripe",
+				com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, "Payments API", true);
+		com.rreganjr.requel.project.SolutionElement api = solutionElement(originalProject, projectUser,
+				"API", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, shop, "Spring Boot", null);
+		com.rreganjr.requel.project.SolutionElement cart = solutionElement(originalProject, projectUser,
+				"Cart", com.rreganjr.requel.project.SolutionElementKind.COMPONENT, api, null, null);
+		solutionElement(originalProject, projectUser, "Pricing",
+				com.rreganjr.requel.project.SolutionElementKind.MODULE, cart, null, null);
+		addNote(originalProject, cart, projectUser, "The cart holds at most 50 lines.");
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported XML").containsPattern(
+				"<(\\w+:)?solutionElements>\\s*<(\\w+:)?solutionElement [^>]*kind=\"SYSTEM\"");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Solution " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		java.util.Map<String, com.rreganjr.requel.project.SolutionElement> byName = new java.util.HashMap<>();
+		reimported.getSolutionElements().forEach(e -> byName.put(e.getName(), e));
+		assertThat(byName).containsOnlyKeys("Shop", "Stripe", "API", "Cart", "Pricing");
+		assertThat(byName.get("Stripe").isExternal()).isTrue();
+		assertThat(byName.get("Stripe").getTechnology()).isEqualTo("Payments API");
+		assertThat(byName.get("Shop").isExternal()).isFalse();
+		assertThat(byName.get("API").getKind()).isEqualTo(com.rreganjr.requel.project.SolutionElementKind.CONTAINER);
+		assertThat(byName.get("API").getTechnology()).isEqualTo("Spring Boot");
+		assertThat(byName.get("API").getParent().getId()).isEqualTo(byName.get("Shop").getId());
+		assertThat(byName.get("Cart").getParent().getId()).isEqualTo(byName.get("API").getId());
+		assertThat(byName.get("Pricing").getParent().getId()).isEqualTo(byName.get("Cart").getId());
+		assertThat(byName.get("Stripe").getParent()).isNull();
+		assertThat(byName.get("Shop").getChildren()).extracting(com.rreganjr.requel.project.SolutionElement::getName)
+				.containsExactly("API");
+		assertThat(byName.get("Cart").getEntityKey()).isEqualTo(cart.getEntityKey()).startsWith("SE-");
+		assertThat(byName.get("Cart").getAnnotations()).extracting(Annotation::getText)
+				.containsExactly("The cart holds at most 50 lines.");
+	}
+
+	/** Issue #582: a file whose solution tree breaks the level rules is refused, saying which. */
+	@Test
+	@Transactional
+	void aSolutionTreeThatBreaksTheRulesIsRefused() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		entityManager.flush();
+		String xml = new String(exportProject(originalProject), StandardCharsets.UTF_8);
+		java.util.regex.Matcher organization = java.util.regex.Pattern
+				.compile("<(\\w+:)?organization[ >]").matcher(xml);
+		assertThat(organization.find()).as("the project's organization element").isTrue();
+		String p = organization.group(1) == null ? "" : organization.group(1);
+		String broken = xml.substring(0, organization.start()) + "<" + p + "solutionElements><" + p
+				+ "solutionElement id=\"SEL_1\" kind=\"CONTAINER\" revision=\"1\"><" + p
+				+ "name>Loose</" + p + "name></" + p + "solutionElement></" + p + "solutionElements>"
+				+ xml.substring(organization.start());
+
+		assertThatThrownBy(() -> importProject(broken.getBytes(StandardCharsets.UTF_8), projectUser,
+				originalProject.getName() + " Broken " + Instant.now().toEpochMilli()))
+				.hasStackTraceContaining("A CONTAINER must sit in a SYSTEM; Loose has no parent.");
+	}
+
+	private com.rreganjr.requel.project.SolutionElement solutionElement(Project project, User editor,
+			String name, com.rreganjr.requel.project.SolutionElementKind kind,
+			com.rreganjr.requel.project.SolutionElement parent, String technology, Boolean external)
+			throws Exception {
+		com.rreganjr.requel.project.command.EditSolutionElementCommand command = projectCommandFactory
+				.newEditSolutionElementCommand();
+		command.setEditedBy(editor);
+		command.setProjectOrDomain(project);
+		command.setName(name);
+		command.setText(name + " text.");
+		command.setKind(kind);
+		command.setParent(parent);
+		command.setTechnology(technology);
+		command.setExternal(external);
+		return commandHandler.execute(command).getSolutionElement();
 	}
 
 	/**

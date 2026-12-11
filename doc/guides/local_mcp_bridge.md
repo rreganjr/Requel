@@ -189,7 +189,8 @@ the same dispatch path, not a second write path.
   that uses it, where `EditScenario` would need every step resent and drops any left out.
   `CopyScenarioStep` and `DeleteScenarioStep` stay off; a step is removed from a scenario through
   `EditScenario`; `EditGlossaryTerm`; `EditNonUserStakeholder`; annotation commands (`EditNote`,
-  `EditIssue`, …); report commands if desired.
+  `EditIssue`, …); report commands if desired; `EditSolutionElement`, `MoveSolutionElement` and
+  `DeleteSolutionElement` (#582), the systems, containers, components and modules of the solution.
 - Writes are **opt-in** per deployment and ideally per project (via `AssistantProjectSettings`).
   Default off.
 - No tool reaches repositories, SQL, the filesystem, or arbitrary execution — only command
@@ -201,7 +202,8 @@ the same dispatch path, not a second write path.
 `requel.listProjects`, `requel.getProject`, `requel.getProjectContext`,
 `requel.getProjectContent` (the whole project's content in one call, #274), `requel.getProjectModel`
 (the same project in the compact shape for building a model from it: relations by key and name,
-steps with their roles, no annotations, #580), `requel.getProjectTree`,
+steps with their roles, no annotations, #580; both carry the solution elements in tree order,
+#582), `requel.getProjectTree`,
 `requel.getEntity`, `requel.getEntityNeighbors`, `requel.getAnnotations`,
 `requel.searchProjectEntities`, plus the non-persisting `requel.draftAnnotation`, and the three
 provenance reads `getSource`, `findEntitiesBySource` and `getEntitySources` (#272; see

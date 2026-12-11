@@ -63,7 +63,7 @@ public class AnalysisRequestDispatcher {
 	 * are not analyzed.
 	 */
 	static final List<String> PROJECT_ANALYSIS_TYPES = List.of("Goal", "Story", "Actor",
-			"UseCase", "Scenario", "Step", "GlossaryTerm");
+			"UseCase", "Scenario", "Step", "GlossaryTerm", "SolutionElement");
 
 	private final AssistantDispatcher assistantDispatcher;
 	private final UserRepository userRepository;

@@ -158,8 +158,10 @@ public class StakeholderPermissionCoherenceIT extends AbstractIntegrationTestCas
     void useCaseEditBringsScenarioAndActorEditWhichStayWhenItIsRemoved() throws Exception {
         User member = user("member-c");
         setPermissions(owner, member, keys(edit(UseCase.class)), null);
+        // #582: Actor[Edit] brings SolutionElement[Edit] in turn
         assertThat(held(member)).containsExactlyInAnyOrder(edit(UseCase.class),
-                edit(Scenario.class), edit(Actor.class));
+                edit(Scenario.class), edit(Actor.class),
+                edit(com.rreganjr.requel.project.SolutionElement.class));
 
         // an implied permission can't be removed while what implies it is held
         setPermissions(owner, member, keys(edit(UseCase.class), edit(Actor.class)), null);
@@ -168,7 +170,7 @@ public class StakeholderPermissionCoherenceIT extends AbstractIntegrationTestCas
         // and stays, editable, when it is removed
         setPermissions(owner, member, keys(edit(Scenario.class), edit(Actor.class)), null);
         assertThat(held(member)).containsExactlyInAnyOrder(edit(Scenario.class),
-                edit(Actor.class));
+                edit(Actor.class), edit(com.rreganjr.requel.project.SolutionElement.class));
     }
 
     @Test

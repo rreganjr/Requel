@@ -322,6 +322,7 @@ The Angular SPA is backed by a hybrid CQRS API:
 - `doc/architecture/unmarshalling_plan.md` — JAXB import strategy, aggregate assembly
 - `doc/guides/agents.md` — AI agent workflows, edit policies, guardrails
 - `doc/architecture/USER_AND_STAKEHOLDER_MODEL.md` — identity/stakeholder coupling explanation
+- `doc/architecture/SOLUTION_ELEMENTS.md` — the solution side of a project (#582): element kinds, level rules, the tree, deletes
 - `doc/guides/NLP_DATA.md` — where the NLP data jar comes from, how the build fetches it, how to publish a new version, and what was pruned in #193
 - `doc/guides/DOMAINS.md` — the domain file format (#517): elements, the example, the checks `requel domain validate` runs, loading and versions
 - `doc/architecture/DICTIONARY_LOADING.md` — the two dictionary load paths (MySQL SQL dumps vs `dictionary.xml.gz`), which environments use which, and the properties that control them

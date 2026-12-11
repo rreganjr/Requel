@@ -43,6 +43,7 @@ import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.UseCase;
@@ -233,6 +234,9 @@ public class EntityContextPackBuilder {
 		if (target instanceof GlossaryTerm term) {
 			return EntityRef.of("GlossaryTerm", term.getId());
 		}
+		if (target instanceof SolutionElement element) {
+			return EntityRef.of("SolutionElement", element.getId());
+		}
 		throw new IllegalArgumentException(
 				"Unsupported target type for EntityContextPack: " + target.getClass().getName());
 	}
@@ -331,6 +335,19 @@ public class EntityContextPackBuilder {
 					maxField, policy, redacted, truncated);
 			budget.add(name, text);
 			return new GlossaryTermSnapshot(term.getId(), term.getVersion(), name, text);
+		}
+		if (target instanceof SolutionElement element) {
+			// #582
+			String name = ContextPackTextUtils.prepareName("solutionElement.name", element.getName(),
+					policy, redacted);
+			String text = ContextPackTextUtils.prepareText("solutionElement.text", element.getText(),
+					maxField, policy, redacted, truncated);
+			EntityRef parent = element.getParent() != null
+					? EntityRef.of("SolutionElement", element.getParent().getId())
+					: null;
+			budget.add(name, text);
+			return new SolutionElementSnapshot(element.getId(), element.getVersion(), name, text,
+					element.getKind().name(), element.getTechnology(), element.isExternal(), parent);
 		}
 		throw new IllegalArgumentException(
 				"Unsupported target type for EntityContextPack: " + target.getClass().getName());

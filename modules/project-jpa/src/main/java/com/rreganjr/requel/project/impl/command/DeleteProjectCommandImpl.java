@@ -262,6 +262,18 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 			executeStep(command, editedBy);
 		}
 
+		// 4b) #582 Solution elements: each system takes its subtree, deepest first.
+		for (com.rreganjr.requel.project.SolutionElement element : new java.util.ArrayList<>(
+				project.getSolutionElements())) {
+			if (element.getParent() != null) {
+				continue;
+			}
+			com.rreganjr.requel.project.command.DeleteSolutionElementCommand command =
+					getProjectCommandFactory().newDeleteSolutionElementCommand();
+			command.setSolutionElement(element);
+			executeStep(command, editedBy);
+		}
+
 		// 5) Goals (containers above have emptied their referer sets).
 		for (Goal goal : new HashSet<Goal>(project.getGoals())) {
 			DeleteGoalCommand command = getProjectCommandFactory().newDeleteGoalCommand();

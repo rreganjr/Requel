@@ -167,6 +167,9 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 	private Long stakeholderId;
 	private Long resolvedIssueId;
 	private Long openIssueId;
+	private com.rreganjr.requel.project.SolutionElement platform;
+	private com.rreganjr.requel.project.SolutionElement roundtable;
+	private com.rreganjr.requel.project.SolutionElement zoom;
 
 	@BeforeAll
 	void setUpFixture() throws Exception {
@@ -232,6 +235,14 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 		Position position = position(admin, resolved, "Yes, in RUNBOOK.md.");
 		argument(admin, position, "The runbook covers every step.");
 		resolve(admin, resolved, position, supporting);
+
+		// #582: the solution tree
+		platform = createElement(admin, project, "Conduit platform",
+				com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+		roundtable = createElement(admin, project, "Roundtable",
+				com.rreganjr.requel.project.SolutionElementKind.CONTAINER, platform, "Spring Boot", null);
+		zoom = createElement(admin, project, "Zoom",
+				com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, "SaaS", true);
 	}
 
 	@AfterEach
@@ -407,7 +418,7 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 		assertEquals(uncapped.characters(), tooLarge.getCharacters());
 		assertEquals(entitiesOnly, tooLarge.getMaxCharacters());
 		assertEquals(List.of("stakeholders", "goals", "stories", "actors", "useCases",
-				"scenarios", "steps", "glossary", "annotations"),
+				"scenarios", "steps", "glossary", "solutionElements", "annotations"),
 				new ArrayList<>(tooLarge.getSections().keySet()));
 		assertEquals(2, tooLarge.getSections().get("goals").count());
 		assertEquals(3, tooLarge.getSections().get("annotations").count());
@@ -515,7 +526,73 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 				"the same project fits narrowed to its goals");
 	}
 
+	// ---- #582: solution elements in the reads ---------------------------------------------------
+
+	@Test
+	void theContentAndTheModelListTheSolutionTreeInTreeOrder() {
+		authenticate(readerUsername);
+		ProjectContentDto content = queryGateway.getProjectContent(projectName, null);
+		assertEquals(List.of("Conduit platform", "Roundtable", "Zoom"), content.solutionElements()
+				.stream().map(com.rreganjr.requel.service.api.dto.SolutionElementContentDto::name).toList());
+		com.rreganjr.requel.service.api.dto.SolutionElementContentDto container =
+				content.solutionElements().get(1);
+		assertEquals("CONTAINER", container.kind());
+		assertEquals(platform.getId(), container.parentId());
+		assertEquals("Spring Boot", container.technology());
+		assertTrue(content.solutionElements().get(2).external());
+
+		ProjectModelDto model = queryGateway.getProjectModel(projectName, "solutionElements");
+		assertNull(model.goals());
+		ProjectModelDto.SolutionElementModel modelled = model.solutionElements().get(1);
+		assertEquals(roundtable.getId(), modelled.id());
+		assertEquals(platform.getEntityKey(), modelled.parent().key());
+		assertEquals("Conduit platform", modelled.parent().name());
+		assertNull(modelled.external(), "external is given only when true");
+		assertEquals(Boolean.TRUE, model.solutionElements().get(2).external());
+	}
+
+	@Test
+	void anElementIsFoundBySearchByKeyAndReadByTypeAndId() {
+		authenticate(readerUsername);
+		assertTrue(queryGateway.searchProjectEntities(projectName, "roundtable").stream()
+				.anyMatch(r -> "SolutionElement".equals(r.entityType())
+						&& roundtable.getId().equals(r.id())),
+				"search finds the element");
+		com.rreganjr.requel.service.api.dto.EntityReferenceDto byKey = queryGateway.getEntityByKey(
+				projectName, roundtable.getEntityKey());
+		assertEquals("SolutionElement", byKey.entityType());
+		assertEquals(roundtable.getId(), byKey.id());
+
+		com.rreganjr.requel.service.api.dto.SolutionElementDto read =
+				(com.rreganjr.requel.service.api.dto.SolutionElementDto) queryGateway.getEntity(
+						projectName, "SolutionElement", roundtable.getId());
+		assertEquals("CONTAINER", read.kind());
+		assertEquals(1, read.depth());
+		assertEquals("Conduit platform", read.parent().name());
+		assertEquals("Draft", read.review().status());
+		assertEquals(List.of("Conduit platform"), queryGateway.getEntityNeighbors(projectName,
+				"SolutionElement", roundtable.getId()).get("parent").stream()
+				.map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::name).toList());
+	}
+
 	// ---- helpers ---------------------------------------------------------------------------------
+
+	private com.rreganjr.requel.project.SolutionElement createElement(User admin, Project project,
+			String name, com.rreganjr.requel.project.SolutionElementKind kind,
+			com.rreganjr.requel.project.SolutionElement parent, String technology, Boolean external)
+			throws Exception {
+		com.rreganjr.requel.project.command.EditSolutionElementCommand command =
+				getProjectCommandFactory().newEditSolutionElementCommand();
+		command.setEditedBy(admin);
+		command.setProjectOrDomain(project);
+		command.setName(name);
+		command.setText(name + ".");
+		command.setKind(kind);
+		command.setParent(parent);
+		command.setTechnology(technology);
+		command.setExternal(external);
+		return getCommandHandler().execute(command).getSolutionElement();
+	}
 
 	private static GoalContentDto goal(ProjectContentDto content, Long id) {
 		return content.goals().stream().filter(g -> g.id().equals(id)).findFirst().orElseThrow();

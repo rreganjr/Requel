@@ -73,6 +73,33 @@ class BaselineDiffTest {
 				.containsExactly("ADDED:Senior", "EQUAL:Clerk");
 	}
 
+	/** #582: every level of the nested solution tree is an entity; a move changes its parent. */
+	@Test
+	void solutionElementsAreComparedAtEveryLevelAndAMoveIsAParentChange() {
+		BaselineDiff.Result result = compare(
+				"<solutionElements><solutionElement id=\"SEL_1\" kind=\"SYSTEM\"><name>Shop</name>"
+						+ "<solutionElement id=\"SEL_2\" kind=\"CONTAINER\"><name>API</name>"
+						+ "<solutionElement id=\"SEL_3\" kind=\"COMPONENT\"><name>Cart</name>"
+						+ "</solutionElement></solutionElement>"
+						+ "<solutionElement id=\"SEL_4\" kind=\"CONTAINER\"><name>Web</name>"
+						+ "</solutionElement></solutionElement></solutionElements>",
+				"<solutionElements><solutionElement id=\"SEL_1\" kind=\"SYSTEM\"><name>Shop</name>"
+						+ "<solutionElement id=\"SEL_2\" kind=\"CONTAINER\"><name>API</name>"
+						+ "</solutionElement>"
+						+ "<solutionElement id=\"SEL_4\" kind=\"CONTAINER\"><name>Web</name>"
+						+ "<solutionElement id=\"SEL_3\" kind=\"COMPONENT\"><name>Cart</name>"
+						+ "</solutionElement></solutionElement>"
+						+ "<solutionElement id=\"SEL_5\" kind=\"CONTAINER\"><name>Worker</name>"
+						+ "</solutionElement></solutionElement></solutionElements>");
+		assertThat(result.entities()).extracting(c -> c.change() + " " + c.type() + " " + c.id())
+				.containsExactly("CHANGED SolutionElement 3", "ADDED SolutionElement 5");
+		EntityChangeDto moved = result.entities().get(0);
+		assertThat(moved.linksAdded()).extracting(r -> r.entityType() + " " + r.name())
+				.containsExactly("SolutionElement Web");
+		assertThat(moved.linksRemoved()).extracting(r -> r.entityType() + " " + r.name())
+				.containsExactly("SolutionElement API");
+	}
+
 	@Test
 	void linksAndGoalRelationsAddedAndRemoved() {
 		BaselineDiff.Result result = compare(
