@@ -248,9 +248,9 @@ describe('UseCaseEditorComponent', () => {
     const rows = fixture.nativeElement.querySelectorAll('[data-testid="use-case-realized-by-row"]');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent.replace(/\s+/g, ' ').trim()).toBe('Customer → Web App · HTTPS');
-    expect(rows[0].querySelector('a').getAttribute('href')).toBe('/projects/proj1/actors/1');
+    expect(rows[0].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/7');
     expect(rows[1].textContent.replace(/\s+/g, ' ').trim()).toBe('Web App → API');
-    expect(rows[1].querySelector('a')).toBeNull();
+    expect(rows[1].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/8');
   });
 
   it('#583: shows no Realized by section when nothing cites the use case', async () => {

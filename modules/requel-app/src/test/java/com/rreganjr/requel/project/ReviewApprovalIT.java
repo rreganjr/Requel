@@ -236,6 +236,12 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 				List.of("Clerk does it")))));
 		long term = id(ok(command(adminToken, "EditGlossaryTerm", Map.of("projectName", project.getName(),
 				"name", "till" + ts, "text", "the cash drawer"))));
+		// #584: the project read counts the solution model's review status too.
+		long element = id(ok(command(adminToken, "EditSolutionElement", Map.of("projectName", project.getName(),
+				"name", "Till system " + ts, "kind", "SYSTEM"))));
+		long relationship = id(ok(command(adminToken, "EditModelRelationship", Map.of(
+				"projectName", project.getName(), "fromType", "Actor", "fromId", actor,
+				"toType", "SolutionElement", "toId", element))));
 
 		Map<String, Long> ids = new java.util.LinkedHashMap<>();
 		ids.put("Goal", goal);
@@ -244,6 +250,8 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 		ids.put("UseCase", useCase);
 		ids.put("Scenario", scenario);
 		ids.put("GlossaryTerm", term);
+		ids.put("SolutionElement", element);
+		ids.put("ModelRelationship", relationship);
 		for (Map.Entry<String, Long> e : ids.entrySet()) {
 			JsonNode approved = ok(command(adminToken, "Approve", target(e.getKey(), e.getValue())));
 			assertThat(approved.at("/review/status").asText()).as(e.getKey()).isEqualTo("Approved");
@@ -251,7 +259,7 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 		}
 
 		JsonNode summary = read("").get("reviewSummary").get("types");
-		assertThat(summary).hasSize(6);
+		assertThat(summary).hasSize(8);
 		for (JsonNode type : summary) {
 			assertThat(type.get("approved").asInt()).as(type.get("entityType").asText()).isGreaterThanOrEqualTo(1);
 		}

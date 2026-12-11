@@ -34,6 +34,8 @@ export type ArtifactType =
   | 'report'
   | 'stakeholder'
   | 'open-issue'
+  | 'solution-element'
+  | 'model-relationship'
   | 'user';
 
 /**

@@ -21,6 +21,9 @@ const EXPECTED = [
   'projects/:name/steps',
   'projects/:name/steps/:stepId',
   'projects/:name/use-cases', 'projects/:name/use-cases/:useCaseId',
+  // #584
+  'projects/:name/model', 'projects/:name/model/elements/:elementId',
+  'projects/:name/model/relationships/:relationshipId',
   'projects/:name/terms', 'projects/:name/terms/:termId',
   'projects/:name/dictionary',
   'projects/:name/definitions', 'projects/:name/definitions/:key',
@@ -47,6 +50,7 @@ const EDITORS = [
   'projects/:name/terms/:termId', 'projects/:name/reports/:reportId',
   'projects/:name/definitions/:key', 'projects/:name/steps/:stepId',
   'organizations/:name/definitions/:key',
+  'projects/:name/model/elements/:elementId', 'projects/:name/model/relationships/:relationshipId',
 ];
 
 describe('app routes (#142)', () => {

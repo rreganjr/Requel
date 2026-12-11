@@ -23,10 +23,11 @@
 export type ReviewStatus = 'Draft' | 'InReview' | 'Approved';
 
 /** The entity types that carry a review status, as the commands and permissions name them. */
-export type ReviewableType = 'Goal' | 'Story' | 'UseCase' | 'Scenario' | 'Actor' | 'GlossaryTerm';
+export type ReviewableType = 'Goal' | 'Story' | 'UseCase' | 'Scenario' | 'Actor' | 'GlossaryTerm'
+  | 'SolutionElement' | 'ModelRelationship';
 
 export const REVIEWABLE_TYPES: readonly ReviewableType[] =
-  ['Goal', 'Story', 'UseCase', 'Scenario', 'Actor', 'GlossaryTerm'];
+  ['Goal', 'Story', 'UseCase', 'Scenario', 'Actor', 'GlossaryTerm', 'SolutionElement', 'ModelRelationship'];
 
 /** Display labels for a status. */
 export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {

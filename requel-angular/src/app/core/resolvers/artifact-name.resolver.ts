@@ -24,6 +24,8 @@ import { ArtifactType } from '../route-data';
 import { GoalService } from '../goal.service';
 import { StoryService } from '../story.service';
 import { ActorService } from '../actor.service';
+import { SolutionElementService } from '../solution-element.service';
+import { ModelRelationshipService } from '../model-relationship.service';
 import { ScenarioService } from '../scenario.service';
 import { UseCaseService } from '../use-case.service';
 import { TermService } from '../term.service';
@@ -65,6 +67,8 @@ export const artifactNameResolver: ResolveFn<string | null> = (route) => {
     case 'term': return nameOf(inject(TermService).getTerm(projectName, id));
     case 'report': return nameOf(inject(ReportService).getReport(projectName, id));
     case 'stakeholder': return nameOf(inject(StakeholderService).getStakeholder(projectName, id));
+    case 'solution-element': return nameOf(inject(SolutionElementService).getElement(projectName, id));
+    case 'model-relationship': return nameOf(inject(ModelRelationshipService).getRelationship(projectName, id));
     default: return null;
   }
 };

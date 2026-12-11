@@ -277,6 +277,10 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 		assertEquals(summary.scenarioCount(), content.scenarios().size(),
 				"every scenario reachable from the project is one of the project's scenarios");
 		assertEquals(summary.glossaryTermCount(), content.glossary().size());
+		// #584: the Model entry's counts.
+		assertEquals(summary.solutionElementCount(), content.solutionElements().size());
+		assertEquals(summary.modelRelationshipCount(), content.relationships().size());
+		assertTrue(summary.modelRelationshipCount() > 0, "the fixture has a relationship");
 		// The summary has no step count: the plain steps are the use case's own step, the shared
 		// step and the sub-scenario's step.
 		assertEquals(3, content.steps().size());

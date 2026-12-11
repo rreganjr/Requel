@@ -150,7 +150,7 @@ export interface DefinitionDraft {
 
 /** The entity types a review or policy may name in its scope (server: REVIEWABLE_TYPES). */
 export const REVIEWABLE_TYPES = ['Goal', 'Story', 'Actor', 'UseCase', 'Scenario', 'Step',
-  'GlossaryTerm'];
+  'GlossaryTerm', 'SolutionElement', 'ModelRelationship'];
 
 /** #503: what an extraction's (or #511 a proposal's) scope may name: the import session it runs on (server: EXTRACT_TARGETS). */
 export const EXTRACT_TARGETS = ['ImportSession'];

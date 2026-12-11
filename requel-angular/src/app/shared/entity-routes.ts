@@ -35,10 +35,14 @@ export const ENTITY_ROUTES: Readonly<Record<string, string>> = {
   Stakeholder: 'stakeholders',
   GlossaryTerm: 'terms',
   ReportGenerator: 'reports',
+  // #584: the model's editors sit under one Model page.
+  SolutionElement: 'model/elements',
+  ModelRelationship: 'model/relationships',
 };
 
 /** The router link for an entity's page, or null when its type has none. */
 export function entityRoute(projectName: string, entityType: string, id: number | null): string[] | null {
   const segment = ENTITY_ROUTES[entityType];
-  return segment && id != null ? ['/projects', projectName, segment, String(id)] : null;
+  return segment && id != null
+    ? ['/projects', projectName, ...segment.split('/'), String(id)] : null;
 }

@@ -153,6 +153,9 @@ describe('SidebarNavComponent', () => {
     expect(types.indexOf('Steps')).toBe(types.indexOf('Scenarios') + 1);
     expect(types.indexOf('Use Cases')).toBe(types.indexOf('Steps') + 1);
     expect(children.find(c => c.data?.type === 'Steps')?.label).toBe('Steps (6)');
+    // #584: the model, elements and relationships together, right after use cases.
+    expect(types.indexOf('Model')).toBe(types.indexOf('Use Cases') + 1);
+    expect(children.find(c => c.data?.type === 'Model')?.label).toBe('Model (0)');
   });
 
   // ----- group open/closed state (#154) --------------------------------
@@ -252,6 +255,7 @@ describe('SidebarNavComponent', () => {
     ['Scenarios', 'scenarios'],
     ['Steps', 'steps'],
     ['Use Cases', 'use-cases'],
+    ['Model', 'model'],
     ['Stakeholders', 'stakeholders'],
     ['Glossary', 'terms'],
     ['Dictionary', 'dictionary'],

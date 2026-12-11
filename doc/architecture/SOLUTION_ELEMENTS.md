@@ -113,3 +113,15 @@ editor does too).
 The export has an optional `<relationships>` section after the use cases. Each `<relationship>`
 names its ends by their `from` and `to` ids and lists its use cases as `<useCaseRef>`s; the
 importer holds the file to the same end and duplicate rules.
+
+## In the app
+
+The project's **Model** page (#584, `/projects/{name}/model`, with a Model entry and count in the
+sidebar and the workspace) shows the elements as a tree and the relationships as a table. A tree
+node adds a child of the next kind down (a container under a system, and so on), and an element
+moves by dragging it onto its new parent or with **Move to…** on its page; both check the level
+rules before they send `MoveSolutionElement`. The element editor's fields follow the kind:
+technology for containers and below, external for systems. The relationship editor's From and To
+pickers hide the ends the rules forbid and the ones that already have a relationship that way;
+the ends are fixed once it is created. The use case page's "Realized by" rows open the
+relationship. The model is optional, and the empty page says so.

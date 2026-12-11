@@ -45,8 +45,23 @@ public record ProjectDto(
         int dictionaryWordCount,
         boolean canDelete,
         // #501: review status counts; on the single-project read only, absent from the list.
-        ReviewSummaryDto reviewSummary
+        ReviewSummaryDto reviewSummary,
+        // #584: the solution model's size, for the Model entry's count.
+        int solutionElementCount,
+        int modelRelationshipCount
 ) {
+    /** Without the model counts (#584). */
+    public ProjectDto(Long id, int version, String name, String description, String organizationName,
+            String createdBy, String status, int stakeholderCount, int goalCount, int storyCount,
+            int actorCount, int useCaseCount, int scenarioCount, int stepCount,
+            int glossaryTermCount, int reportGeneratorCount, int dictionaryWordCount,
+            boolean canDelete, ReviewSummaryDto reviewSummary) {
+        this(id, version, name, description, organizationName, createdBy, status, stakeholderCount,
+                goalCount, storyCount, actorCount, useCaseCount, scenarioCount, stepCount,
+                glossaryTermCount, reportGeneratorCount, dictionaryWordCount, canDelete,
+                reviewSummary, 0, 0);
+    }
+
     /** Without the review summary (#501): the project list and the builders that don't need it. */
     public ProjectDto(Long id, int version, String name, String description, String organizationName,
             String createdBy, String status, int stakeholderCount, int goalCount, int storyCount,
@@ -55,7 +70,7 @@ public record ProjectDto(
             boolean canDelete) {
         this(id, version, name, description, organizationName, createdBy, status, stakeholderCount,
                 goalCount, storyCount, actorCount, useCaseCount, scenarioCount, stepCount,
-                glossaryTermCount, reportGeneratorCount, dictionaryWordCount, canDelete, null);
+                glossaryTermCount, reportGeneratorCount, dictionaryWordCount, canDelete, null, 0, 0);
     }
 
 }

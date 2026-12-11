@@ -1100,7 +1100,9 @@ public class ProjectQueryController {
                 project.getReportGenerators().size(),
                 dictionaryRepository.countProjectWords(project.getId()),
                 callerHoldsProjectDelete(project, user),
-                withReview ? reviewSummaryOf(project) : null
+                withReview ? reviewSummaryOf(project) : null,
+                project.getSolutionElements().size(),
+                project.getModelRelationships().size()
         );
     }
 
@@ -1114,6 +1116,8 @@ public class ProjectQueryController {
         byType.put("Scenario", project.getScenarios());
         byType.put("Actor", project.getActors());
         byType.put("GlossaryTerm", project.getGlossaryTerms());
+        byType.put("SolutionElement", project.getSolutionElements()); // #584
+        byType.put("ModelRelationship", project.getModelRelationships());
         List<ReviewSummaryDto.TypeCounts> types = new ArrayList<>();
         byType.forEach((type, entities) -> {
             int draft = 0, inReview = 0, approved = 0, changed = 0;

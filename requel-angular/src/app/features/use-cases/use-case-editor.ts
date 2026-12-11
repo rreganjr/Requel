@@ -196,17 +196,9 @@ const STALE_VERSION_MESSAGE =
                 <ul class="realized-by">
                   @for (r of relationships(); track r.id) {
                     <li data-testid="use-case-realized-by-row">
-                      @if (r.from.entityType === 'Actor') {
-                        <a class="entity-link" [routerLink]="['/projects', projectName, 'actors', r.from.id]">{{ r.from.name }}</a>
-                      } @else {
-                        <span>{{ r.from.name }}</span>
-                      }
-                      <span aria-label="to"> &rarr; </span>
-                      @if (r.to.entityType === 'Actor') {
-                        <a class="entity-link" [routerLink]="['/projects', projectName, 'actors', r.to.id]">{{ r.to.name }}</a>
-                      } @else {
-                        <span>{{ r.to.name }}</span>
-                      }
+                      <!-- #584: each row opens the relationship's editor. -->
+                      <a class="entity-link" data-testid="use-case-realized-by-link"
+                         [routerLink]="['/projects', projectName, 'model', 'relationships', r.id]">{{ r.from.name }} &rarr; {{ r.to.name }}</a>
                       @if (r.technology) {
                         <span class="technology"> &middot; {{ r.technology }}</span>
                       }
