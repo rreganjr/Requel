@@ -230,6 +230,37 @@ describe('UseCaseEditorComponent', () => {
     expect(comp.additionalScenarios()[0].name).toBe('Exception flow');
   });
 
+  it('#583: lists the relationships that realize it, read-only, and hides the section without any', async () => {
+    useCaseServiceMock.getUseCase.mockResolvedValue({
+      ...MOCK_USE_CASE,
+      relationships: [
+        { id: 7, entityKey: 'RL-7Q2K9M', technology: 'HTTPS',
+          from: { entityType: 'Actor', id: 1, name: 'Customer' },
+          to: { entityType: 'SolutionElement', id: 4, name: 'Web App' } },
+        { id: 8, from: { entityType: 'SolutionElement', id: 4, name: 'Web App' },
+          to: { entityType: 'SolutionElement', id: 5, name: 'API' } }
+      ]
+    });
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll('[data-testid="use-case-realized-by-row"]');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent.replace(/\s+/g, ' ').trim()).toBe('Customer → Web App · HTTPS');
+    expect(rows[0].querySelector('a').getAttribute('href')).toBe('/projects/proj1/actors/1');
+    expect(rows[1].textContent.replace(/\s+/g, ' ').trim()).toBe('Web App → API');
+    expect(rows[1].querySelector('a')).toBeNull();
+  });
+
+  it('#583: shows no Realized by section when nothing cites the use case', async () => {
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="use-case-realized-by"]')).toBeNull();
+  });
+
   // #173: trackChanges()/hasChanges() are gone; the form owns dirtiness.
   it('hasUnsavedChanges() follows form.dirty', async () => {
     paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));

@@ -63,6 +63,7 @@ public final class EntityKeys {
 		TYPES.put("SP", "Step");
 		TYPES.put("GT", "GlossaryTerm");
 		TYPES.put("SE", "SolutionElement"); // #582
+		TYPES.put("RL", "ModelRelationship"); // #583
 	}
 
 	private static final Deque<String> forced = new ArrayDeque<>();
@@ -94,7 +95,8 @@ public final class EntityKeys {
 
 	/**
 	 * @param entity
-	 *            a keyed entity (Goal, Story, Actor, UseCase, Scenario, Step, GlossaryTerm or SolutionElement)
+	 *            a keyed entity (Goal, Story, Actor, UseCase, Scenario, Step, GlossaryTerm, SolutionElement or
+	 *            ModelRelationship)
 	 * @return the prefix for its type
 	 */
 	public static String prefixFor(Object entity) {
@@ -112,6 +114,8 @@ public final class EntityKeys {
 			return "SP";
 		} else if (entity instanceof GlossaryTerm) {
 			return "GT";
+		} else if (entity instanceof ModelRelationship) {
+			return "RL"; // #583
 		} else if (entity instanceof SolutionElement) {
 			return "SE";
 		}

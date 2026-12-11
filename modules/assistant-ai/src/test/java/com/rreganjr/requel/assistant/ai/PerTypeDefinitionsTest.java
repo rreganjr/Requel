@@ -90,6 +90,7 @@ class PerTypeDefinitionsTest {
 		// #582: a solution element has no definition of its own; the fallback reviews it
 		Set<String> ownDefinitions = new HashSet<>(AssistantDefinitionValidator.REVIEWABLE_TYPES);
 		ownDefinitions.remove("SolutionElement");
+		ownDefinitions.remove("ModelRelationship"); // #583
 		assertThat(covered).isEqualTo(ownDefinitions);
 		assertThat(bundled).hasSize(8);
 	}

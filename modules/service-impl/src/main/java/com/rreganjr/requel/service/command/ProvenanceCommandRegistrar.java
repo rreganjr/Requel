@@ -109,7 +109,11 @@ public class ProvenanceCommandRegistrar {
 			"EditSolutionElement", new EditTarget(com.rreganjr.requel.project.SolutionElement.class,
 					"solutionElementId", // #582
 					c -> ((com.rreganjr.requel.project.command.EditSolutionElementCommand) c)
-							.getSolutionElement()));
+							.getSolutionElement()),
+			"EditModelRelationship", new EditTarget(com.rreganjr.requel.project.ModelRelationship.class,
+					"relationshipId", // #583
+					c -> ((com.rreganjr.requel.project.command.EditModelRelationshipCommand) c)
+							.getModelRelationship()));
 
 	private final ProjectCommandFactory factory;
 	private final ProjectRepository projectRepository;

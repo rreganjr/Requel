@@ -80,7 +80,7 @@ public final class BaselineDiff {
 	}
 
 	private static final List<String> TYPE_ORDER = List.of("Goal", "Story", "Actor", "UseCase",
-			"Scenario", "Step", "GlossaryTerm", "SolutionElement", "Stakeholder");
+			"Scenario", "Step", "GlossaryTerm", "SolutionElement", "ModelRelationship", "Stakeholder");
 
 	/** The sections of the project element that hold entities. */
 	private static final Set<String> SECTIONS = Set.of("goals", "stories", "actors", "usecases",
@@ -250,6 +250,7 @@ public final class BaselineDiff {
 		}
 		Map<String, Entity> entities = new LinkedHashMap<>();
 		Map<String, Issue> issues = new LinkedHashMap<>();
+		List<Element> relationships = new ArrayList<>();
 		Element project = document.getDocumentElement();
 		for (Element section : children(project)) {
 			String sectionName = section.getLocalName();
@@ -263,6 +264,8 @@ public final class BaselineDiff {
 				}
 			} else if ("solutionElements".equals(sectionName)) {
 				solutionElements(section, null, entities);
+			} else if ("relationships".equals(sectionName)) {
+				relationships.add(section);
 			} else if ("annotations".equals(sectionName)) {
 				for (Element annotation : children(section)) {
 					if (annotation.hasAttribute("mustBeResolved")) {
@@ -274,7 +277,29 @@ public final class BaselineDiff {
 				}
 			}
 		}
+		// #583: after the actors and elements, whose names a relationship's name is made of
+		for (Element section : relationships) {
+			for (Element element : children(section)) {
+				String xmlId = element.getAttribute("id");
+				if (!"relationship".equals(element.getLocalName()) || xmlId.isEmpty()) {
+					continue;
+				}
+				Entity parsed = entity(element, "ModelRelationship", xmlId);
+				String from = element.getAttribute("from");
+				String to = element.getAttribute("to");
+				parsed.links().put("from:" + from, new Link("from:" + from, from, "from"));
+				parsed.links().put("to:" + to, new Link("to:" + to, to, "to"));
+				String name = endName(entities, from) + " \u2192 " + endName(entities, to);
+				entities.put(xmlId, new Entity(parsed.xmlId(), parsed.type(), parsed.id(), name,
+						parsed.text(), parsed.reviewStatus(), parsed.links(), parsed.annotationIds()));
+			}
+		}
 		return new Export(entities, issues);
+	}
+
+	private static String endName(Map<String, Entity> entities, String xmlId) {
+		Entity end = entities.get(xmlId);
+		return end == null || end.name() == null ? xmlId : end.name();
 	}
 
 	/**

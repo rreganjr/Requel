@@ -283,6 +283,56 @@ public class AiReviewDispatchIT extends AbstractIntegrationTestCase {
 		assertEquals("SUCCEEDED", runById(request.runId()).getStatus());
 	}
 
+	/** #583: a relationship is reviewable like an element, and checked on save. */
+	@Test
+	public void aRelationshipIsReviewedByTheFallbackAndCheckedOnSave() throws Exception {
+		ensureDictionaryLoaded();
+		long ts = System.nanoTime();
+		User creator = getUserRepository().findUserByUsername("project");
+		EditProjectCommand projectCommand = getProjectCommandFactory().newEditProjectCommand();
+		projectCommand.setEditedBy(creator);
+		projectCommand.setName("AiReview relationship " + ts);
+		projectCommand.setOrganizationName("AiReview Org " + ts);
+		Project project = getCommandHandler().execute(projectCommand).getProject();
+		com.rreganjr.requel.project.SolutionElement[] ends = new com.rreganjr.requel.project.SolutionElement[2];
+		String[] names = { "Shop", "Billing" };
+		for (int i = 0; i < 2; i++) {
+			com.rreganjr.requel.project.command.EditSolutionElementCommand element = getProjectCommandFactory()
+					.newEditSolutionElementCommand();
+			element.setEditedBy(creator);
+			element.setProjectOrDomain(project);
+			element.setName(names[i]);
+			element.setKind(com.rreganjr.requel.project.SolutionElementKind.SYSTEM);
+			ends[i] = getCommandHandler().execute(element).getSolutionElement();
+		}
+		com.rreganjr.requel.project.command.EditModelRelationshipCommand relate = getProjectCommandFactory()
+				.newEditModelRelationshipCommand();
+		relate.setEditedBy(creator);
+		relate.setProjectOrDomain(project);
+		relate.setFrom(ends[0]);
+		relate.setTo(ends[1]);
+		relate.setText("Sends groal invoices");
+		com.rreganjr.requel.project.ModelRelationship relationship = getCommandHandler().execute(relate)
+				.getModelRelationship();
+
+		AssistantRunEntity lexical = assistantRunRepository.findAll().stream()
+				.filter(run -> "ModelRelationship".equals(run.getTargetType())
+						&& relationship.getId().equals(run.getTargetId()) && run.getTaskType() == null)
+				.findFirst().orElseThrow(() -> new AssertionError("saving queued no lexical run"));
+		assistantRunWorker.run(lexical.getRunId());
+		assertEquals("SUCCEEDED", runById(lexical.getRunId().toString()).getStatus());
+		assertTrue(elementJdbc.queryForObject("SELECT COUNT(*) FROM model_relationships_annotations"
+				+ " WHERE model_relationship_impl_id = ?", Integer.class, relationship.getId()) > 0,
+				"the lexical assistant should annotate the unknown word");
+
+		authenticateAs("project");
+		AiReviewRequestDto request = aiReviewService.requestReview("ModelRelationship", relationship.getId());
+		AssistantRunEntity review = runById(request.runId());
+		assertEquals("REQUIREMENTS_REVIEW", review.getTaskType());
+		assistantRunWorker.run(review.getRunId());
+		assertEquals("SUCCEEDED", runById(request.runId()).getStatus());
+	}
+
 	@Test
 	public void requestReviewRequiresAuthentication() {
 		SecurityContextHolder.clearContext();

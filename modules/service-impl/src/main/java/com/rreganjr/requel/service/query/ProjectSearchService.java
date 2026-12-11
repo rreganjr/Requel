@@ -84,7 +84,8 @@ public class ProjectSearchService {
 			"Scenario", new String[] { "ScenarioImpl", "" },
 			"Step", new String[] { "StepImpl", " and type(e) = StepImpl" },
 			"GlossaryTerm", new String[] { "GlossaryTermImpl", "" },
-			"SolutionElement", new String[] { "SolutionElementImpl", "" }); // #582
+			"SolutionElement", new String[] { "SolutionElementImpl", "" }, // #582
+			"ModelRelationship", new String[] { "ModelRelationshipImpl", "" }); // #583
 
 	private final EntityManager entityManager;
 
@@ -188,6 +189,16 @@ public class ProjectSearchService {
 	@SuppressWarnings("unchecked")
 	private void matchRequirements(Project project, String type, String pattern, String needle,
 			List<Match> out) {
+		if ("ModelRelationship".equals(type)) {
+			// #583: a relationship's name comes from its ends, so it is matched in memory
+			for (com.rreganjr.requel.project.ModelRelationship r : managed(project).getModelRelationships()) {
+				if (indexOfIgnoreCase(r.getName(), needle) >= 0 || indexOfIgnoreCase(r.getText(), needle) >= 0) {
+					out.add(match(type, r.getId(), r.getName(), r.getName(), r.getText(), needle, null, null)
+							.withKey(ProjectQueryController.keyOf(r)));
+				}
+			}
+			return;
+		}
 		String[] entity = ENTITIES.get(type);
 		List<Object> found = entityManager.createQuery("select e from " + entity[0]
 				+ " e where e.projectOrDomain = :project" + entity[1]

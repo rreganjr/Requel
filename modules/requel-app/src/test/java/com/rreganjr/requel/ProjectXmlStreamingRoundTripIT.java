@@ -1182,6 +1182,111 @@ class ProjectXmlStreamingRoundTripIT {
 				.containsExactly("The cart holds at most 50 lines.");
 	}
 
+	/**
+	 * Issue #583 (AC): an actor-to-container relationship citing two use cases round-trips, with
+	 * its key, technology, description and annotations; so does an element-to-element one.
+	 */
+	@Test
+	@Transactional
+	void relationshipsRoundTripWithTheirUseCases() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String suffix = " " + UUID.randomUUID();
+		Actor customer = createActor(originalProject, "Customer" + suffix, "Buys things.", projectUser);
+		com.rreganjr.requel.project.SolutionElement shop = solutionElement(originalProject, projectUser,
+				"Shop", com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+		com.rreganjr.requel.project.SolutionElement web = solutionElement(originalProject, projectUser,
+				"Web App", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, shop, "Angular", null);
+		com.rreganjr.requel.project.SolutionElement api = solutionElement(originalProject, projectUser,
+				"API", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, shop, "Spring Boot", null);
+		UseCase browse = createUseCase(originalProject, "Customer" + suffix,
+				List.of(newScenarioStepCommand(originalProject, projectUser, "Browse step" + suffix,
+						"The customer browses.", ScenarioType.Primary)),
+				"Browse" + suffix, "Browse the catalog.", projectUser);
+		UseCase buy = createUseCase(originalProject, "Customer" + suffix,
+				List.of(newScenarioStepCommand(originalProject, projectUser, "Buy step" + suffix,
+						"The customer buys.", ScenarioType.Primary)),
+				"Buy" + suffix, "Buy an item.", projectUser);
+		com.rreganjr.requel.project.ModelRelationship uses = relationship(originalProject, projectUser,
+				customer, web, "Shops using", "HTTPS", List.of(browse, buy));
+		relationship(originalProject, projectUser, web, api, "Calls", "JSON/HTTPS", List.of());
+		addNote(originalProject, uses, projectUser, "Mostly mobile.");
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported XML").containsPattern(
+				"<(\\w+:)?relationships>\\s*<(\\w+:)?relationship [^>]*from=\"ACT_");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Relationships " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		java.util.Map<String, com.rreganjr.requel.project.ModelRelationship> byName = new java.util.HashMap<>();
+		reimported.getModelRelationships().forEach(r -> byName.put(r.getName(), r));
+		assertThat(byName).containsOnlyKeys("Customer" + suffix + " \u2192 Web App", "Web App \u2192 API");
+		com.rreganjr.requel.project.ModelRelationship back = byName.get("Customer" + suffix + " \u2192 Web App");
+		assertThat(back.getFrom()).isInstanceOf(Actor.class);
+		assertThat(back.getTo()).isInstanceOf(com.rreganjr.requel.project.SolutionElement.class);
+		assertThat(back.getTechnology()).isEqualTo("HTTPS");
+		assertThat(back.getText()).isEqualTo("Shops using");
+		assertThat(back.getEntityKey()).isEqualTo(uses.getEntityKey()).startsWith("RL-");
+		assertThat(back.getUseCases()).extracting(UseCase::getName)
+				.containsExactlyInAnyOrder("Browse" + suffix, "Buy" + suffix);
+		assertThat(back.getAnnotations()).extracting(Annotation::getText).containsExactly("Mostly mobile.");
+		assertThat(byName.get("Web App \u2192 API").getUseCases()).isEmpty();
+	}
+
+	/** Issue #583: a file whose relationship joins two actors is refused, saying why. */
+	@Test
+	@Transactional
+	void aRelationshipThatBreaksAnEndRuleIsRefused() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Actor clerk = createActor(originalProject, "Clerk " + UUID.randomUUID(), "Works the till.", projectUser);
+		entityManager.flush();
+		String xml = new String(exportProject(originalProject), StandardCharsets.UTF_8);
+		java.util.regex.Matcher actorIds = java.util.regex.Pattern.compile("<(\\w+:)?actor [^>]*id=\"(ACT_\\d+)\"")
+				.matcher(xml);
+		List<String> ids = new java.util.ArrayList<>();
+		String p = "";
+		while (actorIds.find()) {
+			ids.add(actorIds.group(2));
+			p = actorIds.group(1) == null ? "" : actorIds.group(1);
+		}
+		assertThat(ids).hasSizeGreaterThanOrEqualTo(2);
+		java.util.regex.Matcher organization = java.util.regex.Pattern
+				.compile("<(\\w+:)?organization[ >]").matcher(xml);
+		assertThat(organization.find()).isTrue();
+		String broken = xml.substring(0, organization.start()) + "<" + p + "relationships><" + p
+				+ "relationship id=\"REL_1\" from=\"" + ids.get(0) + "\" to=\"" + ids.get(1)
+				+ "\" revision=\"1\"/></" + p + "relationships>" + xml.substring(organization.start());
+
+		assertThatThrownBy(() -> importProject(broken.getBytes(StandardCharsets.UTF_8), projectUser,
+				originalProject.getName() + " Broken " + Instant.now().toEpochMilli()))
+				.hasStackTraceContaining("A relationship can't join two actors");
+		assertThat(clerk.getId()).isNotNull();
+	}
+
+	private com.rreganjr.requel.project.ModelRelationship relationship(Project project, User editor,
+			com.rreganjr.requel.project.ProjectOrDomainEntity from,
+			com.rreganjr.requel.project.ProjectOrDomainEntity to, String text, String technology,
+			List<UseCase> useCases) throws Exception {
+		com.rreganjr.requel.project.command.EditModelRelationshipCommand command = projectCommandFactory
+				.newEditModelRelationshipCommand();
+		command.setEditedBy(editor);
+		command.setProjectOrDomain(project);
+		command.setFrom(from);
+		command.setTo(to);
+		command.setText(text);
+		command.setTechnology(technology);
+		command.setUseCases(useCases);
+		return commandHandler.execute(command).getModelRelationship();
+	}
+
 	/** Issue #582: a file whose solution tree breaks the level rules is refused, saying which. */
 	@Test
 	@Transactional

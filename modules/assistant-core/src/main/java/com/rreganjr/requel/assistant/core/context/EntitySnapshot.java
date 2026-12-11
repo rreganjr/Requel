@@ -31,7 +31,8 @@ package com.rreganjr.requel.assistant.core.context;
  */
 public sealed interface EntitySnapshot
 		permits ActorSnapshot, GoalSnapshot, StorySnapshot, ScenarioSnapshot, StepSnapshot,
-				UseCaseSnapshot, GlossaryTermSnapshot, ProjectSnapshot, SolutionElementSnapshot {
+				UseCaseSnapshot, GlossaryTermSnapshot, ProjectSnapshot, SolutionElementSnapshot,
+				ModelRelationshipSnapshot {
 
 	Long id();
 

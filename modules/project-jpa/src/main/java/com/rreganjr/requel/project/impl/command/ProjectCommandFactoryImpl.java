@@ -532,6 +532,30 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	}
 
 	@Override
+	public com.rreganjr.requel.project.command.EditModelRelationshipCommand newEditModelRelationshipCommand() {
+		return (com.rreganjr.requel.project.command.EditModelRelationshipCommand) getCreationStrategy()
+				.newInstance(EditModelRelationshipCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.DeleteModelRelationshipCommand newDeleteModelRelationshipCommand() {
+		return (com.rreganjr.requel.project.command.DeleteModelRelationshipCommand) getCreationStrategy()
+				.newInstance(DeleteModelRelationshipCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand newAddUseCaseToRelationshipCommand() {
+		return (com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand) getCreationStrategy()
+				.newInstance(AddUseCaseToRelationshipCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand newRemoveUseCaseFromRelationshipCommand() {
+		return (com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand) getCreationStrategy()
+				.newInstance(RemoveUseCaseFromRelationshipCommandImpl.class);
+	}
+
+	@Override
 	public DeleteGlossaryTermCommand newDeleteGlossaryTermCommand() {
 		return (DeleteGlossaryTermCommand) getCreationStrategy().newInstance(
 				DeleteGlossaryTermCommandImpl.class);

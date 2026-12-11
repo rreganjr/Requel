@@ -202,6 +202,10 @@ public class ProjectContentQueryService {
 		List<com.rreganjr.requel.service.api.dto.SolutionElementContentDto> solutionElements =
 				com.rreganjr.requel.project.SolutionElements.inTreeOrder(project.getSolutionElements())
 						.stream().map(e -> build.solutionElement(e)).toList();
+		List<com.rreganjr.requel.service.api.dto.ModelRelationshipContentDto> relationships =
+				project.getModelRelationships().stream()
+						.sorted(com.rreganjr.requel.project.ModelRelationship.BY_ENDS)
+						.map(r -> build.relationship(r)).toList();
 
 		int characters = build.totalCharacters();
 		if (enforceCap && maxCharacters > 0 && characters > maxCharacters) {
@@ -211,7 +215,7 @@ public class ProjectContentQueryService {
 		ProjectDto summary = projectQueryController.toProjectDto(project);
 		return new ProjectContentDto(summary, mode.name(), characters, maxCharacters,
 				stakeholders, goals, stories, actors, useCases, scenarioDtos, stepDtos, glossary,
-				solutionElements);
+				solutionElements, relationships);
 	}
 
 	/**
@@ -254,6 +258,7 @@ public class ProjectContentQueryService {
 		all.addAll(steps);
 		all.addAll(project.getGlossaryTerms());
 		all.addAll(project.getSolutionElements());
+		all.addAll(project.getModelRelationships());
 		return freshness.staleAnnotations(all);
 	}
 
@@ -290,7 +295,7 @@ public class ProjectContentQueryService {
 			this.mode = mode;
 			this.stale = stale;
 			for (String section : List.of("stakeholders", "goals", "stories", "actors", "useCases",
-					"scenarios", "steps", "glossary", "solutionElements", "annotations")) {
+					"scenarios", "steps", "glossary", "solutionElements", "relationships", "annotations")) {
 				tallies.put(section, new int[2]);
 			}
 		}
@@ -366,6 +371,16 @@ public class ProjectContentQueryService {
 					e.getVersion(), e.getName(), e.getText(), e.getKind().name(),
 					e.getParent() == null ? null : e.getParent().getId(), e.getTechnology(),
 					e.isExternal(), tags(e), annotations(e), ProjectQueryController.keyOf(e));
+		}
+
+		com.rreganjr.requel.service.api.dto.ModelRelationshipContentDto relationship(
+				com.rreganjr.requel.project.ModelRelationship r) {
+			count("relationships", r.getName(), r.getText());
+			return new com.rreganjr.requel.service.api.dto.ModelRelationshipContentDto(r.getId(),
+					r.getVersion(), r.getText(), r.getFromType(), r.getFrom().getId(), r.getToType(),
+					r.getTo().getId(), r.getTechnology(),
+					r.getUseCases().stream().map(u -> u.getId()).sorted().toList(), tags(r),
+					annotations(r), ProjectQueryController.keyOf(r));
 		}
 
 		GlossaryTermContentDto term(GlossaryTerm t) {

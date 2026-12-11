@@ -23,6 +23,7 @@ import { GoalDto } from './goal';
 import { ActorDto } from './actor';
 import { StoryDto } from './story';
 import { ScenarioDto } from './scenario';
+import { RelationshipSummaryDto } from './model-relationship';
 
 export interface UseCaseDto {
   id: number;
@@ -42,6 +43,8 @@ export interface UseCaseDto {
   review?: ReviewDto | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
   entityKey?: string | null;
+  /** #583: the relationships that cite this use case as realized; absent when there are none. */
+  relationships?: RelationshipSummaryDto[] | null;
 }
 
 export interface EditUseCaseInput {

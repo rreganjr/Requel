@@ -226,6 +226,17 @@ public class ProjectImpl extends AbstractProjectOrDomain implements Project, Tag
 		return systems.isEmpty() ? null : systems;
 	}
 
+	/** #583: the relationships, by their ends. */
+	@Transient
+	@XmlElementWrapper(name = "relationships", namespace = "http://www.rreganjr.com/requel", required = false)
+	@jakarta.xml.bind.annotation.XmlElement(name = "relationship", type = ModelRelationshipImpl.class,
+			namespace = "http://www.rreganjr.com/requel")
+	public java.util.List<com.rreganjr.requel.project.ModelRelationship> getExportModelRelationships() {
+		java.util.List<com.rreganjr.requel.project.ModelRelationship> relationships = getModelRelationships()
+				.stream().sorted(com.rreganjr.requel.project.ModelRelationship.BY_ENDS).toList();
+		return relationships.isEmpty() ? null : relationships;
+	}
+
 	@Transient
 	@XmlElementWrapper(name = "appliedDomains", namespace = "http://www.rreganjr.com/requel", required = false)
 	@XmlElement(name = "appliedDomain", namespace = "http://www.rreganjr.com/requel")

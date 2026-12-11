@@ -581,6 +581,78 @@ public class ProjectCommandRegistrar {
                     c.setExpectedVersion(i.version()); // #296: was accepted and dropped
                 });
 
+        // #583 Relationships
+        registry.register("EditModelRelationship",
+                com.rreganjr.requel.service.api.dto.EditModelRelationshipInput.class,
+                factory::newEditModelRelationshipCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.EditModelRelationshipCommand c = (com.rreganjr.requel.project.command.EditModelRelationshipCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.EditModelRelationshipInput i = (com.rreganjr.requel.service.api.dto.EditModelRelationshipInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    if (i.relationshipId() != null) {
+                        c.setModelRelationship(findModelRelationshipById(project, i.relationshipId()));
+                        c.setExpectedVersion(i.version());
+                    }
+                    if (i.fromId() != null) {
+                        c.setFrom(findRelationshipEnd(project, i.fromType(), i.fromId(), "fromType"));
+                    }
+                    if (i.toId() != null) {
+                        c.setTo(findRelationshipEnd(project, i.toType(), i.toId(), "toType"));
+                    }
+                    c.setText(i.description());
+                    c.setTechnology(i.technology());
+                    if (i.useCaseIds() != null) {
+                        List<UseCase> useCases = new java.util.ArrayList<>();
+                        for (Long useCaseId : i.useCaseIds()) {
+                            useCases.add(findUseCaseById(project, useCaseId));
+                        }
+                        c.setUseCases(useCases);
+                    }
+                    c.setProjectOrDomain(project);
+                },
+                null,
+                cmd -> ProjectQueryController.toModelRelationshipDto(
+                        ((com.rreganjr.requel.project.command.EditModelRelationshipCommand) cmd).getModelRelationship(), true));
+
+        registry.register("DeleteModelRelationship",
+                com.rreganjr.requel.service.api.dto.DeleteModelRelationshipInput.class,
+                factory::newDeleteModelRelationshipCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.DeleteModelRelationshipCommand c = (com.rreganjr.requel.project.command.DeleteModelRelationshipCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.DeleteModelRelationshipInput i = (com.rreganjr.requel.service.api.dto.DeleteModelRelationshipInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setModelRelationship(findModelRelationshipById(project, i.relationshipId()));
+                    c.setExpectedVersion(i.version());
+                });
+
+        registry.register("AddUseCaseToRelationship",
+                com.rreganjr.requel.service.api.dto.AddUseCaseToRelationshipInput.class,
+                factory::newAddUseCaseToRelationshipCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand c = (com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.AddUseCaseToRelationshipInput i = (com.rreganjr.requel.service.api.dto.AddUseCaseToRelationshipInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setModelRelationship(findModelRelationshipById(project, i.relationshipId()));
+                    c.setUseCase(findUseCaseById(project, i.useCaseId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toModelRelationshipDto(
+                        ((com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand) cmd).getModelRelationship(), true));
+
+        registry.register("RemoveUseCaseFromRelationship",
+                com.rreganjr.requel.service.api.dto.RemoveUseCaseFromRelationshipInput.class,
+                factory::newRemoveUseCaseFromRelationshipCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand c = (com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.RemoveUseCaseFromRelationshipInput i = (com.rreganjr.requel.service.api.dto.RemoveUseCaseFromRelationshipInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setModelRelationship(findModelRelationshipById(project, i.relationshipId()));
+                    c.setUseCase(findUseCaseById(project, i.useCaseId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toModelRelationshipDto(
+                        ((com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand) cmd).getModelRelationship(), true));
+
         // #582 Solution elements
         registry.register("EditSolutionElement",
                 com.rreganjr.requel.service.api.dto.EditSolutionElementInput.class,
@@ -1223,8 +1295,9 @@ public class ProjectCommandRegistrar {
             case "Actor" -> findActorById(project, entityId);
             case "GlossaryTerm" -> findTermById(project, entityId);
             case "SolutionElement" -> findSolutionElementById(project, entityId); // #582
+            case "ModelRelationship" -> findModelRelationshipById(project, entityId); // #583
             default -> throw new IllegalArgumentException("entityType must be Goal, Story, UseCase,"
-                    + " Scenario, Actor, GlossaryTerm or SolutionElement: " + entityType);
+                    + " Scenario, Actor, GlossaryTerm, SolutionElement or ModelRelationship: " + entityType);
         };
     }
 
@@ -1238,6 +1311,9 @@ public class ProjectCommandRegistrar {
         if (entity instanceof GlossaryTerm t) return ProjectQueryController.toGlossaryTermDetailDto(t);
         if (entity instanceof com.rreganjr.requel.project.SolutionElement e) {
             return ProjectQueryController.toSolutionElementDto(e, true); // #582
+        }
+        if (entity instanceof com.rreganjr.requel.project.ModelRelationship r) {
+            return ProjectQueryController.toModelRelationshipDto(r, true); // #583
         }
         throw new IllegalStateException("not a reviewable: " + entity);
     }
@@ -1431,6 +1507,26 @@ public class ProjectCommandRegistrar {
             if (a.getId().equals(actorId)) return a;
         }
         throw new NotFoundInputException("Actor not found: " + actorId);
+    }
+
+    private static com.rreganjr.requel.project.ModelRelationship findModelRelationshipById(Project project, Long id) {
+        for (com.rreganjr.requel.project.ModelRelationship r : project.getModelRelationships()) {
+            if (r.getId().equals(id)) return r;
+        }
+        throw new NotFoundInputException("Relationship not found: " + id);
+    }
+
+    /** #583: an Actor or SolutionElement by id; the type is required with the id. */
+    private static com.rreganjr.requel.project.ProjectOrDomainEntity findRelationshipEnd(Project project,
+            String type, Long id, String field) {
+        if (type == null) {
+            throw new IllegalArgumentException(field + " is required with its id: Actor or SolutionElement.");
+        }
+        return switch (type) {
+            case "Actor" -> findActorById(project, id);
+            case "SolutionElement" -> findSolutionElementById(project, id);
+            default -> throw new IllegalArgumentException(field + " must be Actor or SolutionElement: " + type);
+        };
     }
 
     private static com.rreganjr.requel.project.SolutionElement findSolutionElementById(Project project, Long id) {

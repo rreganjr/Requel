@@ -54,11 +54,13 @@ class StakeholderPermissionRulesTest {
 				.containsExactlyInAnyOrder(key(UseCase.class, StakeholderPermissionType.Edit),
 						key(Scenario.class, StakeholderPermissionType.Edit),
 						key(Actor.class, StakeholderPermissionType.Edit),
-						key(SolutionElement.class, StakeholderPermissionType.Edit));
+						key(SolutionElement.class, StakeholderPermissionType.Edit),
+						key(ModelRelationship.class, StakeholderPermissionType.Edit)); // #583
 		for (StakeholderPermissionType type : List.of(StakeholderPermissionType.Edit,
 				StakeholderPermissionType.Delete, StakeholderPermissionType.Grant)) {
 			assertThat(StakeholderPermissionRules.closure(List.of(key(Actor.class, type))))
-					.containsExactlyInAnyOrder(key(Actor.class, type), key(SolutionElement.class, type));
+					.containsExactlyInAnyOrder(key(Actor.class, type), key(SolutionElement.class, type),
+							key(ModelRelationship.class, type));
 		}
 		Set<String> deletes = Set.of(key(Goal.class, StakeholderPermissionType.Delete),
 				key(UseCase.class, StakeholderPermissionType.Delete),

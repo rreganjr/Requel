@@ -603,6 +603,44 @@ public class ProjectQueryController {
 
     // ── Actors ─────────────────────────────────────────────────────────
 
+    // ── #583 Relationships ──────────────────────────────────────────────
+
+    /** GET /api/projects/{name}/relationships — every relationship, by from name then to name. */
+    @GetMapping("/{name}/relationships")
+    public ResponseEntity<?> listModelRelationships(@PathVariable String name) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return ResponseEntity.ok(project.getModelRelationships().stream()
+                    .sorted(com.rreganjr.requel.project.ModelRelationship.BY_ENDS)
+                    .map(r -> toModelRelationshipDto(r, false))
+                    .toList());
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /** GET /api/projects/{name}/relationships/{id} — one relationship, with its blocking issues. */
+    @GetMapping("/{name}/relationships/{relationshipId}")
+    public ResponseEntity<?> getModelRelationship(@PathVariable String name, @PathVariable Long relationshipId) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            for (com.rreganjr.requel.project.ModelRelationship r : project.getModelRelationships()) {
+                if (r.getId().equals(relationshipId)) {
+                    return ResponseEntity.ok(toModelRelationshipDto(r, true));
+                }
+            }
+            return ResponseEntity.notFound().build();
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
     // ── #582 Solution elements ──────────────────────────────────────────
 
     /**
@@ -1372,7 +1410,44 @@ public class ProjectQueryController {
                 uc.getScenario() != null ? StepNames.render(uc.getScenario(), uc.getPrimaryActor()) : null,
                 uc.getScenario() != null ? uc.getScenario().getSteps().size() : null,
                 goals, actors, stories, additionalScenarios,
-                reviewOf(uc, true), keyOf(uc));
+                reviewOf(uc, true), keyOf(uc), relationshipsCiting(uc));
+    }
+
+    /** #583: the relationships that cite {@code uc}, by their ends; null when there are none. */
+    private static List<com.rreganjr.requel.service.api.dto.RelationshipSummaryDto> relationshipsCiting(UseCase uc) {
+        if (uc.getProjectOrDomain() == null) {
+            return null;
+        }
+        List<com.rreganjr.requel.service.api.dto.RelationshipSummaryDto> citing = uc.getProjectOrDomain()
+                .getModelRelationships().stream()
+                .filter(r -> r.getUseCases().stream().anyMatch(u -> u.getId().equals(uc.getId())))
+                .sorted(com.rreganjr.requel.project.ModelRelationship.BY_ENDS)
+                .map(r -> new com.rreganjr.requel.service.api.dto.RelationshipSummaryDto(r.getId(),
+                        keyOf(r), endRef(r.getFrom()), endRef(r.getTo()), r.getTechnology()))
+                .toList();
+        return citing.isEmpty() ? null : citing;
+    }
+
+    /** #583: an actor or solution element as a reference, typed. */
+    public static EntityReferenceDto endRef(com.rreganjr.requel.project.ProjectOrDomainEntity end) {
+        return end == null ? null : new EntityReferenceDto(
+                com.rreganjr.requel.project.ModelRelationshipEnds.typeOf(end), end.getId(),
+                end.getName(), keyOf(end));
+    }
+
+    /** #583: a relationship with its ends and the use cases it cites. */
+    public static com.rreganjr.requel.service.api.dto.ModelRelationshipDto toModelRelationshipDto(
+            com.rreganjr.requel.project.ModelRelationship relationship, boolean withBlockers) {
+        List<EntityReferenceDto> useCases = relationship.getUseCases().stream()
+                .sorted(Comparator.comparing(UseCase::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                .map(u -> new EntityReferenceDto("UseCase", u.getId(), u.getName(), keyOf(u)))
+                .toList();
+        return new com.rreganjr.requel.service.api.dto.ModelRelationshipDto(relationship.getId(),
+                relationship.getVersion(), keyOf(relationship), relationship.getName(),
+                relationship.getText(), endRef(relationship.getFrom()), endRef(relationship.getTo()),
+                relationship.getTechnology(), useCases,
+                relationship.getCreatedBy() != null ? relationship.getCreatedBy().getDisplayName() : null,
+                reviewOf(relationship, withBlockers));
     }
 
     /**

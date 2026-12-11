@@ -170,6 +170,7 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 	private com.rreganjr.requel.project.SolutionElement platform;
 	private com.rreganjr.requel.project.SolutionElement roundtable;
 	private com.rreganjr.requel.project.SolutionElement zoom;
+	private com.rreganjr.requel.project.ModelRelationship operatorToRoundtable;
 
 	@BeforeAll
 	void setUpFixture() throws Exception {
@@ -243,6 +244,18 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 				com.rreganjr.requel.project.SolutionElementKind.CONTAINER, platform, "Spring Boot", null);
 		zoom = createElement(admin, project, "Zoom",
 				com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, "SaaS", true);
+
+		// #583: an arrow citing the use case
+		com.rreganjr.requel.project.command.EditModelRelationshipCommand relate =
+				getProjectCommandFactory().newEditModelRelationshipCommand();
+		relate.setEditedBy(admin);
+		relate.setProjectOrDomain(project);
+		relate.setFrom(operator);
+		relate.setTo(roundtable);
+		relate.setText("Runs rooms in");
+		relate.setTechnology("HTTPS");
+		relate.setUseCases(List.of(useCase));
+		operatorToRoundtable = getCommandHandler().execute(relate).getModelRelationship();
 	}
 
 	@AfterEach
@@ -418,7 +431,7 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 		assertEquals(uncapped.characters(), tooLarge.getCharacters());
 		assertEquals(entitiesOnly, tooLarge.getMaxCharacters());
 		assertEquals(List.of("stakeholders", "goals", "stories", "actors", "useCases",
-				"scenarios", "steps", "glossary", "solutionElements", "annotations"),
+				"scenarios", "steps", "glossary", "solutionElements", "relationships", "annotations"),
 				new ArrayList<>(tooLarge.getSections().keySet()));
 		assertEquals(2, tooLarge.getSections().get("goals").count());
 		assertEquals(3, tooLarge.getSections().get("annotations").count());
@@ -573,6 +586,66 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 		assertEquals(List.of("Conduit platform"), queryGateway.getEntityNeighbors(projectName,
 				"SolutionElement", roundtable.getId()).get("parent").stream()
 				.map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::name).toList());
+	}
+
+	// ---- #583: relationships in the reads ---------------------------------------------------------
+
+	@Test
+	void theContentTheModelAndTheUseCaseCarryTheRelationship() {
+		authenticate(readerUsername);
+		ProjectContentDto content = queryGateway.getProjectContent(projectName, null);
+		com.rreganjr.requel.service.api.dto.ModelRelationshipContentDto inContent =
+				content.relationships().get(0);
+		assertEquals(1, content.relationships().size());
+		assertEquals("Actor", inContent.fromType());
+		assertEquals(actorId, inContent.fromId());
+		assertEquals("SolutionElement", inContent.toType());
+		assertEquals(roundtable.getId(), inContent.toId());
+		assertEquals(List.of(useCaseId), inContent.useCaseIds());
+		assertEquals("HTTPS", inContent.technology());
+
+		ProjectModelDto model = queryGateway.getProjectModel(projectName, "relationships");
+		ProjectModelDto.RelationshipModel modelled = model.relationships().get(0);
+		assertEquals(operatorToRoundtable.getEntityKey(), modelled.key());
+		assertEquals("Operator", modelled.from().name());
+		assertEquals(roundtable.getEntityKey(), modelled.to().key());
+		assertEquals(List.of("End a room"), modelled.useCases().stream()
+				.map(ProjectModelDto.Ref::name).toList());
+
+		com.rreganjr.requel.service.api.dto.UseCaseDto useCase =
+				(com.rreganjr.requel.service.api.dto.UseCaseDto) queryGateway.getEntity(projectName,
+						"UseCase", useCaseId);
+		assertEquals(1, useCase.relationships().size());
+		assertEquals("Operator", useCase.relationships().get(0).from().name());
+		assertEquals("Actor", useCase.relationships().get(0).from().entityType());
+		assertEquals("Roundtable", useCase.relationships().get(0).to().name());
+		assertEquals("HTTPS", useCase.relationships().get(0).technology());
+	}
+
+	@Test
+	void aRelationshipIsFoundBySearchByKeyAndReadByTypeAndId() {
+		authenticate(readerUsername);
+		assertTrue(queryGateway.searchProjectEntities(projectName, "runs rooms").stream()
+				.anyMatch(r -> "ModelRelationship".equals(r.entityType())
+						&& operatorToRoundtable.getId().equals(r.id())),
+				"search finds the relationship by its description");
+		com.rreganjr.requel.service.api.dto.EntityReferenceDto byKey = queryGateway.getEntityByKey(
+				projectName, operatorToRoundtable.getEntityKey());
+		assertEquals("ModelRelationship", byKey.entityType());
+		assertEquals("Operator \u2192 Roundtable", byKey.name());
+
+		com.rreganjr.requel.service.api.dto.ModelRelationshipDto read =
+				(com.rreganjr.requel.service.api.dto.ModelRelationshipDto) queryGateway.getEntity(
+						projectName, "ModelRelationship", operatorToRoundtable.getId());
+		assertEquals("Operator \u2192 Roundtable", read.name());
+		assertEquals("Actor", read.from().entityType());
+		assertEquals("Draft", read.review().status());
+		java.util.Map<String, List<com.rreganjr.requel.service.api.dto.EntityReferenceDto>> neighbors =
+				queryGateway.getEntityNeighbors(projectName, "ModelRelationship", operatorToRoundtable.getId());
+		assertEquals(List.of("Roundtable"), neighbors.get("to").stream()
+				.map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::name).toList());
+		assertEquals(List.of(useCaseId), neighbors.get("useCases").stream()
+				.map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::id).toList());
 	}
 
 	// ---- helpers ---------------------------------------------------------------------------------

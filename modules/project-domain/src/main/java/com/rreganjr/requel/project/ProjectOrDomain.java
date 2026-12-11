@@ -77,6 +77,9 @@ public interface ProjectOrDomain extends CreatedEntity, NamedEntity, Describable
 	 */
 	public Set<SolutionElement> getSolutionElements();
 
+	/** #583: the arrows between actors and solution elements. Domains carry none. */
+	public Set<ModelRelationship> getModelRelationships();
+
 	/**
 	 * @return The set of all stakeholders defined for this domain or project.
 	 *         For a domain this should only be non-user stakeholders that will

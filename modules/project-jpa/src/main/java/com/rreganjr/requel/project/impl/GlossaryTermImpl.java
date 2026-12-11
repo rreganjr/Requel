@@ -171,6 +171,7 @@ public class GlossaryTermImpl extends AbstractKeyedEntity implements GlossaryTer
 	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.UseCase", entity = UseCaseImpl.class)
 	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.Story", entity = StoryImpl.class)
 	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.SolutionElement", entity = SolutionElementImpl.class) // #582
+	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.ModelRelationship", entity = ModelRelationshipImpl.class) // #583
 	@AnyKeyJavaClass(Long.class)
 	@JoinTable(name = "terms_referers",
 			joinColumns = @JoinColumn(name = "term_id"),

@@ -61,6 +61,7 @@ public class TaggableRegistryConfiguration {
 		mappings.put("Scenario", ScenarioImpl.class);
 		mappings.put("UseCase", UseCaseImpl.class);
 		mappings.put("SolutionElement", com.rreganjr.requel.project.impl.SolutionElementImpl.class); // #582
+		mappings.put("ModelRelationship", com.rreganjr.requel.project.impl.ModelRelationshipImpl.class); // #583
 		mappings.put("NonUserStakeholder", NonUserStakeholderImpl.class);
 		mappings.put("UserStakeholder", UserStakeholderImpl.class);
 		PROJECT_TAGGABLE_TYPES = Collections.unmodifiableMap(mappings);
