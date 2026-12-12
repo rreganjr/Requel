@@ -37,11 +37,20 @@ public record GoalTraceDto(
         List<EntityReferenceDto> stories,
         List<EntityReferenceDto> useCases,
         /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
-        String entityKey
+        String entityKey,
+        /** #586: the solution elements at either end of a relationship citing one of the goal's use cases. */
+        List<EntityReferenceDto> elements,
+        /** #586: the relationships citing one of the goal's use cases. */
+        List<EntityReferenceDto> relationships
 ) {
-    /** Without the #542 key. */
+    /** Without the #542 key or the #586 model columns. */
     public GoalTraceDto(Long id, String name, boolean realized, List<EntityReferenceDto> stakeholders, List<EntityReferenceDto> actors, List<EntityReferenceDto> stories, List<EntityReferenceDto> useCases) {
         this(id, name, realized, stakeholders, actors, stories, useCases, null);
+    }
+
+    /** Without the #586 model columns. */
+    public GoalTraceDto(Long id, String name, boolean realized, List<EntityReferenceDto> stakeholders, List<EntityReferenceDto> actors, List<EntityReferenceDto> stories, List<EntityReferenceDto> useCases, String entityKey) {
+        this(id, name, realized, stakeholders, actors, stories, useCases, entityKey, List.of(), List.of());
     }
 
 }

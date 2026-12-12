@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
 /**
@@ -47,14 +48,20 @@ public class TraceabilityCommand extends AbstractQueryCommand {
             TraceGapDto.STORY_NOT_IN_USE_CASE, "Stories in no use case",
             TraceGapDto.USE_CASE_WITHOUT_GOAL, "Use cases with no goal",
             TraceGapDto.SCENARIO_NOT_IN_USE_CASE, "Scenarios no use case reaches",
-            TraceGapDto.STAKEHOLDER_WITHOUT_GOAL, "Stakeholders with no goal");
+            TraceGapDto.STAKEHOLDER_WITHOUT_GOAL, "Stakeholders with no goal",
+            TraceGapDto.USE_CASE_NOT_REALIZED, "Use cases no relationship realizes",
+            TraceGapDto.ELEMENT_WITHOUT_USE_CASE, "Solution elements that realize no use case");
 
     @Parameters(index = "0", paramLabel = "PROJECT", description = QueryDescriptions.PROJECT_NAME)
     String projectName;
 
+    /** #586: the gap kinds to keep. */
+    @Option(names = "--kinds", paramLabel = "KIND[,KIND...]", description = QueryDescriptions.TRACEABILITY_KINDS)
+    String kinds;
+
     @Override
     protected Object query(QueryGateway gateway) {
-        return gateway.getTraceability(projectName);
+        return gateway.getTraceability(projectName, kinds);
     }
 
     @Override
@@ -73,6 +80,8 @@ public class TraceabilityCommand extends AbstractQueryCommand {
             appendRefs(sb, "actors", goal.actors());
             appendRefs(sb, "stories", goal.stories());
             appendRefs(sb, "use cases", goal.useCases());
+            appendRefs(sb, "solution elements", goal.elements());
+            appendRefs(sb, "relationships", goal.relationships());
         }
         sb.append("\n\nGaps");
         if (trace.gaps().isEmpty()) {
@@ -94,7 +103,7 @@ public class TraceabilityCommand extends AbstractQueryCommand {
     }
 
     private static void appendRefs(StringBuilder sb, String label, List<EntityReferenceDto> refs) {
-        if (!refs.isEmpty()) {
+        if (refs != null && !refs.isEmpty()) {
             sb.append("\n    ").append(label).append(": ")
                     .append(refs.stream().map(EntityReferenceDto::name).collect(Collectors.joining(", ")));
         }

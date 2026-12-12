@@ -169,3 +169,30 @@ as `.dsl` and opens in Structurizr's own tools. `C4ViewsIT` parses its output wi
 parser and checks that it holds the same elements and relationships as the in-process workspace.
 The sample project (`doc/samples/Requel.xml`) holds the model the #383 spike drew, and gives the
 spike's two views.
+
+## Traceability
+
+#586 adds the solution side to the traceability page and to `getTraceability` (#497). A
+relationship realizes the use cases it cites. Each goal's row gets two more columns:
+**Relationships**, the relationships that cite one of the goal's use cases, and
+**Solution elements**, the elements at their ends. The page shows these columns only when the
+project has a solution element (`modeled` in the response).
+
+There are two more gap kinds, both listed only when the project has a solution element:
+
+| Kind | Listed when |
+|---|---|
+| `USE_CASE_NOT_REALIZED` | No relationship cites the use case. |
+| `ELEMENT_WITHOUT_USE_CASE` | Neither the element nor any element below it is an end of a relationship that cites a use case. |
+
+Coverage rolls up the way C4 rolls relationships up: a container on a cited relationship covers
+its system too. It never rolls down, so a covered component's modules are judged on their own.
+External systems are judged like the rest.
+
+The gaps can be filtered by kind:
+- on the page, with a filter kept in the `kinds` query parameter;
+- over REST, MCP and the CLI (`requel traceability --kinds`), with a comma-separated `kinds`
+  parameter.
+
+The filter keeps only those gaps and always returns the goals whole. An unknown kind is refused
+with the valid kinds.

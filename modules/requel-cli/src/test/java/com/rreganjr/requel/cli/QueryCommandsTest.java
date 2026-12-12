@@ -340,7 +340,7 @@ class QueryCommandsTest {
     @Test
     void traceabilityListsGoalsThenGapsByKind() {
         QueryGateway gw = mock(QueryGateway.class);
-        when(gw.getTraceability("Demo")).thenReturn(new TraceabilityDto(
+        when(gw.getTraceability("Demo", null)).thenReturn(new TraceabilityDto(
                 List.of(new GoalTraceDto(1L, "Fast checkout", true, List.of(),
                                 List.of(new EntityReferenceDto("Actor", 5L, "Clerk")),
                                 List.of(new EntityReferenceDto("Story", 6L, "Clerk scans")), List.of()),
@@ -477,7 +477,7 @@ class QueryCommandsTest {
     @Test
     void traceabilitySaysWhenEverythingTraces() {
         QueryGateway gw = mock(QueryGateway.class);
-        when(gw.getTraceability("Demo")).thenReturn(new TraceabilityDto(List.of(), List.of()));
+        when(gw.getTraceability("Demo", null)).thenReturn(new TraceabilityDto(List.of(), List.of()));
         TraceabilityCommand cmd = new TraceabilityCommand();
         cmd.parent = parent(OutputFormat.TEXT);
         cmd.queryOverride = gw;
@@ -486,6 +486,29 @@ class QueryCommandsTest {
         String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
 
         assertThat(out).contains("Goals\n  (none)").contains("None: everything traces.");
+    }
+
+    /** #586: --kinds reaches the gateway; the model columns and the new gap kinds read as lines. */
+    @Test
+    void traceabilityPassesKindsAndShowsTheModel() {
+        QueryGateway gw = mock(QueryGateway.class);
+        when(gw.getTraceability("Demo", "ELEMENT_WITHOUT_USE_CASE")).thenReturn(new TraceabilityDto(
+                List.of(new GoalTraceDto(1L, "Fast checkout", true, List.of(), List.of(), List.of(),
+                        List.of(new EntityReferenceDto("UseCase", 3L, "Check out")), null,
+                        List.of(new EntityReferenceDto("SolutionElement", 7L, "Till")),
+                        List.of(new EntityReferenceDto("ModelRelationship", 8L, "Clerk → Till")))),
+                List.of(new TraceGapDto(TraceGapDto.ELEMENT_WITHOUT_USE_CASE,
+                        new EntityReferenceDto("SolutionElement", 9L, "Ledger"))), true));
+        TraceabilityCommand cmd = new TraceabilityCommand();
+        cmd.parent = parent(OutputFormat.TEXT);
+        cmd.queryOverride = gw;
+        cmd.projectName = "Demo";
+        cmd.kinds = "ELEMENT_WITHOUT_USE_CASE";
+
+        String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
+
+        assertThat(out).contains("    solution elements: Till\n    relationships: Clerk → Till")
+                .contains("Solution elements that realize no use case (1)\n    SolutionElement #9 Ledger");
     }
 
     @Test

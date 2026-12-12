@@ -131,7 +131,7 @@ public class McpReadService {
 				new McpToolDescriptor("getOpenIssues", QueryDescriptions.GET_OPEN_ISSUES,
 						minSeveritySchema()),
 				new McpToolDescriptor("getTraceability", QueryDescriptions.GET_TRACEABILITY,
-						projectNameSchema()),
+						traceabilitySchema()),
 				new McpToolDescriptor("getEntityByKey", QueryDescriptions.GET_ENTITY_BY_KEY,
 						entityKeySchema()),
 				new McpToolDescriptor("getDiagram", QueryDescriptions.GET_DIAGRAM,
@@ -300,7 +300,7 @@ public class McpReadService {
 			case "listSources" -> projectQueryGateway.listSources(
 					requiredText(arguments, "projectName"));
 			case "getTraceability" -> projectQueryGateway.getTraceability(
-					requiredText(arguments, "projectName"));
+					requiredText(arguments, "projectName"), optionalText(arguments, "kinds"));
 			case "getEntityByKey" -> projectQueryGateway.getEntityByKey(
 					requiredText(arguments, "projectName"), requiredText(arguments, "key"));
 			case "getDiagram" -> projectQueryGateway.getDiagram(
@@ -438,6 +438,15 @@ public class McpReadService {
 	}
 
 	/** #274: the project name plus the optional annotation mode. */
+	/** #586: the project name plus the optional gap kinds to keep. */
+	private Map<String, Object> traceabilitySchema() {
+		return Map.of("type", "object",
+				"properties", Map.of(
+						"projectName", property("string", QueryDescriptions.PROJECT_NAME),
+						"kinds", property("string", QueryDescriptions.TRACEABILITY_KINDS)),
+				"required", List.of("projectName"), "additionalProperties", false);
+	}
+
 	private Map<String, Object> projectModelSchema() {
 		return Map.of("type", "object",
 				"properties", Map.of(

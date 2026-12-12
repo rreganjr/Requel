@@ -150,11 +150,11 @@ public class GatewayQueryController {
         return queryGateway.findEntitiesBySource(name, system, externalId, fragment);
     }
 
-    /** #497: the goal matrix and the gaps. */
+    /** #497: the goal matrix and the gaps; #586 only the gaps of the given kinds. */
     @GetMapping("/projects/{name}/traceability")
     public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(
-            @PathVariable String name) {
-        return queryGateway.getTraceability(name);
+            @PathVariable String name, @RequestParam(required = false) String kinds) {
+        return queryGateway.getTraceability(name, kinds);
     }
 
     /** #575: a UML diagram of the project, or of a use case's scenario; #577 the goal graph. */

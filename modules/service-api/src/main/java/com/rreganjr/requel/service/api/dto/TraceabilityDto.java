@@ -29,6 +29,13 @@ import java.util.List;
  * @param goals every goal in creation order, with what references it
  * @param gaps one entry per gap, grouped by kind in {@link TraceGapDto#KINDS} order, each kind in
  *             creation order
+ * @param modeled #586: whether the project has any solution element; without one there are no
+ *                model gaps and no model columns
  */
-public record TraceabilityDto(List<GoalTraceDto> goals, List<TraceGapDto> gaps) {
+public record TraceabilityDto(List<GoalTraceDto> goals, List<TraceGapDto> gaps, boolean modeled) {
+
+    /** Without the #586 model flag. */
+    public TraceabilityDto(List<GoalTraceDto> goals, List<TraceGapDto> gaps) {
+        this(goals, gaps, false);
+    }
 }

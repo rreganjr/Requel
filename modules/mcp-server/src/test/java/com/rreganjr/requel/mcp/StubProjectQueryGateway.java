@@ -200,12 +200,14 @@ class StubProjectQueryGateway implements QueryGateway {
 				List.of());
 	}
 
-	/** #497: one goal no story or use case realizes, and its gap. */
+	/** #497: one goal no story or use case realizes, and its gap; #586 echoes kinds in the name. */
 	@Override
-	public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName) {
+	public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName,
+			String kinds) {
 		var goal = new com.rreganjr.requel.service.api.dto.EntityReferenceDto("Goal", 10L, "Improve login");
 		return new com.rreganjr.requel.service.api.dto.TraceabilityDto(
-				List.of(new com.rreganjr.requel.service.api.dto.GoalTraceDto(10L, "Improve login", false,
+				List.of(new com.rreganjr.requel.service.api.dto.GoalTraceDto(10L,
+						"Improve login" + (kinds == null ? "" : " kinds=" + kinds), false,
 						List.of(), List.of(), List.of(), List.of())),
 				List.of(new com.rreganjr.requel.service.api.dto.TraceGapDto(
 						com.rreganjr.requel.service.api.dto.TraceGapDto.GOAL_NOT_REALIZED, goal)));

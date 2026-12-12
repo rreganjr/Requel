@@ -229,6 +229,20 @@ class McpReadServiceTest {
 				.contains("GOAL_NOT_REALIZED");
 	}
 
+	/** #586: kinds reaches the gateway, and the tool describes it. */
+	@Test
+	void passesTheTraceabilityKinds() {
+		Map<String, Object> response = service.callTool(json("""
+				{ "name": "getTraceability", "arguments": { "projectName": "Sample",
+				  "kinds": "USE_CASE_NOT_REALIZED" } }
+				"""));
+
+		JsonNode content = objectMapper.valueToTree(response.get("content"));
+		assertThat(content.get(0).path("text").asText()).contains("kinds=USE_CASE_NOT_REALIZED");
+		assertThat(objectMapper.valueToTree(service.listTools()).toString())
+				.contains(QueryDescriptions.TRACEABILITY_KINDS.substring(0, 40));
+	}
+
 	/** #500: the baseline reads; diffBaselines passes from, and to only when given. */
 	@Test
 	void callsTheBaselineTools() {

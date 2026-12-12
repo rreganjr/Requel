@@ -20,7 +20,10 @@
  */
 package com.rreganjr.requel.service.api.dto;
 
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * #497: one requirement nothing traces to or from.
@@ -44,8 +47,49 @@ public record TraceGapDto(String kind, EntityReferenceDto entity) {
     /** A stakeholder, user or named, with no goals. */
     public static final String STAKEHOLDER_WITHOUT_GOAL = "STAKEHOLDER_WITHOUT_GOAL";
 
+    /**
+     * #586: a use case no relationship cites; listed only when the project has a solution element.
+     */
+    public static final String USE_CASE_NOT_REALIZED = "USE_CASE_NOT_REALIZED";
+    /**
+     * #586: a solution element that is not, and has nothing below it that is, an end of a
+     * relationship citing a use case.
+     */
+    public static final String ELEMENT_WITHOUT_USE_CASE = "ELEMENT_WITHOUT_USE_CASE";
+
     /** Every kind, in the order the gaps are listed. */
     public static final List<String> KINDS = List.of(GOAL_NOT_REALIZED, ACTOR_NOT_USED,
             STORY_WITHOUT_GOAL, STORY_NOT_IN_USE_CASE, USE_CASE_WITHOUT_GOAL,
-            SCENARIO_NOT_IN_USE_CASE, STAKEHOLDER_WITHOUT_GOAL);
+            SCENARIO_NOT_IN_USE_CASE, STAKEHOLDER_WITHOUT_GOAL, USE_CASE_NOT_REALIZED,
+            ELEMENT_WITHOUT_USE_CASE);
+
+    /**
+     * #586: the kinds a comma-separated list asks for, in {@link #KINDS} order; every kind when
+     * the list is null or blank.
+     *
+     * @throws IllegalArgumentException naming the valid kinds when one is unknown
+     */
+    public static Set<String> parseKinds(String kinds) {
+        if (kinds == null || kinds.isBlank()) {
+            return new LinkedHashSet<>(KINDS);
+        }
+        Set<String> asked = new HashSet<>();
+        for (String kind : kinds.split(",")) {
+            String trimmed = kind.strip();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (!KINDS.contains(trimmed)) {
+                throw new IllegalArgumentException("Unknown gap kind " + trimmed + "; the kinds are "
+                        + String.join(", ", KINDS) + ".");
+            }
+            asked.add(trimmed);
+        }
+        if (asked.isEmpty()) {
+            return new LinkedHashSet<>(KINDS);
+        }
+        Set<String> ordered = new LinkedHashSet<>();
+        KINDS.stream().filter(asked::contains).forEach(ordered::add);
+        return ordered;
+    }
 }

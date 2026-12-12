@@ -111,8 +111,18 @@ public final class QueryDescriptions {
             + " its kind: GOAL_NOT_REALIZED (no story or use case), ACTOR_NOT_USED (in no story or"
             + " use case, not a primary actor, named by no step), STORY_WITHOUT_GOAL,"
             + " STORY_NOT_IN_USE_CASE, USE_CASE_WITHOUT_GOAL, SCENARIO_NOT_IN_USE_CASE (no use"
-            + " case reaches it, directly or through the scenarios using it as a step) and"
-            + " STAKEHOLDER_WITHOUT_GOAL. Gaps are reported, not raised as issues.";
+            + " case reaches it, directly or through the scenarios using it as a step),"
+            + " STAKEHOLDER_WITHOUT_GOAL, and, once the project has a solution element,"
+            + " USE_CASE_NOT_REALIZED (no relationship cites it) and ELEMENT_WITHOUT_USE_CASE (it,"
+            + " and every element below it, is an end of no relationship citing a use case)."
+            + " Each goal also lists the relationships citing its use cases and the solution"
+            + " elements at their ends; modeled is true when the project has any solution element."
+            + " Gaps are reported, not raised as issues.";
+
+    /** #586: the {@code kinds} parameter of the traceability read. */
+    public static final String TRACEABILITY_KINDS = "Optional comma-separated gap kinds to keep,"
+            + " such as USE_CASE_NOT_REALIZED,ELEMENT_WITHOUT_USE_CASE; omit for every kind. The"
+            + " goals always come back whole. An unknown kind is refused with the valid kinds.";
 
     /** #542. */
     public static final String GET_ENTITY_BY_KEY = "Finds the goal, story, actor, use case, scenario,"

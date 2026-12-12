@@ -48,6 +48,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.project.command.EditProjectCommand;
+import com.rreganjr.requel.project.command.ImportProjectCommand;
 import com.rreganjr.requel.service.api.dto.TraceGapDto;
 import com.rreganjr.requel.service.api.dto.TraceabilityDto;
 import com.rreganjr.requel.user.User;
@@ -119,7 +120,9 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 		Map<String, List<String>> gaps = new HashMap<>();
 		trace.gaps().forEach(g -> gaps.computeIfAbsent(g.kind(), k -> new ArrayList<>())
 				.add(g.entity().entityType() + ":" + g.entity().id()));
-		assertThat(gaps).containsOnlyKeys(TraceGapDto.KINDS);
+		// #586: no solution element, so no model gaps.
+		assertThat(gaps).containsOnlyKeys(TraceGapDto.KINDS.stream().filter(k -> !MODEL_KINDS.contains(k)).toList());
+		assertThat(trace.modeled()).isFalse();
 		assertThat(gaps.get(TraceGapDto.GOAL_NOT_REALIZED)).containsExactly("Goal:" + lonely);
 		assertThat(gaps.get(TraceGapDto.ACTOR_NOT_USED)).containsExactly("Actor:" + auditor);
 		assertThat(gaps.get(TraceGapDto.STORY_WITHOUT_GOAL)).containsExactly("Story:" + orphanStory);
@@ -143,6 +146,8 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 		var notRealized = trace.goals().get(1);
 		assertThat(notRealized.realized()).isFalse();
 		assertThat(notRealized.stakeholders()).extracting(r -> r.id()).containsExactly(sponsor);
+		assertThat(realized.elements()).isEmpty();
+		assertThat(realized.relationships()).isEmpty();
 
 		// REST answers the same.
 		JsonNode rest = ok(mockMvc.perform(get("/api/projects/" + projectName + "/traceability")
@@ -177,6 +182,130 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 		assertThat(trace.goals()).isEmpty();
 		assertThat(trace.gaps()).allSatisfy(g ->
 				assertThat(g.kind()).isEqualTo(TraceGapDto.STAKEHOLDER_WITHOUT_GOAL));
+	}
+
+	private static final List<String> MODEL_KINDS = List.of(TraceGapDto.USE_CASE_NOT_REALIZED,
+			TraceGapDto.ELEMENT_WITHOUT_USE_CASE);
+
+	/**
+	 * #586 AC1: the model gaps and columns. Clerk → Pricing cites the use case, which covers
+	 * Pricing and, rolling up, Till and Shop; Pricing's module Rules is still a gap, as are
+	 * Ledger and the external Bank, which only uncited relationships reach. Refund is cited by no
+	 * relationship.
+	 */
+	@Test
+	void reportsTheModelGapsWithRollUpAndTheGoalsModel() throws Exception {
+		newProject("trace-model-" + ts);
+		Fixture f = linkedCore();
+		long shop = element("Shop", "SYSTEM", null, false);
+		long till = element("Till", "CONTAINER", shop, false);
+		long ledger = element("Ledger", "CONTAINER", shop, false);
+		long pricing = element("Pricing", "COMPONENT", till, false);
+		long rules = element("Rules", "MODULE", pricing, false);
+		long bank = element("Bank", "SYSTEM", null, true);
+		long refund = id(command("EditUseCase", Map.of("projectName", projectName, "name", "Refund " + ts,
+				"text", "", "primaryActorName", "Clerk " + ts)));
+		long cited = relationship("Actor", f.clerk, pricing, List.of(f.useCase));
+		relationship("SolutionElement", till, ledger, List.of());
+		relationship("SolutionElement", ledger, bank, List.of());
+
+		TraceabilityDto trace = asAdmin(() -> queryGateway.getTraceability(projectName));
+
+		assertThat(trace.modeled()).isTrue();
+		assertThat(gapIds(trace, TraceGapDto.USE_CASE_NOT_REALIZED)).containsExactly("UseCase:" + refund);
+		assertThat(gapIds(trace, TraceGapDto.ELEMENT_WITHOUT_USE_CASE))
+				.containsExactly("SolutionElement:" + ledger, "SolutionElement:" + rules, "SolutionElement:" + bank)
+				.doesNotContain("SolutionElement:" + shop, "SolutionElement:" + till, "SolutionElement:" + pricing);
+		var goal = trace.goals().get(0);
+		assertThat(goal.elements()).extracting(r -> r.entityType() + ":" + r.id())
+				.containsExactly("SolutionElement:" + pricing);
+		assertThat(goal.relationships()).singleElement().satisfies(r -> {
+			assertThat(r.id()).isEqualTo(cited);
+			assertThat(r.entityType()).isEqualTo("ModelRelationship");
+			assertThat(r.name()).isEqualTo("Clerk " + ts + " → Pricing");
+		});
+
+		// AC2: kinds keeps only those gaps and the goals whole, in-process and over REST.
+		TraceabilityDto elementsOnly = asAdmin(() -> queryGateway.getTraceability(projectName,
+				" ELEMENT_WITHOUT_USE_CASE "));
+		assertThat(elementsOnly.gaps()).extracting(TraceGapDto::kind).containsOnly(TraceGapDto.ELEMENT_WITHOUT_USE_CASE)
+				.hasSize(3);
+		assertThat(elementsOnly.goals()).hasSize(trace.goals().size());
+		JsonNode rest = ok(mockMvc.perform(get("/api/projects/" + projectName + "/traceability")
+				.param("kinds", "USE_CASE_NOT_REALIZED,GOAL_NOT_REALIZED")
+				.header("Authorization", "Bearer " + token)));
+		assertThat(rest.get("modeled").asBoolean()).isTrue();
+		assertThat(rest.get("gaps")).hasSize(1);
+		assertThat(rest.get("gaps").get(0).get("kind").asText()).isEqualTo(TraceGapDto.USE_CASE_NOT_REALIZED);
+		assertThat(rest.get("goals").get(0).get("relationships").get(0).get("id").asLong()).isEqualTo(cited);
+	}
+
+	/** #586: an unknown kind is refused with the valid kinds, over REST and through the gateway. */
+	@Test
+	void refusesAnUnknownKind() throws Exception {
+		newProject("trace-kinds-" + ts);
+		String body = mockMvc.perform(get("/api/projects/" + projectName + "/traceability")
+				.param("kinds", "NOPE").header("Authorization", "Bearer " + token))
+				.andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
+		assertThat(body).contains("Unknown gap kind NOPE").contains(TraceGapDto.ELEMENT_WITHOUT_USE_CASE);
+		org.assertj.core.api.Assertions.assertThatThrownBy(
+				() -> asAdmin(() -> queryGateway.getTraceability(projectName, "NOPE")))
+				.isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+				.hasMessageContaining("Unknown gap kind NOPE");
+	}
+
+	/**
+	 * #586: the sample's one use-case-citing relationship, Project User → Web application, realizes
+	 * both its use cases and covers the Web application and, rolling up, Requel; the other four
+	 * elements realize none.
+	 */
+	@Test
+	void theSampleRealizesItsUseCasesThroughTheWebApplication() throws Exception {
+		projectName = "trace-sample-" + ts;
+		User admin = getUserRepository().findUserByUsername("admin");
+		byte[] sampleXml;
+		try (java.io.InputStream sample = getClass().getClassLoader().getResourceAsStream("doc/samples/Requel.xml")) {
+			sampleXml = java.util.Objects.requireNonNull(sample, "doc/samples/Requel.xml").readAllBytes();
+		}
+		ImportProjectCommand importCommand = applicationContext.getBean("importProjectCommand",
+				ImportProjectCommand.class);
+		importCommand.setAnalysisEnabled(false);
+		importCommand.setEditedBy(admin);
+		importCommand.setName(projectName);
+		importCommand.setInputStream(new java.io.ByteArrayInputStream(sampleXml));
+		getCommandHandler().execute(importCommand);
+
+		TraceabilityDto trace = asAdmin(() -> queryGateway.getTraceability(projectName,
+				String.join(",", MODEL_KINDS)));
+
+		assertThat(trace.modeled()).isTrue();
+		assertThat(trace.gaps()).extracting(g -> g.kind() + ":" + g.entity().name()).containsExactlyInAnyOrder(
+				"ELEMENT_WITHOUT_USE_CASE:API", "ELEMENT_WITHOUT_USE_CASE:Automated Assistant",
+				"ELEMENT_WITHOUT_USE_CASE:Database", "ELEMENT_WITHOUT_USE_CASE:Email");
+		assertThat(trace.goals()).filteredOn(g -> !g.useCases().isEmpty()).isNotEmpty().allSatisfy(g -> {
+			assertThat(g.elements()).extracting(r -> r.name()).containsExactly("Web application");
+			assertThat(g.relationships()).extracting(r -> r.name()).containsExactly("Project User → Web application");
+		});
+	}
+
+	private long element(String name, String kind, Long parentId, boolean external) throws Exception {
+		Map<String, Object> input = new HashMap<>();
+		input.put("projectName", projectName);
+		input.put("name", name);
+		input.put("kind", kind);
+		input.put("parentId", parentId);
+		input.put("external", external);
+		return id(command("EditSolutionElement", input));
+	}
+
+	private long relationship(String fromType, long fromId, long toId, List<Long> useCaseIds) throws Exception {
+		return id(command("EditModelRelationship", Map.of("projectName", projectName, "fromType", fromType,
+				"fromId", fromId, "toType", "SolutionElement", "toId", toId, "useCaseIds", useCaseIds)));
+	}
+
+	private static List<String> gapIds(TraceabilityDto trace, String kind) {
+		return trace.gaps().stream().filter(g -> kind.equals(g.kind()))
+				.map(g -> g.entity().entityType() + ":" + g.entity().id()).toList();
 	}
 
 	// ---- the fully linked core --------------------------------------------------------------------
