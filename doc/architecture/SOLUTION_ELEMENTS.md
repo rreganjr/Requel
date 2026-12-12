@@ -125,3 +125,47 @@ technology for containers and below, external for systems. The relationship edit
 pickers hide the ends the rules forbid and the ones that already have a relationship that way;
 the ends are fixed once it is created. The use case page's "Realized by" rows open the
 relationship. The model is optional, and the empty page says so.
+
+## C4 views and the DSL
+
+#585 draws the model as [C4](https://c4model.com/) views with Structurizr's Java libraries
+(Apache 2.0). It uses version 5.0.3, the last release built for Java 17. `C4Workspace` builds a
+Structurizr workspace from the project in the server, as follows:
+
+- A system is a software system, tagged `External` when external. A container is a container,
+  and a component a component.
+- A module folds into the component it sits in, so a relationship at a module is drawn at that
+  component.
+- The people are the actors that have a relationship. One named like a system gets " (actor)"
+  added to its name.
+- Every element and relationship carries its key as the property `requel.key`.
+- A relationship's description is its own, or else the names of the use cases it realizes.
+- A container whose technology mentions a database (MySQL, PostgreSQL, Oracle, SQL Server,
+  SQLite, MongoDB, Redis, or "database") is tagged `Database` and drawn as a cylinder.
+
+Each system the project builds (not an external one) gets a **system context** view. It also gets
+a **container** view when it has containers. Views are laid out left to right.
+
+| | |
+| --- | --- |
+| `GET /api/projects/{name}/diagrams/c4/views` | The views there are. |
+| `GET /api/projects/{name}/diagrams/c4?system=&view=context\|container&format=` | One view, as `mermaid` (the default), `plantuml` or `c4plantuml`. The system is given by id or key. |
+| `GET /api/projects/{name}/diagrams/c4/findings` | What Structurizr's inspections found, each naming its element or relationship. |
+
+The gateway's `getDiagram` (MCP and the CLI's `requel diagram`) takes the types `context` and
+`container`, with a `system` argument.
+
+The Model page shows the views and findings, and a system's page shows its own views. The
+findings are only the ones Requel lets you fix: missing descriptions, missing technologies, and
+elements in no view. Structurizr's documentation, decisions, workspace scope and tooling
+inspections are left out, because Requel has no place for any of them. Components are never
+reported as missing from a view, because there are no component views. Findings never block
+anything.
+
+The built-in **Structurizr DSL** report generator (`structurizr-dsl`,
+`xslt/project2structurizr-dsl.xslt`) writes the same workspace as
+[Structurizr DSL](https://docs.structurizr.com/dsl), with the same views and styles. It downloads
+as `.dsl` and opens in Structurizr's own tools. `C4ViewsIT` parses its output with Structurizr's
+parser and checks that it holds the same elements and relationships as the in-process workspace.
+The sample project (`doc/samples/Requel.xml`) holds the model the #383 spike drew, and gives the
+spike's two views.

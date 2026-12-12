@@ -1,0 +1,238 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+package com.rreganjr.requel.service.query.diagram;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ModelRelationship;
+import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.project.ProjectOrDomainEntity;
+import com.rreganjr.requel.project.SolutionElement;
+import com.rreganjr.requel.project.SolutionElementKind;
+import com.rreganjr.requel.project.UseCase;
+import com.rreganjr.requel.service.api.dto.C4FindingDto;
+import com.rreganjr.requel.service.api.dto.C4ViewDto;
+import com.rreganjr.requel.service.api.dto.DiagramDto;
+
+/** #585: the solution model as a Structurizr workspace, its views and its findings. */
+class C4DiagramServiceTest {
+
+	private final C4DiagramService service = new C4DiagramService();
+	private long ids = 100;
+	private Project project;
+	private final Set<SolutionElement> elements = new LinkedHashSet<>();
+	private final Set<ModelRelationship> relationships = new LinkedHashSet<>();
+	private final Set<Actor> actors = new LinkedHashSet<>();
+
+	// Shop builds Web App (Angular) and API (Spring Boot); API holds Orders (component) which holds
+	// Pricing (module). Mail is external. Customer uses the web app; Clerk has no relationship.
+	private SolutionElement shop, web, api, db, orders, pricing, mail;
+	private Actor customer, clerk;
+	private UseCase placeOrder;
+
+	@BeforeEach
+	void setUp() {
+		project = mock(Project.class);
+		when(project.getName()).thenReturn("Web Shop");
+		when(project.getText()).thenReturn("Sells things.");
+		when(project.getSolutionElements()).thenReturn(elements);
+		when(project.getModelRelationships()).thenReturn(relationships);
+		when(project.getActors()).thenReturn(actors);
+		shop = element("Shop", SolutionElementKind.SYSTEM, null, null, "The shop.", false);
+		web = element("Web App", SolutionElementKind.CONTAINER, shop, "Angular", "Screens.", false);
+		api = element("API", SolutionElementKind.CONTAINER, shop, "Spring Boot", null, false);
+		db = element("Database", SolutionElementKind.CONTAINER, shop, "MySQL 8", "Orders.", false);
+		orders = element("Orders", SolutionElementKind.COMPONENT, api, "Java", "Takes orders.", false);
+		pricing = element("Pricing", SolutionElementKind.MODULE, orders, null, "Prices.", false);
+		mail = element("Mail", SolutionElementKind.SYSTEM, null, null, "Sends mail.", true);
+		customer = actor("Customer", "Buys things.");
+		clerk = actor("Clerk", "Packs orders.");
+		placeOrder = mock(UseCase.class);
+		when(placeOrder.getName()).thenReturn("Place an order");
+		relationship(customer, web, null, "HTTPS", placeOrder);
+		relationship(web, api, "Calls", "JSON/HTTPS");
+		relationship(api, db, "Reads and writes", "JDBC");
+		relationship(pricing, mail, "Sends receipts", null);
+	}
+
+	private SolutionElement element(String name, SolutionElementKind kind, SolutionElement parent,
+			String technology, String text, boolean external) {
+		SolutionElement e = mock(SolutionElement.class);
+		long id = ids++;
+		when(e.getId()).thenReturn(id);
+		when(e.getName()).thenReturn(name);
+		when(e.getKind()).thenReturn(kind);
+		when(e.getParent()).thenReturn(parent);
+		when(e.getTechnology()).thenReturn(technology);
+		when(e.getText()).thenReturn(text);
+		when(e.isExternal()).thenReturn(external);
+		when(e.getEntityKey()).thenReturn("SE-" + id);
+		when(e.getChildren()).thenReturn(new LinkedHashSet<>());
+		if (parent != null) {
+			parent.getChildren().add(e);
+		}
+		elements.add(e);
+		return e;
+	}
+
+	private Actor actor(String name, String text) {
+		Actor a = mock(Actor.class);
+		long id = ids++;
+		when(a.getId()).thenReturn(id);
+		when(a.getName()).thenReturn(name);
+		when(a.getText()).thenReturn(text);
+		when(a.getEntityKey()).thenReturn("AC-" + id);
+		actors.add(a);
+		return a;
+	}
+
+	private ModelRelationship relationship(ProjectOrDomainEntity from, ProjectOrDomainEntity to, String text,
+			String technology, UseCase... useCases) {
+		String name = from.getName() + " → " + to.getName();
+		ModelRelationship r = mock(ModelRelationship.class);
+		long id = ids++;
+		when(r.getId()).thenReturn(id);
+		when(r.getFrom()).thenReturn(from);
+		when(r.getTo()).thenReturn(to);
+		when(r.getName()).thenReturn(name);
+		when(r.getText()).thenReturn(text);
+		when(r.getTechnology()).thenReturn(technology);
+		when(r.getEntityKey()).thenReturn("RL-" + id);
+		when(r.getUseCases()).thenReturn(new LinkedHashSet<>(List.of(useCases)));
+		relationships.add(r);
+		return r;
+	}
+
+	@Test
+	void mapsKindsToC4LevelsWithKeysAndFoldsModulesIntoTheirComponent() {
+		List<String> outline = C4Workspace.outline(C4Workspace.of(project).workspace());
+		assertThat(outline).contains(
+				"Person:Customer AC-" + customer.getId(),
+				"SoftwareSystem:Shop SE-" + shop.getId(),
+				"SoftwareSystem:Mail SE-" + mail.getId(),
+				"Container:Shop.Web App SE-" + web.getId(),
+				"Component:Shop.API.Orders SE-" + orders.getId(),
+				// The customer's relationship has no description, so its use cases name it.
+				"Customer -> Shop.Web App: Place an order [HTTPS]",
+				// A module's relationship is drawn at its component.
+				"Shop.API.Orders -> Mail: Sends receipts []");
+		assertThat(outline).noneMatch(l -> l.contains("Pricing"));
+		// An actor with no relationship is not a person in the model.
+		assertThat(outline).noneMatch(l -> l.contains("Clerk"));
+	}
+
+	@Test
+	void tagsExternalSystemsAndDatabases() {
+		var model = C4Workspace.of(project).workspace().getModel();
+		assertThat(model.getSoftwareSystemWithName("Mail").hasTag(C4Workspace.EXTERNAL)).isTrue();
+		assertThat(model.getSoftwareSystemWithName("Shop").hasTag(C4Workspace.EXTERNAL)).isFalse();
+		var shopSystem = model.getSoftwareSystemWithName("Shop");
+		assertThat(shopSystem.getContainerWithName("Database").hasTag(C4Workspace.DATABASE)).isTrue();
+		assertThat(shopSystem.getContainerWithName("API").hasTag(C4Workspace.DATABASE)).isFalse();
+	}
+
+	@Test
+	void anActorNamedLikeASystemIsKeptApart() {
+		Actor mailActor = actor("Mail", null);
+		relationship(mail, mailActor, "Delivers", "SMTP");
+		var model = C4Workspace.of(project).workspace().getModel();
+		assertThat(model.getPersonWithName("Mail (actor)")).isNotNull();
+	}
+
+	@Test
+	void hasAContextAndAContainerViewForEachSystemItBuilds() {
+		List<C4ViewDto> views = service.views(project);
+		assertThat(views).extracting(C4ViewDto::type, C4ViewDto::title).containsExactly(
+				org.assertj.core.groups.Tuple.tuple(DiagramDto.CONTEXT, "System context: Shop"),
+				org.assertj.core.groups.Tuple.tuple(DiagramDto.CONTAINER, "Containers: Shop"));
+		assertThat(views.get(0).system().entityKey()).isEqualTo("SE-" + shop.getId());
+	}
+
+	@Test
+	void theContextViewShowsTheSystemItsPeopleAndTheSystemsItUses() {
+		DiagramDto mermaid = service.view(project, shop, DiagramDto.CONTEXT, null);
+		assertThat(mermaid.format()).isEqualTo(DiagramDto.MERMAID);
+		assertThat(mermaid.text()).startsWith("graph LR").contains("Customer", "Shop", "Mail")
+				.doesNotContain("Web App");
+		DiagramDto containers = service.view(project, shop, DiagramDto.CONTAINER, "mermaid");
+		assertThat(containers.text()).contains("Web App", "API", "Database", "JSON/HTTPS");
+	}
+
+	@Test
+	void exportsPlantUmlAndC4PlantUml() {
+		assertThat(service.view(project, shop, DiagramDto.CONTEXT, "plantuml").text()).startsWith("@startuml");
+		assertThat(service.view(project, shop, DiagramDto.CONTAINER, "c4plantuml").text())
+				.startsWith("@startuml").contains("!include <C4/C4_Container>", "Container(");
+	}
+
+	@Test
+	void refusesUnknownFormatsViewsAndViewsASystemDoesNotHave() {
+		assertThatThrownBy(() -> service.view(project, shop, DiagramDto.CONTEXT, "svg"))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Unknown format");
+		assertThatThrownBy(() -> service.view(project, shop, "component", null))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Unknown view");
+		assertThatThrownBy(() -> service.view(project, mail, DiagramDto.CONTEXT, null))
+				.isInstanceOf(C4DiagramService.NoSuchViewException.class).hasMessageContaining("builds");
+		SolutionElement empty = element("Empty", SolutionElementKind.SYSTEM, null, null, "Nothing yet.", false);
+		assertThatThrownBy(() -> service.view(project, empty, DiagramDto.CONTAINER, null))
+				.isInstanceOf(C4DiagramService.NoSuchViewException.class).hasMessageContaining("no containers");
+	}
+
+	@Test
+	void findsOnlyWhatRequelCanFixAndNamesTheSubject() {
+		List<C4FindingDto> findings = service.findings(project);
+		List<String> lines = new ArrayList<>();
+		for (C4FindingDto f : findings) {
+			lines.add(f.type() + " " + f.subject().entityKey());
+		}
+		assertThat(lines).contains(
+				// API has no description; the module's relationship has no technology.
+				"model.container.description SE-" + api.getId(),
+				"model.relationship.technology RL-" + relationships.stream()
+						.filter(r -> r.getFrom() == pricing).findFirst().orElseThrow().getId());
+		// Nothing about documentation, decisions, scope or tooling; components are never in a view.
+		assertThat(findings).noneMatch(f -> f.type().contains("documentation") || f.type().contains("decisions")
+				|| f.type().startsWith("workspace") || f.type().startsWith("views"));
+		assertThat(findings).noneMatch(f -> f.type().equals("model.element.notinview")
+				&& f.subject().entityKey().equals("SE-" + orders.getId()));
+		assertThat(findings).allMatch(f -> f.severity() != null && f.message() != null && f.subject() != null);
+	}
+
+	@Test
+	void anEmptyModelHasNoViewsAndNoFindings() {
+		elements.clear();
+		relationships.clear();
+		assertThat(service.views(project)).isEmpty();
+		assertThat(service.findings(project)).isEmpty();
+	}
+}

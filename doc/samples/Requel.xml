@@ -6337,6 +6337,73 @@
             <text>Add "the requirements" as an actor to the project.</text>
         </addActorPosition>
     </positions>
+    <!-- #585: the solution model the #383 spike drew for Requel, for its C4 context and container views. -->
+    <solutionElements>
+        <solutionElement id="SEL_1" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" kind="SYSTEM">
+            <text>A collaborative system for the elicitation and analysis of requirements facilitated by automated assistants.</text>
+            <name>Requel</name>
+            <solutionElement id="SEL_3" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" kind="CONTAINER">
+                <text>The screens project users and administrators work in.</text>
+                <name>Web application</name>
+                <technology>Angular</technology>
+            </solutionElement>
+            <solutionElement id="SEL_4" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" kind="CONTAINER">
+                <text>Commands and queries over the requirements; runs the assistants.</text>
+                <name>API</name>
+                <technology>Java, Spring Boot</technology>
+            </solutionElement>
+            <solutionElement id="SEL_5" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" kind="CONTAINER">
+                <text>Analyzes requirements as they are added and adds issues and notes.</text>
+                <name>Automated Assistant</name>
+                <technology>Java, NLP</technology>
+            </solutionElement>
+            <solutionElement id="SEL_6" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" kind="CONTAINER">
+                <text>Projects, requirements, annotations and users.</text>
+                <name>Database</name>
+                <technology>MySQL</technology>
+            </solutionElement>
+        </solutionElement>
+        <solutionElement id="SEL_2" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" kind="SYSTEM" external="true">
+            <text>Delivers account and change notifications.</text>
+            <name>Email</name>
+        </solutionElement>
+    </solutionElements>
+    <relationships>
+        <relationship id="REL_1" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" from="ACT_3" to="SEL_3">
+            <text>Creates projects and requirements, discusses issues, logs in</text>
+            <technology>HTTPS</technology>
+            <useCases>
+                <useCaseRef>UC_1</useCaseRef>
+                <useCaseRef>UC_2</useCaseRef>
+            </useCases>
+        </relationship>
+        <relationship id="REL_2" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" from="ACT_4" to="SEL_3">
+            <text>Creates users and manages their permissions</text>
+            <technology>HTTPS</technology>
+        </relationship>
+        <relationship id="REL_3" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" from="SEL_3" to="SEL_4">
+            <text>Calls</text>
+            <technology>JSON/HTTPS</technology>
+        </relationship>
+        <relationship id="REL_4" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" from="SEL_4" to="SEL_6">
+            <text>Reads and writes</text>
+            <technology>JDBC</technology>
+        </relationship>
+        <relationship id="REL_5" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" from="SEL_4" to="SEL_5">
+            <text>Runs after each change</text>
+        </relationship>
+        <relationship id="REL_6" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" from="SEL_5" to="SEL_6">
+            <text>Adds issues and notes</text>
+            <technology>JDBC</technology>
+        </relationship>
+        <relationship id="REL_7" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" from="SEL_4" to="SEL_2">
+            <text>Sends account and change notifications</text>
+            <technology>SMTP</technology>
+        </relationship>
+        <relationship id="REL_8" createdBy="USR_1" dateCreated="2026-12-11T00:00:00" revision="0" from="SEL_2" to="ACT_3">
+            <text>Delivers notifications to</text>
+        </relationship>
+    </relationships>
     <annotations/>
     <organization name="Harvard University"/>
     <status>New</status>

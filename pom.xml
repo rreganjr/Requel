@@ -23,6 +23,9 @@
         <!-- #563: document import readers (.docx and PDF) -->
         <poi.version>6.0.0</poi.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <!-- #585: C4 views, inspections and the DSL parser check (Apache 2.0). 5.0.3 is the last
+             release built for Java 17; 6.x needs Java 21. -->
+        <structurizr.version>5.0.3</structurizr.version>
         <!--
           Issue #193: the NLP data (OpenNLP models, WordNet glosses, dictionary dumps, jazzy,
           VerbNet) is not in the source tree. modules/nlp-data downloads it from the

@@ -282,7 +282,20 @@ public class InProcessQueryGateway implements QueryGateway {
 	/** #575; #577 the goal graph, around a goal given by id or key. */
 	@Override
 	public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName, String type,
-			String useCase, Long scenarioId, String goal, Integer depth, String format) {
+			String useCase, Long scenarioId, String goal, Integer depth, String system, String format) {
+		if (com.rreganjr.requel.service.api.dto.DiagramDto.CONTEXT.equals(type)
+				|| com.rreganjr.requel.service.api.dto.DiagramDto.CONTAINER.equals(type)) {
+			// #585: a C4 view of one system.
+			if (system == null || system.isBlank()) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"A " + type + " view needs a system: its id or key (SE-...).");
+			}
+			ResponseEntity<?> response = projectQueryController.getC4View(projectName, system.trim(), type, format);
+			if (response.getStatusCode().value() == 404 && response.getBody() instanceof Map<?, ?> body) {
+				throw new ResponseStatusException(HttpStatus.NOT_FOUND, String.valueOf(body.get("error")));
+			}
+			return diagram(response);
+		}
 		if (com.rreganjr.requel.service.api.dto.DiagramDto.USE_CASES.equals(type)) {
 			return diagram(projectQueryController.getUseCaseDiagram(projectName, format));
 		}

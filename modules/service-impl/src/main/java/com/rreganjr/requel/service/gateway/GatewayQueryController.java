@@ -164,8 +164,9 @@ public class GatewayQueryController {
             @RequestParam(required = false) Long scenarioId,
             @RequestParam(required = false) String goal,
             @RequestParam(required = false) Integer depth,
+            @RequestParam(required = false) String system,
             @RequestParam(required = false) String format) {
-        return queryGateway.getDiagram(name, type, useCase, scenarioId, goal, depth, format);
+        return queryGateway.getDiagram(name, type, useCase, scenarioId, goal, depth, system, format);
     }
 
     /** #542: the entity with a key. */

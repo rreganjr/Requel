@@ -85,6 +85,29 @@
             <artifactId>tagging-jpa</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- #585: the solution model as a Structurizr workspace: C4 views and inspections. -->
+        <dependency>
+            <groupId>com.structurizr</groupId>
+            <artifactId>structurizr-core</artifactId>
+            <version>${structurizr.version}</version>
+            <exclusions>
+                <!-- spring-jcl provides the commons-logging API already. -->
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.structurizr</groupId>
+            <artifactId>structurizr-export</artifactId>
+            <version>${structurizr.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.structurizr</groupId>
+            <artifactId>structurizr-inspection</artifactId>
+            <version>${structurizr.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

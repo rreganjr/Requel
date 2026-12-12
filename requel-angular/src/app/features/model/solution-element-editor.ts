@@ -56,6 +56,7 @@ import {
   CHILD_KIND, hasTechnology, SOLUTION_ELEMENT_KIND_LABELS, SolutionElementDto, SolutionElementKind,
 } from '../../models/solution-element';
 import { allowedParents } from './model-rules';
+import { C4ViewsComponent } from './c4-views';
 
 const KINDS: readonly SolutionElementKind[] = ['SYSTEM', 'CONTAINER', 'COMPONENT', 'MODULE'];
 
@@ -75,7 +76,7 @@ const STALE_VERSION_MESSAGE =
   imports: [EntityEditorComponent, EntityEditorBodyDirective, AppCardComponent, AppFieldComponent,
             AppFieldControlDirective, ReviewStatusComponent, AiReviewButtonComponent, TermsUsedComponent,
             RouterLink, ReactiveFormsModule, FormsModule, ButtonModule, InputText, TextareaModule,
-            CheckboxModule, DialogModule, SelectModule, ConfirmDialogModule],
+            CheckboxModule, DialogModule, SelectModule, ConfirmDialogModule, C4ViewsComponent],
   providers: [ConfirmationService],
   template: `
     <div class="solution-element-editor" data-testid="element-editor">
@@ -206,6 +207,11 @@ const STALE_VERSION_MESSAGE =
                 <p class="muted">No relationships at this element.</p>
               }
             </section>
+
+            <!-- #585: a system the project builds shows its own C4 views. -->
+            @if (kind() === 'SYSTEM' && !element()?.external) {
+              <app-c4-views [projectName]="projectName" [systemId]="elementId" [refreshKey]="viewsRefresh()" />
+            }
           }
         </ng-template>
         <ng-container ngProjectAs="[after]">
@@ -267,6 +273,8 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
   readonly submitted = signal(false);
   readonly moving = signal(false);
   readonly moveTarget = signal<number | null>(null);
+  /** #585: bumped on every load, so the system's views follow its changes. */
+  readonly viewsRefresh = signal(0);
   moveVisible = false;
 
   readonly canEdit = computed(() => this.permissionService.canEdit('SolutionElement'));
@@ -426,6 +434,7 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
       this.parent.set(e.parent?.id != null ? { id: e.parent.id, name: e.parent.name } : null);
       this.takeReview(e);
       this.allElements.set(all);
+      this.viewsRefresh.update(n => n + 1);
       this.relationships.set(relationships.filter(r =>
         (r.from.entityType === 'SolutionElement' && r.from.id === e.id)
         || (r.to.entityType === 'SolutionElement' && r.to.id === e.id)));

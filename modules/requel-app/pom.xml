@@ -535,6 +535,19 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- #585: C4ViewsIT parses the Structurizr DSL report with Structurizr's own parser. -->
+            <groupId>com.structurizr</groupId>
+            <artifactId>structurizr-dsl</artifactId>
+            <version>${structurizr.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
             <!-- #489: TypedCommandsCatalogIT builds the CLI's typed subcommands from this
                  server's real command catalog. requel-cli is published shaded, so this brings
                  copies of its dependencies (spring-web, jackson); they are the versions this

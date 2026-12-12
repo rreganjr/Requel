@@ -139,7 +139,7 @@ public class RestQueryGateway implements QueryGateway {
     /** #575: optional arguments go on the query string only when given. */
     @Override
     public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName, String type,
-            String useCase, Long scenarioId, String goal, Integer depth, String format) {
+            String useCase, Long scenarioId, String goal, Integer depth, String system, String format) {
         return http.get().uri(builder -> {
                     Map<String, Object> variables = new java.util.HashMap<>();
                     variables.put("name", projectName);
@@ -160,6 +160,10 @@ public class RestQueryGateway implements QueryGateway {
                     if (depth != null) {
                         builder.queryParam("depth", "{depth}");
                         variables.put("depth", depth);
+                    }
+                    if (system != null) {
+                        builder.queryParam("system", "{system}");
+                        variables.put("system", system);
                     }
                     if (format != null) {
                         builder.queryParam("format", "{format}");

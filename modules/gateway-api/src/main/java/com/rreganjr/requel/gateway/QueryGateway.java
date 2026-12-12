@@ -188,11 +188,13 @@ public interface QueryGateway {
      * @param goal       #577: the goal to draw the goal graph around, by id or key; null for
      *                   every goal
      * @param depth      #577: how many relations out from {@code goal} (1 to 3); null for 1
-     * @param format     {@code mermaid} (the default when null) or {@code plantuml}
+     * @param system     #585: for {@code context} and {@code container}, the system, by id or key
+     * @param format     {@code mermaid} (the default when null), {@code plantuml}, or for the C4
+     *                   views {@code c4plantuml}
      */
     default com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName,
             String type, String useCase, Long scenarioId, String goal, Integer depth,
-            String format) {
+            String system, String format) {
         throw new UnsupportedOperationException("getDiagram is not supported by this gateway");
     }
 
@@ -209,7 +211,7 @@ public interface QueryGateway {
      * #496: run one of the project's report generators and return its document.
      *
      * @param generator  the generator's id, built-in key ({@code gherkin}, {@code ticket-markdown},
-     *                   {@code project-html}, {@code reqif}, {@code requirements-ears}, {@code agents-md}) or name, any
+     *                   {@code project-html}, {@code reqif}, {@code requirements-ears}, {@code agents-md}, {@code structurizr-dsl}) or name, any
      *                   case
      * @param parameters the generator's own parameters, such as the Gherkin generator's
      *                   {@code tag}; null or empty for none

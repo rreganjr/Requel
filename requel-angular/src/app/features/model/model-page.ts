@@ -40,6 +40,7 @@ import {
 } from '../../models/solution-element';
 import { ModelRelationshipDto } from '../../models/model-relationship';
 import { buildElementTree, isSiblingDrop, moveProblem } from './model-rules';
+import { C4ViewsComponent } from './c4-views';
 
 /** PrimeNG's tree drop event, with validateDrop on (the tree waits for accept()). */
 interface TreeDropEvent {
@@ -57,7 +58,7 @@ interface TreeDropEvent {
   selector: 'app-model-page',
   standalone: true,
   imports: [ListPageComponent, SubmitErrorComponent, EmptyStateComponent, ReviewCellComponent, RouterLink,
-            ButtonModule, TableModule, TreeModule, PrimeTemplate],
+            ButtonModule, TableModule, TreeModule, PrimeTemplate, C4ViewsComponent],
   // p-tree's drag and drop needs its own service; without it the first drag throws.
   providers: [TreeDragDropService],
   template: `
@@ -142,6 +143,9 @@ interface TreeDropEvent {
             </p-table>
           }
         </section>
+
+        <!-- #585: the C4 views Structurizr draws from the model, and what it found to fix. -->
+        <app-c4-views [projectName]="projectName" [showFindings]="true" [refreshKey]="viewsRefresh()" />
       }
     </app-list-page>
   `,
@@ -166,6 +170,8 @@ export class ModelPageComponent implements OnInit {
    */
   readonly treePt = { nodeToggleButton: { 'aria-hidden': 'true' } };
   readonly errorMessage = signal<string | null>(null);
+  /** #585: bumped on every load, so the views and findings follow the model. */
+  readonly viewsRefresh = signal(0);
   readonly canEditElements = computed(() => this.permissionService.canEdit('SolutionElement'));
   readonly canEditRelationships = computed(() => this.permissionService.canEdit('ModelRelationship'));
   projectName = '';
@@ -202,6 +208,7 @@ export class ModelPageComponent implements OnInit {
       ]);
       this.elements.set(elements);
       this.relationships.set(relationships);
+      this.viewsRefresh.update(n => n + 1);
     } catch {
       this.errorMessage.set('Failed to load the model.');
     } finally {
