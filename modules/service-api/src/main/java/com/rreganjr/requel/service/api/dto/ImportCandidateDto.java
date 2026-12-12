@@ -34,7 +34,12 @@ import java.util.Map;
  *        updates it rather than creating one
  * @param matchedEntityText that entity's text, for the comparison
  * @param assumption #511: for an inferred proposal, the assumption the model made
- * @param inferred #511: no words of the idea or document back the candidate; the model inferred it
+ * @param inferred #511: no words of the idea or document back the candidate; the model inferred it.
+ *        #587: for a model proposal, the model invented part of it
+ * @param reason #587: why a proposed model element or relationship is needed, or null
+ * @param sources #587: the keys of the requirements it comes from
+ * @param sourcesFound #587: whether every cited key is in the requirements the model was sent
+ * @param invented #587: what no requirement states: {@code element}, {@code technology}
  * @param applyStatus after an apply: CREATED, UPDATED, UNCHANGED, CONFLICT, AMBIGUOUS, REFUSED or
  *        FAILED
  */
@@ -56,6 +61,22 @@ public record ImportCandidateDto(
         String applyMessage,
         Long appliedEntityId,
         String assumption,
-        boolean inferred
+        boolean inferred,
+        String reason,
+        java.util.List<String> sources,
+        boolean sourcesFound,
+        java.util.List<String> invented
 ) {
+    /** Without the #587 model fields. */
+    public ImportCandidateDto(Long id, int ordinal, String entityType, String name,
+            Map<String, Object> payload, Map<String, Object> editedPayload, String fragment,
+            String sourceExcerpt, boolean excerptFound, Long matchedEntityId,
+            String matchedEntityName, String matchedEntityText, String decision,
+            String applyStatus, String applyMessage, Long appliedEntityId, String assumption,
+            boolean inferred) {
+        this(id, ordinal, entityType, name, payload, editedPayload, fragment, sourceExcerpt,
+                excerptFound, matchedEntityId, matchedEntityName, matchedEntityText, decision,
+                applyStatus, applyMessage, appliedEntityId, assumption, inferred, null,
+                java.util.List.of(), true, java.util.List.of());
+    }
 }

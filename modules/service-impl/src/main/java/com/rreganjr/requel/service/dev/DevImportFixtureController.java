@@ -52,8 +52,11 @@ import com.rreganjr.requel.service.docimport.DocumentImportService;
  * with steps, a glossary term), so the review and apply can be tested end to end on a server with
  * AI off (the e2e run). {@code mode=PROPOSE} (#511) makes a session drafted from an idea instead:
  * an actor and a goal that quote the idea, and a story and a glossary term the model "inferred",
- * each with its assumption. Enabled by {@code requel.dev.import-fixture.enabled}, which the dev
- * profile sets.
+ * each with its assumption. {@code mode=MODEL} (#587) proposes a C4 model of the project's
+ * requirements: the system (named for the project), a web application and a database in it, an
+ * external email system, and relationships from the project's first actor (citing its first use
+ * case) and between the containers, with one invented technology. Enabled by
+ * {@code requel.dev.import-fixture.enabled}, which the dev profile sets.
  */
 @ConditionalOnProperty(name = "requel.dev.import-fixture.enabled", havingValue = "true")
 @RestController
@@ -99,6 +102,10 @@ public class DevImportFixtureController {
 		}
 		if (DocumentImportService.modeOf(mode) == ImportMode.PROPOSE) {
 			return ResponseEntity.ok(Map.of("sessionId", proposal(project, title)));
+		}
+		if (DocumentImportService.modeOf(mode) == ImportMode.MODEL) {
+			return ResponseEntity.ok(Map.of("sessionId", model(project,
+					"Tool library".equals(title) ? DocumentImportService.DEFAULT_MODEL_TITLE : title)));
 		}
 		DocumentImportSession session = store.create(project.getId(), ImportMode.EXTRACT, title,
 				"library.md",
@@ -147,6 +154,77 @@ public class DevImportFixtureController {
 				"The library tracks each borrowed tool as a loan with a due date."));
 		store.ready(session.getId(), specs, json(List.of("This is a fixture, not a real proposal.")));
 		return session.getId();
+	}
+
+	/** #587: a READY model proposal for the project's requirements; returns its id. */
+	private Long model(Project project, String title) {
+		DocumentImportSession session = store.create(project.getId(), ImportMode.MODEL, title,
+				null, DocumentImportService.TEXT_MARKDOWN,
+				com.rreganjr.requel.service.docimport.RequirementsDigest.render(project,
+						java.util.Set.of()), null);
+		String systemName = project.getName();
+		com.rreganjr.requel.project.Actor actor = project.getActors().stream()
+				.min(java.util.Comparator.comparing(a -> a.getName().toLowerCase(java.util.Locale.ROOT)))
+				.orElse(null);
+		com.rreganjr.requel.project.UseCase useCase = project.getUseCases().stream()
+				.min(java.util.Comparator.comparing(u -> u.getName().toLowerCase(java.util.Locale.ROOT)))
+				.orElse(null);
+		List<String> cited = new ArrayList<>();
+		if (useCase != null && useCase.getEntityKey() != null) {
+			cited.add(useCase.getEntityKey());
+		}
+		List<CandidateSpec> specs = new ArrayList<>();
+		specs.add(modelSpec(project, element(systemName, "The system the requirements describe.",
+				"SYSTEM", null, null, false), "The requirements describe one system to build.", cited,
+				List.of()));
+		specs.add(modelSpec(project, element("Web application", "The screens people work in.",
+				"CONTAINER", systemName, "Angular", false),
+				"People carry out the use cases through screens.", cited, List.of("technology")));
+		specs.add(modelSpec(project, element("Database", "Keeps what the system records.",
+				"CONTAINER", systemName, null, false),
+				"What people enter has to outlast a session.", cited, List.of("element")));
+		specs.add(modelSpec(project, element("Email", "Delivers notifications.", "SYSTEM", null,
+				null, true), "Fixture: an outside system the system sends to.", List.of(),
+				List.of("element")));
+		if (actor != null) {
+			specs.add(modelSpec(project, relationship(actor.getName(), "Actor", "Web application",
+					"Uses", "HTTPS", useCase == null ? List.of() : List.of(useCase.getName())),
+					"The actor carries out the use case in the web application.", cited, List.of()));
+		}
+		specs.add(modelSpec(project, relationship("Web application", "SolutionElement", "Database",
+				"Reads and writes", "JDBC", List.of()), "The screens show and save what is kept.",
+				cited, List.of("element")));
+		store.ready(session.getId(), specs, json(List.of("This is a fixture, not a real proposal.")));
+		return session.getId();
+	}
+
+	private static Map<String, Object> element(String name, String text, String kind,
+			String parent, String technology, boolean external) {
+		Map<String, Object> payload = payload(name, text);
+		payload.put("kind", kind);
+		payload.put("parent", parent);
+		payload.put("technology", technology);
+		payload.put("external", external);
+		return payload;
+	}
+
+	private static Map<String, Object> relationship(String from, String fromType, String to,
+			String text, String technology, List<String> useCases) {
+		Map<String, Object> payload = payload(from + " → " + to, text);
+		payload.put("from", Map.of("type", fromType, "name", from));
+		payload.put("to", Map.of("type", "SolutionElement", "name", to));
+		payload.put("technology", technology);
+		payload.put("useCases", useCases);
+		return payload;
+	}
+
+	private CandidateSpec modelSpec(Project project, Map<String, Object> payload, String reason,
+			List<String> sources, List<String> invented) {
+		payload.put("reason", reason);
+		payload.put("sources", sources);
+		payload.put("invented", invented);
+		String type = payload.containsKey("from") ? "ModelRelationship" : "SolutionElement";
+		return spec(project, type, payload, "");
 	}
 
 	private CandidateSpec spec(Project project, String type, Map<String, Object> payload,

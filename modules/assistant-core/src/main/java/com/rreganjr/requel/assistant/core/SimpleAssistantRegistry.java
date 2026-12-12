@@ -261,7 +261,8 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 			return kind == null ? null : kind.name();
 		}
 		if (AssistantDefinition.REQUIREMENTS_EXTRACT.equals(taskType)
-				|| AssistantDefinition.REQUIREMENTS_PROPOSE.equals(taskType)) {
+				|| AssistantDefinition.REQUIREMENTS_PROPOSE.equals(taskType)
+				|| AssistantDefinition.MODEL_PROPOSE.equals(taskType)) {
 			// #503: an extraction runs on an import session, and nothing else
 			return target instanceof com.rreganjr.requel.project.DocumentImportTarget
 					? com.rreganjr.requel.project.DocumentImportTarget.TARGET_TYPE : null;

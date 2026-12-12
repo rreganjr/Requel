@@ -153,7 +153,8 @@ public class DocumentExtractionAssistant
 			doc.put("part", i + 1);
 			doc.put("parts", chunks.size());
 			doc.put("text", chunk);
-			pack.put("document", doc);
+			// #587: a model proposal reads the requirements, rendered as the session's text
+			pack.put(definition.isModelPropose() ? "requirements" : "document", doc);
 			pack.put("existingNames", document.existingNames());
 			requests.add(new AiAnalysisRequest(assistantId(), context.runId(),
 					definition.taskType(), targetRef, context.projectRef(), context.locale(),
@@ -166,11 +167,21 @@ public class DocumentExtractionAssistant
 		String text = document.text();
 		return () -> {
 			List<Found> found = new ArrayList<>();
+			List<ModelProposal.Candidate> proposed = new ArrayList<>();
 			List<String> warnings = new ArrayList<>();
 			for (AiAnalysisRequest request : requests) {
 				List<String> replyWarnings;
 				try {
-					if (definition.isPropose()) {
+					if (definition.isModelPropose()) {
+						AiTypedResponse<ModelProposal> response = runtime.aiAnalysisClient
+								.analyzeAs(request, ModelProposal.class);
+						base.persistUsage(context.runId(), response.usage());
+						if (response.value().candidates() != null) {
+							response.value().candidates().stream().filter(c -> c != null)
+									.forEach(proposed::add);
+						}
+						replyWarnings = response.value().warnings();
+					} else if (definition.isPropose()) {
 						AiTypedResponse<RequirementsProposal> response = runtime.aiAnalysisClient
 								.analyzeAs(request, RequirementsProposal.class);
 						base.persistUsage(context.runId(), response.usage());
@@ -200,17 +211,24 @@ public class DocumentExtractionAssistant
 							.forEach(warnings::add);
 				}
 			}
-			List<Map<String, Object>> candidates = mergeFound(found, types, text);
+			List<Map<String, Object>> candidates = definition.isModelPropose()
+					? ModelCandidates.merge(proposed, types)
+					: mergeFound(found, types, text);
 			Map<String, Object> metadata = new LinkedHashMap<>();
 			metadata.put(CANDIDATES, candidates);
 			metadata.put(WARNINGS, List.copyOf(warnings));
-			return List.of(AssistantResult.builder().assistantId(assistantId())
-					.runId(context.runId())
-					.summary((definition.isPropose() ? "Proposed " : "Extracted ")
+			String summary = definition.isModelPropose()
+					? "Proposed " + candidates.size() + " model element"
+							+ (candidates.size() == 1 ? "" : "s") + " and relationship"
+							+ (candidates.size() == 1 ? "" : "s") + " from the requirements."
+					: (definition.isPropose() ? "Proposed " : "Extracted ")
 							+ candidates.size() + " candidate requirement"
 							+ (candidates.size() == 1 ? "" : "s") + " from " + requests.size()
 							+ " part" + (requests.size() == 1 ? "" : "s") + " of the "
-							+ (definition.isPropose() ? "idea." : "document."))
+							+ (definition.isPropose() ? "idea." : "document.");
+			return List.of(AssistantResult.builder().assistantId(assistantId())
+					.runId(context.runId())
+					.summary(summary)
 					.metadata(metadata).build());
 		};
 	}
@@ -221,10 +239,11 @@ public class DocumentExtractionAssistant
 		if (text == null || !text.contains("{{vocabulary}}")) {
 			return text;
 		}
-		StringBuilder rendered = new StringBuilder(
-				"Requirement types (use exactly one of these as \"type\"):\n");
+		StringBuilder rendered = new StringBuilder(definition.isModelPropose()
+				? "Model types (use exactly one of these as \"type\"):\n"
+				: "Requirement types (use exactly one of these as \"type\"):\n");
 		for (VocabularyEntry entry : definition.vocabulary()) {
-			if (DocumentImportTarget.ENTITY_TYPES.contains(entry.type())) {
+			if (applicableTypes().contains(entry.type())) {
 				rendered.append("- ").append(entry.type()).append(": ")
 						.append(entry.description()).append('\n');
 			}
@@ -236,11 +255,17 @@ public class DocumentExtractionAssistant
 	Set<String> types() {
 		Set<String> types = new java.util.LinkedHashSet<>();
 		for (VocabularyEntry entry : definition.vocabulary()) {
-			if (DocumentImportTarget.ENTITY_TYPES.contains(entry.type())) {
+			if (applicableTypes().contains(entry.type())) {
 				types.add(entry.type());
 			}
 		}
 		return types;
+	}
+
+	/** #587: a model proposal applies elements and relationships; the others requirements. */
+	private List<String> applicableTypes() {
+		return definition.isModelPropose() ? DocumentImportTarget.MODEL_ENTITY_TYPES
+				: DocumentImportTarget.ENTITY_TYPES;
 	}
 
 	/**
@@ -294,6 +319,7 @@ public class DocumentExtractionAssistant
 	private String verb() {
 		return definition.isPropose() ? "Proposal" : "Extraction";
 	}
+
 
 	private static RequirementsExtraction.Candidate fill(RequirementsExtraction.Candidate first,
 			RequirementsExtraction.Candidate later) {

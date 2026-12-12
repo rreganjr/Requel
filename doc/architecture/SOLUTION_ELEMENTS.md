@@ -196,3 +196,18 @@ The gaps can be filtered by kind:
 
 The filter keeps only those gaps and always returns the goals whole. An unknown kind is refused
 with the valid kinds.
+
+## Proposing a model
+
+#587: **Propose a model** on the Model page asks the AI for a C4 model of the project's
+requirements: systems, their containers, and the relationships between them and the actors. Each
+proposed element or relationship has:
+- a reason;
+- the keys of the requirements it comes from;
+- what it invented: the element itself, or its technology.
+
+You accept, edit or reject each one on the import review screen. Accepting creates it, linked to
+the source `model`, with a note that keeps the reason. Something the project already has is
+linked, not duplicated.
+
+How it is set up is in `doc/guides/AI_ASSISTANT_SETUP.md`, section 11f.

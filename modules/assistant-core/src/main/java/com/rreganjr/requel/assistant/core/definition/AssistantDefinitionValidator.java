@@ -68,7 +68,8 @@ public class AssistantDefinitionValidator {
 			"RequirementsReviewOutput:2", AssistantDefinition.POLICY_OUTPUT_SCHEMA + ":1",
 			AssistantDefinition.CORPUS_OUTPUT_SCHEMA + ":1",
 			AssistantDefinition.EXTRACT_OUTPUT_SCHEMA + ":1",
-			AssistantDefinition.PROPOSE_OUTPUT_SCHEMA + ":1");
+			AssistantDefinition.PROPOSE_OUTPUT_SCHEMA + ":1",
+			AssistantDefinition.MODEL_PROPOSE_OUTPUT_SCHEMA + ":1");
 
 	/**
 	 * Issue #266: the context a corpus definition reads. The corpus executor builds both; they are
@@ -81,7 +82,7 @@ public class AssistantDefinitionValidator {
 	 * the project already has. The extraction builds both itself.
 	 */
 	public static final Set<String> EXTRACT_PROVIDERS = Set.of("import-document",
-			"import-existing-names");
+			"import-existing-names", "model-requirements");
 
 	/** Characters per token used to turn the token budget into a character cap. */
 	static final int CHARS_PER_TOKEN = 4;
@@ -268,8 +269,15 @@ public class AssistantDefinitionValidator {
 				AssistantDefinition.CORPUS_OUTPUT_SCHEMA);
 		checkPairing(definition, problems, DefinitionKind.EXTRACT,
 				AssistantDefinition.REQUIREMENTS_EXTRACT, AssistantDefinition.EXTRACT_OUTPUT_SCHEMA);
-		checkPairing(definition, problems, DefinitionKind.PROPOSE,
-				AssistantDefinition.REQUIREMENTS_PROPOSE, AssistantDefinition.PROPOSE_OUTPUT_SCHEMA);
+		// #587: a propose definition drafts requirements from an idea, or a model from them
+		if (AssistantDefinition.MODEL_PROPOSE.equals(definition.taskType())
+				|| AssistantDefinition.MODEL_PROPOSE_OUTPUT_SCHEMA.equals(definition.outputSchemaName())) {
+			checkPairing(definition, problems, DefinitionKind.PROPOSE,
+					AssistantDefinition.MODEL_PROPOSE, AssistantDefinition.MODEL_PROPOSE_OUTPUT_SCHEMA);
+		} else {
+			checkPairing(definition, problems, DefinitionKind.PROPOSE,
+					AssistantDefinition.REQUIREMENTS_PROPOSE, AssistantDefinition.PROPOSE_OUTPUT_SCHEMA);
+		}
 	}
 
 	/**

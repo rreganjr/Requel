@@ -48,8 +48,12 @@ import jakarta.validation.constraints.Size;
         + " doesn't allow sending its text to the provider, or the text is empty or too long."
         + " mode PROPOSE (#511) drafts from a rough idea instead: the provider proposes the"
         + " requirements the idea implies, each quoting the idea's words or marked inferred with"
-        + " the assumption it made; review and apply them the same way. mode EXTRACT is the"
-        + " default. Returns the session.",
+        + " the assumption it made; review and apply them the same way. mode MODEL (#587)"
+        + " proposes a C4 model from the project's requirements instead: systems, containers and"
+        + " the relationships between them and the actors, each with a reason, the keys of the"
+        + " requirements it comes from and what it invented; send no text (the server lists the"
+        + " requirements), and sourceTitle defaults to \"C4 model\". Accepting adds a note to"
+        + " each entity with its reason. mode EXTRACT is the default. Returns the session.",
         authorization = "Edit on the project")
 public record StartDocumentImportInput(
         @NotBlank String projectName,
@@ -60,7 +64,7 @@ public record StartDocumentImportInput(
                 message = "must be text/plain, text/markdown, application/pdf or the .docx type")
         String mediaType,
         @Size(max = 255) String fileName,
-        @Pattern(regexp = "(?i)\\s*(extract|propose)\\s*", message = "must be EXTRACT or PROPOSE")
+        @Pattern(regexp = "(?i)\\s*(extract|propose|model)\\s*", message = "must be EXTRACT, PROPOSE or MODEL")
         String mode,
         /** #563: a .docx or PDF file's bytes, base64; instead of text. */
         String contentBase64

@@ -23,9 +23,11 @@ package com.rreganjr.requel.project;
 /**
  * #511: what an import session's AI run does with its text. {@code EXTRACT} finds the
  * requirements a document states (#503); {@code PROPOSE} proposes the requirements a rough idea
- * implies, each quoting the idea or marked inferred with an assumption.
+ * implies, each quoting the idea or marked inferred with an assumption. #587: {@code MODEL}
+ * proposes a C4 model (systems, containers and relationships) from the project's requirements.
  */
 public enum ImportMode {
 	EXTRACT,
-	PROPOSE
+	PROPOSE,
+	MODEL
 }

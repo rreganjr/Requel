@@ -1,0 +1,177 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "candidates": {
+      "type": "array",
+      "description": "The systems, containers and relationships the requirements call for, each once.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "SolutionElement",
+              "ModelRelationship"
+            ],
+            "description": "A solution element (a system or container) or a relationship between two ends."
+          },
+          "name": {
+            "type": "string",
+            "description": "An element's short name; for a relationship, \"<from> → <to>\"."
+          },
+          "text": {
+            "type": "string",
+            "description": "An element's responsibility, or what flows along a relationship, in one or two sentences."
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SYSTEM",
+              "CONTAINER",
+              null
+            ],
+            "description": "An element's kind; null for a relationship."
+          },
+          "parent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A container's system, by name; null for a system or a relationship."
+          },
+          "technology": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The element's or relationship's technology (\"Java, Spring Boot\", \"HTTPS\"); null when nothing suggests one."
+          },
+          "external": {
+            "type": "boolean",
+            "description": "True for a system the solution uses but does not build; false otherwise."
+          },
+          "from": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "A relationship's start; for an element, both fields null.",
+            "properties": {
+              "type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "Actor",
+                  "SolutionElement",
+                  null
+                ],
+                "description": "An actor from the requirements or a solution element."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The actor's or element's exact name."
+              }
+            },
+            "required": [
+              "type",
+              "name"
+            ]
+          },
+          "to": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "A relationship's end; for an element, both fields null.",
+            "properties": {
+              "type": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "Actor",
+                  "SolutionElement",
+                  null
+                ],
+                "description": "An actor from the requirements or a solution element."
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The actor's or element's exact name."
+              }
+            },
+            "required": [
+              "type",
+              "name"
+            ]
+          },
+          "useCases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The use cases a relationship helps realize, by exact name; empty for an element."
+          },
+          "reason": {
+            "type": "string",
+            "description": "One sentence: why the solution needs this."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The keys of the requirements it comes from (UC-..., GO-..., AC-...), as the requirements list them."
+          },
+          "invented": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "element",
+                "technology"
+              ]
+            },
+            "description": "What no requirement states: \"element\" when nothing names this system, container or relationship, \"technology\" when the technology is your choice. Empty when everything is derived."
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "text",
+          "kind",
+          "parent",
+          "technology",
+          "external",
+          "from",
+          "to",
+          "useCases",
+          "reason",
+          "sources",
+          "invented"
+        ]
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Open questions a reviewer should settle: a missing requirement, a choice the requirements leave open."
+    }
+  },
+  "required": [
+    "candidates",
+    "warnings"
+  ]
+}

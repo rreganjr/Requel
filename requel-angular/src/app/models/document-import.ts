@@ -24,16 +24,30 @@ export type ImportStatus = 'EXTRACTING' | 'READY' | 'FAILED' | 'APPLIED';
 
 export type ImportDecision = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 
-/** #511: EXTRACT reads requirements a document states; PROPOSE drafts them from a rough idea. */
-export type ImportMode = 'EXTRACT' | 'PROPOSE';
+/**
+ * #511: EXTRACT reads requirements a document states; PROPOSE drafts them from a rough idea.
+ * #587: MODEL proposes a C4 model from the project's requirements.
+ */
+export type ImportMode = 'EXTRACT' | 'PROPOSE' | 'MODEL';
 
 /** The entity types an import creates, in the order they are applied. */
-export const IMPORT_ENTITY_TYPES = ['Actor', 'GlossaryTerm', 'Goal', 'Story', 'UseCase'] as const;
+export const IMPORT_ENTITY_TYPES = ['Actor', 'GlossaryTerm', 'Goal', 'Story', 'UseCase',
+  'SolutionElement', 'ModelRelationship'] as const;
 export type ImportEntityType = typeof IMPORT_ENTITY_TYPES[number];
+
+/** #587: the types a model proposal creates. */
+export const MODEL_ENTITY_TYPES: readonly string[] = ['SolutionElement', 'ModelRelationship'];
 
 export const IMPORT_TYPE_LABELS: Record<string, string> = {
   Actor: 'Actors', GlossaryTerm: 'Glossary terms', Goal: 'Goals', Story: 'Stories', UseCase: 'Use cases',
+  SolutionElement: 'Solution elements', ModelRelationship: 'Relationships',
 };
+
+/** #587: a proposed relationship's end, by name. */
+export interface ImportEnd {
+  type: 'Actor' | 'SolutionElement';
+  name: string;
+}
 
 export const IMPORT_STATUS_LABELS: Record<ImportStatus, string> = {
   EXTRACTING: 'Extracting', READY: 'Ready for review', FAILED: 'Failed', APPLIED: 'Applied, conflicts left',
@@ -54,6 +68,17 @@ export interface ImportPayload {
   steps?: ImportStep[];
   actors?: string[];
   goals?: string[];
+  /** #587: an element's kind, SYSTEM or CONTAINER. */
+  kind?: 'SYSTEM' | 'CONTAINER';
+  /** #587: a container's system, by name. */
+  parent?: string | null;
+  technology?: string | null;
+  external?: boolean;
+  /** #587: a relationship's ends. */
+  from?: ImportEnd;
+  to?: ImportEnd;
+  /** #587: the use cases a relationship realizes, by name. */
+  useCases?: string[];
   [key: string]: unknown;
 }
 
@@ -82,6 +107,14 @@ export interface ImportCandidateDto {
   assumption?: string | null;
   /** #511: no words of the idea or document back the candidate; the model inferred it. */
   inferred?: boolean;
+  /** #587: why a proposed element or relationship is needed. */
+  reason?: string | null;
+  /** #587: the keys of the requirements it comes from. */
+  sources?: string[];
+  /** #587: false when a cited key isn't in the requirements the model was sent. */
+  sourcesFound?: boolean;
+  /** #587: what no requirement states: 'element', 'technology'. */
+  invented?: string[];
 }
 
 export interface ImportSessionDto {
@@ -101,7 +134,7 @@ export interface ImportSessionDto {
   pending: number;
   warnings: string[];
   candidates: ImportCandidateDto[];
-  /** #511: EXTRACT for a document, PROPOSE for an idea. */
+  /** #511: EXTRACT for a document, PROPOSE for an idea; #587 MODEL for a proposed model. */
   mode?: ImportMode;
 }
 

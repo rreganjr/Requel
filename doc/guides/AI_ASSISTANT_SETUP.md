@@ -965,6 +965,44 @@ The bundled definition is `ai-propose-requirements` (`kind: PROPOSE`, task
 each candidate). It uses the same limits, chunking, context providers and data-handling rules as
 `ai-extract-requirements`, and a project can fork it the same way.
 
+## 11f. Proposing a C4 model from the requirements
+
+A *model proposal* is an import whose source is the project's own requirements (#587). The AI
+proposes the systems, containers and relationships of a C4 model. Each comes with a reason, the
+keys of the requirements it comes from, and what it invented. You review the proposal on the same
+screen as a document import.
+
+- **Start it.**
+  - The Model page's **Propose a model** button. If proposing can't run here, it says why.
+  - `StartDocumentImport` with `"mode": "MODEL"` and no text.
+  - `requel import start --project P --mode model`, with no file.
+
+  A project needs at least one use case.
+- **What it reads.** At the start, the server lists the requirements as Markdown, each with its key:
+  - the actors;
+  - the use cases, with their actors, goals and steps (who acts in each);
+  - the goals tagged `constraint`;
+  - the glossary;
+  - the model the project already has.
+
+  That list is the session's text, so the run and the review see the same snapshot.
+- **Derived or invented.** A candidate lists in `invented` what no requirement states: `element`
+  (nothing names it) or `technology` (the AI chose it). The review marks both. A cited key that
+  isn't in the requirements is flagged, as an unfound excerpt is for a document.
+- **Apply**, with source system `model`:
+  - Systems go first, then containers, then relationships. A container's system, a relationship's
+    ends and its use cases are found by name.
+  - A relationship whose end isn't in the project fails with a message, and the rest still apply.
+  - An element or relationship the project already has is linked to the proposal and left as it is.
+  - Each created or updated entity gets a note with the reason, the cited keys and what was invented.
+- **Availability:** `GET /api/projects/{name}/imports/availability?mode=MODEL`.
+
+The bundled definition is `ai-propose-model`: `kind: PROPOSE`, task `MODEL_PROPOSE`, output schema
+`ModelProposeOutput` v1, context providers `model-requirements` and `import-existing-names`. A
+`PROPOSE` definition serves either `REQUIREMENTS_PROPOSE` with `RequirementsProposeOutput` or
+`MODEL_PROPOSE` with `ModelProposeOutput`. It proposes systems and containers only; components are
+left to people.
+
 ## 12. Measuring review quality
 
 `scripts/ai-eval/` holds a fixture project of deliberately flawed (and deliberately clean)

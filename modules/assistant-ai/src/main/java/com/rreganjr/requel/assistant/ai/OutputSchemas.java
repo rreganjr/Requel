@@ -47,7 +47,9 @@ final class OutputSchemas {
 			// #503: candidate requirements extracted from an imported document
 			"RequirementsExtractOutput:1", "/ai/schemas/requirements-extract-output.v1.json",
 			// #511: candidate requirements proposed from a rough idea
-			"RequirementsProposeOutput:1", "/ai/schemas/requirements-propose-output.v1.json");
+			"RequirementsProposeOutput:1", "/ai/schemas/requirements-propose-output.v1.json",
+			// #587: a C4 model proposed from the requirements
+			"ModelProposeOutput:1", "/ai/schemas/model-propose-output.v1.json");
 
 	private final ObjectMapper objectMapper;
 	private final Map<String, JsonNode> loaded = new ConcurrentHashMap<>();

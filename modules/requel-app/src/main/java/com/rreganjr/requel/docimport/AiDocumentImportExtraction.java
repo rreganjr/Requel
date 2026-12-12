@@ -67,6 +67,13 @@ public class AiDocumentImportExtraction implements DocumentImportExtraction {
 			+ " requirements proposal definition is enabled for this project.";
 	static final String IDEA_NO_EGRESS = "This project doesn't allow sending its text to an"
 			+ " external AI provider, so requirements can't be drafted from an idea in it.";
+	static final String MODEL_AI_OFF = "AI is off on this server, so a model can't be proposed.";
+	static final String MODEL_NOT_ALLOWLISTED = "This project is not on the server's AI"
+			+ " allowlist, so a model can't be proposed in it.";
+	static final String MODEL_SWITCHED_OFF = "Proposing a model is switched off: no model"
+			+ " proposal definition is enabled for this project.";
+	static final String MODEL_NO_EGRESS = "This project doesn't allow sending its text to an"
+			+ " external AI provider, so a model can't be proposed in it.";
 
 	private final AnalysisRequestDispatcher dispatcher;
 	private final AssistantRunReadService runReadService;
@@ -91,9 +98,10 @@ public class AiDocumentImportExtraction implements DocumentImportExtraction {
 	@Override
 	public String unavailableReason(Project project, ImportMode mode) {
 		boolean propose = mode == ImportMode.PROPOSE;
+		boolean model = mode == ImportMode.MODEL;
 		AiProperties properties = aiProperties.getIfAvailable();
 		if (properties == null || !properties.isEnabled()) {
-			return propose ? IDEA_AI_OFF : AI_OFF;
+			return model ? MODEL_AI_OFF : propose ? IDEA_AI_OFF : AI_OFF;
 		}
 		Long projectId = project == null ? null : project.getId();
 		List<String> allowlist = properties.getProjectAllowlist();
@@ -101,18 +109,18 @@ public class AiDocumentImportExtraction implements DocumentImportExtraction {
 				&& (projectId == null || !allowlist.contains(String.valueOf(projectId)))) {
 			// a project not created yet can't be on the allowlist
 			return projectId == null ? NEW_NOT_ALLOWLISTED
-					: propose ? IDEA_NOT_ALLOWLISTED : NOT_ALLOWLISTED;
+					: model ? MODEL_NOT_ALLOWLISTED : propose ? IDEA_NOT_ALLOWLISTED : NOT_ALLOWLISTED;
 		}
 		SimpleAssistantRegistry assistants = registry.getIfAvailable();
 		if (assistants == null || !assistants.anyEnabled(projectId, taskType(mode))) {
-			return propose ? IDEA_SWITCHED_OFF : SWITCHED_OFF;
+			return model ? MODEL_SWITCHED_OFF : propose ? IDEA_SWITCHED_OFF : SWITCHED_OFF;
 		}
 		AiProviderLocality where = locality.getIfAvailable(
 				() -> AiProviderLocality.classify(properties.getProvider(), null));
 		if (where == AiProviderLocality.REMOTE && !DataHandlingSettings
 				.forProject(projectId, settingsStore.getIfAvailable())
 				.externalProviderAllowed()) {
-			return propose ? IDEA_NO_EGRESS : NO_EGRESS;
+			return model ? MODEL_NO_EGRESS : propose ? IDEA_NO_EGRESS : NO_EGRESS;
 		}
 		return null;
 	}
@@ -125,8 +133,11 @@ public class AiDocumentImportExtraction implements DocumentImportExtraction {
 
 	/** #511: the assistant task a session of {@code mode} runs. */
 	static String taskType(ImportMode mode) {
-		return mode == ImportMode.PROPOSE ? AssistantDefinition.REQUIREMENTS_PROPOSE
-				: AssistantDefinition.REQUIREMENTS_EXTRACT;
+		return switch (mode) {
+			case PROPOSE -> AssistantDefinition.REQUIREMENTS_PROPOSE;
+			case MODEL -> AssistantDefinition.MODEL_PROPOSE;
+			default -> AssistantDefinition.REQUIREMENTS_EXTRACT;
+		};
 	}
 
 	@Override

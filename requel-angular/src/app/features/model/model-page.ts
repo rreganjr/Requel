@@ -35,6 +35,7 @@ import { PermissionService } from '../../core/permission.service';
 import { ProjectService } from '../../core/project.service';
 import { AnnouncerService } from '../../core/announcer.service';
 import { CommandService, refusalMessage } from '../../core/command.service';
+import { DocumentImportService } from '../../core/document-import.service';
 import {
   CHILD_KIND, SOLUTION_ELEMENT_KIND_ICONS, SOLUTION_ELEMENT_KIND_LABELS, SolutionElementDto,
 } from '../../models/solution-element';
@@ -72,9 +73,16 @@ interface TreeDropEvent {
           <p-button label="New relationship" icon="pi pi-plus" severity="secondary" [outlined]="true"
                     data-testid="model-new-relationship" (onClick)="onNewRelationship()" />
         }
+        @if (canEditElements()) {
+          <p-button label="Propose a model" icon="pi pi-sparkles" severity="secondary" [outlined]="true"
+                    [loading]="proposing()" data-testid="model-propose" (onClick)="onPropose()" />
+        }
       </ng-container>
 
       <app-submit-error [message]="errorMessage()" testid="model-error" [retryable]="true" (retry)="load()" />
+      @if (proposeMessage(); as m) {
+        <p class="propose-message" role="status" data-testid="model-propose-message">{{ m }}</p>
+      }
 
       @if (loading()) {
         <p class="muted" data-testid="model-loading">Loading the model…</p>
@@ -152,6 +160,8 @@ interface TreeDropEvent {
   styles: [`
     .model-section { margin-bottom: 1.5rem; }
     .muted { color: var(--p-text-muted-color); }
+    .propose-message { padding: var(--rq-space-3); border: 1px solid var(--p-content-border-color);
+      border-radius: var(--p-border-radius-md); margin: 0 0 var(--rq-space-3); }
     .hint { font-size: 0.875rem; margin: 0 0 0.5rem; }
     .tree-node { display: inline-flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
     .kind, .technology { color: var(--p-text-muted-color); font-size: 0.875rem; }
@@ -172,6 +182,9 @@ export class ModelPageComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   /** #585: bumped on every load, so the views and findings follow the model. */
   readonly viewsRefresh = signal(0);
+  /** #587: starting a model proposal, and why one couldn't start. */
+  readonly proposing = signal(false);
+  readonly proposeMessage = signal<string | null>(null);
   readonly canEditElements = computed(() => this.permissionService.canEdit('SolutionElement'));
   readonly canEditRelationships = computed(() => this.permissionService.canEdit('ModelRelationship'));
   projectName = '';
@@ -183,6 +196,7 @@ export class ModelPageComponent implements OnInit {
   private readonly permissionService = inject(PermissionService);
   private readonly projectService = inject(ProjectService);
   private readonly commandService = inject(CommandService);
+  private readonly importService = inject(DocumentImportService);
   private readonly messageService = inject(MessageService);
   private readonly announcer = inject(AnnouncerService);
   private readonly destroyRef = inject(DestroyRef);
@@ -213,6 +227,32 @@ export class ModelPageComponent implements OnInit {
       this.errorMessage.set('Failed to load the model.');
     } finally {
       this.loading.set(false);
+    }
+  }
+
+  /**
+   * #587: propose a C4 model from the requirements and open its review; or say why it can't run
+   * here (AI off, no use cases yet).
+   */
+  async onPropose(): Promise<void> {
+    this.proposing.set(true);
+    this.proposeMessage.set(null);
+    try {
+      const availability = await this.importService.availability(this.projectName, 'MODEL');
+      if (!availability.available) {
+        this.proposeMessage.set(availability.reason ?? 'A model can\'t be proposed here.');
+        return;
+      }
+      const result = await this.importService.startModel(this.projectName);
+      if (!result.success || !result.entity) {
+        this.proposeMessage.set(result.error ?? 'The proposal could not start.');
+        return;
+      }
+      await this.router.navigate(['/projects', this.projectName, 'imports', result.entity.id]);
+    } catch {
+      this.proposeMessage.set('Could not tell whether a model can be proposed here.');
+    } finally {
+      this.proposing.set(false);
     }
   }
 
