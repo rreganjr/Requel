@@ -37,8 +37,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.GoalContainer;
+import com.rreganjr.requel.project.ModelRelationship;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.Stakeholder;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
@@ -61,7 +63,17 @@ public class TraceabilityService {
 			.thenComparing(EntityReferenceDto::id);
 
 	public TraceabilityDto traceability(Project project) {
+		return traceability(project, KINDS);
+	}
+
+	/**
+	 * #586: the same, keeping only the gaps of the given kinds; the goals always come back whole.
+	 *
+	 * @param kinds the gap kinds to keep, such as {@link TraceGapDto#parseKinds(String)} gives
+	 */
+	public TraceabilityDto traceability(Project project, java.util.Collection<String> kinds) {
 		List<GoalTraceDto> goals = new ArrayList<>();
+		Map<UseCase, List<ModelRelationship>> citing = relationshipsByUseCase(project);
 		Map<String, List<EntityReferenceDto>> gaps = new HashMap<>();
 		KINDS.forEach(kind -> gaps.put(kind, new ArrayList<>()));
 
@@ -85,9 +97,28 @@ public class TraceabilityService {
 			actors.sort(BY_NAME);
 			stories.sort(BY_NAME);
 			useCases.sort(BY_NAME);
+			List<EntityReferenceDto> elements = new ArrayList<>();
+			List<EntityReferenceDto> relationships = new ArrayList<>();
+			Set<Object> seen = new HashSet<>();
+			for (GoalContainer referer : goal.getReferers()) {
+				if (referer instanceof UseCase u) {
+					for (ModelRelationship r : citing.getOrDefault(u, List.of())) {
+						if (seen.add(r)) {
+							relationships.add(ref("ModelRelationship", r.getId(), r.getName(), r));
+						}
+						for (Object end : java.util.Arrays.asList(r.getFrom(), r.getTo())) {
+							if (end instanceof SolutionElement e && seen.add(e)) {
+								elements.add(ref("SolutionElement", e.getId(), e.getName(), e));
+							}
+						}
+					}
+				}
+			}
+			elements.sort(BY_NAME);
+			relationships.sort(BY_NAME);
 			boolean realized = !stories.isEmpty() || !useCases.isEmpty();
 			goals.add(new GoalTraceDto(goal.getId(), goal.getName(), realized, stakeholders, actors,
-					stories, useCases, ProjectQueryController.keyOf(goal)));
+					stories, useCases, ProjectQueryController.keyOf(goal), elements, relationships));
 			if (!realized) {
 				gaps.get(GOAL_NOT_REALIZED).add(ref("Goal", goal.getId(), goal.getName(), goal));
 			}
@@ -129,11 +160,66 @@ public class TraceabilityService {
 			}
 		}
 
+		boolean modeled = !project.getSolutionElements().isEmpty();
+		if (modeled) {
+			for (UseCase useCase : byId(project.getUseCases(), UseCase::getId)) {
+				if (!citing.containsKey(useCase)) {
+					gaps.get(USE_CASE_NOT_REALIZED).add(ref("UseCase", useCase.getId(), useCase.getName(), useCase));
+				}
+			}
+			Set<SolutionElement> covered = coveredElements(project);
+			for (SolutionElement element : byId(project.getSolutionElements(), SolutionElement::getId)) {
+				if (!covered.contains(element)) {
+					gaps.get(ELEMENT_WITHOUT_USE_CASE).add(
+							ref("SolutionElement", element.getId(), element.getName(), element));
+				}
+			}
+		}
+
 		List<TraceGapDto> flat = new ArrayList<>();
 		for (String kind : KINDS) {
-			gaps.get(kind).forEach(entity -> flat.add(new TraceGapDto(kind, entity)));
+			if (kinds.contains(kind)) {
+				gaps.get(kind).forEach(entity -> flat.add(new TraceGapDto(kind, entity)));
+			}
 		}
-		return new TraceabilityDto(goals, flat);
+		return new TraceabilityDto(goals, flat, modeled);
+	}
+
+	/** #586: each use case with the relationships citing it, in the relationships' end order. */
+	private static Map<UseCase, List<ModelRelationship>> relationshipsByUseCase(Project project) {
+		Map<UseCase, List<ModelRelationship>> citing = new HashMap<>();
+		List<ModelRelationship> relationships = new ArrayList<>(project.getModelRelationships());
+		relationships.sort(Comparator.comparing(ModelRelationship::getId,
+				Comparator.nullsLast(Comparator.naturalOrder())));
+		for (ModelRelationship relationship : relationships) {
+			for (UseCase useCase : relationship.getUseCases()) {
+				citing.computeIfAbsent(useCase, u -> new ArrayList<>()).add(relationship);
+			}
+		}
+		return citing;
+	}
+
+	/**
+	 * #586: the elements that realize a use case: each solution-element end of a relationship
+	 * citing one, and every element above it, as C4 rolls relationships up. Credit flows up only,
+	 * so a covered component doesn't cover its modules.
+	 */
+	private static Set<SolutionElement> coveredElements(Project project) {
+		Set<SolutionElement> covered = new HashSet<>();
+		for (ModelRelationship relationship : project.getModelRelationships()) {
+			if (relationship.getUseCases().isEmpty()) {
+				continue;
+			}
+			for (Object end : java.util.Arrays.asList(relationship.getFrom(), relationship.getTo())) {
+				if (end instanceof SolutionElement element) {
+					SolutionElement e = element;
+					while (e != null && covered.add(e)) { // stop at one already covered: its parents are too
+						e = e.getParent();
+					}
+				}
+			}
+		}
+		return covered;
 	}
 
 	/**

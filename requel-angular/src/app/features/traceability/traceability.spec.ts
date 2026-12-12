@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { TraceabilityComponent } from './traceability';
 import { TraceabilityService } from '../../core/traceability.service';
 import { TraceabilityDto } from '../../models/traceability';
@@ -28,6 +29,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('TraceabilityComponent (#497)', () => {
   let getTraceability: ReturnType<typeof vi.fn>;
+  let queryParamMap: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   async function open() {
     const fixture = TestBed.createComponent(TraceabilityComponent);
@@ -43,12 +45,13 @@ describe('TraceabilityComponent (#497)', () => {
 
   beforeEach(() => {
     getTraceability = vi.fn().mockResolvedValue(TRACE);
+    queryParamMap = new BehaviorSubject(convertToParamMap({}));
     TestBed.configureTestingModule({
       imports: [TraceabilityComponent],
       providers: [
         provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) }, queryParamMap } },
         { provide: TraceabilityService, useValue: { getTraceability } },
       ],
     });
@@ -119,5 +122,88 @@ describe('TraceabilityComponent (#497)', () => {
   it('has no axe violations', async () => {
     const fixture = await open();
     await expectNoAxeViolations(el(fixture));
+  });
+
+  describe('the solution model (#586)', () => {
+    const MODELED: TraceabilityDto = {
+      goals: [{ ...TRACE.goals[0],
+        elements: [{ entityType: 'SolutionElement', id: 30, name: 'Till' }],
+        relationships: [{ entityType: 'ModelRelationship', id: 31, name: 'Clerk → Till' }] }],
+      gaps: [
+        ...TRACE.gaps,
+        { kind: 'USE_CASE_NOT_REALIZED', entity: { entityType: 'UseCase', id: 40, name: 'Refund' } },
+        { kind: 'ELEMENT_WITHOUT_USE_CASE', entity: { entityType: 'SolutionElement', id: 41, name: 'Ledger' } },
+      ],
+      modeled: true,
+    };
+    const headers = (fixture: { nativeElement: HTMLElement }) =>
+      Array.from(el(fixture).querySelectorAll('th')).map(th => th.textContent!.trim())
+        .filter(Boolean);
+
+    it('adds the model columns only to a project with a model', async () => {
+      const plain = await open();
+      expect(headers(plain)).not.toContain('Solution elements');
+
+      getTraceability.mockResolvedValue(MODELED);
+      const fixture = await open();
+      expect(headers(fixture)).toEqual(expect.arrayContaining(['Solution elements', 'Relationships']));
+      const row = all(fixture, 'trace-goal-row')[0];
+      const links = Array.from(row.querySelectorAll('a')).map(a => a.getAttribute('href'));
+      expect(links).toEqual(expect.arrayContaining(['/projects/proj1/model/elements/30',
+        '/projects/proj1/model/relationships/31']));
+      expect(row.textContent).toContain('Clerk → Till');
+    });
+
+    it('lists the model gaps after the others, each linked', async () => {
+      getTraceability.mockResolvedValue(MODELED);
+      const fixture = await open();
+      const element = all(fixture, 'trace-gap-ELEMENT_WITHOUT_USE_CASE')[0];
+      expect(element.textContent).toContain('Solution elements that realize no use case');
+      expect(element.querySelector('a')!.getAttribute('href')).toBe('/projects/proj1/model/elements/41');
+      expect(all(fixture, 'trace-gap-USE_CASE_NOT_REALIZED')[0].textContent).toContain('Refund');
+    });
+
+    it('filters the gaps by the kinds in the URL and counts what it shows', async () => {
+      getTraceability.mockResolvedValue(MODELED);
+      queryParamMap.next(convertToParamMap({ kinds: 'ELEMENT_WITHOUT_USE_CASE,ACTOR_NOT_USED,NOPE' }));
+      const fixture = await open();
+      const groups = Array.from(el(fixture).querySelectorAll('section[data-testid^="trace-gap-"]'))
+        .map(g => g.getAttribute('data-testid'));
+      expect(groups).toEqual(['trace-gap-ACTOR_NOT_USED', 'trace-gap-ELEMENT_WITHOUT_USE_CASE']);
+      expect(all(fixture, 'trace-gaps-count')[0].textContent!.trim()).toBe('2 of 6');
+      expect(fixture.componentInstance.selectedKinds()).toEqual(['ACTOR_NOT_USED', 'ELEMENT_WITHOUT_USE_CASE']);
+    });
+
+    it('keeps the chosen kinds in the URL, in kind order, and clears them', async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const fixture = await open();
+      fixture.componentInstance.chooseKinds(['STAKEHOLDER_WITHOUT_GOAL', 'GOAL_NOT_REALIZED']);
+      fixture.detectChanges();
+      expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { kinds: 'GOAL_NOT_REALIZED,STAKEHOLDER_WITHOUT_GOAL' }, replaceUrl: true }));
+      expect(all(fixture, 'trace-gaps-count')[0].textContent!.trim()).toBe('2 of 4');
+      fixture.componentInstance.chooseKinds(null);
+      fixture.detectChanges();
+      expect(navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { kinds: null } }));
+      expect(all(fixture, 'trace-gaps-count')[0].textContent!.trim()).toBe('4');
+    });
+
+    it('says when the filter leaves no gaps, and offers no filter when there are none', async () => {
+      queryParamMap.next(convertToParamMap({ kinds: 'USE_CASE_NOT_REALIZED' }));
+      const filtered = await open();
+      expect(all(filtered, 'trace-no-filtered-gaps')).toHaveLength(1);
+      expect(all(filtered, 'trace-no-gaps')).toHaveLength(0);
+
+      getTraceability.mockResolvedValue({ goals: [], gaps: [] });
+      const empty = await open();
+      expect(all(empty, 'trace-kind-filter')).toHaveLength(0);
+    });
+
+    it('has no axe violations with the model and the filter', async () => {
+      getTraceability.mockResolvedValue(MODELED);
+      queryParamMap.next(convertToParamMap({ kinds: 'ELEMENT_WITHOUT_USE_CASE' }));
+      const fixture = await open();
+      await expectNoAxeViolations(el(fixture));
+    });
   });
 });

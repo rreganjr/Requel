@@ -131,8 +131,18 @@ public class RestQueryGateway implements QueryGateway {
     }
 
     @Override
-    public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName) {
-        return http.get().uri(BASE + "/projects/{name}/traceability", projectName)
+    public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName,
+            String kinds) {
+        return http.get().uri(builder -> {
+                    Map<String, Object> variables = new java.util.HashMap<>();
+                    variables.put("name", projectName);
+                    builder.path(BASE + "/projects/{name}/traceability");
+                    if (kinds != null && !kinds.isBlank()) {
+                        builder.queryParam("kinds", "{kinds}");
+                        variables.put("kinds", kinds);
+                    }
+                    return builder.build(variables);
+                })
                 .retrieve().body(com.rreganjr.requel.service.api.dto.TraceabilityDto.class);
     }
 

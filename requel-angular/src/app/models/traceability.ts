@@ -32,6 +32,10 @@ export interface GoalTraceDto {
   useCases: EntityReferenceDto[];
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
   entityKey?: string | null;
+  /** #586: the solution elements at either end of a relationship citing one of the goal's use cases. */
+  elements?: EntityReferenceDto[];
+  /** #586: the relationships citing one of the goal's use cases. */
+  relationships?: EntityReferenceDto[];
 }
 
 /** #497: one requirement nothing traces to or from. */
@@ -44,6 +48,8 @@ export interface TraceGapDto {
 export interface TraceabilityDto {
   goals: GoalTraceDto[];
   gaps: TraceGapDto[];
+  /** #586: whether the project has any solution element. */
+  modeled?: boolean;
 }
 
 /** The gap kinds in the order they are listed, with their headings. */
@@ -55,6 +61,8 @@ export const TRACE_GAP_KINDS = [
   { kind: 'USE_CASE_WITHOUT_GOAL', label: 'Use cases with no goal' },
   { kind: 'SCENARIO_NOT_IN_USE_CASE', label: 'Scenarios no use case reaches' },
   { kind: 'STAKEHOLDER_WITHOUT_GOAL', label: 'Stakeholders with no goal' },
+  { kind: 'USE_CASE_NOT_REALIZED', label: 'Use cases no relationship realizes' },
+  { kind: 'ELEMENT_WITHOUT_USE_CASE', label: 'Solution elements that realize no use case' },
 ] as const;
 
 export type TraceGapKind = typeof TRACE_GAP_KINDS[number]['kind'];

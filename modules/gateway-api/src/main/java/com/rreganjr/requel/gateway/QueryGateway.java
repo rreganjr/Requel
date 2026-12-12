@@ -174,6 +174,17 @@ public interface QueryGateway {
      * without goals, actors nothing uses, scenarios no use case reaches, and so on).
      */
     default com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName) {
+        return getTraceability(projectName, null);
+    }
+
+    /**
+     * #586: the same, keeping only the gaps of the given kinds.
+     *
+     * @param kinds a comma-separated list of gap kinds, or null for every kind; an unknown kind
+     *              is refused with the valid kinds
+     */
+    default com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName,
+            String kinds) {
         throw new UnsupportedOperationException("getTraceability is not supported by this gateway");
     }
 

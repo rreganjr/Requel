@@ -467,7 +467,7 @@ export async function createSolutionElement(
   return result['entity'] as { id: number; version: number; name: string };
 }
 
-/** #585: a relationship between two ends, each an Actor or a SolutionElement. */
+/** #585: a relationship between two ends, each an Actor or a SolutionElement; #586 citing use cases. */
 export async function createModelRelationship(
   api: APIRequestContext,
   projectName: string,
@@ -475,10 +475,12 @@ export async function createModelRelationship(
   to: { type: 'Actor' | 'SolutionElement'; id: number },
   description = '',
   technology = '',
+  useCaseIds: number[] = [],
 ): Promise<{ id: number; version: number; name: string }> {
   const token = await getAdminToken(api);
   const result = await command(api, token, 'EditModelRelationship', {
     projectName, fromType: from.type, fromId: from.id, toType: to.type, toId: to.id, description, technology,
+    ...(useCaseIds.length ? { useCaseIds } : {}),
   });
   return result['entity'] as { id: number; version: number; name: string };
 }

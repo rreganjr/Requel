@@ -23,6 +23,7 @@ package com.rreganjr.requel.service.query;
 import com.rreganjr.nlp.dictionary.DictionaryRepository;
 import com.rreganjr.requel.service.api.dto.DictionaryWordDto;
 import com.rreganjr.requel.service.api.dto.StakeholderCandidateDto;
+import com.rreganjr.requel.service.api.dto.TraceGapDto;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -2018,15 +2019,20 @@ public class ProjectQueryController {
     }
 
     /**
-     * #497: what references each goal, and the requirements nothing traces to or from. 403
-     * without read access; 404 for no such project.
+     * #497: what references each goal, and the requirements nothing traces to or from. #586:
+     * {@code kinds}, a comma-separated list of gap kinds, keeps only those gaps. 400 for an
+     * unknown kind; 403 without read access; 404 for no such project.
      */
     @GetMapping("/{name}/traceability")
-    public ResponseEntity<?> getTraceability(@PathVariable String name) {
+    public ResponseEntity<?> getTraceability(@PathVariable String name,
+            @RequestParam(required = false) String kinds) {
         try {
+            Set<String> asked = TraceGapDto.parseKinds(kinds);
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
-            return ResponseEntity.ok(traceabilityService.traceability(project));
+            return ResponseEntity.ok(traceabilityService.traceability(project, asked));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         } catch (NoSuchProjectException e) {
             return ResponseEntity.notFound().build();
         } catch (AuthorizationException e) {

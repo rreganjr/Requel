@@ -191,9 +191,14 @@ public class InProcessQueryGateway implements QueryGateway {
 	}
 
 	@Override
-	public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName) {
-		return unwrap(projectQueryController.getTraceability(projectName),
-				com.rreganjr.requel.service.api.dto.TraceabilityDto.class);
+	public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName,
+			String kinds) {
+		ResponseEntity<?> response = projectQueryController.getTraceability(projectName, kinds);
+		if (response.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()
+				&& response.getBody() instanceof Map<?, ?> body) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, String.valueOf(body.get("error")));
+		}
+		return unwrap(response, com.rreganjr.requel.service.api.dto.TraceabilityDto.class);
 	}
 
 	@Override

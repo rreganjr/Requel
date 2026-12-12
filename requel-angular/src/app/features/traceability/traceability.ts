@@ -18,30 +18,37 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { EmptyStateComponent } from '../../shared/empty-state';
 import { LoadingStateComponent } from '../../shared/loading-state';
 import { AppTagComponent } from '../../shared/app-tag';
-import { ENTITY_ROUTES } from '../../shared/entity-routes';
+import { entityRoute } from '../../shared/entity-routes';
 import { TraceabilityService } from '../../core/traceability.service';
 import { EntityReferenceDto } from '../../models/entity-reference';
-import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceability';
+import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto, TraceGapKind } from '../../models/traceability';
+
+const KIND_NAMES: readonly string[] = TRACE_GAP_KINDS.map(k => k.kind);
 
 /**
  * #497: what references each goal, and the requirements nothing traces to or from. Gaps are
- * shown here, not raised as issues.
+ * shown here, not raised as issues. #586: a project with a solution model gets its elements and
+ * relationships per goal and the model gaps; the gaps can be filtered by kind, kept in the
+ * `kinds` query parameter.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-traceability',
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, SubmitErrorComponent, EmptyStateComponent,
-    LoadingStateComponent, AppTagComponent, RouterLink, NgTemplateOutlet],
+    LoadingStateComponent, AppTagComponent, RouterLink, NgTemplateOutlet, MultiSelectModule, FormsModule],
   template: `
     <app-list-page title="Traceability" [eyebrow]="projectName" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="traceability-error" [retryable]="true" (retry)="load()" />
@@ -52,7 +59,7 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
         <section class="trace-section" aria-labelledby="trace-goals-title">
           <h2 id="trace-goals-title" class="section-title">Goals and what references them</h2>
           @if (goals().length) {
-            <app-data-table [value]="goals()" [columns]="columns" [showToolbar]="false"
+            <app-data-table [value]="goals()" [columns]="tableColumns()" [showToolbar]="false"
                             [paginator]="false" testid="trace-matrix" rowTestid="trace-goal-row" />
           } @else {
             <app-empty-state icon="pi-flag" title="No goals yet" testid="trace-no-goals"
@@ -61,7 +68,17 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
         </section>
 
         <section class="trace-section" aria-labelledby="trace-gaps-title">
-          <h2 id="trace-gaps-title" class="section-title">Gaps <span class="count">{{ gapCount() }}</span></h2>
+          <div class="gaps-header">
+            <h2 id="trace-gaps-title" class="section-title">
+              Gaps <span class="count" data-testid="trace-gaps-count">{{ filtering() ? filteredCount() + ' of ' + gapCount() : gapCount() }}</span>
+            </h2>
+            @if (gapCount()) {
+              <p-multiselect [options]="kindOptions()" [ngModel]="selectedKinds()" (ngModelChange)="chooseKinds($event)"
+                             optionLabel="label" optionValue="value" placeholder="All kinds"
+                             [showToggleAll]="false" [filter]="false" [showClear]="true"
+                             ariaLabel="Filter gaps by kind" data-testid="trace-kind-filter" class="kind-filter" />
+            }
+          </div>
           @if (gapGroups().length) {
             @for (group of gapGroups(); track group.kind) {
               <section class="gap-group" [attr.aria-labelledby]="'gap-' + group.kind"
@@ -85,6 +102,9 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
                 </ul>
               </section>
             }
+          } @else if (gapCount()) {
+            <app-empty-state icon="pi-filter-slash" title="No gaps of these kinds" testid="trace-no-filtered-gaps"
+                             message="Clear the filter to see every gap." />
           } @else {
             <app-empty-state icon="pi-check-circle" title="No gaps" testid="trace-no-gaps"
                              message="Every requirement traces to and from something." />
@@ -110,6 +130,8 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
     <ng-template #actorsCell let-goal><ng-container *ngTemplateOutlet="refsList; context: { \$implicit: goal.actors }" /></ng-template>
     <ng-template #storiesCell let-goal><ng-container *ngTemplateOutlet="refsList; context: { \$implicit: goal.stories }" /></ng-template>
     <ng-template #useCasesCell let-goal><ng-container *ngTemplateOutlet="refsList; context: { \$implicit: goal.useCases }" /></ng-template>
+    <ng-template #elementsCell let-goal><ng-container *ngTemplateOutlet="refsList; context: { \$implicit: goal.elements ?? [] }" /></ng-template>
+    <ng-template #relationshipsCell let-goal><ng-container *ngTemplateOutlet="refsList; context: { \$implicit: goal.relationships ?? [] }" /></ng-template>
     <ng-template #refsList let-refs>
       @if (refs.length) {
         <ul class="refs">
@@ -131,6 +153,8 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
     :host { display: block; }
     .trace-section + .trace-section { margin-top: var(--rq-space-6, 2rem); }
     .section-title { font-size: var(--rq-font-size-lg); margin: 0 0 var(--rq-space-3); }
+    .gaps-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--rq-space-3); }
+    .kind-filter { min-width: 260px; max-width: 100%; }
     .gap-title { font-size: var(--rq-font-size-base, 1rem); margin: var(--rq-space-3) 0 var(--rq-space-2); }
     .count { color: var(--p-text-secondary-color); font-weight: normal; }
     /* #542 */
@@ -146,6 +170,8 @@ import { GoalTraceDto, TRACE_GAP_KINDS, TraceGapDto } from '../../models/traceab
 })
 export class TraceabilityComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly service = inject(TraceabilityService);
 
   projectName = '';
@@ -153,19 +179,39 @@ export class TraceabilityComponent implements OnInit {
   readonly gaps = signal<TraceGapDto[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  /** #586: whether the project has a solution element; the model columns show only then. */
+  readonly modeled = signal(false);
+  /** #586: the gap kinds chosen; none chosen shows every kind. */
+  readonly selectedKinds = signal<TraceGapKind[]>([]);
 
   readonly gapCount = computed(() => this.gaps().length);
+  readonly filtering = computed(() => this.selectedKinds().length > 0);
+  private readonly filteredGaps = computed(() => {
+    const kinds = this.selectedKinds();
+    return kinds.length ? this.gaps().filter(g => kinds.includes(g.kind)) : this.gaps();
+  });
+  readonly filteredCount = computed(() => this.filteredGaps().length);
   /** The gaps by kind, in the server's kind order, kinds without gaps left out. */
   readonly gapGroups = computed(() => TRACE_GAP_KINDS
-    .map(k => ({ ...k, gaps: this.gaps().filter(g => g.kind === k.kind) }))
+    .map(k => ({ ...k, gaps: this.filteredGaps().filter(g => g.kind === k.kind) }))
     .filter(g => g.gaps.length > 0));
+  /** #586: the kinds that have gaps, with their counts, and any chosen kind that has none. */
+  readonly kindOptions = computed(() => TRACE_GAP_KINDS
+    .map(k => ({ kind: k.kind, label: k.label, count: this.gaps().filter(g => g.kind === k.kind).length }))
+    .filter(k => k.count > 0 || this.selectedKinds().includes(k.kind))
+    .map(k => ({ label: `${k.label} (${k.count})`, value: k.kind })));
 
   @ViewChild('goalCell', { static: true }) goalCell!: TemplateRef<{ $implicit: GoalTraceDto }>;
   @ViewChild('stakeholdersCell', { static: true }) stakeholdersCell!: TemplateRef<{ $implicit: GoalTraceDto }>;
   @ViewChild('actorsCell', { static: true }) actorsCell!: TemplateRef<{ $implicit: GoalTraceDto }>;
   @ViewChild('storiesCell', { static: true }) storiesCell!: TemplateRef<{ $implicit: GoalTraceDto }>;
   @ViewChild('useCasesCell', { static: true }) useCasesCell!: TemplateRef<{ $implicit: GoalTraceDto }>;
+  @ViewChild('elementsCell', { static: true }) elementsCell!: TemplateRef<{ $implicit: GoalTraceDto }>;
+  @ViewChild('relationshipsCell', { static: true }) relationshipsCell!: TemplateRef<{ $implicit: GoalTraceDto }>;
   columns: DataTableColumn<GoalTraceDto>[] = [];
+  private modelColumns: DataTableColumn<GoalTraceDto>[] = [];
+  /** #586: the #497 columns, then the model columns when the project has a model. */
+  readonly tableColumns = computed(() => this.modeled() ? [...this.columns, ...this.modelColumns] : this.columns);
 
   ngOnInit(): void {
     this.projectName = this.route.snapshot.paramMap.get('name') ?? '';
@@ -176,7 +222,28 @@ export class TraceabilityComponent implements OnInit {
       { field: 'stories', header: 'Stories', cellTemplate: this.storiesCell },
       { field: 'useCases', header: 'Use cases', cellTemplate: this.useCasesCell },
     ];
+    this.modelColumns = [
+      { field: 'elements', header: 'Solution elements', cellTemplate: this.elementsCell },
+      { field: 'relationships', header: 'Relationships', cellTemplate: this.relationshipsCell },
+    ];
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const kinds = (params.get('kinds') ?? '').split(',').map(k => k.trim())
+        .filter((k): k is TraceGapKind => KIND_NAMES.includes(k));
+      this.selectedKinds.set(TRACE_GAP_KINDS.map(k => k.kind).filter(k => kinds.includes(k)));
+    });
     void this.load();
+  }
+
+  /** #586: keep the chosen kinds in the URL, so a reload or a link keeps the filter. */
+  chooseKinds(kinds: TraceGapKind[] | null): void {
+    const chosen = TRACE_GAP_KINDS.map(k => k.kind).filter(k => (kinds ?? []).includes(k));
+    this.selectedKinds.set(chosen);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { kinds: chosen.length ? chosen.join(',') : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   async load(): Promise<void> {
@@ -186,6 +253,7 @@ export class TraceabilityComponent implements OnInit {
       const trace = await this.service.getTraceability(this.projectName);
       this.goals.set(trace.goals);
       this.gaps.set(trace.gaps);
+      this.modeled.set(!!trace.modeled);
     } catch {
       this.errorMessage.set('Failed to load traceability.');
     } finally {
@@ -193,8 +261,7 @@ export class TraceabilityComponent implements OnInit {
     }
   }
 
-  linkFor(ref: EntityReferenceDto): (string | number)[] | null {
-    const segment = ENTITY_ROUTES[ref.entityType];
-    return segment && ref.id != null ? ['/projects', this.projectName, segment, ref.id] : null;
+  linkFor(ref: EntityReferenceDto): string[] | null {
+    return entityRoute(this.projectName, ref.entityType, ref.id ?? null);
   }
 }
