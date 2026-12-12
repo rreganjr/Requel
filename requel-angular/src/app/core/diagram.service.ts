@@ -21,7 +21,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { DiagramDto, ScenarioDiagramType } from '../models/diagram';
+import { C4FindingDto, C4ViewDto, C4ViewType, DiagramDto, ScenarioDiagramType } from '../models/diagram';
 import { projectApiUrl } from './api-url';
 
 /**
@@ -60,9 +60,25 @@ export class DiagramService {
       projectApiUrl(projectName, 'diagrams', 'goals'), { params }));
   }
 
-  /** Saves the diagram text as a file; `.puml` for PlantUML, `.mmd` otherwise. */
+  /** #585: the C4 views there are, systems by name. */
+  c4Views(projectName: string): Promise<C4ViewDto[]> {
+    return firstValueFrom(this.http.get<C4ViewDto[]>(projectApiUrl(projectName, 'diagrams', 'c4', 'views')));
+  }
+
+  /** #585: one C4 view of a system: mermaid, plantuml or c4plantuml. */
+  c4View(projectName: string, systemId: number, view: C4ViewType, format = 'mermaid'): Promise<DiagramDto> {
+    const params = new HttpParams().set('system', systemId).set('view', view).set('format', format);
+    return firstValueFrom(this.http.get<DiagramDto>(projectApiUrl(projectName, 'diagrams', 'c4'), { params }));
+  }
+
+  /** #585: what Structurizr's inspections found in the model that Requel lets you fix. */
+  c4Findings(projectName: string): Promise<C4FindingDto[]> {
+    return firstValueFrom(this.http.get<C4FindingDto[]>(projectApiUrl(projectName, 'diagrams', 'c4', 'findings')));
+  }
+
+  /** Saves the diagram text as a file; `.puml` for PlantUML (and C4-PlantUML), `.mmd` otherwise. */
   download(diagram: DiagramDto, fileStem: string): void {
-    const ext = diagram.format === 'plantuml' ? 'puml' : 'mmd';
+    const ext = diagram.format === 'plantuml' || diagram.format === 'c4plantuml' ? 'puml' : 'mmd';
     const blob = new Blob([diagram.text], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

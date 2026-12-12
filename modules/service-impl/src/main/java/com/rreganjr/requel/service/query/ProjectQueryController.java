@@ -209,6 +209,15 @@ public class ProjectQueryController {
         this.umlDiagramService = umlDiagramService;
     }
 
+    /** #585: C4 views of the solution model. */
+    private com.rreganjr.requel.service.query.diagram.C4DiagramService c4DiagramService;
+
+    @Autowired
+    public void setC4DiagramService(
+            com.rreganjr.requel.service.query.diagram.C4DiagramService c4DiagramService) {
+        this.c4DiagramService = c4DiagramService;
+    }
+
     @Autowired
     public void setUserRepository(UserRepository userRepository) {
         this.userRepository = userRepository;
@@ -2115,6 +2124,80 @@ public class ProjectQueryController {
         } catch (AuthorizationException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+    }
+
+    /**
+     * #585: GET /api/projects/{name}/diagrams/c4?system=&view=context|container&format=mermaid|plantuml|c4plantuml
+     * — one C4 view of a system, by the system's id or key (SE-...). 400 for an unknown view or
+     * format; 404 for no such project or system, or a view the system doesn't have (an external
+     * system, or a container view of one with no containers); 403 without read access.
+     */
+    @GetMapping("/{name}/diagrams/c4")
+    public ResponseEntity<?> getC4View(@PathVariable String name, @RequestParam String system,
+            @RequestParam(required = false) String view, @RequestParam(required = false) String format) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            com.rreganjr.requel.project.SolutionElement element = solutionElementByIdOrKey(project, system);
+            if (element == null || element.getKind() != com.rreganjr.requel.project.SolutionElementKind.SYSTEM) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(c4DiagramService.view(project, element,
+                    view == null || view.isBlank() ? com.rreganjr.requel.service.api.dto.DiagramDto.CONTEXT : view,
+                    format));
+        } catch (com.rreganjr.requel.service.query.diagram.C4DiagramService.NoSuchViewException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /** #585: GET /api/projects/{name}/diagrams/c4/views — the C4 views there are. */
+    @GetMapping("/{name}/diagrams/c4/views")
+    public ResponseEntity<?> listC4Views(@PathVariable String name) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return ResponseEntity.ok(c4DiagramService.views(project));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
+     * #585: GET /api/projects/{name}/diagrams/c4/findings — what Structurizr's inspections found in
+     * the solution model that Requel lets you fix, each naming its element or relationship.
+     */
+    @GetMapping("/{name}/diagrams/c4/findings")
+    public ResponseEntity<?> listC4Findings(@PathVariable String name) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return ResponseEntity.ok(c4DiagramService.findings(project));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /** #585: a solution element by id, or by its key (any case). */
+    private static com.rreganjr.requel.project.SolutionElement solutionElementByIdOrKey(Project project,
+            String idOrKey) {
+        String wanted = idOrKey == null ? "" : idOrKey.trim();
+        for (com.rreganjr.requel.project.SolutionElement e : project.getSolutionElements()) {
+            if (wanted.equals(String.valueOf(e.getId()))
+                    || (e.getEntityKey() != null && e.getEntityKey().equalsIgnoreCase(wanted))) {
+                return e;
+            }
+        }
+        return null;
     }
 
     @GetMapping("/{name}/open-issues")

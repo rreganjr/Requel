@@ -73,9 +73,13 @@ public final class BuiltinReportGenerators {
 	public static final Builtin AGENTS_MD = new Builtin("agents-md", "AGENTS",
 			"xslt/project2agents-md.xslt");
 
+	/** #585: the solution model as a Structurizr DSL workspace (C4 model as code). */
+	public static final Builtin STRUCTURIZR_DSL = new Builtin("structurizr-dsl", "Structurizr DSL",
+			"xslt/project2structurizr-dsl.xslt");
+
 	/** In creation order. */
 	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN, REQIF,
-			REQUIREMENTS_EARS, AGENTS_MD);
+			REQUIREMENTS_EARS, AGENTS_MD, STRUCTURIZR_DSL);
 
 	private BuiltinReportGenerators() {
 	}

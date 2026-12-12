@@ -38,4 +38,9 @@ public record DiagramDto(String type, String format, String title, String text) 
 	public static final String GOALS = "goals";
 	public static final String MERMAID = "mermaid";
 	public static final String PLANTUML = "plantuml";
+	/** #585: a C4 system context view and container view of one system. */
+	public static final String CONTEXT = "context";
+	public static final String CONTAINER = "container";
+	/** #585: PlantUML using the C4-PlantUML library. */
+	public static final String C4_PLANTUML = "c4plantuml";
 }

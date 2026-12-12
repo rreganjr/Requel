@@ -160,9 +160,15 @@ public class ModelRelationshipImpl extends AbstractKeyedEntity implements ModelR
 		return to == null ? null : to.getXmlId();
 	}
 
+	/*
+	 * #585: the end columns are not updatable=false. An import inserts a relationship before the
+	 * elements it points at have ids, and Hibernate fills the key in by a later UPDATE; with
+	 * updatable=false that UPDATE never ran and the import lost every element end. The ends still
+	 * can't change: EditModelRelationship refuses it, and the setters are not public.
+	 */
 	@XmlTransient
 	@ManyToOne(targetEntity = ActorImpl.class, fetch = FetchType.EAGER)
-	@JoinColumn(name = "from_actor_id", updatable = false)
+	@JoinColumn(name = "from_actor_id")
 	public Actor getFromActor() {
 		return fromActor;
 	}
@@ -173,7 +179,7 @@ public class ModelRelationshipImpl extends AbstractKeyedEntity implements ModelR
 
 	@XmlTransient
 	@ManyToOne(targetEntity = SolutionElementImpl.class, fetch = FetchType.EAGER)
-	@JoinColumn(name = "from_element_id", updatable = false)
+	@JoinColumn(name = "from_element_id")
 	public SolutionElement getFromElement() {
 		return fromElement;
 	}
@@ -184,7 +190,7 @@ public class ModelRelationshipImpl extends AbstractKeyedEntity implements ModelR
 
 	@XmlTransient
 	@ManyToOne(targetEntity = ActorImpl.class, fetch = FetchType.EAGER)
-	@JoinColumn(name = "to_actor_id", updatable = false)
+	@JoinColumn(name = "to_actor_id")
 	public Actor getToActor() {
 		return toActor;
 	}
@@ -195,7 +201,7 @@ public class ModelRelationshipImpl extends AbstractKeyedEntity implements ModelR
 
 	@XmlTransient
 	@ManyToOne(targetEntity = SolutionElementImpl.class, fetch = FetchType.EAGER)
-	@JoinColumn(name = "to_element_id", updatable = false)
+	@JoinColumn(name = "to_element_id")
 	public SolutionElement getToElement() {
 		return toElement;
 	}

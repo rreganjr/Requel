@@ -183,7 +183,9 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 	 * glossary, so the fixture's project was imported without it (scripts/legacy-fixtures.sh);
 	 * and both skip {@code <ignorePosition>}, an element they don't know (the sample's
 	 * "Ignore this word." position, which a dozen lexical issues share), so the old database
-	 * never had it. Both are removed here too, along with the references to them.
+	 * never had it. Both are removed here too, along with the references to them. So is the
+	 * solution model (#585 added one to the sample): solution elements and relationships came in
+	 * 2.2, so no 1.x database has any.
 	 */
 	private Project importSample(String name) throws Exception {
 		String xml;
@@ -192,6 +194,8 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 			xml = new String(in.readAllBytes(), StandardCharsets.UTF_8);
 		}
 		xml = Pattern.compile("<glossary>.*?</glossary>", Pattern.DOTALL).matcher(xml).replaceAll("<glossary/>");
+		xml = Pattern.compile("\\s*<solutionElements>.*?</solutionElements>", Pattern.DOTALL).matcher(xml).replaceAll("");
+		xml = Pattern.compile("\\s*<relationships>.*?</relationships>", Pattern.DOTALL).matcher(xml).replaceAll("");
 		var ignorePositions = Pattern.compile("<ignorePosition [^>]*id=\"([^\"]+)\".*?</ignorePosition>", Pattern.DOTALL)
 				.matcher(xml);
 		java.util.List<String> ids = new java.util.ArrayList<>();

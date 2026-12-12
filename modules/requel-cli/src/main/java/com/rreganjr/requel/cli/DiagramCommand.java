@@ -29,8 +29,9 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
 /**
- * #575: {@code requel diagram PROJECT usecases|activity|sequence|goals [--use-case ID|KEY]
- * [--scenario ID] [--goal ID|KEY] [--depth N] [--format mermaid|plantuml]}: prints the diagram
+ * #575: {@code requel diagram PROJECT usecases|activity|sequence|goals|context|container
+ * [--use-case ID|KEY] [--scenario ID] [--goal ID|KEY] [--depth N] [--system ID|KEY]
+ * [--format mermaid|plantuml|c4plantuml]} (#585 the C4 views): prints the diagram
  * source (#577 adds the goal graph), ready to save as a
  * {@code .mmd} or {@code .puml} file.
  */
@@ -55,12 +56,15 @@ public class DiagramCommand extends AbstractQueryCommand {
     @Option(names = "--depth", paramLabel = "N", description = QueryDescriptions.DIAGRAM_DEPTH)
     Integer depth;
 
+    @Option(names = "--system", paramLabel = "ID|KEY", description = QueryDescriptions.DIAGRAM_SYSTEM)
+    String system;
+
     @Option(names = "--format", paramLabel = "FORMAT", description = QueryDescriptions.DIAGRAM_FORMAT)
     String format;
 
     @Override
     protected Object query(QueryGateway gateway) {
-        return gateway.getDiagram(projectName, type, useCase, scenarioId, goal, depth, format);
+        return gateway.getDiagram(projectName, type, useCase, scenarioId, goal, depth, system, format);
     }
 
     /** Just the source, so the output can be piped into a renderer or a file. */

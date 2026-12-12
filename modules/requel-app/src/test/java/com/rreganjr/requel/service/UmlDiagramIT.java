@@ -114,8 +114,8 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 				String rest = ok(rest("/use-cases/" + checkOut + "/diagrams/" + type + "?format=" + format))
 						.get("text").asText();
 				String byId = asAdmin(() -> queryGateway.getDiagram(projectName, type,
-						Long.toString(checkOut), null, null, null, format)).text();
-				String byKey = asAdmin(() -> queryGateway.getDiagram(projectName, type, key, null, null, null, format))
+						Long.toString(checkOut), null, null, null, null, format)).text();
+				String byKey = asAdmin(() -> queryGateway.getDiagram(projectName, type, key, null, null, null, null, format))
 						.text();
 				String mcp = mcp(Map.of("projectName", projectName, "type", type, "useCase", key,
 						"format", format));
@@ -125,7 +125,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 			}
 		}
 		String usecases = ok(rest("/diagrams/usecases?format=plantuml")).get("text").asText();
-		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "usecases", null, null, null, null, "plantuml"))
+		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "usecases", null, null, null, null, null, "plantuml"))
 				.text()).isEqualTo(usecases);
 		assertThat(usecases).contains("usecase \"Check out\" as UC" + checkOut)
 				.contains("actor \"Payment Provider\"");
@@ -134,7 +134,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 	@Test
 	void theSequenceFollowsTheStepRoles() throws Exception {
 		DiagramDto d = asAdmin(() -> queryGateway.getDiagram(projectName, "sequence",
-				Long.toString(checkOut), null, null, null, "plantuml"));
+				Long.toString(checkOut), null, null, null, null, "plantuml"));
 
 		assertThat(d.title()).isEqualTo("Check out: Check out");
 		assertThat(d.text()).contains("P -> System : reviews what they chose")
@@ -150,10 +150,10 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		assertStatus(rest("/diagrams/usecases?format=svg"), 400);
 		assertStatus(rest("/use-cases/999999999/diagrams/activity"), 404);
 		assertStatus(rest("/use-cases/" + checkOut + "/diagrams/activity?scenarioId=" + otherScenario), 404);
-		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "activity", null, null, null, null, null)))
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "activity", null, null, null, null, null, null)))
 				.isInstanceOf(ResponseStatusException.class).hasMessageContaining("needs a use case");
 		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "sequence",
-				Long.toString(checkOut), null, null, null, "svg")))
+				Long.toString(checkOut), null, null, null, null, "svg")))
 				.isInstanceOf(ResponseStatusException.class).hasMessageContaining("svg");
 	}
 
@@ -179,7 +179,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 				.containsPattern("G(" + fast + "|" + media + ") -\\[#D32F2F,dashed\\]- G(" + fast + "|" + media
 						+ ") : conflicts")
 				.contains("as G" + unrelated);
-		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null, null, null,
+		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null, null, null, null,
 				"plantuml")).text()).isEqualTo(rest);
 		assertThat(mcp(Map.of("projectName", projectName, "type", "goals", "format", "plantuml")))
 				.isEqualTo(rest);
@@ -187,7 +187,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		String around = ok(rest("/diagrams/goals?goal=" + https + "&depth=1")).get("text").asText();
 		assertThat(around).contains("class G" + https + " focus").contains("G" + secure + "[")
 				.doesNotContain("G" + unrelated + "[");
-		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null, key, 1, null))
+		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null, key, 1, null, null))
 				.text()).isEqualTo(around);
 		assertThat(mcp(Map.of("projectName", projectName, "type", "goals", "goal", key, "depth", 1)))
 				.isEqualTo(around);
@@ -198,7 +198,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		String useCaseKey = jdbcTemplate.queryForObject("SELECT entity_key FROM usecases WHERE id = ?",
 				String.class, checkOut);
 		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null,
-				useCaseKey, null, null))).isInstanceOf(ResponseStatusException.class)
+				useCaseKey, null, null, null))).isInstanceOf(ResponseStatusException.class)
 				.hasMessageContaining("not a goal");
 	}
 

@@ -137,11 +137,17 @@ public final class QueryDescriptions {
             + " goals is the goal graph: each goal (constraints marked) and its relations, the"
             + " from goal beneath the to goal (a refining goal under the goal it refines),"
             + " conflicts dashed and red; give goal to draw only that goal and the goals within"
-            + " depth relations of it. Render the text with Mermaid or PlantUML to show it.";
+            + " depth relations of it. type context or container is a C4 view of one system of"
+            + " the solution model (#585), given as system: its context view shows the people and"
+            + " systems around it, its container view what it is built from; format c4plantuml"
+            + " gives C4-PlantUML. Render the text with Mermaid or PlantUML to show it.";
     public static final java.util.List<String> DIAGRAM_TYPES = java.util.List.of("usecases",
-            "activity", "sequence", "goals");
+            "activity", "sequence", "goals", "context", "container");
     public static final String DIAGRAM_TYPE = "usecases for the project's use case diagram;"
-            + " activity or sequence for a use case's scenario; goals for the goal graph.";
+            + " activity or sequence for a use case's scenario; goals for the goal graph;"
+            + " context or container for a C4 view of a system.";
+    public static final String DIAGRAM_SYSTEM = "For context and container: the system, by id or"
+            + " key (SE-...).";
     public static final String DIAGRAM_GOAL = "For goals: the goal to draw around, by id or key"
             + " (GO-...). Leave out for every goal of the project.";
     public static final String DIAGRAM_DEPTH = "For goals with a goal: how many relations out"
@@ -151,8 +157,9 @@ public final class QueryDescriptions {
     public static final String DIAGRAM_SCENARIO = "One of the use case's scenarios, by id."
             + " Leave out for its primary scenario.";
     public static final java.util.List<String> DIAGRAM_FORMATS = java.util.List.of("mermaid",
-            "plantuml");
-    public static final String DIAGRAM_FORMAT = "mermaid (the default) or plantuml.";
+            "plantuml", "c4plantuml");
+    public static final String DIAGRAM_FORMAT = "mermaid (the default) or plantuml; for context"
+            + " and container also c4plantuml.";
 
     /** #496. */
     public static final String RUN_REPORT = "Runs one of the project's report generators and"
@@ -163,13 +170,15 @@ public final class QueryDescriptions {
             + " Polarion or codebeamer, each requirement identified by its key), requirements-ears"
             + " (a requirements.md for Kiro or Spec Kit: each story with its scenarios as EARS"
             + " acceptance criteria, citing keys), agents-md (an AGENTS.md: purpose, actors,"
-            + " constraints, glossary and how to cite keys, for every agent session), ticket-markdown"
+            + " constraints, glossary and how to cite keys, for every agent session), structurizr-dsl"
+            + " (the solution model as a Structurizr DSL workspace with its C4 views), ticket-markdown"
             + " (the project as a Markdown ticket to hand to a coding agent) and project-html (the"
             + " HTML specification). A"
             + " generator is named by its id, built-in key or name. Running one changes nothing.";
 
     public static final String REPORT_GENERATOR = "The report generator: its id, built-in key"
-            + " (gherkin, reqif, requirements-ears, agents-md, ticket-markdown, project-html) or name.";
+            + " (gherkin, reqif, requirements-ears, agents-md, structurizr-dsl, ticket-markdown,"
+            + " project-html) or name.";
 
     public static final String REPORT_PARAMETERS = "The generator's own parameters, name to"
             + " value; gherkin takes tag, which keeps only the use cases with that tag (any case,"

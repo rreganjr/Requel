@@ -368,7 +368,7 @@ class QueryCommandsTest {
     @Test
     void diagramPrintsJustTheSource() {
         QueryGateway gw = mock(QueryGateway.class);
-        when(gw.getDiagram("Demo", "sequence", "UC-6PZ68X", null, null, null, "plantuml")).thenReturn(
+        when(gw.getDiagram("Demo", "sequence", "UC-6PZ68X", null, null, null, null, "plantuml")).thenReturn(
                 new com.rreganjr.requel.service.api.dto.DiagramDto("sequence", "plantuml", "Check out",
                         "@startuml\nP -> System : pays\n@enduml\n"));
         DiagramCommand cmd = new DiagramCommand();
@@ -388,7 +388,7 @@ class QueryCommandsTest {
     @Test
     void diagramPassesTheGoalAndDepthForTheGoalGraph() {
         QueryGateway gw = mock(QueryGateway.class);
-        when(gw.getDiagram("Demo", "goals", null, null, "GO-7Q2K9M", 2, null)).thenReturn(
+        when(gw.getDiagram("Demo", "goals", null, null, "GO-7Q2K9M", 2, null, null)).thenReturn(
                 new com.rreganjr.requel.service.api.dto.DiagramDto("goals", "mermaid", "Demo: goals",
                         "flowchart BT\n"));
         DiagramCommand cmd = new DiagramCommand();

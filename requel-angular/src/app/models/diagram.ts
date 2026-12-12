@@ -19,6 +19,8 @@
  *
  */
 
+import { EntityReferenceDto } from './entity-reference';
+
 /** #575/#576: a generated diagram as the REST API returns it. */
 export interface DiagramDto {
   /** `usecases`, `activity`, `sequence` or `goals` (#577). */
@@ -30,3 +32,21 @@ export interface DiagramDto {
 }
 
 export type ScenarioDiagramType = 'activity' | 'sequence';
+
+/** #585: the C4 views: a system's context, and its containers. */
+export type C4ViewType = 'context' | 'container';
+
+/** #585: a C4 view there is. */
+export interface C4ViewDto {
+  system: EntityReferenceDto;
+  type: C4ViewType;
+  title: string;
+}
+
+/** #585: something Structurizr's inspections found, about an element or relationship. */
+export interface C4FindingDto {
+  severity: 'ERROR' | 'WARNING' | 'INFO' | string;
+  type: string;
+  message: string;
+  subject: EntityReferenceDto | null;
+}

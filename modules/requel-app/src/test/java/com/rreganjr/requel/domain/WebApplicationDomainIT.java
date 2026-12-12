@@ -225,7 +225,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 				+ " projectordomain_id = ? AND name = 'Check out'", String.class, project.getId());
 
 		String puml = asAdmin(() -> queryGateway.getDiagram(project.getName(), "sequence", key, null,
-				null, null, "plantuml")).text();
+				null, null, null, "plantuml")).text();
 
 		assertThat(puml).containsPattern("participant \"Payment Provider\" as N\\d+|actor \"Payment Provider\" as N\\d+")
 				.containsPattern("System -> N\\d+ : sends the order total to the payment provider")
@@ -382,7 +382,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		answer(project, HOSTING, "On servers or a cloud account we run");
 
 		String puml = asAdmin(() -> queryGateway.getDiagram(project.getName(), "goals", null, null,
-				null, null, "plantuml")).text();
+				null, null, null, "plantuml")).text();
 
 		List<String> refines = relations(project).stream().filter(r -> r.contains(" Refines ")).toList();
 		assertThat(refines).hasSizeGreaterThanOrEqualTo(3);
@@ -403,7 +403,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		String secure = goalId(project, "Secure and trustworthy");
 		String https = goalId(project, "Served over HTTPS with a valid TLS certificate");
 		String around = asAdmin(() -> queryGateway.getDiagram(project.getName(), "goals", null, null,
-				secure.substring(1), 1, "mermaid")).text();
+				secure.substring(1), 1, null, "mermaid")).text();
 		assertThat(around).contains(https + " -->|refines| " + secure)
 				.contains("class " + secure + " focus").doesNotContainPattern("\\b" + noTech + "\\b");
 	}

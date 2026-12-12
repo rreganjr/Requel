@@ -467,6 +467,22 @@ export async function createSolutionElement(
   return result['entity'] as { id: number; version: number; name: string };
 }
 
+/** #585: a relationship between two ends, each an Actor or a SolutionElement. */
+export async function createModelRelationship(
+  api: APIRequestContext,
+  projectName: string,
+  from: { type: 'Actor' | 'SolutionElement'; id: number },
+  to: { type: 'Actor' | 'SolutionElement'; id: number },
+  description = '',
+  technology = '',
+): Promise<{ id: number; version: number; name: string }> {
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditModelRelationship', {
+    projectName, fromType: from.type, fromId: from.id, toType: to.type, toId: to.id, description, technology,
+  });
+  return result['entity'] as { id: number; version: number; name: string };
+}
+
 /**
  * Create a use case. primaryActorName is required by the backend (primary_actor_id NOT NULL).
  * If the actor doesn't exist in the project, the backend creates it automatically.
