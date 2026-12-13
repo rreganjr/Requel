@@ -181,14 +181,17 @@ public final class QueryDescriptions {
             + " (a requirements.md for Kiro or Spec Kit: each story with its scenarios as EARS"
             + " acceptance criteria, citing keys), agents-md (an AGENTS.md: purpose, actors,"
             + " constraints, glossary and how to cite keys, for every agent session), structurizr-dsl"
-            + " (the solution model as a Structurizr DSL workspace with its C4 views), ticket-markdown"
+            + " (the solution model as a Structurizr DSL workspace with its C4 views), design-md"
+            + " (a design.md: each built system's C4 views as Mermaid, its containers and the use"
+            + " cases each realizes, and the constraints), tasks-md (a tasks.md: one task per use"
+            + " case per container, in dependency order, citing keys), ticket-markdown"
             + " (the project as a Markdown ticket to hand to a coding agent) and project-html (the"
             + " HTML specification). A"
             + " generator is named by its id, built-in key or name. Running one changes nothing.";
 
     public static final String REPORT_GENERATOR = "The report generator: its id, built-in key"
-            + " (gherkin, reqif, requirements-ears, agents-md, structurizr-dsl, ticket-markdown,"
-            + " project-html) or name.";
+            + " (gherkin, reqif, requirements-ears, agents-md, structurizr-dsl, design-md, tasks-md,"
+            + " ticket-markdown, project-html) or name.";
 
     public static final String REPORT_PARAMETERS = "The generator's own parameters, name to"
             + " value; gherkin takes tag, which keeps only the use cases with that tag (any case,"

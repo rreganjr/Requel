@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Issue #588: edge cases for Project2DesignXsltTest and Project2TasksXsltTest.
+     - Shop builds Storefront -> Orders -> Ledger; Storefront's call reaches Orders' Checkout
+       component, whose Cart module rolls up to Orders.
+     - Nightly is a built system with no containers; it calls Ledger.
+     - Bank is external; Orders calls it citing UC_1, which gives Bank no task.
+     - UC_3 is cited nowhere. REL_4 has no description, so its label is its use cases' names.
+     - Storefront's name has quotes and Ledger's text an angle bracket, for the Mermaid labels.
+     - No keys on Nightly or UC_2: they are cited by name. -->
+<project xmlns="http://www.rreganjr.com/requel" revision="1" id="PRJ_1">
+    <name>Shop</name>
+    <actors>
+        <actor id="ACT_1" key="AC-000001"><name>Customer</name></actor>
+    </actors>
+    <usecases>
+        <usecase id="UC_1" key="UC-000001"><name>Check out</name></usecase>
+        <usecase id="UC_2"><name>Close the day</name></usecase>
+        <usecase id="UC_3" key="UC-000003"><name>Return an item</name></usecase>
+    </usecases>
+    <solutionElements>
+        <solutionElement id="SEL_1" key="SE-000001" kind="SYSTEM">
+            <name>Shop</name>
+            <solutionElement id="SEL_2" key="SE-000002" kind="CONTAINER">
+                <name>The "store" front</name>
+                <technology>React</technology>
+            </solutionElement>
+            <solutionElement id="SEL_3" key="SE-000003" kind="CONTAINER">
+                <name>Orders</name>
+                <technology>Go</technology>
+                <solutionElement id="SEL_4" key="SE-000004" kind="COMPONENT">
+                    <name>Checkout</name>
+                    <solutionElement id="SEL_5" key="SE-000005" kind="MODULE">
+                        <name>Cart</name>
+                    </solutionElement>
+                </solutionElement>
+            </solutionElement>
+            <solutionElement id="SEL_6" key="SE-000006" kind="CONTAINER">
+                <text>Every order <![CDATA[<]]>and payment.</text>
+                <name>Ledger</name>
+                <technology>PostgreSQL</technology>
+            </solutionElement>
+        </solutionElement>
+        <solutionElement id="SEL_7" kind="SYSTEM">
+            <name>Nightly</name>
+        </solutionElement>
+        <solutionElement id="SEL_8" key="SE-000008" kind="SYSTEM" external="true">
+            <name>Bank</name>
+        </solutionElement>
+    </solutionElements>
+    <relationships>
+        <relationship id="REL_1" key="RL-000001" from="ACT_1" to="SEL_2">
+            <text>Shops</text>
+            <useCases><useCaseRef>UC_1</useCaseRef></useCases>
+        </relationship>
+        <relationship id="REL_2" key="RL-000002" from="SEL_2" to="SEL_5">
+            <text>Submits the cart</text>
+            <technology>gRPC</technology>
+            <useCases><useCaseRef>UC_1</useCaseRef></useCases>
+        </relationship>
+        <relationship id="REL_3" key="RL-000003" from="SEL_4" to="SEL_6">
+            <text>Records the order</text>
+            <useCases><useCaseRef>UC_1</useCaseRef></useCases>
+        </relationship>
+        <relationship id="REL_4" key="RL-000004" from="SEL_7" to="SEL_6">
+            <useCases><useCaseRef>UC_2</useCaseRef><useCaseRef>UC_1</useCaseRef></useCases>
+        </relationship>
+        <relationship id="REL_5" key="RL-000005" from="SEL_3" to="SEL_8">
+            <text>Charges the card</text>
+            <useCases><useCaseRef>UC_1</useCaseRef></useCases>
+        </relationship>
+    </relationships>
+</project>

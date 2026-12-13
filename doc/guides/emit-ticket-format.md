@@ -121,6 +121,8 @@ Every project has one of each bundled generator, linked by its `builtin_key`:
 | `requirements-ears` | Requirements (EARS) | `xslt/project2requirements-md.xslt`, see [emit-requirements-format.md](emit-requirements-format.md) |
 | `agents-md` | AGENTS | `xslt/project2agents-md.xslt`, see [emit-agents-format.md](emit-agents-format.md) |
 | `structurizr-dsl` | Structurizr DSL | `xslt/project2structurizr-dsl.xslt`, see [SOLUTION_ELEMENTS.md](../architecture/SOLUTION_ELEMENTS.md#c4-views-and-the-dsl) |
+| `design-md` | design | `xslt/project2design-md.xslt`, see [emit-design-format.md](emit-design-format.md) |
+| `tasks-md` | tasks | `xslt/project2tasks-md.xslt`, see [emit-design-format.md](emit-design-format.md) |
 
 - A keyed generator renders the current bundled template, not its stored copy, so an updated
   bundle reaches every project.

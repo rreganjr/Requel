@@ -44,7 +44,7 @@
     <figure class="shot">
       <img src="../images/guide/reports.png" alt="The project's reports page listing HTML Specification, HTML Specification (bundled) and Ticket (Markdown), each with Edit and Run." loading="lazy" />
     </figure>
-    <p>Every project gets six:</p>
+    <p>Every project gets nine:</p>
     <dl>
       <dt>HTML Specification</dt>
       <dd>The whole project as one web page: stakeholders, actors, goals, stories, use cases,
@@ -65,6 +65,17 @@
       <dt>AGENTS</dt>
       <dd>An <code>AGENTS.md</code> for the root of a code repository: what every coding-agent
         session should know about the project. <a href="#agents">What it holds.</a></dd>
+      <dt>Structurizr DSL</dt>
+      <dd>The solution model as a Structurizr DSL workspace: the C4 model as code, with the same
+        views the Model page draws.</dd>
+      <dt>design</dt>
+      <dd>A <code>design.md</code> for spec-driven tools: each system&rsquo;s context and container
+        views, its containers and the use cases each realizes, and the constraints. Named in lower
+        case so it downloads as <code>design.md</code>.
+        <a href="#design">What it holds.</a></dd>
+      <dt>tasks</dt>
+      <dd>A <code>tasks.md</code>: one task per use case per container, in dependency order, each
+        citing its keys. <a href="#design">How it orders.</a></dd>
     </dl>
     <p>A project imported from an older export may also have its own copies, like the sample&rsquo;s
       <em>HTML Specification</em>; the bundled one is then named <em>(bundled)</em>.</p>
@@ -133,6 +144,25 @@
       There are no scenarios; the <a href="#ears">Requirements (EARS)</a> report has those.</p>
     <p>An unchanged project gives the same file byte for byte, so commit it and regenerate it when
       the project changes. <code>requel report Requel agents-md -o AGENTS.md</code> runs it from the
+      <a href="integrations.html#cli">CLI</a>.</p>
+  </section>
+
+  <section id="design">
+    <h2>Design and tasks</h2>
+    <p>With <a href="#ears">Requirements (EARS)</a> these are the three files Kiro and GitHub Spec
+      Kit work from. Both come from the project&rsquo;s solution model, on its Model page.</p>
+    <p><code>design.md</code> draws each system the project builds as Mermaid diagrams, its
+      context view and its container view, the way the Model page draws them. Then each
+      container: its technology, what it does, the use cases it realizes and what it uses. A
+      container realizes a use case when one of its relationships, or one inside it, cites the use
+      case. The goals tagged <em>constraint</em> close the file.</p>
+    <p><code>tasks.md</code> has one task for each container and use case it realizes, numbered
+      T001, T002 and so on. A container another one calls comes first, and a task lists the
+      tasks it depends on: the same use case in the containers it calls. Use cases no container
+      realizes are listed at the end, so an agent knows they are missing.</p>
+    <p>Both are the same byte for byte for an unchanged project.
+      <code>requel report Requel design-md -o design.md</code> and
+      <code>requel report Requel tasks-md -o tasks.md</code> run them from the
       <a href="integrations.html#cli">CLI</a>.</p>
   </section>
 
