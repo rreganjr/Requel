@@ -140,6 +140,64 @@ class ImportCommandTest {
 		assertThat(printed.toString(StandardCharsets.UTF_8)).contains("save a .doc as .docx");
 	}
 
+	/** #587: --mode model sends no document, only the project, the mode and any title. */
+	@Test
+	void startWithModeModelProposesFromTheRequirementsWithoutAFile() throws Exception {
+		ImportCommand.Start start = new ImportCommand.Start();
+		start.parent = command(request -> new GatewayResult(request.commandType(),
+				session("EXTRACTING", List.of())), mock(QueryGateway.class));
+		start.project = "Demo";
+		start.mode = "model";
+
+		assertThat(start.call()).isEqualTo(ExitCode.SUCCESS);
+		@SuppressWarnings("unchecked")
+		Map<String, Object> input = (Map<String, Object>) sent.get(0).input();
+		assertThat(input).containsEntry("mode", "MODEL").containsEntry("projectName", "Demo")
+				.doesNotContainKeys("text", "contentBase64", "mediaType", "sourceTitle");
+
+		ImportCommand.Start withFile = new ImportCommand.Start();
+		withFile.parent = command(request -> {
+			throw new AssertionError("nothing is sent");
+		}, mock(QueryGateway.class));
+		withFile.project = "Demo";
+		withFile.mode = "model";
+		withFile.file = Files.writeString(dir.resolve("x.md"), "x");
+		assertThat(withFile.call()).isEqualTo(ExitCode.USAGE);
+	}
+
+	/** #587: a proposed model element shows its reason, its sources and what was invented. */
+	@Test
+	void showGivesAModelCandidatesReasonSourcesAndInventions() {
+		ImportCandidateDto till = new ImportCandidateDto(5L, 1, "SolutionElement", "Till", Map.of(),
+				null, "SolutionElement:till", null, false, null, null, null, "PENDING", null, null,
+				null, null, true, "Clerks ring up sales.", List.of("UC-ABC123"), false,
+				List.of("technology"));
+		QueryGateway queries = mock(QueryGateway.class);
+		when(queries.getImportSession("Demo", 8L)).thenReturn(new ImportSessionDto(8L, "Demo",
+				"C4 model", null, "text/markdown", "READY", null, "ron", new Date(0), new Date(0), 1,
+				0, 0, 1, List.of(), List.of(till), "MODEL"));
+		ImportCommand.Show show = new ImportCommand.Show();
+		show.parent = command(request -> null, queries);
+		show.project = "Demo";
+		show.session = 8L;
+
+		java.io.PrintStream out = System.out;
+		java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
+		System.setOut(new java.io.PrintStream(printed, true, StandardCharsets.UTF_8));
+		try {
+			assertThat(show.call()).isEqualTo(ExitCode.SUCCESS);
+		} finally {
+			System.setOut(out);
+		}
+		assertThat(printed.toString(StandardCharsets.UTF_8))
+				.contains("\"C4 model\" (model proposed from the requirements): READY")
+				.contains("SolutionElement \"Till\"  [invented]")
+				.contains("reason: Clerks ring up sales.")
+				.contains("from: UC-ABC123  [a key is not in the requirements]")
+				.contains("invented: technology")
+				.doesNotContain("excerpt not in the document");
+	}
+
 	@Test
 	void startRefusesAnUnknownMode() throws Exception {
 		ImportCommand.Start start = new ImportCommand.Start();

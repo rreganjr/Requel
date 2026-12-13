@@ -189,6 +189,9 @@ export function importStatusTone(status: ImportStatus): RqTone {
           @for (s of sessions(); track s.id) {
             <li data-testid="import-session-row">
               <a [routerLink]="['/projects', projectName, 'imports', s.id]" data-testid="import-session-link">{{ s.sourceTitle }}</a>
+              @if (s.mode === 'MODEL') {
+                <app-tag tone="neutral" label="Model" data-testid="import-session-model" />
+              }
               @if (s.mode === 'PROPOSE') {
                 <app-tag tone="neutral" label="Idea" data-testid="import-session-idea" />
               }

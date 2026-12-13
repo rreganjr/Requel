@@ -1070,10 +1070,12 @@ export async function createBaseline(
  * #503: a document import that is already ready for review, with canned candidates (two goals, an
  * actor, a use case with steps, a glossary term), from the dev-profile fixture endpoint: the e2e
  * server runs with AI off, so nothing could extract them. #511: mode PROPOSE makes a draft from an
- * idea instead (an actor, a goal, an inferred story and an inferred term).
+ * idea instead (an actor, a goal, an inferred story and an inferred term). #587: mode MODEL
+ * proposes a model of the project: the system, a web app and a database, an external email
+ * system, and relationships from its first actor and between the containers.
  */
 export async function createImportFixture(api: APIRequestContext, projectName: string,
-                                          mode: 'EXTRACT' | 'PROPOSE' = 'EXTRACT'): Promise<number> {
+                                          mode: 'EXTRACT' | 'PROPOSE' | 'MODEL' = 'EXTRACT'): Promise<number> {
   const res = await api.post(`${BASE_URL}/api/dev/import-fixture?projectName=${encodeURIComponent(projectName)}`
     + `&mode=${mode}`);
   if (!res.ok()) {

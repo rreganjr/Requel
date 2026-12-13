@@ -101,6 +101,30 @@ class AiDocumentImportExtractionTest {
 				.isEqualTo(AiDocumentImportExtraction.NEW_NOT_ALLOWLISTED);
 	}
 
+	/** #587: a model proposal runs MODEL_PROPOSE, and each refusal says a model can't be proposed. */
+	@Test
+	void aModelProposalRunsItsTaskAndNamesItsRefusals() {
+		assertThat(AiDocumentImportExtraction.taskType(ImportMode.MODEL))
+				.isEqualTo(AssistantDefinition.MODEL_PROPOSE);
+		Project project = mock(Project.class);
+		when(project.getId()).thenReturn(2L);
+
+		assertThat(extraction(AiProviderLocality.REMOTE).unavailableReason(project, ImportMode.MODEL))
+				.isEqualTo(AiDocumentImportExtraction.MODEL_AI_OFF);
+		properties.setEnabled(true);
+		assertThat(extraction(AiProviderLocality.REMOTE).unavailableReason(project, ImportMode.MODEL))
+				.isEqualTo(AiDocumentImportExtraction.MODEL_SWITCHED_OFF);
+		when(registry.anyEnabled(2L, AssistantDefinition.MODEL_PROPOSE)).thenReturn(true);
+		when(settings.disabledAssistants(2L)).thenReturn(java.util.Set.of("egress.external"));
+		assertThat(extraction(AiProviderLocality.REMOTE).unavailableReason(project, ImportMode.MODEL))
+				.isEqualTo(AiDocumentImportExtraction.MODEL_NO_EGRESS);
+		assertThat(extraction(AiProviderLocality.LOCAL).unavailableReason(project, ImportMode.MODEL))
+				.isNull();
+		properties.setProjectAllowlist(List.of("3"));
+		assertThat(extraction(AiProviderLocality.LOCAL).unavailableReason(project, ImportMode.MODEL))
+				.isEqualTo(AiDocumentImportExtraction.MODEL_NOT_ALLOWLISTED);
+	}
+
 	@Test
 	void aProjectNotCreatedYetUsesTheBundledDefinitionsAndDefaultEgress() {
 		properties.setEnabled(true);

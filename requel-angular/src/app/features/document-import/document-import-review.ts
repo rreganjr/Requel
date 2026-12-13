@@ -40,8 +40,9 @@ import { EventStreamService } from '../../core/event-stream.service';
 import { PermissionService } from '../../core/permission.service';
 import {
   ApplyDocumentImportResultDto, IMPORT_ENTITY_TYPES, IMPORT_STATUS_LABELS, IMPORT_TYPE_LABELS,
-  ImportCandidateDto, ImportDecision, ImportPayload, ImportSessionDto, effectivePayload,
+  ImportCandidateDto, ImportDecision, ImportPayload, ImportSessionDto, MODEL_ENTITY_TYPES, effectivePayload,
 } from '../../models/document-import';
+import { CheckboxModule } from 'primeng/checkbox';
 import { importStatusTone } from './document-import';
 
 /** One group of the review: the candidates of one entity type. */
@@ -59,6 +60,12 @@ interface EditDraft {
   primaryActor: string;
   /** A use case's steps, one per line. */
   steps: string;
+  /** #587: a container's system. */
+  parent: string;
+  technology: string;
+  external: boolean;
+  /** #587: a relationship's use cases, comma separated. */
+  useCases: string;
 }
 
 /** How often the page reads an extracting session, besides the stream's nudge. */
@@ -69,14 +76,17 @@ export const IMPORT_POLL_MS = 3000;
  * then accepted, or rejected, and a group all at once. One that matches an existing entity shows
  * that entity's text beside the imported one, since applying it updates the entity. Apply creates
  * or updates the accepted ones; Discard drops the import. #511: a session drafted from an idea
- * marks the candidates the model inferred and shows the assumption each rests on.
+ * marks the candidates the model inferred and shows the assumption each rests on. #587: a model
+ * proposed from the requirements shows each element's kind, system and technology, each
+ * relationship's ends and use cases, and for both the reason, the requirement keys it comes from
+ * (flagged when one isn't in the requirements) and what the model invented.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-document-import-review',
   standalone: true,
   imports: [ListPageComponent, SubmitErrorComponent, LoadingStateComponent, AppTagComponent, ButtonModule,
-    DialogModule, ConfirmDialogModule, InputTextModule, TextareaModule, FormsModule, RouterLink],
+    DialogModule, ConfirmDialogModule, InputTextModule, TextareaModule, FormsModule, RouterLink, CheckboxModule],
   providers: [ConfirmationService],
   template: `
     <app-list-page [title]="session()?.sourceTitle ?? 'Import'" [eyebrow]="projectName" [showSearch]="false">
@@ -126,16 +136,22 @@ export const IMPORT_POLL_MS = 3000;
           <p class="hint" data-testid="import-origin">Drafted from an idea. Each candidate quotes the
             idea or is marked inferred, with the assumption it rests on: check those before you
             accept them.</p>
+        } @else if (s.mode === 'MODEL') {
+          <p class="hint" data-testid="import-origin">Proposed from the requirements. Each element and
+            relationship says why it is needed and which requirements it comes from; what the AI
+            invented is marked: check those before you accept them. Accepting adds a note with the
+            reason to what it creates.</p>
         }
         @if (s.status === 'EXTRACTING') {
           <p class="extracting" role="status" data-testid="import-extracting">
             <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
-            {{ s.mode === 'PROPOSE' ? 'Drafting requirements from the idea.' : 'Reading the document.' }}
+            {{ s.mode === 'MODEL' ? 'Proposing a model from the requirements.'
+              : s.mode === 'PROPOSE' ? 'Drafting requirements from the idea.' : 'Reading the document.' }}
             The candidates appear here when the AI assistant is done.
           </p>
         } @else if (s.status === 'FAILED') {
           <p class="failed" role="alert" data-testid="import-failed">
-            The {{ s.mode === 'PROPOSE' ? 'draft' : 'extraction' }} failed: {{ s.errorSummary ?? 'no reason given' }}.
+            The {{ s.mode === 'MODEL' ? 'proposal' : s.mode === 'PROPOSE' ? 'draft' : 'extraction' }} failed: {{ s.errorSummary ?? 'no reason given' }}.
             Discard this import and try again.
           </p>
         } @else {
@@ -169,10 +185,15 @@ export const IMPORT_POLL_MS = 3000;
                     <app-tag [tone]="decisionTone(c.decision)" [label]="decisionLabel(c.decision)"
                              data-testid="import-candidate-decision" />
                     @if (c.matchedEntityId) {
-                      <app-tag tone="info" label="Updates existing" data-testid="import-candidate-update" />
+                      <app-tag tone="info" [label]="isModel(c) ? 'Already in the project' : 'Updates existing'"
+                               data-testid="import-candidate-update" />
                     }
                     @if (c.inferred && s.mode === 'PROPOSE') {
                       <app-tag tone="warning" label="Inferred" data-testid="import-candidate-inferred" />
+                    }
+                    @if (isModel(c) && c.invented?.length) {
+                      <app-tag tone="warning" [label]="'Invented: ' + c.invented!.join(', ')"
+                               data-testid="import-candidate-invented" />
                     }
                     @if (c.editedPayload) {
                       <app-tag tone="neutral" label="Edited" />
@@ -181,7 +202,7 @@ export const IMPORT_POLL_MS = 3000;
                       <app-tag [tone]="applyTone(c.applyStatus)" [label]="c.applyStatus" data-testid="import-candidate-outcome" />
                     }
                   </div>
-                  @if (c.matchedEntityId) {
+                  @if (c.matchedEntityId && !isModel(c)) {
                     <div class="compare" data-testid="import-candidate-compare">
                       <div><span class="label">Now</span><p>{{ c.matchedEntityText || '(no text)' }}</p></div>
                       <div><span class="label">Imported</span><p>{{ payload(c).text || '(no text)' }}</p></div>
@@ -207,6 +228,39 @@ export const IMPORT_POLL_MS = 3000;
                   }
                   @if (payload(c).actors?.length) {
                     <p class="detail">Also involves: {{ payload(c).actors!.join(', ') }}</p>
+                  }
+                  @if (c.entityType === 'SolutionElement') {
+                    <p class="detail" data-testid="import-candidate-element">
+                      {{ payload(c).kind === 'CONTAINER' ? 'Container in ' + (payload(c).parent ?? '?')
+                        : payload(c).external ? 'External system' : 'System' }}@if (payload(c).technology) {, {{ payload(c).technology }}}
+                    </p>
+                  }
+                  @if (c.entityType === 'ModelRelationship') {
+                    <p class="detail" data-testid="import-candidate-relationship">
+                      {{ payload(c).from?.name }} → {{ payload(c).to?.name }}@if (payload(c).technology) {, over {{ payload(c).technology }}}
+                    </p>
+                    @if (payload(c).useCases?.length) {
+                      <p class="detail">Realizes: {{ payload(c).useCases!.join(', ') }}</p>
+                    }
+                  }
+                  @if (c.reason) {
+                    <p class="assumption reason" data-testid="import-candidate-reason">
+                      <span class="label">Why</span> {{ c.reason }}
+                    </p>
+                  }
+                  @if (isModel(c)) {
+                    <p class="sources" data-testid="import-candidate-sources">
+                      <span class="label">From</span>
+                      @for (k of c.sources ?? []; track k) {
+                        <code class="key">{{ k }}</code>
+                      } @empty {
+                        <span class="muted">no requirement</span>
+                      }
+                      @if (c.sources?.length && c.sourcesFound === false) {
+                        <span class="unfound-note inline" data-testid="import-candidate-unfound">A key isn't
+                          in the requirements: check what this really comes from.</span>
+                      }
+                    </p>
                   }
                   @if (c.assumption) {
                     <p class="assumption" data-testid="import-candidate-assumption">
@@ -245,13 +299,15 @@ export const IMPORT_POLL_MS = 3000;
                 header="Edit, then accept" closeAriaLabel="Close" [style]="{ width: '36rem' }">
         <form (ngSubmit)="saveEdit(d)" data-testid="import-edit-dialog">
           <app-submit-error [message]="editError()" testid="import-edit-error" />
+          @if (d.candidate.entityType !== 'ModelRelationship') {
+            <div class="field">
+              <label for="import-edit-name">Name</label>
+              <input id="import-edit-name" name="name" pInputText [(ngModel)]="d.name" maxlength="255"
+                     data-testid="import-edit-name" />
+            </div>
+          }
           <div class="field">
-            <label for="import-edit-name">Name</label>
-            <input id="import-edit-name" name="name" pInputText [(ngModel)]="d.name" maxlength="255"
-                   data-testid="import-edit-name" />
-          </div>
-          <div class="field">
-            <label for="import-edit-text">{{ d.candidate.entityType === 'Actor' ? 'Description' : 'Text' }}</label>
+            <label for="import-edit-text">{{ d.candidate.entityType === 'Actor' || isModel(d.candidate) ? 'Description' : 'Text' }}</label>
             <textarea id="import-edit-text" name="text" pTextarea rows="4" [(ngModel)]="d.text"
                       data-testid="import-edit-text"></textarea>
           </div>
@@ -260,6 +316,34 @@ export const IMPORT_POLL_MS = 3000;
               <label for="import-edit-actor">Primary actor</label>
               <input id="import-edit-actor" name="primaryActor" pInputText [(ngModel)]="d.primaryActor"
                      data-testid="import-edit-actor" />
+            </div>
+          }
+          @if (d.candidate.entityType === 'SolutionElement' && payload(d.candidate).kind === 'CONTAINER') {
+            <div class="field">
+              <label for="import-edit-parent">System</label>
+              <input id="import-edit-parent" name="parent" pInputText [(ngModel)]="d.parent"
+                     data-testid="import-edit-parent" />
+            </div>
+          }
+          @if (isModel(d.candidate)) {
+            <div class="field">
+              <label for="import-edit-technology">Technology</label>
+              <input id="import-edit-technology" name="technology" pInputText [(ngModel)]="d.technology"
+                     maxlength="255" data-testid="import-edit-technology" />
+            </div>
+          }
+          @if (d.candidate.entityType === 'SolutionElement' && payload(d.candidate).kind !== 'CONTAINER') {
+            <div class="field checkbox">
+              <p-checkbox inputId="import-edit-external" name="external" [binary]="true" [(ngModel)]="d.external"
+                          data-testid="import-edit-external" />
+              <label for="import-edit-external">External: a system the solution uses but doesn't build</label>
+            </div>
+          }
+          @if (d.candidate.entityType === 'ModelRelationship') {
+            <div class="field">
+              <label for="import-edit-use-cases">Use cases it realizes, comma separated</label>
+              <input id="import-edit-use-cases" name="useCases" pInputText [(ngModel)]="d.useCases"
+                     data-testid="import-edit-use-cases" />
             </div>
           }
           @if (d.candidate.entityType === 'UseCase') {
@@ -303,7 +387,15 @@ export const IMPORT_POLL_MS = 3000;
     .unfound-note { display: block; font-weight: 600; margin-top: var(--rq-space-1); }
     .assumption { margin: var(--rq-space-2) 0; padding-left: var(--rq-space-3);
       border-left: 3px solid var(--rq-tag-warning-fg); }
-    .assumption .label { font-weight: 600; margin-right: var(--rq-space-1); }
+    .assumption .label, .sources .label { font-weight: 600; margin-right: var(--rq-space-1); }
+    .assumption.reason { border-left-color: var(--p-content-border-color); }
+    .sources { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1); margin: var(--rq-space-2) 0; }
+    .key { font-size: 0.85rem; padding: 0 var(--rq-space-1); border-radius: var(--p-border-radius-sm);
+      background: var(--p-content-hover-background); }
+    .muted { color: var(--p-text-secondary-color); }
+    .unfound-note.inline { display: inline; margin: 0 0 0 var(--rq-space-1); }
+    .field.checkbox { flex-direction: row; align-items: center; gap: var(--rq-space-2); }
+    .field.checkbox label { font-weight: normal; }
     .candidate-actions { display: flex; gap: var(--rq-space-2); margin-top: var(--rq-space-2); }
     .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-3); }
     .field label { font-weight: 600; }
@@ -331,7 +423,10 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
   readonly editError = signal<string | null>(null);
   readonly canEdit = computed(() => this.permissionService.canEdit('Project'));
   /** #511: what the candidates came from, for the page's wording. */
-  readonly source = computed(() => this.session()?.mode === 'PROPOSE' ? 'idea' : 'document');
+  readonly source = computed(() => {
+    const mode = this.session()?.mode;
+    return mode === 'PROPOSE' ? 'idea' : mode === 'MODEL' ? 'requirements' : 'document';
+  });
   readonly reviewable = computed(() => {
     const s = this.session();
     return !!s && (s.status === 'READY' || s.status === 'APPLIED');
@@ -395,6 +490,11 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
 
   payload(c: ImportCandidateDto): ImportPayload {
     return effectivePayload(c);
+  }
+
+  /** #587: a proposed solution element or relationship. */
+  isModel(c: ImportCandidateDto): boolean {
+    return MODEL_ENTITY_TYPES.includes(c.entityType);
   }
 
   /** Whether the candidate was already applied (it isn't applied again). */
@@ -463,7 +563,8 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
     const p = this.payload(c);
     this.editError.set(null);
     this.edit.set({ candidate: c, name: p.name ?? '', text: p.text ?? '', primaryActor: p.primaryActor ?? '',
-      steps: (p.steps ?? []).map(s => s.name).join('\n') });
+      steps: (p.steps ?? []).map(s => s.name).join('\n'), parent: p.parent ?? '',
+      technology: p.technology ?? '', external: !!p.external, useCases: (p.useCases ?? []).join(', ') });
   }
 
   async saveEdit(d: EditDraft): Promise<void> {
@@ -475,6 +576,20 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
     const edited: ImportPayload = { ...base, name: d.name.trim(), text: d.text.trim() };
     if (d.candidate.entityType === 'UseCase' || d.candidate.entityType === 'Story') {
       edited.primaryActor = d.primaryActor.trim() || undefined;
+    }
+    if (this.isModel(d.candidate)) {
+      edited.technology = d.technology.trim() || null;
+    }
+    if (d.candidate.entityType === 'SolutionElement') {
+      if (base.kind === 'CONTAINER') {
+        edited.parent = d.parent.trim() || null;
+      } else {
+        edited.external = d.external;
+      }
+    }
+    if (d.candidate.entityType === 'ModelRelationship') {
+      edited.name = base.name; // named by its ends, which don't change
+      edited.useCases = d.useCases.split(',').map(u => u.trim()).filter(Boolean);
     }
     if (d.candidate.entityType === 'UseCase') {
       const byName = new Map((base.steps ?? []).map(s => [s.name, s.actorRole ?? null]));

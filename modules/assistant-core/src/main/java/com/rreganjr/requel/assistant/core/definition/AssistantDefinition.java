@@ -85,6 +85,15 @@ public record AssistantDefinition(String key, String displayName, DefinitionKind
 	/** #511: the output schema a propose definition uses (candidates with assumptions). */
 	public static final String PROPOSE_OUTPUT_SCHEMA = "RequirementsProposeOutput";
 
+	/**
+	 * #587: the task type model proposal definitions serve, dispatched only by a model proposal.
+	 * It is a {@link DefinitionKind#PROPOSE} definition's other task.
+	 */
+	public static final String MODEL_PROPOSE = "MODEL_PROPOSE";
+
+	/** #587: the output schema a model proposal definition uses (elements and relationships). */
+	public static final String MODEL_PROPOSE_OUTPUT_SCHEMA = "ModelProposeOutput";
+
 	/** #503: what an extract definition's scope may name: the import session it runs on. */
 	public static final Set<String> EXTRACT_TARGETS = Set.of("ImportSession");
 
@@ -140,6 +149,11 @@ public record AssistantDefinition(String key, String displayName, DefinitionKind
 	/** #511: proposes candidate requirements from a rough idea. */
 	public boolean isPropose() {
 		return kind == DefinitionKind.PROPOSE;
+	}
+
+	/** #587: proposes a C4 model from the project's requirements. */
+	public boolean isModelPropose() {
+		return isPropose() && MODEL_PROPOSE.equals(taskType);
 	}
 
 	/** #511: runs on an import session, extracting or proposing; never a project switch. */

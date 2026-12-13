@@ -28,6 +28,7 @@ import { EventStreamService } from '../../core/event-stream.service';
 import { PermissionService } from '../../core/permission.service';
 import { ImportCandidateDto, ImportSessionDto } from '../../models/document-import';
 import { StreamEventEnvelope } from '../../models/stream';
+import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
 function candidate(id: number, entityType: string, name: string, extra: Partial<ImportCandidateDto> = {}): ImportCandidateDto {
   return { id, ordinal: id, entityType, name, payload: { name, text: `${name} text` }, editedPayload: null,
@@ -237,6 +238,107 @@ describe('DocumentImportReviewComponent (#503)', () => {
       const fixture = await open();
       expect(all(fixture, 'import-origin')).toHaveLength(0);
       expect(all(fixture, 'import-candidate-unfound')[0].textContent).toContain('Not found in the document');
+    });
+  });
+
+  describe('#587 a model proposed from the requirements', () => {
+    const model = (c: Partial<ImportCandidateDto>) => ({ sourceExcerpt: null, excerptFound: false, ...c });
+    function proposed(): ImportSessionDto {
+      return session({ mode: 'MODEL', sourceTitle: 'C4 model', candidates: [
+        candidate(1, 'SolutionElement', 'Shop', model({ payload: { name: 'Shop', text: 'What we build.', kind: 'SYSTEM',
+          parent: null, technology: null, external: false, reason: 'It is the system.', sources: ['UC-ABC123'], invented: [] },
+          reason: 'It is the system.', sources: ['UC-ABC123'], sourcesFound: true, invented: [], matchedEntityId: 9 })),
+        candidate(2, 'SolutionElement', 'Till', model({ payload: { name: 'Till', text: 'Rings up sales.', kind: 'CONTAINER',
+          parent: 'Shop', technology: 'Java', external: false }, reason: 'Clerks ring up sales.',
+          sources: ['UC-ABC123', 'UC-ZZZZZZ'], sourcesFound: false, invented: ['technology'], inferred: true })),
+        candidate(3, 'ModelRelationship', 'Clerk → Till', model({ payload: { name: 'Clerk → Till', text: 'Rings up',
+          from: { type: 'Actor', name: 'Clerk' }, to: { type: 'SolutionElement', name: 'Till' }, technology: 'HTTPS',
+          useCases: ['Check out'] }, reason: 'Clerks use it.', sources: [], sourcesFound: true, invented: ['element'],
+          inferred: true })),
+      ], candidateCount: 3, pending: 3 });
+    }
+    const card = (fixture: { nativeElement: HTMLElement }, name: string) =>
+      el(fixture).querySelector(`[data-candidate="${name}"]`) as HTMLElement;
+    const inCard = (c: HTMLElement, testid: string) =>
+      c.querySelector(`[data-testid="${testid}"]`) as HTMLElement | null;
+
+    it('says where the model came from and shows each element with its reason, keys and inventions', async () => {
+      service['get'].mockResolvedValue(proposed());
+      const fixture = await open();
+      expect(all(fixture, 'import-origin')[0].textContent).toContain('Proposed from the requirements');
+      const groups = Array.from(el(fixture).querySelectorAll('[data-testid^="import-group-"]'))
+        .map(g => g.getAttribute('data-testid'));
+      expect(groups).toEqual(['import-group-SolutionElement', 'import-group-ModelRelationship']);
+
+      const shop = card(fixture, 'Shop');
+      expect(inCard(shop, 'import-candidate-element')!.textContent).toContain('System');
+      expect(inCard(shop, 'import-candidate-update')!.textContent).toContain('Already in the project');
+      expect(inCard(shop, 'import-candidate-compare')).toBeNull();
+      expect(inCard(shop, 'import-candidate-invented')).toBeNull();
+      expect(inCard(shop, 'import-candidate-sources')!.textContent).toContain('UC-ABC123');
+      expect(inCard(shop, 'import-candidate-unfound')).toBeNull();
+
+      const till = card(fixture, 'Till');
+      expect(inCard(till, 'import-candidate-element')!.textContent).toContain('Container in Shop, Java');
+      expect(inCard(till, 'import-candidate-reason')!.textContent).toContain('Clerks ring up sales.');
+      expect(inCard(till, 'import-candidate-invented')!.textContent).toContain('Invented: technology');
+      expect(inCard(till, 'import-candidate-unfound')!.textContent).toContain("A key isn't in the requirements");
+      expect(inCard(till, 'import-candidate-inferred')).toBeNull();
+
+      const uses = card(fixture, 'Clerk → Till');
+      expect(inCard(uses, 'import-candidate-relationship')!.textContent).toContain('Clerk → Till, over HTTPS');
+      expect(uses.textContent).toContain('Realizes: Check out');
+      expect(inCard(uses, 'import-candidate-sources')!.textContent).toContain('no requirement');
+    });
+
+    it('words a running proposal for the requirements', async () => {
+      service['get'].mockResolvedValue(session({ mode: 'MODEL', status: 'EXTRACTING', candidates: [] }));
+      const fixture = await open();
+      expect(all(fixture, 'import-extracting')[0].textContent).toContain('Proposing a model from the requirements');
+    });
+
+    it("edits an element's system and technology, and a relationship's use cases but not its name", async () => {
+      service['get'].mockResolvedValue(proposed());
+      const fixture = await open();
+      const comp = fixture.componentInstance;
+      const [, till, uses] = proposed().candidates;
+
+      comp.openEdit(till);
+      fixture.detectChanges();
+      expect(all(fixture, 'import-edit-parent')).toHaveLength(1);
+      expect(all(fixture, 'import-edit-external')).toHaveLength(0);
+      const tillDraft = comp.edit()!;
+      tillDraft.parent = 'Store';
+      tillDraft.technology = ' ';
+      await comp.saveEdit(tillDraft);
+      expect(service['decide']).toHaveBeenLastCalledWith('proj1', 7, [2], 'ACCEPTED', expect.objectContaining({
+        name: 'Till', parent: 'Store', technology: null, kind: 'CONTAINER' }));
+
+      comp.openEdit(uses);
+      fixture.detectChanges();
+      expect(all(fixture, 'import-edit-name')).toHaveLength(0);
+      expect(all(fixture, 'import-edit-use-cases')).toHaveLength(1);
+      const usesDraft = comp.edit()!;
+      usesDraft.useCases = 'Check out, Refund ,';
+      await comp.saveEdit(usesDraft);
+      expect(service['decide']).toHaveBeenLastCalledWith('proj1', 7, [3], 'ACCEPTED', expect.objectContaining({
+        name: 'Clerk → Till', useCases: ['Check out', 'Refund'] }));
+    });
+
+    it('offers the external switch for a system', async () => {
+      service['get'].mockResolvedValue(proposed());
+      const fixture = await open();
+      fixture.componentInstance.openEdit(proposed().candidates[0]);
+      fixture.detectChanges();
+      expect(all(fixture, 'import-edit-external')).toHaveLength(1);
+      expect(all(fixture, 'import-edit-parent')).toHaveLength(0);
+    });
+
+    it('has no axe violations', async () => {
+      service['get'].mockResolvedValue(proposed());
+      const fixture = await open();
+      // the confirm dialog's empty host: the app config fixes it, the test bed doesn't load that
+      await expectNoAxeViolations(el(fixture), ['p-confirmdialog']);
     });
   });
 });

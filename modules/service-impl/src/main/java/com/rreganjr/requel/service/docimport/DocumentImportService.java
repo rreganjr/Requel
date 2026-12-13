@@ -32,6 +32,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -68,6 +69,8 @@ import com.rreganjr.requel.project.ImportCandidateDecision;
 import com.rreganjr.requel.project.ImportMode;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
+import com.rreganjr.requel.project.SolutionElement;
+import com.rreganjr.requel.project.SolutionElementKind;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.TextEntity;
 import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
@@ -99,6 +102,15 @@ public class DocumentImportService {
 	/** #511: the source system an entity drafted from an idea is linked to. */
 	public static final String IDEA_SOURCE_SYSTEM = "idea";
 
+	/** #587: the source system an entity of a proposed model is linked to. */
+	public static final String MODEL_SOURCE_SYSTEM = "model";
+
+	/** #587: a model proposal's title when none is given. */
+	public static final String DEFAULT_MODEL_TITLE = "C4 model";
+
+	/** #587: what a model proposal says when there is nothing to propose from. */
+	public static final String NO_USE_CASES = "Add use cases first: a model is proposed from them.";
+
 	/** The stream target type a session's changes are published on. */
 	public static final String STREAM_TYPE = DocumentImportTarget.TARGET_TYPE;
 
@@ -123,7 +135,16 @@ public class DocumentImportService {
 	/** The edit command an entity type is upserted with. */
 	private static final Map<String, String> EDIT_COMMANDS = Map.of("Goal", "EditGoal", "Story",
 			"EditStory", "Actor", "EditActor", "UseCase", "EditUseCase", "GlossaryTerm",
-			"EditGlossaryTerm");
+			"EditGlossaryTerm", "SolutionElement", "EditSolutionElement", "ModelRelationship",
+			"EditModelRelationship");
+
+	/** #587: finds the goals tagged constraint for a model proposal; without it none are listed. */
+	private com.rreganjr.requel.tagging.TagRepository tagRepository;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setTagRepository(com.rreganjr.requel.tagging.TagRepository tagRepository) {
+		this.tagRepository = tagRepository;
+	}
 
 	private final DocumentImportStore store;
 	private final ProjectRepository projectRepository;
@@ -179,8 +200,10 @@ public class DocumentImportService {
 	 */
 	public String unavailableReason(Project project, ImportMode mode) {
 		DocumentImportExtraction ai = extraction.getIfAvailable();
-		return ai == null ? "AI is off on this server, so requirements can't be "
-				+ (mode == ImportMode.PROPOSE ? "drafted from an idea." : "imported.")
+		return ai == null ? (mode == ImportMode.MODEL
+				? "AI is off on this server, so a model can't be proposed."
+				: "AI is off on this server, so requirements can't be "
+						+ (mode == ImportMode.PROPOSE ? "drafted from an idea." : "imported."))
 				: ai.unavailableReason(project, mode);
 	}
 
@@ -245,6 +268,9 @@ public class DocumentImportService {
 	@Transactional
 	public ImportSessionDto start(Project project, User user, StartDocumentImportInput input) {
 		ImportMode mode = modeOf(input.mode());
+		if (mode == ImportMode.MODEL) {
+			return startModel(project, user, input);
+		}
 		String what = mode == ImportMode.PROPOSE ? "idea" : "document";
 		String mediaType = mediaTypeOf(input.mediaType(), input.fileName());
 		if (!MEDIA_TYPES.contains(mediaType)) {
@@ -284,6 +310,55 @@ public class DocumentImportService {
 				input.fileName() == null || input.fileName().isBlank() ? null
 						: input.fileName().strip(),
 				mediaType, text, user);
+		return dispatch(project, session, user);
+	}
+
+	/**
+	 * #587: a model proposal reads the project's requirements, rendered here as the session's
+	 * text so the run and the review see one snapshot.
+	 */
+	private ImportSessionDto startModel(Project project, User user, StartDocumentImportInput input) {
+		if ((input.text() != null && !input.text().isBlank())
+				|| (input.contentBase64() != null && !input.contentBase64().isBlank())) {
+			throw new IllegalArgumentException("A model is proposed from the project's"
+					+ " requirements; send no text or file.");
+		}
+		String title = input.sourceTitle() == null || input.sourceTitle().isBlank()
+				? DEFAULT_MODEL_TITLE : input.sourceTitle().strip();
+		if (title.length() > 255) {
+			throw new IllegalArgumentException("sourceTitle is longer than 255 characters.");
+		}
+		String reason = unavailableReason(project, ImportMode.MODEL);
+		if (reason != null) {
+			throw new DocumentImportUnavailableException(reason);
+		}
+		if (project.getUseCases().isEmpty()) {
+			throw new IllegalArgumentException(NO_USE_CASES);
+		}
+		String text = RequirementsDigest.render(project, constraintGoalIds(project));
+		checkText(text, "list of requirements");
+		DocumentImportSession session = store.create(project.getId(), ImportMode.MODEL, title,
+				null, TEXT_MARKDOWN, text, user);
+		return dispatch(project, session, user);
+	}
+
+	/** #587: the ids of the goals tagged constraint, by a project tag or a global one. */
+	private Set<Long> constraintGoalIds(Project project) {
+		Set<Long> ids = new java.util.HashSet<>();
+		if (tagRepository == null) {
+			return ids;
+		}
+		for (Long scope : java.util.Arrays.asList(project.getId(), null)) {
+			com.rreganjr.requel.tagging.Tag tag = tagRepository.findTag(scope, null, "constraint");
+			if (tag != null) {
+				ids.addAll(tagRepository.findTaggedIds(tag.getId(), "Goal"));
+			}
+		}
+		return ids;
+	}
+
+	/** Queue the session's run and return it. */
+	private ImportSessionDto dispatch(Project project, DocumentImportSession session, User user) {
 		String runId = extraction.getObject().start(session, user);
 		if (runId == null) {
 			store.fail(session.getId(), "The extraction could not be queued.");
@@ -397,8 +472,12 @@ public class DocumentImportService {
 	// ---- apply ---------------------------------------------------------------------------------
 
 	/** A candidate as the apply needs it, read before the persistence context is cleared. */
+	/**
+	 * @param payload what is applied: the reviewer's edit, else what was proposed
+	 * @param proposed what the model proposed: a #587 candidate's reason, sources and inventions
+	 */
 	private record Pending(Long id, String entityType, Map<String, Object> payload,
-			String fragment, String fragmentText) {
+			String fragment, String fragmentText, Map<String, Object> proposed) {
 	}
 
 	/** One candidate's outcome. */
@@ -417,17 +496,23 @@ public class DocumentImportService {
 		String title = session.getSourceTitle();
 		String locator = session.getFileName() != null ? session.getFileName() : title;
 		String version = sourceVersion(session.getText());
-		String system = session.getMode() == ImportMode.PROPOSE ? IDEA_SOURCE_SYSTEM : SOURCE_SYSTEM;
+		String system = switch (session.getMode()) {
+			case PROPOSE -> IDEA_SOURCE_SYSTEM;
+			case MODEL -> MODEL_SOURCE_SYSTEM;
+			default -> SOURCE_SYSTEM;
+		};
 		List<Pending> pending = new ArrayList<>();
 		for (DocumentImportCandidate c : session.getCandidates()) {
 			if (c.getDecision() == ImportCandidateDecision.ACCEPTED
 					&& (c.getApplyStatus() == null || !DONE.contains(c.getApplyStatus()))) {
 				pending.add(new Pending(c.getId(), c.getEntityType(), payloadOf(c),
-						c.getFragment(), c.getFragmentText()));
+						c.getFragment(), c.getFragmentText(), payloadMap(c.getPayloadJson())));
 			}
 		}
+		// #587: systems before their containers, and both before the relationships between them
 		pending.sort(Comparator
-				.comparingInt((Pending p) -> DocumentImportTarget.ENTITY_TYPES.indexOf(p.entityType))
+				.comparingInt((Pending p) -> DocumentImportTarget.APPLY_ORDER.indexOf(p.entityType))
+				.thenComparingInt(p -> "CONTAINER".equals(string(p.payload.get("kind"))) ? 1 : 0)
 				.thenComparing(Pending::id));
 		// Each candidate's commands run in their own persistence context; drop this one's copies
 		// rather than hold them stale (BulkIssueResolver does the same).
@@ -440,6 +525,14 @@ public class DocumentImportService {
 		}
 		for (Pending p : pending) {
 			Outcome outcome = outcomes.get(p.id);
+			if (outcome.entityId != null && Set.of("CREATED", "UPDATED").contains(outcome.status)
+					&& isModel(p.entityType)) {
+				String problems = note(projectName, title, p, outcome.entityId);
+				if (problems != null) {
+					outcomes.put(p.id, new Outcome(outcome.status, join(outcome.message, problems),
+							outcome.entityId));
+				}
+			}
 			if (outcome.entityId != null && Set.of("CREATED", "UPDATED").contains(outcome.status)
 					&& ("Story".equals(p.entityType) || "UseCase".equals(p.entityType))) {
 				String problems = link(projectName, p, outcome.entityId);
@@ -485,10 +578,39 @@ public class DocumentImportService {
 
 	private Outcome upsert(String projectName, String system, String title, String locator,
 			String version, Pending p) {
+		Map<String, Object> input;
+		List<String> notCited = new ArrayList<>();
+		if (isModel(p.entityType)) {
+			// #587: ends, parents and use cases are named; find them now the earlier ones exist
+			try {
+				input = perCandidate.execute(status -> modelInput(
+						projectRepository.findProjectByName(projectName), p, notCited));
+			} catch (IllegalArgumentException e) {
+				return new Outcome(FAILED, e.getMessage(), null);
+			}
+		} else {
+			input = editInput(p.entityType, p.payload);
+		}
+		Outcome outcome = upsert(projectName, system, title, locator, version, p, input);
+		if (isModel(p.entityType) && FAILED.equals(outcome.status)) {
+			Outcome adopted = adopt(projectName, system, title, locator, p);
+			if (adopted != null) {
+				return adopted;
+			}
+		}
+		if (!notCited.isEmpty() && outcome.entityId != null) {
+			return new Outcome(outcome.status, join(outcome.message, "Not in the project, so not"
+					+ " cited: " + String.join(", ", notCited) + "."), outcome.entityId);
+		}
+		return outcome;
+	}
+
+	private Outcome upsert(String projectName, String system, String title, String locator,
+			String version, Pending p, Map<String, Object> input) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("projectName", projectName);
 		request.put("command", EDIT_COMMANDS.get(p.entityType));
-		request.put("input", editInput(p.entityType, p.payload));
+		request.put("input", input);
 		request.put("system", system);
 		request.put("externalId", title);
 		request.put("locatorType", "PATH");
@@ -525,6 +647,182 @@ public class DocumentImportService {
 			return new Outcome(FAILED, cause.getMessage() == null ? cause.toString()
 					: cause.getMessage(), null);
 		}
+	}
+
+	// ---- #587: a proposed model ---------------------------------------------------------------
+
+	static boolean isModel(String entityType) {
+		return DocumentImportTarget.MODEL_ENTITY_TYPES.contains(entityType);
+	}
+
+	/**
+	 * The edit input for a proposed element or relationship, with what it names found in the
+	 * project: a container's system, a relationship's ends and use cases. A use case that isn't
+	 * there is left out and added to {@code notCited}.
+	 *
+	 * @throws IllegalArgumentException when a parent or an end isn't in the project, or is named
+	 *         twice
+	 */
+	private static Map<String, Object> modelInput(Project project, Pending p, List<String> notCited) {
+		Map<String, Object> payload = p.payload;
+		Map<String, Object> input = new LinkedHashMap<>();
+		input.put("name", string(payload.get("name")));
+		input.put("description", Objects.toString(payload.get("text"), ""));
+		String technology = string(payload.get("technology"));
+		input.put("technology", technology == null || technology.isBlank() ? null : technology.strip());
+		if ("SolutionElement".equals(p.entityType)) {
+			String kind = "CONTAINER".equals(string(payload.get("kind"))) ? "CONTAINER" : "SYSTEM";
+			input.put("kind", kind);
+			if ("CONTAINER".equals(kind)) {
+				String parent = string(payload.get("parent"));
+				List<SolutionElement> systems = elementsNamed(project, parent).stream()
+						.filter(e -> e.getKind() == SolutionElementKind.SYSTEM).toList();
+				if (systems.isEmpty()) {
+					throw new IllegalArgumentException("Its system isn't in the project: " + parent
+							+ ". Accept it too, or add it first.");
+				}
+				input.put("parentId", systems.get(0).getId());
+			} else {
+				input.put("external", Boolean.TRUE.equals(payload.get("external")));
+			}
+			return input;
+		}
+		input.remove("name"); // a relationship is named by its ends
+		for (String side : List.of("from", "to")) {
+			Map<?, ?> end = payload.get(side) instanceof Map<?, ?> m ? m : Map.of();
+			String type = "Actor".equals(string(end.get("type"))) ? "Actor" : "SolutionElement";
+			String name = string(end.get("name"));
+			input.put(side + "Type", type);
+			input.put(side + "Id", endId(project, type, name));
+		}
+		List<Long> useCaseIds = new ArrayList<>();
+		for (String name : names(payload.get("useCases"))) {
+			ProjectOrDomainEntity useCase = byName(project, "UseCase", name);
+			if (useCase == null) {
+				notCited.add("use case " + name);
+			} else {
+				useCaseIds.add(useCase.getId());
+			}
+		}
+		input.put("useCaseIds", useCaseIds);
+		return input;
+	}
+
+	private static Long endId(Project project, String type, String name) {
+		if ("Actor".equals(type)) {
+			ProjectOrDomainEntity actor = byName(project, "Actor", name);
+			if (actor == null) {
+				throw new IllegalArgumentException("Not in the project: actor " + name + ".");
+			}
+			return actor.getId();
+		}
+		List<SolutionElement> elements = elementsNamed(project, name);
+		if (elements.isEmpty()) {
+			throw new IllegalArgumentException("Not in the project: " + name
+					+ ". Accept it too, or add it first.");
+		}
+		if (elements.size() > 1) {
+			throw new IllegalArgumentException("More than one solution element is named " + name
+					+ "; add this relationship on the Model page.");
+		}
+		return elements.get(0).getId();
+	}
+
+	/** The project's solution elements named {@code name}, ignoring case. */
+	static List<SolutionElement> elementsNamed(Project project, String name) {
+		String wanted = DocumentImportTarget.normalize(name);
+		return project.getSolutionElements().stream()
+				.filter(e -> DocumentImportTarget.normalize(e.getName()).equals(wanted)).toList();
+	}
+
+	/**
+	 * A proposed element or relationship the project already has, but not from this proposal:
+	 * creating it was refused, so link the one there instead and leave it as it is.
+	 *
+	 * @return the outcome, or null when there is no such entity to link
+	 */
+	private Outcome adopt(String projectName, String system, String title, String locator,
+			Pending p) {
+		Long existing = perCandidate.execute(status -> {
+			Project project = projectRepository.findProjectByName(projectName);
+			ProjectOrDomainEntity match = byName(project, p.entityType,
+					string(p.payload.get("name")));
+			return match == null ? null : match.getId();
+		});
+		if (existing == null) {
+			return null;
+		}
+		try {
+			perCandidate.executeWithoutResult(status -> {
+				Map<String, Object> source = new LinkedHashMap<>();
+				source.put("projectName", projectName);
+				source.put("system", system);
+				source.put("externalId", title);
+				source.put("locatorType", "PATH");
+				source.put("locator", locator);
+				source.put("title", title);
+				runUnchecked("RecordSource", source);
+				Map<String, Object> link = new LinkedHashMap<>();
+				link.put("projectName", projectName);
+				link.put("entityType", p.entityType);
+				link.put("entityId", existing);
+				link.put("system", system);
+				link.put("externalId", title);
+				link.put("fragment", p.fragment);
+				link.put("fragmentText", p.fragmentText != null && !p.fragmentText.isBlank()
+						? p.fragmentText : json(p.payload));
+				link.put("relation", "DERIVED_FROM");
+				runUnchecked("LinkSource", link);
+			});
+		} catch (RuntimeException e) {
+			Throwable cause = rootOf(e);
+			return new Outcome(cause instanceof AuthorizationException ? REFUSED : FAILED,
+					cause.getMessage(), null);
+		}
+		return new Outcome("UNCHANGED", "Already in the project, so linked to this proposal and"
+				+ " left as it is.", existing);
+	}
+
+	/**
+	 * A note on an entity accepted from a model proposal: why it was proposed, what it came from
+	 * and what the model invented, so the reason outlives the session.
+	 *
+	 * @return what went wrong, or null
+	 */
+	private String note(String projectName, String title, Pending p, Long entityId) {
+		try {
+			perCandidate.executeWithoutResult(status -> runUnchecked("EditNote", Map.of(
+					"projectName", projectName, "entityType", p.entityType, "entityId", entityId,
+					"text", noteText(title, p.proposed))));
+		} catch (RuntimeException e) {
+			return "Its note wasn't added: " + rootOf(e).getMessage();
+		}
+		return null;
+	}
+
+	/** The note: the reason, the cited keys and what was invented. */
+	static String noteText(String title, Map<String, Object> proposed) {
+		StringBuilder text = new StringBuilder("Proposed from the requirements (").append(title)
+				.append(").");
+		String reason = string(proposed.get("reason"));
+		if (reason != null && !reason.isBlank()) {
+			text.append(' ').append(reason.strip());
+		}
+		List<String> sources = names(proposed.get("sources"));
+		if (!sources.isEmpty()) {
+			text.append(" From: ").append(String.join(", ", sources)).append('.');
+		}
+		List<String> invented = names(proposed.get("invented"));
+		if (!invented.isEmpty()) {
+			text.append(" Invented: ").append(String.join(" and ", invented))
+					.append(" (no requirement states ").append(invented.size() == 1 ? "it" : "them")
+					.append(").");
+		}
+		return text.toString();
+	}
+
+	private static String join(String first, String second) {
+		return first == null || first.isBlank() ? second : first + " " + second;
 	}
 
 	/**
@@ -683,14 +981,26 @@ public class DocumentImportService {
 			case "Actor" -> List.copyOf(project.getActors());
 			case "UseCase" -> List.copyOf(project.getUseCases());
 			case "GlossaryTerm" -> List.copyOf(project.getGlossaryTerms());
+			case "SolutionElement" -> List.copyOf(project.getSolutionElements());
+			case "ModelRelationship" -> List.copyOf(project.getModelRelationships());
 			default -> List.of();
 		};
 	}
 
 	/** The names the project already has, by importable type, for the extraction's prompt. */
 	public static Map<String, List<String>> existingNames(Project project) {
+		return existingNames(project, ImportMode.EXTRACT);
+	}
+
+	/**
+	 * The names the project already has for a session of {@code mode}: its requirements' for an
+	 * extraction or a proposal; #587 for a model proposal, its actors, use cases and model.
+	 */
+	public static Map<String, List<String>> existingNames(Project project, ImportMode mode) {
+		List<String> types = mode == ImportMode.MODEL ? List.of("Actor", "UseCase",
+				"SolutionElement", "ModelRelationship") : DocumentImportTarget.ENTITY_TYPES;
 		Map<String, List<String>> names = new LinkedHashMap<>();
-		for (String type : DocumentImportTarget.ENTITY_TYPES) {
+		for (String type : types) {
 			List<String> list = new ArrayList<>();
 			for (ProjectOrDomainEntity entity : entitiesOf(project, type)) {
 				if (entity.getName() != null) {
@@ -798,6 +1108,21 @@ public class DocumentImportService {
 		String excerpt = c.getFragmentText();
 		boolean found = excerpt != null && !excerpt.isBlank()
 				&& squashedText.contains(squash(excerpt));
+		if (isModel(c.getEntityType())) {
+			// #587: the reason, the cited keys (each looked for in the requirements sent) and
+			// what was invented; "inferred" when anything was
+			List<String> sources = names(payload.get("sources"));
+			List<String> invented = names(payload.get("invented"));
+			boolean sourcesFound = sources.stream().allMatch(k -> squashedText.contains(
+					"[" + k.toLowerCase(Locale.ROOT) + "]"));
+			return new ImportCandidateDto(c.getId(), c.getOrdinal(), c.getEntityType(),
+					string(payload.get("name")), payload, c.getEditedPayloadJson() == null ? null
+							: payloadMap(c.getEditedPayloadJson()),
+					c.getFragment(), null, false, c.getAppliedEntityId() == null ? entityId : null,
+					entityName, entityText, c.getDecision().name(), c.getApplyStatus(),
+					c.getApplyMessage(), c.getAppliedEntityId(), null, !invented.isEmpty(),
+					string(payload.get("reason")), sources, sourcesFound, invented);
+		}
 		return new ImportCandidateDto(c.getId(), c.getOrdinal(), c.getEntityType(),
 				string(payload.get("name")), payload, c.getEditedPayloadJson() == null ? null
 						: payloadMap(c.getEditedPayloadJson()),

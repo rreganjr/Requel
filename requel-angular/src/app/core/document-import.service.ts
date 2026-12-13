@@ -69,6 +69,12 @@ export class DocumentImportService {
       { projectName, sourceTitle, text: idea, mediaType: 'text/plain', mode: 'PROPOSE' });
   }
 
+  /** #587: propose a C4 model from the project's requirements; the server lists them. */
+  startModel(projectName: string): Promise<CommandResult<ImportSessionDto>> {
+    return this.commandService.execute<ImportSessionDto>('StartDocumentImport',
+      { projectName, mode: 'MODEL' });
+  }
+
   /** Start from a .md or .txt file; the title defaults to the file's name. */
   startFile(projectName: string, file: File, sourceTitle?: string): Promise<CommandResult<ImportSessionDto>> {
     const input: Record<string, unknown> = { projectName };

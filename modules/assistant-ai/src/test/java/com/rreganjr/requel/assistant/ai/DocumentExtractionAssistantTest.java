@@ -146,7 +146,7 @@ class DocumentExtractionAssistantTest {
 	void aProposalFromAnIdeaKeepsItsAssumptions() throws Exception {
 		AssistantDefinition definition = BundledDefinitions.load(objectMapper,
 				new AssistantDefinitionValidator(16000)).stream()
-				.filter(AssistantDefinition::isPropose).findFirst().orElseThrow();
+				.filter(d -> "ai-propose-requirements".equals(d.key())).findFirst().orElseThrow();
 		assertThat(definition.taskType()).isEqualTo(AssistantDefinition.REQUIREMENTS_PROPOSE);
 		assertThat(definition.isImport()).isTrue();
 		String idea = "Parents book a tutor and pay in the app.";
@@ -174,6 +174,70 @@ class DocumentExtractionAssistantTest {
 		assertThat(candidates.get(1)).containsEntry("sourceExcerpt", "")
 				.containsEntry("excerptFound", false)
 				.containsEntry("assumption", "Assumes the app pays tutors, not the parents directly.");
+	}
+
+	/**
+	 * #587: a model proposal reads the requirements, keeps each candidate's reason, cited keys
+	 * (upper case) and inventions (only the known ones), names a relationship by its ends, and
+	 * drops a relationship between two actors.
+	 */
+	@Test
+	void aModelProposalKeepsItsReasonsSourcesAndInventions() throws Exception {
+		AssistantDefinition definition = BundledDefinitions.load(objectMapper,
+				new AssistantDefinitionValidator(16000)).stream()
+				.filter(d -> "ai-propose-model".equals(d.key())).findFirst().orElseThrow();
+		assertThat(definition.isModelPropose()).isTrue();
+		assertThat(definition.outputSchemaName()).isEqualTo("ModelProposeOutput");
+		replies.add(new ModelProposal(List.of(
+				new ModelProposal.Candidate("SolutionElement", "Shop", "Sells tools.", "SYSTEM",
+						null, null, true, null, null, null, "It is what we build.",
+						List.of("uc-abc123"), List.of()),
+				new ModelProposal.Candidate("SolutionElement", "Till", "Rings up sales.",
+						"CONTAINER", "Shop", "Java", false, null, null, null, "Clerks need it.",
+						List.of("UC-ABC123", "uc-abc123"), List.of("technology", "vibes")),
+				new ModelProposal.Candidate("ModelRelationship", "ignored", "Rings up", null, null,
+						"HTTPS", false, new ModelProposal.End("actor", "Clerk"),
+						new ModelProposal.End("SolutionElement", "Till"), List.of("Check out"),
+						"Clerks use the till.", List.of("UC-ABC123"), List.of()),
+				new ModelProposal.Candidate("ModelRelationship", "x", "Talks", null, null, null,
+						false, new ModelProposal.End("Actor", "Clerk"),
+						new ModelProposal.End("Actor", "Buyer"), List.of(), "r", List.of(),
+						List.of())),
+				List.of("Is the till offline?")));
+
+		AssistantResult result = assistant(definition).prepare(
+				context(AssistantDefinition.MODEL_PROPOSE),
+				target("# Requirements of Shop\n\n- [UC-ABC123] Check out", 24_000)).complete()
+				.get(0);
+
+		assertThat(requests.get(0).taskType()).isEqualTo(AssistantDefinition.MODEL_PROPOSE);
+		Map<?, ?> pack = (Map<?, ?>) requests.get(0).contextPacks().get(0);
+		assertThat(pack.containsKey("requirements")).isTrue();
+		assertThat(pack.containsKey("document")).isFalse();
+		assertThat(result.summary()).isEqualTo(
+				"Proposed 3 model elements and relationships from the requirements.");
+		@SuppressWarnings("unchecked")
+		List<Map<String, Object>> candidates = (List<Map<String, Object>>) result.metadata()
+				.get(DocumentExtractionAssistant.CANDIDATES);
+		assertThat(candidates).extracting(c -> c.get("name")).containsExactly("Shop", "Till",
+				"Clerk → Till");
+		@SuppressWarnings("unchecked")
+		Map<String, Object> shop = (Map<String, Object>) candidates.get(0).get("payload");
+		assertThat(shop).containsEntry("kind", "SYSTEM").containsEntry("external", true)
+				.containsEntry("sources", List.of("UC-ABC123"));
+		@SuppressWarnings("unchecked")
+		Map<String, Object> till = (Map<String, Object>) candidates.get(1).get("payload");
+		assertThat(till).containsEntry("kind", "CONTAINER").containsEntry("parent", "Shop")
+				.containsEntry("external", false).containsEntry("sources", List.of("UC-ABC123"))
+				.containsEntry("invented", List.of("technology"))
+				.containsEntry("reason", "Clerks need it.");
+		assertThat(candidates.get(2)).containsEntry("fragment", "ModelRelationship:clerk → till");
+		@SuppressWarnings("unchecked")
+		Map<String, Object> uses = (Map<String, Object>) candidates.get(2).get("payload");
+		assertThat(uses).containsEntry("from", Map.of("type", "Actor", "name", "Clerk"))
+				.containsEntry("useCases", List.of("Check out"));
+		assertThat(result.metadata().get(DocumentExtractionAssistant.WARNINGS))
+				.isEqualTo(List.of("Is the till offline?"));
 	}
 
 	@Test

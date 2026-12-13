@@ -121,7 +121,8 @@ public class ImportCommand implements Runnable {
     static String summary(ImportSessionDto s) {
         StringBuilder sb = new StringBuilder("Import #").append(s.id()).append(" \"")
                 .append(s.sourceTitle()).append('"')
-                .append("PROPOSE".equals(s.mode()) ? " (drafted from an idea)" : "")
+                .append("PROPOSE".equals(s.mode()) ? " (drafted from an idea)"
+                        : "MODEL".equals(s.mode()) ? " (model proposed from the requirements)" : "")
                 .append(": ").append(s.status());
         if (s.errorSummary() != null) {
             sb.append(" (").append(s.errorSummary()).append(')');
@@ -134,9 +135,10 @@ public class ImportCommand implements Runnable {
         return sb.toString();
     }
 
-    /** {@code requel import start --project P --file F [--title T] [--mode M] [--wait]}. */
+    /** {@code requel import start --project P [--file F] [--title T] [--mode M] [--wait]}. */
     @Command(name = "start", description = "Start importing a .md or .txt file into a project,"
-            + " or (--mode propose) drafting requirements from the rough idea it holds.")
+            + " (--mode propose) drafting requirements from the rough idea it holds, or (--mode"
+            + " model, no file) proposing a C4 model from the project's requirements.")
     static class Start implements Callable<Integer> {
 
         @ParentCommand
@@ -146,9 +148,9 @@ public class ImportCommand implements Runnable {
                 description = "Target project name.")
         String project;
 
-        @Option(names = "--file", required = true, paramLabel = "FILE",
+        @Option(names = "--file", paramLabel = "FILE",
                 description = "The document: a Markdown (.md), text (.txt), Word (.docx) or PDF"
-                        + " (.pdf) file.")
+                        + " (.pdf) file. Required, except with --mode model.")
         Path file;
 
         @Option(names = "--title", paramLabel = "TITLE",
@@ -159,7 +161,9 @@ public class ImportCommand implements Runnable {
         @Option(names = "--mode", paramLabel = "MODE", defaultValue = "extract",
                 description = "extract (default): the requirements the document states. propose:"
                         + " the requirements a rough idea implies, each quoting the idea or"
-                        + " marked inferred with the assumption it rests on.")
+                        + " marked inferred with the assumption it rests on. model: a C4 model"
+                        + " (systems, containers, relationships) from the project's requirements;"
+                        + " takes no file.")
         String mode;
 
         @Option(names = "--wait", description = "Wait for the extraction to finish.")
@@ -175,8 +179,24 @@ public class ImportCommand implements Runnable {
         @Override
         public Integer call() {
             String normalizedMode = mode == null ? "EXTRACT" : mode.strip().toUpperCase(Locale.ROOT);
-            if (!normalizedMode.equals("EXTRACT") && !normalizedMode.equals("PROPOSE")) {
-                System.err.println("--mode must be extract or propose, not " + mode);
+            if (!List.of("EXTRACT", "PROPOSE", "MODEL").contains(normalizedMode)) {
+                System.err.println("--mode must be extract, propose or model, not " + mode);
+                return ExitCode.USAGE;
+            }
+            Map<String, Object> input = new HashMap<>();
+            if (normalizedMode.equals("MODEL")) {
+                if (file != null) {
+                    System.err.println("--mode model proposes from the project's requirements;"
+                            + " leave out --file.");
+                    return ExitCode.USAGE;
+                }
+                if (title != null) {
+                    input.put("sourceTitle", title);
+                }
+                return start(input);
+            }
+            if (file == null) {
+                System.err.println("--file is required to import a document or draft from an idea.");
                 return ExitCode.USAGE;
             }
             String mediaType = mediaType(file);
@@ -186,7 +206,6 @@ public class ImportCommand implements Runnable {
                                 ? " (save a .doc as .docx in Word)" : "") + ": " + file);
                 return ExitCode.USAGE;
             }
-            Map<String, Object> input = new HashMap<>();
             try {
                 if (DOCX.equals(mediaType) || PDF.equals(mediaType)) {
                     input.put("contentBase64",
@@ -203,6 +222,12 @@ public class ImportCommand implements Runnable {
             input.put("mediaType", mediaType);
             input.put("fileName", file.getFileName().toString());
             input.put("mode", normalizedMode);
+            return start(input);
+        }
+
+        private Integer start(Map<String, Object> input) {
+            input.put("projectName", project);
+            input.putIfAbsent("mode", "MODEL");
             try {
                 ImportSessionDto session = parent.mapper.convertValue(parent.commands()
                         .execute(new GatewayRequest("StartDocumentImport", input)).result(),
@@ -267,11 +292,23 @@ public class ImportCommand implements Runnable {
                         + " \"" + c.name() + "\"" + (c.matchedEntityId() != null
                                 ? "  (updates " + c.entityType() + " " + c.matchedEntityId() + ")"
                                 : "")
-                        + (c.inferred() ? "  [inferred]"
+                        + (c.reason() != null ? (c.inferred() ? "  [invented]" : "")
+                                : c.inferred() ? "  [inferred]"
                                 : c.excerptFound() ? "" : "  [excerpt not in the document]")
                         + (c.applyStatus() != null ? "  -> " + c.applyStatus() : ""));
                 if (c.assumption() != null && !c.assumption().isBlank()) {
                     System.out.println("      assumes: " + c.assumption());
+                }
+                // #587: why a model element or relationship is proposed, from what, what's invented
+                if (c.reason() != null && !c.reason().isBlank()) {
+                    System.out.println("      reason: " + c.reason());
+                }
+                if (c.sources() != null && !c.sources().isEmpty()) {
+                    System.out.println("      from: " + String.join(", ", c.sources())
+                            + (c.sourcesFound() ? "" : "  [a key is not in the requirements]"));
+                }
+                if (c.invented() != null && !c.invented().isEmpty()) {
+                    System.out.println("      invented: " + String.join(", ", c.invented()));
                 }
             }
             return ExitCode.SUCCESS;

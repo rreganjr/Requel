@@ -46,6 +46,14 @@ public record DocumentImportTarget(Long sessionId, Long projectId, String source
 	public static final List<String> ENTITY_TYPES = List.of("Actor", "GlossaryTerm", "Goal",
 			"Story", "UseCase");
 
+	/** #587: the entity types a model proposal creates, in the order they are applied. */
+	public static final List<String> MODEL_ENTITY_TYPES = List.of("SolutionElement",
+			"ModelRelationship");
+
+	/** #587: every type a session can apply, in apply order. */
+	public static final List<String> APPLY_ORDER = List.of("Actor", "GlossaryTerm", "Goal",
+			"Story", "UseCase", "SolutionElement", "ModelRelationship");
+
 	public DocumentImportTarget {
 		existingNames = existingNames == null ? Map.of() : Map.copyOf(existingNames);
 	}

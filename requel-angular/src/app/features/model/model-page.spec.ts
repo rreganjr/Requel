@@ -29,6 +29,7 @@ import { ModelRelationshipService } from '../../core/model-relationship.service'
 import { PermissionService } from '../../core/permission.service';
 import { ProjectService } from '../../core/project.service';
 import { CommandService } from '../../core/command.service';
+import { DocumentImportService } from '../../core/document-import.service';
 import { SolutionElementDto } from '../../models/solution-element';
 
 const flush = () => new Promise(r => setTimeout(r, 0));
@@ -50,6 +51,7 @@ describe('ModelPageComponent (#584)', () => {
   let commands: { execute: ReturnType<typeof vi.fn> };
   let permissions: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn> };
   let messages: { add: ReturnType<typeof vi.fn> };
+  let imports: { availability: ReturnType<typeof vi.fn>; startModel: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: ModelPageComponent;
@@ -61,6 +63,10 @@ describe('ModelPageComponent (#584)', () => {
     commands = { execute: vi.fn().mockResolvedValue({ success: true, entity: null }) };
     permissions = { loadForProject: vi.fn().mockResolvedValue(undefined), canEdit: vi.fn().mockReturnValue(true) };
     messages = { add: vi.fn() };
+    imports = {
+      availability: vi.fn().mockResolvedValue({ available: true, reason: null }),
+      startModel: vi.fn().mockResolvedValue({ success: true, entity: { id: 31 } }),
+    };
     TestBed.configureTestingModule({
       imports: [ModelPageComponent],
       providers: [
@@ -73,6 +79,7 @@ describe('ModelPageComponent (#584)', () => {
         { provide: PermissionService, useValue: permissions },
         { provide: ProjectService, useValue: { notifyTreeChanged: vi.fn() } },
         { provide: MessageService, useValue: messages },
+        { provide: DocumentImportService, useValue: imports },
       ],
     });
     fixture = TestBed.createComponent(ModelPageComponent);
@@ -100,6 +107,43 @@ describe('ModelPageComponent (#584)', () => {
     expect(rows[0].textContent).toContain('Customer → Web App');
     expect(rows[0].textContent).toContain('HTTPS');
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/model/relationships/9');
+  });
+
+  describe('proposing a model (#587)', () => {
+    it('starts a proposal and opens its review', async () => {
+      const el = await render();
+      expect(el.querySelector('[data-testid="model-propose"]')).not.toBeNull();
+      await comp.onPropose();
+      expect(imports.availability).toHaveBeenCalledWith('proj1', 'MODEL');
+      expect(imports.startModel).toHaveBeenCalledWith('proj1');
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'imports', 31]);
+    });
+
+    it('says why it cannot run, without starting one', async () => {
+      imports.availability.mockResolvedValue({ available: false,
+        reason: 'AI is off on this server, so a model can\'t be proposed.' });
+      await render();
+      await comp.onPropose();
+      fixture.detectChanges();
+      expect(imports.startModel).not.toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="model-propose-message"]')
+        ?.textContent).toContain('AI is off');
+    });
+
+    it('shows a refused start, such as a project with no use cases', async () => {
+      imports.startModel.mockResolvedValue({ success: false, error: 'Add use cases first: a model is proposed from them.' });
+      await render();
+      await comp.onPropose();
+      fixture.detectChanges();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(comp.proposeMessage()).toContain('Add use cases first');
+    });
+
+    it('is not offered to someone who cannot edit the model', async () => {
+      permissions.canEdit.mockReturnValue(false);
+      const el = await render();
+      expect(el.querySelector('[data-testid="model-propose"]')).toBeNull();
+    });
   });
 
   it('explains that the model is optional when it is empty', async () => {

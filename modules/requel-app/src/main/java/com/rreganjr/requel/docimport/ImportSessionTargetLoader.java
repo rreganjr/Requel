@@ -76,7 +76,8 @@ public class ImportSessionTargetLoader implements AssistantTargetLoader {
 		}
 		DocumentImportSession s = session.get();
 		return Optional.of(new DocumentImportTarget(s.getId(), s.getProjectId(),
-				s.getSourceTitle(), s.getText(), DocumentImportService.existingNames(project),
+				s.getSourceTitle(), s.getText(), DocumentImportService.existingNames(project,
+						s.getMode()),
 				maxChunkChars));
 	}
 }
