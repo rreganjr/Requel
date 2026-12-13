@@ -287,4 +287,218 @@ class ImportCommandTest {
 		return new ImportCandidateDto(id, id.intValue(), "Goal", "Goal " + id, Map.of(), null,
 				"Goal:goal " + id, "x", true, null, null, null, decision, null, null, null, null, false);
 	}
+
+	// ---- #565: output formats, failures and the wait ------------------------------------------
+
+	/** Runs {@code body} with System.out and System.err captured; returns {out, err}. */
+	private static String[] captured(java.util.concurrent.Callable<Integer> body, int expectedExit)
+			throws Exception {
+		java.io.PrintStream out = System.out;
+		java.io.PrintStream err = System.err;
+		java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+		java.io.ByteArrayOutputStream e = new java.io.ByteArrayOutputStream();
+		System.setOut(new java.io.PrintStream(o, true, StandardCharsets.UTF_8));
+		System.setErr(new java.io.PrintStream(e, true, StandardCharsets.UTF_8));
+		try {
+			assertThat(body.call()).isEqualTo(expectedExit);
+		} finally {
+			System.setOut(out);
+			System.setErr(err);
+		}
+		return new String[] { o.toString(StandardCharsets.UTF_8), e.toString(StandardCharsets.UTF_8) };
+	}
+
+	private ImportCommand.Start start(CommandGateway commands, QueryGateway queries) {
+		ImportCommand.Start start = new ImportCommand.Start();
+		start.parent = command(commands, queries);
+		start.project = "Demo";
+		start.timeoutSeconds = 600;
+		return start;
+	}
+
+	@Test
+	void theBareCommandPrintsItsUsageAndTheDefaultGatewaysAreRest() throws Exception {
+		ImportCommand bare = new ImportCommand();
+		bare.parent = new RequelCli();
+		bare.parent.url = "http://localhost:8080";
+		String[] printed = captured(() -> {
+			bare.run();
+			return 0;
+		}, 0);
+		assertThat(printed[1]).contains("Use: requel import start|show|apply");
+		assertThat(bare.commands()).isInstanceOf(com.rreganjr.requel.gateway.rest.RestCommandGateway.class);
+		assertThat(bare.queries()).isInstanceOf(com.rreganjr.requel.gateway.rest.RestQueryGateway.class);
+	}
+
+	@Test
+	void startNeedsAFileExceptForAModelAndSaysWhenItCannotReadOne() throws Exception {
+		ImportCommand.Start noFile = start(request -> {
+			throw new AssertionError("nothing is sent");
+		}, mock(QueryGateway.class));
+		assertThat(captured(noFile::call, ExitCode.USAGE)[1]).contains("--file is required");
+
+		ImportCommand.Start missing = start(request -> {
+			throw new AssertionError("nothing is sent");
+		}, mock(QueryGateway.class));
+		missing.file = dir.resolve("gone.md");
+		assertThat(captured(missing::call, ExitCode.USAGE)[1]).contains("Could not read").contains("gone.md");
+	}
+
+	@Test
+	void startUsesTheGivenTitleAndAModelKeepsItsTitle() throws Exception {
+		ImportCommand.Start titled = start(request -> new GatewayResult(request.commandType(),
+				session("EXTRACTING", List.of())), mock(QueryGateway.class));
+		titled.file = Files.writeString(dir.resolve("v2.md"), "x");
+		titled.title = "Library spec";
+		titled.mode = " Extract ";
+		captured(titled::call, ExitCode.SUCCESS);
+
+		ImportCommand.Start model = start(request -> new GatewayResult(request.commandType(),
+				session("EXTRACTING", List.of())), mock(QueryGateway.class));
+		model.mode = "MODEL";
+		model.title = "Shop model";
+		captured(model::call, ExitCode.SUCCESS);
+
+		@SuppressWarnings("unchecked")
+		Map<String, Object> first = (Map<String, Object>) sent.get(0).input();
+		@SuppressWarnings("unchecked")
+		Map<String, Object> second = (Map<String, Object>) sent.get(1).input();
+		assertThat(first).containsEntry("sourceTitle", "Library spec").containsEntry("mode", "EXTRACT");
+		assertThat(second).containsEntry("sourceTitle", "Shop model").containsEntry("mode", "MODEL");
+	}
+
+	@Test
+	void startPrintsJsonWhenAskedAndTheReviewHintWhenReady() throws Exception {
+		ImportCommand.Start json = start(request -> new GatewayResult(request.commandType(),
+				session("READY", List.of())), mock(QueryGateway.class));
+		json.file = Files.writeString(dir.resolve("a.md"), "x");
+		json.parent.parent.output = OutputFormat.JSON;
+		String out = captured(json::call, ExitCode.SUCCESS)[0];
+		assertThat(out).contains("\"status\" : \"READY\"").contains("\"id\" : 7");
+
+		ImportCommand.Start text = start(request -> new GatewayResult(request.commandType(),
+				session("READY", List.of())), mock(QueryGateway.class));
+		text.file = Files.writeString(dir.resolve("b.md"), "x");
+		assertThat(captured(text::call, ExitCode.SUCCESS)[0])
+				.contains("Import #7 \"library.md\": READY, 0 candidates (0 accepted, 0 rejected, 0 pending)")
+				.contains("Review with: requel import show --project \"Demo\" --session 7");
+	}
+
+	@Test
+	void aFailedExtractionExitsWithARequestErrorAndShowsWhy() throws Exception {
+		ImportSessionDto failed = new ImportSessionDto(7L, "Demo", "library.md", "library.md",
+				"text/markdown", "FAILED", "the model did not answer", "ron", new Date(0), new Date(0),
+				0, 0, 0, 0, List.of(), List.of(), "EXTRACT");
+		ImportCommand.Start start = start(request -> new GatewayResult(request.commandType(), failed),
+				mock(QueryGateway.class));
+		start.file = Files.writeString(dir.resolve("c.md"), "x");
+		assertThat(captured(start::call, ExitCode.REQUEST_ERROR)[0])
+				.contains("FAILED (the model did not answer)").doesNotContain("Review with");
+	}
+
+	@Test
+	void theWaitStopsAtTheTimeoutAndWhenInterrupted() throws Exception {
+		QueryGateway queries = mock(QueryGateway.class);
+		when(queries.getImportSession("Demo", 7L)).thenReturn(session("EXTRACTING", List.of()));
+		ImportCommand.Start timeout = start(request -> new GatewayResult(request.commandType(),
+				session("EXTRACTING", List.of())), queries);
+		timeout.file = Files.writeString(dir.resolve("d.md"), "x");
+		timeout.waitForIt = true;
+		timeout.timeoutSeconds = 0;
+		assertThat(captured(timeout::call, ExitCode.SUCCESS)[0])
+				.contains("Import #7 \"library.md\": EXTRACTING").doesNotContain("candidates");
+		org.mockito.Mockito.verifyNoInteractions(queries);
+
+		ImportCommand.Start interrupted = start(request -> new GatewayResult(request.commandType(),
+				session("EXTRACTING", List.of())), queries);
+		interrupted.file = Files.writeString(dir.resolve("e.md"), "x");
+		interrupted.waitForIt = true;
+		Thread.currentThread().interrupt();
+		try {
+			assertThat(interrupted.call()).isEqualTo(ExitCode.REQUEST_ERROR);
+			assertThat(Thread.currentThread().isInterrupted()).isTrue();
+		} finally {
+			Thread.interrupted();
+		}
+	}
+
+	@Test
+	void aGatewayErrorIsPrintedWithItsExitCode() throws Exception {
+		ImportCommand.Start start = start(request -> {
+			throw new com.rreganjr.requel.gateway.GatewayException(
+					com.rreganjr.requel.gateway.GatewayException.Kind.UNAUTHORIZED, "sign in first");
+		}, mock(QueryGateway.class));
+		start.file = Files.writeString(dir.resolve("f.md"), "x");
+		assertThat(captured(start::call, ExitCode.AUTH)[1]).contains("Error [UNAUTHORIZED]: sign in first");
+
+		ImportCommand.Apply apply = new ImportCommand.Apply();
+		apply.parent = command(request -> {
+			throw new com.rreganjr.requel.gateway.GatewayException(
+					com.rreganjr.requel.gateway.GatewayException.Kind.NOT_FOUND, "no import 7");
+		}, mock(QueryGateway.class));
+		apply.project = "Demo";
+		apply.session = 7L;
+		assertThat(captured(apply::call, ExitCode.REQUEST_ERROR)[1]).contains("Error [NOT_FOUND]: no import 7");
+	}
+
+	@Test
+	void showListsWarningsMatchesExcerptsAndApplyResultsOrJson() throws Exception {
+		ImportCandidateDto updates = new ImportCandidateDto(1L, 1, "Goal", "Lend tools", Map.of(), null,
+				"Goal:lend tools", "lend", true, 42L, "Lend tools", "old", "ACCEPTED", "UPDATED", null,
+				42L, null, false);
+		ImportCandidateDto unbacked = new ImportCandidateDto(2L, 2, "Story", "Pay a fine", Map.of(), null,
+				"Story:pay a fine", "fines", false, null, null, null, "PENDING", null, null, null, " ",
+				false);
+		ImportSessionDto ready = new ImportSessionDto(7L, "Demo", "library.md", "library.md",
+				"text/markdown", "READY", null, "ron", new Date(0), new Date(0), 2, 1, 0, 1,
+				List.of("The document was cut at 50,000 characters."), List.of(updates, unbacked), "EXTRACT");
+		QueryGateway queries = mock(QueryGateway.class);
+		when(queries.getImportSession("Demo", 7L)).thenReturn(ready);
+		ImportCommand.Show show = new ImportCommand.Show();
+		show.parent = command(request -> null, queries);
+		show.project = "Demo";
+		show.session = 7L;
+
+		assertThat(captured(show::call, ExitCode.SUCCESS)[0])
+				.contains("  ! The document was cut at 50,000 characters.")
+				.contains("#1  ACCEPTED  Goal \"Lend tools\"  (updates Goal 42)  -> UPDATED")
+				.contains("#2  PENDING  Story \"Pay a fine\"  [excerpt not in the document]")
+				.doesNotContain("assumes:");
+
+		show.parent.parent.output = OutputFormat.JSON;
+		assertThat(captured(show::call, ExitCode.SUCCESS)[0]).contains("\"warnings\" : [");
+	}
+
+	@Test
+	void applyReportsEachOutcomeKeepsAConflictedImportAndFailsOnARefusal() throws Exception {
+		ImportCandidateDto refused = new ImportCandidateDto(3L, 3, "Goal", "Audit", Map.of(), null,
+				"Goal:audit", "x", true, null, null, null, "ACCEPTED", "REFUSED",
+				"You may not edit goals in Demo.", null, null, false);
+		ImportCandidateDto quiet = candidate(4L, "ACCEPTED");
+		QueryGateway queries = mock(QueryGateway.class);
+		when(queries.getImportSession("Demo", 7L)).thenReturn(session("READY", List.of(quiet)));
+		ImportCommand.Apply apply = new ImportCommand.Apply();
+		apply.parent = command(request -> new GatewayResult(request.commandType(),
+				new ApplyDocumentImportResultDto(7L, true, 1, 2, 3, 4, 5, 1, 0, List.of(refused, quiet))),
+				queries);
+		apply.project = "Demo";
+		apply.session = 7L;
+		apply.acceptAll = true;
+
+		assertThat(captured(apply::call, ExitCode.REQUEST_ERROR)[0])
+				.contains("Created 1, updated 2, unchanged 3, conflicts 4, ambiguous 5, refused 1, failed 0."
+						+ " The import is kept until its conflicts are resolved.")
+				.contains("#3 Goal \"Audit\": REFUSED - You may not edit goals in Demo.")
+				.doesNotContain("#4 Goal");
+		assertThat(sent).extracting(GatewayRequest::commandType).containsExactly("ApplyDocumentImport");
+
+		sent.clear();
+		ImportCommand.Apply json = new ImportCommand.Apply();
+		json.parent = command(request -> new GatewayResult(request.commandType(),
+				new ApplyDocumentImportResultDto(7L, false, 1, 0, 0, 0, 0, 0, 0, List.of())), queries);
+		json.parent.parent.output = OutputFormat.JSON;
+		json.project = "Demo";
+		json.session = 7L;
+		assertThat(captured(json::call, ExitCode.SUCCESS)[0]).contains("\"created\" : 1");
+	}
 }

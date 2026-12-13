@@ -652,6 +652,56 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 				.map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::id).toList());
 	}
 
+	// ---- #565: the neighbors read, for each type, and the report run's refusals -------------------
+
+	private static List<Long> refIds(List<com.rreganjr.requel.service.api.dto.EntityReferenceDto> refs) {
+		return refs.stream().map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::id).toList();
+	}
+
+	@Test
+	void theNeighborsReadNamesEachTypesLinks() {
+		authenticate(readerUsername);
+		var supporting = queryGateway.getEntityNeighbors(projectName, "Goal", supportingGoalId);
+		assertEquals(List.of(supportedGoalId), refIds(supporting.get("relationsFromThisGoal")));
+		assertTrue(refIds(supporting.get("referencedBy")).contains(storyId), supporting.toString());
+		assertEquals(List.of(supportingGoalId), refIds(queryGateway.getEntityNeighbors(projectName,
+				"Goal", supportedGoalId).get("relationsToThisGoal")));
+
+		var story = queryGateway.getEntityNeighbors(projectName, "Story", storyId);
+		assertEquals(List.of(supportingGoalId), refIds(story.get("goals")));
+		assertEquals(List.of(actorId), refIds(story.get("actors")));
+
+		var actor = queryGateway.getEntityNeighbors(projectName, "Actor", actorId);
+		assertTrue(refIds(actor.get("referencedByUseCases")).contains(useCaseId), actor.toString());
+		assertTrue(refIds(actor.get("referencedByStories")).contains(storyId), actor.toString());
+
+		var useCase = queryGateway.getEntityNeighbors(projectName, "UseCase", useCaseId);
+		assertEquals(List.of(primaryScenarioId, alternativeScenarioId), refIds(useCase.get("scenarios")));
+
+		assertEquals(List.of(sharedStepId, subScenarioId), refIds(queryGateway.getEntityNeighbors(
+				projectName, "Scenario", alternativeScenarioId).get("steps")));
+
+		assertEquals(List.of(canonicalTermId), refIds(queryGateway.getEntityNeighbors(projectName,
+				"GlossaryTerm", alternateTermId).get("canonicalTerm")));
+		assertTrue(refIds(queryGateway.getEntityNeighbors(projectName, "GlossaryTerm", canonicalTermId)
+				.get("alternateTerms")).contains(alternateTermId));
+	}
+
+	@Test
+	void aReportRunNamesAMissingProjectAndRefusesAnOutsider() {
+		authenticate(readerUsername);
+		org.springframework.web.server.ResponseStatusException missing = assertThrows(
+				org.springframework.web.server.ResponseStatusException.class,
+				() -> queryGateway.runReport("no-such-project-" + System.nanoTime(), "agents-md", null));
+		assertEquals(404, missing.getStatusCode().value());
+
+		authenticate(outsiderUsername);
+		org.springframework.web.server.ResponseStatusException refused = assertThrows(
+				org.springframework.web.server.ResponseStatusException.class,
+				() -> queryGateway.runReport(projectName, "agents-md", java.util.Map.of()));
+		assertEquals(403, refused.getStatusCode().value());
+	}
+
 	// ---- helpers ---------------------------------------------------------------------------------
 
 	private com.rreganjr.requel.project.SolutionElement createElement(User admin, Project project,

@@ -89,7 +89,8 @@ public class UserSetImpl implements UserSet {
 	public boolean addAll(Collection<? extends User> c) {
 		boolean rval = false;
 		for (User u : c) {
-			rval = (rval || add(u));
+			// #565: add first; `rval || add(u)` stopped adding after the first change.
+			rval = add(u) || rval;
 		}
 		return rval;
 	}
@@ -160,7 +161,8 @@ public class UserSetImpl implements UserSet {
 	public boolean removeAll(Collection<?> c) {
 		boolean rval = false;
 		for (Object o : c) {
-			rval = (rval || remove(o));
+			// #565: remove first; `rval || remove(o)` stopped removing after the first change.
+			rval = remove(o) || rval;
 		}
 		return rval;
 	}

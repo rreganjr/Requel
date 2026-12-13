@@ -13,6 +13,9 @@ Set up in #321.
   in another module is counted where it lives.
 - One package is excluded: `com/rreganjr/nlp/impl/**`. The reason is below.
 - CI fails if a module with main code is missing from the aggregate.
+- The floor is 80%: `codecov.yml` sets an 80% target for the whole backend (`project`) and for each
+  change's new and changed lines (`patch`), so a PR that takes either under 80% gets a failing
+  Codecov check (#565).
 
 ## How it is built
 
@@ -61,3 +64,17 @@ Add the new module as a dependency of `modules/coverage-report/pom.xml`. `report
 only the modules that pom declares directly; one reached only transitively is left out, which is how
 `assistant-api`, `assistant-core` and `gateway-api` fell out of the old aggregate in `requel-app`.
 The CI check catches a module that is forgotten.
+
+## The 80% floor
+
+`codecov.yml` at the root holds it. Codecov posts two checks on every PR:
+
+- **`codecov/project`:** the backend figure after the change. It fails below 80%.
+- **`codecov/patch`:** the share of the PR's new and changed lines that a test runs. It fails below
+  80%, so a change can't lower the figure by adding untested code even while the project is above
+  the floor.
+
+After a test run, `mvn verify -DskipTests -pl modules/coverage-report -am` rebuilds the
+aggregate, so a file's lines can be checked before pushing. Removing code nothing calls counts too:
+a deleted line is one the figure no longer has to cover.
+

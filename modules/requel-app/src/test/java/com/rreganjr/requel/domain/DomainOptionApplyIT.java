@@ -268,6 +268,176 @@ public class DomainOptionApplyIT extends AbstractIntegrationTestCase {
 		assertThat(sourceOf(project, "UseCase", "Publish a page").getFragment()).isEqualTo("1/q1/o2");
 	}
 
+	/**
+	 * #565: the links between what an option copies, and to what the project already has. A goal
+	 * relation both ways (to a goal the project had, from one it had), an actor's goals, a story's
+	 * actors, goals and scenarios, and a use case's goals, actors and stories; a same-named use
+	 * case with no description gets the domain's. Applying it again adds no second link.
+	 */
+	@Test
+	void anOptionLinksWhatItCopiesToEachOtherAndToTheProjectsEntities() throws Exception {
+		String key = "links-" + ts;
+		String domain = """
+				<?xml version="1.0" encoding="UTF-8"?>
+				<domain xmlns="http://www.rreganjr.com/requel" key="%s" version="1">
+				    <name>Links %s</name>
+				    <description>Links between copied entities.</description>
+				    <goals>
+				        <goal id="G1" revision="1">
+				            <text>Every order placed by noon ships the same day.</text>
+				            <name>Orders ship the same day</name>
+				            <goalRelations>
+				                <goalRelation relationType="Refines" toGoal="G2"/>
+				            </goalRelations>
+				        </goal>
+				        <goal id="G2" revision="1">
+				            <text>Customers trust the shop with their orders.</text>
+				            <name>Customers trust the shop</name>
+				        </goal>
+				        <goal id="G3" revision="1">
+				            <text>Stock is counted every day.</text>
+				            <name>Stock is counted daily</name>
+				            <goalRelations>
+				                <goalRelation relationType="Supports" toGoal="G1"/>
+				            </goalRelations>
+				        </goal>
+				    </goals>
+				    <actors>
+				        <actor id="A1" revision="1">
+				            <text>Someone who packs and ships orders.</text>
+				            <goals><goalRef>G1</goalRef></goals>
+				            <name>Clerk</name>
+				        </actor>
+				    </actors>
+				    <stories>
+				        <story id="S1" storyType="Success" revision="1">
+				            <text>A clerk ships an order placed this morning.</text>
+				            <actors><actorRef>A1</actorRef></actors>
+				            <goals><goalRef>G1</goalRef></goals>
+				            <name>Clerk ships a morning order</name>
+				            <scenarios><scenarioRef>SC1</scenarioRef></scenarios>
+				        </story>
+				    </stories>
+				    <scenarios>
+				        <step id="P1" scenarioType="Primary" revision="1">
+				            <name>The clerk packs the order</name>
+				        </step>
+				        <step id="P2" scenarioType="Primary" revision="1">
+				            <name>The clerk hands the parcel to the carrier</name>
+				        </step>
+				        <scenario id="SC1" scenarioType="Primary" revision="1">
+				            <name>Pack and hand over an order</name>
+				            <steps>
+				                <stepRef>P1</stepRef>
+				                <stepRef>P2</stepRef>
+				            </steps>
+				        </scenario>
+				    </scenarios>
+				    <usecases>
+				        <usecase id="UC1" revision="1">
+				            <text>A clerk ships an order.</text>
+				            <actors><actorRef>A1</actorRef></actors>
+				            <goals><goalRef>G1</goalRef></goals>
+				            <name>Ship an order</name>
+				            <primaryActorRef>A1</primaryActorRef>
+				            <stories><storyRef>S1</storyRef></stories>
+				        </usecase>
+				        <usecase id="UC2" revision="1">
+				            <text>A clerk refunds a returned order.</text>
+				            <name>Refund an order</name>
+				            <primaryActorRef>A1</primaryActorRef>
+				        </usecase>
+				    </usecases>
+				    <questions>
+				        <question severity="HIGH">
+				            <text>Does the shop ship physical goods?</text>
+				            <option id="O-SHIP">
+				                <text>Yes</text>
+				                <adds>
+				                    <ref id="G1"/>
+				                    <ref id="G2"/>
+				                    <ref id="A1"/>
+				                    <ref id="S1"/>
+				                    <ref id="SC1"/>
+				                    <ref id="UC1"/>
+				                    <ref id="UC2"/>
+				                </adds>
+				            </option>
+				        </question>
+				    </questions>
+				</domain>
+				""".formatted(key, ts);
+		asUser("admin", () -> commandGateway.execute(new GatewayRequest("LoadDomain",
+				Map.of("content", domain), "apply-it")));
+		Project project = createProject("apply-links");
+		createGoal(project, "Customers trust the shop", "");
+		createGoal(project, "Stock is counted daily", "We count stock daily.");
+		createActor(project, "Clerk", "Our clerk.");
+		createUseCase(project, "Refund an order", "Clerk");
+
+		Long issueId = raiseFirstQuestion(project, key);
+		resolve("admin", project, issueId, "Yes");
+
+		inTransaction(() -> {
+			Project p = reload(project);
+			Goal ship = getProjectRepository().findGoalByProjectOrDomainAndName(p, "Orders ship the same day");
+			Goal trust = getProjectRepository().findGoalByProjectOrDomainAndName(p, "Customers trust the shop");
+			Goal stock = getProjectRepository().findGoalByProjectOrDomainAndName(p, "Stock is counted daily");
+			assertThat(relations(ship)).containsExactly("Refines Customers trust the shop");
+			assertThat(relations(stock)).containsExactly("Supports Orders ship the same day");
+			assertThat(trust.getText()).isEqualTo("Customers trust the shop with their orders.");
+
+			Actor clerk = getProjectRepository().findActorByProjectOrDomainAndName(p, "Clerk");
+			assertThat(clerk.getText()).isEqualTo("Our clerk.");
+			assertThat(names(clerk.getGoals())).containsExactly("Orders ship the same day");
+
+			com.rreganjr.requel.project.Story story = single(p.getStories());
+			assertThat(names(story.getActors())).containsExactly("Clerk");
+			assertThat(names(story.getGoals())).containsExactly("Orders ship the same day");
+			assertThat(story.getScenarios()).extracting(Scenario::getName)
+					.containsExactly("Pack and hand over an order");
+
+			UseCase shipIt = getProjectRepository().findUseCaseByProjectOrDomainAndName(p, "Ship an order");
+			assertThat(shipIt.getPrimaryActor().getName()).isEqualTo("Clerk");
+			assertThat(names(shipIt.getActors())).containsExactly("Clerk");
+			assertThat(names(shipIt.getGoals())).containsExactly("Orders ship the same day");
+			assertThat(names(shipIt.getStories())).containsExactly("Clerk ships a morning order");
+
+			UseCase refund = getProjectRepository().findUseCaseByProjectOrDomainAndName(p, "Refund an order");
+			assertThat(refund.getText()).isEqualTo("A clerk refunds a returned order.");
+			return null;
+		});
+		Map<String, Integer> before = counts(project);
+		int relationsBefore = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM goal_relations",
+				Integer.class);
+
+		resolve("admin", project, issueId, "Yes");
+
+		assertThat(counts(project)).isEqualTo(before);
+		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM goal_relations", Integer.class))
+				.isEqualTo(relationsBefore);
+	}
+
+	private static List<String> relations(Goal goal) {
+		return goal.getRelationsFromThisGoal().stream()
+				.map(r -> r.getRelationType().name() + " " + r.getToGoal().getName()).sorted().toList();
+	}
+
+	private static List<String> names(java.util.Collection<? extends com.rreganjr.requel.project.ProjectOrDomainEntity> entities) {
+		return entities.stream().map(com.rreganjr.requel.project.ProjectOrDomainEntity::getName).sorted().toList();
+	}
+
+	private void createUseCase(Project project, String name, String primaryActor) throws Exception {
+		com.rreganjr.requel.project.command.EditUseCaseCommand cmd = getProjectCommandFactory()
+				.newEditUseCaseCommand();
+		cmd.setEditedBy(admin);
+		cmd.setProjectOrDomain(project);
+		cmd.setName(name);
+		cmd.setText("");
+		cmd.setPrimaryActorName(primaryActor);
+		getCommandHandler().execute(cmd);
+	}
+
 	@Test
 	void resolvingAgainOrTheFollowOnNeverDuplicates() throws Exception {
 		Project project = createProject("apply-again");

@@ -183,6 +183,27 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 				.andExpect(status().isNotFound());
 	}
 
+	/** #565: one definition, with the bundled baseline when its key is bundled; 404s otherwise. */
+	@Test
+	void aSystemAdminReadsOneDefinitionWithItsBundledBaseline() throws Exception {
+		String base = "/api/admin/organizations/" + organization + "/definitions/";
+		JsonNode bundled = read(adminToken, base + BUNDLED_GOAL);
+		assertThat(bundled.path("definition").path("key").asText()).isEqualTo(BUNDLED_GOAL);
+		assertThat(bundled.path("bundled").path("key").asText()).isEqualTo(BUNDLED_GOAL);
+
+		result(command(adminToken, "CreateAssistantDefinition", policy("org-only-read"))
+				.andExpect(status().isOk()));
+		JsonNode own = read(adminToken, base + "org-only-read");
+		assertThat(own.path("definition").path("source").asText()).isEqualTo("ORGANIZATION");
+		assertThat(own.path("bundled").isNull() || own.path("bundled").isMissingNode()).isTrue();
+
+		mockMvc.perform(get(base + "no-such-key").header("Authorization", "Bearer " + adminToken))
+				.andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/admin/organizations/no-such-org-" + organization
+				+ "/definitions/" + BUNDLED_GOAL).header("Authorization", "Bearer " + adminToken))
+				.andExpect(status().isNotFound());
+	}
+
 	@Test
 	void anOrganizationsWritesMeetTheProjectRules() throws Exception {
 		Map<String, Object> bad = new HashMap<>(policy("Not A Key"));

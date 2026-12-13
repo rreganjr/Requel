@@ -100,6 +100,21 @@ public class StoryScenariosIT extends AbstractIntegrationTestCase {
 		assertEquals(List.of(), scenarioIds(story));
 	}
 
+	/** #565: removing names the other project's scenario, and changes nothing. */
+	@Test
+	void removingAScenarioFromAnotherProjectIsRefused() throws Exception {
+		Project project = createProject("story-scn-rm-mine");
+		Project other = createProject("story-scn-rm-theirs");
+		Story story = createStory(project, "Check out");
+		Scenario mine = createScenario(project, "Pay", ScenarioType.Primary);
+		Scenario theirs = createScenario(other, "Pay", ScenarioType.Primary);
+		add(story, mine);
+
+		Exception refused = assertThrows(Exception.class, () -> remove(story, theirs));
+		assertTrue(String.valueOf(refused.getMessage()).contains("another project"), refused.getMessage());
+		assertEquals(List.of(mine.getId()), scenarioIds(story));
+	}
+
 	@Test
 	void deletingAScenarioUnlinksItFromItsStories() throws Exception {
 		Project project = createProject("story-scn-del-scn");

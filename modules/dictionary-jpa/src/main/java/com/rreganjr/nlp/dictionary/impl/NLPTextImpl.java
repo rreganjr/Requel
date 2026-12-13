@@ -409,7 +409,8 @@ public class NLPTextImpl implements NLPText, Comparable<NLPText> {
 
 	@Override
 	public void setDictionaryWordSenseRelationInfo(Set<SenseRelationInfo> relationInfo) {
-		this.dictionaryWordSenseRelationInfo = dictionaryWordSenseRelationInfo;
+		// #565: this assigned the field to itself, so the relation info was never kept.
+		this.dictionaryWordSenseRelationInfo = relationInfo;
 	}
 
 	@Override
@@ -494,8 +495,11 @@ public class NLPTextImpl implements NLPText, Comparable<NLPText> {
 		if (is(GrammaticalStructureLevel.WORD)) {
 			return lexicalErrors;
 		} else {
+			// #565: any word's errors count; this used to return the first word's.
 			for (NLPText leaf : getLeaves()) {
-				return leaf.hasLexicalErrors();
+				if (leaf.hasLexicalErrors()) {
+					return true;
+				}
 			}
 		}
 		return false;

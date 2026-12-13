@@ -50,6 +50,7 @@ import org.xml.sax.SAXNotSupportedException;
 import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.XMLReaderFactory;
 
+import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.project.Project;
@@ -128,6 +129,10 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 	@Override
 	public void execute() {
 		ReportGenerator reportGenerator = getRepository().get(getReportGenerator());
+		if (reportGenerator == null) {
+			// #565: a command with no report named was a NullPointerException and a 500.
+			throw NoSuchEntityException.byQuery(ReportGenerator.class, "reportGenerator", null);
+		}
 		File tmpExport = null;
 		MessageCollector messages = new MessageCollector();
 		try {

@@ -21,7 +21,14 @@
 package com.rreganjr.requel.assistant.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.time.Clock;
 import java.util.ArrayList;
@@ -305,5 +312,105 @@ class DocumentExtractionAssistantTest {
 		return new AssistantContext(UUID.randomUUID(), new UserRef(3L, "human"),
 				new UserRef(4L, "assistant"), EntityRef.of("Project", 2L), taskType, Locale.ROOT,
 				Clock.systemUTC(), Map.of());
+	}
+
+	// ---- #565: skips, a wrong target, a failing provider and redaction ----------------------
+
+	@Test
+	void anotherTaskOrAiSwitchedOffSkipsWithoutAProviderCall() throws Exception {
+		DocumentExtractionAssistant assistant = assistant(definition());
+		assertThat(assistant.displayName()).isNotBlank();
+		assertThat(assistant.targetType()).isEqualTo(Object.class);
+
+		AssistantResult other = assistant.analyze(context("SOMETHING_ELSE"), target("x", 24_000));
+		assertThat(other.summary()).startsWith("Not a " + AssistantDefinition.REQUIREMENTS_EXTRACT + " run");
+
+		AiProperties off = new AiProperties();
+		off.setEnabled(false);
+		AiDefinitionExecutorFactory factory = new AiDefinitionExecutorFactory(client,
+				mock(EntityContextPackBuilder.class), off, mock(AssistantUsageRepository.class), objectMapper);
+		AssistantResult disabled = ((DocumentExtractionAssistant) factory.executorFor(definition()))
+				.analyze(context(), target("x", 24_000));
+		assertThat(disabled.summary()).contains("AI analysis is disabled");
+		assertThat(requests).isEmpty();
+	}
+
+	@Test
+	void anExtractionRunsOnlyOnADocumentImport() {
+		assertThatThrownBy(() -> assistant(definition()).prepare(context(), "not a document"))
+				.isInstanceOf(com.rreganjr.requel.assistant.api.AssistantException.class)
+				.hasMessage("An extraction runs on a document import");
+	}
+
+	@Test
+	void aProviderFailureFailsTheRunWithItsMessage() {
+		AiAnalysisClient failing = new AiAnalysisClient() {
+			@Override
+			public AiAnalysisResponse analyze(AiAnalysisRequest request) {
+				throw new AssertionError("typed only");
+			}
+
+			@Override
+			public <T> AiTypedResponse<T> analyzeAs(AiAnalysisRequest request, Class<T> type)
+					throws AiAnalysisException {
+				throw new AiAnalysisException("rate limited");
+			}
+		};
+		AiProperties properties = new AiProperties();
+		properties.setEnabled(true);
+		DocumentExtractionAssistant assistant = (DocumentExtractionAssistant) new AiDefinitionExecutorFactory(
+				failing, mock(EntityContextPackBuilder.class), properties,
+				mock(AssistantUsageRepository.class), objectMapper).executorFor(definition());
+
+		assertThatThrownBy(() -> assistant.prepare(context(), target("# Doc\nText.", 24_000)).complete())
+				.isInstanceOf(com.rreganjr.requel.assistant.api.AssistantException.class)
+				.hasMessageContaining("failed: rate limited");
+	}
+
+	@Test
+	void eachPieceIsRedactedAndTheCountRecordedAndARecordingFailureIsIgnored() throws Exception {
+		replies.add(new RequirementsExtraction(List.of(), null));
+		AiProperties properties = new AiProperties();
+		properties.setEnabled(true);
+		AiDefinitionExecutorFactory factory = new AiDefinitionExecutorFactory(client,
+				mock(EntityContextPackBuilder.class), properties, mock(AssistantUsageRepository.class),
+				objectMapper);
+		factory.setRedactionPolicy((field, value, notes) -> {
+			notes.add("email");
+			return value.replace("ron@example.com", "[email]");
+		});
+		com.rreganjr.requel.assistant.core.AssistantRunStore runStore = mock(
+				com.rreganjr.requel.assistant.core.AssistantRunStore.class);
+		doThrow(new IllegalStateException("db down")).when(runStore).recordRedactions(any(), anyInt(), any());
+		factory.setRunStore(runStore);
+		AssistantContext context = context();
+
+		AssistantResult result = ((DocumentExtractionAssistant) factory.executorFor(definition()))
+				.prepare(context, target("# Doc\nMail ron@example.com.", 24_000)).complete().get(0);
+
+		assertThat(objectMapper.writeValueAsString(requests.get(0).contextPacks()))
+				.contains("[email]").doesNotContain("ron@example.com");
+		verify(runStore).recordRedactions(eq(context.runId()), eq(1), any());
+		assertThat(result.summary()).isEqualTo("Extracted 0 candidate requirements from 1 part of the document.");
+	}
+
+	@Test
+	void nothingRedactedRecordsNothing() throws Exception {
+		replies.add(new RequirementsExtraction(null, List.of("  ")));
+		AiProperties properties = new AiProperties();
+		properties.setEnabled(true);
+		AiDefinitionExecutorFactory factory = new AiDefinitionExecutorFactory(client,
+				mock(EntityContextPackBuilder.class), properties, mock(AssistantUsageRepository.class),
+				objectMapper);
+		com.rreganjr.requel.assistant.core.AssistantRunStore runStore = mock(
+				com.rreganjr.requel.assistant.core.AssistantRunStore.class);
+		factory.setRunStore(runStore);
+		factory.setRedactionPolicy((field, value, notes) -> value);
+
+		AssistantResult result = ((DocumentExtractionAssistant) factory.executorFor(definition()))
+				.prepare(context(), target("# Doc\nPlain.", 24_000)).complete().get(0);
+
+		verifyNoInteractions(runStore);
+		assertThat(result.metadata().get(DocumentExtractionAssistant.WARNINGS)).isEqualTo(List.of());
 	}
 }
