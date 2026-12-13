@@ -77,6 +77,7 @@ import com.rreganjr.requel.project.impl.StakeholderPermissionImpl;
 import com.rreganjr.requel.service.api.dto.ApplyDocumentImportResultDto;
 import com.rreganjr.requel.service.api.dto.ImportCandidateDto;
 import com.rreganjr.requel.service.api.dto.ImportSessionDto;
+import com.rreganjr.requel.service.dev.DevImportFixtureController;
 import com.rreganjr.requel.service.docimport.DocumentImportService;
 import com.rreganjr.requel.service.query.diagram.C4Workspace;
 import com.rreganjr.requel.user.User;
@@ -116,6 +117,8 @@ public class ModelProposalIT extends AbstractIntegrationTestCase {
 	private DocumentImportStore store;
 	@Autowired
 	private PlatformTransactionManager transactionManager;
+	@Autowired
+	private com.fasterxml.jackson.databind.ObjectMapper springObjectMapper;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private String noModelRights;
@@ -257,6 +260,68 @@ public class ModelProposalIT extends AbstractIntegrationTestCase {
 				"the four relationships to or from the API");
 		assertEquals(9, result.created());
 		assertEquals(5, (int) read(projectName, p -> p.getSolutionElements().size()));
+	}
+
+	/**
+	 * The dev fixture's model proposal (what e2e reviews) applies cleanly on the sample without
+	 * its model: the system named for the project, two containers, an external system, and the
+	 * relationships from the first actor and between the containers.
+	 */
+	@Test
+	void theDevFixturesModelProposalAppliesCleanly() throws Exception {
+		String projectName = importSample(true);
+		DevImportFixtureController fixture = new DevImportFixtureController(store,
+				getProjectRepository(), springObjectMapper);
+		Long sessionId = new TransactionTemplate(transactionManager).execute(s -> (Long) fixture
+				.createFixture(projectName, "Tool library", "MODEL").getBody().get("sessionId"));
+		authenticate("admin");
+		ImportSessionDto session = queryGateway.getImportSession(projectName, sessionId);
+		assertEquals("READY", session.status());
+		assertEquals("C4 model", session.sourceTitle());
+		assertEquals(6, session.candidates().size());
+		assertThat(byName(session, "Web application").invented()).containsExactly("technology");
+		assertThat(byName(session, "Web application").sourcesFound()).isTrue();
+
+		decide(projectName, session, ids(session), "ACCEPTED");
+		ApplyDocumentImportResultDto result = apply(projectName, session);
+
+		assertThat(result.candidates()).allSatisfy(c -> assertThat(c.applyStatus())
+				.as(c.name() + ": " + c.applyMessage()).isEqualTo("CREATED"));
+		assertEquals(4, (int) read(projectName, p -> p.getSolutionElements().size()));
+	}
+
+	/**
+	 * What a candidate names but the project lacks: an actor end fails it, a use case is left
+	 * uncited and said so. Text sent with a model proposal is refused.
+	 */
+	@Test
+	void namesWhatItCouldNotFind() throws Exception {
+		String projectName = importSample(true);
+		authenticate("admin");
+		GatewayException withText = assertThrows(GatewayException.class, () -> gateway.execute(
+				new GatewayRequest("StartDocumentImport", Map.of("projectName", projectName,
+						"mode", "MODEL", "text", "my own requirements"))));
+		assertThat(withText.getMessage()).contains("send no text or file");
+
+		List<Map<String, Object>> candidates = new ArrayList<>();
+		candidates.add(element("Requel", "The system.", "SYSTEM", null, null, false));
+		candidates.add(element("Web application", "Screens.", "CONTAINER", "Requel", null, false));
+		candidates.add(relationship("Actor", "Nobody", "Web application", "Uses", null, List.of()));
+		candidates.add(relationship("Actor", "Project User", "Web application", "Uses", null,
+				List.of("No such use case")));
+		reply(candidates);
+		ImportSessionDto session = propose(projectName);
+		decide(projectName, session, ids(session), "ACCEPTED");
+
+		ApplyDocumentImportResultDto result = apply(projectName, session);
+
+		ImportCandidateDto nobody = byName(result.candidates(), "Nobody → Web application");
+		assertEquals("FAILED", nobody.applyStatus());
+		assertEquals("Not in the project: actor Nobody.", nobody.applyMessage());
+		ImportCandidateDto uses = byName(result.candidates(), "Project User → Web application");
+		assertEquals("CREATED", uses.applyStatus());
+		assertThat(uses.applyMessage()).contains("Not in the project, so not cited: use case No such"
+				+ " use case.");
 	}
 
 	/** Nothing to propose from: refused before any call. */
