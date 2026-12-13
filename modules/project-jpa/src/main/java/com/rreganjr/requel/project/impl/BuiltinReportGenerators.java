@@ -77,9 +77,20 @@ public final class BuiltinReportGenerators {
 	public static final Builtin STRUCTURIZR_DSL = new Builtin("structurizr-dsl", "Structurizr DSL",
 			"xslt/project2structurizr-dsl.xslt");
 
+	/**
+	 * #588: the solution model as a design.md: C4 views, containers and what they realize. Named
+	 * design, so a run downloads as design.md, the name Kiro and Spec Kit read.
+	 */
+	public static final Builtin DESIGN_MD = new Builtin("design-md", "design",
+			"xslt/project2design-md.xslt");
+
+	/** #588: a tasks.md, one task per use case per container, in dependency order; downloads as tasks.md. */
+	public static final Builtin TASKS_MD = new Builtin("tasks-md", "tasks",
+			"xslt/project2tasks-md.xslt");
+
 	/** In creation order. */
 	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN, REQIF,
-			REQUIREMENTS_EARS, AGENTS_MD, STRUCTURIZR_DSL);
+			REQUIREMENTS_EARS, AGENTS_MD, STRUCTURIZR_DSL, DESIGN_MD, TASKS_MD);
 
 	private BuiltinReportGenerators() {
 	}

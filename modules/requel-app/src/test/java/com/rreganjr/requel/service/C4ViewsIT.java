@@ -182,6 +182,76 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 				.hasTag(C4Workspace.DATABASE)).isTrue();
 	}
 
+	/**
+	 * #588: design.md draws the elements and arrows the app's views draw, a module's relationship
+	 * at its container, and tasks.md tasks what the sample's relationships cite.
+	 */
+	@Test
+	void theDesignReportDrawsWhatTheViewsDrawAndTheTasksFollowTheCitations() throws Exception {
+		String projectName = importSample();
+		long api = id(projectName, "API");
+		long orders = ok(command("EditSolutionElement", Map.of("projectName", projectName, "name",
+				"Orders", "kind", "COMPONENT", "parentId", api))).get("id").asLong();
+		long pricing = ok(command("EditSolutionElement", Map.of("projectName", projectName, "name",
+				"Pricing", "kind", "MODULE", "parentId", orders))).get("id").asLong();
+		ok(command("EditModelRelationship", Map.of("projectName", projectName, "fromType", "SolutionElement",
+				"fromId", pricing, "toType", "SolutionElement", "toId", id(projectName, "Database"),
+				"description", "Reads prices")));
+
+		var design = asAdmin(() -> queryGateway.runReport(projectName, "design-md", Map.of()));
+		assertThat(design.mediaType()).isEqualTo("text/markdown");
+		assertThat(design.fileExtension()).isEqualTo(".md");
+		String[] blocks = design.content().split("```mermaid\n");
+		assertThat(blocks).hasSize(3);
+		Map<String, Set<String>> drawn = inTransaction(projectName, project -> {
+			C4Workspace c4 = C4Workspace.of(project);
+			Workspace ws = c4.workspace();
+			ModelView context = (ModelView) ws.getViews().getViewWithKey(c4.views().get(0).key());
+			ModelView containers = (ModelView) ws.getViews().getViewWithKey(c4.views().get(1).key());
+			return Map.of("contextElements", names(context), "contextArrows", arrows(context),
+					"containerElements", names(containers), "containerArrows", arrows(containers));
+		});
+		assertThat(mermaidNames(blocks[1])).isEqualTo(drawn.get("contextElements"));
+		assertThat(mermaidArrows(blocks[1])).isEqualTo(drawn.get("contextArrows"));
+		assertThat(mermaidNames(blocks[2])).isEqualTo(drawn.get("containerElements"));
+		assertThat(mermaidArrows(blocks[2])).isEqualTo(drawn.get("containerArrows"));
+		assertThat(design.content()).containsPattern("#### SE-\\w{6} Web application\n\nTechnology: Angular\\.\n")
+				.containsPattern("- UC-\\w{6} A user logs in to the system\n")
+				.contains("- SE-", " Pricing: Reads prices\n");
+
+		String tasks = asAdmin(() -> queryGateway.runReport(projectName, "tasks-md", Map.of())).content();
+		assertThat(tasks.lines().filter(l -> l.startsWith("- [ ] ")).toList()).hasSize(2)
+				.allMatch(l -> l.matches("- \\[ \\] T00[12] Implement UC-\\w{6} A user .+ in SE-\\w{6} Web application"));
+		assertThat(tasks).doesNotContain("Not in the model yet");
+	}
+
+	/** The names of a Mermaid block's nodes and subgraphs' members, from their bold labels. */
+	private static Set<String> mermaidNames(String block) {
+		Set<String> names = new TreeSet<>();
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("<b>(.*?)</b>").matcher(block);
+		while (m.find()) {
+			names.add(m.group(1).replace("#quot;", "\""));
+		}
+		return names;
+	}
+
+	/** A Mermaid block's arrows as "From -> To", by the names of their ends. */
+	private static Set<String> mermaidArrows(String block) {
+		Map<String, String> byId = new java.util.HashMap<>();
+		java.util.regex.Matcher node = java.util.regex.Pattern.compile("(?m)^\\s+(\\w+)[\\[(]+\"<b>(.*?)</b>")
+				.matcher(block);
+		while (node.find()) {
+			byId.put(node.group(1), node.group(2));
+		}
+		Set<String> arrows = new TreeSet<>();
+		java.util.regex.Matcher edge = java.util.regex.Pattern.compile("(?m)^\\s+(\\w+) -\\.(?:.*\\.)?-> (\\w+)$")
+				.matcher(block);
+		while (edge.find()) {
+			arrows.add(byId.get(edge.group(1)) + " -> " + byId.get(edge.group(2)));
+		}
+		return arrows;
+	}
+
 	@Test
 	void aProjectWithNoModelGivesADslThatStillParses() throws Exception {
 		String projectName = newProject();

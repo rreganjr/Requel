@@ -98,6 +98,8 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 	private static final String EARS = BuiltinReportGenerators.REQUIREMENTS_EARS.key();
 	private static final String AGENTS = BuiltinReportGenerators.AGENTS_MD.key();
 	private static final String DSL = BuiltinReportGenerators.STRUCTURIZR_DSL.key();
+	private static final String DESIGN = BuiltinReportGenerators.DESIGN_MD.key();
+	private static final String TASKS = BuiltinReportGenerators.TASKS_MD.key();
 
 	@Autowired
 	private ProjectQueryController projectQueryController;
@@ -358,7 +360,8 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 				.assertThrows(ProjectQueryController.NoSuchReportGeneratorException.class,
 						() -> output("cucumber", Map.of()));
 		assertTrue(missing.getMessage().contains("has no report generator cucumber; it has"
-				+ " AGENTS, Gherkin Features, HTML Specification, ReqIF, Requirements (EARS), Structurizr DSL, Ticket (Markdown)."),
+				+ " AGENTS, Gherkin Features, HTML Specification, ReqIF, Requirements (EARS), Structurizr DSL,"
+				+ " Ticket (Markdown), design, tasks."),
 				missing.getMessage());
 		IllegalArgumentException wrong = org.junit.jupiter.api.Assertions.assertThrows(
 				IllegalArgumentException.class, () -> output(TICKET, Map.of("tag", List.of("x"))));
@@ -409,7 +412,8 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 				.filter(r -> r.getBuiltinKey() != null)
 				.collect(Collectors.toMap(ReportGenerator::getBuiltinKey, ReportGenerator::getName)));
 		assertEquals(Map.of(HTML, "HTML Specification", TICKET, "Ticket (Markdown)", GHERKIN,
-				"Gherkin Features", REQIF, "ReqIF", EARS, "Requirements (EARS)", AGENTS, "AGENTS", DSL, "Structurizr DSL"), keyed);
+				"Gherkin Features", REQIF, "ReqIF", EARS, "Requirements (EARS)", AGENTS, "AGENTS", DSL, "Structurizr DSL",
+				DESIGN, "design", TASKS, "tasks"), keyed);
 	}
 
 	@Test
@@ -487,7 +491,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 
 		List<String> keys = inTransaction(() -> reloaded().getReportGenerators().stream()
 				.map(ReportGenerator::getBuiltinKey).sorted().toList());
-		assertEquals(List.of(AGENTS, GHERKIN, HTML, REQIF, EARS, DSL, TICKET), keys,
+		assertEquals(List.of(AGENTS, DESIGN, GHERKIN, HTML, REQIF, EARS, DSL, TASKS, TICKET), keys,
 				"adopted the copy, added the ticket, Gherkin, ReqIF, EARS, AGENTS and Structurizr DSL generators once each");
 		assertNull(inTransaction(() -> getProjectRepository()
 				.findById(ReportGenerator.class, editedId).getBuiltinKey()), "edited copy left alone");
@@ -512,7 +516,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 
 		inTransaction(() -> {
 			Project imported = getProjectRepository().findProjectByName(importedName);
-			assertEquals(Set.of(HTML, TICKET, GHERKIN, REQIF, EARS, AGENTS, DSL), imported.getReportGenerators().stream()
+			assertEquals(Set.of(HTML, TICKET, GHERKIN, REQIF, EARS, AGENTS, DSL, DESIGN, TASKS), imported.getReportGenerators().stream()
 					.map(ReportGenerator::getBuiltinKey).collect(Collectors.toSet()),
 					"keys kept and no duplicate bundled generators added");
 			UseCase importedUseCase = imported.getUseCases().stream()

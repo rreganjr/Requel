@@ -170,6 +170,12 @@ parser and checks that it holds the same elements and relationships as the in-pr
 The sample project (`doc/samples/Requel.xml`) holds the model the #383 spike drew, and gives the
 spike's two views.
 
+#588 adds two more built-ins for spec-driven tools: **design** (`design-md`) draws the same views
+as Mermaid in a `design.md`, with each container and the use cases it realizes, and **tasks**
+(`tasks-md`) turns them into a `tasks.md`, one task per use case per container in dependency
+order. Both are described in
+[emit-design-format.md](../guides/emit-design-format.md).
+
 ## Traceability
 
 #586 adds the solution side to the traceability page and to `getTraceability` (#497). A

@@ -187,7 +187,8 @@ scope. If a client can't do any of this, give it a PAT.
 - **Resources** a client can attach:
   - `requel://projects/{projectName}/content`, `/glossary` and `/open-issues`;
   - `/reports/{generator}`, which takes `gherkin`, `reqif`, `requirements-ears`, `agents-md`,
-    `structurizr-dsl`, `ticket-markdown`, `project-html` or a generator's id or name;
+    `structurizr-dsl`, `design-md`, `tasks-md`, `ticket-markdown`, `project-html` or a generator's
+    id or name;
   - `requel://projects`, which lists the projects you can read with these URIs.
 
   Each resource reads as the matching tool does, with the same permissions.
