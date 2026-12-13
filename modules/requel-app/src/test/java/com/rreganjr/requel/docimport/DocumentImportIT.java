@@ -162,6 +162,14 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 	private DocumentImportService documentImportService;
 	@Autowired
 	private CommandHandler commandHandler;
+	@Autowired
+	private com.rreganjr.requel.service.docimport.DocumentImportQueryController queryController;
+	@Autowired
+	private ImportCandidateApplicator candidateApplicator;
+	@Autowired
+	private com.rreganjr.requel.service.docimport.ImportAvailabilityController serverAvailability;
+	@Autowired
+	private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private String editor;
@@ -630,6 +638,227 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 		String reads = objectMapper.valueToTree(mcpReadService.listTools()).toString();
 		assertTrue(reads.contains("\"listImportSessions\"") && reads.contains("\"getImportSession\""),
 				reads);
+	}
+
+	// ---- #565: refusals, discard, reads, retention, links ----------------------------------------
+
+	private GatewayException refused(Project project, ImportSessionDto session, List<Long> ids,
+			String decision, Map<String, Object> edited) {
+		return assertThrows(GatewayException.class, () -> decide(project, session, ids, decision, edited));
+	}
+
+	@Test
+	void aDecisionIsRefusedForABadValueAForeignCandidateAnEditOfManyOrANamelessEdit() throws Exception {
+		Project project = project("Refuse");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Refusals");
+		Long goal = byName(session, "Loans end on time").id();
+
+		assertEquals(GatewayException.Kind.INVALID_INPUT,
+				refused(project, session, List.of(goal), "MAYBE", null).getKind());
+		assertEquals(GatewayException.Kind.NOT_FOUND,
+				refused(project, session, List.of(goal, -1L), "ACCEPTED", null).getKind());
+		assertEquals(GatewayException.Kind.INVALID_INPUT, refused(project, session, ids(session),
+				"ACCEPTED", Map.of("name", "One name for all")).getKind());
+		assertEquals(GatewayException.Kind.INVALID_INPUT, refused(project, session, List.of(goal),
+				"ACCEPTED", Map.of("name", " ")).getKind());
+
+		ImportSessionDto unchanged = queryGateway.getImportSession(project.getName(), session.id());
+		assertEquals(0, unchanged.accepted(), "nothing was decided");
+		assertEquals(0, unchanged.rejected());
+	}
+
+	@Test
+	void anImportStillExtractingOrInAnotherProjectCannotBeDecided() throws Exception {
+		Project project = project("Extracting");
+		Project other = project("Other");
+		authenticate(editor);
+		ImportSessionDto extracting = start(project, "Not yet", DOCUMENT);
+
+		GatewayException notReady = assertThrows(GatewayException.class, () -> decide(project,
+				extracting, List.of(1L), "ACCEPTED", null));
+		assertEquals(GatewayException.Kind.INVALID_INPUT, notReady.getKind());
+		assertTrue(notReady.getMessage().contains("EXTRACTING"), notReady.getMessage());
+
+		GatewayException elsewhere = assertThrows(GatewayException.class, () -> decide(other,
+				extracting, List.of(1L), "ACCEPTED", null));
+		assertEquals(GatewayException.Kind.NOT_FOUND, elsewhere.getKind());
+	}
+
+	@Test
+	void discardingAnImportDeletesItAndItsCandidates() throws Exception {
+		Project project = project("Discard");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Throw away");
+
+		gateway.execute(new GatewayRequest("DiscardDocumentImport", Map.of("projectName",
+				project.getName(), "sessionId", session.id())));
+
+		assertTrue(store.find(session.id()).isEmpty());
+		assertTrue(queryGateway.listImportSessions(project.getName()).isEmpty());
+		assertNull(inTransaction(() -> goal(project, "Loans end on time")), "nothing was applied");
+		GatewayException again = assertThrows(GatewayException.class, () -> gateway.execute(
+				new GatewayRequest("DiscardDocumentImport", Map.of("projectName", project.getName(),
+						"sessionId", session.id()))));
+		assertEquals(GatewayException.Kind.NOT_FOUND, again.getKind());
+	}
+
+	@Test
+	void theReadsAreForProjectMembersAndAnswer404ForWhatIsNotThere() throws Exception {
+		Project project = project("Reads");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Readable");
+
+		authenticate(editor);
+		assertEquals(200, queryController.listImportSessions(project.getName()).getStatusCode().value());
+		assertEquals(200, queryController.getImportSession(project.getName(), session.id())
+				.getStatusCode().value());
+		assertEquals(200, queryController.importAvailability(project.getName(), "propose")
+				.getStatusCode().value());
+		assertEquals(400, queryController.importAvailability(project.getName(), "guess")
+				.getStatusCode().value());
+		assertEquals(404, queryController.getImportSession(project.getName(), -1L)
+				.getStatusCode().value());
+		assertEquals(404, queryController.listImportSessions("No such project " + System.nanoTime())
+				.getStatusCode().value());
+		assertEquals(404, queryController.importAvailability("No such project " + System.nanoTime(), null)
+				.getStatusCode().value());
+		// #511: the server-wide answer, for a project not created yet
+		assertEquals(200, serverAvailability.availability("propose").getStatusCode().value());
+		assertEquals(400, serverAvailability.availability("guess").getStatusCode().value());
+
+		authenticate(noGoals);
+		assertEquals(403, queryController.listImportSessions(project.getName()).getStatusCode().value());
+		assertEquals(403, queryController.getImportSession(project.getName(), session.id())
+				.getStatusCode().value());
+		assertEquals(403, queryController.importAvailability(project.getName(), null)
+				.getStatusCode().value());
+	}
+
+	@Test
+	void sessionsUntouchedForTheRetentionPeriodAreDeleted() throws Exception {
+		Project project = project("Retention");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto old = extract(project, "Old");
+		ImportSessionDto recent = extract(project, "Recent");
+		jdbc.update("update import_sessions set date_updated = ? where id = ?",
+				new java.sql.Timestamp(System.currentTimeMillis() - java.util.concurrent.TimeUnit.DAYS.toMillis(30)),
+				old.id());
+
+		assertTrue(documentImportService.deleteAbandoned() >= 1);
+
+		assertTrue(store.find(old.id()).isEmpty(), "untouched for 30 days");
+		assertTrue(store.find(recent.id()).isPresent(), "touched today");
+	}
+
+	@Test
+	void aResultWithNoCandidatesFailsTheSessionWithItsSummary() throws Exception {
+		Project project = project("NoResult");
+		authenticate(editor);
+		ImportSessionDto started = start(project, "Skipped", DOCUMENT);
+		com.rreganjr.requel.assistant.api.AssistantContext context =
+				new com.rreganjr.requel.assistant.api.AssistantContext(UUID.randomUUID(),
+						new com.rreganjr.requel.assistant.api.UserRef(1L, editor),
+						new com.rreganjr.requel.assistant.api.UserRef(2L, "assistant"),
+						com.rreganjr.requel.assistant.api.EntityRef.of("Project", project.getId()),
+						java.util.Locale.ROOT, java.time.Clock.systemUTC(), Map.of());
+		com.rreganjr.requel.assistant.api.EntityRef target =
+				com.rreganjr.requel.assistant.api.EntityRef.of("ImportSession", started.id());
+
+		inTransaction(() -> candidateApplicator.apply(context, com.rreganjr.requel.assistant.api
+				.AssistantResult.builder().assistantId("x").runId(context.runId())
+				.summary("AI analysis is disabled; skipping.").build(), target));
+
+		var failed = store.find(started.id()).orElseThrow();
+		assertEquals("FAILED", failed.getStatus().name());
+		assertEquals("AI analysis is disabled; skipping.", failed.getErrorSummary());
+		// a result arriving after that changes nothing
+		assertEquals(0, inTransaction(() -> candidateApplicator.apply(context,
+				com.rreganjr.requel.assistant.api.AssistantResult.builder().assistantId("x")
+						.runId(context.runId()).summary("late").build(), target)).appliedActionCount());
+	}
+
+	@Test
+	void aUseCasesActorsAreLinkedAndOnesNotInTheProjectAreNamed() throws Exception {
+		Project project = project("Actors");
+		List<Map<String, Object>> candidates = libraryCandidates("Loans end on time",
+				"Every tool comes back on time.");
+		candidates.get(3).put("actors", List.of("Librarian", "Member"));
+		candidates.add(candidate("Actor", "Librarian", "Keeps the tools.", "The librarian keeps"));
+		reply(candidates);
+		ImportSessionDto session = extract(project, "With actors");
+		decide(project, session, ids(session).stream().filter(id -> !id.equals(byName(session,
+				"Librarian").id())).toList(), "ACCEPTED", null);
+
+		ApplyDocumentImportResultDto applied = apply(project, session);
+
+		ImportCandidateDto useCase = applied.candidates().stream()
+				.filter(c -> "Borrow a tool".equals(c.name())).findFirst().orElseThrow();
+		assertEquals("Not in the project, so not linked: actor Librarian.", useCase.applyMessage());
+		assertEquals(Set.of("Member"), inTransaction(() -> useCase(project, "Borrow a tool")
+				.getActors().stream().map(Actor::getName).collect(Collectors.toSet())));
+	}
+
+	@Test
+	void theStoreIgnoresMissingIdsAndCutsLongMessages() throws Exception {
+		Project project = project("Store");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Store");
+		Long goal = byName(session, "Loans end on time").id();
+		String longText = "x".repeat(1200);
+
+		inTransaction(() -> {
+			assertTrue(store.findCandidate(null).isEmpty());
+			assertTrue(store.findCandidate(-1L).isEmpty());
+			assertEquals("Goal", store.findCandidate(goal).orElseThrow().getEntityType());
+			assertTrue(store.list(null).isEmpty());
+			assertEquals(0, store.deleteForProject(null));
+			assertTrue(store.decide(null, com.rreganjr.requel.project.ImportCandidateDecision.ACCEPTED, null).isEmpty());
+			assertTrue(store.decide(-1L, com.rreganjr.requel.project.ImportCandidateDecision.ACCEPTED, null).isEmpty());
+			store.ready(-1L, List.of(), null);
+			store.fail(-1L, "nothing to fail");
+			store.recordApply(-1L, "FAILED", "nothing to record", null);
+			store.recordApply(goal, "FAILED", longText, null);
+			store.fail(session.id(), longText);
+			return null;
+		});
+
+		var failed = store.find(session.id()).orElseThrow();
+		assertEquals(1000, failed.getErrorSummary().length());
+		assertTrue(failed.getErrorSummary().endsWith("..."));
+		assertEquals(1000, inTransaction(() -> store.findCandidate(goal).orElseThrow().getApplyMessage()).length());
+	}
+
+	/** The e2e run's dev fixture: READY sessions that review and apply like a real extraction's. */
+	@Test
+	void theDevFixturesSessionsReviewAndApplyLikeAnExtractionsAndAnUnknownProjectIs404() throws Exception {
+		Project project = project("Fixture");
+		com.rreganjr.requel.service.dev.DevImportFixtureController fixture =
+				new com.rreganjr.requel.service.dev.DevImportFixtureController(store,
+						getProjectRepository(), objectMapper);
+		Long extractId = inTransaction(() -> (Long) fixture.createFixture(project.getName(),
+				"Tool library", null).getBody().get("sessionId"));
+		assertEquals(404, inTransaction(() -> fixture.createFixture("No such project "
+				+ System.nanoTime(), "x", null).getStatusCode().value()));
+
+		authenticate(editor);
+		ImportSessionDto extracted = queryGateway.getImportSession(project.getName(), extractId);
+		assertEquals("READY", extracted.status());
+		assertEquals(List.of("Goal", "Goal", "Actor", "UseCase", "GlossaryTerm"),
+				extracted.candidates().stream().map(ImportCandidateDto::entityType).toList());
+		assertEquals(List.of("This is a fixture, not a real extraction."), extracted.warnings());
+		decide(project, extracted, ids(extracted), "ACCEPTED", null);
+		assertEquals(5, apply(project, extracted).created());
+
+		// made after the apply, so its actor matches the one just created
+		Long ideaId = inTransaction(() -> (Long) fixture.createFixture(project.getName(), "Idea",
+				"propose").getBody().get("sessionId"));
+		ImportSessionDto idea = queryGateway.getImportSession(project.getName(), ideaId);
+		assertEquals("PROPOSE", idea.mode());
+		assertTrue(byName(idea, "Reserve a tool ahead").inferred());
+		assertEquals("Members plan weekend projects, so they want a tool held for them before they"
+				+ " pick it up.", byName(idea, "Reserve a tool ahead").assumption());
+		assertNotNull(byName(idea, "Member").matchedEntityId(), "the applied actor is matched");
 	}
 
 	// ---- helpers ---------------------------------------------------------------------------------

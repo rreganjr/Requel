@@ -1,0 +1,11 @@
+# Codecov status checks (#565). Requel keeps its backend line coverage at 80% or higher, and
+# asks the same of each change's new and changed lines. The figure Codecov reads is the JaCoCo
+# aggregate built by modules/coverage-report (see doc/guides/COVERAGE.md).
+coverage:
+  status:
+    project:
+      default:
+        target: 80%
+    patch:
+      default:
+        target: 80%

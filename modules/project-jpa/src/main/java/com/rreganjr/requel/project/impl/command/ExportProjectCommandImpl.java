@@ -31,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Controller;
 
+import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.annotation.impl.AbstractAnnotation;
@@ -291,6 +292,10 @@ public class ExportProjectCommandImpl extends AbstractProjectCommand implements
 	 */
 	@Override
 	public void execute() {
+		if (project == null) {
+			// #565: a command with no project named failed in the marshaller and answered 500.
+			throw NoSuchEntityException.byQuery(Project.class, "project", null);
+		}
 		try {
 			// Enrich the project's transient <tags> block from the tagging SPI (issue #112,
 			// Phase 5). Uses only strings + an IDREF, so this command never references a tag JPA

@@ -24,12 +24,16 @@ import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.platform.exception.EntityException;
 import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.requel.project.GlossaryTerm;
+import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.command.DeleteGlossaryTermCommand;
 import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
+import com.rreganjr.requel.project.command.EditActorCommand;
 import com.rreganjr.requel.project.command.EditGoalCommand;
+import com.rreganjr.requel.project.command.EditStoryCommand;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.ReplaceGlossaryTermCommand;
 import com.rreganjr.requel.user.User;
@@ -231,6 +235,57 @@ public class GlossaryTermCommandTest extends AbstractIntegrationTestCase {
 				"alias term name should have been replaced in goal text");
 		assertTrue(reloaded.getText().contains("Bug"),
 				"canonical term name should appear in goal text after replacement");
+	}
+
+	/** #565: a story and an actor are rewritten too, to a canonical term named on the command. */
+	@Test
+	public void replaceGlossaryTermRewritesStoriesAndActorsToTheNamedCanonical() throws Exception {
+		Project project = createProject("Glossary-replace-story");
+		User admin = getUserRepository().findUserByUsername("admin");
+		GlossaryTerm canonical = createTerm(project, "Customer", "Someone who buys.");
+
+		EditStoryCommand storyCmd = getProjectCommandFactory().newEditStoryCommand();
+		storyCmd.setEditedBy(admin);
+		storyCmd.setStoryContainer(project);
+		storyCmd.setName("A Client places an order");
+		storyCmd.setText("The Client picks items and pays.");
+		storyCmd.setStoryTypeName("Success");
+		Story story = getCommandHandler().execute(storyCmd).getStory();
+
+		EditActorCommand actorCmd = getProjectCommandFactory().newEditActorCommand();
+		actorCmd.setEditedBy(admin);
+		actorCmd.setActorContainer(project);
+		actorCmd.setName("Client");
+		actorCmd.setText("A Client of the shop.");
+		Actor actor = getCommandHandler().execute(actorCmd).getActor();
+
+		EditGlossaryTermCommand aliasCmd = getProjectCommandFactory().newEditGlossaryTermCommand();
+		aliasCmd.setEditedBy(admin);
+		aliasCmd.setProjectOrDomain(project);
+		aliasCmd.setName("Client");
+		aliasCmd.setText("Another word for a customer.");
+		aliasCmd.setAddReferers(Set.<ProjectOrDomainEntity>of(story, actor));
+		GlossaryTerm alias = getCommandHandler().execute(aliasCmd).getGlossaryTerm();
+
+		ReplaceGlossaryTermCommand replaceCmd = getProjectCommandFactory()
+				.newReplaceGlossaryTermCommand();
+		replaceCmd.setEditedBy(admin);
+		replaceCmd.setGlossaryTerm(alias);
+		replaceCmd.setCanonicalTerm(canonical);
+		replaceCmd = getCommandHandler().execute(replaceCmd);
+
+		assertEquals(2, replaceCmd.getUpdatedEntities().size());
+		Story renamedStory = getProjectRepository().findStoryByProjectOrDomainAndName(project,
+				"A Customer places an order");
+		assertEquals("The Customer picks items and pays.", renamedStory.getText());
+		Actor renamedActor = getProjectRepository().findActorByProjectOrDomainAndName(project,
+				"Customer");
+		assertEquals("A Customer of the shop.", renamedActor.getText());
+		GlossaryTerm reloadedAlias = getProjectRepository().findById(GlossaryTerm.class,
+				alias.getId());
+		assertEquals(canonical.getId(), reloadedAlias.getCanonicalTerm().getId());
+		assertTrue(reloadedAlias.getReferers().isEmpty(),
+				"the alias's referers move to the canonical term");
 	}
 
 	@Test

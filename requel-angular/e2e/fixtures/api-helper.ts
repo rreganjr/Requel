@@ -133,6 +133,12 @@ export async function loadDomain(api: APIRequestContext, xml: string): Promise<R
   return command(api, token, 'LoadDomain', { content: xml });
 }
 
+/** #515: add a loaded domain to a project as admin (AddDomain): its base set and first question. */
+export async function addDomain(api: APIRequestContext, projectName: string, domainKey: string): Promise<Record<string, unknown>> {
+  const token = await getAdminToken(api);
+  return command(api, token, 'AddDomain', { projectName, domainKey });
+}
+
 export async function createProject(
   api: APIRequestContext,
   name: string,

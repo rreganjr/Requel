@@ -218,7 +218,7 @@ public class UserImpl implements User, Serializable {
 	@Transient
 	public boolean isPassword(String password) {
 		// Issue #260: an assistant identity writes annotations; it never logs in. Every login path
-		// (REST, the OAuth2 form, LoginCommand) checks the password here, so refusing here closes
+		// (REST and the OAuth2 form) checks the password here, so refusing here closes
 		// them all - including the original account, created with the password "assistant".
 		if (com.rreganjr.platform.identity.User.isAssistant(this)) {
 			return false;

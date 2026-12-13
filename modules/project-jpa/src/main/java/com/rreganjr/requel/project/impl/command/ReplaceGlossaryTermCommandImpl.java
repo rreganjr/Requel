@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Controller;
 
+import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.project.GlossaryTerm;
@@ -101,6 +102,10 @@ public class ReplaceGlossaryTermCommandImpl extends AbstractEditProjectCommand i
 	public void execute() {
 		GlossaryTermImpl glossaryTerm = (GlossaryTermImpl) getProjectRepository().get(
 				getGlossaryTerm());
+		if (glossaryTerm == null) {
+			// #565: a command with no term named was a NullPointerException and a 500.
+			throw NoSuchEntityException.byQuery(GlossaryTerm.class, "glossaryTerm", null);
+		}
 		GlossaryTerm canonicalTerm = getProjectRepository().get(getCanonicalTerm());
 		if (canonicalTerm == null) {
 			canonicalTerm = glossaryTerm.getCanonicalTerm();

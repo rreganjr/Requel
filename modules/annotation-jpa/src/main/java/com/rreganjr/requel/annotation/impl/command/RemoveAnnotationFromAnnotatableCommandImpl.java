@@ -20,6 +20,7 @@
  */
 package com.rreganjr.requel.annotation.impl.command;
 
+import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.platform.command.CascadeAuthorizable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Scope;
@@ -96,6 +97,10 @@ public class RemoveAnnotationFromAnnotatableCommandImpl extends AbstractEditComm
 	public void execute() throws Exception {
 		Annotation annotation = getRepository().get(getAnnotation());
 		Annotatable annotatable = getRepository().get(getAnnotatable());
+		if (annotatable == null) {
+			// #565: a command with no annotatable named was a NullPointerException and a 500.
+			throw NoSuchEntityException.byQuery(Annotatable.class, "annotatable", null);
+		}
 
 		annotatable.getAnnotations().remove(annotation);
 
