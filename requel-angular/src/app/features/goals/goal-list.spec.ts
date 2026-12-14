@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { GoalListComponent } from './goal-list';
@@ -54,7 +53,6 @@ describe('GoalListComponent', () => {
     TestBed.configureTestingModule({
       imports: [GoalListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParams$.asObservable() } },
         { provide: DiagramService, useValue: diagramServiceMock },

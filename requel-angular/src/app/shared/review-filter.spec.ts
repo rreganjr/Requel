@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { ReviewFilterComponent, matchesReviewFilter } from './review-filter';
@@ -28,7 +27,6 @@ describe('ReviewFilterComponent (#501)', () => {
     TestBed.configureTestingModule({
       imports: [ReviewFilterComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: ActivatedRoute, useValue: { queryParamMap } },
         { provide: Router, useValue: router },
       ],

@@ -1,6 +1,5 @@
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TermsUsedComponent, TERMS_USED_DEBOUNCE_MS } from './terms-used';
 import { TermService } from '../core/term.service';
 import { GlossaryTermDto } from '../models/term';
@@ -46,7 +45,7 @@ describe('TermsUsedComponent (#506)', () => {
     listTerms = vi.fn().mockResolvedValue(TERMS);
     TestBed.configureTestingModule({
       imports: [TermsUsedComponent],
-      providers: [provideRouter([]), provideNoopAnimations(), { provide: TermService, useValue: { listTerms } }],
+      providers: [provideRouter([]), { provide: TermService, useValue: { listTerms } }],
     });
   });
 

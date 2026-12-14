@@ -19,7 +19,6 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DeleteProjectDialogComponent } from './delete-project-dialog';
 import { ProjectService } from '../../core/project.service';
 import { CommandService } from '../../core/command.service';
@@ -50,7 +49,6 @@ describe('DeleteProjectDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [DeleteProjectDialogComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: ProjectService, useValue: projectServiceMock },
         { provide: CommandService, useValue: commandServiceMock },
       ],

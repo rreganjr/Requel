@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -27,7 +26,6 @@ describe('ReportEditorComponent accessibility (issue #132)', () => {
     TestBed.configureTestingModule({
       imports: [ReportEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         {

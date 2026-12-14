@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { UserEditorComponent } from './user-editor';
@@ -38,7 +37,6 @@ describe('UserEditorComponent accessibility (issue #132)', () => {
     TestBed.configureTestingModule({
       imports: [UserEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal(SIGNED_IN) } },
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },

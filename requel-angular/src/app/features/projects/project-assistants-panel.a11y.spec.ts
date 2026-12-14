@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ProjectAssistantsPanelComponent } from './project-assistants-panel';
 import { ProjectAssistantsService } from '../../core/project-assistants.service';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
@@ -13,7 +12,6 @@ describe('ProjectAssistantsPanelComponent - accessibility', () => {
     TestBed.configureTestingModule({
       imports: [ProjectAssistantsPanelComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: ProjectAssistantsService, useValue: {
             list: vi.fn().mockResolvedValue([
               { assistantId: 'legacy-lexical', displayName: 'Spelling', enabled: true },

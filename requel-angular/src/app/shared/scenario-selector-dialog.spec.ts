@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SimpleChange } from '@angular/core';
 import { ScenarioSelectorDialogComponent } from './scenario-selector-dialog';
 import { ScenarioService } from '../core/scenario.service';
@@ -30,7 +29,6 @@ describe('ScenarioSelectorDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [ScenarioSelectorDialogComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: ScenarioService, useValue: scenarioServiceMock },
         { provide: CommandService, useValue: commandServiceMock },
       ]

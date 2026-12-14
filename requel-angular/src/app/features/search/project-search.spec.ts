@@ -19,7 +19,6 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter, Params } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject } from 'rxjs';
@@ -80,7 +79,6 @@ describe('ProjectSearchComponent (#504)', () => {
     TestBed.configureTestingModule({
       imports: [ProjectSearchComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ProjectSearchService, useValue: { search } },
         { provide: AnnouncerService, useValue: { announce } },

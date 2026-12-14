@@ -19,7 +19,6 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { BaselineCompareComponent } from './baseline-compare';
 import { BaselineService } from '../../core/baseline.service';
@@ -56,7 +55,6 @@ describe('BaselineCompareComponent (#500)', () => {
     TestBed.configureTestingModule({
       imports: [BaselineCompareComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: {
           paramMap: convertToParamMap({ name: 'proj1' }), queryParamMap: convertToParamMap(query) } } },

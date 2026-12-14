@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { Subject, EMPTY } from 'rxjs';
@@ -58,7 +57,6 @@ describe('SidebarNavComponent', () => {
     TestBed.configureTestingModule({
       imports: [SidebarNavComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: authServiceMock },
         { provide: ProjectService, useValue: projectServiceMock },

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SimpleChange } from '@angular/core';
 import { EntitySelectorDialogComponent } from './entity-selector-dialog';
 import { GoalService } from '../core/goal.service';
@@ -32,7 +31,6 @@ describe('EntitySelectorDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [EntitySelectorDialogComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: GoalService, useValue: goalServiceMock },
         { provide: StoryService, useValue: storyServiceMock },
         { provide: ActorService, useValue: actorServiceMock },

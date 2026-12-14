@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { ProjectListComponent } from './project-list';
@@ -39,7 +38,6 @@ describe('ProjectListComponent', () => {
     TestBed.configureTestingModule({
       imports: [ProjectListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ProjectService, useValue: projectServiceMock },
         { provide: AuthService, useValue: authServiceMock }
@@ -90,7 +88,6 @@ describe('ProjectListComponent', () => {
     TestBed.configureTestingModule({
       imports: [ProjectListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ProjectService, useValue: projectServiceMock },
         { provide: AuthService, useValue: authServiceMock }

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of, BehaviorSubject } from 'rxjs';
@@ -46,7 +45,6 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     TestBed.configureTestingModule({
       imports: [ProjectWorkspaceComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: ProjectService, useValue: { getProject } },

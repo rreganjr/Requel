@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { ProjectAssistantsPanelComponent } from './project-assistants-panel';
 import { ProjectAssistantsService } from '../../core/project-assistants.service';
@@ -25,7 +24,6 @@ describe('ProjectAssistantsPanelComponent (#268)', () => {
     TestBed.configureTestingModule({
       imports: [ProjectAssistantsPanelComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ProjectAssistantsService,
           useValue: { list, setEnabled, analyzeProject, dataHandling, setDataHandling } },

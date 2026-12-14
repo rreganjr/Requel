@@ -19,14 +19,13 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import { EntityKeyComponent } from './entity-key';
 import { expectNoAxeViolations } from './testing/a11y';
 
 describe('EntityKeyComponent (#542)', () => {
   function render(key = 'GO-7Q2K9M') {
-    TestBed.configureTestingModule({ imports: [EntityKeyComponent], providers: [provideNoopAnimations()] });
+    TestBed.configureTestingModule({ imports: [EntityKeyComponent] });
     const fixture = TestBed.createComponent(EntityKeyComponent);
     fixture.componentRef.setInput('key', key);
     fixture.detectChanges();

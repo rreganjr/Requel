@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { GoalGraphComponent } from './goal-graph';
 import { DiagramService } from '../../core/diagram.service';
@@ -20,7 +19,6 @@ describe('GoalGraphComponent (#577)', () => {
     TestBed.configureTestingModule({
       imports: [GoalGraphComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: DiagramService, useValue: diagrams },
         { provide: MERMAID_RENDERER, useValue: { render: vi.fn().mockResolvedValue('<svg><title>g</title></svg>') } },
         { provide: ThemeService, useValue: { isDark: signal(false) } },

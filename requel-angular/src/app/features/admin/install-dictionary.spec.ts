@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { InstallDictionaryComponent } from './install-dictionary';
 import { DictionaryService } from '../../core/dictionary.service';
@@ -23,7 +22,6 @@ describe('InstallDictionaryComponent (#319)', () => {
     TestBed.configureTestingModule({
       imports: [InstallDictionaryComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: DictionaryService, useValue: dictionary },
         { provide: MessageService, useValue: { add: vi.fn() } },
       ],

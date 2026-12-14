@@ -1,7 +1,6 @@
 import { BehaviorSubject } from 'rxjs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { UseCaseListComponent } from './use-case-list';
 import { UseCaseService } from '../../core/use-case.service';
@@ -47,7 +46,6 @@ describe('UseCaseListComponent', () => {
     TestBed.configureTestingModule({
       imports: [UseCaseListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) },
           queryParamMap: queryParams } },

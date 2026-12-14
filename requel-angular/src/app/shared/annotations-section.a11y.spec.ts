@@ -1,5 +1,4 @@
 import { render } from '@testing-library/angular';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { AnnotationsSectionComponent } from './annotations-section';
 import { AnnotationService } from '../core/annotation.service';
@@ -9,7 +8,6 @@ import { expectNoAxeViolations } from './testing/a11y';
 describe('AnnotationsSectionComponent — accessibility (issue #138)', () => {
   function providers() {
     return [
-      provideNoopAnimations(),
       { provide: AnnotationService, useValue: {
         getAnnotations: vi.fn().mockResolvedValue({ notes: [], issues: [] }),
         addNote: vi.fn().mockResolvedValue({ success: true }),

@@ -20,7 +20,6 @@
  */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { C4ViewsComponent } from './c4-views';
 import { DiagramService } from '../../core/diagram.service';
@@ -65,7 +64,6 @@ describe('C4ViewsComponent (#585)', () => {
     TestBed.configureTestingModule({
       imports: [C4ViewsComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: DiagramService, useValue: diagrams },
         { provide: MERMAID_RENDERER, useValue: { render: vi.fn().mockResolvedValue('<svg></svg>') } },

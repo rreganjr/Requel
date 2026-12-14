@@ -19,7 +19,6 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { DocumentImportComponent, acceptFor, fileTypes, ideaTitle } from './document-import';
 import { DocumentImportService } from '../../core/document-import.service';
@@ -74,7 +73,6 @@ describe('DocumentImportComponent (#503)', () => {
     TestBed.configureTestingModule({
       imports: [DocumentImportComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: route },
         { provide: DocumentImportService, useValue: service },

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { TraceabilityComponent } from './traceability';
@@ -49,7 +48,6 @@ describe('TraceabilityComponent (#497)', () => {
     TestBed.configureTestingModule({
       imports: [TraceabilityComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) }, queryParamMap } },
         { provide: TraceabilityService, useValue: { getTraceability } },

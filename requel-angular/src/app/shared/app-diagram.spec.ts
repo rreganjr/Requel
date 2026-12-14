@@ -1,6 +1,5 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { DiagramComponent } from './app-diagram';
 import { MERMAID_RENDERER, MermaidRenderer } from './mermaid-renderer';
 import { ThemeService } from '../core/theme.service';
@@ -29,7 +28,6 @@ describe('DiagramComponent (#576)', () => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: MERMAID_RENDERER, useValue: renderer },
         { provide: ThemeService, useValue: { isDark: dark } },
       ],

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -43,7 +42,6 @@ describe('ProjectDefinitionsComponent (#264)', () => {
     TestBed.configureTestingModule({
       imports: [ProjectDefinitionsComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: {
           paramMap: of(convertToParamMap({ name: organization ? 'Acme' : 'Proj A' })),

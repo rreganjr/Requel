@@ -1,5 +1,4 @@
 import { render } from '@testing-library/angular';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { TagSelectorComponent } from './tag-selector';
 import { TagService } from '../core/tag.service';
@@ -8,7 +7,6 @@ import { expectNoAxeViolations } from './testing/a11y';
 describe('TagSelectorComponent — accessibility (issue #138)', () => {
   function providers() {
     return [
-      provideNoopAnimations(),
       { provide: TagService, useValue: {
         getTagsOnEntity: vi.fn().mockResolvedValue([]),
         getTagsForProject: vi.fn().mockResolvedValue([]),

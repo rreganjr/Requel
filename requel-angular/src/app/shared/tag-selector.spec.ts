@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/angular';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { TagSelectorComponent } from './tag-selector';
 import { TagService } from '../core/tag.service';
@@ -31,7 +30,6 @@ describe('TagSelectorComponent', () => {
 
   function providers() {
     return [
-      provideNoopAnimations(),
       { provide: TagService, useValue: tagServiceMock },
       { provide: MessageService, useValue: messageServiceMock },
     ];

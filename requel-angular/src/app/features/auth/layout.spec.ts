@@ -1,6 +1,5 @@
 import { Component, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { LayoutComponent } from './layout';
 import { AuthService } from '../../core/auth.service';
@@ -28,7 +27,6 @@ describe('LayoutComponent accessibility (issue #135)', () => {
     TestBed.configureTestingModule({
       imports: [LayoutComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal(null), logout: vi.fn() } },
         { provide: EventStreamService, useValue: { connect: vi.fn(), isConnected: () => false, connectionState: () => 'idle', events$: EMPTY } }
@@ -75,7 +73,6 @@ describe('LayoutComponent top bar (issue #154)', () => {
     TestBed.configureTestingModule({
       imports: [LayoutComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal(null), logout: vi.fn() } },
         { provide: EventStreamService, useValue: { connect: vi.fn(), isConnected: () => false, connectionState: () => 'idle', events$: EMPTY } }
@@ -201,7 +198,6 @@ describe('LayoutComponent top bar (issue #154)', () => {
     TestBed.configureTestingModule({
       imports: [LayoutComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([{ path: 'somewhere', component: RouteStubComponent }]),
         { provide: AuthService, useValue: { user: signal(null), logout: vi.fn() } },
         { provide: EventStreamService, useValue: { connect: vi.fn(), isConnected: () => false, connectionState: () => 'idle', events$: EMPTY } }
@@ -234,7 +230,6 @@ describe('LayoutComponent live-update announcements (issue #145)', () => {
     TestBed.configureTestingModule({
       imports: [LayoutComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal(null), logout: vi.fn() } },
         {
@@ -318,7 +313,6 @@ describe('LayoutComponent permission invalidation (issue #276)', () => {
     TestBed.configureTestingModule({
       imports: [LayoutComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal(null), logout: vi.fn() } },
         {

@@ -20,7 +20,6 @@
  */
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -77,7 +76,6 @@ describe('accessibility: SolutionElementEditorComponent (#584)', () => {
     TestBed.configureTestingModule({
       imports: [SolutionElementEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: {
             paramMap: paramMap$.asObservable(),

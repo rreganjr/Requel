@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -47,7 +46,6 @@ describe('OpenIssuesComponent bulk actions (#507)', () => {
     TestBed.configureTestingModule({
       imports: [OpenIssuesComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
