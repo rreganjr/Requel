@@ -21,9 +21,11 @@
 package com.rreganjr.requel.annotation.impl;
 
 import java.io.Serializable;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.hibernate.annotations.Any;
 import org.hibernate.annotations.AnyDiscriminator;
@@ -217,11 +219,49 @@ public abstract class AbstractAnnotation implements Annotation, Serializable {
 		this.text = text;
 	}
 
+	/**
+	 * Orders unsaved instances, which have no id to tell them apart: two notes or issues with the
+	 * same text are still two annotations until they are saved (#607). Not mapped; property access
+	 * maps only the getters.
+	 */
+	private static final AtomicLong UNSAVED_ORDER = new AtomicLong();
+	private final transient long unsavedOrder = UNSAVED_ORDER.incrementAndGet();
+
+	/**
+	 * By type, then text, so a set of annotations reads in a stable order. Two different
+	 * annotations never compare as 0, even with the same type and text (#607): saved ones fall
+	 * back to their ids, and an unsaved one sorts after saved ones and in the order it was made.
+	 * An import builds every annotation unsaved, and a position's issues are a sorted set, so
+	 * comparing by text alone kept only one of each run of same-text issues on a shared position.
+	 */
 	@Override
 	public int compareTo(Annotation o) {
+		if (this == o) {
+			return 0;
+		}
 		AbstractAnnotation other = (AbstractAnnotation) o;
-		int typeCompare = (getType() == null ? -1 : getType().compareTo(other.getType()));
-		return (typeCompare != 0 ? typeCompare : getText().compareTo(other.getText()));
+		int compare = Comparator.nullsFirst(Comparator.<String> naturalOrder())
+				.compare(getType(), other.getType());
+		if (compare != 0) {
+			return compare;
+		}
+		compare = Comparator.nullsFirst(Comparator.<String> naturalOrder())
+				.compare(getText(), other.getText());
+		if (compare != 0) {
+			return compare;
+		}
+		Long id = getId();
+		Long otherId = other.getId();
+		if (id != null && otherId != null) {
+			return id.compareTo(otherId);
+		}
+		if (id != null) {
+			return -1;
+		}
+		if (otherId != null) {
+			return 1;
+		}
+		return Long.compare(unsavedOrder, other.unsavedOrder);
 	}
 
 	private Integer tmpHashCode = null;
@@ -242,29 +282,22 @@ public abstract class AbstractAnnotation implements Annotation, Serializable {
 		return tmpHashCode.intValue();
 	}
 
+	/**
+	 * The same annotation: the same instance, or two with the same id (an entity and its proxy,
+	 * say). Annotations share one table, so an id names one annotation whatever its type. Two
+	 * unsaved annotations are never equal, whatever their text (#607); before, any two with the
+	 * same text were, and a set kept only one of them.
+	 */
 	@Override
 	public boolean equals(Object obj) {
 		if (this == obj) {
 			return true;
 		}
-		if (obj == null) {
+		if (!(obj instanceof AbstractAnnotation other)) {
 			return false;
 		}
-		if (!getClass().isAssignableFrom(obj.getClass())) {
-			return false;
-		}
-		final AbstractAnnotation other = (AbstractAnnotation) obj;
-		if ((getId() != null) && getId().equals(other.getId())) {
-			return true;
-		}
-		if (getText() == null) {
-			if (other.getText() != null) {
-				return false;
-			}
-		} else if (!getText().equals(other.getText())) {
-			return false;
-		}
-		return true;
+		Long id = getId();
+		return id != null && id.equals(other.getId());
 	}
 
 	// #323: no REFRESH cascade up to the user - a refresh reloads the entity and what it owns,

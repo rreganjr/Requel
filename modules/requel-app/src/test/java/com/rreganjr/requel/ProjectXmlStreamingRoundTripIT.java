@@ -483,6 +483,65 @@ class ProjectXmlStreamingRoundTripIT {
 	}
 
 	/**
+	 * Issue #607: two issues with the same text on different entities, sharing their positions,
+	 * each keep every position through an import. The import builds them unsaved, a position's
+	 * issues are a sorted set, and annotations compared by text alone, so the set kept one issue
+	 * and the other came in with no positions (an assistant's vague-word issues, which share the
+	 * "Ignore this word." and "Change the word" positions, lost all of theirs).
+	 */
+	@Test
+	@Transactional
+	void sameTextIssuesSharingPositionsEachKeepThemThroughAnImport() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+		Goal printGoal = createGoal(originalProject, "Print a statement " + ts,
+				"The clerk prints a statement.", projectUser);
+		Goal mailGoal = createGoal(originalProject, "Mail a statement " + ts,
+				"The clerk mails a statement.", projectUser);
+		String issueText = "The word \"statement\" in the Text is vague " + ts + ".";
+		com.rreganjr.requel.annotation.Issue onPrint = addIssue(originalProject, printGoal,
+				projectUser, issueText);
+		com.rreganjr.requel.annotation.Issue onMail = addIssue(originalProject, mailGoal,
+				projectUser, issueText);
+		com.rreganjr.requel.annotation.Position rename = null;
+		for (com.rreganjr.requel.annotation.Issue issue : List.of(onPrint, onMail)) {
+			com.rreganjr.requel.annotation.command.EditPositionCommand ignore =
+					annotationCommandFactory.newEditIgnorePositionCommand();
+			ignore.setEditedBy(projectUser);
+			ignore.setIssue(issue);
+			ignore.setText("Ignore this word.");
+			commandHandler.execute(ignore);
+			com.rreganjr.requel.annotation.command.EditPositionCommand change =
+					annotationCommandFactory.newEditPositionCommand();
+			change.setEditedBy(projectUser);
+			change.setIssue(issue);
+			change.setText("Change the word \"statement\" to \"summary\" " + ts + ".");
+			if (rename != null) {
+				change.setPosition(rename);
+			}
+			rename = commandHandler.execute(change).getPosition();
+		}
+		entityManager.flush();
+		assertThat(rename.getIssues()).as("the two issues share the position").hasSize(2);
+
+		String reName = originalProject.getName() + " Shared " + Instant.now().toEpochMilli();
+		importProject(exportProject(originalProject), projectUser, reName);
+		entityManager.flush();
+		entityManager.clear();
+
+		for (Goal goal : List.of(printGoal, mailGoal)) {
+			com.rreganjr.requel.annotation.Issue imported = issueWithText(issuesOnGoal(reName, goal),
+					issueText);
+			assertThat(imported.getPositions()).as("positions on the issue on " + goal.getName())
+					.extracting(com.rreganjr.requel.annotation.Position::getText)
+					.containsExactlyInAnyOrder("Ignore this word.",
+							"Change the word \"statement\" to \"summary\" " + ts + ".");
+		}
+	}
+
+	/**
 	 * Issue #271: an issue's severity is exported and imported, and a file exported before #271
 	 * (no {@code severity} attribute) imports each issue with its kind's default.
 	 */
