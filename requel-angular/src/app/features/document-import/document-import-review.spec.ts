@@ -19,7 +19,6 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { DocumentImportReviewComponent } from './document-import-review';
@@ -87,7 +86,6 @@ describe('DocumentImportReviewComponent (#503)', () => {
     TestBed.configureTestingModule({
       imports: [DocumentImportReviewComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1', id: '7' }) } } },
         { provide: DocumentImportService, useValue: service },

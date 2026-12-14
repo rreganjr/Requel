@@ -1,6 +1,5 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RelationshipSectionComponent } from './app-relationship-section';
 
 interface Row { id: number; name: string; type: string; }
@@ -52,7 +51,6 @@ class HostComponent {
 function setup(over: Partial<HostComponent> = {}) {
   TestBed.configureTestingModule({
     imports: [HostComponent],
-    providers: [provideNoopAnimations()]
   });
   const fixture = TestBed.createComponent(HostComponent);
   const host = fixture.componentInstance;

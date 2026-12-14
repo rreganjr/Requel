@@ -1,12 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { EmptyStateComponent } from './empty-state';
 
 describe('EmptyStateComponent (issue #131)', () => {
   function render(inputs: Partial<EmptyStateComponent> = {}) {
     TestBed.configureTestingModule({
       imports: [EmptyStateComponent],
-      providers: [provideNoopAnimations()],
     });
     const fixture = TestBed.createComponent(EmptyStateComponent);
     Object.assign(fixture.componentInstance, inputs);

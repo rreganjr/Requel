@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SettingsComponent } from './settings';
 import { PreferencesService } from '../../core/preferences.service';
 
@@ -13,7 +12,6 @@ describe('SettingsComponent', () => {
     TestBed.configureTestingModule({
       imports: [SettingsComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: PreferencesService, useValue: preferencesServiceMock },
       ],
     });

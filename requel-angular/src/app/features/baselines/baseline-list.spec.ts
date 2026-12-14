@@ -19,7 +19,6 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BaselineListComponent } from './baseline-list';
 import { BaselineService } from '../../core/baseline.service';
@@ -70,7 +69,6 @@ describe('BaselineListComponent (#500)', () => {
     TestBed.configureTestingModule({
       imports: [BaselineListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) } } },
         { provide: BaselineService, useValue: service },

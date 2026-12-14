@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { IgnoredFindingDto } from '../models/dictionary';
@@ -17,7 +16,7 @@ describe('IgnoredFindingListComponent (#320)', () => {
   async function render(inputs: Partial<IgnoredFindingListComponent> = {}) {
     TestBed.configureTestingModule({
       imports: [IgnoredFindingListComponent],
-      providers: [provideNoopAnimations(), provideRouter([])],
+      providers: [provideRouter([])],
     });
     const fixture = TestBed.createComponent(IgnoredFindingListComponent);
     const comp = fixture.componentInstance;

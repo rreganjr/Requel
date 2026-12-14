@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -54,7 +53,6 @@ describe('StepEditorComponent (#476)', () => {
     TestBed.configureTestingModule({
       imports: [StepEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: new BehaviorSubject(convertToParamMap({ name: 'proj1', stepId: '9' })) } },
         { provide: ScenarioService, useValue: scenarioService },

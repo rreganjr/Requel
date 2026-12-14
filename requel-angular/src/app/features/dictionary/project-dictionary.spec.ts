@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -35,7 +34,6 @@ describe('ProjectDictionaryComponent (#319)', () => {
     TestBed.configureTestingModule({
       imports: [ProjectDictionaryComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ name: 'Proj A' })) } },
         { provide: DictionaryService, useValue: dictionary },
         { provide: PermissionService, useValue: {

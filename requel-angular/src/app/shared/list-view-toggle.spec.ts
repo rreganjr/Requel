@@ -1,6 +1,5 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { ListViewOption, ListViewToggleComponent } from './list-view-toggle';
@@ -32,7 +31,6 @@ describe('ListViewToggleComponent (#576/#577)', () => {
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { queryParamMap: queryParams$.asObservable() } },
       ],

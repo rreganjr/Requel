@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { EditAccountComponent } from './edit-account';
@@ -24,7 +23,6 @@ describe('EditAccountComponent accessibility (issue #132)', () => {
     TestBed.configureTestingModule({
       imports: [EditAccountComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal(MOCK_USER) } },
         { provide: CommandService, useValue: { execute: vi.fn().mockResolvedValue({ success: true }) } },

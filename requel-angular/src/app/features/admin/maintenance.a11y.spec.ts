@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { MaintenanceComponent } from './maintenance';
 import { MaintenanceService } from '../../core/maintenance.service';
@@ -15,7 +14,6 @@ describe('MaintenanceComponent — accessibility', () => {
     TestBed.configureTestingModule({
       imports: [MaintenanceComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: MaintenanceService, useValue: {
           repairProjectStakeholders: vi.fn()
             .mockResolvedValue({ success: true, entity: RESULT, error: null }),

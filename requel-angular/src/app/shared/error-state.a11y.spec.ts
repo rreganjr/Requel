@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ErrorStateComponent } from './error-state';
 import { expectNoAxeViolations } from './testing/a11y';
 
@@ -7,7 +6,6 @@ describe('ErrorStateComponent — accessibility', () => {
   function render(inputs: Partial<ErrorStateComponent>) {
     TestBed.configureTestingModule({
       imports: [ErrorStateComponent],
-      providers: [provideNoopAnimations()],
     });
     const fixture = TestBed.createComponent(ErrorStateComponent);
     Object.assign(fixture.componentInstance, inputs);

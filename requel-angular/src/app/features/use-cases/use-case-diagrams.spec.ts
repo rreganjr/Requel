@@ -1,6 +1,5 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { UseCaseDiagramsComponent } from './use-case-diagrams';
 import { DiagramService } from '../../core/diagram.service';
@@ -27,7 +26,6 @@ describe('UseCaseDiagramsComponent (#576)', () => {
     TestBed.configureTestingModule({
       imports: [UseCaseDiagramsComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: DiagramService, useValue: diagrams },
         { provide: MERMAID_RENDERER, useValue: { render: vi.fn().mockResolvedValue('<svg></svg>') } },
         { provide: ThemeService, useValue: { isDark: signal(false) } },

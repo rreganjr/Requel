@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AppearanceMenuComponent } from './appearance-menu';
 import { expectNoAxeViolations, getOpenDialog } from './testing/a11y';
 
@@ -19,7 +18,6 @@ describe('AppearanceMenuComponent - accessibility (issue #159)', () => {
   function render() {
     TestBed.configureTestingModule({
       imports: [AppearanceMenuComponent],
-      providers: [provideNoopAnimations()],
     });
     const fixture = TestBed.createComponent(AppearanceMenuComponent);
     fixture.detectChanges();

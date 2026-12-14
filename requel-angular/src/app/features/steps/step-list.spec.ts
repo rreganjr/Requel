@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap, Params } from '@angular/router';
 import { StepListComponent } from './step-list';
 import { ScenarioService } from '../../core/scenario.service';
@@ -45,7 +44,6 @@ describe('StepListComponent (#505)', () => {
     TestBed.configureTestingModule({
       imports: [StepListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: {} },
         { provide: ScenarioService, useValue: { listSteps } },
@@ -120,7 +118,7 @@ describe('StepListComponent (#505)', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [StepListComponent],
-      providers: [provideNoopAnimations(), provideRouter([]), { provide: ActivatedRoute, useValue: {} },
+      providers: [provideRouter([]), { provide: ActivatedRoute, useValue: {} },
         { provide: ScenarioService, useValue: { listSteps } }],
     });
     const none = await open({ q: 'zzz' });

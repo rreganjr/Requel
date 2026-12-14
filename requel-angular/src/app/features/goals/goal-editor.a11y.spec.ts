@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -31,7 +30,6 @@ describe('GoalEditorComponent — relation-type dialog accessibility', () => {
     TestBed.configureTestingModule({
       imports: [GoalEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: GoalService, useValue: { getGoal: vi.fn().mockResolvedValue(MOCK_GOAL), getRelationTypes: vi.fn().mockResolvedValue([]) } },

@@ -1,12 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SubmitErrorComponent } from './app-submit-error';
 
 describe('SubmitErrorComponent (issue #133)', () => {
   function render(inputs: Partial<SubmitErrorComponent> = {}) {
     TestBed.configureTestingModule({
       imports: [SubmitErrorComponent],
-      providers: [provideNoopAnimations()],
     });
     const fixture = TestBed.createComponent(SubmitErrorComponent);
     Object.assign(fixture.componentInstance, inputs);

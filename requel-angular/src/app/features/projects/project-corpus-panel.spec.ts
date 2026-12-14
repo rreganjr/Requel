@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ProjectCorpusPanelComponent } from './project-corpus-panel';
 import { CorpusService } from '../../core/corpus.service';
 import { GoalService } from '../../core/goal.service';
@@ -30,7 +29,6 @@ describe('ProjectCorpusPanelComponent (#266)', () => {
     TestBed.configureTestingModule({
       imports: [ProjectCorpusPanelComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: CorpusService, useValue: { latest, request, aiAvailability } },
         { provide: GoalService, useValue: { listGoals: vi.fn().mockResolvedValue([{ id: 3, name: 'Two-week loans' }]) } },
         { provide: UseCaseService, useValue: { listUseCases: vi.fn().mockResolvedValue([{ id: 9, name: 'Renew a loan' }]) } },

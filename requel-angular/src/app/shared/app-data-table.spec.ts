@@ -1,6 +1,5 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Menu } from 'primeng/menu';
 import { provideRouter, Router } from '@angular/router';
 import { AppDataTableComponent, DataTableColumn, RowAction } from './app-data-table';
@@ -30,7 +29,6 @@ describe('AppDataTableComponent (issue #157)', () => {
   function make() {
     TestBed.configureTestingModule({
       imports: [AppDataTableComponent],
-      providers: [provideNoopAnimations()]
     });
     const fixture = TestBed.createComponent(AppDataTableComponent<Row>);
     const comp = fixture.componentInstance;
@@ -268,7 +266,6 @@ describe('AppDataTableComponent template overrides', () => {
   it('replaces the ⋯ menu with a projected <ng-template #rowActions>', () => {
     TestBed.configureTestingModule({
       imports: [OverrideHostComponent],
-      providers: [provideNoopAnimations()]
     });
     const fixture = TestBed.createComponent(OverrideHostComponent);
     fixture.detectChanges();
@@ -290,7 +287,7 @@ describe('AppDataTableComponent link column (issue #129)', () => {
   function make() {
     TestBed.configureTestingModule({
       imports: [AppDataTableComponent],
-      providers: [provideNoopAnimations(), provideRouter([{ path: '**', children: [] }])]
+      providers: [provideRouter([{ path: '**', children: [] }])]
     });
     const fixture = TestBed.createComponent(AppDataTableComponent<Row>);
     const comp = fixture.componentInstance;

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SimpleChange } from '@angular/core';
 import { EntitySelectorDialogComponent } from './entity-selector-dialog';
 import { GoalService } from '../core/goal.service';
@@ -22,7 +21,6 @@ describe('EntitySelectorDialogComponent — accessibility', () => {
     TestBed.configureTestingModule({
       imports: [EntitySelectorDialogComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: GoalService, useValue: { listGoals: vi.fn().mockResolvedValue(MOCK_GOALS) } },
         { provide: StoryService, useValue: { listStories: vi.fn().mockResolvedValue([]) } },
         { provide: ActorService, useValue: { listActors: vi.fn().mockResolvedValue([]) } },

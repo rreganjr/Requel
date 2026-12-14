@@ -19,7 +19,6 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { MessageService, TreeNode } from 'primeng/api';
@@ -70,7 +69,6 @@ describe('ModelPageComponent (#584)', () => {
     TestBed.configureTestingModule({
       imports: [ModelPageComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: new BehaviorSubject(convertToParamMap({ name: 'proj1' })) } },
         { provide: SolutionElementService, useValue: elements },

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { TagCategoriesComponent } from './tag-categories';
 import { TagService } from '../../core/tag.service';
@@ -16,7 +15,6 @@ describe('TagCategoriesComponent — accessibility (issue #138)', () => {
     TestBed.configureTestingModule({
       imports: [TagCategoriesComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: TagService, useValue: {
           getTypedCategories: vi.fn().mockResolvedValue(MOCK_CATEGORIES),
           editTagCategory: vi.fn().mockResolvedValue({ success: true, entity: { id: 2 } }),

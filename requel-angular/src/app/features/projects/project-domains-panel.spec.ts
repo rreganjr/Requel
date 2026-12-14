@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { ProjectDomainsPanelComponent } from './project-domains-panel';
 import { DomainService } from '../../core/domain.service';
@@ -24,7 +23,7 @@ describe('ProjectDomainsPanelComponent (#516)', () => {
   async function render(canEdit: boolean) {
     TestBed.configureTestingModule({
       imports: [ProjectDomainsPanelComponent],
-      providers: [provideNoopAnimations(), provideRouter([]), { provide: DomainService, useValue: service }],
+      providers: [provideRouter([]), { provide: DomainService, useValue: service }],
     });
     const fixture = TestBed.createComponent(ProjectDomainsPanelComponent);
     fixture.componentRef.setInput('projectName', 'Shop');

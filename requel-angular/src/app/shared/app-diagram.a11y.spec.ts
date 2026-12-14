@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { signal } from '@angular/core';
 import { DiagramComponent } from './app-diagram';
 import { MERMAID_RENDERER } from './mermaid-renderer';
@@ -13,7 +12,6 @@ describe('DiagramComponent — accessibility (#576)', () => {
     TestBed.configureTestingModule({
       imports: [DiagramComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: MERMAID_RENDERER, useValue: { render: fail
           ? vi.fn().mockRejectedValue(new Error('Parse error'))
           : vi.fn().mockResolvedValue('<svg><title>x</title></svg>') } },

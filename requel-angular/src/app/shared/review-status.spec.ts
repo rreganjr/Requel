@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ReviewStatusComponent } from './review-status';
 import { PermissionService } from '../core/permission.service';
 import { ReviewService } from '../core/review.service';
@@ -21,7 +20,6 @@ describe('ReviewStatusComponent (#501)', () => {
     TestBed.configureTestingModule({
       imports: [ReviewStatusComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: PermissionService, useValue: {
           canEdit: () => perms.canEdit, canApprove: () => perms.canApprove } },
         { provide: ReviewService, useValue: reviewService },
