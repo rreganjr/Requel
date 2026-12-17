@@ -208,6 +208,10 @@ describe('SolutionElementEditorComponent (#584)', () => {
     comp.onNewRelationship();
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'relationships', 'new'],
       { queryParams: { fromType: 'SolutionElement', fromId: 2 } });
+    // #609: and to here
+    comp.onNewRelationship('to');
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'relationships', 'new'],
+      { queryParams: { toType: 'SolutionElement', toId: 2 } });
   });
 
   it('deletes after confirming, then goes back to the model', async () => {

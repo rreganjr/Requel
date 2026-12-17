@@ -114,12 +114,32 @@ describe('OpenIssuesComponent bulk actions (#507)', () => {
     fixture.detectChanges();
 
     expect(byId('bulk-summary-counts')!.textContent).toContain('1 done, 2 skipped, 0 refused, 0 failed');
+    expect(byId('bulk-summary')!.querySelector('h2')!.textContent).toContain('Applied suggested fixes');
+    expect((byId('bulk-summary-details') as HTMLDetailsElement).open).toBe(false);
     const outcomes = Array.from(el().querySelectorAll('[data-testid="bulk-outcome"]')).map(o => o.textContent!.replace(/\s+/g, ' ').trim());
     expect(outcomes[0]).toBe('Done: Possible misspelling: systm');
     expect(outcomes[1]).toContain('Skipped, more than one fix: Possible misspelling: costz');
     expect(comp.selected()).toEqual([]);
     expect(byId('bulk-toolbar')).toBeNull();
     expect(comp.issues()).toHaveLength(2);
+  });
+
+  it('#609: says none were applied, with the reasons open, when every issue was skipped', async () => {
+    await load();
+    select([2]);
+    button('bulk-apply-fix').click();
+    confirmations[0].accept!();
+    http.expectOne(r => r.url.endsWith('/commands/BulkResolveIssues')).flush({ success: true,
+      entityType: 'BulkResolveIssues', error: null, violations: null, entity: {
+        action: 'APPLY_FIX', done: 0, skipped: 1, refused: 0, failed: 0, outcomes: [
+          { issueId: 2, outcome: 'SKIPPED_AMBIGUOUS', reason: '2 suggested fixes; choose one on the issue.' }] } });
+    await flush();
+    http.expectOne(r => r.url.includes('open-issues')).flush(ISSUES);
+    await flush();
+    fixture.detectChanges();
+
+    expect(byId('bulk-summary')!.querySelector('h2')!.textContent).toContain('No suggested fixes applied');
+    expect((byId('bulk-summary-details') as HTMLDetailsElement).open).toBe(true);
   });
 
   it('sends the severity with Set severity, which needs one picked', async () => {

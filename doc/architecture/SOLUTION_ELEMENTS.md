@@ -87,7 +87,8 @@ elements. These are refused, each with a message that names the rule
 There is one relationship per direction: a second Customer → Web App is refused and points at
 the first, so a new use case is added to the existing relationship. Web App → Customer is a
 different relationship. A relationship has no name of its own; it reads as its ends,
-"Customer → Web App", and the ends can't change after it is created. It carries an optional
+"Customer → Web App". Its ends can change, or be swapped, under the same rules (#609); it keeps
+its key, description and use cases. It carries an optional
 technology ("HTTPS", "JDBC") and the use cases it realizes. Like the other entities it can be
 annotated, tagged, reviewed and cited in the glossary.
 

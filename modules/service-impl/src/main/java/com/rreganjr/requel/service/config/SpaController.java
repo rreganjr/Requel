@@ -32,8 +32,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
  * last segment contains a file extension (e.g. /images/logo.png, /media/font.woff2)
  * never match and fall through to Spring Boot's static-resource handler at /**.
  *
- * Depth covers all current Angular routes (max 4 segments); add another pattern
- * if routes deeper than 5 segments are introduced.
+ * Depth covers all current Angular routes (max 4 segments). A client route these patterns
+ * miss (a dot in a segment, such as a project named "Release 2.2", or more than five segments)
+ * reaches {@link SpaFallback}, which forwards a browser page request to index.html when no
+ * static file matches (#609).
  *
  * Note: the old pattern "/{path:[^\\.]*}/**" only restricted the first segment;
  * "**" matched anything including extensions, causing Spring (order 0) to intercept

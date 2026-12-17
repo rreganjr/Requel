@@ -57,6 +57,8 @@ import {
 } from '../../models/solution-element';
 import { allowedParents } from './model-rules';
 import { C4ViewsComponent } from './c4-views';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 const KINDS: readonly SolutionElementKind[] = ['SYSTEM', 'CONTAINER', 'COMPONENT', 'MODULE'];
 
@@ -73,7 +75,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-solution-element-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, AppCardComponent, AppFieldComponent,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, AppCardComponent, AppFieldComponent,
             AppFieldControlDirective, ReviewStatusComponent, AiReviewButtonComponent, TermsUsedComponent,
             RouterLink, ReactiveFormsModule, FormsModule, ButtonModule, InputText, TextareaModule,
             CheckboxModule, DialogModule, SelectModule, ConfirmDialogModule, C4ViewsComponent],
@@ -90,7 +92,7 @@ const STALE_VERSION_MESSAGE =
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="element-back"
+          <p-button label="Model" icon="pi pi-list" severity="secondary" data-testid="element-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew() && canDelete()) {
             <p-button label="Delete" icon="pi pi-trash" severity="danger" data-testid="element-delete"
@@ -149,7 +151,7 @@ const STALE_VERSION_MESSAGE =
             <app-field label="Description" controlId="text" [control]="form.controls.text" [divider]="false"
                        [submitted]="submitted()">
               <textarea appFieldControl pTextarea [formControl]="form.controls.text" id="text" rows="4"
-                        [autoResize]="true" placeholder="What this part does" data-testid="element-text"></textarea>
+                        appAutoGrow placeholder="What this part does" data-testid="element-text"></textarea>
             </app-field>
             <app-terms-used [projectName]="projectName" [name]="form.controls.name.value" [text]="form.controls.text.value" />
 
@@ -192,6 +194,8 @@ const STALE_VERSION_MESSAGE =
                 @if (canEditRelationships()) {
                   <p-button label="New relationship from here" icon="pi pi-plus" size="small" [outlined]="true"
                             data-testid="element-new-relationship" (onClick)="onNewRelationship()" />
+                  <p-button label="New relationship to here" icon="pi pi-plus" size="small" [outlined]="true"
+                            data-testid="element-new-relationship-to" (onClick)="onNewRelationship('to')" />
                 }
               </div>
               @if (relationships().length) {
@@ -359,7 +363,13 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
         return;
       }
       this.isNew.set(false);
-      this.elementId = +idParam;
+      const parsedId = routeId(idParam);
+      if (parsedId == null) {
+        this.loading.set(false);
+        this.notFound.set(true);
+        return;
+      }
+      this.elementId = parsedId;
       await this.permissionService.loadForProject(this.projectName);
       await this.loadElement();
     });
@@ -574,9 +584,12 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
       { queryParams: { kind: CHILD_KIND[this.kind()], parentId: this.elementId } });
   }
 
-  onNewRelationship(): void {
+  /** "New relationship from here", or #609 "to here": the form opens with that end chosen. */
+  onNewRelationship(end: 'from' | 'to' = 'from'): void {
     this.router.navigate(['/projects', this.projectName, 'model', 'relationships', 'new'],
-      { queryParams: { fromType: 'SolutionElement', fromId: this.elementId } });
+      { queryParams: end === 'from'
+        ? { fromType: 'SolutionElement', fromId: this.elementId }
+        : { toType: 'SolutionElement', toId: this.elementId } });
   }
 
   onDelete(): void {

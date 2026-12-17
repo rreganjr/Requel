@@ -549,6 +549,11 @@ public class InProcessQueryGateway implements QueryGateway {
 		if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
 			return response.getBody();
 		}
+		// #609: keep the controller's message (what wasn't found, and what the argument takes).
+		if (response.getBody() instanceof Map<?, ?> body && body.get("error") != null) {
+			throw new ResponseStatusException(HttpStatus.valueOf(response.getStatusCode().value()),
+					String.valueOf(body.get("error")));
+		}
 		throw new ResponseStatusException(HttpStatus.valueOf(response.getStatusCode().value()));
 	}
 }

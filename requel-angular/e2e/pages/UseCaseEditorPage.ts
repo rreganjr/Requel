@@ -102,7 +102,7 @@ export class UseCaseEditorPage {
   }
 
   async navigateBack(projectName: string): Promise<void> {
-    await this.page.getByRole('button', { name: 'Back' }).click();
+    await this.page.getByTestId('use-case-back').click();
     await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/use-cases`);
   }
 

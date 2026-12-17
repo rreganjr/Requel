@@ -19,8 +19,9 @@
  *
  */
 import { Component, computed, OnInit, signal, untracked, ViewChild, ElementRef, ChangeDetectionStrategy, inject, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AccordionModule } from 'primeng/accordion';
 import { ButtonModule } from 'primeng/button';
 import { TreeModule } from 'primeng/tree';
@@ -170,7 +171,9 @@ function persistExpandedProjectNames(names: Set<string>): void {
             } @else {
               <p-tree [value]="projectTreeNodes()"
                       selectionMode="single" [metaKeySelection]="false"
+                      [selection]="selectedNode()"
                       (onNodeSelect)="onNodeSelect($event)"
+                      (onNodeUnselect)="onNodeSelect($event)"
                       (onNodeExpand)="onNodeExpand($event)"
                       (onNodeCollapse)="onNodeCollapse($event)"
                       [pt]="treePt"
@@ -328,6 +331,26 @@ export class SidebarNavComponent implements OnInit {
     }));
   });
 
+  /** #609: the current URL, so the tree highlights the page shown rather than the last click. */
+  private readonly urlRouter = inject(Router);
+  private readonly url = toSignal(
+    this.urlRouter.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.urlRouter.url)),
+    { initialValue: this.urlRouter.url });
+
+  /**
+   * #609: the node for the page shown: a project's section for its list and the entities in it
+   * (goals and goals/:id → Goals), the project for its overview, and nothing for a page the tree
+   * doesn't list (Traceability, Baselines, imports, or anything outside a project).
+   */
+  readonly selectedNode = computed<TreeNode | null>(() => {
+    const where = sidebarSection(this.url());
+    if (!where) return null;
+    const project = this.projectTreeNodes().find(n => n.data?.name === where.projectName);
+    if (!project) return null;
+    if (where.type === 'project') return project;
+    return project.children?.find(c => c.data?.type === where.type) ?? null;
+  });
+
   @ViewChild('importInput') importInput!: ElementRef<HTMLInputElement>;
   private readonly destroyRef = inject(DestroyRef);
 
@@ -395,6 +418,7 @@ export class SidebarNavComponent implements OnInit {
     persistExpandedProjectNames(next);
   }
 
+  /** A click on a node, selected or not: #609 navigates on unselect too, so a click is never lost. */
   onNodeSelect(event: { node: TreeNode }): void {
     const data = event.node.data;
     if (!data) return;
@@ -461,4 +485,27 @@ export class SidebarNavComponent implements OnInit {
       data: { type: g.type, projectName: project.name }
     }));
   }
+}
+
+/** #609: the URL segment of a project's section, and the tree node type it belongs to. */
+const SECTION_TYPES: Record<string, string> = {
+  stakeholders: 'Stakeholders', goals: 'Goals', stories: 'Stories', actors: 'Actors',
+  scenarios: 'Scenarios', steps: 'Steps', 'use-cases': 'Use Cases', model: 'Model',
+  terms: 'Glossary', dictionary: 'Dictionary', reports: 'Reports', 'open-issues': 'OpenIssues',
+};
+
+/** #609: the project and the tree node type a URL belongs to, or null for a page the tree doesn't list. */
+export function sidebarSection(url: string): { projectName: string; type: string } | null {
+  const path = url.split(/[?#]/)[0];
+  const segments = path.split('/').filter(s => s.length > 0);
+  if (segments[0] !== 'projects' || segments.length < 2 || segments[1] === 'new') return null;
+  let projectName: string;
+  try {
+    projectName = decodeURIComponent(segments[1]);
+  } catch {
+    return null;
+  }
+  if (segments.length === 2) return { projectName, type: 'project' };
+  const type = SECTION_TYPES[segments[2]];
+  return type ? { projectName, type } : null;
 }

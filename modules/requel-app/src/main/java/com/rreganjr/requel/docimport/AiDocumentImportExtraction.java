@@ -145,6 +145,36 @@ public class AiDocumentImportExtraction implements DocumentImportExtraction {
 		return runReadService.latestRun(DocumentImportTarget.TARGET_TYPE, sessionId,
 				taskType(mode))
 				.map(run -> new RunState(run.status(), run.errorSummary() != null
-						? run.errorSummary() : run.resultSummary()));
+						? forPeople(run.errorSummary()) : run.resultSummary()));
+	}
+
+	/** #609: the CLI provider's error when it isn't signed in (claude: "Failed to authenticate"). */
+	static final String CLI_NOT_SIGNED_IN = "The AI CLI isn't signed in. Run `claude`, sign in, then try again.";
+
+	/** A Java class name followed by ": ", as an exception's toString() writes it. */
+	private static final java.util.regex.Pattern CLASS_NAME = java.util.regex.Pattern.compile(
+			"\\b(?:[a-z_][a-z0-9_]*\\.)+[A-Z][A-Za-z0-9_$]*(?:Exception|Error): ");
+
+	/**
+	 * #609: an assistant run's failure as a sentence for the people reading the import page. The
+	 * full text stays on the run (the AI review page and the log); here it loses the assistant id
+	 * prefix, exception class names and the CLI's JSON {@code subtype}, and a CLI that isn't signed
+	 * in gets the sentence that says what to do.
+	 */
+	static String forPeople(String raw) {
+		if (raw == null || raw.isBlank()) {
+			return raw;
+		}
+		String lower = raw.toLowerCase(java.util.Locale.ROOT);
+		if (lower.contains("failed to authenticate") || lower.contains("oauth session expired")
+				|| lower.contains("not logged in") || lower.contains("please run /login")) {
+			return CLI_NOT_SIGNED_IN;
+		}
+		String text = raw.strip();
+		text = text.replaceFirst("^[a-z0-9-]+ failed: ", "");
+		text = CLASS_NAME.matcher(text).replaceAll("");
+		text = text.replaceAll("claude reported: (?:success|error_[a-z_]+|error): ", "claude reported: ");
+		text = text.replaceFirst("^AI [a-z ]*failed: ", "");
+		return "The AI assistant failed: " + text;
 	}
 }

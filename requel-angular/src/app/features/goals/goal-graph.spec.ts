@@ -67,6 +67,26 @@ describe('GoalGraphComponent (#577)', () => {
     expect(el().querySelector('[data-testid="goal-graph-diagram"]')).not.toBeNull();
   });
 
+  it('#609: labels the depth control for what it does', async () => {
+    create();
+    toggle().click();
+    await settle();
+    const text = el().querySelector('.goal-graph-depth')!.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('Show goals up to');
+    expect(text).toContain('relations away');
+  });
+
+  it('#609: says a goal with no relations has none, with no depth control and no fetch', async () => {
+    create();
+    fixture.componentRef.setInput('related', false);
+    toggle().click();
+    await settle();
+    expect(el().querySelector('[data-testid="goal-graph-none"]')!.textContent).toContain("isn't related to any other goal");
+    expect(el().querySelector('[data-testid="goal-graph-depth"]')).toBeNull();
+    expect(el().querySelector('[data-testid="goal-graph-diagram"]')).toBeNull();
+    expect(diagrams.goalGraph).not.toHaveBeenCalled();
+  });
+
   it('refetches at the depth picked', async () => {
     create();
     toggle().click();

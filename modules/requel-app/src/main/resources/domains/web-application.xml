@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
   #518: the bundled starter domain for a website or web app. The base set is three quality
-  goals (secure, fast, easy to run) and what every site needs; nine questions add the rest.
+  goals (secure, fast, easy to run; easy to use since version 3) and what every site needs; nine questions add the rest.
   Concrete goals refine their quality goal. The content was reviewed in
   doc/work/2.2/518-web-application-domain-plan.md; a change here is a new version.
   Version 2 (#581): every step has an actor role (the primary actor, the system, or a named
   actor such as the Payment Provider) and the system's responses; doc/work/2.2/581-web-
   application-domain-v2-plan.md.
+  Version 3 (#609, rc2 acceptance): each use case lists the actors its steps name and the goals it
+  realizes; scenarios alternate between an actor and the system; a fourth quality goal, Easy to
+  use, for the goals about finding things and working on any device; and a use case for the Site
+  Administrator. doc/work/2.2/609-rc2-findings-plan.md.
 -->
-<domain xmlns="http://www.rreganjr.com/requel" key="web-application" version="2">
+<domain xmlns="http://www.rreganjr.com/requel" key="web-application" version="3">
     <name>Web Application</name>
     <description>A starter for a website or web app: who builds it, where it runs, sign-in, payments, traffic, content, privacy, accessibility and search.</description>
 
@@ -40,13 +44,23 @@
             <text>The people who own the site can keep it running and up to date.</text>
             <name>Easy to run and keep current</name>
         </goal>
+        <goal id="g-easy-use" revision="1">
+            <text>Visitors can find their way around the site and use it on whatever device they have.</text>
+            <name>Easy to use</name>
+        </goal>
         <goal id="g-find" revision="1">
             <text>A visitor can reach the page they need within a few clicks of the home page.</text>
             <name>Visitors find what they came for</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-easy-use"/>
+            </goalRelations>
         </goal>
         <goal id="g-devices" revision="1">
             <text>Every page works on a phone, a tablet and a desktop browser.</text>
             <name>Works on phones and desktops</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-easy-use"/>
+            </goalRelations>
         </goal>
         <goal id="g-https" revision="1">
             <text>Every page is served over HTTPS, with a TLS certificate from a trusted authority that renews before it expires.</text>
@@ -309,6 +323,9 @@
         <step id="p-sign-up-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>opens the sign-up page</name>
         </step>
+        <step id="p-sign-up-form" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the sign-up form</name>
+        </step>
         <step id="p-sign-up-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>enters an email and a password</name>
         </step>
@@ -325,6 +342,7 @@
             <name>Sign up with an email and a password</name>
             <steps>
                 <stepRef>p-sign-up-1</stepRef>
+                <stepRef>p-sign-up-form</stepRef>
                 <stepRef>p-sign-up-2</stepRef>
                 <stepRef>p-sign-up-3</stepRef>
                 <stepRef>p-sign-up-4</stepRef>
@@ -334,22 +352,22 @@
         <step id="p-sign-in-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>opens the sign-in page</name>
         </step>
+        <step id="p-sign-in-form" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the sign-in form</name>
+        </step>
         <step id="p-sign-in-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>enters their email and password</name>
         </step>
-        <step id="p-sign-in-3" actorRole="SYSTEM" scenarioType="Primary" revision="1">
-            <name>checks the email and password</name>
-        </step>
-        <step id="p-sign-in-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
-            <name>shows the user's account page</name>
+        <step id="p-sign-in-check" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>checks the email and password and shows the user's account page</name>
         </step>
         <scenario id="sc-sign-in" scenarioType="Primary" revision="1">
             <name>Sign in with an email and a password</name>
             <steps>
                 <stepRef>p-sign-in-1</stepRef>
+                <stepRef>p-sign-in-form</stepRef>
                 <stepRef>p-sign-in-2</stepRef>
-                <stepRef>p-sign-in-3</stepRef>
-                <stepRef>p-sign-in-4</stepRef>
+                <stepRef>p-sign-in-check</stepRef>
             </steps>
         </scenario>
         <step id="p-reset-password-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
@@ -360,6 +378,9 @@
         </step>
         <step id="p-reset-password-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>opens the reset link</name>
+        </step>
+        <step id="p-reset-password-form" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows a form for the new password</name>
         </step>
         <step id="p-reset-password-4" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>sets a new password</name>
@@ -373,6 +394,7 @@
                 <stepRef>p-reset-password-1</stepRef>
                 <stepRef>p-reset-password-2</stepRef>
                 <stepRef>p-reset-password-3</stepRef>
+                <stepRef>p-reset-password-form</stepRef>
                 <stepRef>p-reset-password-4</stepRef>
                 <stepRef>p-reset-password-5</stepRef>
             </steps>
@@ -402,6 +424,9 @@
         <step id="p-checkout-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>reviews what they chose</name>
         </step>
+        <step id="p-checkout-form" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the payment form</name>
+        </step>
         <step id="p-checkout-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>enters their payment details in the payment form</name>
         </step>
@@ -412,25 +437,25 @@
             <actorRef>a-payments</actorRef>
             <name>takes the payment</name>
         </step>
-        <step id="p-checkout-5" actorRole="SYSTEM" scenarioType="Primary" revision="1">
-            <name>records the order</name>
-        </step>
-        <step id="p-checkout-6" actorRole="SYSTEM" scenarioType="Primary" revision="1">
-            <name>shows a confirmation and emails it</name>
+        <step id="p-checkout-record" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>records the order and emails a confirmation</name>
         </step>
         <scenario id="sc-checkout" scenarioType="Primary" revision="1">
             <name>Pay for an order</name>
             <steps>
                 <stepRef>p-checkout-1</stepRef>
+                <stepRef>p-checkout-form</stepRef>
                 <stepRef>p-checkout-2</stepRef>
                 <stepRef>p-checkout-3</stepRef>
                 <stepRef>p-checkout-4</stepRef>
-                <stepRef>p-checkout-5</stepRef>
-                <stepRef>p-checkout-6</stepRef>
+                <stepRef>p-checkout-record</stepRef>
             </steps>
         </scenario>
         <step id="p-cancel-subscription-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>opens their subscription</name>
+        </step>
+        <step id="p-cancel-subscription-show" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the subscription and how to cancel it</name>
         </step>
         <step id="p-cancel-subscription-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>chooses to cancel</name>
@@ -449,6 +474,7 @@
             <name>Cancel from the subscription page</name>
             <steps>
                 <stepRef>p-cancel-subscription-1</stepRef>
+                <stepRef>p-cancel-subscription-show</stepRef>
                 <stepRef>p-cancel-subscription-2</stepRef>
                 <stepRef>p-cancel-subscription-3</stepRef>
                 <stepRef>p-cancel-subscription-4</stepRef>
@@ -458,8 +484,8 @@
         <step id="p-publish-page-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>writes the page</name>
         </step>
-        <step id="p-publish-page-2" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
-            <name>previews the page</name>
+        <step id="p-publish-page-preview" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows a preview of the page</name>
         </step>
         <step id="p-publish-page-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>publishes the page</name>
@@ -471,7 +497,7 @@
             <name>Write, preview and publish a page</name>
             <steps>
                 <stepRef>p-publish-page-1</stepRef>
-                <stepRef>p-publish-page-2</stepRef>
+                <stepRef>p-publish-page-preview</stepRef>
                 <stepRef>p-publish-page-3</stepRef>
                 <stepRef>p-publish-page-4</stepRef>
             </steps>
@@ -482,13 +508,9 @@
         <step id="p-report-post-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
             <name>adds the report to the moderation queue</name>
         </step>
-        <step id="p-report-post-3" actorRole="NAMED" scenarioType="Primary" revision="1">
+        <step id="p-report-post-review" actorRole="NAMED" scenarioType="Primary" revision="1">
             <actorRef>a-moderator</actorRef>
-            <name>reviews the report</name>
-        </step>
-        <step id="p-report-post-4" actorRole="NAMED" scenarioType="Primary" revision="1">
-            <actorRef>a-moderator</actorRef>
-            <name>removes the post or keeps it</name>
+            <name>reviews the report and removes the post or keeps it</name>
         </step>
         <step id="p-report-post-5" actorRole="SYSTEM" scenarioType="Primary" revision="1">
             <name>tells the visitor what was decided</name>
@@ -498,8 +520,7 @@
             <steps>
                 <stepRef>p-report-post-1</stepRef>
                 <stepRef>p-report-post-2</stepRef>
-                <stepRef>p-report-post-3</stepRef>
-                <stepRef>p-report-post-4</stepRef>
+                <stepRef>p-report-post-review</stepRef>
                 <stepRef>p-report-post-5</stepRef>
             </steps>
         </scenario>
@@ -524,62 +545,133 @@
                 <stepRef>p-data-request-4</stepRef>
             </steps>
         </scenario>
+        <step id="p-manage-site-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens the site's settings</name>
+        </step>
+        <step id="p-manage-site-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the current settings and pages</name>
+        </step>
+        <step id="p-manage-site-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>changes a setting or a page and saves it</name>
+        </step>
+        <step id="p-manage-site-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>applies the change and shows that it is saved</name>
+        </step>
+        <scenario id="sc-manage-site" scenarioType="Primary" revision="1">
+            <name>Change a setting or a page</name>
+            <steps>
+                <stepRef>p-manage-site-1</stepRef>
+                <stepRef>p-manage-site-2</stepRef>
+                <stepRef>p-manage-site-3</stepRef>
+                <stepRef>p-manage-site-4</stepRef>
+            </steps>
+        </scenario>
     </scenarios>
 
     <usecases>
         <usecase id="uc-sign-up" revision="1">
             <text>A visitor creates an account.</text>
+            <goals>
+                <goalRef>g-accounts</goalRef>
+            </goals>
             <name>Sign up</name>
             <primaryActorRef>a-visitor</primaryActorRef>
             <scenarioRef>sc-sign-up</scenarioRef>
         </usecase>
         <usecase id="uc-sign-in" revision="1">
             <text>A registered user signs in to their account.</text>
+            <goals>
+                <goalRef>g-accounts</goalRef>
+            </goals>
             <name>Sign in</name>
             <primaryActorRef>a-registered</primaryActorRef>
             <scenarioRef>sc-sign-in</scenarioRef>
         </usecase>
         <usecase id="uc-reset-password" revision="1">
             <text>A registered user who forgot their password sets a new one.</text>
+            <goals>
+                <goalRef>g-accounts</goalRef>
+            </goals>
             <name>Reset a forgotten password</name>
             <primaryActorRef>a-registered</primaryActorRef>
             <scenarioRef>sc-reset-password</scenarioRef>
         </usecase>
         <usecase id="uc-sign-in-sso" revision="1">
             <text>A registered user signs in through an identity provider.</text>
+            <actors>
+                <actorRef>a-idp</actorRef>
+            </actors>
+            <goals>
+                <goalRef>g-accounts</goalRef>
+                <goalRef>g-no-passwords</goalRef>
+            </goals>
             <name>Sign in with single sign-on</name>
             <primaryActorRef>a-registered</primaryActorRef>
             <scenarioRef>sc-sign-in-sso</scenarioRef>
         </usecase>
         <usecase id="uc-checkout" revision="1">
             <text>A visitor pays for what they chose.</text>
+            <actors>
+                <actorRef>a-payments</actorRef>
+            </actors>
+            <goals>
+                <goalRef>g-payments</goalRef>
+            </goals>
             <name>Check out</name>
             <primaryActorRef>a-visitor</primaryActorRef>
             <scenarioRef>sc-checkout</scenarioRef>
         </usecase>
         <usecase id="uc-cancel-subscription" revision="1">
             <text>A registered user ends a subscription.</text>
+            <actors>
+                <actorRef>a-payments</actorRef>
+            </actors>
+            <goals>
+                <goalRef>g-recurring</goalRef>
+            </goals>
             <name>Cancel a subscription</name>
             <primaryActorRef>a-registered</primaryActorRef>
             <scenarioRef>sc-cancel-subscription</scenarioRef>
         </usecase>
         <usecase id="uc-publish-page" revision="1">
             <text>A content editor puts a new or changed page on the site.</text>
+            <goals>
+                <goalRef>g-editors-publish</goalRef>
+            </goals>
             <name>Publish a page</name>
             <primaryActorRef>a-editor</primaryActorRef>
             <scenarioRef>sc-publish-page</scenarioRef>
         </usecase>
         <usecase id="uc-report-post" revision="1">
             <text>A visitor reports a post that breaks the rules.</text>
+            <actors>
+                <actorRef>a-moderator</actorRef>
+            </actors>
+            <goals>
+                <goalRef>g-moderation</goalRef>
+            </goals>
             <name>Report a post</name>
             <primaryActorRef>a-visitor</primaryActorRef>
             <scenarioRef>sc-report-post</scenarioRef>
         </usecase>
         <usecase id="uc-data-request" revision="1">
             <text>A visitor asks for a copy of their personal data, or for it to be deleted.</text>
+            <goals>
+                <goalRef>g-gdpr</goalRef>
+                <goalRef>g-ccpa</goalRef>
+            </goals>
             <name>Ask for my personal data or its deletion</name>
             <primaryActorRef>a-visitor</primaryActorRef>
             <scenarioRef>sc-data-request</scenarioRef>
+        </usecase>
+        <usecase id="uc-manage-site" revision="1">
+            <text>A site administrator changes the site's settings or one of its pages.</text>
+            <goals>
+                <goalRef>g-easy</goalRef>
+            </goals>
+            <name>Update the site's settings and pages</name>
+            <primaryActorRef>a-admin</primaryActorRef>
+            <scenarioRef>sc-manage-site</scenarioRef>
         </usecase>
     </usecases>
 

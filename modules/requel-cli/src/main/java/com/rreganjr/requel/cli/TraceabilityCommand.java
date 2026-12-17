@@ -73,7 +73,11 @@ public class TraceabilityCommand extends AbstractQueryCommand {
         }
         for (GoalTraceDto goal : trace.goals()) {
             sb.append("\n  Goal #").append(goal.id()).append(' ').append(goal.name());
-            if (!goal.realized()) {
+            if (GoalTraceDto.CONSTRAINT.equals(goal.status())) {
+                sb.append("  (constraint)");
+            } else if (GoalTraceDto.THROUGH_REFINING_GOALS.equals(goal.status())) {
+                sb.append("  (through refining goals)");
+            } else if (!goal.realized()) {
                 sb.append("  (not realized)");
             }
             appendRefs(sb, "stakeholders", goal.stakeholders());

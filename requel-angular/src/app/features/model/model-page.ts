@@ -40,7 +40,7 @@ import {
   CHILD_KIND, SOLUTION_ELEMENT_KIND_ICONS, SOLUTION_ELEMENT_KIND_LABELS, SolutionElementDto,
 } from '../../models/solution-element';
 import { ModelRelationshipDto } from '../../models/model-relationship';
-import { buildElementTree, isSiblingDrop, moveProblem } from './model-rules';
+import { buildElementTree, isSiblingDrop, resolveDrop } from './model-rules';
 import { C4ViewsComponent } from './c4-views';
 
 /** PrimeNG's tree drop event, with validateDrop on (the tree waits for accept()). */
@@ -297,12 +297,14 @@ export class ModelPageComponent implements OnInit {
       const parentId = dropped.parent?.id ?? null;
       newParent = parentId == null ? null : this.elements().find(e => e.id === parentId) ?? null;
     }
-    const problem = moveProblem(dragged, newParent, this.elements());
-    if (problem) {
-      this.messageService.add({ severity: 'warn', summary: "Can't move there", detail: problem });
-      this.announcer.announce(problem);
+    // #609: a drop on a node that can't hold it goes into the nearest ancestor that can.
+    const resolved = resolveDrop(dragged, newParent, this.elements());
+    if (resolved.problem != null) {
+      this.messageService.add({ severity: 'warn', summary: "Can't move there", detail: resolved.problem });
+      this.announcer.announce(resolved.problem);
       return;
     }
+    newParent = resolved.parent;
     const result = await this.commandService.execute('MoveSolutionElement', {
       projectName: this.projectName,
       solutionElementId: dragged.id,

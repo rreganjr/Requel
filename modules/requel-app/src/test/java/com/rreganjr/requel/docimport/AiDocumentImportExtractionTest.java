@@ -169,4 +169,20 @@ class AiDocumentImportExtractionTest {
 			}
 		};
 	}
+
+	/** #609: an AI failure reads as a sentence, with no class names and no CLI subtype. */
+	@Test
+	void aFailureIsASentenceForPeople() {
+		assertThat(AiDocumentImportExtraction.forPeople("ai-extract-requirements failed:"
+				+ " com.rreganjr.requel.assistant.api.AssistantException: AI extraction failed: AI CLI exited"
+				+ " with status 1; claude reported: success: Failed to authenticate: OAuth session expired"))
+				.isEqualTo(AiDocumentImportExtraction.CLI_NOT_SIGNED_IN);
+		String other = AiDocumentImportExtraction.forPeople("ai-extract-requirements failed:"
+				+ " com.rreganjr.requel.assistant.api.AssistantException: AI extraction failed: AI CLI timed out"
+				+ " after PT5M; claude reported: error_max_turns: too many turns");
+		assertThat(other).startsWith("The AI assistant failed: AI CLI timed out after PT5M")
+				.contains("claude reported: too many turns")
+				.doesNotContain("Exception").doesNotContain("ai-extract-requirements").doesNotContain("error_max_turns");
+		assertThat(AiDocumentImportExtraction.forPeople(null)).isNull();
+	}
 }

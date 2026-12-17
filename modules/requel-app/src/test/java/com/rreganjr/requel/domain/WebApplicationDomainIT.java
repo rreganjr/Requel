@@ -35,6 +35,8 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.platform.identity.User;
@@ -44,7 +46,15 @@ import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.GatewayRequest;
 import com.rreganjr.requel.gateway.QueryGateway;
+import com.rreganjr.requel.assistant.api.AnnotationAction;
+import com.rreganjr.requel.assistant.api.AssistantContext;
+import com.rreganjr.requel.assistant.api.EntityRef;
+import com.rreganjr.requel.assistant.api.UserRef;
+import com.rreganjr.requel.assistant.legacynlp.StepSequenceAssistant;
+import com.rreganjr.requel.assistant.legacynlp.StepStructureAssistant;
 import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.service.api.dto.AddDomainResultDto;
 import com.rreganjr.requel.service.api.dto.DomainSummaryDto;
@@ -67,9 +77,11 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 	private static final String ACCOUNTS = "Do people sign in?";
 	private static final String PAYMENTS = "Does the site take payments?";
 	private static final String RECURRING = "Are there subscriptions or other recurring payments?";
+	private static final String CONTENT = "Where does the site's content come from?";
+	private static final String PERSONAL_DATA = "Does the site collect personal data (names, emails, addresses, analytics)?";
 
 	private static final List<String> BASE_GOALS = List.of("Easy to run and keep current",
-			"Fast and reliable", "Pages load quickly", "Secure and trustworthy",
+			"Easy to use", "Fast and reliable", "Pages load quickly", "Secure and trustworthy",
 			"Served over HTTPS with a valid TLS certificate", "Visitors find what they came for",
 			"Works on phones and desktops");
 
@@ -84,6 +96,15 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 
 	@Autowired
 	private QueryGateway queryGateway;
+
+	@Autowired
+	private StepSequenceAssistant stepSequenceAssistant;
+
+	@Autowired
+	private StepStructureAssistant stepStructureAssistant;
+
+	@Autowired
+	private PlatformTransactionManager transactionManager;
 
 	private User admin;
 	private String ts;
@@ -104,7 +125,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		DomainCheck check = DomainFileChecker.check(xml);
 		assertThat(check.problems()).isEmpty();
 		assertThat(check.key()).isEqualTo(KEY);
-		assertThat(check.version()).isEqualTo(2);
+		assertThat(check.version()).isEqualTo(3);
 
 		SecurityContextHolder.getContext().setAuthentication(
 				new UsernamePasswordAuthenticationToken("admin", "x", List.of()));
@@ -112,7 +133,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 			assertThat(domainQueries.listDomains()).filteredOn(d -> d.key().equals(KEY))
 					.singleElement().satisfies(d -> {
 						assertThat(d.name()).isEqualTo("Web Application");
-						assertThat(d.version()).isEqualTo(2);
+						assertThat(d.version()).isEqualTo(3);
 						assertThat(d.hidden()).isFalse();
 					});
 		} finally {
@@ -131,13 +152,18 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		assertThat(names(project, "goals")).containsExactlyElementsOf(BASE_GOALS);
 		assertThat(names(project, "actors")).containsExactly("Site Administrator", "Visitor");
 		assertThat(names(project, "terms")).containsExactly("Domain Name", "Hosting", "Visitor");
-		assertThat(names(project, "usecases")).isEmpty();
-		assertThat(names(project, "scenarios")).isEmpty();
+		// #609: the Site Administrator's use case is in the base set (version 3)
+		assertThat(names(project, "usecases")).containsExactly("Update the site's settings and pages");
+		assertThat(jdbcTemplate.queryForList("SELECT name FROM scenarios WHERE projectordomain_id = ?"
+				+ " AND type <> 'com.rreganjr.requel.project.Step'", String.class, project.getId()))
+				.containsExactly("Change a setting or a page");
 		assertThat(constraints(project)).containsExactly("Pages load quickly",
 				"Served over HTTPS with a valid TLS certificate");
 		assertThat(relations(project)).containsExactly(
 				"Pages load quickly Refines Fast and reliable",
-				"Served over HTTPS with a valid TLS certificate Refines Secure and trustworthy");
+				"Served over HTTPS with a valid TLS certificate Refines Secure and trustworthy",
+				"Visitors find what they came for Refines Easy to use",
+				"Works on phones and desktops Refines Easy to use");
 		assertThat(openIssues(project)).containsExactlyInAnyOrder(
 				TEAM + " HIGH", HOSTING + " HIGH", ACCOUNTS + " HIGH", PAYMENTS + " HIGH",
 				"How busy will the site be? MEDIUM",
@@ -167,18 +193,20 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		assertThat(names(project, "goals")).containsExactlyElementsOf(goals);
 		assertThat(names(project, "actors")).containsExactly("Payment Provider", "Site Administrator",
 				"Visitor");
-		assertThat(names(project, "usecases")).containsExactly("Check out");
+		assertThat(names(project, "usecases")).containsExactly("Check out",
+				"Update the site's settings and pages");
 		assertThat(jdbcTemplate.queryForList("SELECT name FROM scenarios WHERE projectordomain_id = ?"
 				+ " AND type <> 'com.rreganjr.requel.project.Step'", String.class, project.getId()))
-				.containsExactly("Pay for an order");
-		// #581: version 2's steps carry roles, and the Payment Provider takes the payment
+				.containsExactlyInAnyOrder("Pay for an order", "Change a setting or a page");
+		// #581: the steps carry roles, and the Payment Provider takes the payment; #609 (version 3):
+		// the actor and the system take turns
 		assertThat(stepRoles(project, "Pay for an order")).containsExactly(
 				"reviews what they chose PRIMARY_ACTOR",
+				"shows the payment form SYSTEM",
 				"enters their payment details in the payment form PRIMARY_ACTOR",
 				"sends the order total to the payment provider SYSTEM",
 				"takes the payment NAMED Payment Provider",
-				"records the order SYSTEM",
-				"shows a confirmation and emails it SYSTEM");
+				"records the order and emails a confirmation SYSTEM");
 		assertThat(constraints(project)).contains("Card data never touches the site",
 				"Runs without technical staff", "Stays within the site builder's features");
 		assertThat(relations(project)).contains(
@@ -329,12 +357,12 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		assertThat(md).startsWith("# Requirements: " + project.getName() + "\n")
 				.containsPattern("### UC-\\w+ Check out\n")
 				.containsPattern("From SC-\\w+ Pay for an order:\n")
-				.contains("1. WHEN Visitor reviews what they chose AND Visitor enters their payment"
-						+ " details in the payment form, THE SYSTEM SHALL send the order total to the"
-						+ " payment provider.\n")
-				.contains("2. WHEN Payment Provider takes the payment, THE SYSTEM SHALL record the"
-						+ " order.\n")
-				.contains("3. THE SYSTEM SHALL show a confirmation and email it.\n");
+				.contains("1. WHEN Visitor reviews what they chose, THE SYSTEM SHALL show the payment"
+						+ " form.\n")
+				.contains("2. WHEN Visitor enters their payment details in the payment form, THE SYSTEM"
+						+ " SHALL send the order total to the payment provider.\n")
+				.contains("3. WHEN Payment Provider takes the payment, THE SYSTEM SHALL record the order"
+						+ " and email a confirmation.\n");
 	}
 
 	/**
@@ -360,13 +388,13 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		AddDomainResultDto result = addDomain(project);
 
 		assertThat(result.outcome()).isEqualTo("UPDATED");
-		String asked = "The Web Application domain's version 2 has different steps for this scenario.";
+		String asked = "The Web Application domain's version 3 has different steps for this scenario.";
 		assertThat(openIssues(project)).contains(asked + " LOW");
 		assertThat(stepRoles(project, "Pay for an order")).containsExactly(
 				"The visitor reviews what they chose", "The visitor pays through the payment form",
 				"The visitor gets a confirmation on screen and by email");
 
-		answer(project, asked, "Use version 2's steps.");
+		answer(project, asked, "Use version 3's steps.");
 
 		assertThat(stepRoles(project, "Pay for an order")).hasSize(6)
 				.contains("takes the payment NAMED Payment Provider");
@@ -406,6 +434,80 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 				secure.substring(1), 1, null, "mermaid")).text();
 		assertThat(around).contains(https + " -->|refines| " + secure)
 				.contains("class " + secure + " focus").doesNotContainPattern("\\b" + noTech + "\\b");
+	}
+
+	/**
+	 * #609: the domain's own content passes Requel's own checks. Two projects between them answer
+	 * every option that adds a use case (and the questions it raises). On each, the step-sequence
+	 * and step-structure assistants find nothing in the domain's scenarios and steps, and
+	 * Traceability has no use case without a goal and no actor nothing uses.
+	 */
+	@Test
+	void everyPathPassesRequelsOwnChecks() throws Exception {
+		ensureDictionaryLoaded();
+		Project first = createProject("checks-a");
+		addDomain(first);
+		answer(first, ACCOUNTS, "Yes, with an email and a password");
+		answer(first, "Is a second sign-in step (two-factor) required?", "Yes");
+		answer(first, PAYMENTS,
+				"Yes, through a hosted checkout (Stripe Checkout, PayPal, the site builder's store)");
+		answer(first, RECURRING, "Yes, subscriptions or recurring payments");
+		answer(first, CONTENT, "A content management system");
+		answer(first, PERSONAL_DATA, "Yes");
+		answer(first, "Will people in the EU or the UK use it?", "Yes");
+
+		Project second = createProject("checks-b");
+		addDomain(second);
+		answer(second, ACCOUNTS,
+				"Yes, with single sign-on (Google, Microsoft, a company's identity provider)");
+		answer(second, PAYMENTS, "Yes, the site takes card details itself");
+		answer(second, RECURRING, "Yes, subscriptions or recurring payments");
+		answer(second, CONTENT, "Posts from the people who use the site");
+		answer(second, PERSONAL_DATA, "Yes");
+		answer(second, "Will people in US states with privacy laws, such as California, use it?", "Yes");
+
+		java.util.Set<String> useCases = new java.util.TreeSet<>();
+		for (Project project : List.of(first, second)) {
+			useCases.addAll(names(project, "usecases"));
+			assertThat(assistantFindings(project)).as(project.getName()).isEmpty();
+			com.rreganjr.requel.service.api.dto.TraceabilityDto trace = asAdmin(
+					() -> queryGateway.getTraceability(project.getName()));
+			assertThat(trace.gaps()).as(project.getName())
+					.filteredOn(g -> g.kind().equals("USE_CASE_WITHOUT_GOAL") || g.kind().equals("ACTOR_NOT_USED"))
+					.extracting(g -> g.kind() + " " + g.entity().name()).isEmpty();
+		}
+		assertThat(useCases).containsExactly("Ask for my personal data or its deletion", "Cancel a subscription",
+				"Check out", "Publish a page", "Report a post", "Reset a forgotten password", "Sign in",
+				"Sign in with single sign-on", "Sign up", "Update the site's settings and pages");
+	}
+
+	/** #609: what the step-sequence and step-structure assistants raise on the project's scenarios and steps. */
+	private List<String> assistantFindings(Project project) {
+		AssistantContext context = new AssistantContext(java.util.UUID.randomUUID(), new UserRef(3L, "project"),
+				new UserRef(11L, "assistant"), EntityRef.of("Project", project.getId()), java.util.Locale.US,
+				java.time.Clock.systemUTC(), Map.of());
+		return new TransactionTemplate(transactionManager).execute(status -> {
+			List<String> findings = new ArrayList<>();
+			Project loaded = getProjectRepository().findById(Project.class, project.getId());
+			for (Scenario scenario : loaded.getScenarios()) {
+				if (scenario.getSteps().isEmpty()) {
+					continue;
+				}
+				for (AnnotationAction action : stepSequenceAssistant.analyze(context, scenario).annotationActions()) {
+					if (action.actionType() == AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE) {
+						findings.add(scenario.getName() + ": " + action.text());
+					}
+				}
+				for (Step step : scenario.getSteps()) {
+					for (AnnotationAction action : stepStructureAssistant.analyze(context, step).annotationActions()) {
+						if (action.actionType() == AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE) {
+							findings.add(step.getName() + ": " + action.text());
+						}
+					}
+				}
+			}
+			return findings;
+		});
 	}
 
 	/** The goal graph's id for the project's goal with this name. */

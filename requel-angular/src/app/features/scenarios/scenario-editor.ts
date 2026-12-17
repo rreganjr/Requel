@@ -71,6 +71,8 @@ import { ActorService } from '../../core/actor.service';
 import {
   actorRoleChoices, actorRoleFieldsOf, fromActorRoleChoice, readsAs, toActorRoleChoice,
 } from '../../shared/actor-role';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 const SCENARIO_TYPE_OPTIONS = [
   { label: 'Primary', value: 'Primary' },
@@ -115,7 +117,7 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-scenario-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet,
             ReactiveFormsModule, ButtonModule, InputText, AutoComplete, TextareaModule, SelectModule,
             MessageModule, DialogModule, ConfirmDialogModule, TooltipModule, DragDropModule,
             ScenarioSelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
@@ -132,7 +134,7 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="scenario-back"
+          <p-button label="Scenarios" icon="pi pi-list" severity="secondary" data-testid="scenario-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew()) {
             @if (canEdit()) {
@@ -232,7 +234,7 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
 
             <app-field label="Notes" controlId="stepEditText" [control]="editForm.controls.text" [divider]="false"
                        [submitted]="editSubmitted()">
-              <textarea appFieldControl pTextarea [formControl]="editForm.controls.text" id="stepEditText" rows="4" [autoResize]="true"
+              <textarea appFieldControl pTextarea [formControl]="editForm.controls.text" id="stepEditText" rows="4" appAutoGrow
                         data-testid="scenario-step-edit-text"
                         placeholder="Additional details or notes..."></textarea>
             </app-field>
@@ -339,7 +341,7 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
 
         <app-field label="Description" controlId="text" [control]="detailsForm.controls.text" [divider]="false"
                    [submitted]="submitted()">
-          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" [autoResize]="true"
+          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" appAutoGrow
                     placeholder="Scenario description" data-testid="scenario-text"></textarea>
         </app-field>
         <app-terms-used [projectName]="projectName" [name]="detailsForm.controls.name.value" [text]="detailsForm.controls.text.value" />
@@ -821,7 +823,13 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
 
       if (!newIsNew) {
         this.isNew.set(false);
-        this.scenarioId = +idParam;
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.notFound.set(true);
+          return;
+        }
+        this.scenarioId = parsedId;
         this.loadScenario();
       }
     });

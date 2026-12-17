@@ -98,6 +98,17 @@ public class ModelRelationshipImpl extends AbstractKeyedEntity implements ModelR
 	}
 
 	/**
+	 * #609: new ends, for a swap or a changed end; the caller has checked them against the end
+	 * rules. The key, description, technology and cited use cases stay.
+	 */
+	public void changeEnds(ProjectOrDomainEntity from, ProjectOrDomainEntity to) {
+		this.fromActor = from instanceof Actor actor ? actor : null;
+		this.fromElement = from instanceof Actor ? null : (SolutionElement) from;
+		this.toActor = to instanceof Actor actor ? actor : null;
+		this.toElement = to instanceof Actor ? null : (SolutionElement) to;
+	}
+
+	/**
 	 * Derived from the ends, never stored. The ends are fetched with the relationship so the name
 	 * reads outside a session too; a detached copy whose ends weren't loaded reads by its id.
 	 */

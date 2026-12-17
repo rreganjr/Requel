@@ -30,7 +30,7 @@ describe('ProjectEditorComponent', () => {
   let userServiceMock: { listOrganizations: ReturnType<typeof vi.fn> };
   let commandServiceMock: { execute: ReturnType<typeof vi.fn> };
   let permissionServiceMock: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn> };
-  let importServiceMock: { serverAvailability: ReturnType<typeof vi.fn>; startIdea: ReturnType<typeof vi.fn> };
+  let importServiceMock: { serverAvailability: ReturnType<typeof vi.fn>; startIdea: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn> };
   let domainServiceMock: { list: ReturnType<typeof vi.fn>; add: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
@@ -56,6 +56,7 @@ describe('ProjectEditorComponent', () => {
     importServiceMock = {
       serverAvailability: vi.fn().mockResolvedValue({ available: false, reason: 'AI is off' }),
       startIdea: vi.fn().mockResolvedValue({ success: true, entity: { id: 21 } }),
+      list: vi.fn().mockResolvedValue([]),
     };
 
     domainServiceMock = {
@@ -203,7 +204,7 @@ describe('ProjectEditorComponent', () => {
       await comp.onStepCommit(request as any);
 
       navigate.mockClear();
-      comp.onWizardFinished();
+      await comp.onWizardFinished();
       expect(navigate).toHaveBeenCalledWith(['/projects', 'My New Project']);
     });
   });
@@ -341,7 +342,7 @@ describe('ProjectEditorComponent', () => {
       await comp.onStepCommit(request as any);
       expect(request.complete).toHaveBeenCalled();
       expect(importServiceMock.startIdea).not.toHaveBeenCalled();
-      comp.onWizardFinished();
+      await comp.onWizardFinished();
       expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library']);
     });
 
@@ -354,8 +355,32 @@ describe('ProjectEditorComponent', () => {
       expect(importServiceMock.startIdea).toHaveBeenCalledWith('Tool library', 'Tool library',
         'A neighborhood tool library.');
       expect(request.complete).toHaveBeenCalled();
-      comp.onWizardFinished();
+      await comp.onWizardFinished();
       expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library', 'imports', 21]);
+    });
+
+    it('#609: Done while the draft is still starting waits for it, then opens the review', async () => {
+      let release!: (v: unknown) => void;
+      importServiceMock.startIdea.mockReturnValue(new Promise(r => { release = r; }));
+      const navigate = await created();
+      comp.ideaControl.setValue('A neighborhood tool library.');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const committing = comp.onStepCommit({ step: { key: 'idea' }, complete: vi.fn(), fail: vi.fn() } as any);
+      const finishing = comp.onWizardFinished();
+      await flush();
+      expect(navigate).not.toHaveBeenCalledWith(['/projects', 'Tool library']);
+      release({ success: true, entity: { id: 21 } });
+      await committing;
+      await finishing;
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library', 'imports', 21]);
+    });
+
+    it('#609: with no outcome recorded, Done finds the project\'s idea draft', async () => {
+      importServiceMock.list.mockResolvedValue([{ id: 33, mode: 'PROPOSE' }]);
+      const navigate = await created();
+      comp.ideaControl.setValue('An idea');
+      await comp.onWizardFinished();
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library', 'imports', 33]);
     });
 
     it('a refused draft still finishes, handing the idea and the reason to the import page', async () => {
@@ -368,7 +393,7 @@ describe('ProjectEditorComponent', () => {
       await comp.onStepCommit(request as any);
       expect(request.complete).toHaveBeenCalled();
       expect(request.fail).not.toHaveBeenCalled();
-      comp.onWizardFinished();
+      await comp.onWizardFinished();
       expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library', 'imports'], {
         queryParams: { mode: 'idea' },
         state: { idea: 'A neighborhood tool library.', error: expect.stringContaining('external AI provider') },
@@ -381,7 +406,7 @@ describe('ProjectEditorComponent', () => {
       comp.ideaControl.setValue('An idea');
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await comp.onStepCommit({ step: { key: 'idea' }, complete: vi.fn(), fail: vi.fn() } as any);
-      comp.onWizardFinished();
+      await comp.onWizardFinished();
       expect(navigate).toHaveBeenCalledWith(['/projects', 'Tool library', 'imports'], {
         queryParams: { mode: 'idea' }, state: { idea: 'An idea', error: 'The draft could not start.' },
       });

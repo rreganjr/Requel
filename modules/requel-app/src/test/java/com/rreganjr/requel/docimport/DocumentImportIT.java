@@ -273,11 +273,16 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 				"Every tool comes back on time.");
 		v2.get(0).put("text", "Every tool comes back within fourteen days.");
 		v2.get(0).put("sourceExcerpt", "Members borrow tools for up to two weeks.");
+		// #609: the AI words the use case's description its own way this time; same passage
+		v2.get(3).put("text", "A member borrows one of the library's tools.");
 		reply(v2);
 		ImportSessionDto second = extract(project, "Library v1");
 		ImportCandidateDto matched = byName(second, "Loans end on time");
 		assertEquals(goalId, matched.matchedEntityId(), "shown as an update to the goal");
 		assertEquals("Every tool comes back on time.", matched.matchedEntityText());
+		assertFalse(matched.unchanged(), "its passage changed");
+		assertTrue(byName(second, "Borrow a tool").unchanged(), "only the AI's wording changed");
+		assertTrue(byName(second, "Member").unchanged(), "same name, text and passage");
 		decide(project, second, ids(second), "ACCEPTED", null);
 		ApplyDocumentImportResultDto updated = apply(project, second);
 

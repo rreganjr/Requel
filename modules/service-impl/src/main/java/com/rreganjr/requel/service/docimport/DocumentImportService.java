@@ -71,7 +71,9 @@ import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.SolutionElementKind;
+import com.rreganjr.requel.project.ExternalSource;
 import com.rreganjr.requel.project.ProjectRepository;
+import com.rreganjr.requel.project.ProvenanceStore;
 import com.rreganjr.requel.project.TextEntity;
 import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
 import com.rreganjr.requel.service.api.dto.ApplyDocumentImportResultDto;
@@ -1078,7 +1080,12 @@ public class DocumentImportService {
 		List<ImportCandidateDto> candidateDtos = List.of();
 		if (detail) {
 			String text = squash(session.getText());
-			candidateDtos = candidates.stream().map(c -> candidateDto(project, c, text)).toList();
+			java.util.function.BiPredicate<DocumentImportCandidate, ImportCandidateDto> same =
+					sameAsBefore(project, session);
+			candidateDtos = candidates.stream().map(c -> {
+				ImportCandidateDto dto = candidateDto(project, c, text);
+				return same.test(c, dto) ? dto.withUnchanged(true) : dto;
+			}).toList();
 		}
 		return new ImportSessionDto(session.getId(), project.getName(), session.getSourceTitle(),
 				session.getFileName(), session.getMediaType(), status, error,
@@ -1086,6 +1093,58 @@ public class DocumentImportService {
 				session.getDateCreated(), session.getDateUpdated(), candidates.size(), accepted,
 				rejected, pendingCount, warnings(session.getWarningsJson()), candidateDtos,
 				session.getMode().name());
+	}
+
+	/** #609: finds the links this session's source already gave the project; optional in tests. */
+	private ProvenanceStore provenanceStore;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setProvenanceStore(ProvenanceStore provenanceStore) {
+		this.provenanceStore = provenanceStore;
+	}
+
+	/**
+	 * #609 (D5): a matched candidate the reviewer hasn't edited is unchanged when its name and
+	 * text equal its entity's, or when this source already gave that entity the project from the
+	 * same passage, which is what {@code UpsertFromSource} reports as UNCHANGED. The AI's own
+	 * wording of a description differs between extractions, so a reworded description alone is
+	 * not a change; only a changed passage is.
+	 */
+	private java.util.function.BiPredicate<DocumentImportCandidate, ImportCandidateDto> sameAsBefore(
+			Project project, DocumentImportSession session) {
+		String system = switch (session.getMode()) {
+			case PROPOSE -> IDEA_SOURCE_SYSTEM;
+			case MODEL -> MODEL_SOURCE_SYSTEM;
+			default -> SOURCE_SYSTEM;
+		};
+		Optional<ExternalSource> source = provenanceStore == null || session.getSourceTitle() == null
+				? Optional.empty()
+				: provenanceStore.findSource(project.getId(), system, session.getSourceTitle());
+		return (c, dto) -> {
+			if (dto.matchedEntityId() == null || c.getEditedPayloadJson() != null || isModel(c.getEntityType())) {
+				return false;
+			}
+			if (java.util.Objects.equals(dto.name(), dto.matchedEntityName())
+					&& java.util.Objects.equals(blankToEmpty(string(dto.payload().get("text"))),
+							blankToEmpty(dto.matchedEntityText()))) {
+				return true;
+			}
+			if (source.isEmpty()) {
+				return false;
+			}
+			String fragmentText = c.getFragmentText() != null && !c.getFragmentText().isBlank()
+					? c.getFragmentText() : json(payloadMap(c.getPayloadJson()));
+			String hash = com.rreganjr.requel.project.CriterionHash.of(fragmentText);
+			return provenanceStore.linksForFragment(source.get().getId(),
+					com.rreganjr.requel.project.SourceLinkRelation.DERIVED_FROM, c.getFragment(),
+					c.getEntityType()).stream()
+					.anyMatch(l -> dto.matchedEntityId().equals(l.getTargetId())
+							&& hash.equals(l.getFragmentHash()));
+		};
+	}
+
+	private static String blankToEmpty(String s) {
+		return s == null ? "" : s.strip();
 	}
 
 	private ImportCandidateDto candidateDto(Project project, DocumentImportCandidate c,

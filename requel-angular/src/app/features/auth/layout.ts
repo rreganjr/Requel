@@ -158,13 +158,22 @@ function persistSidebarCollapsed(collapsed: boolean): void {
       top: 0;
     }
 
+    /* #609: the shell is fixed to the viewport, so the document itself never scrolls (it was
+       about 24px taller than the window): only main-content scrolls, and an open dropdown, which
+       closes when anything around it scrolls, isn't closed by a scroll of the page. */
+    :host {
+      display: block;
+      position: fixed;
+      inset: 0;
+    }
+
     .layout {
       display: flex;
       flex-direction: column;
       /* Fixed to the viewport so the shell (header + sidebar) stays put and the
          main content area owns the scroll — the bounded height an opt-in fill
          page needs to scroll its own body instead of growing the page (#221). */
-      height: 100vh;
+      height: 100%;
     }
 
     .app-header {

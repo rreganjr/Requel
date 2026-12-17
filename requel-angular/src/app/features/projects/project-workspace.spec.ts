@@ -33,6 +33,20 @@ function makeProject(over: Partial<ProjectDto> = {}): ProjectDto {
   } as ProjectDto;
 }
 
+import { importBannerText } from './project-workspace';
+import { ImportSessionDto } from '../../models/document-import';
+
+describe('importBannerText (#609)', () => {
+  const s = (over: Partial<ImportSessionDto>) => ({ id: 1, sourceTitle: 'Brief', status: 'READY', pending: 17,
+    accepted: 0, mode: 'EXTRACT', ...over }) as ImportSessionDto;
+  it('names an idea draft, an import and accepted candidates left', () => {
+    expect(importBannerText(s({ mode: 'PROPOSE' }))).toBe('A draft from your idea is ready to review: 17 candidates.');
+    expect(importBannerText(s({}))).toBe('An import of "Brief" is ready to review: 17 candidates.');
+    expect(importBannerText(s({ accepted: 4 }))).toBe('4 accepted candidates from "Brief" aren\'t applied yet.');
+    expect(importBannerText(s({ accepted: 1 }))).toBe('1 accepted candidate from "Brief" isn\'t applied yet.');
+  });
+});
+
 describe('ProjectWorkspaceComponent (#154)', () => {
   let getProject: ReturnType<typeof vi.fn>;
   let httpGet: ReturnType<typeof vi.fn>;
@@ -80,6 +94,23 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     httpGet = vi.fn().mockReturnValue(of([]));
     canDeleteFn = vi.fn().mockReturnValue(false);
     canEditFn = vi.fn().mockReturnValue(false);
+  });
+
+  it('#609: shows a banner for an import waiting on review, linked to it', async () => {
+    httpGet = vi.fn().mockImplementation((url: string) => of(String(url).endsWith('/imports')
+      ? [{ id: 7, sourceTitle: 'Acme', status: 'READY', pending: 17, accepted: 0, mode: 'PROPOSE' },
+         { id: 8, sourceTitle: 'Old', status: 'EXTRACTING', pending: 0, accepted: 0, mode: 'EXTRACT' }]
+      : []));
+    const fixture = setup();
+    fixture.detectChanges();
+    await flush();
+    await flush();
+    fixture.detectChanges();
+    const banners = Array.from((fixture.nativeElement as HTMLElement)
+      .querySelectorAll('[data-testid="workspace-import-banner"]')) as HTMLElement[];
+    expect(banners).toHaveLength(1);
+    expect(banners[0].textContent).toContain('A draft from your idea is ready to review: 17 candidates.');
+    expect(banners[0].querySelector('a')!.getAttribute('href')).toBe('/projects/Acme/imports/7');
   });
 
   it('renders a count card per artifact type with the project counts', async () => {

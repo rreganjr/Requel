@@ -125,6 +125,31 @@ export function moveProblem(
   return null;
 }
 
+/**
+ * #609: where a drop on `dropped` puts `element`: `dropped` itself when it can hold it, otherwise
+ * the nearest of its ancestors that can (a component dropped on a component goes into that
+ * component's container; a container dropped on a container or a component goes into its system).
+ * `problem` is set, and `parent` undefined, when neither `dropped` nor any ancestor fits: the
+ * reason `dropped` itself doesn't.
+ */
+export function resolveDrop(
+  element: SolutionElementDto,
+  dropped: SolutionElementDto | null,
+  elements: readonly SolutionElementDto[],
+): { parent: SolutionElementDto | null; problem: null } | { parent: undefined; problem: string } {
+  const first = moveProblem(element, dropped, elements);
+  if (first == null) return { parent: dropped, problem: null };
+  const seen = new Set<number>();
+  for (let at = dropped; at?.parent?.id != null && !seen.has(at.id);) {
+    seen.add(at.id);
+    const up = elements.find(e => e.id === at!.parent!.id) ?? null;
+    if (up == null) break;
+    if (moveProblem(element, up, elements) == null) return { parent: up, problem: null };
+    at = up;
+  }
+  return { parent: undefined, problem: first };
+}
+
 /** The elements `element` may move under, in list (tree) order. */
 export function allowedParents(
   element: SolutionElementDto,

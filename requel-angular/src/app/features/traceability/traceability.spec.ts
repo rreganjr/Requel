@@ -87,6 +87,17 @@ describe('TraceabilityComponent (#497)', () => {
     expect(rows[1].querySelector('[data-testid="trace-not-realized"]')!.textContent).toContain('Not realized');
   });
 
+  it('#609: marks a constraint and a goal realized through refining goals, not as unrealized', async () => {
+    getTraceability.mockResolvedValue({ ...TRACE, goals: [
+      { ...TRACE.goals[1], id: 2, name: 'Served over HTTPS', realized: false, status: 'CONSTRAINT' },
+      { ...TRACE.goals[1], id: 3, name: 'Fast and reliable', realized: false, status: 'THROUGH_REFINING_GOALS' }] });
+    const fixture = await open();
+    const rows = all(fixture, 'trace-goal-row');
+    expect(rows[0].querySelector('[data-testid="trace-constraint"]')!.textContent).toContain('Constraint');
+    expect(rows[1].querySelector('[data-testid="trace-through-refining"]')!.textContent).toContain('Through refining goals');
+    expect(rows.some(r => r.querySelector('[data-testid="trace-not-realized"]'))).toBe(false);
+  });
+
   it('lists the gaps grouped by kind, in kind order, each linked', async () => {
     const fixture = await open();
     const groups = Array.from(el(fixture).querySelectorAll('[data-testid^="trace-gap-"]'))

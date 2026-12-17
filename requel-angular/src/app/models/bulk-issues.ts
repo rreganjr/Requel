@@ -41,15 +41,15 @@ export interface BulkResolveIssuesResult {
   outcomes: BulkIssueOutcome[];
 }
 
-/** How each action reads in the confirmation and the summary. */
-export const BULK_ACTIONS: Record<BulkAction, { verb: string; explain: string; done: string }> = {
-  IGNORE: { verb: 'Ignore', done: 'Ignored',
+/** How each action reads in the confirmation and the summary; #609: `none` heads a summary where nothing was done. */
+export const BULK_ACTIONS: Record<BulkAction, { verb: string; explain: string; done: string; none: string }> = {
+  IGNORE: { verb: 'Ignore', done: 'Ignored', none: 'No issues ignored',
     explain: 'Resolves each issue that offers Ignore, so the assistant stops raising it on that item.' },
-  APPLY_FIX: { verb: 'Apply suggested fix', done: 'Applied suggested fixes',
+  APPLY_FIX: { verb: 'Apply suggested fix', done: 'Applied suggested fixes', none: 'No suggested fixes applied',
     explain: 'Resolves each issue that suggests exactly one change by making that change.' },
-  SET_SEVERITY: { verb: 'Set severity', done: 'Set severity',
+  SET_SEVERITY: { verb: 'Set severity', done: 'Set severity', none: 'No severities set',
     explain: 'Changes the severity of every selected issue.' },
-  MARK_ADVISORY: { verb: 'Mark advisory', done: 'Marked advisory',
+  MARK_ADVISORY: { verb: 'Mark advisory', done: 'Marked advisory', none: 'No issues marked advisory',
     explain: 'Makes every selected issue advisory: it no longer has to be resolved.' },
 };
 

@@ -4,20 +4,25 @@ import { provideHttpClientTesting, HttpTestingController } from '@angular/common
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from './command.service';
 import { CommandResult } from '../models/command';
 import { EventStreamService } from './event-stream.service';
+import { PermissionService } from './permission.service';
 
 describe('CommandService', () => {
   let service: CommandService;
   let httpMock: HttpTestingController;
   let sessionId: string | null;
 
+  let permissions: { refresh: ReturnType<typeof vi.fn> };
+
   beforeEach(() => {
     sessionId = null;
+    permissions = { refresh: vi.fn().mockResolvedValue(undefined) };
     const eventStreamStub = { sessionId: () => sessionId };
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: EventStreamService, useValue: eventStreamStub }
+        { provide: EventStreamService, useValue: eventStreamStub },
+        { provide: PermissionService, useValue: permissions }
       ]
     });
     service = TestBed.inject(CommandService);
@@ -38,6 +43,20 @@ describe('CommandService', () => {
     const result = await promise;
     expect(result.success).toBe(true);
     expect(result.entityType).toBe('EditGoal');
+  });
+
+  it('#609: a 403 reloads the project permissions; other failures do not', async () => {
+    const refused = service.execute('ApproveGoal', { goalId: 1 });
+    httpMock.expectOne('/api/commands/ApproveGoal').flush({ success: false, entityType: 'ApproveGoal',
+      entity: null, error: 'Requires stakeholder permission: Goal[Approve]', violations: null },
+      { status: 403, statusText: 'Forbidden' });
+    expect((await refused).status).toBe(403);
+    expect(permissions.refresh).toHaveBeenCalledTimes(1);
+
+    const invalid = service.execute('EditGoal', {});
+    httpMock.expectOne('/api/commands/EditGoal').flush({ message: 'bad' }, { status: 400, statusText: 'Bad Request' });
+    await invalid;
+    expect(permissions.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('execute() returns structured error when server replies with CommandResult failure body', async () => {

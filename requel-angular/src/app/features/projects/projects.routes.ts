@@ -262,6 +262,8 @@ export const projectRoutes: Routes = [
     data: routeData({ section: 'project', breadcrumb: 'Review import' }),
     loadComponent: () => import('../document-import/document-import-review')
       .then(m => m.DocumentImportReviewComponent),
+    // #609: leaving with accepted candidates not applied asks first.
+    canDeactivate: [(component: { confirmLeave?: () => boolean }) => component.confirmLeave?.() ?? true],
   },
   {
     path: 'projects/:name/baselines/compare',

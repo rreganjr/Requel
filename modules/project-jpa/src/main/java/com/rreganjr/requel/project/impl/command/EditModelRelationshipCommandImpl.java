@@ -53,7 +53,7 @@ import com.rreganjr.validator.EntityValidationException;
 /**
  * Issue #583: create a relationship between an actor or element and another, within the end
  * rules and one per direction, or edit its description, technology and use cases. Each refusal
- * names the rule. The ends are fixed once it exists.
+ * names the rule. #609: the ends can change (a swap, or a new end) under the same rules.
  */
 @Controller("editModelRelationshipCommand")
 @Scope("prototype")
@@ -124,8 +124,7 @@ public class EditModelRelationshipCommandImpl extends AbstractEditProjectOrDomai
 		}
 		if ((from != null && !sameEnd(from, existing.getFrom()))
 				|| (to != null && !sameEnd(to, existing.getTo()))) {
-			throw invalid("fromId", "The ends of " + existing.getName()
-					+ " can't change; delete it and create another.");
+			changeEnds(existing);
 		}
 		apply(existing);
 		setModelRelationship(getProjectRepository().merge(existing));
@@ -160,6 +159,30 @@ public class EditModelRelationshipCommandImpl extends AbstractEditProjectOrDomai
 		created = getProjectRepository().persist(created);
 		projectOrDomain.getModelRelationships().add(created);
 		setModelRelationship(created);
+	}
+
+	/**
+	 * #609: a swap, or a changed end, under the same rules as a new relationship: the ends must be
+	 * the project's, allowed together, and not already related that way by another relationship.
+	 */
+	private void changeEnds(ModelRelationshipImpl existing) {
+		ProjectOrDomainEntity fromEnd = from == null ? existing.getFrom() : getProjectRepository().get(from);
+		ProjectOrDomainEntity toEnd = to == null ? existing.getTo() : getProjectRepository().get(to);
+		ProjectOrDomain projectOrDomain = existing.getProjectOrDomain();
+		for (ProjectOrDomainEntity end : List.of(fromEnd, toEnd)) {
+			if (!end.getProjectOrDomain().getId().equals(projectOrDomain.getId())) {
+				throw invalid(end == fromEnd ? "fromId" : "toId", end.getName() + " is in another project.");
+			}
+		}
+		String problem = ModelRelationshipEnds.endsProblem(fromEnd, toEnd);
+		if (problem == null) {
+			problem = ModelRelationshipEnds.duplicateProblem(fromEnd, toEnd,
+					projectOrDomain.getModelRelationships(), existing);
+		}
+		if (problem != null) {
+			throw invalid("toId", problem.replace("; add the use case to it.", "."));
+		}
+		existing.changeEnds(fromEnd, toEnd);
 	}
 
 	private void apply(ModelRelationshipImpl target) {

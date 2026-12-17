@@ -43,6 +43,7 @@ import {
 import { CommandResult, FieldViolation } from '../../models/command';
 import { isStaleVersion } from '../../core/command.service';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
+import { AutoGrowDirective } from '../../shared/auto-grow';
 
 /** Rough characters the server allows for instructions: requel.ai.max-input-tokens × 4. */
 const INSTRUCTION_CHARS = 64000;
@@ -59,7 +60,7 @@ const INSTRUCTION_CHARS = 64000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-definition-editor',
   standalone: true,
-  imports: [FormsModule, AppFieldComponent, AppFieldControlDirective, RouterLink, ButtonModule, CheckboxModule, InputTextModule, SelectModule,
+  imports: [AutoGrowDirective, FormsModule, AppFieldComponent, AppFieldControlDirective, RouterLink, ButtonModule, CheckboxModule, InputTextModule, SelectModule,
             TextareaModule, ListPageComponent, SubmitErrorComponent],
   template: `
     <app-list-page [title]="title()" [showSearch]="false">
@@ -163,7 +164,7 @@ const INSTRUCTION_CHARS = 64000;
                   <input pInputText class="vocab-type" [name]="'vocab-type-' + $index" [(ngModel)]="v.type"
                          placeholder="TYPE" [disabled]="readOnly()" aria-label="Finding type"
                          [attr.data-testid]="'vocab-type-' + $index" />
-                  <textarea pTextarea class="vocab-desc" rows="2" [autoResize]="true"
+                  <textarea pTextarea class="vocab-desc" rows="2" appAutoGrow
                             [name]="'vocab-desc-' + $index" [(ngModel)]="v.description"
                             placeholder="What it means" [disabled]="readOnly()"
                             aria-label="What the finding type means"

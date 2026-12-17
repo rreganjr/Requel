@@ -82,6 +82,8 @@ export interface DomainEntitiesDto {
 export interface DomainOptionDto {
   id: number;
   text: string;
+  /** #609: the option's id in the domain file, as a source's fragment names it. */
+  ref?: string | null;
   adds: DomainEntitiesDto;
   questions: DomainQuestionDto[];
 }

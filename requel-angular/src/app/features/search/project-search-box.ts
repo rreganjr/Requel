@@ -39,20 +39,23 @@ let nextId = 0;
     <form class="search-box" role="search" [attr.aria-label]="'Search ' + projectName()"
           (submit)="$event.preventDefault(); submit()">
       <input pInputText type="search" [id]="inputId" [value]="text()" placeholder="Search this project"
-             [attr.aria-label]="'Search ' + projectName()" [attr.aria-describedby]="hintId"
+             [attr.aria-label]="'Search ' + projectName()" [attr.aria-describedby]="hintShown() ? hintId : null"
              autocomplete="off" data-testid="project-search-input"
              (input)="text.set($any($event.target).value)" />
       <p-button type="submit" icon="pi pi-search" [ariaLabel]="'Search'" [disabled]="!searchable()"
                 severity="secondary" data-testid="project-search-submit" />
-      <span class="search-hint" [id]="hintId" [class.rq-visually-hidden]="searchable() || !text()"
+      <span class="search-hint" [id]="hintId" [class.shown]="hintShown()" [attr.aria-hidden]="!hintShown()"
             data-testid="project-search-hint">Type at least {{ minLength }} characters.</span>
     </form>
   `,
   styles: [`
     :host { display: block; }
-    .search-box { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
+    /* #609: the hint sits under the input, out of the flow, so showing it moves nothing. */
+    .search-box { position: relative; display: flex; align-items: center; gap: var(--rq-space-2); }
     .search-box input { flex: 1 1 14rem; min-width: 10rem; }
-    .search-hint { flex-basis: 100%; color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
+    .search-hint { position: absolute; top: 100%; left: 0; margin-top: 2px; white-space: nowrap;
+      visibility: hidden; color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
+    .search-hint.shown { visibility: visible; }
   `],
 })
 export class ProjectSearchBoxComponent {
@@ -68,6 +71,8 @@ export class ProjectSearchBoxComponent {
   /** What is typed; reset to {@link query} whenever that changes. */
   readonly text = linkedSignal(() => this.query());
   readonly searchable = computed(() => this.text().trim().length >= MIN_SEARCH_LENGTH);
+  /** Shown, and describing the input, while there is text too short to search. */
+  readonly hintShown = computed(() => !!this.text() && !this.searchable());
   readonly inputId = `project-search-${++nextId}`;
   readonly hintId = `${this.inputId}-hint`;
 

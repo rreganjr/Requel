@@ -15,6 +15,11 @@ reach the server.
 - About 3 GB of memory for Requel (the compose file gives the JVM a 2 GB heap) plus MySQL.
 - The first start on an empty database loads the dictionary, which takes a few minutes. The
   web port opens when it is done.
+- About 2 GB of free disk for the database. Run MySQL without its binary log
+  (`--disable-log-bin`), as the compose files do: with it on, the dictionary load writes
+  gigabytes of binlog, and a full disk stops MySQL with "Disk is full writing ... binlog". If
+  that happens, `docker system df` shows what is using the space; free it, then
+  `docker compose down --volumes` and start again.
 
 ## Docker Compose
 
@@ -59,7 +64,7 @@ docker network create requel-net
 
 docker run -d --name requel-db --network requel-net \
   -e MYSQL_ROOT_PASSWORD=change-me -e MYSQL_DATABASE=requel \
-  -v requel-db:/var/lib/mysql mysql:8.4
+  -v requel-db:/var/lib/mysql mysql:8.4 --disable-log-bin
 
 docker run -d --name requel --network requel-net -p 8080:8080 --restart unless-stopped \
   -e "SPRING_DATASOURCE_URL=jdbc:mysql://requel-db:3306/requel?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC" \

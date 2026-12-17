@@ -26,7 +26,11 @@ Markers:
    shows the `2.2.0-rcN` tag.
 3. **[AI]** In `tmp/rc1/.env`, add `SPRING_PROFILES_ACTIVE=ai-anthropic` and
    `REQUEL_AI_API_KEY=<your sk-ant- key>`, then run the step 1 command again. The compose file
-   passes both through.
+   passes both through. Without a key, run the rc's jar on the Mac with the development-only
+   `ai-cli` profile, which drives the `claude` CLI you're logged in to (it can't run in the
+   container): copy `/app.jar` out of the web container, stop the web container, and start the
+   jar against the compose database (`AI_ASSISTANT_SETUP.md`, section 10). Use it on test projects
+   only: it sends project text to your own Claude account.
 4. **[MCP]** Under **Settings → API tokens**, create a token. Then connect Claude Code:
    `claude mcp add --transport http requel-rc http://localhost:8080/api/mcp --header "Authorization: Bearer <token>"`.
 5. Create a second user, `reviewer`, with no system roles. You use it for the permission checks.
@@ -55,15 +59,24 @@ Markers:
 - [ ] **1.6 Constraint tags.** Any constraint goal a choice added carries the `constraint` tag.
 - [ ] **1.7 Add domain to an existing project.** Create a blank project, `Blank rc2`, with no
   domain. On its overview, **Add domain → Web Application**. The base set and first questions
-  appear. Run **Add domain** again with the same domain: nothing changes.
+  appear, and the Domains panel lists the domain. **Add domain** then goes away: it offers only
+  domains the project doesn't have, and 2.2 ships one.
+- [ ] **1.7a Domain update (rc3 and later).** Once #609 ships the Web Application domain as
+  version 3, Web Shop rc2's Domains panel shows **3 available**. Updating applies version 3: the
+  recorded version moves to 3 and nothing is duplicated.
 - [ ] **1.8 Hide a domain [admin].** On **Domains**, **Hide** Web Application. **Projects → New**
   no longer offers it. **Show** it again.
 - [ ] **1.9 Permissions.** Sign in as `reviewer`. Domains lists Web Application but offers no
   Hide/Show.
-- [ ] **1.10 Validate a domain file (#517).** With the CLI jar (`modules/requel-cli/target/`), run
-  `java -jar requel-cli-*.jar domain validate modules/requel-app/src/main/resources/domains/web-application.xml`.
-  It reports a valid file (`web-application v2`). Copy the file, delete one `<option>`'s
-  referenced goal, and validate the copy: it names the dangling reference with a line number.
+- [ ] **1.10 Validate a domain file (#517).** Needs Java 17 and a local build of the CLI. Make a
+  broken copy of the domain without the "Take payments online" goal, then validate both:
+
+  ```bash
+  cd ~/gh-acc/rreganjr/Requel && F=modules/requel-app/src/main/resources/domains/web-application.xml && sed '/<goal id="g-payments"/,/<\/goal>/d' $F > tmp/web-application-broken.xml && J=$(ls modules/requel-cli/target/requel-cli-2*.jar | head -1) && java -jar $J domain validate $F; echo "exit $?"; java -jar $J domain validate tmp/web-application-broken.xml; echo "exit $?"
+  ```
+
+  The bundled file is valid (`web-application v2`) and exits 0. The copy reports each option that
+  adds `g-payments`, with a line number, and exits 5.
 
 ## 2. Step roles, diagrams and generated specs (#468, #575, #576, #577, #578)
 
@@ -124,8 +137,6 @@ Markers:
   baseline: the deleted story is back and the new goal isn't there.
 - [ ] **4.10 Rename and delete** a baseline. As `reviewer` without Edit, take/rename/delete aren't
   available.
-- [ ] **4.11 Pre-import baseline.** Import an XML over an existing project. Its Baselines list
-  gains a `PRE_IMPORT` baseline of the earlier state.
 
 ## 5. Open issues and the UI review (#507, #519, #525–#529)
 
@@ -153,8 +164,10 @@ Markers:
 - [ ] **6.1 Elements.** Open **Model** on Web Shop rc2. **New system**: `Web Shop`. Add two
   containers under it (`Storefront`, Technology `Angular`; `Orders API`, Technology
   `Spring Boot`) and a component under `Orders API`. Each opens in its own editor.
-- [ ] **6.2 Refused shapes.** Try a container with no parent system: it's refused with a message
-  saying why.
+- [ ] **6.2 Only valid shapes are offered.** The app adds a container only from its system's
+  row and a component only from its container's, so a container with no system can't be made
+  here (the server's refusal is covered by tests and reachable over MCP or the CLI). On a
+  container, **Move to…** lists only systems; on a component, only containers.
 - [ ] **6.3 Move and delete.** **Move to…** a component to the other container. Delete the system
   on a copy (or after 6.5): its containers and components go with it.
 - [ ] **6.4 Relationships.** **New relationship** from the Customer actor to `Storefront`, "browses

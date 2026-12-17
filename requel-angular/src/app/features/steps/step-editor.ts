@@ -44,6 +44,8 @@ import { ArtifactNameService } from '../../core/artifact-name.service';
 import { ActorService } from '../../core/actor.service';
 import { actorRoleChoices, actorRoleFieldsOf, fromActorRoleChoice, readsAs, toActorRoleChoice } from '../../shared/actor-role';
 import { TermsUsedComponent } from '../../shared/terms-used';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 const STEP_TYPE_OPTIONS = [
   { label: 'Primary', value: 'Primary' },
@@ -63,7 +65,7 @@ const STEP_TYPE_OPTIONS = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-step-editor',
   standalone: true,
-  imports: [TermsUsedComponent,
+  imports: [AutoGrowDirective, TermsUsedComponent,
     EntityEditorComponent, EntityEditorBodyDirective, AppCardComponent, ReactiveFormsModule, ButtonModule,
     InputText, TextareaModule, SelectModule, AppFieldComponent, AppFieldControlDirective, RouterLink,
   ],
@@ -75,7 +77,7 @@ const STEP_TYPE_OPTIONS = [
                          [projectName]="projectName" entityType="Step" [entityId]="stepId()" testid="step-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (issueResolved)="onIssueResolved()">
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="step-back"
+          <p-button label="Steps" icon="pi pi-list" severity="secondary" data-testid="step-back"
                     [outlined]="true" (onClick)="onBack()" />
         </ng-container>
         <ng-template rqEditorBody>
@@ -117,7 +119,7 @@ const STEP_TYPE_OPTIONS = [
               <app-field label="Notes" controlId="stepText" [control]="form.controls.text" [submitted]="submitted()"
                          [divider]="false">
                 <textarea id="stepText" pTextarea appFieldControl formControlName="text" rows="4"
-                          [autoResize]="true" data-testid="step-text" [readonly]="!canEdit()"
+                          appAutoGrow data-testid="step-text" [readonly]="!canEdit()"
                           placeholder="Additional details or notes..."></textarea>
               </app-field>
               <app-terms-used [projectName]="projectName" [name]="form.controls.name.value" [text]="form.controls.text.value" />
@@ -246,11 +248,16 @@ export class StepEditorComponent implements OnInit, DirtyCheckable {
       .subscribe(() => this.formValue.set(this.form.getRawValue()));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
-      const id = Number(params.get('stepId'));
+      const id = routeId(params.get('stepId'));
       void this.actorService.listActors(this.projectName)
         .then(actors => this.actorNames.set(actors.map(a => a.name)))
         .catch(() => this.actorNames.set([]));
       await this.permissionService.loadForProject(this.projectName);
+      if (id == null) {
+        this.loading.set(false);
+        this.notFound.set(true);
+        return;
+      }
       await this.loadStep(id);
       this.bindEvents();
     });
