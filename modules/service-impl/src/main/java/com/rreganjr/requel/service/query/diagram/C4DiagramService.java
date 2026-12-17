@@ -109,7 +109,45 @@ public class C4DiagramService {
 		}
 		ModelView modelView = (ModelView) c4.workspace().getViews().getViewWithKey(view.key());
 		String text = exporter.apply(modelView).getDefinition();
+		if (DiagramDto.MERMAID.equals(f)) {
+			text = transparentBoundaries(text);
+		}
 		return new DiagramDto(type, f, view.title(), text);
+	}
+
+	/** A Mermaid boundary's style line: the id, then everything after it. */
+	private static final java.util.regex.Pattern SUBGRAPH = java.util.regex.Pattern.compile(
+			"^\\s*subgraph (\\S+) \\[", java.util.regex.Pattern.MULTILINE);
+
+	/**
+	 * #609: Structurizr's Mermaid exporter fills the diagram and every boundary white, and gives a
+	 * boundary its system's text colour; on a dark page that is a white panel, or white on white.
+	 * The boundaries take the page's background and a grey that reads on both, and links lose the
+	 * white fill.
+	 */
+	static String transparentBoundaries(String mermaid) {
+		java.util.Set<String> boundaries = new java.util.HashSet<>();
+		java.util.regex.Matcher m = SUBGRAPH.matcher(mermaid);
+		while (m.find()) {
+			boundaries.add(m.group(1));
+		}
+		StringBuilder out = new StringBuilder();
+		for (String line : mermaid.split("\n", -1)) {
+			String trimmed = line.strip();
+			String indent = line.substring(0, line.length() - line.stripLeading().length());
+			if (trimmed.startsWith("linkStyle default ")) {
+				line = indent + "linkStyle default fill:none";
+			} else if (trimmed.startsWith("style ")) {
+				String id = trimmed.substring(6).split(" ", 2)[0];
+				if (boundaries.contains(id)) {
+					line = indent + "style " + id + ("diagram".equals(id)
+							? " fill:none,stroke:none,color:#888888"
+							: " fill:none,stroke:#888888,color:#888888");
+				}
+			}
+			out.append(line).append('\n');
+		}
+		return out.substring(0, out.length() - 1);
 	}
 
 	/** Structurizr's findings about the model, that Requel lets you fix. */

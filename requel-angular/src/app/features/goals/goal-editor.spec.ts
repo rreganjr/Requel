@@ -641,6 +641,17 @@ describe('GoalEditorComponent', () => {
       expect(el().querySelector('app-sources-section')).toBeNull();
     });
 
+    it.each(['abc', '999999.', '-1', '0'])('#609: shows the not-found state for the id %s without asking the server', async id => {
+      goalServiceMock.getGoal.mockClear();
+      paramMap$.next(convertToParamMap({ name: 'proj1', goalId: id }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(el().querySelector('[data-testid="goal-editor-not-found"]')).not.toBeNull();
+      expect(goalServiceMock.getGoal).not.toHaveBeenCalled();
+    });
+
     // Background callers pass skeleton=false. Blanking the form under a user who is reading it
     // because someone else touched the entity would be its own bug.
     it('does not blank the form for a background reload', async () => {

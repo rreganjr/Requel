@@ -260,6 +260,7 @@ applies, without a server, and prints `FILE:LINE: message` for each problem (exi
 | A ref to a step | `the option "…" adds the step 'ID'; add its scenario instead` |
 | A ref to an option's `id` | `the option "…" adds the option 'ID'` |
 | A use case with no primary actor | `the use case 'ID' has no primaryActorRef` |
+| A step with a named actor that its use case doesn't have | `the step 'ID' names the actor 'ID', which the use case 'ID' … neither has as its primary actor nor lists in its actors` (at the step's `actorRef`). A step whose `actorRole` is `NAMED` must name the primary actor or one of the `<actors>` of every use case that reaches its scenario; otherwise a project started from the domain gets an "actor … is not associated to the use case" issue on the step. (#609) |
 | A question with no options | `the question "…" has no options` |
 | A follow-on cycle | `the question "…" is raised again further down its own branch (first asked on line N)`: a question whose text an enclosing question on the same branch already asks. An interactive Q&A would ask it forever. The same question on another branch is fine. |
 

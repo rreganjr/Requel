@@ -20,6 +20,9 @@
 services:
   db:
     image: mysql:8.4
+    # #609: no binary log. Requel doesn't replicate, and the first start's dictionary load would
+    # otherwise write gigabytes of binlog (it filled a Docker disk).
+    command: ["--disable-log-bin"]
     ports:
       - "3307:3306"
     networks:

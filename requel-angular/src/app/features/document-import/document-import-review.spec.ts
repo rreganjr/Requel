@@ -117,6 +117,40 @@ describe('DocumentImportReviewComponent (#503)', () => {
     expect(compare).toContain('Loans end on time text');
   });
 
+  it('#609: labels an unchanged candidate and leaves it out of the Apply count', async () => {
+    const candidates = session().candidates.map(c => c.id === 1
+      ? { ...c, unchanged: true, decision: 'ACCEPTED' } as ImportCandidateDto
+      : c.id === 2 ? { ...c, decision: 'ACCEPTED' } as ImportCandidateDto : c);
+    service['get'].mockResolvedValue(session({ candidates }));
+    const fixture = await open();
+    const goal = all(fixture, 'import-candidate').find(c => c.dataset['candidate'] === 'Loans end on time')!;
+    expect(goal.querySelector('[data-testid="import-candidate-unchanged"]')).not.toBeNull();
+    expect(goal.querySelector('[data-testid="import-candidate-update"]')).toBeNull();
+    expect(goal.querySelector('[data-testid="import-candidate-compare"]')).toBeNull();
+    expect(all(fixture, 'import-apply')[0].textContent).toContain('Apply 1 accepted');
+    const bar = all(fixture, 'import-apply-bar')[0].textContent!;
+    expect(bar).toContain('1 accepted to apply, 1 unchanged');
+    expect(bar).toContain('created when you click Apply');
+  });
+
+  it('#609: asks before leaving with accepted candidates not applied', async () => {
+    const candidates = session().candidates.map(c => c.id === 2 ? { ...c, decision: 'ACCEPTED' } as ImportCandidateDto : c);
+    service['get'].mockResolvedValue(session({ candidates }));
+    const fixture = await open();
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(fixture.componentInstance.confirmLeave()).toBe(false);
+    expect(confirmSpy.mock.calls[0][0]).toContain("1 accepted candidate isn't applied yet");
+    confirmSpy.mockRestore();
+  });
+
+  it('#609: leaves without asking when nothing accepted is waiting', async () => {
+    const fixture = await open();
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    expect(fixture.componentInstance.confirmLeave()).toBe(true);
+    expect(confirmSpy).not.toHaveBeenCalled();
+    confirmSpy.mockRestore();
+  });
+
   it('shows a use case with its steps and flags an excerpt not in the document', async () => {
     const fixture = await open();
     const useCase = all(fixture, 'import-candidate').find(c => c.dataset['candidate'] === 'Borrow a tool')!;

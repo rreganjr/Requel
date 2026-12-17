@@ -43,6 +43,7 @@ import { ErrorStateComponent } from '../../shared/error-state';
 import { applyCommandErrors, clearServerErrors } from '../../shared/form-errors';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { routeId } from '../../shared/entity-routes';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,7 +71,7 @@ import { ArtifactNameService } from '../../core/artifact-name.service';
       <div class="page-header">
         <app-page-header [title]="isNew() ? 'New Document' : reportName()" />
         <div class="page-actions">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="report-back"
+          <p-button label="Reports" icon="pi pi-list" severity="secondary" data-testid="report-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew() && canDelete()) {
             <p-button label="Delete" icon="pi pi-trash" severity="danger" data-testid="report-delete"
@@ -273,7 +274,13 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
       await this.permissionService.loadForProject(this.projectName);
 
       if (!newIsNew) {
-        await this.loadReport(Number(idParam));
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.loadError.set('No such document.');
+          return;
+        }
+        await this.loadReport(parsedId);
       }
     });
   }

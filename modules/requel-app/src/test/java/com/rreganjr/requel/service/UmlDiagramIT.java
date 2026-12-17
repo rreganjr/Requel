@@ -155,6 +155,22 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "sequence",
 				Long.toString(checkOut), null, null, null, null, "svg")))
 				.isInstanceOf(ResponseStatusException.class).hasMessageContaining("svg");
+		// #609: a lookup argument that matches nothing says which one, and what it takes.
+		assertThat(rest("/use-cases/999999999/diagrams/activity").andReturn().getResponse().getContentAsString())
+				.contains("useCase takes");
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "activity", "999999999",
+				null, null, null, null, null)))
+				.isInstanceOf(ResponseStatusException.class)
+				.satisfies(e -> assertThat(((ResponseStatusException) e).getReason())
+						.contains("use case 999999999").contains("useCase takes"));
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "activity",
+				Long.toString(checkOut), otherScenario, null, null, null, null)))
+				.isInstanceOf(ResponseStatusException.class)
+				.satisfies(e -> assertThat(((ResponseStatusException) e).getReason()).contains("scenarioId takes"));
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null,
+				"999999999", null, null, null)))
+				.isInstanceOf(ResponseStatusException.class)
+				.satisfies(e -> assertThat(((ResponseStatusException) e).getReason()).contains("goal takes"));
 	}
 
 	/** #577: the goal graph over REST, the gateway (goal by id or key) and MCP, and its refusals. */

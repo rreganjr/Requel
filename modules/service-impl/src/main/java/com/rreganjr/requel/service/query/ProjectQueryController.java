@@ -2010,7 +2010,8 @@ public class ProjectQueryController {
             requireProjectAccess(project);
             return projectSearchService.findByKey(project, key)
                     .<ResponseEntity<?>>map(ResponseEntity::ok)
-                    .orElseGet(() -> ResponseEntity.notFound().build());
+                    .orElseGet(() -> notFound("No entity in the project '" + name + "' has the key '" + key
+                            + "'. A key looks like GO-7Q2K9M."));
         } catch (NoSuchProjectException e) {
             return ResponseEntity.notFound().build();
         } catch (AuthorizationException e) {
@@ -2080,7 +2081,8 @@ public class ProjectQueryController {
                 focus = project.getGoals().stream().filter(g -> g.getId().equals(goalId)).findFirst()
                         .orElse(null);
                 if (focus == null) {
-                    return ResponseEntity.notFound().build();
+                    return notFound("The goal " + goalId + " isn't in the project '" + name
+                            + "'. goal takes the id or key (GO-...) of one of its goals.");
                 }
             }
             return ResponseEntity.ok(umlDiagramService.goalGraph(project, focus, depth, format));
@@ -2111,7 +2113,8 @@ public class ProjectQueryController {
             UseCase useCase = project.getUseCases().stream()
                     .filter(u -> u.getId().equals(useCaseId)).findFirst().orElse(null);
             if (useCase == null) {
-                return ResponseEntity.notFound().build();
+                return notFound("The use case " + useCaseId + " isn't in the project '" + name
+                        + "'. useCase takes the id or key (UC-...) of one of its use cases.");
             }
             Scenario scenario = null;
             if (scenarioId != null) {
@@ -2119,7 +2122,9 @@ public class ProjectQueryController {
                         .filter(s -> s.getId().equals(scenarioId)).findFirst().orElse(null);
                 if (!com.rreganjr.requel.service.query.diagram.UmlDiagramService
                         .isScenarioOf(useCase, scenario)) {
-                    return ResponseEntity.notFound().build();
+                    return notFound("The scenario " + scenarioId + " isn't one of the use case '"
+                            + useCase.getName() + "''s scenarios. scenarioId takes the id of its primary"
+                            + " scenario or one of its other scenarios; leave it out for the primary one.");
                 }
             }
             return ResponseEntity.ok(umlDiagramService.scenarioDiagram(useCase, scenario, type, format));
@@ -2336,5 +2341,10 @@ public class ProjectQueryController {
         }
         // Fallback for unknown container types
         return new EntityReferenceDto("Unknown", null, container.getDescription());
+    }
+
+    /** #609: a 404 that says what wasn't found, so an MCP or CLI caller can fix the call. */
+    private static ResponseEntity<?> notFound(String message) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", message));
     }
 }

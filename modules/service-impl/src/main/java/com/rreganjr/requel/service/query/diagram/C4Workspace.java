@@ -271,10 +271,18 @@ public final class C4Workspace {
 				views.add(new View(system, CONTAINER, containersKey, "Containers: " + s.getName()));
 			}
 		}
+		// #609: the C4 palette, every colour explicit, so the views read on a light or a dark page
+		// (the exporters write these into the diagram text, over the renderer's theme).
 		Styles styles = viewSet.getConfiguration().getStyles();
-		styles.addElementStyle(Tags.PERSON).shape(Shape.Person);
+		styles.addElementStyle(Tags.ELEMENT).color("#ffffff");
+		styles.addElementStyle(Tags.PERSON).shape(Shape.Person).background("#08427b").stroke("#052e56")
+				.color("#ffffff");
+		styles.addElementStyle(Tags.SOFTWARE_SYSTEM).background("#1168bd").stroke("#0b4884").color("#ffffff");
+		styles.addElementStyle(Tags.CONTAINER).background("#438dd5").stroke("#2e6295").color("#ffffff");
+		styles.addElementStyle(Tags.COMPONENT).background("#85bbf0").stroke("#5d82a8").color("#000000");
 		styles.addElementStyle(DATABASE).shape(Shape.Cylinder);
-		styles.addElementStyle(EXTERNAL).background("#999999");
+		styles.addElementStyle(EXTERNAL).background("#999999").stroke("#6b6b6b").color("#ffffff");
+		styles.addRelationshipStyle(Tags.RELATIONSHIP).color("#888888");
 	}
 
 	static boolean isDatabase(String technology) {

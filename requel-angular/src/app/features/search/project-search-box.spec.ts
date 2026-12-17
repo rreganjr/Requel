@@ -61,20 +61,25 @@ describe('ProjectSearchBoxComponent (#504)', () => {
     expect(submitButton(el).disabled).toBe(true);
     const hint = el.querySelector('[data-testid="project-search-hint"]')!;
     expect(hint.textContent).toContain('at least 2 characters');
-    expect(hint.classList).not.toContain('rq-visually-hidden');
+    expect(hint.classList).toContain('shown');
+    const input = el.querySelector('[data-testid="project-search-input"]')!;
+    expect(input.getAttribute('aria-describedby')).toBe(hint.id);
 
     fixture.componentInstance.submit();
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it('keeps the hint for screen readers only while the box is empty or searchable', () => {
+  it('#609: hides the hint, out of the flow and undescribed, while the box is empty or searchable', () => {
     const fixture = create();
     const el = fixture.nativeElement as HTMLElement;
     const hint = () => el.querySelector('[data-testid="project-search-hint"]')!;
-    expect(hint().classList).toContain('rq-visually-hidden');
+    const input = () => el.querySelector('[data-testid="project-search-input"]')!;
+    expect(hint().classList).not.toContain('shown');
+    expect(input().hasAttribute('aria-describedby')).toBe(false);
     type(el, 'login');
     fixture.detectChanges();
-    expect(hint().classList).toContain('rq-visually-hidden');
+    expect(hint().classList).not.toContain('shown');
+    expect(input().hasAttribute('aria-describedby')).toBe(false);
     expect(submitButton(el).disabled).toBe(false);
   });
 

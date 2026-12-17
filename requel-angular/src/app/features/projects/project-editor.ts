@@ -54,6 +54,7 @@ import {
 import { applyCommandErrors, clearServerErrors } from '../../shared/form-errors';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { CommandResult } from '../../models/command';
+import { AutoGrowDirective } from '../../shared/auto-grow';
 
 /** Joins page-level violations that resolved to no control. */
 const SEPARATOR = '; ';
@@ -62,7 +63,7 @@ const SEPARATOR = '; ';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-editor',
   standalone: true,
-  imports: [PageHeaderComponent, AppCardComponent, NgTemplateOutlet, ReactiveFormsModule,
+  imports: [AutoGrowDirective, PageHeaderComponent, AppCardComponent, NgTemplateOutlet, ReactiveFormsModule,
             InputText, TextareaModule, ButtonModule, SelectModule, MessageModule, SubmitErrorComponent,
             TagSelectorComponent, LoadingStateComponent, ErrorStateComponent,
             AppFieldComponent, AppFieldControlDirective,
@@ -205,7 +206,7 @@ const SEPARATOR = '; ';
         <app-field label="Description" controlId="description" [control]="detailsForm.controls.description"
                    [divider]="false" [submitted]="submitted()">
           <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.description" id="description"
-                    rows="4" [autoResize]="true" data-testid="project-description"></textarea>
+                    rows="4" appAutoGrow data-testid="project-description"></textarea>
         </app-field>
       </ng-template>
 
@@ -307,6 +308,8 @@ export class ProjectEditorComponent implements OnInit, DirtyCheckable {
   readonly ideaControl = new FormControl('', { nonNullable: true });
   /** What the idea step did, for {@link onWizardFinished}. */
   private ideaOutcome: { sessionId?: number; idea?: string; error?: string } | null = null;
+  /** #609: the idea step's start, while it runs; Done waits for it. */
+  private ideaStarting: Promise<void> | null = null;
 
   constructor(
     private route: ActivatedRoute,
@@ -426,14 +429,22 @@ export class ProjectEditorComponent implements OnInit, DirtyCheckable {
    * the review of the requirements drafted from the idea, or to the import page with the idea and
    * why its draft could not start.
    */
-  onWizardFinished(): void {
+  async onWizardFinished(): Promise<void> {
     const name = this.originalName();
     if (!name) {
       this.onCancel();
       return;
     }
-    const idea = this.ideaOutcome;
+    // #609: Done could run before the idea's draft had started, which opened the overview and
+    // left the draft to be found by chance. Wait for it; failing that, find the project's draft.
+    await this.ideaStarting;
+    let idea = this.ideaOutcome;
     this.ideaOutcome = null;
+    if (idea == null && this.ideaControl.value.trim()) {
+      const drafts = await this.importService.list(name).catch(() => []);
+      const draft = drafts.find(d => d.mode === 'PROPOSE');
+      if (draft) idea = { sessionId: draft.id };
+    }
     if (idea?.sessionId != null) {
       void this.router.navigate(['/projects', name, 'imports', idea.sessionId]);
     } else if (idea?.error) {
@@ -501,7 +512,12 @@ export class ProjectEditorComponent implements OnInit, DirtyCheckable {
    * project just created, titled with its name; a refusal doesn't hold the wizard (the project
    * exists), it hands the idea to the import page with the reason.
    */
-  private async startIdea(request: WizardCommitRequest): Promise<void> {
+  private startIdea(request: WizardCommitRequest): Promise<void> {
+    this.ideaStarting = this.doStartIdea(request).finally(() => { this.ideaStarting = null; });
+    return this.ideaStarting;
+  }
+
+  private async doStartIdea(request: WizardCommitRequest): Promise<void> {
     const idea = this.ideaControl.value.trim();
     const name = this.originalName();
     if (!idea || !name) {

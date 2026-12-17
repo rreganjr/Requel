@@ -130,7 +130,7 @@ public class ModelRelationshipCommandsIT extends AbstractIntegrationTestCase {
 	}
 
 	@Test
-	void anEditChangesTheDescriptionTechnologyAndUseCasesButNotTheEnds() throws Exception {
+	void anEditChangesTheDescriptionTechnologyUseCasesAndEnds() throws Exception {
 		Project project = createProject("rel-edit");
 		Actor customer = actor(project, "Customer");
 		SolutionElement shop = element(project, "Shop", SolutionElementKind.SYSTEM, null);
@@ -164,10 +164,28 @@ public class ModelRelationshipCommandsIT extends AbstractIntegrationTestCase {
 		getCommandHandler().execute(remove);
 		assertEquals(List.of(browse.getId()), citedUseCases(edited));
 
+		// #609: an end can change, keeping the key, description, technology and use cases
+		String key = edited.getEntityKey();
 		EditModelRelationshipCommand moveEnd = editCommand(edited);
 		moveEnd.setTo(other);
-		assertRefused("The ends of Customer → Shop can't change; delete it and create another.",
-				() -> getCommandHandler().execute(moveEnd));
+		getCommandHandler().execute(moveEnd);
+		ModelRelationship moved = moveEnd.getModelRelationship();
+		assertEquals("Customer → Other", moved.getName());
+		assertEquals(key, moved.getEntityKey());
+		assertEquals(List.of(browse.getId()), citedUseCases(moved));
+
+		// a swap, and the rules: no end inside the other, no second relationship the same way
+		EditModelRelationshipCommand swap = editCommand(moved);
+		swap.setFrom(other);
+		swap.setTo(customer);
+		getCommandHandler().execute(swap);
+		assertEquals("Other → Customer", swap.getModelRelationship().getName());
+		ModelRelationship back = relate(project, customer, other, null, null, null);
+		EditModelRelationshipCommand clash = editCommand(back);
+		clash.setFrom(other);
+		clash.setTo(customer);
+		assertRefused("Other → Customer already exists (" + key + ").",
+				() -> getCommandHandler().execute(clash));
 	}
 
 	@Test

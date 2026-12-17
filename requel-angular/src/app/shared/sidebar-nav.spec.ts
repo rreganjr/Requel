@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { Subject, EMPTY } from 'rxjs';
-import { SidebarNavComponent } from './sidebar-nav';
+import { SidebarNavComponent, sidebarSection } from './sidebar-nav';
+import { Component } from '@angular/core';
+
+@Component({ standalone: true, template: '' })
+class BlankPage {}
 import { AuthService } from '../core/auth.service';
 import { EventStreamService } from '../core/event-stream.service';
 import { ProjectService } from '../core/project.service';
@@ -265,6 +269,34 @@ describe('SidebarNavComponent', () => {
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     comp.onNodeSelect({ node: { data: { type, projectName: 'Proj A' } } });
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'Proj A', route]);
+  });
+
+  it('#609: sidebarSection maps a URL to the project and its section', () => {
+    expect(sidebarSection('/projects/Proj%20A')).toEqual({ projectName: 'Proj A', type: 'project' });
+    expect(sidebarSection('/projects/Proj%20A/goals')).toEqual({ projectName: 'Proj A', type: 'Goals' });
+    expect(sidebarSection('/projects/Proj%20A/goals/12?x=1')).toEqual({ projectName: 'Proj A', type: 'Goals' });
+    expect(sidebarSection('/projects/Proj%20A/use-cases/3')).toEqual({ projectName: 'Proj A', type: 'Use Cases' });
+    expect(sidebarSection('/projects/Proj%20A/open-issues')).toEqual({ projectName: 'Proj A', type: 'OpenIssues' });
+    expect(sidebarSection('/projects/Proj%20A/traceability')).toBeNull();
+    expect(sidebarSection('/projects/new')).toBeNull();
+    expect(sidebarSection('/users')).toBeNull();
+  });
+
+  it('#609: highlights the page shown, not the last item clicked', async () => {
+    const fixture = setup(makeUser(['ProjectUserRole']));
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '**', component: BlankPage }]);
+    fixture.detectChanges();
+    await new Promise(r => setTimeout(r, 0));
+
+    await router.navigateByUrl('/projects/Proj%20A/open-issues');
+    expect(comp.selectedNode()?.data?.type).toBe('OpenIssues');
+    await router.navigateByUrl('/projects/Proj%20A/goals/7');
+    expect(comp.selectedNode()?.data?.type).toBe('Goals');
+    await router.navigateByUrl('/projects/Proj%20A/traceability');
+    expect(comp.selectedNode()).toBeNull();
+    await router.navigateByUrl('/projects/Proj%20A');
+    expect(comp.selectedNode()?.data?.name).toBe('Proj A');
   });
 
   it('onImportFile calls importProject with the file and reloads', async () => {

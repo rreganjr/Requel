@@ -18,13 +18,16 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, Input, OnChanges, SimpleChanges, inject, signal }
+import { ChangeDetectionStrategy, Component, Injector, Input, OnChanges, SimpleChanges, inject, signal }
   from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { AppCardComponent } from './app-card';
 import { AppTagComponent } from './app-tag';
 import { ProvenanceService } from '../core/provenance.service';
 import { EntitySourceLinkDto } from '../models/provenance';
+import { DomainService } from '../core/domain.service';
+import { DomainDto, DomainOptionDto, DomainQuestionDto } from '../models/domain';
+import { RouterLink } from '@angular/router';
 
 /**
  * The external sources an entity was built from (issue #272): system, external id, the fragment
@@ -38,7 +41,7 @@ import { EntitySourceLinkDto } from '../models/provenance';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-sources-section',
   standalone: true,
-  imports: [AppCardComponent, AppTagComponent, DatePipe],
+  imports: [AppCardComponent, AppTagComponent, DatePipe, RouterLink],
   template: `
     @if (links().length > 0) {
       <div data-testid="sources-section">
@@ -47,6 +50,13 @@ import { EntitySourceLinkDto } from '../models/provenance';
           @for (link of links(); track link.id) {
             <li class="source-item" data-testid="source-row">
               <span class="source-relation" data-testid="source-relation">{{ relationLabel(link) }}</span>
+              @if (domainLabel(link); as d) {
+                <span class="source-domain" data-testid="source-domain"
+                      [title]="link.source.system + ' ' + link.source.externalId + ' ' + (link.fragment ?? '')">
+                  <a [routerLink]="['/domains', link.source.externalId]" data-testid="source-domain-link">{{ d.name }}</a>,
+                  version {{ d.version }}: {{ d.option }}
+                </span>
+              } @else {
               <span class="source-system">{{ link.source.system }}</span>
               @if (link.source.locatorType === 'URL' && link.source.locator) {
                 <a [href]="link.source.locator" target="_blank" rel="noopener noreferrer"
@@ -62,6 +72,7 @@ import { EntitySourceLinkDto } from '../models/provenance';
               }
               @if (link.fragment) {
                 <span class="source-fragment" data-testid="source-fragment">{{ link.fragment }}</span>
+              }
               }
               @if (link.source.locatorType === 'PATH' && link.source.locator
                    && link.source.locator !== link.source.externalId) {
@@ -91,6 +102,7 @@ import { EntitySourceLinkDto } from '../models/provenance';
     .source-relation { font-size: 0.8rem; font-weight: 600; }
     .source-system { font-size: 0.75rem; text-transform: uppercase; color: var(--p-text-secondary-color); }
     .source-fragment { font-weight: 600; }
+    .source-domain { font-size: 0.9rem; }
     .source-path, .source-date { font-size: 0.8rem; color: var(--p-text-secondary-color); }
     .source-error { font-size: 0.85rem; color: var(--p-text-secondary-color); font-style: italic; }
   `],
@@ -101,6 +113,10 @@ export class SourcesSectionComponent implements OnChanges {
   @Input() entityId: number | null = null;
 
   private readonly provenanceService = inject(ProvenanceService);
+  /** Looked up only when a link names a domain. */
+  private readonly injector = inject(Injector);
+  /** #609: the domains the links name, by key; null when one couldn't be loaded. */
+  private readonly domains = signal<Record<string, DomainDto | null>>({});
   private readonly _links = signal<EntitySourceLinkDto[]>([]);
   readonly links = this._links.asReadonly();
   private readonly _loadError = signal<string | null>(null);
@@ -113,6 +129,32 @@ export class SourcesSectionComponent implements OnChanges {
 
   relationLabel(link: EntitySourceLinkDto): string {
     return this.isCitation(link) ? 'Cites' : 'Derived from';
+  }
+
+  /**
+   * #609: a link from a domain ({@code requel-domain}, fragment {@code <version>/<option ref>} or
+   * {@code <version>/base}) as its name, version and the answer that added it. Null, so the raw
+   * system, key and fragment show, when the domain isn't loaded here or no longer has the option.
+   */
+  domainLabel(link: EntitySourceLinkDto): { name: string; version: string; option: string } | null {
+    if (link.source.system !== DOMAIN_SOURCE_SYSTEM || !link.fragment) return null;
+    const domain = this.domains()[link.source.externalId];
+    const [version, ref] = link.fragment.split('/', 2);
+    if (!domain || !version || !ref) return null;
+    if (ref === 'base') return { name: domain.name, version, option: 'base set' };
+    const option = findOption(domain.questions, ref);
+    return option ? { name: domain.name, version, option: option.text } : null;
+  }
+
+  private loadDomains(links: EntitySourceLinkDto[]): void {
+    const keys = new Set(links.filter(l => l.source.system === DOMAIN_SOURCE_SYSTEM).map(l => l.source.externalId));
+    for (const key of keys) {
+      if (key in this.domains()) continue;
+      this.domains.update(d => ({ ...d, [key]: null }));
+      this.injector.get(DomainService).get(key)
+        .then(domain => this.domains.update(d => ({ ...d, [key]: domain })))
+        .catch(() => undefined);
+    }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
@@ -130,10 +172,26 @@ export class SourcesSectionComponent implements OnChanges {
       this._links.set(await this.provenanceService.getEntitySources(
         this.projectName, this.entityType, this.entityId));
       this._loadError.set(null);
+      this.loadDomains(this._links());
     } catch {
       // Supplemental, like the annotations: never block the editor, but say so.
       this._links.set([]);
       this._loadError.set('Sources could not be loaded.');
     }
   }
+}
+
+/** #609: the source system of the entities a domain added. */
+export const DOMAIN_SOURCE_SYSTEM = 'requel-domain';
+
+/** #609: the option with this ref anywhere in the question tree. */
+function findOption(questions: DomainQuestionDto[], ref: string): DomainOptionDto | null {
+  for (const q of questions) {
+    for (const o of q.options) {
+      if (o.ref === ref) return o;
+      const nested = findOption(o.questions, ref);
+      if (nested) return nested;
+    }
+  }
+  return null;
 }

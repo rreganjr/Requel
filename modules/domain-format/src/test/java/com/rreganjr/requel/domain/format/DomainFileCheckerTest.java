@@ -74,6 +74,42 @@ class DomainFileCheckerTest {
 		});
 	}
 
+	/** #609: the sign-in step made the Payment Provider's, which the use case doesn't list. */
+	private static String withNamedStep() throws IOException {
+		return example().replace("""
+				        <step id="p-sign-in" scenarioType="Primary" revision="1">
+				""", """
+				        <step id="p-sign-in" actorRole="NAMED" scenarioType="Primary" revision="1">
+				            <actorRef>a-provider</actorRef>
+				""");
+	}
+
+	@Test
+	void aNamedStepWhoseActorTheUseCaseDoesNotListIsReportedAtTheStep() throws IOException {
+		String xml = withNamedStep();
+		assertThat(problems(xml)).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<actorRef>a-provider</actorRef>"));
+			assertThat(problem.message()).contains("'p-sign-in'").contains("'a-provider'")
+					.contains("'uc-sign-in'").contains("actors");
+		});
+	}
+
+	@Test
+	void aNamedStepIsFineWhenTheUseCaseListsTheActorOrItIsThePrimaryActor() throws IOException {
+		String listed = withNamedStep().replace("""
+				            <name>Sign in</name>
+				""", """
+				            <actors>
+				                <actorRef>a-provider</actorRef>
+				            </actors>
+				            <name>Sign in</name>
+				""");
+		assertThat(problems(listed)).isEmpty();
+		String primary = withNamedStep().replace("<primaryActorRef>a-customer</primaryActorRef>",
+				"<primaryActorRef>a-provider</primaryActorRef>");
+		assertThat(problems(primary)).isEmpty();
+	}
+
 	@Test
 	void anEmptyQuestionIsReportedAtTheQuestion() throws IOException {
 		String xml = example().replace("""

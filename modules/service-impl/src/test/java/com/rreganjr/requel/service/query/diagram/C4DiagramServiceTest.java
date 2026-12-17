@@ -188,6 +188,25 @@ class C4DiagramServiceTest {
 		assertThat(containers.text()).contains("Web App", "API", "Database", "JSON/HTTPS");
 	}
 
+	/** #609: explicit C4 colours, and no white panel or white boundary for a dark page. */
+	@Test
+	void theViewsReadOnALightAndADarkPage() {
+		String context = service.view(project, shop, DiagramDto.CONTEXT, null).text();
+		String containers = service.view(project, shop, DiagramDto.CONTAINER, null).text();
+		assertThat(context).contains("fill:#08427b,stroke:#052e56,color:#ffffff")
+				.contains("fill:#1168bd,stroke:#0b4884,color:#ffffff")
+				.contains("fill:#999999,stroke:#6b6b6b,color:#ffffff")
+				.contains("style diagram fill:none,stroke:none");
+		assertThat(containers).contains("fill:#438dd5,stroke:#2e6295,color:#ffffff")
+				.containsPattern("style \\d+ fill:none,stroke:#888888,color:#888888");
+		for (String text : List.of(context, containers)) {
+			assertThat(text).doesNotContain("fill:#ffffff").doesNotContain("color:#444444");
+		}
+		// The PlantUML export carries the palette; C4-PlantUML's own stdlib colours are the same palette.
+		assertThat(service.view(project, shop, DiagramDto.CONTAINER, DiagramDto.PLANTUML).text())
+				.containsIgnoringCase("#438dd5");
+	}
+
 	@Test
 	void exportsPlantUmlAndC4PlantUml() {
 		assertThat(service.view(project, shop, DiagramDto.CONTEXT, "plantuml").text()).startsWith("@startuml");

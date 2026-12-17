@@ -34,7 +34,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
 import { AppTagComponent } from '../../shared/app-tag';
-import { ENTITY_ROUTES } from '../../shared/entity-routes';
+import { entityFragment, entityRoute } from '../../shared/entity-routes';
 import { IssueSeverity, STALE_LABEL, STALE_TOOLTIP, severityLabel, severityRank } from '../../models/annotation';
 import { issueSeverityIcon, issueSeverityTone, RqTone } from '../../shared/severity';
 import { CommandService } from '../../core/command.service';
@@ -93,7 +93,7 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
             <p-button icon="pi pi-times" [text]="true" severity="secondary" size="small" ariaLabel="Dismiss the summary"
                       data-testid="bulk-summary-dismiss" (onClick)="bulkResult.set(null)" />
           </div>
-          <details data-testid="bulk-summary-details">
+          <details data-testid="bulk-summary-details" [open]="result.done === 0">
             <summary>Show each issue</summary>
             <ul class="bulk-outcomes">
               @for (o of result.outcomes; track o.issueId) {
@@ -160,7 +160,8 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
 
     <ng-template #entityCell let-issue>
       @if (routeFor(issue); as route) {
-        <a class="entity-link" data-testid="open-issue-entity-link" [routerLink]="route">{{ issue.entityName }}</a>
+        <a class="entity-link" data-testid="open-issue-entity-link" [routerLink]="route"
+           [fragment]="fragmentFor(issue)">{{ issue.entityName }}</a>
       } @else {
         <span data-testid="open-issue-entity-name">{{ issue.entityName }}</span>
       }
@@ -355,7 +356,7 @@ export class OpenIssuesComponent implements OnInit {
       }
       const r = result.entity;
       this.bulkResult.set({
-        label: BULK_ACTIONS[action].done, done: r.done, skipped: r.skipped, refused: r.refused, failed: r.failed,
+        label: r.done > 0 ? BULK_ACTIONS[action].done : BULK_ACTIONS[action].none, done: r.done, skipped: r.skipped, refused: r.refused, failed: r.failed,
         outcomes: r.outcomes.map(o => ({ issueId: o.issueId, outcome: o.outcome, reason: o.reason,
           label: BULK_OUTCOME_LABELS[o.outcome] ?? o.outcome, text: texts.get(o.issueId) ?? `Issue ${o.issueId}` })),
       });
@@ -385,7 +386,11 @@ export class OpenIssuesComponent implements OnInit {
 
   /** Router link array for the issue's entity, or null when the type has no route. */
   routeFor(issue: OpenIssueDto): (string | number)[] | null {
-    const segment = ENTITY_ROUTES[issue.entityType];
-    return segment ? ['/projects', this.projectName, segment, issue.entityId] : null;
+    return entityRoute(this.projectName, issue.entityType, issue.entityId);
+  }
+
+  /** #609: a project's issue opens the overview at its notes and issues. */
+  fragmentFor(issue: OpenIssueDto): string | undefined {
+    return entityFragment(issue.entityType);
   }
 }

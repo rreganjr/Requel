@@ -3,6 +3,8 @@ import { SimpleChange } from '@angular/core';
 import { ProvenanceService } from '../core/provenance.service';
 import { EntitySourceLinkDto } from '../models/provenance';
 import { SourcesSectionComponent } from './sources-section';
+import { DomainService } from '../core/domain.service';
+import { provideRouter } from '@angular/router';
 
 const LINKS: EntitySourceLinkDto[] = [
   { id: 1, relation: 'DERIVED_FROM', entityType: 'Goal', entityId: 3, entityName: 'Rooms end',
@@ -26,11 +28,20 @@ const CITATION: EntitySourceLinkDto = {
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('SourcesSectionComponent (#272)', () => {
+  let getDomain: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    getDomain = vi.fn().mockResolvedValue({ key: 'web-application', name: 'Web Application', description: null,
+      version: 3, base: null, questions: [{ id: 1, text: 'Payments?', severity: 'HIGH', options: [
+        { id: 2, text: 'Yes, through a hosted checkout', ref: 'o-pay-hosted', adds: null, questions: [] }] }] });
+  });
+
   async function render(result: Promise<EntitySourceLinkDto[]>) {
     const getEntitySources = vi.fn().mockReturnValue(result);
     TestBed.configureTestingModule({
       imports: [SourcesSectionComponent],
-      providers: [{ provide: ProvenanceService, useValue: { getEntitySources } }],
+      providers: [provideRouter([]), { provide: ProvenanceService, useValue: { getEntitySources } },
+        { provide: DomainService, useValue: { get: getDomain } }],
     });
     const fixture = TestBed.createComponent(SourcesSectionComponent);
     const comp = fixture.componentInstance;
@@ -98,5 +109,39 @@ describe('SourcesSectionComponent (#272)', () => {
     const { el } = await render(Promise.resolve([CITATION]));
     expect(el.querySelector('[data-testid="source-stale"]')).toBeNull();
     expect(el.querySelector('.source-date')).toBeNull();
+  });
+
+  function domainLink(fragment: string, key = 'web-application'): EntitySourceLinkDto {
+    return { id: 9, relation: 'DERIVED_FROM', entityType: 'Goal', entityId: 3, entityName: 'Rooms end',
+      fragment, ingestedAt: null, notInLatestSource: false, editedSinceIngest: false,
+      source: { id: 19, system: 'requel-domain', externalId: key, locatorType: null, locator: null,
+        title: null, contentHash: null, lastIngestedAt: null, kind: null, note: null } };
+  }
+
+  it('#609: shows a domain source as the domain, its version and the answer, linked', async () => {
+    const { el, fixture } = await render(Promise.resolve([domainLink('2/o-pay-hosted')]));
+    await flush();
+    fixture.detectChanges();
+    const d = el.querySelector('[data-testid="source-domain"]')!;
+    expect(d.textContent!.replace(/\s+/g, ' ').trim()).toBe('Web Application, version 2: Yes, through a hosted checkout');
+    expect(d.querySelector('a')!.getAttribute('href')).toBe('/domains/web-application');
+    expect(d.getAttribute('title')).toContain('2/o-pay-hosted');
+    expect(el.querySelector('[data-testid="source-fragment"]')).toBeNull();
+  });
+
+  it('#609: shows the base set as such', async () => {
+    const { el, fixture } = await render(Promise.resolve([domainLink('2/base')]));
+    await flush();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="source-domain"]')!.textContent).toContain('version 2: base set');
+  });
+
+  it('#609: falls back to the raw key and fragment when the domain is not loaded', async () => {
+    getDomain.mockRejectedValue(new Error('404'));
+    const { el, fixture } = await render(Promise.resolve([domainLink('2/o-pay-hosted', 'gone')]));
+    await flush();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="source-domain"]')).toBeNull();
+    expect(el.querySelector('[data-testid="source-fragment"]')!.textContent).toContain('2/o-pay-hosted');
   });
 });

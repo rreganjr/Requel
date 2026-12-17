@@ -49,6 +49,7 @@ import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.ImportProjectCommand;
+import com.rreganjr.requel.service.api.dto.GoalTraceDto;
 import com.rreganjr.requel.service.api.dto.TraceGapDto;
 import com.rreganjr.requel.service.api.dto.TraceabilityDto;
 import com.rreganjr.requel.user.User;
@@ -172,6 +173,53 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 
 		assertThat(trace.gaps()).isEmpty();
 		assertThat(trace.goals()).hasSize(1);
+	}
+
+	/**
+	 * #609: a constraint goal and a goal realized through a goal refining it aren't gaps, and get
+	 * their own status; an assistant's stakeholder isn't a stakeholder without goals.
+	 */
+	@Test
+	void constraintsRefinedGoalsAndAssistantsAreNotGaps() throws Exception {
+		newProject("trace-609-" + ts);
+		Fixture f = linkedCore();
+		String parentName = "Fast and reliable " + ts;
+		String grandparentName = "Good to use " + ts;
+		long parent = id(command("EditGoal", Map.of("projectName", projectName, "name", parentName, "text", "")));
+		long grandparent = id(command("EditGoal", Map.of("projectName", projectName, "name", grandparentName,
+				"text", "")));
+		ok(command("EditGoalRelation", Map.of("projectName", projectName, "fromGoalName", "Fast checkout " + ts,
+				"toGoalName", parentName, "relationType", "Refines")));
+		ok(command("EditGoalRelation", Map.of("projectName", projectName, "fromGoalName", parentName,
+				"toGoalName", grandparentName, "relationType", "Refines")));
+		long https = id(command("EditGoal", Map.of("projectName", projectName, "name", "Served over HTTPS " + ts,
+				"text", "")));
+		JsonNode tag = ok(command("EditTag", Map.of("projectName", projectName, "value", "constraint")));
+		ok(command("AssignTag", Map.of("tagId", tag.get("id").asLong(), "entityType", "Goal", "entityId", https)));
+		long lonely = id(command("EditGoal", Map.of("projectName", projectName, "name", "Lonely " + ts,
+				"text", "")));
+		// The assistant is a stakeholder of every project, so it can annotate.
+		long assistantId = -1;
+		for (JsonNode st : ok(mockMvc.perform(get("/api/projects/" + projectName + "/stakeholders")
+				.header("Authorization", "Bearer " + token)))) {
+			if ("assistant".equals(st.path("userDetails").path("username").asText())) {
+				assistantId = st.get("id").asLong();
+			}
+		}
+		assertThat(assistantId).as("the assistant's stakeholder").isPositive();
+		long assistant = assistantId;
+
+		TraceabilityDto trace = asAdmin(() -> queryGateway.getTraceability(projectName));
+
+		Map<Long, String> status = new HashMap<>();
+		trace.goals().forEach(g -> status.put(g.id(), g.status()));
+		assertThat(status).containsEntry(f.goal, GoalTraceDto.REALIZED)
+				.containsEntry(parent, GoalTraceDto.THROUGH_REFINING_GOALS)
+				.containsEntry(grandparent, GoalTraceDto.THROUGH_REFINING_GOALS)
+				.containsEntry(https, GoalTraceDto.CONSTRAINT)
+				.containsEntry(lonely, GoalTraceDto.NOT_REALIZED);
+		assertThat(gapIds(trace, TraceGapDto.GOAL_NOT_REALIZED)).containsExactly("Goal:" + lonely);
+		assertThat(gapIds(trace, TraceGapDto.STAKEHOLDER_WITHOUT_GOAL)).doesNotContain("Stakeholder:" + assistant);
 	}
 
 	/** An empty project: no goals, no gaps beyond its stakeholders. */

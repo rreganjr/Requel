@@ -38,7 +38,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { GlossaryTermDto, ReplaceTermTextResultDto, SynonymUseDto } from '../../models/term';
 import { EntityReferenceDto } from '../../models/entity-reference';
-import { entityRoute } from '../../shared/entity-routes';
+import { entityRoute, routeId } from '../../shared/entity-routes';
 import { TermService } from '../../core/term.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
@@ -49,6 +49,7 @@ import { applyCommandErrors, clearServerErrors } from '../../shared/form-errors'
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { AutoGrowDirective } from '../../shared/auto-grow';
 
 
 /**
@@ -63,7 +64,7 @@ const SEPARATOR = '; ';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-term-editor',
   standalone: true,
-  imports: [TermsUsedComponent, AiReviewButtonComponent,
+  imports: [AutoGrowDirective, TermsUsedComponent, AiReviewButtonComponent,
     EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent,
     AppCardComponent,
     ReactiveFormsModule,
@@ -88,7 +89,7 @@ const SEPARATOR = '; ';
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="term-back"
+          <p-button label="Glossary" icon="pi pi-list" severity="secondary" data-testid="term-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew() && canDelete()) {
             <p-button label="Delete" icon="pi pi-trash" severity="danger" data-testid="term-delete"
@@ -134,7 +135,7 @@ const SEPARATOR = '; ';
                   pTextarea
                   appFieldControl
                   formControlName="text"
-                  rows="4" [autoResize]="true"
+                  rows="4" appAutoGrow
                   placeholder="Definition of this term"
                 ></textarea>
               </app-field>
@@ -422,11 +423,17 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
       await this.permissionService.loadForProject(this.projectName);
 
+      const parsedId = routeId(idParam);
+      if (!newIsNew && parsedId == null) {
+        this.loading.set(false);
+        this.notFound.set(true);
+        return;
+      }
       // Load all terms for canonical selector (before loading detail)
-      await this.loadCanonicalOptions(newIsNew ? null : Number(idParam));
+      await this.loadCanonicalOptions(newIsNew ? null : parsedId);
 
       if (!newIsNew) {
-        await this.loadTerm(Number(idParam));
+        await this.loadTerm(parsedId!);
       }
     });
   }

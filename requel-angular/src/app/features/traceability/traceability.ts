@@ -120,7 +120,13 @@ const KIND_NAMES: readonly string[] = TRACE_GAP_KINDS.map(k => k.kind);
         }
         <a [routerLink]="linkFor({ entityType: 'Goal', id: goal.id, name: goal.name })"
            data-testid="trace-goal-link">{{ goal.name }}</a>
-        @if (!goal.realized) {
+        @if (goal.status === 'CONSTRAINT') {
+          <app-tag tone="neutral" icon="pi pi-lock" label="Constraint" data-testid="trace-constraint"
+                   title="Tagged constraint: it holds for the whole system rather than being realized by a story or use case." />
+        } @else if (goal.status === 'THROUGH_REFINING_GOALS') {
+          <app-tag tone="info" icon="pi pi-sitemap" label="Through refining goals" data-testid="trace-through-refining"
+                   title="No story or use case of its own; a goal that refines it is realized." />
+        } @else if (!goal.realized) {
           <app-tag tone="warning" icon="pi pi-exclamation-triangle" label="Not realized"
                    data-testid="trace-not-realized" />
         }

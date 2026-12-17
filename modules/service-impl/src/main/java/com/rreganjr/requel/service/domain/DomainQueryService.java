@@ -176,7 +176,8 @@ public class DomainQueryService {
 			for (DomainQuestion child : option.getRaisedQuestions()) {
 				raised.add(question(domain, child));
 			}
-			options.add(new DomainOptionDto(option.getId(), option.getText(), group(adds), raised));
+			options.add(new DomainOptionDto(option.getId(), option.getText(), group(adds), raised,
+					option.getOptionRef()));
 		}
 		return new DomainQuestionDto(question.getId(), question.getText(),
 				question.getSeverity().name(), options);

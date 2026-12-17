@@ -36,7 +36,7 @@ test.describe('Dirty guard', () => {
 
     // Register dismiss handler BEFORE the click that triggers confirm()
     page.once('dialog', dialog => dialog.dismiss());
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByTestId('goal-back').click();
 
     // Guard returned false — navigation cancelled; still on goal editor
     await expect(page).toHaveURL(/\/goals\/\d+$/);
@@ -61,7 +61,7 @@ test.describe('Dirty guard', () => {
 
     // Register accept handler BEFORE the click that triggers confirm()
     page.once('dialog', dialog => dialog.accept());
-    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByTestId('goal-back').click();
 
     // Guard returned true — navigation allowed; back on goal list
     await page.waitForURL(`**/projects/${encodeURIComponent(PROJECT_NAME)}/goals`);

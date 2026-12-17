@@ -19,7 +19,7 @@
       a step with no role, or an actor step no system step follows     quoted as written
   - After SHALL the action's first word is put in its base form by rule ("sends" -> "send",
     "applies" -> "apply", "pushes" -> "push", "goes" -> "go", "is" -> "be", "has" -> "have"), and
-    so is the first verb after " and " when an object follows it ("and emails it").
+    so is each verb after " and " when an object follows it ("and emails it"; #609: every " and ").
 
   Byte-identical for an unchanged project, like the ticket emit (#275): lists sorted by the
   numeric part of the id, no dates, names and texts through normalize-space, and every IDREF
@@ -446,9 +446,10 @@
 	</xsl:template>
 
 	<!--
-	  The text with its first word in its base form, for after SHALL, and the first word after its
-	  first " and " too when an object follows it ("shows a confirmation and emails it" -> "show a
-	  confirmation and email it"), so a word like "taxes" ending a list is left alone.
+	  The text with its first word in its base form, for after SHALL, and the first word after each
+	  " and " too when an object follows it ("records the order and shows a confirmation and emails
+	  it" -> "record the order and show a confirmation and email it"; #609 took it past the first
+	  " and "), so a word like "taxes" ending a list, or a noun after "and", is left alone.
 	-->
 	<xsl:template name="base-form">
 		<xsl:param name="text" />
@@ -457,23 +458,37 @@
 		</xsl:call-template>
 		<xsl:variable name="rest" select="substring-after($text, ' ')" />
 		<xsl:if test="string-length($rest) > 0">
-			<xsl:text> </xsl:text>
-			<xsl:variable name="after" select="substring-after(concat(' ', $rest), ' and ')" />
-			<xsl:variable name="w2" select="substring-before(concat($after, ' '), ' ')" />
-			<xsl:variable name="next" select="concat(' ', substring-before(concat(substring-after($after, ' '), ' '), ' '), ' ')" />
-			<xsl:choose>
-				<xsl:when test="contains(concat(' ', $rest), ' and ') and string-length($w2) > 1
-						and substring($w2, string-length($w2)) = 's'
-						and contains(' it them a an the their its his her that this these those ', $next)
-						and string-length(normalize-space($next)) > 0">
-					<xsl:value-of select="substring(concat(' ', $rest), 2,
-							string-length(concat(' ', $rest)) - string-length($after) - 1)" />
-					<xsl:call-template name="base-word"><xsl:with-param name="w" select="$w2" /></xsl:call-template>
-					<xsl:value-of select="substring($after, string-length($w2) + 1)" />
-				</xsl:when>
-				<xsl:otherwise><xsl:value-of select="$rest" /></xsl:otherwise>
-			</xsl:choose>
+			<xsl:call-template name="and-verbs">
+				<xsl:with-param name="text" select="concat(' ', $rest)" />
+			</xsl:call-template>
 		</xsl:if>
+	</xsl:template>
+
+	<!-- The text, each word after " and " in its base form when it is a verb with an object after it. -->
+	<xsl:template name="and-verbs">
+		<xsl:param name="text" />
+		<xsl:choose>
+			<xsl:when test="contains($text, ' and ')">
+				<xsl:value-of select="substring-before($text, ' and ')" />
+				<xsl:text> and </xsl:text>
+				<xsl:variable name="after" select="substring-after($text, ' and ')" />
+				<xsl:variable name="w2" select="substring-before(concat($after, ' '), ' ')" />
+				<xsl:variable name="next" select="concat(' ', substring-before(concat(substring-after($after, ' '), ' '), ' '), ' ')" />
+				<xsl:choose>
+					<xsl:when test="string-length($w2) > 1
+							and substring($w2, string-length($w2)) = 's'
+							and contains(' it them a an the their its his her that this these those ', $next)
+							and string-length(normalize-space($next)) > 0">
+						<xsl:call-template name="base-word"><xsl:with-param name="w" select="$w2" /></xsl:call-template>
+					</xsl:when>
+					<xsl:otherwise><xsl:value-of select="$w2" /></xsl:otherwise>
+				</xsl:choose>
+				<xsl:call-template name="and-verbs">
+					<xsl:with-param name="text" select="substring($after, string-length($w2) + 1)" />
+				</xsl:call-template>
+			</xsl:when>
+			<xsl:otherwise><xsl:value-of select="$text" /></xsl:otherwise>
+		</xsl:choose>
 	</xsl:template>
 
 	<!--

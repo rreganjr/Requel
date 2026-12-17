@@ -46,7 +46,11 @@ export const appConfig: ApplicationConfig = {
       // so the empty host element carries the role even when nothing is open, and axe reports
       // an unnamed dialog on every page that mounts one. The open dialog's own container
       // carries the role and its aria-labelledby; the host never needs one.
-      pt: { dialog: { host: { role: null } } }
+      pt: { dialog: { host: { role: null } } },
+      // #609: every dropdown's list attaches to the body. Inside main-content, opening one (or
+      // moving through its options with the keyboard) could scroll main-content a few pixels,
+      // and an overlay closes on any scroll around it, before an option could be chosen.
+      overlayAppendTo: 'body'
     })
   ]
 };

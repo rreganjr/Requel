@@ -33,8 +33,9 @@ import java.util.List;
         + " relationshipId null to create one: fromType/fromId and toType/toId are required, each"
         + " type Actor or SolutionElement. Two actors can't be related, nor an element to itself"
         + " or to an element inside it or containing it. There is one relationship per direction:"
-        + " a second A to B is refused, so cite more use cases on the existing one. The ends can't"
-        + " change once created. useCaseIds, when given, replaces the cited use cases; to add or"
+        + " a second A to B is refused, so cite more use cases on the existing one. On an existing"
+        + " relationship, fromType/fromId or toType/toId change that end (both, exchanged, swap"
+        + " it) under the same rules. useCaseIds, when given, replaces the cited use cases; to add or"
         + " remove one use AddUseCaseToRelationship or RemoveUseCaseFromRelationship."
         + CommandDescriptions.PARTIAL_UPDATE
         + CommandDescriptions.VERSION_CHECKED)

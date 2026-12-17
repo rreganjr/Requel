@@ -18,9 +18,12 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, OnInit, computed, signal, ChangeDetectionStrategy, inject, DestroyRef, viewChild } from '@angular/core';
+import { Component, OnInit, computed, signal, ChangeDetectionStrategy, inject, DestroyRef, ElementRef, Injector, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
+import { PROJECT_ANNOTATIONS_FRAGMENT } from '../../shared/entity-routes';
+import { DocumentImportService } from '../../core/document-import.service';
+import { ImportSessionDto } from '../../models/document-import';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -102,6 +105,14 @@ interface NextAction {
       @if (loading()) {
         <p class="ws-loading" data-testid="workspace-loading">Loading project…</p>
       } @else if (project()) {
+        <!-- #609: drafts and imports waiting on the user, wherever they left them. -->
+        @for (b of importBanners(); track b.id) {
+          <p class="ws-import-banner" role="status" data-testid="workspace-import-banner">
+            <i class="pi pi-inbox" aria-hidden="true"></i>
+            <span>{{ b.text }}</span>
+            <a [routerLink]="['/projects', projectName, 'imports', b.id]" data-testid="workspace-import-banner-link">Review it</a>
+          </p>
+        }
         <section aria-label="Artifact counts" class="count-grid">
           @for (c of counts(); track c.segment) {
             <a class="count-card" [routerLink]="['/projects', projectName, c.segment]"
@@ -188,7 +199,7 @@ interface NextAction {
           <!-- #516: notes and issues on the project itself, such as a domain's questions (#515):
                each answer's Choose adds what it brings. -->
           <section class="ws-project-annotations" data-testid="workspace-project-annotations"
-                   aria-label="Notes and issues on the project">
+                   id="annotations" aria-label="Notes and issues on the project">
             <app-annotations-section #projectAnnotations [projectName]="projectName"
                                      entityType="Project" [entityId]="id"
                                      (resolved)="refreshAfterDomain()" />
@@ -248,6 +259,9 @@ interface NextAction {
     .ws-review-changed { color: var(--rq-tag-warning-fg); }
     .ws-panel-link { text-decoration: none; color: var(--p-primary-color); font-size: var(--rq-font-size-sm); }
     .ws-loading { color: var(--p-text-secondary-color); }
+    .ws-import-banner { display: flex; align-items: center; gap: var(--rq-space-2); margin: 0 0 var(--rq-space-3);
+      padding: var(--rq-space-2) var(--rq-space-3); border: 1px solid var(--rq-tag-info-border, var(--p-content-border-color));
+      border-radius: var(--p-border-radius-md); background: var(--p-content-background); }
   `]
 })
 export class ProjectWorkspaceComponent implements OnInit {
@@ -350,6 +364,9 @@ export class ProjectWorkspaceComponent implements OnInit {
     private readonly http: HttpClient,
   ) {}
 
+  private readonly host = inject(ElementRef);
+  private readonly injector = inject(Injector);
+
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.projectName = params.get('name') ?? '';
@@ -374,6 +391,35 @@ export class ProjectWorkspaceComponent implements OnInit {
       this.errorMessage.set('Failed to load the project workspace.');
     } finally {
       this.loading.set(false);
+    }
+    void this.loadImports();
+    this.scrollToFragment();
+  }
+
+  /**
+   * #609: a link to the project's own issues (Open issues, search) carries #annotations. The
+   * router's anchor scrolling scrolls the window, which doesn't scroll here: main-content does.
+   */
+  private scrollToFragment(): void {
+    if (this.route.snapshot?.fragment !== PROJECT_ANNOTATIONS_FRAGMENT) return;
+    setTimeout(() => {
+      const section = (this.host.nativeElement as HTMLElement).querySelector('#' + PROJECT_ANNOTATIONS_FRAGMENT);
+      section?.scrollIntoView?.({ block: 'start' });
+    });
+  }
+
+  /** #609: the imports waiting on the user: ready to review, or with accepted candidates not applied. */
+  readonly imports = signal<ImportSessionDto[]>([]);
+  readonly importBanners = computed(() => this.imports()
+    .filter(s => s.status === 'READY' && (s.pending > 0 || s.accepted > 0))
+    .map(s => ({ id: s.id, text: importBannerText(s) })));
+
+  private async loadImports(): Promise<void> {
+    try {
+      const list = await this.injector.get(DocumentImportService).list(this.projectName);
+      this.imports.set(Array.isArray(list) ? list : []);
+    } catch {
+      this.imports.set([]);
     }
   }
 
@@ -435,4 +481,16 @@ export class ProjectWorkspaceComponent implements OnInit {
       return [];
     }
   }
+}
+
+/** #609: what an import waiting on the user says on the overview. */
+export function importBannerText(s: ImportSessionDto): string {
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  if (s.accepted > 0) {
+    return `${plural(s.accepted, 'accepted candidate', 'accepted candidates')} from "${s.sourceTitle}"`
+      + ` ${s.accepted === 1 ? "isn't" : "aren't"} applied yet.`;
+  }
+  const what = s.mode === 'PROPOSE' ? 'A draft from your idea' : s.mode === 'MODEL' ? 'A proposed model'
+    : `An import of "${s.sourceTitle}"`;
+  return `${what} is ready to review: ${plural(s.pending, 'candidate', 'candidates')}.`;
 }

@@ -45,13 +45,16 @@ import { DiagramComponent } from '../../shared/app-diagram';
           Graph
         </button>
       </h2>
-      @if (open()) {
+      @if (open() && !related()) {
+        <p id="goal-graph-body" class="goal-graph-none" data-testid="goal-graph-none">This goal isn't related to any other goal.</p>
+      } @else if (open()) {
         <div id="goal-graph-body">
           <div class="goal-graph-depth">
-            <span id="goal-graph-depth-label">Relations out</span>
+            <span id="goal-graph-depth-label">Show goals up to</span>
             <p-selectbutton [options]="depths" optionLabel="label" optionValue="value"
                             [ngModel]="depth()" (ngModelChange)="depth.set($event)" [allowEmpty]="false"
-                            aria-labelledby="goal-graph-depth-label" data-testid="goal-graph-depth" />
+                            aria-labelledby="goal-graph-depth-label goal-graph-depth-unit" data-testid="goal-graph-depth" />
+            <span id="goal-graph-depth-unit">relations away</span>
           </div>
           <app-diagram [text]="diagram()?.text ?? null" [title]="diagram()?.title ?? 'Goal graph'"
                        [loading]="loading()" [error]="error()"
@@ -71,6 +74,7 @@ import { DiagramComponent } from '../../shared/app-diagram';
     .goal-graph-toggle:focus-visible { outline: 2px solid var(--p-focus-ring-color); outline-offset: 2px; }
     .goal-graph-toggle .pi { font-size: 0.85em; }
     .goal-graph-depth { display: inline-flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+    .goal-graph-none { color: var(--p-text-secondary-color); margin: 0; }
   `],
 })
 export class GoalGraphComponent {
@@ -82,6 +86,8 @@ export class GoalGraphComponent {
   readonly fileStem = input.required<string>();
   /** Anything that changes identity when the editor reloads; an open section refetches then. */
   readonly refreshKey = input<unknown>(null);
+  /** #609: false when the goal has no relations either way: nothing to draw, so nothing is fetched. */
+  readonly related = input(true);
 
   readonly depths = [1, 2, 3].map(n => ({ label: String(n), value: n }));
   readonly open = signal(false);
@@ -97,7 +103,7 @@ export class GoalGraphComponent {
       const open = this.open();
       const request = { project: this.projectName(), goalId: this.goalId(), depth: this.depth() };
       this.refreshKey();
-      if (open) untracked(() => void this.load(request));
+      if (open && this.related()) untracked(() => void this.load(request));
     });
   }
 

@@ -59,6 +59,8 @@ import {
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 /** Wording for the stale-version recovery path, so the 409 case reads as recoverable. */
 const STALE_VERSION_MESSAGE =
@@ -68,7 +70,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-goal-editor',
   standalone: true,
-  imports: [GoalGraphComponent, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, RouterLink, FormsModule, ReactiveFormsModule, NgTemplateOutlet,
+  imports: [AutoGrowDirective, GoalGraphComponent, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, RouterLink, FormsModule, ReactiveFormsModule, NgTemplateOutlet,
             ButtonModule, InputText, TextareaModule, SelectModule,
             DialogModule, ConfirmDialogModule, EntitySelectorDialogComponent,
             RelationshipSectionComponent,
@@ -85,7 +87,7 @@ const STALE_VERSION_MESSAGE =
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="goal-back"
+          <p-button label="Goals" icon="pi pi-list" severity="secondary" data-testid="goal-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew()) {
             @if (canEdit()) {
@@ -157,7 +159,8 @@ const STALE_VERSION_MESSAGE =
             <!-- #577: this goal and the goals near it as a graph. -->
             @if (goalId != null && goal(); as g) {
               <app-goal-graph [projectName]="projectName" [goalId]="goalId"
-                              [fileStem]="entityKey() ?? g.name" [refreshKey]="g" />
+                              [fileStem]="entityKey() ?? g.name" [refreshKey]="g"
+                              [related]="!!(g.relationsFromThisGoal?.length || g.relationsToThisGoal?.length)" />
             }
 
             <app-relationship-section #goalReferencedBySection
@@ -247,7 +250,7 @@ const STALE_VERSION_MESSAGE =
 
         <app-field label="Description" [control]="detailsForm.controls.text" [divider]="false"
                    [submitted]="submitted()">
-          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" rows="4" [autoResize]="true"
+          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" rows="4" appAutoGrow
                     placeholder="Goal description" data-testid="goal-text"></textarea>
         </app-field>
         <app-terms-used [projectName]="projectName" [name]="detailsForm.controls.name.value" [text]="detailsForm.controls.text.value" />
@@ -482,7 +485,13 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
       if (!newIsNew) {
         this.isNew.set(false);
-        this.goalId = +idParam;
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.notFound.set(true);
+          return;
+        }
+        this.goalId = parsedId;
         this.loadGoal();
       }
     });

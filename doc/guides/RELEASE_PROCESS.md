@@ -329,6 +329,7 @@ run `docker compose up`:
 services:
   db:
     image: mysql:8.4
+    command: ["--disable-log-bin"]
     environment:
       - "MYSQL_ROOT_PASSWORD=pa33w0rd"
       - "MYSQL_DATABASE=requel"

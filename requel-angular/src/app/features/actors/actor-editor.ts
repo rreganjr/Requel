@@ -57,6 +57,8 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { CommandResult } from '../../models/command';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 
 /** Joins page-level violations that resolved to no control. */
@@ -70,7 +72,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-actor-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
             ButtonModule, InputText, TextareaModule, TableModule, RelationshipSectionComponent,
             ConfirmDialogModule, EntitySelectorDialogComponent,
             AppFieldComponent, AppFieldControlDirective,
@@ -86,7 +88,7 @@ const STALE_VERSION_MESSAGE =
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="actor-back"
+          <p-button label="Actors" icon="pi pi-list" severity="secondary" data-testid="actor-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew()) {
             @if (canEdit()) {
@@ -213,7 +215,7 @@ const STALE_VERSION_MESSAGE =
 
       <app-field label="Description" controlId="text" [control]="detailsForm.controls.text" [divider]="false"
                  [submitted]="submitted()">
-        <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" [autoResize]="true"
+        <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" appAutoGrow
                   placeholder="Actor description" data-testid="actor-text"></textarea>
       </app-field>
       <app-terms-used [projectName]="projectName" [name]="detailsForm.controls.name.value" [text]="detailsForm.controls.text.value" />
@@ -409,7 +411,13 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
       if (!newIsNew) {
         this.isNew.set(false);
-        this.actorId = +idParam;
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.notFound.set(true);
+          return;
+        }
+        this.actorId = parsedId;
         this.loadActor();
       }
     });

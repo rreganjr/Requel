@@ -115,6 +115,8 @@ export interface ImportCandidateDto {
   sourcesFound?: boolean;
   /** #587: what no requirement states: 'element', 'technology'. */
   invented?: string[];
+  /** #609: it matches an entity this source already gave, from the same passage: applying changes nothing. */
+  unchanged?: boolean;
 }
 
 export interface ImportSessionDto {

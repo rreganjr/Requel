@@ -184,7 +184,9 @@ export const IMPORT_POLL_MS = 3000;
                     <h3>{{ payload(c).name }}</h3>
                     <app-tag [tone]="decisionTone(c.decision)" [label]="decisionLabel(c.decision)"
                              data-testid="import-candidate-decision" />
-                    @if (c.matchedEntityId) {
+                    @if (c.matchedEntityId && c.unchanged) {
+                      <app-tag tone="neutral" label="Unchanged" data-testid="import-candidate-unchanged" />
+                    } @else if (c.matchedEntityId) {
                       <app-tag tone="info" [label]="isModel(c) ? 'Already in the project' : 'Updates existing'"
                                data-testid="import-candidate-update" />
                     }
@@ -202,7 +204,7 @@ export const IMPORT_POLL_MS = 3000;
                       <app-tag [tone]="applyTone(c.applyStatus)" [label]="c.applyStatus" data-testid="import-candidate-outcome" />
                     }
                   </div>
-                  @if (c.matchedEntityId && !isModel(c)) {
+                  @if (c.matchedEntityId && !isModel(c) && !c.unchanged) {
                     <div class="compare" data-testid="import-candidate-compare">
                       <div><span class="label">Now</span><p>{{ c.matchedEntityText || '(no text)' }}</p></div>
                       <div><span class="label">Imported</span><p>{{ payload(c).text || '(no text)' }}</p></div>
@@ -289,6 +291,19 @@ export const IMPORT_POLL_MS = 3000;
                 </article>
               }
             </section>
+          }
+          @if (canEdit() && reviewable() && s.candidateCount > 0) {
+            <div class="apply-bar" data-testid="import-apply-bar">
+              <span>
+                {{ acceptedCount() }} accepted to apply@if (unchangedAccepted()) {, {{ unchangedAccepted() }} unchanged}.
+                @if (acceptedCount() > 0) {
+                  <span class="hint" data-testid="import-apply-hint">Accepted candidates are created when you click Apply.</span>
+                }
+              </span>
+              <p-button [label]="'Apply ' + acceptedCount() + ' accepted'" icon="pi pi-check"
+                        [disabled]="acceptedCount() === 0" [loading]="applying()"
+                        data-testid="import-apply-sticky" (onClick)="apply()" />
+            </div>
           }
         }
       }
@@ -400,6 +415,11 @@ export const IMPORT_POLL_MS = 3000;
     .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-3); }
     .field label { font-weight: 600; }
     .dialog-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); }
+    .apply-bar { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center;
+      justify-content: space-between; gap: var(--rq-space-3); margin-top: var(--rq-space-4);
+      padding: var(--rq-space-2) var(--rq-space-3); background: var(--p-content-background);
+      border: 1px solid var(--p-content-border-color); border-radius: var(--p-border-radius-md); }
+    .apply-bar .hint { display: block; font-size: 0.85rem; }
   `],
 })
 export class DocumentImportReviewComponent implements OnInit, OnDestroy {
@@ -431,8 +451,22 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
     const s = this.session();
     return !!s && (s.status === 'READY' || s.status === 'APPLIED');
   });
+  /** #609: accepted and not applied yet; an unchanged one changes nothing, so it isn't counted. */
   readonly acceptedCount = computed(() => (this.session()?.candidates ?? [])
-    .filter(c => c.decision === 'ACCEPTED' && !this.done(c)).length);
+    .filter(c => c.decision === 'ACCEPTED' && !this.done(c) && !c.unchanged).length);
+  readonly unchangedAccepted = computed(() => (this.session()?.candidates ?? [])
+    .filter(c => c.decision === 'ACCEPTED' && !this.done(c) && c.unchanged).length);
+
+  /**
+   * #609: Accept only marks a candidate; Apply creates it. Leaving with accepted candidates not
+   * applied asks first, so they aren't left behind by someone who thought Accept was enough.
+   */
+  confirmLeave(): boolean {
+    const n = this.reviewable() && this.canEdit() ? this.acceptedCount() : 0;
+    if (n === 0) return true;
+    return confirm(`${n} accepted candidate${n === 1 ? ' isn\'t' : 's aren\'t'} applied yet: they are`
+      + ' created when you click Apply. Leave without applying them?');
+  }
   readonly groups = computed<CandidateGroup[]>(() => {
     const candidates = this.session()?.candidates ?? [];
     return IMPORT_ENTITY_TYPES

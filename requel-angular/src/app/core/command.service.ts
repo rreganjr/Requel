@@ -18,12 +18,13 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Injectable } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { CommandResult, ErrorResponse } from '../models/command';
 import { EventStreamService } from './event-stream.service';
+import { PermissionService } from './permission.service';
 
 /**
  * Service for dispatching commands via the CQRS command endpoint.
@@ -31,6 +32,9 @@ import { EventStreamService } from './event-stream.service';
  */
 @Injectable({ providedIn: 'root' })
 export class CommandService {
+
+  /** #609: the permission service, looked up when needed (it reaches this one through ProjectService). */
+  private readonly injector = inject(Injector);
 
   constructor(private http: HttpClient, private eventStreamService: EventStreamService) {}
 
@@ -91,6 +95,11 @@ export class CommandService {
    * and only gains `status`.
    */
   private handleError<T>(err: unknown, commandType: string): CommandResult<T> {
+    if (err instanceof HttpErrorResponse && err.status === 403) {
+      // #609: the page offered something this user can't do; its permissions are out of date, so
+      // reload them and the control that caused it goes away.
+      this.injector.get(PermissionService).refresh().catch(() => undefined);
+    }
     if (err instanceof HttpErrorResponse) {
       const body = err.error as CommandResult<T> | ErrorResponse;
       if (body && typeof body === 'object' && 'success' in body) {

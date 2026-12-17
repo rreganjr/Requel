@@ -104,7 +104,10 @@ public class Project2RequirementsXsltTest {
 			"is told, be told", "has the card, have the card", "does it, do it",
 			"buzzes, buzz", "process the order, process the order", "Logs it, Log it",
 			"shows a confirmation and emails it, show a confirmation and email it",
-			"shows prices and taxes, show prices and taxes" })
+			"shows prices and taxes, show prices and taxes",
+			// #609: every " and ", not only the first, and past a noun after "and"
+			"records the order and shows a confirmation and emails it, record the order and show a confirmation and email it",
+			"checks the email and password and shows the account page, check the email and password and show the account page" })
 	void afterShallAnActionIsInItsBaseForm(String written, String base) throws Exception {
 		String md = render(resource(FIXTURE).replace("<name>charges the card</name>",
 				"<name>" + written + "</name>"));

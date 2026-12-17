@@ -62,6 +62,14 @@ public class TraceabilityService {
 			.comparing((EntityReferenceDto r) -> r.name() == null ? "" : r.name(), String.CASE_INSENSITIVE_ORDER)
 			.thenComparing(EntityReferenceDto::id);
 
+	/** #609: the constraint tag; without it no goal counts as a constraint. */
+	private com.rreganjr.requel.tagging.TagRepository tagRepository;
+
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setTagRepository(com.rreganjr.requel.tagging.TagRepository tagRepository) {
+		this.tagRepository = tagRepository;
+	}
+
 	public TraceabilityDto traceability(Project project) {
 		return traceability(project, KINDS);
 	}
@@ -77,6 +85,7 @@ public class TraceabilityService {
 		Map<String, List<EntityReferenceDto>> gaps = new HashMap<>();
 		KINDS.forEach(kind -> gaps.put(kind, new ArrayList<>()));
 
+		Set<Long> constraints = constraintGoalIds(project);
 		for (Goal goal : byId(project.getGoals(), Goal::getId)) {
 			List<EntityReferenceDto> stakeholders = new ArrayList<>();
 			List<EntityReferenceDto> actors = new ArrayList<>();
@@ -117,9 +126,13 @@ public class TraceabilityService {
 			elements.sort(BY_NAME);
 			relationships.sort(BY_NAME);
 			boolean realized = !stories.isEmpty() || !useCases.isEmpty();
+			String status = realized ? GoalTraceDto.REALIZED
+					: constraints.contains(goal.getId()) ? GoalTraceDto.CONSTRAINT
+					: realizedThroughRefiningGoals(goal) ? GoalTraceDto.THROUGH_REFINING_GOALS
+					: GoalTraceDto.NOT_REALIZED;
 			goals.add(new GoalTraceDto(goal.getId(), goal.getName(), realized, stakeholders, actors,
-					stories, useCases, ProjectQueryController.keyOf(goal), elements, relationships));
-			if (!realized) {
+					stories, useCases, ProjectQueryController.keyOf(goal), elements, relationships, status));
+			if (GoalTraceDto.NOT_REALIZED.equals(status)) {
 				gaps.get(GOAL_NOT_REALIZED).add(ref("Goal", goal.getId(), goal.getName(), goal));
 			}
 		}
@@ -154,6 +167,11 @@ public class TraceabilityService {
 		}
 
 		for (Stakeholder stakeholder : byId(project.getStakeholders(), Stakeholder::getId)) {
+			// #609: an assistant is a stakeholder so it can annotate; it never owns goals.
+			if (stakeholder instanceof com.rreganjr.requel.project.UserStakeholder us
+					&& com.rreganjr.platform.identity.User.isAssistant(us.getUser())) {
+				continue;
+			}
 			if (stakeholder.getGoals().isEmpty()) {
 				gaps.get(STAKEHOLDER_WITHOUT_GOAL).add(
 						ref("Stakeholder", stakeholder.getId(), stakeholder.getDisplayName(), stakeholder));
@@ -183,6 +201,49 @@ public class TraceabilityService {
 			}
 		}
 		return new TraceabilityDto(goals, flat, modeled);
+	}
+
+	/**
+	 * #609: true when a goal that refines this one, directly or through other refining goals, is
+	 * realized by a story or a use case.
+	 */
+	private static boolean realizedThroughRefiningGoals(Goal goal) {
+		Set<Goal> seen = new HashSet<>();
+		java.util.Deque<Goal> todo = new java.util.ArrayDeque<>();
+		todo.add(goal);
+		seen.add(goal);
+		while (!todo.isEmpty()) {
+			Goal current = todo.poll();
+			for (com.rreganjr.requel.project.GoalRelation relation : current.getRelationsToThisGoal()) {
+				if (relation.getRelationType() != com.rreganjr.requel.project.GoalRelationType.Refines) {
+					continue;
+				}
+				Goal refining = relation.getFromGoal();
+				if (refining == null || !seen.add(refining)) {
+					continue;
+				}
+				if (refining.getReferers().stream().anyMatch(r -> r instanceof Story || r instanceof UseCase)) {
+					return true;
+				}
+				todo.add(refining);
+			}
+		}
+		return false;
+	}
+
+	/** #609: the ids of the goals tagged constraint, by a project tag or a global one. */
+	private Set<Long> constraintGoalIds(Project project) {
+		Set<Long> ids = new HashSet<>();
+		if (tagRepository == null) {
+			return ids;
+		}
+		for (Long scope : java.util.Arrays.asList(project.getId(), null)) {
+			com.rreganjr.requel.tagging.Tag tag = tagRepository.findTag(scope, null, "constraint");
+			if (tag != null) {
+				ids.addAll(tagRepository.findTaggedIds(tag.getId(), "Goal"));
+			}
+		}
+		return ids;
 	}
 
 	/** #586: each use case with the relationships citing it, in the relationships' end order. */

@@ -27,6 +27,10 @@ import java.util.List;
  *
  * @param realized whether a story or a use case references the goal; stakeholders and actors
  *                 referencing it don't realize it
+ * @param status   #609: {@link #REALIZED}, {@link #THROUGH_REFINING_GOALS} (no story or use case of
+ *                 its own, but a goal refining it is realized), {@link #CONSTRAINT} (tagged
+ *                 constraint: it constrains the whole system rather than being realized), or
+ *                 {@link #NOT_REALIZED}, the only one that is a gap
  */
 public record GoalTraceDto(
         Long id,
@@ -41,8 +45,22 @@ public record GoalTraceDto(
         /** #586: the solution elements at either end of a relationship citing one of the goal's use cases. */
         List<EntityReferenceDto> elements,
         /** #586: the relationships citing one of the goal's use cases. */
-        List<EntityReferenceDto> relationships
+        List<EntityReferenceDto> relationships,
+        String status
 ) {
+    public static final String REALIZED = "REALIZED";
+    public static final String THROUGH_REFINING_GOALS = "THROUGH_REFINING_GOALS";
+    public static final String CONSTRAINT = "CONSTRAINT";
+    public static final String NOT_REALIZED = "NOT_REALIZED";
+
+    /** Without the #609 status: realized or not realized. */
+    public GoalTraceDto(Long id, String name, boolean realized, List<EntityReferenceDto> stakeholders,
+            List<EntityReferenceDto> actors, List<EntityReferenceDto> stories, List<EntityReferenceDto> useCases,
+            String entityKey, List<EntityReferenceDto> elements, List<EntityReferenceDto> relationships) {
+        this(id, name, realized, stakeholders, actors, stories, useCases, entityKey, elements, relationships,
+                realized ? REALIZED : NOT_REALIZED);
+    }
+
     /** Without the #542 key or the #586 model columns. */
     public GoalTraceDto(Long id, String name, boolean realized, List<EntityReferenceDto> stakeholders, List<EntityReferenceDto> actors, List<EntityReferenceDto> stories, List<EntityReferenceDto> useCases) {
         this(id, name, realized, stakeholders, actors, stories, useCases, null);

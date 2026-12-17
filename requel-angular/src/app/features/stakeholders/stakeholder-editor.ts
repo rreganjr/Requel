@@ -56,6 +56,8 @@ import { TermsUsedComponent } from '../../shared/terms-used';
 import { CommandResult } from '../../models/command';
 import { DEFINITION_RISK } from '../../models/assistant-definition';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 
 /** Joins page-level violations that resolved to no control. */
@@ -83,7 +85,7 @@ export function userLabel(stakeholderName: string, username: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-stakeholder-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, TermsUsedComponent, AppCardComponent, NgTemplateOutlet, ReactiveFormsModule, RouterLink,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, TermsUsedComponent, AppCardComponent, NgTemplateOutlet, ReactiveFormsModule, RouterLink,
             ButtonModule, InputText, TextareaModule, SelectModule,
             CheckboxModule, ConfirmDialogModule, RelationshipSectionComponent,
             EntitySelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
@@ -100,7 +102,7 @@ export function userLabel(stakeholderName: string, username: string): string {
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)">
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary"
+          <p-button label="Stakeholders" icon="pi pi-list" severity="secondary"
                     [outlined]="true" (onClick)="onBack()" />
           @if (canDelete() && !isNew()) {
             <p-button label="Delete" icon="pi pi-trash" severity="danger"
@@ -271,7 +273,7 @@ export function userLabel(stakeholderName: string, username: string): string {
 
           <app-field label="Description" controlId="text" [control]="detailsForm.controls.text" [divider]="false"
                      [submitted]="submitted()">
-            <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" [autoResize]="true"
+            <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" appAutoGrow
                       placeholder="Description of this stakeholder"
                       data-testid="stakeholder-text"></textarea>
           </app-field>
@@ -577,7 +579,13 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
         this.resetForCreate(false);
       } else {
         this.isNew.set(false);
-        this.stakeholderId = +idParam;
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.notFound.set(true);
+          return;
+        }
+        this.stakeholderId = parsedId;
         this.loadStakeholder();
       }
     });

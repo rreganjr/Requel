@@ -21,7 +21,7 @@
 import { SolutionElementDto, SolutionElementKind } from '../../models/solution-element';
 import { ModelRelationshipDto } from '../../models/model-relationship';
 import {
-  allowedParents, ancestorIds, buildElementTree, descendantIds, forbiddenEnds, isSiblingDrop, moveProblem,
+  allowedParents, ancestorIds, buildElementTree, descendantIds, forbiddenEnds, isSiblingDrop, moveProblem, resolveDrop,
 } from './model-rules';
 
 function el(id: number, name: string, kind: SolutionElementKind, parentId: number | null, depth = 0): SolutionElementDto {
@@ -126,5 +126,29 @@ describe('model rules (#584)', () => {
       // Choosing the From end opposite Web App hides Customer.
       expect(keys(forbiddenEnds(web, 'from', actors, ALL, existing))).toContain('Actor:1');
     });
+  });
+});
+
+describe('resolveDrop (#609)', () => {
+  const MAILER = el(9, 'Mailer', 'COMPONENT', 8, 2);
+  const WITH_MAILER = [...ALL, MAILER];
+
+  it('drops on the node itself when it can hold the element', () => {
+    expect(resolveDrop(ORDERS, SENDER, WITH_MAILER)).toEqual({ parent: SENDER, problem: null });
+  });
+
+  it('puts a component dropped on another container\'s component into that container', () => {
+    expect(resolveDrop(ORDERS, MAILER, WITH_MAILER)).toEqual({ parent: SENDER, problem: null });
+  });
+
+  it('puts a container dropped on another system\'s container, or component, into that system', () => {
+    expect(resolveDrop(WEB, SENDER, WITH_MAILER)).toEqual({ parent: MAIL, problem: null });
+    expect(resolveDrop(WEB, MAILER, WITH_MAILER)).toEqual({ parent: MAIL, problem: null });
+  });
+
+  it('says why when neither the node nor an ancestor fits', () => {
+    const r = resolveDrop(ORDERS, SHOP, WITH_MAILER);
+    expect(r.parent).toBeUndefined();
+    expect(r.problem).toBe(moveProblem(ORDERS, SHOP, WITH_MAILER));
   });
 });

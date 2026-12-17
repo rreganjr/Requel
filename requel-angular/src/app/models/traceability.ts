@@ -26,6 +26,8 @@ export interface GoalTraceDto {
   name: string;
   /** Whether a story or a use case references the goal. */
   realized: boolean;
+  /** #609: REALIZED, THROUGH_REFINING_GOALS, CONSTRAINT or NOT_REALIZED (the only one that is a gap). */
+  status?: 'REALIZED' | 'THROUGH_REFINING_GOALS' | 'CONSTRAINT' | 'NOT_REALIZED';
   stakeholders: EntityReferenceDto[];
   actors: EntityReferenceDto[];
   stories: EntityReferenceDto[];

@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { PermissionService } from './permission.service';
 import { ProjectService } from './project.service';
 import { ProjectPermissions } from '../models/project';
+import { AuthService } from './auth.service';
 
 const FULL_PERMS: ProjectPermissions = {
   isStakeholder: true,
@@ -54,6 +55,21 @@ describe('PermissionService', () => {
     await service.loadForProject('My Project');
     await service.loadForProject('My Project');
     expect(projectServiceSpy.getMyPermissions).toHaveBeenCalledTimes(1);
+  });
+
+  it('#609: another session on the same tab sees none of the last one\'s permissions', async () => {
+    const auth = TestBed.inject(AuthService);
+    auth.token.set('admin-token');
+    await service.loadForProject('My Project');
+    expect(service.canEdit('Goal')).toBe(true);
+
+    auth.token.set('reviewer-token');
+    expect(service.canEdit('Goal')).toBe(false);
+    projectServiceSpy.getMyPermissions.mockResolvedValue({ ...FULL_PERMS, permissions: { Goal: ['Edit'] } });
+    await service.loadForProject('My Project');
+    expect(projectServiceSpy.getMyPermissions).toHaveBeenCalledTimes(2);
+    expect(service.canEdit('Goal')).toBe(true);
+    expect(service.canDelete('Goal')).toBe(false);
   });
 
   it('clear() resets all permissions', async () => {

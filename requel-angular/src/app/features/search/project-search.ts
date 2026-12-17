@@ -29,7 +29,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { EmptyStateComponent } from '../../shared/empty-state';
 import { LoadingStateComponent } from '../../shared/loading-state';
 import { AppTagComponent } from '../../shared/app-tag';
-import { ENTITY_ROUTES } from '../../shared/entity-routes';
+import { entityFragment, entityRoute } from '../../shared/entity-routes';
 import { AnnouncerService } from '../../core/announcer.service';
 import { ProjectSearchService } from '../../core/project-search.service';
 import {
@@ -100,7 +100,8 @@ interface SnippetParts { before: string; match: string; after: string }
                         <code class="result-key" data-testid="search-result-key">{{ r.entityKey }}</code>
                       }
                       @if (routeFor(r); as link) {
-                        <a class="result-name" [routerLink]="link" data-testid="search-result-link">{{ r.name }}</a>
+                        <a class="result-name" [routerLink]="link" [fragment]="fragmentFor(r)"
+                           data-testid="search-result-link">{{ r.name }}</a>
                       } @else {
                         <span class="result-name">{{ r.name }}</span>
                       }
@@ -290,11 +291,12 @@ export class ProjectSearchComponent implements OnInit {
 
   routeFor(r: ProjectSearchResult): (string | number)[] | null {
     const [type, id] = r.entityType === 'Issue' ? [r.onEntityType, r.onEntityId] : [r.entityType, r.id];
-    if (type === 'Project') {
-      return ['/projects', this.projectName()];
-    }
-    const segment = type ? ENTITY_ROUTES[type] : undefined;
-    return segment && id != null ? ['/projects', this.projectName(), segment, id] : null;
+    return type ? entityRoute(this.projectName(), type, id ?? null) : null;
+  }
+
+  /** #609: an issue on the project opens the overview at its notes and issues. */
+  fragmentFor(r: ProjectSearchResult): string | undefined {
+    return r.entityType === 'Issue' && r.onEntityType ? entityFragment(r.onEntityType) : undefined;
   }
 }
 

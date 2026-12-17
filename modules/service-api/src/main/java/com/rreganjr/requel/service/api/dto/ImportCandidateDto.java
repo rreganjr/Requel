@@ -65,8 +65,35 @@ public record ImportCandidateDto(
         String reason,
         java.util.List<String> sources,
         boolean sourcesFound,
-        java.util.List<String> invented
+        java.util.List<String> invented,
+        /**
+         * #609: it matches an entity this source already gave the project, from the same passage
+         * (or with the same name and text), so applying it changes nothing.
+         */
+        boolean unchanged
 ) {
+    /** Without the #609 unchanged flag. */
+    public ImportCandidateDto(Long id, int ordinal, String entityType, String name,
+            Map<String, Object> payload, Map<String, Object> editedPayload, String fragment,
+            String sourceExcerpt, boolean excerptFound, Long matchedEntityId,
+            String matchedEntityName, String matchedEntityText, String decision,
+            String applyStatus, String applyMessage, Long appliedEntityId, String assumption,
+            boolean inferred, String reason, java.util.List<String> sources, boolean sourcesFound,
+            java.util.List<String> invented) {
+        this(id, ordinal, entityType, name, payload, editedPayload, fragment, sourceExcerpt,
+                excerptFound, matchedEntityId, matchedEntityName, matchedEntityText, decision,
+                applyStatus, applyMessage, appliedEntityId, assumption, inferred, reason, sources,
+                sourcesFound, invented, false);
+    }
+
+    /** #609: the same candidate, marked unchanged or not. */
+    public ImportCandidateDto withUnchanged(boolean value) {
+        return new ImportCandidateDto(id, ordinal, entityType, name, payload, editedPayload, fragment,
+                sourceExcerpt, excerptFound, matchedEntityId, matchedEntityName, matchedEntityText,
+                decision, applyStatus, applyMessage, appliedEntityId, assumption, inferred, reason,
+                sources, sourcesFound, invented, value);
+    }
+
     /** Without the #587 model fields. */
     public ImportCandidateDto(Long id, int ordinal, String entityType, String name,
             Map<String, Object> payload, Map<String, Object> editedPayload, String fragment,

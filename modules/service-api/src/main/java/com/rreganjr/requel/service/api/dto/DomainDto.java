@@ -87,7 +87,13 @@ public record DomainDto(
             Long id,
             String text,
             DomainEntitiesDto adds,
-            List<DomainQuestionDto> questions
+            List<DomainQuestionDto> questions,
+            /** #609: the option's id in the domain file, as a source fragment names it. */
+            String ref
     ) {
+        /** Without the #609 ref. */
+        public DomainOptionDto(Long id, String text, DomainEntitiesDto adds, List<DomainQuestionDto> questions) {
+            this(id, text, adds, questions, null);
+        }
     }
 }

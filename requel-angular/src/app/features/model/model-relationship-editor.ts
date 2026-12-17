@@ -54,6 +54,8 @@ import { EntityReferenceDto } from '../../models/entity-reference';
 import { ModelRelationshipDto } from '../../models/model-relationship';
 import { SolutionElementDto } from '../../models/solution-element';
 import { forbiddenEnds } from './model-rules';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 const STALE_VERSION_MESSAGE =
   'This relationship was changed elsewhere. Your copy has been refreshed - review the values and continue.';
@@ -68,7 +70,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-model-relationship-editor',
   standalone: true,
-  imports: [EntityEditorComponent, EntityEditorBodyDirective, AppCardComponent, AppFieldComponent,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, AppCardComponent, AppFieldComponent,
             AppFieldControlDirective, ReviewStatusComponent, AiReviewButtonComponent, EntitySelectorDialogComponent,
             RelationshipSectionComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule, ButtonModule, InputText, TextareaModule,
             ConfirmDialogModule],
@@ -85,7 +87,7 @@ const STALE_VERSION_MESSAGE =
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="relationship-back"
+          <p-button label="Model" icon="pi pi-list" severity="secondary" data-testid="relationship-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew() && canDelete()) {
             <p-button label="Delete" icon="pi pi-trash" severity="danger" data-testid="relationship-delete"
@@ -104,13 +106,20 @@ const STALE_VERSION_MESSAGE =
               <dd>
                 <ng-container [ngTemplateOutlet]="endView" [ngTemplateOutletContext]="{ $implicit: from(), which: 'from' }" />
               </dd>
+              @if (canEdit() && from() && to()) {
+                <dt><span class="rq-visually-hidden">Direction</span></dt>
+                <dd>
+                  <p-button label="Swap" icon="pi pi-arrow-right-arrow-left" size="small" [text]="true"
+                            data-testid="relationship-swap" [disabled]="saving()" (onClick)="onSwap()" />
+                </dd>
+              }
               <dt>To</dt>
               <dd>
                 <ng-container [ngTemplateOutlet]="endView" [ngTemplateOutletContext]="{ $implicit: to(), which: 'to' }" />
               </dd>
             </dl>
             @if (isNew()) {
-              <p class="muted hint">An end is an actor or a solution element. Two actors can't be related, nor an element to itself or to an element inside it or containing it.</p>
+              <p class="muted hint" data-testid="relationship-hint">Ends are actors or solution elements. Use cases aren't ends; cite the ones this relationship helps realize below. Two actors can't be related, nor an element to itself or to an element inside it or containing it.</p>
             }
 
             <app-field label="Technology" controlId="technology" [control]="form.controls.technology"
@@ -121,7 +130,7 @@ const STALE_VERSION_MESSAGE =
             <app-field label="Description" controlId="text" [control]="form.controls.text" [divider]="false"
                        [submitted]="submitted()">
               <textarea appFieldControl pTextarea [formControl]="form.controls.text" id="text" rows="3"
-                        [autoResize]="true" placeholder="What flows along it" data-testid="relationship-text"></textarea>
+                        appAutoGrow placeholder="What flows along it" data-testid="relationship-text"></textarea>
             </app-field>
 
             <div class="form-actions">
@@ -136,23 +145,21 @@ const STALE_VERSION_MESSAGE =
             </div>
           </app-card>
 
-          @if (!isNew()) {
-            <app-relationship-section #useCasesSection
-              title="Use cases it realizes" [showHeading]="true"
-              [items]="useCases()" [headers]="['Name']"
-              [canAdd]="canEdit()" [canRemove]="canEdit()"
-              addLabel="Add Use Case" addTestid="relationship-add-use-case"
-              removeTestid="relationship-remove-use-case" rowTestid="relationship-use-case-row"
-              testid="relationship-use-cases"
-              emptyText="No use cases yet."
-              [removeAriaLabel]="useCaseRemoveAria" [trackBy]="trackById"
-              (add)="showUseCaseSelector = true" (remove)="onRemoveUseCase($event)">
-              <ng-template #row let-u>
-                <td><a class="entity-link" data-testid="relationship-use-case-link"
-                       [routerLink]="['/projects', projectName, 'use-cases', u.id]">{{ u.name }}</a></td>
-              </ng-template>
-            </app-relationship-section>
-          }
+          <app-relationship-section #useCasesSection
+            title="Use cases it realizes" [showHeading]="true"
+            [items]="useCases()" [headers]="['Name']"
+            [canAdd]="canEdit()" [canRemove]="canEdit()"
+            addLabel="Add Use Case" addTestid="relationship-add-use-case"
+            removeTestid="relationship-remove-use-case" rowTestid="relationship-use-case-row"
+            testid="relationship-use-cases"
+            emptyText="No use cases yet."
+            [removeAriaLabel]="useCaseRemoveAria" [trackBy]="trackById"
+            (add)="showUseCaseSelector = true" (remove)="onRemoveUseCase($event)">
+            <ng-template #row let-u>
+              <td><a class="entity-link" data-testid="relationship-use-case-link"
+                     [routerLink]="['/projects', projectName, 'use-cases', u.id]">{{ u.name }}</a></td>
+            </ng-template>
+          </app-relationship-section>
         </ng-template>
         <ng-container ngProjectAs="[after]">
           <app-entity-selector-dialog
@@ -180,7 +187,7 @@ const STALE_VERSION_MESSAGE =
       } @else {
         <span class="muted" [attr.data-testid]="'relationship-' + which">Not chosen</span>
       }
-      @if (isNew() && canEdit()) {
+      @if (canEdit()) {
         <p-button [label]="end ? 'Change' : 'Choose…'" size="small" [text]="true"
                   [attr.data-testid]="'relationship-choose-' + which" (onClick)="openEndSelector(which)" />
       }
@@ -296,9 +303,17 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
         return;
       }
       this.isNew.set(false);
-      this.relationshipId = +idParam;
+      const parsedId = routeId(idParam);
+      if (parsedId == null) {
+        this.loading.set(false);
+        this.notFound.set(true);
+        return;
+      }
+      this.relationshipId = parsedId;
       await this.permissionService.loadForProject(this.projectName);
       await this.loadRelationship();
+      // #609: Change and Swap on a saved relationship check the same end rules.
+      if (this.canEdit()) await this.loadChoices();
     });
   }
 
@@ -338,16 +353,22 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
     this.existing.set(existing);
   }
 
-  /** "New relationship from here" on an element passes the From end in the query. */
+  /** "New relationship from here" (or #609 "to here") on an element passes that end in the query. */
   private prefillFromQuery(): void {
     const query = this.route.snapshot.queryParamMap;
-    const type = query.get('fromType');
-    const id = Number(query.get('fromId'));
-    if (!type || !Number.isFinite(id)) return;
-    const end = type === 'Actor'
+    for (const which of ['from', 'to'] as const) {
+      const type = query.get(which + 'Type');
+      const id = Number(query.get(which + 'Id'));
+      if (!type || !Number.isFinite(id)) continue;
+      const end = this.endRef(type, id);
+      if (end) (which === 'from' ? this.from : this.to).set(end);
+    }
+  }
+
+  private endRef(type: string, id: number | null): EntityReferenceDto | undefined {
+    return type === 'Actor'
       ? this.actors().find(a => a.id === id)
       : this.elements().filter(e => e.id === id).map(e => ({ entityType: 'SolutionElement', id: e.id, name: e.name }))[0];
-    if (end) this.from.set(end);
   }
 
   retryLoad(): void {
@@ -442,10 +463,87 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
 
   onEndSelected(end: EntityReferenceDto): void {
     this.showEndSelector = false;
+    if (!this.isNew()) {
+      // #609: a saved relationship's end changes at once, under the same rules.
+      const from = this.choosing === 'from' ? end : this.from();
+      const to = this.choosing === 'to' ? end : this.to();
+      if (from && to) void this.saveEnds(from, to, 'End changed.');
+      return;
+    }
     if (this.choosing === 'from') {
       this.from.set(end);
     } else {
       this.to.set(end);
+    }
+  }
+
+  /**
+   * #609: exchange the ends. A new relationship swaps them in the form; a saved one saves the
+   * swap, keeping its description, technology and use cases. Refused first, with the reason, when
+   * a relationship already goes the other way.
+   */
+  async onSwap(): Promise<void> {
+    const from = this.from(), to = this.to();
+    if (!from || !to) return;
+    if (this.isNew()) {
+      this.from.set(to);
+      this.to.set(from);
+      return;
+    }
+    await this.saveEnds(to, from, 'Swapped.');
+  }
+
+  /** The problem with these ends for this relationship, by the rules the pickers use, or null. */
+  private endsProblem(from: EntityReferenceDto, to: EntityReferenceDto): string | null {
+    const others = this.existing().filter(r => r.id !== this.relationshipId);
+    const clash = others.find(r => r.from.entityType === from.entityType && r.from.id === from.id
+      && r.to.entityType === to.entityType && r.to.id === to.id);
+    if (clash) return `${from.name} → ${to.name} already exists.`;
+    const forbidden = forbiddenEnds(from, 'to', this.actors(), this.elements(), []);
+    if (forbidden.some(f => f.entityType === to.entityType && f.id === to.id)) {
+      return `${from.name} and ${to.name} can't be related.`;
+    }
+    return null;
+  }
+
+  private async saveEnds(from: EntityReferenceDto, to: EntityReferenceDto, done: string): Promise<void> {
+    const problem = this.endsProblem(from, to);
+    if (problem) {
+      this.showError(problem);
+      return;
+    }
+    this.saving.set(true);
+    this.showError(null);
+    try {
+      const input: Record<string, unknown> = {
+        projectName: this.projectName, relationshipId: this.relationshipId,
+        fromType: from.entityType, fromId: from.id, toType: to.entityType, toId: to.id,
+      };
+      if (this.version != null) input['version'] = this.version;
+      const result = await this.commandService.execute('EditModelRelationship', input);
+      if (!result.success) {
+        if (isStaleVersion(result) && this.relationshipId != null) {
+          await this.loadRelationship(false);
+          this.showError(STALE_VERSION_MESSAGE);
+          return;
+        }
+        this.showError(refusalMessage(result, 'The ends could not be changed.'));
+        return;
+      }
+      const saved = result.entity as ModelRelationshipDto | null;
+      if (saved) {
+        this.relationship.set(saved);
+        this.version = saved.version;
+        this.from.set(saved.from);
+        this.to.set(saved.to);
+        this.relationshipName.set(saved.name);
+        this.takeReview(saved);
+        this.existing.update(list => list.map(r => r.id === saved.id ? saved : r));
+      }
+      this.messageService.add({ severity: 'success', summary: 'Saved', detail: done });
+      this.announcer.announce(done);
+    } finally {
+      this.saving.set(false);
     }
   }
 
@@ -467,6 +565,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
         input['fromId'] = this.from()?.id;
         input['toType'] = this.to()?.entityType;
         input['toId'] = this.to()?.id;
+        // #609: the use cases chosen before it existed are cited as it's created.
+        input['useCaseIds'] = this.useCaseIds();
       }
       if (this.version != null) input['version'] = this.version;
       const result = await this.commandService.execute('EditModelRelationship', input);
@@ -509,6 +609,12 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
 
   async onUseCaseSelected(useCase: EntityReferenceDto): Promise<void> {
     this.showUseCaseSelector = false;
+    if (this.isNew()) {
+      // #609: held here until Create sends them.
+      this.useCases.update(list => [...list, useCase]);
+      this.useCasesSection?.announceAdded(useCase.name);
+      return;
+    }
     const result = await this.commandService.execute('AddUseCaseToRelationship', {
       projectName: this.projectName, relationshipId: this.relationshipId, useCaseId: useCase.id,
     });
@@ -521,6 +627,11 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
   }
 
   async onRemoveUseCase(useCase: EntityReferenceDto): Promise<void> {
+    if (this.isNew()) {
+      this.useCases.update(list => list.filter(u => u.id !== useCase.id));
+      this.useCasesSection?.announceRemoved(useCase.name);
+      return;
+    }
     const result = await this.commandService.execute('RemoveUseCaseFromRelationship', {
       projectName: this.projectName, relationshipId: this.relationshipId, useCaseId: useCase.id,
     });

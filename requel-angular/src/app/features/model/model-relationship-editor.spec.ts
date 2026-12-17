@@ -117,12 +117,13 @@ describe('ModelRelationshipEditorComponent (#584)', () => {
     queryParamMap = convertToParamMap(query);
   }
 
-  it('loads a relationship with its ends fixed, as links', async () => {
+  it('loads a relationship with its ends as links, each with Change for an editor (#609)', async () => {
     const el = await render();
     expect(comp.title()).toBe('Web App → API');
     expect(q(el, 'relationship-from')?.getAttribute('href')).toBe('/projects/proj1/model/elements/2');
     expect(q(el, 'relationship-to')?.getAttribute('href')).toBe('/projects/proj1/model/elements/3');
-    expect(q(el, 'relationship-choose-from')).toBeNull();
+    expect(q(el, 'relationship-choose-from')?.textContent).toContain('Change');
+    expect(q(el, 'relationship-swap')).not.toBeNull();
     expect((q(el, 'relationship-technology') as HTMLInputElement).value).toBe('HTTPS');
     expect(el.querySelectorAll('[data-testid="relationship-use-case-row"]').length).toBe(1);
   });
@@ -159,9 +160,78 @@ describe('ModelRelationshipEditorComponent (#584)', () => {
     await comp.onSave();
     expect(commands.execute).toHaveBeenCalledWith('EditModelRelationship', {
       projectName: 'proj1', relationshipId: null, description: '', technology: 'HTTPS',
-      fromType: 'Actor', fromId: 1, toType: 'SolutionElement', toId: 2,
+      fromType: 'Actor', fromId: 1, toType: 'SolutionElement', toId: 2, useCaseIds: [],
     });
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'relationships', 15], { replaceUrl: true });
+  });
+
+  it('#609: cites the use cases chosen before Create', async () => {
+    startNew({ fromType: 'Actor', fromId: '1', toType: 'SolutionElement', toId: '2' });
+    commands.execute.mockResolvedValue({ success: true, entity: { ...REL, id: 15 } });
+    const el = await render();
+    expect(q(el, 'relationship-hint')?.textContent).toContain("Use cases aren't ends");
+    await comp.onUseCaseSelected({ entityType: 'UseCase', id: 30, name: 'Check out' });
+    await comp.onUseCaseSelected({ entityType: 'UseCase', id: 31, name: 'Browse' });
+    await comp.onRemoveUseCase({ entityType: 'UseCase', id: 31, name: 'Browse' });
+    expect(commands.execute).not.toHaveBeenCalled();
+    await comp.onSave();
+    expect(commands.execute).toHaveBeenCalledWith('EditModelRelationship', expect.objectContaining({
+      fromType: 'Actor', fromId: 1, toType: 'SolutionElement', toId: 2, useCaseIds: [30] }));
+  });
+
+  it('#609: starts with the To end the query names ("New relationship to here")', async () => {
+    startNew({ toType: 'SolutionElement', toId: '3' });
+    await render();
+    expect(comp.to()).toEqual(API_REF);
+    expect(comp.from()).toBeNull();
+  });
+
+  it('#609: swaps a new relationship\'s ends in the form', async () => {
+    startNew({ fromType: 'Actor', fromId: '1', toType: 'SolutionElement', toId: '2' });
+    await render();
+    await comp.onSwap();
+    expect(comp.from()).toEqual(WEB_REF);
+    expect(comp.to()).toEqual(CUSTOMER);
+    expect(commands.execute).not.toHaveBeenCalled();
+  });
+
+  it('#609: saves a swap of a saved relationship, keeping the rest', async () => {
+    commands.execute.mockResolvedValue({ success: true,
+      entity: { ...REL, version: 3, name: 'API → Web App', from: API_REF, to: WEB_REF } });
+    await render();
+    await comp.onSwap();
+    expect(commands.execute).toHaveBeenCalledWith('EditModelRelationship', {
+      projectName: 'proj1', relationshipId: 9, fromType: 'SolutionElement', fromId: 3,
+      toType: 'SolutionElement', toId: 2, version: 2 });
+    expect(comp.from()).toEqual(API_REF);
+    expect(comp.title()).toBe('API → Web App');
+    expect(comp.useCases()).toHaveLength(1);
+  });
+
+  it('#609: refuses a swap when a relationship already goes the other way', async () => {
+    relationships.listRelationships.mockResolvedValue([REL,
+      { ...REL, id: 10, name: 'API → Web App', from: API_REF, to: WEB_REF }]);
+    await render();
+    await comp.onSwap();
+    expect(commands.execute).not.toHaveBeenCalled();
+    expect(comp.errorMessage()).toContain('API → Web App already exists');
+  });
+
+  it('#609: changes a saved relationship\'s end', async () => {
+    await render();
+    comp.openEndSelector('to');
+    comp.onEndSelected(CUSTOMER);
+    await flush();
+    expect(commands.execute).toHaveBeenCalledWith('EditModelRelationship', {
+      projectName: 'proj1', relationshipId: 9, fromType: 'SolutionElement', fromId: 2,
+      toType: 'Actor', toId: 1, version: 2 });
+  });
+
+  it('#609: offers neither Change nor Swap without Edit on relationships', async () => {
+    permissions.canEdit.mockReturnValue(false);
+    const el = await render();
+    expect(q(el, 'relationship-choose-from')).toBeNull();
+    expect(q(el, 'relationship-swap')).toBeNull();
   });
 
   it('starts from the element the query names', async () => {
