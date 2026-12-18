@@ -298,6 +298,17 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 		assertStatus(rest(projectName, "/diagrams/c4?system=999999999"), 404);
 		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "context", null, null, null,
 				null, null, null))).isInstanceOf(ResponseStatusException.class).hasMessageContaining("needs a system");
+		// #614: an unknown system, or an element that isn't one, says what system takes
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "context", null, null, null,
+				null, "Shop", null))).isInstanceOf(ResponseStatusException.class)
+				.satisfies(e -> assertThat(((ResponseStatusException) e).getReason())
+						.isEqualTo("No system \"Shop\" in project \"" + projectName
+								+ "\": system takes the id or key (SE-...) of one of its systems."));
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "context", null, null, null,
+				null, Long.toString(api), null))).isInstanceOf(ResponseStatusException.class)
+				.satisfies(e -> assertThat(((ResponseStatusException) e).getReason())
+						.isEqualTo("API is a container, not a system: system takes the id or key (SE-...) of one"
+								+ " of its systems."));
 	}
 
 	@Test

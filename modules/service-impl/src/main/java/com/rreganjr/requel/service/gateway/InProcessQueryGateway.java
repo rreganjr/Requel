@@ -305,7 +305,8 @@ public class InProcessQueryGateway implements QueryGateway {
 			return diagram(projectQueryController.getUseCaseDiagram(projectName, format));
 		}
 		if (com.rreganjr.requel.service.api.dto.DiagramDto.GOALS.equals(type)) {
-			Long goalId = goal == null || goal.isBlank() ? null : entityId(projectName, goal.trim(), "Goal", "goal");
+			Long goalId = goal == null || goal.isBlank() ? null
+					: entityId(projectName, goal.trim(), "Goal", "goal", "goal", "GO");
 			return diagram(projectQueryController.getGoalGraph(projectName, format, goalId, depth));
 		}
 		if (useCase == null || useCase.isBlank()) {
@@ -326,20 +327,39 @@ public class InProcessQueryGateway implements QueryGateway {
 
 	/** #575: a use case given by id, or by key (#542). */
 	private Long useCaseId(String projectName, String useCase) {
-		return entityId(projectName, useCase, "UseCase", "use case");
+		return entityId(projectName, useCase, "UseCase", "use case", "useCase", "UC");
 	}
 
-	/** An entity of one type given by id, or by key (#542). */
-	private Long entityId(String projectName, String idOrKey, String entityType, String what) {
+	/**
+	 * An entity of one type given by id, or by key (#542). #614: a value that is neither (a name,
+	 * a mistyped key) gets a message naming the argument and what it takes, not the by-key lookup's.
+	 */
+	private Long entityId(String projectName, String idOrKey, String entityType, String what,
+			String argument, String keyPrefix) {
 		if (idOrKey.chars().allMatch(Character::isDigit)) {
 			return Long.valueOf(idOrKey);
 		}
-		EntityReferenceDto entity = getEntityByKey(projectName, idOrKey);
+		EntityReferenceDto entity;
+		try {
+			entity = getEntityByKey(projectName, idOrKey);
+		} catch (ResponseStatusException e) {
+			if (e.getStatusCode().value() != 404) {
+				throw e;
+			}
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, notFoundMessage(what, idOrKey,
+					projectName, argument, keyPrefix));
+		}
 		if (!entityType.equals(entity.entityType())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
 					idOrKey + " is a " + entity.entityType() + ", not a " + what + ".");
 		}
 		return entity.id();
+	}
+
+	/** #614: "No use case "X" in project "P": useCase takes the id or key (UC-...) of one of its use cases." */
+	static String notFoundMessage(String what, String value, String projectName, String argument, String keyPrefix) {
+		return "No " + what + " \"" + value + "\" in project \"" + projectName + "\": " + argument
+				+ " takes the id or key (" + keyPrefix + "-...) of one of its " + what + "s.";
 	}
 
 	@Override

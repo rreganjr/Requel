@@ -402,16 +402,24 @@ export class ProjectWorkspaceComponent implements OnInit {
    */
   private scrollToFragment(): void {
     if (this.route.snapshot?.fragment !== PROJECT_ANNOTATIONS_FRAGMENT) return;
-    setTimeout(() => {
+    // #614: the section renders after the load, a frame or more later; look for it until it's
+    // there (about 2 s at most), then scroll to it.
+    let tries = 0;
+    const look = () => {
       const section = (this.host.nativeElement as HTMLElement).querySelector('#' + PROJECT_ANNOTATIONS_FRAGMENT);
-      section?.scrollIntoView?.({ block: 'start' });
-    });
+      if (section) {
+        section.scrollIntoView?.({ block: 'start' });
+      } else if (++tries < SCROLL_TRIES) {
+        setTimeout(look, SCROLL_RETRY_MS);
+      }
+    };
+    setTimeout(look);
   }
 
   /** #609: the imports waiting on the user: ready to review, or with accepted candidates not applied. */
   readonly imports = signal<ImportSessionDto[]>([]);
   readonly importBanners = computed(() => this.imports()
-    .filter(s => s.status === 'READY' && (s.pending > 0 || s.accepted > 0))
+    .filter(s => s.status === 'READY' && (changedPending(s) > 0 || changedAccepted(s) > 0))
     .map(s => ({ id: s.id, text: importBannerText(s) })));
 
   private async loadImports(): Promise<void> {
@@ -483,14 +491,29 @@ export class ProjectWorkspaceComponent implements OnInit {
   }
 }
 
+/** #614: how often, and how long, the overview looks for its annotations section to scroll to. */
+const SCROLL_TRIES = 40;
+const SCROLL_RETRY_MS = 50;
+
+/** #614: pending candidates that would change something; an unchanged one waits on nothing. */
+export function changedPending(s: ImportSessionDto): number {
+  return Math.max(0, s.pending - (s.unchangedPending ?? 0));
+}
+
+/** #614: accepted candidates, not applied yet, that would change something. */
+export function changedAccepted(s: ImportSessionDto): number {
+  return Math.max(0, s.accepted - (s.unchangedAccepted ?? 0));
+}
+
 /** #609: what an import waiting on the user says on the overview. */
 export function importBannerText(s: ImportSessionDto): string {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  if (s.accepted > 0) {
-    return `${plural(s.accepted, 'accepted candidate', 'accepted candidates')} from "${s.sourceTitle}"`
-      + ` ${s.accepted === 1 ? "isn't" : "aren't"} applied yet.`;
+  const accepted = changedAccepted(s);
+  if (accepted > 0) {
+    return `${plural(accepted, 'accepted candidate', 'accepted candidates')} from "${s.sourceTitle}"`
+      + ` ${accepted === 1 ? "isn't" : "aren't"} applied yet.`;
   }
   const what = s.mode === 'PROPOSE' ? 'A draft from your idea' : s.mode === 'MODEL' ? 'A proposed model'
     : `An import of "${s.sourceTitle}"`;
-  return `${what} is ready to review: ${plural(s.pending, 'candidate', 'candidates')}.`;
+  return `${what} is ready to review: ${plural(changedPending(s), 'candidate', 'candidates')}.`;
 }

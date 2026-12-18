@@ -45,6 +45,14 @@ describe('importBannerText (#609)', () => {
     expect(importBannerText(s({ accepted: 4 }))).toBe('4 accepted candidates from "Brief" aren\'t applied yet.');
     expect(importBannerText(s({ accepted: 1 }))).toBe('1 accepted candidate from "Brief" isn\'t applied yet.');
   });
+
+  it('#614: counts only the candidates that would change something', () => {
+    expect(importBannerText(s({ pending: 5, unchangedPending: 3 }))).toBe('An import of "Brief" is ready to review: 2 candidates.');
+    expect(importBannerText(s({ pending: 5, accepted: 3, unchangedPending: 5, unchangedAccepted: 1 })))
+      .toBe('2 accepted candidates from "Brief" aren\'t applied yet.');
+    expect(importBannerText(s({ pending: 5, accepted: 2, unchangedPending: 1, unchangedAccepted: 2 })))
+      .toBe('An import of "Brief" is ready to review: 4 candidates.');
+  });
 });
 
 describe('ProjectWorkspaceComponent (#154)', () => {
@@ -54,13 +62,15 @@ describe('ProjectWorkspaceComponent (#154)', () => {
   let canEditFn: ReturnType<typeof vi.fn>;
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
+  let fragment: string | null = null;
+
   function setup() {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'Acme' }));
     TestBed.configureTestingModule({
       imports: [ProjectWorkspaceComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), snapshot: { fragment } } },
         { provide: ProjectService, useValue: { getProject } },
         { provide: HttpClient, useValue: { get: httpGet } },
         { provide: PermissionService, useValue: {
@@ -94,6 +104,43 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     httpGet = vi.fn().mockReturnValue(of([]));
     canDeleteFn = vi.fn().mockReturnValue(false);
     canEditFn = vi.fn().mockReturnValue(false);
+    fragment = null;
+  });
+
+  it('#614: shows no banner for an import that would change nothing', async () => {
+    httpGet = vi.fn().mockImplementation((url: string) => of(String(url).endsWith('/imports')
+      ? [{ id: 9, sourceTitle: 'Library brief', status: 'READY', pending: 5, accepted: 0, mode: 'EXTRACT',
+          unchangedPending: 5, unchangedAccepted: 0 }]
+      : []));
+    const fixture = setup();
+    fixture.detectChanges();
+    await flush();
+    await flush();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-import-banner"]')).toBeNull();
+  });
+
+  it('#614: scrolls to the annotations once they have rendered, for a link to #annotations', async () => {
+    fragment = 'annotations';
+    const scrolled = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { if (this.id === 'annotations') scrolled(); };
+    try {
+      let release!: (p: unknown) => void;
+      getProject.mockReturnValue(new Promise(r => { release = r; }));
+      const fixture = setup();
+      fixture.detectChanges();
+      await flush();
+      expect(scrolled).not.toHaveBeenCalled();
+      release(makeProject({ goalCount: 3, stakeholderCount: 2 }));
+      await flush();
+      await new Promise(r => setTimeout(r, 120));
+      fixture.detectChanges();
+      await new Promise(r => setTimeout(r, 120));
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it('#609: shows a banner for an import waiting on review, linked to it', async () => {

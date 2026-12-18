@@ -47,6 +47,19 @@ public record ImportSessionDto(
         int pending,
         List<String> warnings,
         List<ImportCandidateDto> candidates,
-        String mode
+        String mode,
+        /** #614: of the pending candidates, those that would change nothing (shown Unchanged). */
+        int unchangedPending,
+        /** #614: of the accepted candidates not applied yet, those that would change nothing. */
+        int unchangedAccepted
 ) {
+    /** Without the #614 unchanged counts. */
+    public ImportSessionDto(Long id, String projectName, String sourceTitle, String fileName,
+            String mediaType, String status, String errorSummary, String createdBy, Date dateCreated,
+            Date dateUpdated, int candidateCount, int accepted, int rejected, int pending,
+            List<String> warnings, List<ImportCandidateDto> candidates, String mode) {
+        this(id, projectName, sourceTitle, fileName, mediaType, status, errorSummary, createdBy,
+                dateCreated, dateUpdated, candidateCount, accepted, rejected, pending, warnings,
+                candidates, mode, 0, 0);
+    }
 }
