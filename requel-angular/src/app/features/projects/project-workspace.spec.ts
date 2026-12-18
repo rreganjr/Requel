@@ -143,6 +143,40 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     }
   });
 
+  it('#614: keeps the annotations in view while the panels above them grow, until the user scrolls', async () => {
+    fragment = 'annotations';
+    const scrolled = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) { if (this.id === 'annotations') scrolled(); };
+    const observers: { callback: () => void; connected: boolean }[] = [];
+    class FakeResizeObserver {
+      private readonly entry: { callback: () => void; connected: boolean };
+      constructor(callback: () => void) { this.entry = { callback, connected: false }; observers.push(this.entry); }
+      observe() { this.entry.connected = true; }
+      disconnect() { this.entry.connected = false; }
+    }
+    const originalObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = FakeResizeObserver as unknown as typeof ResizeObserver;
+    const grow = () => observers.filter(o => o.connected).forEach(o => o.callback());
+    try {
+      const fixture = setup();
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      await new Promise(r => setTimeout(r, 120));
+      expect(scrolled).toHaveBeenCalledTimes(1);
+      grow();
+      grow();
+      expect(scrolled).toHaveBeenCalledTimes(3);
+      window.dispatchEvent(new Event('wheel'));
+      grow();
+      expect(scrolled).toHaveBeenCalledTimes(3);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+      globalThis.ResizeObserver = originalObserver;
+    }
+  });
+
   it('#609: shows a banner for an import waiting on review, linked to it', async () => {
     httpGet = vi.fn().mockImplementation((url: string) => of(String(url).endsWith('/imports')
       ? [{ id: 7, sourceTitle: 'Acme', status: 'READY', pending: 17, accepted: 0, mode: 'PROPOSE' },
