@@ -2150,8 +2150,14 @@ public class ProjectQueryController {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
             com.rreganjr.requel.project.SolutionElement element = solutionElementByIdOrKey(project, system);
-            if (element == null || element.getKind() != com.rreganjr.requel.project.SolutionElementKind.SYSTEM) {
-                return ResponseEntity.notFound().build();
+            // #614: say what wasn't found and what system takes, so an MCP or CLI caller can fix the call.
+            if (element == null) {
+                return notFound("No system \"" + system + "\" in project \"" + name
+                        + "\": system takes the id or key (SE-...) of one of its systems.");
+            }
+            if (element.getKind() != com.rreganjr.requel.project.SolutionElementKind.SYSTEM) {
+                return notFound(element.getName() + " is a " + element.getKind().name().toLowerCase()
+                        + ", not a system: system takes the id or key (SE-...) of one of its systems.");
             }
             return ResponseEntity.ok(c4DiagramService.view(project, element,
                     view == null || view.isBlank() ? com.rreganjr.requel.service.api.dto.DiagramDto.CONTEXT : view,

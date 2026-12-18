@@ -171,6 +171,19 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 				"999999999", null, null, null)))
 				.isInstanceOf(ResponseStatusException.class)
 				.satisfies(e -> assertThat(((ResponseStatusException) e).getReason()).contains("goal takes"));
+		// #614: a name, or a key that matches nothing, for useCase and goal
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "sequence", "Check out",
+				null, null, null, null, null)))
+				.isInstanceOf(ResponseStatusException.class)
+				.satisfies(e -> assertThat(((ResponseStatusException) e).getReason())
+						.isEqualTo("No use case \"Check out\" in project \"" + projectName
+								+ "\": useCase takes the id or key (UC-...) of one of its use cases."));
+		assertThatThrownBy(() -> asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null,
+				"GO-ZZZZZZ", null, null, null)))
+				.isInstanceOf(ResponseStatusException.class)
+				.satisfies(e -> assertThat(((ResponseStatusException) e).getReason())
+						.isEqualTo("No goal \"GO-ZZZZZZ\" in project \"" + projectName
+								+ "\": goal takes the id or key (GO-...) of one of its goals."));
 	}
 
 	/** #577: the goal graph over REST, the gateway (goal by id or key) and MCP, and its refusals. */

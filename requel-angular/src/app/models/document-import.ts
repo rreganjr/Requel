@@ -138,6 +138,10 @@ export interface ImportSessionDto {
   candidates: ImportCandidateDto[];
   /** #511: EXTRACT for a document, PROPOSE for an idea; #587 MODEL for a proposed model. */
   mode?: ImportMode;
+  /** #614: of the pending candidates, those that would change nothing (shown Unchanged). */
+  unchangedPending?: number;
+  /** #614: of the accepted candidates not applied yet, those that would change nothing. */
+  unchangedAccepted?: number;
 }
 
 export interface ApplyDocumentImportResultDto {

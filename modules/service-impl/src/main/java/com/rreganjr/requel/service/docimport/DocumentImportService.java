@@ -1077,22 +1077,33 @@ public class DocumentImportService {
 				default -> pendingCount++;
 			}
 		}
-		List<ImportCandidateDto> candidateDtos = List.of();
-		if (detail) {
-			String text = squash(session.getText());
-			java.util.function.BiPredicate<DocumentImportCandidate, ImportCandidateDto> same =
-					sameAsBefore(project, session);
-			candidateDtos = candidates.stream().map(c -> {
-				ImportCandidateDto dto = candidateDto(project, c, text);
-				return same.test(c, dto) ? dto.withUnchanged(true) : dto;
-			}).toList();
+		// #614: the list counts unchanged candidates too, so the overview leaves an import that
+		// would change nothing out of what is waiting on review.
+		String text = squash(session.getText());
+		java.util.function.BiPredicate<DocumentImportCandidate, ImportCandidateDto> same =
+				sameAsBefore(project, session);
+		List<ImportCandidateDto> all = candidates.stream().map(c -> {
+			ImportCandidateDto dto = candidateDto(project, c, text);
+			return same.test(c, dto) ? dto.withUnchanged(true) : dto;
+		}).toList();
+		int unchangedPending = 0;
+		int unchangedAccepted = 0;
+		for (ImportCandidateDto c : all) {
+			if (c.unchanged() && c.appliedEntityId() == null) {
+				if ("ACCEPTED".equals(c.decision())) {
+					unchangedAccepted++;
+				} else if (!"REJECTED".equals(c.decision())) {
+					unchangedPending++;
+				}
+			}
 		}
+		List<ImportCandidateDto> candidateDtos = detail ? all : List.of();
 		return new ImportSessionDto(session.getId(), project.getName(), session.getSourceTitle(),
 				session.getFileName(), session.getMediaType(), status, error,
 				session.getCreatedBy() == null ? null : session.getCreatedBy().getUsername(),
 				session.getDateCreated(), session.getDateUpdated(), candidates.size(), accepted,
 				rejected, pendingCount, warnings(session.getWarningsJson()), candidateDtos,
-				session.getMode().name());
+				session.getMode().name(), unchangedPending, unchangedAccepted);
 	}
 
 	/** #609: finds the links this session's source already gave the project; optional in tests. */

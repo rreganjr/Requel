@@ -283,6 +283,11 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 		assertFalse(matched.unchanged(), "its passage changed");
 		assertTrue(byName(second, "Borrow a tool").unchanged(), "only the AI's wording changed");
 		assertTrue(byName(second, "Member").unchanged(), "same name, text and passage");
+		// #614: the list's summary counts them, so the overview leaves them out
+		ImportSessionDto listed = queryGateway.listImportSessions(project.getName()).stream()
+				.filter(x -> x.id().equals(second.id())).findFirst().orElseThrow();
+		assertEquals(4, listed.unchangedPending(), listed.toString());
+		assertEquals(0, listed.unchangedAccepted(), listed.toString());
 		decide(project, second, ids(second), "ACCEPTED", null);
 		ApplyDocumentImportResultDto updated = apply(project, second);
 
