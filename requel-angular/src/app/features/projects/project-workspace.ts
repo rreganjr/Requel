@@ -404,16 +404,43 @@ export class ProjectWorkspaceComponent implements OnInit {
     if (this.route.snapshot?.fragment !== PROJECT_ANNOTATIONS_FRAGMENT) return;
     // #614: the section renders after the load, a frame or more later; look for it until it's
     // there (about 2 s at most), then scroll to it.
+    const host = this.host.nativeElement as HTMLElement;
     let tries = 0;
     const look = () => {
-      const section = (this.host.nativeElement as HTMLElement).querySelector('#' + PROJECT_ANNOTATIONS_FRAGMENT);
+      const section = host.querySelector('#' + PROJECT_ANNOTATIONS_FRAGMENT);
       if (section) {
-        section.scrollIntoView?.({ block: 'start' });
+        this.holdScroll(host, section);
       } else if (++tries < SCROLL_TRIES) {
         setTimeout(look, SCROLL_RETRY_MS);
       }
     };
     setTimeout(look);
+  }
+
+  /**
+   * #614 (rc4): the panels above the annotations load on their own and grow after the section
+   * appears, so a single scroll lands while the page is still too short to scroll and the
+   * annotations end up below the fold. Scroll again each time the overview grows, until the user
+   * scrolls or SCROLL_HOLD_MS has passed.
+   */
+  private holdScroll(host: HTMLElement, section: Element): void {
+    const scroll = () => section.scrollIntoView?.({ block: 'start' });
+    scroll();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(scroll);
+    observer.observe(host);
+    const userInput = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      observer.disconnect();
+      clearTimeout(timer);
+      userInput.forEach(type => window.removeEventListener(type, stop, true));
+    };
+    userInput.forEach(type => window.addEventListener(type, stop, { capture: true, passive: true }));
+    const timer = setTimeout(stop, SCROLL_HOLD_MS);
+    this.destroyRef.onDestroy(stop);
   }
 
   /** #609: the imports waiting on the user: ready to review, or with accepted candidates not applied. */
@@ -494,6 +521,8 @@ export class ProjectWorkspaceComponent implements OnInit {
 /** #614: how often, and how long, the overview looks for its annotations section to scroll to. */
 const SCROLL_TRIES = 40;
 const SCROLL_RETRY_MS = 50;
+/** #614 (rc4): how long the overview keeps the annotations in view while the panels above them load. */
+const SCROLL_HOLD_MS = 3000;
 
 /** #614: pending candidates that would change something; an unchanged one waits on nothing. */
 export function changedPending(s: ImportSessionDto): number {
