@@ -24,8 +24,8 @@
 
   <div class="status">
     <span class="tag">Released</span>
-    <span class="msg">Requel 2.1.1 is out. Get the jars from
-      <a href="https://github.com/rreganjr/Requel/releases/tag/v2.1.1">Releases</a> or run the
+    <span class="msg">Requel 2.2.0 is out. Get the jars from
+      <a href="https://github.com/rreganjr/Requel/releases/tag/v2.2.0">Releases</a> or run the
       <a href="https://hub.docker.com/r/rreganjr/requel">rreganjr/requel</a> image; see
       <a href="https://github.com/rreganjr/Requel/blob/master/doc/guides/INSTALL.md">Installing and running</a>.</span>
   </div>
@@ -49,6 +49,42 @@
         solutions, and tracking decisions. It applies natural language processing to the requirements
         to detect and report ambiguity and complexity, and identifies potentially significant terms to
         assist in building a glossary and making the requirements more understandable and consistent.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What&rsquo;s new in 2.2</h2>
+    <div class="card">
+      <ul class="features">
+        <li><strong>Start from a domain.</strong> Pick a domain when creating a project, or add one
+          later, and it brings the goals, actors, use cases and glossary most projects of that kind
+          need, then asks questions whose answers add more. 2.2 ships a Web Application domain;
+          when a domain is updated, projects using it are offered the new version.</li>
+        <li><strong>Diagrams and a solution side.</strong> Draw use case, activity and sequence
+          diagrams from the requirements, and a goal graph. Model the systems, containers and
+          components that meet the requirements, relate them to actors and each other, view them as
+          C4 diagrams or export Structurizr DSL, and ask the AI to propose a first model.</li>
+        <li><strong>A living document.</strong> Every goal, story, use case and scenario has a
+          stable key to cite it by. A traceability page shows which goals are realized and where the
+          gaps are; requirements carry a review and approval status; baselines snapshot a project,
+          diff two snapshots and restore one as a new project.</li>
+        <li><strong>Requirements from documents and ideas.</strong> Import a text, Markdown, Word or
+          PDF document and review the requirements the AI extracts before applying them, with each
+          one linked to its source. Or describe a rough idea and accept the requirements it
+          drafts.</li>
+        <li><strong>More reports.</strong> Gherkin <code>.feature</code> files, ReqIF, an EARS
+          requirements spec, a design and tasks breakdown, and agent context (steering) files for
+          coding agents.</li>
+        <li><strong>MCP for agents.</strong> Prompts that review a project, ingest a document,
+          draft a ticket or reverse-engineer a feature from its code; project content as resources;
+          and a lean read of the whole model.</li>
+        <li><strong>Easier to work in.</strong> Project search, a steps list with open issues and
+          usage, glossary definitions under each editor&rsquo;s text, bulk actions on open issues,
+          assistant definitions shared across an organization, and a tidier, more consistent
+          UI.</li>
+        <li><strong>Fixes:</strong> assistant runs no longer fail silently when they race each
+          other or a delete.</li>
+      </ul>
     </div>
   </section>
 
