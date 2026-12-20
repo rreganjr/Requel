@@ -77,4 +77,18 @@ public sealed interface AuthorizationRequirement {
     record RequiresStakeholderPermissionOrSystemAdminRole(Class<?> entityType, String permissionType,
             Class<? extends Role> roleType) implements AuthorizationRequirement {
     }
+
+    /**
+     * #515: every one of {@code requirements}, checked in order; the first that fails refuses the
+     * command. For a command whose writes span several entity types and that must be refused
+     * before it changes anything, such as applying a domain option that adds goals and actors.
+     *
+     * @param requirements the requirements, none of them null
+     */
+    record RequiresAll(java.util.List<AuthorizationRequirement> requirements)
+            implements AuthorizationRequirement {
+        public RequiresAll {
+            requirements = java.util.List.copyOf(requirements);
+        }
+    }
 }

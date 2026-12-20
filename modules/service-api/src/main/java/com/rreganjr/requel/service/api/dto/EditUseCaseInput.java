@@ -24,6 +24,8 @@ import com.rreganjr.requel.service.api.RequiredOnCreate;
 import com.rreganjr.requel.service.api.CommandDescription;
 import com.rreganjr.requel.service.api.CommandDescriptions;
 import com.rreganjr.requel.service.api.FromEntityProperty;
+import java.util.List;
+
 import jakarta.validation.constraints.NotBlank;
 import com.rreganjr.validator.ValidationLimits;
 import jakarta.validation.constraints.Size;
@@ -34,9 +36,9 @@ import jakarta.validation.constraints.Size;
  * On update, a null (or absent) {@code text} leaves it as it is; an empty string clears it
  * (issue #316). A null {@code primaryActorName} leaves the actor as it is; an empty one is
  * refused, because a use case must have a primary actor; an unknown name creates the actor
- * (issue #325). The input has no steps, so a use-case save never touches its primary
- * scenario's steps; renaming the use case renames the scenario too only if it carried the old
- * name.
+ * (issue #325). An absent (null) {@code steps} leaves the primary scenario's steps as they
+ * are, so an ordinary use-case save never touches them; a list replaces them, as EditScenario's
+ * does, and a step with no id named like one already there is that step (#503). Renaming the use case renames the scenario too only if it carried the old name.
  */
 @CommandDescription("Creates or edits a use case. Leave useCaseId null to create one; it is created"
         + " with a primary scenario of the same name. name is required when creating; leave it"
@@ -45,8 +47,11 @@ import jakarta.validation.constraints.Size;
         + " unique within the project, ignoring case, and because the new primary scenario takes"
         + " the name, creating is also refused when a scenario or step already has it."
         + " primaryActorName names the primary actor, which every use case needs: an actor is"
-        + " created when none has that name, and an empty string is refused. Steps are not edited"
-        + " here; use EditScenario on the primary scenario."
+        + " created when none has that name, and an empty string is refused. steps, when"
+        + " given, is the primary scenario's whole step list and replaces what it had, in"
+        + " EditScenario's shape; a step without a stepId named like a step already in it"
+        + " is that step. Leave steps out to keep them as they are. To edit other"
+        + " scenarios, or one step on its own, use EditScenario."
         + CommandDescriptions.PARTIAL_UPDATE
         + CommandDescriptions.VERSION_CHECKED)
 @RequiredOnCreate(id = "useCaseId")
@@ -58,5 +63,6 @@ public record EditUseCaseInput(
         String text,
         @FromEntityProperty("primaryActor")
         String primaryActorName,
-        Integer version
+        Integer version,
+        List<EditStepInput> steps
 ) {}

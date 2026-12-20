@@ -3,6 +3,8 @@ import { ActivatedRouteSnapshot, RouterStateSnapshot, convertToParamMap } from '
 import { artifactNameResolver } from './artifact-name.resolver';
 import { GoalService } from '../goal.service';
 import { ScenarioService } from '../scenario.service';
+import { SolutionElementService } from '../solution-element.service';
+import { ModelRelationshipService } from '../model-relationship.service';
 import { StakeholderService } from '../stakeholder.service';
 
 function routeSnapshot(
@@ -49,6 +51,23 @@ describe('artifactNameResolver (#154)', () => {
     );
     expect(result).toBe('Member signs in');
     expect(getStep).toHaveBeenCalledWith('Acme', 9);
+  });
+
+  it('#584: resolves a solution element', async () => {
+    const getElement = vi.fn().mockResolvedValue({ id: 4, name: 'Web App' });
+    expect(await run(
+      routeSnapshot({ artifactType: 'solution-element' }, { name: 'Acme', elementId: '4' }),
+      [{ provide: SolutionElementService, useValue: { getElement } }],
+    )).toBe('Web App');
+    expect(getElement).toHaveBeenCalledWith('Acme', 4);
+  });
+
+  it('#584: resolves a relationship to its ends label', async () => {
+    const getRelationship = vi.fn().mockResolvedValue({ id: 9, name: 'Customer → Web App' });
+    expect(await run(
+      routeSnapshot({ artifactType: 'model-relationship' }, { name: 'Acme', relationshipId: '9' }),
+      [{ provide: ModelRelationshipService, useValue: { getRelationship } }],
+    )).toBe('Customer → Web App');
   });
 
   it('fails soft to null when the fetch rejects (never blocks navigation)', async () => {

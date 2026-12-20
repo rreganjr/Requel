@@ -19,8 +19,9 @@
  *
  */
 import { Component, computed, OnInit, signal, untracked, ViewChild, ElementRef, ChangeDetectionStrategy, inject, DestroyRef } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AccordionModule } from 'primeng/accordion';
 import { ButtonModule } from 'primeng/button';
 import { TreeModule } from 'primeng/tree';
@@ -130,6 +131,9 @@ function persistExpandedProjectNames(names: Set<string>): void {
               <a routerLink="/dictionary" routerLinkActive="active" class="sidebar-link" aria-label="Manage the installation dictionary">
                 <i class="pi pi-language"></i> Installation Dictionary
               </a>
+              <a routerLink="/organizations" routerLinkActive="active" class="sidebar-link" aria-label="Manage organizations' AI definitions">
+                <i class="pi pi-building"></i> Organizations
+              </a>
               <a routerLink="/maintenance" routerLinkActive="active" class="sidebar-link" aria-label="Run maintenance tasks">
                 <i class="pi pi-wrench"></i> Maintenance
               </a>
@@ -157,6 +161,9 @@ function persistExpandedProjectNames(names: Set<string>): void {
               <a routerLink="/projects" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link" aria-label="List projects">
                 <i class="pi pi-list"></i> List
               </a>
+              <a routerLink="/domains" routerLinkActive="active" class="sidebar-link" aria-label="Browse domains" data-testid="sidebar-domains">
+                <i class="pi pi-th-large"></i> Domains
+              </a>
             </div>
 
             @if (loading()) {
@@ -164,9 +171,12 @@ function persistExpandedProjectNames(names: Set<string>): void {
             } @else {
               <p-tree [value]="projectTreeNodes()"
                       selectionMode="single" [metaKeySelection]="false"
+                      [selection]="selectedNode()"
                       (onNodeSelect)="onNodeSelect($event)"
+                      (onNodeUnselect)="onNodeSelect($event)"
                       (onNodeExpand)="onNodeExpand($event)"
                       (onNodeCollapse)="onNodeCollapse($event)"
+                      [pt]="treePt"
                       styleClass="sidebar-tree" data-testid="sidebar-tree" />
             }
           </p-accordion-content>
@@ -245,6 +255,14 @@ function persistExpandedProjectNames(names: Set<string>): void {
 })
 export class SidebarNavComponent implements OnInit {
 
+  /**
+   * #519: PrimeNG renders each node's expand/collapse toggle as a nameless button with
+   * tabindex -1. Keyboard and screen-reader users expand from the treeitem itself (arrow keys,
+   * aria-expanded), so the toggle is a mouse affordance only: hide it from assistive tech
+   * instead of leaving an unnamed button on every page (axe button-name, critical).
+   */
+  readonly treePt = { nodeToggleButton: { 'aria-hidden': 'true' } };
+
   readonly loading = signal(false);
   private readonly projects = signal<ProjectDto[]>([]);
 
@@ -311,6 +329,26 @@ export class SidebarNavComponent implements OnInit {
       data: { type: 'project', name: project.name },
       children: this.entityGroups(project)
     }));
+  });
+
+  /** #609: the current URL, so the tree highlights the page shown rather than the last click. */
+  private readonly urlRouter = inject(Router);
+  private readonly url = toSignal(
+    this.urlRouter.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.urlRouter.url)),
+    { initialValue: this.urlRouter.url });
+
+  /**
+   * #609: the node for the page shown: a project's section for its list and the entities in it
+   * (goals and goals/:id → Goals), the project for its overview, and nothing for a page the tree
+   * doesn't list (Traceability, Baselines, imports, or anything outside a project).
+   */
+  readonly selectedNode = computed<TreeNode | null>(() => {
+    const where = sidebarSection(this.url());
+    if (!where) return null;
+    const project = this.projectTreeNodes().find(n => n.data?.name === where.projectName);
+    if (!project) return null;
+    if (where.type === 'project') return project;
+    return project.children?.find(c => c.data?.type === where.type) ?? null;
   });
 
   @ViewChild('importInput') importInput!: ElementRef<HTMLInputElement>;
@@ -380,6 +418,7 @@ export class SidebarNavComponent implements OnInit {
     persistExpandedProjectNames(next);
   }
 
+  /** A click on a node, selected or not: #609 navigates on unselect too, so a click is never lost. */
   onNodeSelect(event: { node: TreeNode }): void {
     const data = event.node.data;
     if (!data) return;
@@ -395,8 +434,12 @@ export class SidebarNavComponent implements OnInit {
       this.router.navigate(['/projects', data.projectName, 'actors']);
     } else if (data.type === 'Scenarios') {
       this.router.navigate(['/projects', data.projectName, 'scenarios']);
+    } else if (data.type === 'Steps') {
+      this.router.navigate(['/projects', data.projectName, 'steps']);
     } else if (data.type === 'Use Cases') {
       this.router.navigate(['/projects', data.projectName, 'use-cases']);
+    } else if (data.type === 'Model') {
+      this.router.navigate(['/projects', data.projectName, 'model']);
     } else if (data.type === 'Glossary') {
       this.router.navigate(['/projects', data.projectName, 'terms']);
     } else if (data.type === 'Dictionary') {
@@ -425,7 +468,11 @@ export class SidebarNavComponent implements OnInit {
       { label: 'Stories', type: 'Stories', count: project.storyCount, icon: 'pi pi-book' },
       { label: 'Actors', type: 'Actors', count: project.actorCount, icon: 'pi pi-user' },
       { label: 'Scenarios', type: 'Scenarios', count: project.scenarioCount, icon: 'pi pi-list-check' },
+      { label: 'Steps', type: 'Steps', count: project.stepCount, icon: 'pi pi-step-forward' },
       { label: 'Use Cases', type: 'Use Cases', count: project.useCaseCount, icon: 'pi pi-sitemap' },
+      // #584: elements and relationships together.
+      { label: 'Model', type: 'Model', icon: 'pi pi-share-alt',
+        count: (project.solutionElementCount ?? 0) + (project.modelRelationshipCount ?? 0) },
       { label: 'Glossary', type: 'Glossary', count: project.glossaryTermCount, icon: 'pi pi-list' },
       { label: 'Dictionary', type: 'Dictionary', count: project.dictionaryWordCount, icon: 'pi pi-language' },
       { label: 'Reports', type: 'Reports', count: project.reportGeneratorCount, icon: 'pi pi-file' },
@@ -438,4 +485,27 @@ export class SidebarNavComponent implements OnInit {
       data: { type: g.type, projectName: project.name }
     }));
   }
+}
+
+/** #609: the URL segment of a project's section, and the tree node type it belongs to. */
+const SECTION_TYPES: Record<string, string> = {
+  stakeholders: 'Stakeholders', goals: 'Goals', stories: 'Stories', actors: 'Actors',
+  scenarios: 'Scenarios', steps: 'Steps', 'use-cases': 'Use Cases', model: 'Model',
+  terms: 'Glossary', dictionary: 'Dictionary', reports: 'Reports', 'open-issues': 'OpenIssues',
+};
+
+/** #609: the project and the tree node type a URL belongs to, or null for a page the tree doesn't list. */
+export function sidebarSection(url: string): { projectName: string; type: string } | null {
+  const path = url.split(/[?#]/)[0];
+  const segments = path.split('/').filter(s => s.length > 0);
+  if (segments[0] !== 'projects' || segments.length < 2 || segments[1] === 'new') return null;
+  let projectName: string;
+  try {
+    projectName = decodeURIComponent(segments[1]);
+  } catch {
+    return null;
+  }
+  if (segments.length === 2) return { projectName, type: 'project' };
+  const type = SECTION_TYPES[segments[2]];
+  return type ? { projectName, type } : null;
 }

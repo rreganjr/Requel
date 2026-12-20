@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { UserListComponent } from './user-list';
 import { UserService } from '../../core/user.service';
@@ -26,7 +25,6 @@ describe('UserListComponent', () => {
     TestBed.configureTestingModule({
       imports: [UserListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: UserService, useValue: userServiceMock }
       ]

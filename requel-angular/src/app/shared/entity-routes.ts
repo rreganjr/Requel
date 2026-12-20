@@ -31,12 +31,39 @@ export const ENTITY_ROUTES: Readonly<Record<string, string>> = {
   UseCase: 'use-cases',
   UserStakeholder: 'stakeholders',
   NonUserStakeholder: 'stakeholders',
+  // #497, #504: reads that don't say which kind of stakeholder.
+  Stakeholder: 'stakeholders',
   GlossaryTerm: 'terms',
   ReportGenerator: 'reports',
+  // #584: the model's editors sit under one Model page.
+  SolutionElement: 'model/elements',
+  ModelRelationship: 'model/relationships',
 };
 
-/** The router link for an entity's page, or null when its type has none. */
+/**
+ * The router link for an entity's page, or null when its type has none. #609: the project itself
+ * is its overview, where {@link entityFragment} scrolls to its notes and issues.
+ */
 export function entityRoute(projectName: string, entityType: string, id: number | null): string[] | null {
+  if (entityType === 'Project') {
+    return ['/projects', projectName];
+  }
   const segment = ENTITY_ROUTES[entityType];
-  return segment && id != null ? ['/projects', projectName, segment, String(id)] : null;
+  return segment && id != null
+    ? ['/projects', projectName, ...segment.split('/'), String(id)] : null;
+}
+
+/** #609: the fragment of an entity's page its annotations are at: the overview's section for a project. */
+export const PROJECT_ANNOTATIONS_FRAGMENT = 'annotations';
+
+export function entityFragment(entityType: string): string | undefined {
+  return entityType === 'Project' ? PROJECT_ANNOTATIONS_FRAGMENT : undefined;
+}
+
+/**
+ * #609: an entity id from the URL, or null when it isn't a positive whole number ("abc",
+ * "999999.", "-1"). An editor shows its not-found state for null without asking the server.
+ */
+export function routeId(param: string | null | undefined): number | null {
+  return param != null && /^[1-9][0-9]{0,15}$/.test(param) ? Number(param) : null;
 }

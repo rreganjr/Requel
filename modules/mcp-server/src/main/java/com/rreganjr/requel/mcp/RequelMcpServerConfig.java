@@ -29,6 +29,9 @@ import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.spec.McpSchema;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
@@ -60,5 +63,67 @@ public class RequelMcpServerConfig {
 			}
 		}
 		return ToolCallbackProvider.from(callbacks);
+	}
+
+	/** #508: the prompts, offered as slash commands. */
+	@Bean
+	public McpPromptService mcpPromptService(McpReadService readService) {
+		return new McpPromptService(readService);
+	}
+
+	/** #508: the resources a client can attach. */
+	@Bean
+	public McpResourceService mcpResourceService(McpReadService readService,
+			ObjectMapper objectMapper) {
+		return new McpResourceService(readService, objectMapper);
+	}
+
+	/** #508: one spec per prompt, each fetch audited as {@code prompts/get}. */
+	@Bean
+	public List<McpServerFeatures.SyncPromptSpecification> requelPromptSpecifications(
+			McpPromptService prompts, McpCallAuditor auditor) {
+		List<McpServerFeatures.SyncPromptSpecification> specs = new ArrayList<>();
+		for (McpSchema.Prompt prompt : prompts.prompts()) {
+			specs.add(new McpServerFeatures.SyncPromptSpecification(prompt,
+					(exchange, request) -> audited(auditor, "prompts/get", request.name(),
+							() -> prompts.get(request.name(), request.arguments()))));
+		}
+		return specs;
+	}
+
+	/** #508: the per-project resource templates, each read audited as {@code resources/read}. */
+	@Bean
+	public List<McpServerFeatures.SyncResourceTemplateSpecification> requelResourceTemplateSpecifications(
+			McpResourceService resources, McpCallAuditor auditor) {
+		List<McpServerFeatures.SyncResourceTemplateSpecification> specs = new ArrayList<>();
+		for (McpSchema.ResourceTemplate template : resources.templates()) {
+			specs.add(new McpServerFeatures.SyncResourceTemplateSpecification(template,
+					(exchange, request) -> audited(auditor, "resources/read", request.uri(),
+							() -> resources.read(request.uri()))));
+		}
+		return specs;
+	}
+
+	/** #508: the projects index, the one concrete resource. */
+	@Bean
+	public List<McpServerFeatures.SyncResourceSpecification> requelResourceSpecifications(
+			McpResourceService resources, McpCallAuditor auditor) {
+		return List.of(new McpServerFeatures.SyncResourceSpecification(resources.index(),
+				(exchange, request) -> audited(auditor, "resources/read", request.uri(),
+						() -> resources.read(request.uri()))));
+	}
+
+	/** Run a prompt or resource call, recording it in the MCP audit as tool calls are. */
+	static <T> T audited(McpCallAuditor auditor, String method, String name,
+			java.util.function.Supplier<T> call) {
+		long start = System.nanoTime();
+		try {
+			T result = call.get();
+			auditor.recordCall(method, name, true, null, null, start);
+			return result;
+		} catch (RuntimeException e) {
+			auditor.recordCall(method, name, false, null, e.getMessage(), start);
+			throw e;
+		}
 	}
 }

@@ -36,9 +36,13 @@ public class ScenarioImportXmlMapper {
                 .name(xml.getName())
                 .description(xml.getText())
                 .scenarioType(xml.getScenarioType())
+                .actorRole(xml.getActorRole())
+                .actorExternalId(xml.getActorRef())
                 .stepRefs(xml.getStepRefs())
                 .annotationExternalIds(new HashSet<>(xml.getAnnotationRefs()))
                 .scenarioElement(scenarioElement)
+                .review(scenarioElement ? xml.toReviewState() : null) // #501: a step has none
+                .entityKey(xml.getKey()) // #542
                 .build();
     }
 }

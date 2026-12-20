@@ -32,8 +32,15 @@ public record ProjectTreeNodeDto(
         Long id,
         String type,
         String name,
-        List<ProjectTreeNodeDto> children
+        List<ProjectTreeNodeDto> children,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public ProjectTreeNodeDto(Long id, String type, String name, List<ProjectTreeNodeDto> children) {
+        this(id, type, name, children, null);
+    }
+
     /** Leaf node constructor — entity with id, no children. */
     public ProjectTreeNodeDto(Long id, String type, String name) {
         this(id, type, name, null);

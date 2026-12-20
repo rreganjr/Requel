@@ -44,6 +44,15 @@ import org.junit.jupiter.api.Test;
 
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.annotation.Annotation;
+import com.rreganjr.requel.annotation.Argument;
+import com.rreganjr.requel.annotation.Position;
+import com.rreganjr.requel.annotation.impl.RewriteNamePosition;
+import com.rreganjr.requel.annotation.command.DeleteArgumentCommand;
+import com.rreganjr.requel.annotation.command.DeleteIssueCommand;
+import com.rreganjr.requel.annotation.command.DeletePositionCommand;
+import com.rreganjr.requel.annotation.command.EditArgumentCommand;
+import com.rreganjr.requel.annotation.command.EditRewriteNamePositionCommand;
+import com.rreganjr.requel.annotation.command.ResolveIssueCommand;
 import com.rreganjr.requel.annotation.AnnotationRepository;
 import com.rreganjr.requel.annotation.Issue;
 import com.rreganjr.requel.annotation.IssueSeverity;
@@ -930,5 +939,178 @@ class CommandBackedAssistantResultApplicatorTest {
 				.isEqualTo(com.rreganjr.requel.annotation.IssueSeverity.HIGH);
 		org.assertj.core.api.Assertions.assertThat(sev.apply("urgent-ish")).isNull();
 		org.assertj.core.api.Assertions.assertThat(sev.apply(null)).isNull();
+	}
+
+	// ---- #565: the cleanup actions and the position / argument / resolve chain ----
+
+	@Test
+	void deletingAnIssuePositionOrArgumentRunsItsCommandAndDropsTheFinding() throws Exception {
+		Issue issue = mock(Issue.class);
+		AssistantFindingEntity issueFinding = appliedFinding("ai-review:Goal:1:issue", 61L);
+		when(annotationRepository.findById(Issue.class, 61L)).thenReturn(issue);
+		DeleteIssueCommand deleteIssue = mock(DeleteIssueCommand.class);
+		when(annotationCommandFactory.newDeleteIssueCommand()).thenReturn(deleteIssue);
+
+		Position position = mock(Position.class);
+		AssistantFindingEntity positionFinding = appliedFinding("ai-review:Goal:1:position", 62L);
+		when(annotationRepository.findById(Position.class, 62L)).thenReturn(position);
+		DeletePositionCommand deletePosition = mock(DeletePositionCommand.class);
+		when(annotationCommandFactory.newDeletePositionCommand()).thenReturn(deletePosition);
+
+		Argument argument = mock(Argument.class);
+		AssistantFindingEntity argumentFinding = appliedFinding("ai-review:Goal:1:argument", 63L);
+		when(annotationRepository.findById(Argument.class, 63L)).thenReturn(argument);
+		DeleteArgumentCommand deleteArgument = mock(DeleteArgumentCommand.class);
+		when(annotationCommandFactory.newDeleteArgumentCommand()).thenReturn(deleteArgument);
+
+		EntityRef goal = EntityRef.of("Goal", 1L);
+		AssistantResult result = AssistantResult.builder().assistantId("ai-review")
+				.annotationAction(cleanup(issueFinding, AnnotationAction.ActionType.DELETE_ISSUE))
+				.annotationAction(cleanup(positionFinding,
+						AnnotationAction.ActionType.DELETE_POSITION))
+				.annotationAction(cleanup(argumentFinding,
+						AnnotationAction.ActionType.DELETE_ARGUMENT))
+				.build();
+		newApplicator().apply(context(), result, CleanupPolicy.MANUAL, goal);
+
+		verify(deleteIssue).setIssue(issue);
+		verify(deletePosition).setPosition(position);
+		verify(deleteArgument).setArgument(argument);
+		verify(commandHandler).execute(deleteIssue);
+		verify(commandHandler).execute(deletePosition);
+		verify(commandHandler).execute(deleteArgument);
+		for (AssistantFindingEntity finding : List.of(issueFinding, positionFinding,
+				argumentFinding)) {
+			assertThat(finding.getState()).isEqualTo(AssistantFindingState.DROPPED.name());
+		}
+	}
+
+	@Test
+	void aRemovalDetachesTheFindingsAnnotationFromItsTargetAndDropsTheFinding() throws Exception {
+		AssistantFindingEntity finding = appliedFinding("ai-review:Goal:1:note", 64L);
+		Note note = mock(Note.class);
+		when(annotationRepository.findAnnotationById(64L)).thenReturn(note);
+		RemoveAnnotationFromAnnotatableCommand command = mock(
+				RemoveAnnotationFromAnnotatableCommand.class);
+		when(annotationCommandFactory.newRemoveAnnotationFromAnnotatableCommand())
+				.thenReturn(command);
+		EntityRef goalRef = EntityRef.of("Goal", 1L);
+		ProjectOrDomainEntity goal = mock(ProjectOrDomainEntity.class);
+
+		applicatorLoading(goalRef, goal).apply(context(), AssistantResult.builder()
+				.assistantId("ai-review").annotationAction(cleanup(finding,
+						AnnotationAction.ActionType.REMOVE_ANNOTATION_FROM_ANNOTATABLE))
+				.build(), CleanupPolicy.MANUAL, goalRef);
+
+		verify(command).setAnnotation(note);
+		verify(command).setAnnotatable(goal);
+		verify(commandHandler).execute(command);
+		assertThat(finding.getState()).isEqualTo(AssistantFindingState.DROPPED.name());
+	}
+
+	@Test
+	void aRewritePositionItsArgumentAndTheResolveApplyInOneResult() throws Exception {
+		EntityRef goalRef = EntityRef.of("Goal", 1L);
+		ProjectOrDomainEntity goal = mock(ProjectOrDomainEntity.class);
+		EditIssueCommand issueCommand = stubIssueCommand();
+		Issue issue = issueCommand.getIssue();
+		// A rewrite to the same name is already on the issue: the command updates it.
+		RewriteNamePosition existing = mock(RewriteNamePosition.class);
+		when(existing.getProposedName()).thenReturn("Approve the order");
+		when(issue.getPositions()).thenReturn(new java.util.HashSet<>(Set.of(existing)));
+		EditRewriteNamePositionCommand rewrite = mock(EditRewriteNamePositionCommand.class);
+		when(annotationCommandFactory.newEditRewriteNamePositionCommand()).thenReturn(rewrite);
+		when(commandHandler.execute(rewrite)).thenReturn(rewrite);
+		when(rewrite.getPosition()).thenReturn(existing);
+		when(existing.getId()).thenReturn(43L);
+		EditArgumentCommand argumentCommand = mock(EditArgumentCommand.class);
+		when(annotationCommandFactory.newEditArgumentCommand()).thenReturn(argumentCommand);
+		when(commandHandler.execute(argumentCommand)).thenReturn(argumentCommand);
+		Argument argument = mock(Argument.class);
+		when(argument.getId()).thenReturn(44L);
+		when(argumentCommand.getArgument()).thenReturn(argument);
+		// The resolve names the issue a prior run applied, and the position this run made.
+		AssistantFindingEntity issueFinding = appliedFinding("ai-review:Goal:1:name", 42L);
+		when(annotationRepository.findById(Issue.class, 42L)).thenReturn(issue);
+		ResolveIssueCommand resolve = mock(ResolveIssueCommand.class);
+		when(annotationCommandFactory.newResolveIssueCommand(existing)).thenReturn(resolve);
+
+		String issueKey = "ai-review:Goal:1:name";
+		String rewriteKey = issueKey + ":rewrite";
+		AssistantResult result = AssistantResult.builder().assistantId("ai-review")
+				.annotationAction(new AnnotationAction(issueKey,
+						AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE, goalRef, null,
+						"The name is not a verb phrase", "LOW", 0.9, List.of(), Map.of()))
+				.annotationAction(new AnnotationAction(rewriteKey,
+						AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, goalRef, issueKey,
+						"Rename it", null, null, List.of(), Map.of("kind", "REWRITE_NAME",
+								"proposedName", "Approve the order", "expectedName", "Order")))
+				.annotationAction(new AnnotationAction(rewriteKey + ":pro",
+						AnnotationAction.ActionType.CREATE_OR_UPDATE_ARGUMENT, goalRef, rewriteKey,
+						"Verb phrases read as goals", null, null, List.of(),
+						Map.of("supportLevel", "STRONG_FOR")))
+				.annotationAction(new AnnotationAction(rewriteKey + ":orphan",
+						AnnotationAction.ActionType.CREATE_OR_UPDATE_ARGUMENT, goalRef,
+						"no-such-position", "Never applied", null, null, List.of(), Map.of()))
+				.annotationAction(new AnnotationAction(issueKey,
+						AnnotationAction.ActionType.RESOLVE_ISSUE, goalRef, rewriteKey, null, null,
+						null, List.of(), Map.of()))
+				.build();
+
+		applicatorLoading(goalRef, goal).apply(context(), result, CleanupPolicy.MANUAL, goalRef);
+
+		verify(rewrite).setPosition(existing);
+		verify(rewrite).setProposedName("Approve the order");
+		verify(rewrite).setExpectedName("Order");
+		verify(argumentCommand).setPosition(existing);
+		verify(argumentCommand).setSupportLevelName("STRONG_FOR");
+		verify(commandHandler).execute(argumentCommand);
+		verify(resolve).setIssue(issue);
+		verify(resolve).setAnnotatable(goal);
+		verify(commandHandler).execute(resolve);
+		assertThat(issueFinding.getState()).isEqualTo(AssistantFindingState.AUTO_RESOLVED.name());
+	}
+
+	@Test
+	void aResolveWithoutItsPositionIsSkipped() throws Exception {
+		AssistantFindingEntity finding = appliedFinding("ai-review:Goal:1:name", 42L);
+		when(annotationRepository.findById(Issue.class, 42L)).thenReturn(mock(Issue.class));
+		EntityRef goalRef = EntityRef.of("Goal", 1L);
+
+		applicatorLoading(goalRef, mock(ProjectOrDomainEntity.class)).apply(context(),
+				AssistantResult.builder().assistantId("ai-review").annotationAction(
+						new AnnotationAction(finding.getIdempotencyKey(),
+								AnnotationAction.ActionType.RESOLVE_ISSUE, goalRef, "missing", null,
+								null, null, List.of(), Map.of()))
+						.build(), CleanupPolicy.MANUAL, goalRef);
+
+		verify(commandHandler, never()).execute(any());
+		assertThat(finding.getState()).isEqualTo(AssistantFindingState.ACTIVE.name());
+	}
+
+	/** An ACTIVE finding whose annotation a prior run applied. */
+	private AssistantFindingEntity appliedFinding(String key, Long annotationId) {
+		AssistantFindingEntity finding = new AssistantFindingEntity(UUID.randomUUID(), key,
+				key.split(":")[0], "Goal", 1L, "finding", AssistantFindingState.ACTIVE.name(),
+				UUID.randomUUID(), Instant.parse("2026-05-29T00:00:00Z"));
+		finding.setAppliedAnnotationId(annotationId);
+		when(findingRepository.findByIdempotencyKey(key)).thenReturn(Optional.of(finding));
+		return finding;
+	}
+
+	private static AnnotationAction cleanup(AssistantFindingEntity finding,
+			AnnotationAction.ActionType type) {
+		return new AnnotationAction(finding.getIdempotencyKey(), type, EntityRef.of("Goal", 1L),
+				null, null, null, null, List.of(), Map.of());
+	}
+
+	private CommandBackedAssistantResultApplicator applicatorLoading(EntityRef ref, Object target) {
+		AssistantTargetLoader loader = mock(AssistantTargetLoader.class);
+		when(loader.supports(ref)).thenReturn(true);
+		when(loader.loadTarget(ref)).thenReturn(Optional.of(target));
+		when(findingRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+		return new CommandBackedAssistantResultApplicator(commandHandler, annotationCommandFactory,
+				projectCommandFactory, annotationRepository, userRepository, findingRepository,
+				runRepository, List.of(loader), fixedClock);
 	}
 }

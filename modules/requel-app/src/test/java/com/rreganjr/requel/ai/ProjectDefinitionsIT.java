@@ -53,6 +53,7 @@ import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectAssistantDefinitions;
 import com.rreganjr.requel.project.command.AssistantDefinitionCommand;
+import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.service.command.AnnotationSources;
 
 /**
@@ -119,6 +120,61 @@ public class ProjectDefinitionsIT extends AbstractLexicalAssistantTest {
 		assertTrue(run.getTemplateSource().contains("PROJECT"), run.getTemplateSource());
 		assertTrue(aiReviewService.latestReview("Goal", ourGoal.getId()).orElseThrow()
 				.definitionSources().contains("PROJECT"));
+	}
+
+	/** #370: an organization's customization runs in its projects, and the run says so. */
+	@Test
+	public void anOrganizationsDefinitionRunsInItsProjectsAndTheRunSaysSo() throws Exception {
+		String organization = "OrgDefs-" + stamp();
+		Project ours = newProjectIn("OrgOurs", organization);
+		Project theirs = newProjectIn("OrgTheirs", "Other-" + organization);
+		Goal ourGoal = goal(ours);
+		Goal theirGoal = goal(theirs);
+		ProjectAssistantDefinitions.View fork = organizationCommand(getProjectCommandFactory()
+				.newForkAssistantDefinitionCommand(), organization, GOAL_REVIEW, null, null);
+		organizationCommand(getProjectCommandFactory().newEditAssistantDefinitionCommand(),
+				organization, GOAL_REVIEW, fork, "Goals name a measurable outcome. " + MARKER);
+		reply("reply.json", List.of());
+
+		Map<String, AssistantRunEntity> ourRuns = requestAndRun(ourGoal);
+		String ourPrompt = Files.readString(FAKE_CLI_DIR.resolve("last-review-prompt"));
+		requestAndRun(theirGoal);
+		String theirPrompt = Files.readString(FAKE_CLI_DIR.resolve("last-review-prompt"));
+
+		assertTrue(ourPrompt.contains(MARKER), "the organization's instructions are sent");
+		assertFalse(theirPrompt.contains(MARKER), "another organization's project doesn't");
+		AssistantRunEntity run = ourRuns.get(AiReviewService.TASK_TYPE);
+		assertEquals("SUCCEEDED", run.getStatus(), run.getErrorSummary());
+		assertTrue(run.getTemplateSource().contains("ORGANIZATION"), run.getTemplateSource());
+		assertTrue(run.getTemplateVersion().contains("2"), run.getTemplateVersion());
+		assertTrue(aiReviewService.latestReview("Goal", ourGoal.getId()).orElseThrow()
+				.definitionSources().contains("ORGANIZATION"));
+	}
+
+	private Project newProjectIn(String name, String organization) throws Exception {
+		EditProjectCommand command = getProjectCommandFactory().newEditProjectCommand();
+		command.setEditedBy(projectUser());
+		command.setName(name + "-" + stamp());
+		command.setText("organization definitions test");
+		command.setOrganizationName(organization);
+		return getCommandHandler().execute(command).getProject();
+	}
+
+	/** Fork (no draft) or edit (instructions given) the organization's definition, as admin. */
+	private ProjectAssistantDefinitions.View organizationCommand(AssistantDefinitionCommand command,
+			String organization, String key, ProjectAssistantDefinitions.View view,
+			String instructions) throws Exception {
+		command.setEditedBy(getUserRepository().findUserByUsername("admin"));
+		command.setOrganizationName(organization);
+		command.setKey(key);
+		if (view != null) {
+			command.setLockVersion(view.lockVersion());
+			command.setDraft(new ProjectAssistantDefinitions.Draft(null, view.key(),
+					view.displayName(), view.scope(), view.contextProviders(),
+					view.contextBudgets(), instructions, view.vocabulary(), view.localOnly(),
+					null));
+		}
+		return getCommandHandler().execute(command).getDefinition();
 	}
 
 	@Test

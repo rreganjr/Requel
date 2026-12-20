@@ -50,6 +50,7 @@ import org.xml.sax.SAXNotSupportedException;
 import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.XMLReaderFactory;
 
+import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.project.Project;
@@ -128,6 +129,10 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 	@Override
 	public void execute() {
 		ReportGenerator reportGenerator = getRepository().get(getReportGenerator());
+		if (reportGenerator == null) {
+			// #565: a command with no report named was a NullPointerException and a 500.
+			throw NoSuchEntityException.byQuery(ReportGenerator.class, "reportGenerator", null);
+		}
 		File tmpExport = null;
 		MessageCollector messages = new MessageCollector();
 		try {
@@ -161,7 +166,7 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 			tf.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
 			tf.setErrorListener(messages);
 			Transformer transformer = tf.newTransformer(new StreamSource(new StringReader(
-					templateText(reportGenerator))));
+					com.rreganjr.requel.project.impl.ReportParameters.templateText(reportGenerator))));
 			transformer.setErrorListener(messages);
 			for (Map.Entry<String, String> parameter : parameters.entrySet()) {
 				transformer.setParameter(parameter.getKey(), parameter.getValue());
@@ -192,12 +197,6 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 	/**
 	 * @return the bundled template for a keyed generator, else the generator's own text.
 	 */
-	private static String templateText(ReportGenerator reportGenerator) {
-		return BuiltinReportGenerators.forKey(reportGenerator.getBuiltinKey())
-				.map(BuiltinReportGenerators.Builtin::text)
-				.orElseGet(() -> reportGenerator.getText() == null ? "" : reportGenerator.getText());
-	}
-
 	/**
 	 * The generator's {@code xsl:output} decides the media type: an explicit media-type wins;
 	 * the xml and html methods are rendered as HTML (the bundled HTML generator emits XHTML with
@@ -221,6 +220,9 @@ public class GenerateReportCommandImpl extends AbstractProjectCommand implements
 			case "text/plain" -> ".txt";
 			case "application/json" -> ".json";
 			case "application/xml" -> ".xml";
+			case "text/x-gherkin" -> ".feature";
+			case "application/reqif+xml" -> ".reqif";
+			case "text/vnd.structurizr.dsl" -> ".dsl"; // #585
 			default -> ".html";
 		};
 	}

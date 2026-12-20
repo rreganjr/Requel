@@ -79,4 +79,11 @@ describe('ReportService', () => {
     const result = await promise;
     expect(result.success).toBe(true);
   });
+
+  // #496: the generator's parameters go on the run URL; blank ones are left off.
+  it('query encodes the non-blank parameters', () => {
+    expect(ReportService.query({})).toBe('');
+    expect(ReportService.query({ tag: '  ' })).toBe('');
+    expect(ReportService.query({ tag: ' smoke test ', lang: 'en&x' })).toBe('?tag=smoke+test&lang=en%26x');
+  });
 });

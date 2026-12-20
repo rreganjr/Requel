@@ -23,8 +23,10 @@ package com.rreganjr.requel.gateway.rest;
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.gateway.ProjectContentTooLargeException;
 import com.rreganjr.requel.gateway.QueryGateway;
+import com.rreganjr.requel.service.api.dto.ServerInfoDto;
 import com.rreganjr.requel.service.api.dto.AnnotationsDto;
 import com.rreganjr.requel.service.api.dto.EntityReferenceDto;
+import com.rreganjr.requel.service.api.dto.ProjectSearchResultDto;
 import com.rreganjr.requel.service.api.dto.GlossaryTermDto;
 import com.rreganjr.requel.service.api.dto.OpenIssueDto;
 import com.rreganjr.requel.service.api.dto.ProjectContentDto;
@@ -59,6 +61,12 @@ public class RestQueryGateway implements QueryGateway {
     /** For tests: inject a preconfigured (e.g. MockRestServiceServer-bound) client. */
     RestQueryGateway(RestClient http) {
         this.http = http;
+    }
+
+    /** Issue #449. */
+    @Override
+    public ServerInfoDto getServerInfo() {
+        return http.get().uri(BASE + "/server-info").retrieve().body(ServerInfoDto.class);
     }
 
     @Override
@@ -123,6 +131,137 @@ public class RestQueryGateway implements QueryGateway {
     }
 
     @Override
+    public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName,
+            String kinds) {
+        return http.get().uri(builder -> {
+                    Map<String, Object> variables = new java.util.HashMap<>();
+                    variables.put("name", projectName);
+                    builder.path(BASE + "/projects/{name}/traceability");
+                    if (kinds != null && !kinds.isBlank()) {
+                        builder.queryParam("kinds", "{kinds}");
+                        variables.put("kinds", kinds);
+                    }
+                    return builder.build(variables);
+                })
+                .retrieve().body(com.rreganjr.requel.service.api.dto.TraceabilityDto.class);
+    }
+
+    /** #575: optional arguments go on the query string only when given. */
+    @Override
+    public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName, String type,
+            String useCase, Long scenarioId, String goal, Integer depth, String system, String format) {
+        return http.get().uri(builder -> {
+                    Map<String, Object> variables = new java.util.HashMap<>();
+                    variables.put("name", projectName);
+                    variables.put("type", type);
+                    builder.path(BASE + "/projects/{name}/diagrams/{type}");
+                    if (useCase != null) {
+                        builder.queryParam("useCase", "{useCase}");
+                        variables.put("useCase", useCase);
+                    }
+                    if (scenarioId != null) {
+                        builder.queryParam("scenarioId", "{scenarioId}");
+                        variables.put("scenarioId", scenarioId);
+                    }
+                    if (goal != null) {
+                        builder.queryParam("goal", "{goal}");
+                        variables.put("goal", goal);
+                    }
+                    if (depth != null) {
+                        builder.queryParam("depth", "{depth}");
+                        variables.put("depth", depth);
+                    }
+                    if (system != null) {
+                        builder.queryParam("system", "{system}");
+                        variables.put("system", system);
+                    }
+                    if (format != null) {
+                        builder.queryParam("format", "{format}");
+                        variables.put("format", format);
+                    }
+                    return builder.build(variables);
+                })
+                .retrieve().body(com.rreganjr.requel.service.api.dto.DiagramDto.class);
+    }
+
+    @Override
+    public com.rreganjr.requel.service.api.dto.EntityReferenceDto getEntityByKey(
+            String projectName, String key) {
+        return http.get().uri(BASE + "/projects/{name}/entities/by-key/{key}", projectName, key)
+                .retrieve().body(com.rreganjr.requel.service.api.dto.EntityReferenceDto.class);
+    }
+
+    /** #496: the generator's parameters go on the query string, encoded. */
+    @Override
+    public com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(String projectName,
+            String generator, Map<String, String> parameters) {
+        return http.get().uri(builder -> {
+                    // Names and values both go in as variables, so neither is read as a template.
+                    Map<String, Object> variables = new java.util.HashMap<>();
+                    variables.put("name", projectName);
+                    variables.put("generator", generator);
+                    builder.path(BASE + "/projects/{name}/reports/{generator}/run");
+                    if (parameters != null) {
+                        int i = 0;
+                        for (Map.Entry<String, String> parameter : parameters.entrySet()) {
+                            builder.queryParam("{n" + i + "}", "{v" + i + "}");
+                            variables.put("n" + i, parameter.getKey());
+                            variables.put("v" + i, parameter.getValue() == null ? "" : parameter.getValue());
+                            i++;
+                        }
+                    }
+                    return builder.build(variables);
+                })
+                .retrieve().body(com.rreganjr.requel.service.api.dto.ReportOutputDto.class);
+    }
+
+    @Override
+    public java.util.List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
+        return http.get().uri(BASE + "/domains")
+                .retrieve().body(new ParameterizedTypeReference<>() { });
+    }
+
+    @Override
+    public com.rreganjr.requel.service.api.dto.DomainDto getDomain(String key) {
+        return http.get().uri(BASE + "/domains/{key}", key)
+                .retrieve().body(com.rreganjr.requel.service.api.dto.DomainDto.class);
+    }
+
+    @Override
+    public java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
+            String projectName) {
+        return http.get().uri(BASE + "/projects/{name}/baselines", projectName)
+                .retrieve().body(new ParameterizedTypeReference<>() { });
+    }
+
+    @Override
+    public com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(String projectName,
+            Long from, String to) {
+        if (to == null || to.isBlank()) {
+            return http.get().uri(BASE + "/projects/{name}/baselines/diff?from={from}",
+                            projectName, from)
+                    .retrieve().body(com.rreganjr.requel.service.api.dto.BaselineDiffDto.class);
+        }
+        return http.get().uri(BASE + "/projects/{name}/baselines/diff?from={from}&to={to}",
+                        projectName, from, to)
+                .retrieve().body(com.rreganjr.requel.service.api.dto.BaselineDiffDto.class);
+    }
+
+    @Override
+    public java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
+            String projectName) {
+        return http.get().uri(BASE + "/projects/{name}/imports", projectName)
+                .retrieve().body(new ParameterizedTypeReference<>() { });
+    }
+
+    @Override
+    public com.rreganjr.requel.service.api.dto.ImportSessionDto getImportSession(String projectName,
+            Long sessionId) {
+        return http.get().uri(BASE + "/projects/{name}/imports/{id}", projectName, sessionId)
+                .retrieve().body(com.rreganjr.requel.service.api.dto.ImportSessionDto.class);
+    }
+
+    @Override
     public com.rreganjr.requel.service.api.dto.ProjectSourcesDto listSources(String projectName) {
         return http.get().uri(BASE + "/projects/{name}/sources", projectName)
                 .retrieve().body(com.rreganjr.requel.service.api.dto.ProjectSourcesDto.class);
@@ -168,10 +307,27 @@ public class RestQueryGateway implements QueryGateway {
                 .retrieve().body(new ParameterizedTypeReference<>() { });
     }
 
+    /** #504: only the parameters given go on the query string. */
     @Override
-    public List<EntityReferenceDto> searchProjectEntities(String projectName, String query) {
-        return http.get()
-                .uri(BASE + "/projects/{name}/search?q={q}", projectName, query)
+    public List<ProjectSearchResultDto> searchProjectEntities(String projectName, String query,
+            String entityType, Integer offset, Integer limit) {
+        StringBuilder uri = new StringBuilder(BASE + "/projects/{name}/search?q={q}");
+        Map<String, Object> vars = new java.util.HashMap<>();
+        vars.put("name", projectName);
+        vars.put("q", query);
+        if (entityType != null && !entityType.isBlank()) {
+            uri.append("&type={type}");
+            vars.put("type", entityType);
+        }
+        if (offset != null) {
+            uri.append("&offset={offset}");
+            vars.put("offset", offset);
+        }
+        if (limit != null) {
+            uri.append("&limit={limit}");
+            vars.put("limit", limit);
+        }
+        return http.get().uri(uri.toString(), vars)
                 .retrieve().body(new ParameterizedTypeReference<>() { });
     }
 
@@ -200,6 +356,28 @@ public class RestQueryGateway implements QueryGateway {
                                     : BASE + "/projects/{name}/content?annotations={annotations}",
                             projectName, annotations)
                     .retrieve().body(ProjectContentDto.class);
+        } catch (RestClientResponseException e) {
+            if (e.getStatusCode().value() == 422) {
+                String message = contentTooLargeMessage(e);
+                if (message != null) {
+                    throw new ProjectContentTooLargeException(message);
+                }
+            }
+            throw e;
+        }
+    }
+
+    /** Issue #580: as {@link #getProjectContent}, a 422 over the cap comes back as the exception. */
+    @Override
+    public com.rreganjr.requel.service.api.dto.ProjectModelDto getProjectModel(String projectName,
+            String entityTypes) {
+        try {
+            return http.get()
+                    .uri(entityTypes == null
+                                    ? BASE + "/projects/{name}/model"
+                                    : BASE + "/projects/{name}/model?entityTypes={entityTypes}",
+                            projectName, entityTypes)
+                    .retrieve().body(com.rreganjr.requel.service.api.dto.ProjectModelDto.class);
         } catch (RestClientResponseException e) {
             if (e.getStatusCode().value() == 422) {
                 String message = contentTooLargeMessage(e);

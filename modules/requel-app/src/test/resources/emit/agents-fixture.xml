@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Issue #579: an export-shaped project for Project2AgentsXsltTest. Elements are deliberately
+     out of id order: the generator must sort, not follow export order. ACT_5 has no text, GOL_10
+     is a constraint with a colour, GOL_9 is not a constraint, TRM_12 is a synonym of TRM_11. -->
+<project xmlns="http://www.rreganjr.com/requel" revision="7" id="PRJ_1">
+    <name>Fixture Shop</name>
+    <description>A small
+        online shop. It sells hats.</description>
+    <glossary>
+        <term id="TRM_12" key="GT-000012" canonicalTerm="TRM_11">
+            <name>basket</name>
+            <text>Where items wait.</text>
+        </term>
+        <term id="TRM_11" key="GT-000011">
+            <name>cart</name>
+            <text>The items a customer means to buy. It empties at checkout.</text>
+        </term>
+    </glossary>
+    <actors>
+        <actor id="ACT_5" key="AC-000005"><name>Auditor</name></actor>
+        <actor id="ACT_3" key="AC-000003">
+            <name>Customer</name>
+            <text>Someone who buys. They may be signed in or not.</text>
+        </actor>
+        <actor id="ACT_4" key="AC-000004">
+            <name>Clerk</name>
+            <text>Stocks the shelves.</text>
+        </actor>
+    </actors>
+    <goals>
+        <goal id="GOL_10" key="GO-000010">
+            <name>Cards stay private</name>
+            <text>Card numbers are never stored. The payment provider keeps them.</text>
+        </goal>
+        <goal id="GOL_9" key="GO-000009">
+            <name>Orders ship fast</name>
+        </goal>
+        <goal id="GOL_8" key="GO-000008">
+            <name>Served over HTTPS</name>
+        </goal>
+    </goals>
+    <usecases>
+        <usecase id="UC_15" key="UC-000015"><name>Restock a shelf</name></usecase>
+        <usecase id="UC_6" key="UC-000006"><name>Buy</name></usecase>
+    </usecases>
+    <tags>
+        <tagAssignment entityType="Goal" entityRef="GOL_10" token="Constraint[red]"/>
+        <tagAssignment entityType="Goal" entityRef="GOL_8" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="GOL_9" token="speed"/>
+    </tags>
+</project>

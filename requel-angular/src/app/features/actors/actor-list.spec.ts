@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { ActorListComponent } from './actor-list';
@@ -36,9 +35,8 @@ describe('ActorListComponent', () => {
     TestBed.configureTestingModule({
       imports: [ActorListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
         { provide: ActorService, useValue: actorServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
       ]

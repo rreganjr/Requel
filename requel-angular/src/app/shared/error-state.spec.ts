@@ -1,12 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ErrorStateComponent } from './error-state';
 
 describe('ErrorStateComponent (issue #131)', () => {
   function render(inputs: Partial<ErrorStateComponent> = {}) {
     TestBed.configureTestingModule({
       imports: [ErrorStateComponent],
-      providers: [provideNoopAnimations()],
     });
     const fixture = TestBed.createComponent(ErrorStateComponent);
     Object.assign(fixture.componentInstance, inputs);

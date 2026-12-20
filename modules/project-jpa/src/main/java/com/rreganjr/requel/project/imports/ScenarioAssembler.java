@@ -20,11 +20,15 @@
  */
 package com.rreganjr.requel.project.imports;
 
+import com.rreganjr.requel.project.ProjectOrDomain;
+
+import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorRole;
+
 import com.rreganjr.requel.imports.AggregateAssembler;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.ScenarioImportDraft;
-import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ScenarioType;
 import com.rreganjr.requel.project.impl.ScenarioImpl;
 import com.rreganjr.requel.project.impl.StepImpl;
@@ -38,11 +42,11 @@ import org.springframework.util.StringUtils;
  */
 public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft, StepImpl> {
 
-    private final Project project;
+    private final ProjectOrDomain project; // #514: a domain loads through the same assemblers
     private final UserRepository userRepository;
     private final User defaultCreatedBy;
 
-    public ScenarioAssembler(Project project, UserRepository userRepository, User defaultCreatedBy) {
+    public ScenarioAssembler(ProjectOrDomain project, UserRepository userRepository, User defaultCreatedBy) {
         this.project = project;
         this.userRepository = userRepository;
         this.defaultCreatedBy = defaultCreatedBy;
@@ -74,12 +78,15 @@ public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft
         StepImpl step;
         if (draft.isScenarioElement()) {
             ScenarioImpl scenario = new ScenarioImpl(project, createdBy, draft.getName(), draft.getDescription(), type);
+            ReviewImports.apply(scenario, draft.getReview(), unitOfWork, userRepository); // #501
             unitOfWork.register(ScenarioImpl.class, draft.getExternalId(), scenario);
             unitOfWork.register(com.rreganjr.requel.project.Scenario.class, draft.getExternalId(), scenario);
             step = scenario;
         } else {
             step = new StepImpl(project, createdBy, draft.getName(), draft.getDescription(), type);
         }
+        EntityKeyImports.apply(step, draft.getEntityKey(), unitOfWork); // #542
+        applyActorRole(step, draft, unitOfWork);
         unitOfWork.register(StepImpl.class, draft.getExternalId(), step);
         unitOfWork.register(com.rreganjr.requel.project.Step.class, draft.getExternalId(), step);
         return step;
@@ -90,6 +97,27 @@ public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft
             draft.getStepRefs().forEach(stepId -> unitOfWork.resolve(StepImpl.class, stepId)
                     .ifPresent(scenario::addStep));
         });
+    }
+
+    /**
+     * #468: the step's actor role. Actors are assembled before scenarios. A NAMED role whose actor
+     * isn't in the file imports as no role, keeping the wording; an unknown role is refused.
+     */
+    private void applyActorRole(StepImpl step, ScenarioImportDraft draft, ImportUnitOfWork unitOfWork) {
+        ActorRole role;
+        try {
+            role = ActorRole.parse(draft.getActorRole());
+        } catch (IllegalArgumentException e) {
+            throw new ImportException("step \"" + draft.getName() + "\": " + e.getMessage());
+        }
+        if (role == ActorRole.NAMED) {
+            Optional<Actor> actor = StringUtils.hasText(draft.getActorExternalId())
+                    ? unitOfWork.resolve(Actor.class, draft.getActorExternalId())
+                    : Optional.empty();
+            actor.ifPresent(step::setActor);
+            return;
+        }
+        step.setActorRole(role);
     }
 
     private User resolveCreatedBy(ScenarioImportDraft draft, ImportUnitOfWork unitOfWork) {

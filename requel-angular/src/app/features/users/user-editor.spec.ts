@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { UserEditorComponent } from './user-editor';
@@ -58,7 +57,6 @@ describe('UserEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [UserEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: { user: signal(SIGNED_IN) } },
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },

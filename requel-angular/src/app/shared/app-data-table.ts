@@ -54,6 +54,8 @@ export interface DataTableColumn<T = unknown> {
    * -able link); when it returns null/undefined it falls back to plain text.
    */
   link?: (row: T) => unknown[] | null | undefined;
+  /** Navigation state the link carries (#505: the steps list tells the step page where Back goes). */
+  linkState?: Record<string, unknown>;
 }
 
 /**
@@ -117,11 +119,12 @@ export interface RowAction<T = unknown> {
     }
 
     <p-table #dt [value]="value" [loading]="loading" [rowHover]="true"
-             [paginator]="paginator" [rows]="rows"
+             [paginator]="paginator && value.length > rows" [rows]="rows"
              [scrollable]="!!scrollHeight" [scrollHeight]="scrollHeight || undefined"
              [dataKey]="dataKey" [sortField]="sortField" [sortOrder]="sortOrder"
              [selectionMode]="null"
              [(selection)]="selection" (selectionChange)="onSelectionChange($event)"
+             [selectionPageOnly]="selectionPageOnly"
              [globalFilterFields]="filterFields"
              [showCurrentPageReport]="false"
              [paginatorPosition]="'bottom'"
@@ -129,7 +132,7 @@ export interface RowAction<T = unknown> {
       <ng-template #header>
         <tr>
           @if (selectable) {
-            <th class="dt-select-col"><p-tableHeaderCheckbox /></th>
+            <th class="dt-select-col"><p-tableHeaderCheckbox [ariaLabel]="selectAllLabel" /></th>
           }
           @for (col of columns; track col.field) {
             @if (col.sortable) {
@@ -140,7 +143,9 @@ export interface RowAction<T = unknown> {
               <th [class]="col.class ?? ''">{{ col.header }}</th>
             }
           }
-          @if (hasRowActions) { <th class="dt-actions-col"></th> }
+          @if (hasRowActions) {
+            <th class="dt-actions-col"><span class="rq-visually-hidden">Actions</span></th>
+          }
         </tr>
       </ng-template>
 
@@ -149,7 +154,7 @@ export interface RowAction<T = unknown> {
             [attr.data-testid]="rowTestid" (click)="rowClickable && rowClick.emit(row)">
           @if (selectable) {
             <td class="dt-select-col" (click)="$event.stopPropagation()">
-              <p-tableCheckbox [value]="row" />
+              <p-tableCheckbox [value]="row" [ariaLabel]="selectRowLabel(row)" />
             </td>
           }
           @for (col of columns; track col.field) {
@@ -158,7 +163,7 @@ export interface RowAction<T = unknown> {
                 <ng-container [ngTemplateOutlet]="col.cellTemplate"
                               [ngTemplateOutletContext]="{ $implicit: row }" />
               } @else if (col.link && col.link(row); as link) {
-                <a class="dt-link" [routerLink]="link"
+                <a class="dt-link" [routerLink]="link" [state]="col.linkState"
                    (click)="$event.stopPropagation()">{{ getValue(row, col.field) }}</a>
               } @else {
                 {{ getValue(row, col.field) }}
@@ -173,7 +178,7 @@ export interface RowAction<T = unknown> {
               } @else {
                 <p-button icon="pi pi-ellipsis-v" [text]="true" [rounded]="true"
                           severity="secondary" size="small"
-                          [attr.aria-label]="actionsAriaLabel"
+                          [ariaLabel]="actionsAriaLabel"
                           data-testid="data-table-row-actions"
                           (onClick)="openRowMenu(row, $event, rowMenu)" />
               }
@@ -228,7 +233,8 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   @Input() columns: DataTableColumn<T>[] = [];
   /** Drives the PrimeNG loading overlay. */
   @Input() loading = false;
-  /** Show the built-in paginator. */
+  /** Show the built-in paginator. It stays hidden while every row fits on one page (#519:
+   *  an empty or one-page list showed page arrows with nothing to page through). */
   @Input() paginator = true;
   /** Page size. */
   @Input() rows = 20;
@@ -246,6 +252,12 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   @Input() sortOrder = 1;
   /** Render the leading checkbox multi-select column. */
   @Input() selectable = false;
+  /** #507: the header checkbox selects the rows on the current page only, not every page. */
+  @Input() selectionPageOnly = false;
+  /** #507: the header checkbox's accessible name. */
+  @Input() selectAllLabel = 'Select all rows on this page';
+  /** #507: a row checkbox's accessible name; defaults to the row's position-free "Select row". */
+  @Input() rowSelectLabel: ((row: T) => string) | null = null;
   /** Whether whole-row click opens (emits rowClick) and shows a pointer cursor. */
   @Input() rowClickable = true;
   /** Row identity key, required for stable selection. */
@@ -287,6 +299,8 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
 
   /** Whole-row open affordance. */
   @Output() rowClick = new EventEmitter<T>();
+  /** Every change to the search box's text (#505). */
+  @Output() searchChange = new EventEmitter<string>();
   /** Emitted as the checkbox selection changes. */
   @Output() selectionChange = new EventEmitter<T[]>();
   /** Built-in menu outputs (used only when no `rowActions`/template override). */
@@ -302,7 +316,8 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   @ContentChild('empty') emptyTemplate?: TemplateRef<unknown>;
 
   selection: T[] = [];
-  searchText = '';
+  /** The search box's text; a page that keeps its search in the URL seeds it here (#505). */
+  @Input() searchText = '';
   menuModel: MenuItem[] = [];
 
   /** The PrimeNG table instance, used to drive the global filter. */
@@ -333,11 +348,21 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
 
   onSearch(value: string): void {
     this.dt?.filterGlobal(value, 'contains');
+    this.searchChange.emit(value);
   }
 
   onSelectionChange(selection: T[]): void {
     this.selection = selection;
     this.selectionChange.emit(selection);
+  }
+
+  /** #507: empties the checkbox selection, as after a bulk action has run. */
+  clearSelection(): void {
+    this.onSelectionChange([]);
+  }
+
+  selectRowLabel(row: T): string {
+    return this.rowSelectLabel ? this.rowSelectLabel(row) : 'Select row';
   }
 
   /** Build the row menu (respecting the input/override precedence) and open it. */

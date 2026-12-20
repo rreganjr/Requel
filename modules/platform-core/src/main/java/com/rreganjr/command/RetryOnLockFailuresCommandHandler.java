@@ -107,6 +107,16 @@ public class RetryOnLockFailuresCommandHandler implements CommandHandler {
 							+ retries);
 				}
 			} catch (EntityException e) {
+				if (isEntityKeyClash(e) && retries < 2) {
+					// #542: two entities drew the same random key (the repository maps the
+					// violation to a uniqueness conflict). The retry runs the command in a fresh
+					// transaction, which builds the entity again and draws a new key.
+					thrown[retries] = e;
+					retries++;
+					log.info(getCommandInterfaceName(command.getClass())
+							+ " drew an entity key already in use, retrying attempt: " + retries);
+					continue;
+				}
 				// the command failed during valdation, don't retry
 				throw e;
 			} catch (LockAcquisitionException e) {
@@ -216,10 +226,37 @@ public class RetryOnLockFailuresCommandHandler implements CommandHandler {
 							+ e.getIdentifier() + ", retrying attempt: " + retries);
 				}
 			} catch (Exception e) {
+				if (isEntityKeyClash(e) && retries < 2) {
+					// #542: as above, for a clash raised at commit rather than by the repository.
+					thrown[retries] = e;
+					retries++;
+					log.info(getCommandInterfaceName(command.getClass())
+							+ " drew an entity key already in use, retrying attempt: " + retries);
+					continue;
+				}
 				log.error("unhandled exception in command handler: " + e, e);
 				throw e;
 			}
 		}
+	}
+
+	/**
+	 * #542: a violation of one of the {@code uk_<table>_entity_key} unique constraints, by the
+	 * constraint name in the database's message (MySQL quotes it as the key, H2 upper-cases it in
+	 * the index name).
+	 */
+	static boolean isEntityKeyClash(Throwable thrown) {
+		for (Throwable t = thrown; t != null; t = t.getCause() == t ? null : t.getCause()) {
+			String message = t.getMessage();
+			if (message != null) {
+				String lower = message.toLowerCase(java.util.Locale.ROOT);
+				if (lower.contains("_entity_key")
+						&& (lower.contains("unique") || lower.contains("duplicate"))) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private Class<?> getCommandInterface(Class<?> commandClass) {

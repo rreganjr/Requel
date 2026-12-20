@@ -271,6 +271,16 @@ public interface ProjectCommandFactory extends CommandFactory {
 	public EditMergeStepsPositionCommand newEditMergeStepsPositionCommand();
 
 	/**
+	 * #468: a position that gives a step or scenario an actor role; assistant-internal.
+	 */
+	public EditSetStepActorPositionCommand newEditSetStepActorPositionCommand();
+
+	/**
+	 * #468: a position that adds an actor to a use case; assistant-internal.
+	 */
+	public EditAddActorToUseCasePositionCommand newEditAddActorToUseCasePositionCommand();
+
+	/**
 	 * @return a new ReplaceGlossaryTermCommand for replacing the term name in
 	 *         the referring entities with the name of the canonical term.
 	 */
@@ -285,7 +295,34 @@ public interface ProjectCommandFactory extends CommandFactory {
 
 	public RemoveScenarioFromUseCaseCommand newRemoveScenarioFromUseCaseCommand();
 
+	/** #578 */
+	public AddScenarioToStoryCommand newAddScenarioToStoryCommand();
+
+	/** #578 */
+	public RemoveScenarioFromStoryCommand newRemoveScenarioFromStoryCommand();
+
 	public SetPrimaryScenarioOnUseCaseCommand newSetPrimaryScenarioOnUseCaseCommand();
+
+	/** #501 */
+	public SetReviewStatusCommand newSetReviewStatusCommand();
+
+	/** #501 */
+	public ApproveCommand newApproveCommand();
+
+	/** #501 */
+	public RevokeApprovalCommand newRevokeApprovalCommand();
+
+	/** #500 */
+	public CreateBaselineCommand newCreateBaselineCommand();
+
+	/** #500 */
+	public EditBaselineCommand newEditBaselineCommand();
+
+	/** #500 */
+	public DeleteBaselineCommand newDeleteBaselineCommand();
+
+	/** #500 */
+	public RestoreBaselineCommand newRestoreBaselineCommand();
 
 	/**
 	 * @return a new EditScenarioCommand for creating or editing a scenario.
@@ -350,6 +387,27 @@ public interface ProjectCommandFactory extends CommandFactory {
 	public GenerateReportCommand newGenerateReportCommand();
 
 	public DeleteActorCommand newDeleteActorCommand();
+
+	/** Issue #582. */
+	public EditSolutionElementCommand newEditSolutionElementCommand();
+
+	/** Issue #582. */
+	public MoveSolutionElementCommand newMoveSolutionElementCommand();
+
+	/** Issue #582. */
+	public DeleteSolutionElementCommand newDeleteSolutionElementCommand();
+
+	/** Issue #583. */
+	public EditModelRelationshipCommand newEditModelRelationshipCommand();
+
+	/** Issue #583. */
+	public DeleteModelRelationshipCommand newDeleteModelRelationshipCommand();
+
+	/** Issue #583. */
+	public AddUseCaseToRelationshipCommand newAddUseCaseToRelationshipCommand();
+
+	/** Issue #583. */
+	public RemoveUseCaseFromRelationshipCommand newRemoveUseCaseFromRelationshipCommand();
 
 	public DeleteGlossaryTermCommand newDeleteGlossaryTermCommand();
 

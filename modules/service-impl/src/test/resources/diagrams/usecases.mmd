@@ -1,0 +1,16 @@
+---
+title: "Web Shop: use cases"
+---
+flowchart LR
+  A102(("Payment Provider"))
+  A103(("Registered User"))
+  A101(("Visitor"))
+  subgraph system["Web Shop"]
+    UC124(["Cancel a subscription"])
+    UC110(["Check out"])
+    UC115(["Sign up"])
+  end
+  A103 --> UC124
+  A101 --> UC110
+  UC110 --- A102
+  A101 --> UC115

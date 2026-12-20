@@ -1,5 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -14,6 +14,7 @@ import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { AppWizardStepComponent, WizardCommitRequest } from '../../shared/app-form-wizard';
+import { TermsUsedComponent } from '../../shared/terms-used';
 
 const MOCK_ACTORS = [
   { id: 1, version: 0, name: 'Customer', text: null, goals: null, referencedByUseCases: null, referencedByStories: null },
@@ -85,7 +86,6 @@ describe('StoryEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [StoryEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: StoryService, useValue: storyServiceMock },
@@ -115,6 +115,21 @@ describe('StoryEditorComponent', () => {
     await flush();
     fixture.detectChanges();
   }
+
+  it('feeds the Terms used row the name and text as typed (#506)', async () => {
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    comp.detailsForm.controls.name.setValue('Speed up the Host');
+    const text = fixture.nativeElement.querySelector('[data-testid="story-text"]') as HTMLTextAreaElement;
+    text.value = 'The Host ends the video room';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const row = fixture.debugElement.query(By.directive(TermsUsedComponent)).componentInstance as TermsUsedComponent;
+    expect(row.projectName()).toBe('proj1');
+    expect(row.name()).toBe('Speed up the Host');
+    expect(row.text()).toBe('The Host ends the video room');
+  });
 
   it('isNew() is true when storyId param is "new"', async () => {
     await renderNew();
@@ -577,6 +592,54 @@ describe('StoryEditorComponent', () => {
     });
   });
 
+  describe('acceptance criteria (#578)', () => {
+    const PAY = { entityType: 'Scenario', id: 31, name: 'Pay for the cart' };
+
+    it('lists the story\'s scenarios in order, each linked to its editor', async () => {
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY,
+        scenarios: [PAY, { entityType: 'Scenario', id: 32, name: 'Card declined' }] });
+      await renderExisting();
+      const rows = fixture.nativeElement.querySelectorAll('[data-testid="story-scenario-row"]');
+      expect(Array.from(rows).map((r: unknown) => (r as HTMLElement).textContent?.trim()))
+        .toEqual(['Pay for the cart', 'Card declined']);
+      const link = fixture.nativeElement.querySelector('[data-testid="story-scenario-link"]') as HTMLAnchorElement;
+      expect(link.getAttribute('href')).toBe('/projects/proj1/scenarios/31');
+    });
+
+    it('adds and removes a scenario, taking the story from the response', async () => {
+      await renderExisting();
+      const bumped = { ...MOCK_STORY, version: 5, scenarios: [PAY] };
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: bumped });
+      await comp.onScenarioSelected(PAY);
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('AddScenarioToStory',
+        { projectName: 'proj1', storyId: 20, scenarioId: 31 });
+      expect(comp.story()?.scenarios).toEqual([PAY]);
+      expect(comp.existingScenarioIds()).toEqual([31]);
+
+      commandServiceMock.execute.mockResolvedValue({ success: true,
+        entity: { ...MOCK_STORY, version: 6, scenarios: [] } });
+      await comp.onRemoveScenario(PAY);
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('RemoveScenarioFromStory',
+        { projectName: 'proj1', storyId: 20, scenarioId: 31 });
+      expect(comp.story()?.scenarios).toEqual([]);
+    });
+
+    it('creates a scenario for the story, named for it', async () => {
+      await renderExisting();
+      const button = fixture.nativeElement.querySelector('[data-testid="story-create-scenario"] button') as HTMLButtonElement;
+      button.click();
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 'new'],
+        { queryParams: { story: 20, scenarioName: 'User logs in' } });
+    });
+
+    it('offers no scenario actions to a reader', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      await renderExisting();
+      expect(fixture.nativeElement.querySelector('[data-testid="story-add-scenario"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="story-create-scenario"]')).toBeNull();
+    });
+  });
+
   it('onDelete triggers confirm then calls execute("DeleteStory")', async () => {
     await renderExisting();
 
@@ -655,6 +718,24 @@ describe('StoryEditorComponent', () => {
 
       expect(el().querySelector('[data-testid="story-editor-load-error"]')).toBeNull();
       expect(el().querySelector('[data-testid="story-name"]')).not.toBeNull();
+    });
+
+    it('shows the not-found state, with no actions or sections, when the story read answers 404 (#525)', async () => {
+      storyServiceMock.getStory.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
+
+      paramMap$.next(convertToParamMap({ name: 'proj1', storyId: '999' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(el().querySelector('[data-testid="story-editor-not-found"]')).not.toBeNull();
+      expect(el().querySelector('h1')!.textContent).toContain('Story not found');
+      expect(el().querySelector('[data-testid="story-editor-load-error"]')).toBeNull();
+      expect(el().querySelector('[data-testid="story-back"]')).toBeNull();
+      expect(el().querySelector('[data-testid="story-copy"]')).toBeNull();
+      expect(el().querySelector('[data-testid="story-delete"]')).toBeNull();
+      expect(el().querySelector('app-annotations-section')).toBeNull();
+      expect(el().querySelector('app-sources-section')).toBeNull();
     });
 
     // Background callers pass skeleton=false. Blanking the form under a user who is reading it

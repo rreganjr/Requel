@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { InstallDictionaryComponent } from './install-dictionary';
 import { DictionaryService } from '../../core/dictionary.service';
@@ -23,7 +22,6 @@ describe('InstallDictionaryComponent (#319)', () => {
     TestBed.configureTestingModule({
       imports: [InstallDictionaryComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: DictionaryService, useValue: dictionary },
         { provide: MessageService, useValue: { add: vi.fn() } },
       ],
@@ -41,6 +39,12 @@ describe('InstallDictionaryComponent (#319)', () => {
     expect(comp.words()).toEqual(WORDS);
     expect(el.textContent).toContain('Installation Dictionary');
     expect(el.querySelector('[data-testid="install-dictionary-add-form"]')).not.toBeNull();
+  });
+
+  it('renders in the shared list frame, the word list in the card (#528)', async () => {
+    const { el } = await render();
+    expect(el.querySelector('app-list-page h1')?.textContent).toContain('Installation Dictionary');
+    expect(el.querySelector('app-list-page app-card app-dictionary-word-list')).not.toBeNull();
   });
 
   it('adds and removes words, reloading each time', async () => {

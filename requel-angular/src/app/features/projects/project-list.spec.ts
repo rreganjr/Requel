@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { ProjectListComponent } from './project-list';
@@ -9,10 +8,10 @@ import { AuthService } from '../../core/auth.service';
 const MOCK_PROJECTS = [
   { id: 1, version: 0, name: 'Alpha', description: null, organizationName: 'Acme',
     createdBy: null, status: null, stakeholderCount: 1, goalCount: 2, storyCount: 0,
-    actorCount: 0, scenarioCount: 0, useCaseCount: 0, glossaryTermCount: 0, reportGeneratorCount: 0, dictionaryWordCount: 0, canDelete: true },
+    actorCount: 0, scenarioCount: 0, stepCount: 0, useCaseCount: 0, glossaryTermCount: 0, reportGeneratorCount: 0, dictionaryWordCount: 0, canDelete: true },
   { id: 2, version: 0, name: 'Beta', description: null, organizationName: null,
     createdBy: null, status: null, stakeholderCount: 0, goalCount: 0, storyCount: 0,
-    actorCount: 0, scenarioCount: 0, useCaseCount: 0, glossaryTermCount: 0, reportGeneratorCount: 0, dictionaryWordCount: 0, canDelete: false }
+    actorCount: 0, scenarioCount: 0, stepCount: 0, useCaseCount: 0, glossaryTermCount: 0, reportGeneratorCount: 0, dictionaryWordCount: 0, canDelete: false }
 ];
 
 describe('ProjectListComponent', () => {
@@ -39,7 +38,6 @@ describe('ProjectListComponent', () => {
     TestBed.configureTestingModule({
       imports: [ProjectListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ProjectService, useValue: projectServiceMock },
         { provide: AuthService, useValue: authServiceMock }
@@ -90,7 +88,6 @@ describe('ProjectListComponent', () => {
     TestBed.configureTestingModule({
       imports: [ProjectListComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ProjectService, useValue: projectServiceMock },
         { provide: AuthService, useValue: authServiceMock }

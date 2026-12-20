@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, TemplateRef, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -26,6 +26,8 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ScenarioDto } from '../../models/scenario';
 import { ScenarioService } from '../../core/scenario.service';
 import { PermissionService } from '../../core/permission.service';
+import { ReviewCellComponent } from '../../shared/review-cell';
+import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 
@@ -33,26 +35,28 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-scenario-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent],
   template: `
     <app-list-page title="Scenarios" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="scenario-list-error" />
 
-      <app-data-table scrollHeight="flex" [value]="scenarios()" [columns]="columns" [loading]="loading()"
+      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" [rows]="15" searchPlaceholder="Search scenarios..."
-                      [globalFilterFields]="['name', 'scenarioType', 'createdBy']"
+                      [globalFilterFields]="['displayName', 'name', 'scenarioType', 'createdBy', 'entityKey']"
                       testid="scenario-list" (rowClick)="onSelect({ data: $event })"
                       emptyTitle="No scenarios yet"
                       emptyMessage="Describe the flows this project needs to support."
                       emptyIcon="pi-sitemap" emptyActionLabel="New Scenario"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNew()">
         <div toolbarActions>
+          <app-review-filter [(value)]="reviewFilter" />
           @if (canEdit()) {
             <p-button label="New Scenario" icon="pi pi-plus" (onClick)="onNew()" />
           }
         </div>
       </app-data-table>
     </app-list-page>
+    <ng-template #reviewCell let-s><app-review-cell [review]="s.review" /></ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
@@ -66,9 +70,15 @@ export class ScenarioListComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('Scenario'));
+  /** #501: the review-status filter, kept in the `review` query parameter. */
+  reviewFilter = signal<ReviewFilter | null>(null);
+  reviewFiltered = computed(() => this.scenarios().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
+  @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: ScenarioDto }>;
 
   columns: DataTableColumn<ScenarioDto>[] = [
-    { field: 'name', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'scenarios', s.id] },
+    // #468: a scenario's name reads with its actor role filled in.
+    { field: 'displayName', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'scenarios', s.id] },
+    { field: 'entityKey', header: 'Key', sortable: true }, // #542
     { field: 'scenarioType', header: 'Type', sortable: true },
     { field: 'createdBy', header: 'Created By', sortable: true }
   ];
@@ -87,6 +97,8 @@ export class ScenarioListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    // #501: the Status column's template exists only once the view is built.
+    this.columns.splice(2, 0, { field: 'review', header: 'Status', cellTemplate: this.reviewCell });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
       await this.permissionService.loadForProject(this.projectName);
@@ -97,7 +109,9 @@ export class ScenarioListComponent implements OnInit {
   private async loadScenarios(): Promise<void> {
     this.loading.set(true);
     try {
-      this.scenarios.set(await this.scenarioService.listScenarios(this.projectName));
+      // #468: every row has the name as it reads (the stored name when the server sends none).
+      this.scenarios.set((await this.scenarioService.listScenarios(this.projectName))
+        .map(s => ({ ...s, displayName: s.displayName ?? s.name })));
     } catch {
       this.errorMessage.set('Failed to load scenarios.');
     } finally {

@@ -40,5 +40,19 @@ public record StepDto(
     /** #476: the step's (or sub-scenario's) open issues, for the scenario editor's warning icon. */
     int openIssues,
     /** #476: LOW, MEDIUM or HIGH, the highest of those; absent when there are none. */
-    String highestOpenSeverity
-) {}
+    String highestOpenSeverity,
+    /** #468: PRIMARY_ACTOR, SYSTEM or NAMED; absent when the name itself says who does it. */
+    String actorRole,
+    /** #468: the actor a NAMED role names. */
+    Long actorId,
+    String actorName,
+    /** #468: the name as it reads with the actor filled in (the name itself when no role). */
+    String displayName,
+    /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+    String entityKey
+) {
+    /** Without the #542 key. */
+    public StepDto(Long id, int version, String name, String text, String scenarioType, boolean isScenario, Long scenarioId, int openIssues, String highestOpenSeverity, String actorRole, Long actorId, String actorName, String displayName) {
+        this(id, version, name, text, scenarioType, isScenario, scenarioId, openIssues, highestOpenSeverity, actorRole, actorId, actorName, displayName, null);
+    }
+}

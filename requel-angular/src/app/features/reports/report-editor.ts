@@ -43,6 +43,7 @@ import { ErrorStateComponent } from '../../shared/error-state';
 import { applyCommandErrors, clearServerErrors } from '../../shared/form-errors';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { routeId } from '../../shared/entity-routes';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,7 +71,7 @@ import { ArtifactNameService } from '../../core/artifact-name.service';
       <div class="page-header">
         <app-page-header [title]="isNew() ? 'New Document' : reportName()" />
         <div class="page-actions">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="report-back"
+          <p-button label="Reports" icon="pi pi-list" severity="secondary" data-testid="report-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew() && canDelete()) {
             <p-button label="Delete" icon="pi pi-trash" severity="danger" data-testid="report-delete"
@@ -175,8 +176,8 @@ import { ArtifactNameService } from '../../core/artifact-name.service';
     <p-confirmDialog />
   `,
   styles: [`
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--rq-space-4); }
-    .page-actions { display: flex; gap: var(--rq-space-2); }
+    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--rq-space-2); margin-bottom: var(--rq-space-4); }
+    .page-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
     /* The local .form-grid (140px label column) is gone; app-field owns the rows now. */
     .xslt-field { display: flex; flex-direction: column; gap: var(--rq-space-2); }
     .xslt-textarea { width: 100%; font-family: monospace; font-size: var(--rq-font-size-xs); }
@@ -273,7 +274,13 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
       await this.permissionService.loadForProject(this.projectName);
 
       if (!newIsNew) {
-        await this.loadReport(Number(idParam));
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.loadError.set('No such document.');
+          return;
+        }
+        await this.loadReport(parsedId);
       }
     });
   }

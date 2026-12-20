@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { LoginComponent } from './login';
 import { AuthService } from '../../core/auth.service';
@@ -10,7 +9,6 @@ describe('LoginComponent accessibility (issue #132)', () => {
     TestBed.configureTestingModule({
       imports: [LoginComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         {
           provide: AuthService,

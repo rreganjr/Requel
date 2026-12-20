@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -39,7 +38,6 @@ describe('TermEditorComponent accessibility (issue #132)', () => {
     TestBed.configureTestingModule({
       imports: [TermEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         {

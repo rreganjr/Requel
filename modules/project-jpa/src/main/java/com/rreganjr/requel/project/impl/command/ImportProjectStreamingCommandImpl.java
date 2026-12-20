@@ -152,6 +152,14 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         this.tagImportHandler = tagImportHandler;
     }
 
+    private com.rreganjr.requel.project.BaselineRecorder baselineRecorder;
+
+    /** #500: takes the PRE_IMPORT baseline; null in plain unit tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setBaselineRecorder(com.rreganjr.requel.project.BaselineRecorder baselineRecorder) {
+        this.baselineRecorder = baselineRecorder;
+    }
+
     @Override
     public void execute() {
         User createdBy = getUserRepository().get(getEditedBy());
@@ -165,6 +173,11 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
 
         ProjectImpl targetProject;
         if (project instanceof ProjectImpl existingProject) {
+            // #500: keep the project as it was before this import writes over it.
+            if (baselineRecorder != null) {
+                baselineRecorder.take(existingProject,
+                        com.rreganjr.requel.project.BaselineTrigger.PRE_IMPORT, null, createdBy);
+            }
             targetProject = existingProject;
             if (metadata.organizationName() != null) {
                 Organization resolvedOrg = resolveProjectOrganization(createdBy, metadata.organizationName());
@@ -252,6 +265,15 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             recordAnnotationLinks(annotationLinks, actor, draft.getAnnotationExternalIds());
         });
 
+        // #582: the solution tree, parents before children, held to the level rules.
+        new com.rreganjr.requel.project.imports.SolutionElementAssembler(targetProject,
+                getUserRepository(), createdBy).assemble(
+                        new com.rreganjr.requel.utils.jaxb.imports.SolutionElementStaxImporter()
+                                .readSolutionElements(new ByteArrayInputStream(xmlBytes)),
+                        unitOfWork,
+                        (element, annotationIds) -> recordAnnotationLinks(annotationLinks, element,
+                                annotationIds));
+
         // Import stories (needs goals + actors).
         List<com.rreganjr.requel.imports.project.StoryImportDraft> storyDrafts =
                 storyStaxImporter.readStories(new ByteArrayInputStream(xmlBytes));
@@ -279,6 +301,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         scenarioDrafts.stream()
                 .filter(ScenarioImportDraft::isScenarioElement)
                 .forEach(draft -> scenarioAssembler.attachSteps(draft, unitOfWork));
+        // #578: a story's scenarios, now that they exist
+        storyDrafts.forEach(draft -> storyAssembler.attachScenarios(draft, unitOfWork));
 
         // Import report generators.
         List<ReportGeneratorImportDraft> reportDrafts =
@@ -296,9 +320,21 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             recordAnnotationLinks(annotationLinks, useCase, draft.getAnnotationExternalIds());
         });
 
+        // #583: the relationships, after the actors, solution elements and use cases they join.
+        new com.rreganjr.requel.project.imports.RelationshipAssembler(targetProject,
+                getUserRepository(), createdBy).assemble(
+                        new com.rreganjr.requel.utils.jaxb.imports.RelationshipStaxImporter()
+                                .readRelationships(new ByteArrayInputStream(xmlBytes)),
+                        unitOfWork,
+                        (relationship, annotationIds) -> recordAnnotationLinks(annotationLinks,
+                                relationship, annotationIds));
+
         // Import positions.
         var positionDrafts = positionStaxImporter.readPositions(new ByteArrayInputStream(xmlBytes));
         positionDrafts.forEach(draft -> positionAssembler.assemble(draft, unitOfWork));
+
+        // #515: the annotations on the project itself
+        recordAnnotationLinks(annotationLinks, targetProject, metadata.annotationRefs());
 
         // Import annotations (notes/issues) with positions already cached.
         var annotationDrafts = annotationStaxImporter.readAnnotations(new ByteArrayInputStream(xmlBytes));
@@ -354,6 +390,9 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         // Issue #320: the project's ignored findings, after the persist for the same reason as the
         // dictionary words: they are keyed by the new ids of the project, the entity and the issue.
         importIgnoredFindings(xmlBytes, targetProject, unitOfWork, createdBy);
+
+        // #516: the domains the project had, whether or not this server has them
+        importAppliedDomains(xmlBytes, targetProject, createdBy);
 
         // Issue #272: the project's external sources and their entity links, after the persist:
         // the links are keyed by the entities' new ids.
@@ -597,6 +636,45 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
     }
 
     /** An export timestamp, or null when absent or unreadable (the store's "now" then stands). */
+    /**
+     * #516: the project's {@code appliedDomains}. Kept whether or not this server has the domain:
+     * the overview shows one it hasn't as not loaded, and its questions work once it is loaded.
+     */
+    private void importAppliedDomains(byte[] xmlBytes, ProjectImpl targetProject, User createdBy) {
+        try {
+            XMLStreamReader reader = SecureXml.createStreamReader(new ByteArrayInputStream(xmlBytes));
+            while (reader.hasNext()) {
+                if (reader.next() == XMLStreamConstants.START_ELEMENT
+                        && PROJECT_NS.equals(reader.getNamespaceURI())
+                        && "appliedDomain".equals(reader.getLocalName())) {
+                    String key = reader.getAttributeValue(null, "key");
+                    String name = reader.getAttributeValue(null, "name");
+                    String version = reader.getAttributeValue(null, "version");
+                    if (!StringUtils.hasText(key) || !StringUtils.hasText(version)) {
+                        continue;
+                    }
+                    User appliedBy = createdBy;
+                    String username = reader.getAttributeValue(null, "appliedBy");
+                    if (StringUtils.hasText(username)) {
+                        try {
+                            appliedBy = getUserRepository().findUserByUsername(username);
+                        } catch (NoSuchUserException ignored) {
+                            // keep the importing user, as other createdBys do
+                        }
+                    }
+                    java.util.Date appliedAt = parseExportDate(reader.getAttributeValue(null, "appliedAt"));
+                    targetProject.getAppliedDomains().removeIf(d -> d.getDomainKey().equals(key.strip()));
+                    targetProject.getAppliedDomains().add(new com.rreganjr.requel.project.impl.AppliedDomainImpl(
+                            key.strip(), StringUtils.hasText(name) ? name : key.strip(),
+                            Integer.parseInt(version.strip()), appliedAt, appliedBy));
+                }
+            }
+            reader.close();
+        } catch (XMLStreamException | NumberFormatException e) {
+            throw new ImportException("Unable to read the project's applied domains", e);
+        }
+    }
+
     private static java.util.Date parseExportDate(String value) {
         if (!StringUtils.hasText(value)) {
             return null;
@@ -766,6 +844,10 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             String projectName = null;
             String organizationName = null;
             String description = null;
+            // #515: the annotations on the project itself (a domain question is an issue on the
+            // project), which no entity draft carries
+            java.util.Set<String> annotationRefs = new java.util.LinkedHashSet<>();
+            boolean inProjectAnnotations = false;
             boolean insideProject = false;
             int depthWithinProject = 0;
             while (reader.hasNext()) {
@@ -788,11 +870,24 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                             description = reader.getElementText();
                             depthWithinProject--;
                             continue;
+                        } else if (depthWithinProject == 1 && "annotations".equals(reader.getLocalName())) {
+                            inProjectAnnotations = true;
+                        } else if (depthWithinProject == 2 && inProjectAnnotations
+                                && "annotationRef".equals(reader.getLocalName())) {
+                            String ref = reader.getElementText().trim();
+                            if (!ref.isEmpty()) {
+                                annotationRefs.add(ref);
+                            }
+                            // the reader is on the ref's end tag, which brings the depth back to 1
+                            continue;
                         }
                     }
                 } else if (eventType == XMLStreamConstants.END_ELEMENT && insideProject) {
                     if (depthWithinProject == 0 && "project".equals(reader.getLocalName())) {
                         break;
+                    }
+                    if (depthWithinProject == 1 && "annotations".equals(reader.getLocalName())) {
+                        inProjectAnnotations = false;
                     }
                     if (depthWithinProject > 0) {
                         depthWithinProject--;
@@ -801,7 +896,7 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                 reader.next();
             }
             reader.close();
-            return new ProjectMetadata(projectName, organizationName, description);
+            return new ProjectMetadata(projectName, organizationName, description, annotationRefs);
         } catch (XMLStreamException e) {
             throw new ImportException("Unable to parse project metadata", e);
         }
@@ -818,7 +913,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         }
     }
 
-    private record ProjectMetadata(String name, String organizationName, String description) {}
+    private record ProjectMetadata(String name, String organizationName, String description,
+            java.util.Set<String> annotationRefs) {}
 
     private void addUserAsStakeholder(Project project, User user, User editedBy) {
         addUserAsStakeholder(project, user, editedBy,

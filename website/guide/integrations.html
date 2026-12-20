@@ -80,8 +80,18 @@
   <section id="mcp">
     <h2>AI clients over MCP</h2>
     <p>Requel is an MCP server at <code>/api/mcp</code> (Streamable HTTP). Claude, Codex, VS Code
-      and other MCP clients can read a project, search it, list open issues and make changes as
-      tools. Add it to your client by URL, for example
+      and other MCP clients can read a project, search it, list open issues, run its reports
+      (<code>runReport</code>, such as the Gherkin features), draw its use cases as UML, and its goals as a
+      goal graph, in Mermaid or PlantUML (<code>getDiagram</code>), import requirements from a document
+      (<code>StartDocumentImport</code>, then <code>getImportSession</code>,
+      <code>DecideImportCandidates</code> and <code>ApplyDocumentImport</code>) and make changes
+      as tools. It also
+      offers prompts that clients show as slash commands: <code>review-project</code>,
+      <code>emit-ticket</code>, and, when writes are on, <code>ingest-document</code> and
+      <code>reverse-engineer-feature</code>, which builds a feature&rsquo;s requirements from its
+      code and the issues behind it. Its resources,
+      a project&rsquo;s content, glossary, open issues and reports, can be attached to a
+      conversation. Add it to your client by URL, for example
       <code>http://localhost:8080/api/mcp</code>; the client then signs in one of two ways:</p>
     <ul>
       <li><strong>OAuth</strong>, for interactive clients: a browser opens on Requel&rsquo;s login
@@ -100,16 +110,32 @@
   <section id="cli">
     <h2><code>requel-cli</code></h2>
     <p>A command-line client for the same queries and commands. Download
-      <code>requel-cli-2.1.1.jar</code> from the
-      <a href="https://github.com/rreganjr/Requel/releases/tag/v2.1.1">2.1.1 release</a>; it needs
+      <code>requel-cli-2.2.0.jar</code> from the
+      <a href="https://github.com/rreganjr/Requel/releases/tag/v2.2.0">2.2.0 release</a>; it needs
       Java 17 or later.</p>
-<pre><code>alias requel='java -jar ~/Downloads/requel-cli-2.1.1.jar'
+<pre><code>alias requel='java -jar ~/Downloads/requel-cli-2.2.0.jar'
 requel --version</code></pre>
     <p>Sign in once per server; the CLI remembers it:</p>
 <pre><code>export REQUEL_URL=http://localhost:8080
 requel login --token reqpat_...      # or: requel login --oauth
 requel projects
 requel open-issues Requel
+requel traceability Requel            # the goal matrix and the gaps
+requel baselines Requel               # the project's baselines
+requel baseline-diff Requel 12        # what changed since baseline 12
+requel entity-key Requel GO-7Q2K9M    # the item a key names
+requel diagram Requel usecases > use-cases.mmd                  # the use case diagram, as Mermaid
+requel diagram Requel sequence --use-case UC-6PZ68X --format plantuml > checkout.puml
+requel diagram Requel goals --goal GO-7Q2K9M --depth 2 > goals.mmd     # a goal and the goals near it
+requel import start -p Requel --file spec.md --wait   # extract requirements from a document (.md, .txt, .docx, .pdf)
+requel import start -p Requel --file idea.txt --mode propose --wait   # draft them from an idea
+requel import show -p Requel --session 4              # review what was found
+requel import apply -p Requel --session 4 --accept-all
+requel report Requel gherkin --tag smoke -o requel.feature   # run a report
+requel domains                        # the domains on the server
+requel domain show web-application    # a domain's base set and questions
+requel domain validate my-domain.xml  # check a domain file, offline
+requel domain load my-domain.xml      # load a domain file (system administrators)
 requel search Requel "project"
 requel commands                       # the commands you can run
 requel run EditGoal --input '{"projectName":"Requel","name":"A new goal"}'</code></pre>

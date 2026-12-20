@@ -112,7 +112,7 @@
 	<xsl:template match="rp:stakeholder[count(rp:user/rp:username) = 0]|rp:team|rp:actor|rp:goal|rp:story|rp:usecase|rp:scenario|rp:term" mode="summary">
 		<li>
 			<a href="#{generate-id(.)}">
-				<xsl:value-of select="rp:name" />
+				<xsl:call-template name="reads-as" />
 			</a>
 		</li>
 	</xsl:template>
@@ -277,6 +277,7 @@
 		<div class="actor">
 			<h4>
 				<a name="{generate-id(.)}">
+					<xsl:call-template name="key-tag" />
 					<xsl:value-of select="rp:name" />
 				</a>
 			</h4>
@@ -333,6 +334,7 @@
 			<div class="goal">
 				<h4>
 					<a name="{generate-id(.)}">
+						<xsl:call-template name="key-tag" />
 						<xsl:value-of select="rp:name" />
 					</a>
 				</h4>
@@ -417,6 +419,7 @@
 		<div class="story">
 			<h4>
 				<a name="{generate-id(.)}">
+					<xsl:call-template name="key-tag" />
 					<xsl:value-of select="@storyType" />
 					Story -
 					<xsl:value-of select="rp:name" />
@@ -469,6 +472,7 @@
 		<div class="usecase">
 			<h4>
 				<a name="{generate-id(.)}">
+					<xsl:call-template name="key-tag" />
 					<xsl:value-of select="rp:name" />
 				</a>
 			</h4>
@@ -483,7 +487,9 @@
 				<xsl:apply-templates select="rp:actors" />
 				<h4>Scenario</h4>
 				<xsl:variable name="scenarioRef" select="string(rp:scenarioRef)" />
-				<xsl:apply-templates select="//rp:scenario[@id = $scenarioRef]" mode="usecase" />
+				<xsl:apply-templates select="//rp:scenario[@id = $scenarioRef]" mode="usecase">
+					<xsl:with-param name="primary" select="string(rp:primaryActorRef)" />
+				</xsl:apply-templates>
 				<xsl:apply-templates select="rp:annotations" />
 			</div>
 		</div>
@@ -524,8 +530,11 @@
 	</xsl:template>
 
 	<xsl:template match="rp:scenario" mode="usecase">
+		<xsl:param name="primary" select="''" />
 		<div class="scenario">
-			<xsl:apply-templates select="rp:steps" />
+			<xsl:apply-templates select="rp:steps">
+				<xsl:with-param name="primary" select="$primary" />
+			</xsl:apply-templates>
 		</div>
 	</xsl:template>
 
@@ -533,9 +542,10 @@
 		<div class="scenario">
 			<h4>
 				<a name="{generate-id(.)}">
+				<xsl:call-template name="key-tag" />
 				<xsl:value-of select="@scenarioType" />
 				-
-				<xsl:value-of select="rp:name" />
+				<xsl:call-template name="reads-as" />
 				</a>
 			</h4>
 			<xsl:if test="string-length(rp:text) > 0">
@@ -548,25 +558,70 @@
 	</xsl:template>
 
 	<xsl:template match="rp:steps">
+		<xsl:param name="primary" select="''" />
 		<ol class="scenario">
 			<xsl:for-each select="rp:stepRef">
-				<li class="step"><xsl:apply-templates select="."/></li>
+				<li class="step"><xsl:apply-templates select=".">
+					<xsl:with-param name="primary" select="$primary" />
+				</xsl:apply-templates></li>
 			</xsl:for-each>
 		</ol>
 	</xsl:template>
 
 	<xsl:template match="rp:stepRef">
+		<xsl:param name="primary" select="''" />
 		<xsl:variable name="stepRefId" select="text()" />
-		<xsl:apply-templates select="//rp:scenario[@id = $stepRefId]|//rp:step[@id = $stepRefId]" mode="steps"/>
+		<xsl:apply-templates select="//rp:scenario[@id = $stepRefId]|//rp:step[@id = $stepRefId]" mode="steps">
+			<xsl:with-param name="primary" select="$primary" />
+		</xsl:apply-templates>
 	</xsl:template>
 	
 	<!-- Steps and embedded scenarios -->
 	<xsl:template match="rp:scenario" mode="steps">
-		<xsl:value-of select="@scenarioType" /> - <xsl:value-of select="rp:name" />
-		<xsl:apply-templates select="rp:steps" />
+		<xsl:param name="primary" select="''" />
+		<xsl:call-template name="key-tag" />
+		<xsl:value-of select="@scenarioType" /> - <xsl:call-template name="reads-as">
+			<xsl:with-param name="primary" select="$primary" />
+		</xsl:call-template>
+		<xsl:apply-templates select="rp:steps">
+			<xsl:with-param name="primary" select="$primary" />
+		</xsl:apply-templates>
 	</xsl:template>
 	<xsl:template match="rp:step" mode="steps">
-		<xsl:value-of select="@scenarioType" /> - <xsl:value-of select="rp:name" />
+		<xsl:param name="primary" select="''" />
+		<xsl:call-template name="key-tag" />
+		<xsl:value-of select="@scenarioType" /> - <xsl:call-template name="reads-as">
+			<xsl:with-param name="primary" select="$primary" />
+		</xsl:call-template>
+	</xsl:template>
+
+	<!-- #542: the context node's key, the way a reader cites it; nothing for an export from
+	     before keys. -->
+	<xsl:template name="key-tag">
+		<xsl:if test="string-length(@key) > 0">
+			<code class="key"><xsl:value-of select="@key" /></code><xsl:text> </xsl:text>
+		</xsl:if>
+	</xsl:template>
+
+	<!--
+	  #468: the context node's name as it reads, with its actor role filled in: the primary actor
+	  of the use case it is shown in ("Primary actor" when there is none), "The system", or the
+	  actor a NAMED role names. A name with no role reads as written.
+	-->
+	<xsl:template name="reads-as">
+		<xsl:param name="primary" select="''" />
+		<xsl:choose>
+			<xsl:when test="@actorRole = 'PRIMARY_ACTOR' and string-length($primary) > 0">
+				<xsl:value-of select="//rp:actor[@id = $primary]/rp:name" /><xsl:text> </xsl:text>
+			</xsl:when>
+			<xsl:when test="@actorRole = 'PRIMARY_ACTOR'"><xsl:text>Primary actor </xsl:text></xsl:when>
+			<xsl:when test="@actorRole = 'SYSTEM'"><xsl:text>The system </xsl:text></xsl:when>
+			<xsl:when test="@actorRole = 'NAMED'">
+				<xsl:variable name="actor" select="string(rp:actorRef)" />
+				<xsl:value-of select="//rp:actor[@id = $actor]/rp:name" /><xsl:text> </xsl:text>
+			</xsl:when>
+		</xsl:choose>
+		<xsl:value-of select="rp:name" />
 	</xsl:template>
 
 	<!-- Glossary -->
@@ -688,7 +743,7 @@
 
 	<xsl:template match="rp:term">
 		<tr>
-			<td><xsl:value-of select="rp:name" /></td>
+			<td><xsl:call-template name="key-tag" /><xsl:value-of select="rp:name" /></td>
 			<td><xsl:value-of select="rp:text" /></td>
 		</tr>
 	</xsl:template>	
@@ -852,6 +907,11 @@
 			
 			.p {
 				padding-bottom: 10pt;
+			}
+
+			code.key {
+				font-family: monospace;
+				font-weight: normal;
 			}
 		</style>	
 	</xsl:template>

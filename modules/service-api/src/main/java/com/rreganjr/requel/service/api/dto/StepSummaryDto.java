@@ -33,5 +33,23 @@ public record StepSummaryDto(
     String name,
     String text,
     String scenarioType,
-    int usedIn
-) {}
+    int usedIn,
+    /** #505: unresolved issues on the step. */
+    int openIssues,
+    /** #505: the highest severity among them; absent when there are none. */
+    String highestOpenSeverity,
+    /** #468: PRIMARY_ACTOR, SYSTEM or NAMED; absent when the name itself says who does it. */
+    String actorRole,
+    /** #468: the actor a NAMED role names. */
+    Long actorId,
+    String actorName,
+    /** #468: the name as it reads with the actor filled in (the name itself when no role). */
+    String displayName,
+    /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+    String entityKey
+) {
+    /** Without the #542 key. */
+    public StepSummaryDto(Long id, String name, String text, String scenarioType, int usedIn, int openIssues, String highestOpenSeverity, String actorRole, Long actorId, String actorName, String displayName) {
+        this(id, name, text, scenarioType, usedIn, openIssues, highestOpenSeverity, actorRole, actorId, actorName, displayName, null);
+    }
+}

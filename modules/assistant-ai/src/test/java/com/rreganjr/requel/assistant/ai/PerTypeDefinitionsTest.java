@@ -64,7 +64,7 @@ class PerTypeDefinitionsTest {
 	private final AiAnalysisClient client = request -> reply;
 	/** The bundled review definitions; policies (#265) and corpus analyses (#266) are other tasks. */
 	private final List<AssistantDefinition> bundled = BundledDefinitions.load(objectMapper,
-			new AssistantDefinitionValidator(16000)).stream().filter(d -> !d.isPolicy() && !d.isCorpus())
+			new AssistantDefinitionValidator(16000)).stream().filter(d -> !d.isPolicy() && !d.isCorpus() && !d.isImport())
 			.toList();
 
 	@Test
@@ -87,7 +87,11 @@ class PerTypeDefinitionsTest {
 			assertThat(d.vocabulary()).extracting(VocabularyEntry::type).as(d.key())
 					.contains("OTHER");
 		}
-		assertThat(covered).isEqualTo(AssistantDefinitionValidator.REVIEWABLE_TYPES);
+		// #582: a solution element has no definition of its own; the fallback reviews it
+		Set<String> ownDefinitions = new HashSet<>(AssistantDefinitionValidator.REVIEWABLE_TYPES);
+		ownDefinitions.remove("SolutionElement");
+		ownDefinitions.remove("ModelRelationship"); // #583
+		assertThat(covered).isEqualTo(ownDefinitions);
 		assertThat(bundled).hasSize(8);
 	}
 

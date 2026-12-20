@@ -1,6 +1,5 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { AiReviewButtonComponent } from './ai-review-button';
 import { AiReviewService } from '../core/ai-review.service';
 import { AiReviewRun } from '../models/ai-review';
@@ -39,7 +38,7 @@ describe('AiReviewButtonComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [AiReviewButtonComponent],
-      providers: [provideNoopAnimations(), { provide: AiReviewService, useValue: reviews }],
+      providers: [{ provide: AiReviewService, useValue: reviews }],
     });
   });
 

@@ -93,6 +93,13 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 
 	private static final String TICKET = BuiltinReportGenerators.TICKET_MARKDOWN.key();
 	private static final String HTML = BuiltinReportGenerators.PROJECT_HTML.key();
+	private static final String GHERKIN = BuiltinReportGenerators.GHERKIN.key();
+	private static final String REQIF = BuiltinReportGenerators.REQIF.key();
+	private static final String EARS = BuiltinReportGenerators.REQUIREMENTS_EARS.key();
+	private static final String AGENTS = BuiltinReportGenerators.AGENTS_MD.key();
+	private static final String DSL = BuiltinReportGenerators.STRUCTURIZR_DSL.key();
+	private static final String DESIGN = BuiltinReportGenerators.DESIGN_MD.key();
+	private static final String TASKS = BuiltinReportGenerators.TASKS_MD.key();
 
 	@Autowired
 	private ProjectQueryController projectQueryController;
@@ -175,20 +182,29 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		String ticket = body(response);
 
 		assertTrue(ticket.startsWith("# " + project.getName() + "\n"), ticket);
-		assertTrue(ticket.contains("1. **Operators are replaceable** — More than one person"), ticket);
-		assertTrue(ticket.contains("2. **Viewers stay invisible**"), ticket);
-		assertTrue(ticket.contains("- **Operator** — Runs a live room."), ticket);
-		assertTrue(ticket.contains("### End a room"), ticket);
+		// #542: entities are cited by their keys, which are random, so these match any key.
+		assertTrue(has(ticket, "- `GO-" + RND + "` \\*\\*Operators are replaceable\\*\\* — More than one person"), ticket);
+		assertTrue(has(ticket, "- `GO-" + RND + "` \\*\\*Viewers stay invisible\\*\\*"), ticket);
+		assertTrue(has(ticket, "- `AC-" + RND + "` \\*\\*Operator\\*\\* — Runs a live room\\."), ticket);
+		assertTrue(has(ticket, "### `UC-" + RND + "` End a room"), ticket);
 		assertTrue(ticket.contains("Primary actor: Operator"), ticket);
-		assertTrue(ticket.contains("**Scenario: End from the room list**\n\n1. Press End\n"
-				+ "2. Confirm the end\n   1. Confirm in the dialog\n"), ticket);
-		assertTrue(ticket.contains("- **livestream** — The viewer relay. (see **webinar**)"), ticket);
+		assertTrue(has(ticket, "\\*\\*Scenario: `SC-" + RND + "` End from the room list\\*\\*\n\n"
+				+ "1\\. `SP-" + RND + "` Press End\n2\\. `SC-" + RND + "` Confirm the end\n"
+				+ "   1\\. `SP-" + RND + "` Confirm in the dialog\n"), ticket);
+		assertTrue(has(ticket, "- `GT-" + RND + "` \\*\\*livestream\\*\\* — The viewer relay\\. \\(see \\*\\*webinar\\*\\*\\)"), ticket);
 		assertTrue(ticket.indexOf("**HIGH** Who holds the second seat?")
 				< ticket.indexOf("**LOW** Is the watch page public?"), ticket);
 		assertTrue(ticket.contains("- **PROJ-1** (ticket) — jira PROJ-1, https://example.com/browse/PROJ-1\n"
 				+ "  - Defers to: Production Guide (the guide wins)\n"
 				+ "  - Derived: Operators are replaceable (AC1)\n"), ticket);
 		assertTrue(ticket.contains("Sources: Production Guide, PROJ-1"), ticket);
+	}
+
+	/** #542: the random part of a key, as a regex. */
+	private static final String RND = "[0-9A-Z]{6}";
+
+	private static boolean has(String text, String regex) {
+		return java.util.regex.Pattern.compile(regex).matcher(text).find();
 	}
 
 	@Test
@@ -266,6 +282,128 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		assertEquals(before, exportFiles(tmp), "the temporary export is deleted, on failure too");
 	}
 
+	// --- the Gherkin generator (#496) ----------------------------------------------------------
+
+	@Test
+	void theGherkinGeneratorWritesAFeatureFileCucumberReads() throws Exception {
+		ResponseEntity<?> response = run(generator(GHERKIN));
+		assertEquals("text/x-gherkin;charset=UTF-8", response.getHeaders().getContentType().toString());
+		assertTrue(response.getHeaders().getFirst("Content-Disposition").endsWith(".feature\""));
+		String feature = body(response);
+		assertEquals(feature, body(run(generator(GHERKIN))), "an unchanged project, the same bytes");
+		assertTrue(feature.startsWith("# Requel project version: "), feature);
+		assertEquals(version(body(run(generator(TICKET)))), version(feature),
+				"the same project version as the ticket");
+
+		io.cucumber.messages.types.Feature parsed = parseGherkin(feature);
+		assertEquals(project.getName(), parsed.getName());
+		io.cucumber.messages.types.Rule rule = parsed.getChildren().get(0).getRule().orElseThrow();
+		assertEquals("End a room", rule.getName());
+		List<io.cucumber.messages.types.Scenario> scenarios = rule.getChildren().stream()
+				.flatMap(c -> c.getScenario().stream()).toList();
+		assertEquals(List.of("End a room", "End from the room list"),
+				scenarios.stream().map(io.cucumber.messages.types.Scenario::getName).toList());
+		// No actor roles here: the first step is When, the rest And; the sub-scenario is flattened.
+		assertEquals(List.of("When Press End", "And Confirm in the dialog"),
+				scenarios.get(1).getSteps().stream()
+						.map(st -> st.getKeyword().trim() + " " + st.getText()).toList());
+		assertTrue(scenarios.get(0).getTags().stream().map(t -> t.getName())
+				.anyMatch(t -> t.matches("@UC-" + RND)), "the use case's key is a tag");
+	}
+
+	@Test
+	void theTagParameterIsPassedToTheGenerator() throws Exception {
+		String feature = body(run(generator(GHERKIN), "tag", "Nothing Has This"));
+		assertTrue(feature.contains("@nothing-has-this\nFeature: "), feature);
+		assertEquals(0, parseGherkin(feature).getChildren().size(), feature);
+	}
+
+	@Test
+	void aParameterTheGeneratorDoesNotTakeIsA400NamingIt() throws Exception {
+		ErrorResponse wrongName = (ErrorResponse) run(generator(GHERKIN), "tags", "x").getBody();
+		assertEquals("The report Gherkin Features has no parameter tags; it takes tag.",
+				wrongName.message());
+		ResponseEntity<?> ticket = run(generator(TICKET), "tag", "x");
+		assertEquals(400, ticket.getStatusCode().value());
+		assertEquals("The report Ticket (Markdown) has no parameter tag; it takes none.",
+				((ErrorResponse) ticket.getBody()).message());
+		assertEquals("projectVersion is set by Requel and can't be given.", ((ErrorResponse) run(
+				generator(GHERKIN), "projectVersion", "x").getBody()).message());
+		assertEquals("The parameter tag must be given once.", ((ErrorResponse) run(
+				generator(GHERKIN), "tag", "a", "tag", "b").getBody()).message());
+		assertEquals(400, run(generator(GHERKIN), "tag", "x".repeat(201)).getStatusCode().value());
+		assertEquals("\"bad name\" is not a report parameter name.", ((ErrorResponse) run(
+				generator(GHERKIN), "bad name", "x").getBody()).message());
+	}
+
+	@Test
+	void theReportListNamesEachGeneratorsParameters() {
+		assertEquals(List.of("tag"), ProjectQueryController
+				.toReportGeneratorSummaryDto(generator(GHERKIN)).parameters());
+		assertEquals(List.of(), ProjectQueryController
+				.toReportGeneratorSummaryDto(generator(TICKET)).parameters());
+	}
+
+	@Test
+	void theReportRunReadFindsAGeneratorByIdKeyOrName() {
+		ReportGenerator gherkin = generator(GHERKIN);
+		var byKey = output(GHERKIN, Map.of("tag", List.of("nothing")));
+		assertEquals("Gherkin Features", byKey.name());
+		assertEquals("text/x-gherkin", byKey.mediaType());
+		assertEquals(".feature", byKey.fileExtension());
+		assertTrue(byKey.content().contains("@nothing\nFeature: "), byKey.content());
+		assertEquals(".feature", output("gherkin FEATURES", Map.of()).fileExtension());
+		assertEquals(".feature", output(String.valueOf(gherkin.getId()), Map.of()).fileExtension());
+		assertEquals(".md", output(TICKET, null).fileExtension());
+
+		ProjectQueryController.NoSuchReportGeneratorException missing = org.junit.jupiter.api.Assertions
+				.assertThrows(ProjectQueryController.NoSuchReportGeneratorException.class,
+						() -> output("cucumber", Map.of()));
+		assertTrue(missing.getMessage().contains("has no report generator cucumber; it has"
+				+ " AGENTS, Gherkin Features, HTML Specification, ReqIF, Requirements (EARS), Structurizr DSL,"
+				+ " Ticket (Markdown), design, tasks."),
+				missing.getMessage());
+		IllegalArgumentException wrong = org.junit.jupiter.api.Assertions.assertThrows(
+				IllegalArgumentException.class, () -> output(TICKET, Map.of("tag", List.of("x"))));
+		assertTrue(wrong.getMessage().contains("it takes none"), wrong.getMessage());
+	}
+
+	// --- the ReqIF generator (#512) ------------------------------------------------------------
+
+	@Test
+	void theReqifGeneratorWritesAValidReqifFile() throws Exception {
+		ResponseEntity<?> response = run(generator(REQIF));
+		assertEquals("application/reqif+xml;charset=UTF-8",
+				response.getHeaders().getContentType().toString());
+		assertTrue(response.getHeaders().getFirst("Content-Disposition").endsWith("ReqIF.reqif\""));
+		String reqif = body(response);
+		com.rreganjr.requel.project.report.ReqifSchema.validate(reqif);
+		assertTrue(reqif.contains("<TITLE>" + project.getName() + "</TITLE>"), reqif);
+		assertTrue(reqif.matches("(?s).*<SPEC-OBJECT IDENTIFIER=\"UC-" + RND + "\" .*"),
+				"a use case is a spec object identified by its key");
+		assertTrue(reqif.contains("RQ-RT-USECASE-SCENARIO"), "the use case's scenarios are related");
+	}
+
+	@Test
+	void theRunTimeIsSetByRequelAndOnlyItChanges() throws Exception {
+		String first = body(run(generator(REQIF)));
+		java.util.regex.Matcher at = java.util.regex.Pattern
+				.compile("<CREATION-TIME>([^<]+)</CREATION-TIME>").matcher(first);
+		assertTrue(at.find(), first);
+		java.time.Instant generated = java.time.Instant.parse(at.group(1));
+		assertTrue(Math.abs(java.time.Duration.between(generated, java.time.Instant.now()).toMinutes()) < 5,
+				"generatedAt is the run time: " + generated);
+		Thread.sleep(1100);
+		String second = body(run(generator(REQIF)));
+		assertEquals(first.replace(at.group(1), "T"), second.replaceAll(
+				"\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z", "T"), "only the run time differs");
+
+		assertEquals("generatedAt is set by Requel and can't be given.", ((ErrorResponse) run(
+				generator(GHERKIN), "generatedAt", "x").getBody()).message());
+		assertEquals(List.of(), ProjectQueryController
+				.toReportGeneratorSummaryDto(generator(REQIF)).parameters());
+	}
+
 	// --- bundled generators --------------------------------------------------------------------
 
 	@Test
@@ -273,7 +411,9 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		Map<String, String> keyed = inTransaction(() -> reloaded().getReportGenerators().stream()
 				.filter(r -> r.getBuiltinKey() != null)
 				.collect(Collectors.toMap(ReportGenerator::getBuiltinKey, ReportGenerator::getName)));
-		assertEquals(Map.of(HTML, "HTML Specification", TICKET, "Ticket (Markdown)"), keyed);
+		assertEquals(Map.of(HTML, "HTML Specification", TICKET, "Ticket (Markdown)", GHERKIN,
+				"Gherkin Features", REQIF, "ReqIF", EARS, "Requirements (EARS)", AGENTS, "AGENTS", DSL, "Structurizr DSL",
+				DESIGN, "design", TASKS, "tasks"), keyed);
 	}
 
 	@Test
@@ -315,6 +455,26 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		delete.setEditedBy(admin);
 		delete.setReportGenerator(generator(TICKET));
 		getCommandHandler().execute(delete);
+		DeleteReportGeneratorCommand deleteGherkin = getProjectCommandFactory()
+				.newDeleteReportGeneratorCommand();
+		deleteGherkin.setEditedBy(admin);
+		deleteGherkin.setReportGenerator(generator(GHERKIN));
+		getCommandHandler().execute(deleteGherkin);
+		DeleteReportGeneratorCommand deleteReqif = getProjectCommandFactory()
+				.newDeleteReportGeneratorCommand();
+		deleteReqif.setEditedBy(admin);
+		deleteReqif.setReportGenerator(generator(REQIF));
+		getCommandHandler().execute(deleteReqif);
+		DeleteReportGeneratorCommand deleteEars = getProjectCommandFactory()
+				.newDeleteReportGeneratorCommand();
+		deleteEars.setEditedBy(admin);
+		deleteEars.setReportGenerator(generator(EARS));
+		getCommandHandler().execute(deleteEars);
+		DeleteReportGeneratorCommand deleteAgents = getProjectCommandFactory()
+				.newDeleteReportGeneratorCommand();
+		deleteAgents.setEditedBy(admin);
+		deleteAgents.setReportGenerator(generator(AGENTS));
+		getCommandHandler().execute(deleteAgents);
 		// And a second project whose HTML copy was edited.
 		Project other = createProject("emit-edited-" + System.nanoTime());
 		Long editedId = inTransaction(() -> {
@@ -331,7 +491,8 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 
 		List<String> keys = inTransaction(() -> reloaded().getReportGenerators().stream()
 				.map(ReportGenerator::getBuiltinKey).sorted().toList());
-		assertEquals(List.of(HTML, TICKET), keys, "adopted the copy, added the ticket generator once");
+		assertEquals(List.of(AGENTS, DESIGN, GHERKIN, HTML, REQIF, EARS, DSL, TASKS, TICKET), keys,
+				"adopted the copy, added the ticket, Gherkin, ReqIF, EARS, AGENTS and Structurizr DSL generators once each");
 		assertNull(inTransaction(() -> getProjectRepository()
 				.findById(ReportGenerator.class, editedId).getBuiltinKey()), "edited copy left alone");
 	}
@@ -355,7 +516,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 
 		inTransaction(() -> {
 			Project imported = getProjectRepository().findProjectByName(importedName);
-			assertEquals(Set.of(HTML, TICKET), imported.getReportGenerators().stream()
+			assertEquals(Set.of(HTML, TICKET, GHERKIN, REQIF, EARS, AGENTS, DSL, DESIGN, TASKS), imported.getReportGenerators().stream()
 					.map(ReportGenerator::getBuiltinKey).collect(Collectors.toSet()),
 					"keys kept and no duplicate bundled generators added");
 			UseCase importedUseCase = imported.getUseCases().stream()
@@ -413,8 +574,48 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 	private ResponseEntity<?> run(ReportGenerator generator) {
 		return new TransactionTemplate(transactionManager).execute(status -> {
 			status.setRollbackOnly();
-			return projectQueryController.runReport(project.getName(), generator.getId());
+			return projectQueryController.runReport(project.getName(), generator.getId(), null);
 		});
+	}
+
+	/** #496: a run with query parameters, each given once unless listed twice. */
+	private ResponseEntity<?> run(ReportGenerator generator, String... nameValues) {
+		org.springframework.util.LinkedMultiValueMap<String, String> params =
+				new org.springframework.util.LinkedMultiValueMap<>();
+		for (int i = 0; i < nameValues.length; i += 2) {
+			params.add(nameValues[i], nameValues[i + 1]);
+		}
+		return new TransactionTemplate(transactionManager).execute(status -> {
+			status.setRollbackOnly();
+			return projectQueryController.runReport(project.getName(), generator.getId(), params);
+		});
+	}
+
+	/** #496: the gateway's report-run read, by id, key or name. */
+	private com.rreganjr.requel.service.api.dto.ReportOutputDto output(String generator,
+			Map<String, List<String>> params) {
+		return new TransactionTemplate(transactionManager).execute(status -> {
+			status.setRollbackOnly();
+			try {
+				return projectQueryController.runReportOutput(project.getName(), generator, params);
+			} catch (RuntimeException e) {
+				throw e;
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		});
+	}
+
+	/** #496: the Gherkin document, read back with the Cucumber parser; fails on a parse error. */
+	private static io.cucumber.messages.types.Feature parseGherkin(String text) {
+		List<io.cucumber.messages.types.Envelope> envelopes = io.cucumber.gherkin.GherkinParser
+				.builder().includeSource(false).includePickles(false).build()
+				.parse("requel.feature", text.getBytes(StandardCharsets.UTF_8)).toList();
+		envelopes.stream().flatMap(e -> e.getParseError().stream()).findFirst()
+				.ifPresent(e -> { throw new AssertionError(e.getMessage() + "\n" + text); });
+		return envelopes.stream().flatMap(e -> e.getGherkinDocument().stream())
+				.flatMap(d -> d.getFeature().stream()).findFirst()
+				.orElseThrow(() -> new AssertionError("no feature in\n" + text));
 	}
 
 	private static String body(ResponseEntity<?> response) {

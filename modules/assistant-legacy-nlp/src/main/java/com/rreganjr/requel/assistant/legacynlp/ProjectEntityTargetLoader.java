@@ -63,7 +63,9 @@ public class ProjectEntityTargetLoader implements AssistantTargetLoader {
 			"UseCase", UseCase.class,
 			"Scenario", Scenario.class,
 			"Step", Step.class,
-			"GlossaryTerm", GlossaryTerm.class);
+			"GlossaryTerm", GlossaryTerm.class,
+			"SolutionElement", com.rreganjr.requel.project.SolutionElement.class, // #582
+			"ModelRelationship", com.rreganjr.requel.project.ModelRelationship.class); // #583
 
 	private final ProjectRepository projectRepository;
 

@@ -73,6 +73,30 @@ public record AssistantDefinition(String key, String displayName, DefinitionKind
 	/** #266: the output schema a corpus definition uses (a finding names its participants). */
 	public static final String CORPUS_OUTPUT_SCHEMA = "CorpusReviewOutput";
 
+	/** #503: the task type extract definitions serve, dispatched only by a document import. */
+	public static final String REQUIREMENTS_EXTRACT = "REQUIREMENTS_EXTRACT";
+
+	/** #503: the output schema an extract definition uses (candidate requirements). */
+	public static final String EXTRACT_OUTPUT_SCHEMA = "RequirementsExtractOutput";
+
+	/** #511: the task type propose definitions serve, dispatched only by a draft from an idea. */
+	public static final String REQUIREMENTS_PROPOSE = "REQUIREMENTS_PROPOSE";
+
+	/** #511: the output schema a propose definition uses (candidates with assumptions). */
+	public static final String PROPOSE_OUTPUT_SCHEMA = "RequirementsProposeOutput";
+
+	/**
+	 * #587: the task type model proposal definitions serve, dispatched only by a model proposal.
+	 * It is a {@link DefinitionKind#PROPOSE} definition's other task.
+	 */
+	public static final String MODEL_PROPOSE = "MODEL_PROPOSE";
+
+	/** #587: the output schema a model proposal definition uses (elements and relationships). */
+	public static final String MODEL_PROPOSE_OUTPUT_SCHEMA = "ModelProposeOutput";
+
+	/** #503: what an extract definition's scope may name: the import session it runs on. */
+	public static final Set<String> EXTRACT_TARGETS = Set.of("ImportSession");
+
 	/** #266: the set kinds a corpus definition's scope may name. */
 	public static final Set<String> CORPUS_SET_KINDS = Set.of("PROJECT", "GOAL", "USE_CASE");
 
@@ -115,6 +139,26 @@ public record AssistantDefinition(String key, String displayName, DefinitionKind
 	/** A corpus analysis (#266): findings about relationships between a set's entities. */
 	public boolean isCorpus() {
 		return kind == DefinitionKind.CORPUS;
+	}
+
+	/** #503: extracts candidate requirements from an imported document. */
+	public boolean isExtract() {
+		return kind == DefinitionKind.EXTRACT;
+	}
+
+	/** #511: proposes candidate requirements from a rough idea. */
+	public boolean isPropose() {
+		return kind == DefinitionKind.PROPOSE;
+	}
+
+	/** #587: proposes a C4 model from the project's requirements. */
+	public boolean isModelPropose() {
+		return isPropose() && MODEL_PROPOSE.equals(taskType);
+	}
+
+	/** #511: runs on an import session, extracting or proposing; never a project switch. */
+	public boolean isImport() {
+		return isExtract() || isPropose();
 	}
 
 	/**

@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SimpleChange } from '@angular/core';
 import { EntitySelectorDialogComponent } from './entity-selector-dialog';
 import { GoalService } from '../core/goal.service';
 import { StoryService } from '../core/story.service';
 import { ActorService } from '../core/actor.service';
 import { ScenarioService } from '../core/scenario.service';
+import { SolutionElementService } from '../core/solution-element.service';
 
 const MOCK_GOALS = [
   { id: 1, name: 'Goal A' },
@@ -31,11 +31,14 @@ describe('EntitySelectorDialogComponent', () => {
     TestBed.configureTestingModule({
       imports: [EntitySelectorDialogComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: GoalService, useValue: goalServiceMock },
         { provide: StoryService, useValue: storyServiceMock },
         { provide: ActorService, useValue: actorServiceMock },
         { provide: ScenarioService, useValue: scenarioServiceMock },
+        { provide: SolutionElementService, useValue: { listElements: vi.fn().mockResolvedValue([
+          { id: 2, version: 0, name: 'Shop', kind: 'SYSTEM', depth: 0 },
+          { id: 3, version: 0, name: 'Web App', kind: 'CONTAINER', depth: 1 },
+        ]) } },
       ]
     });
     fixture = TestBed.createComponent(EntitySelectorDialogComponent);
@@ -111,5 +114,27 @@ describe('EntitySelectorDialogComponent', () => {
     comp.onSelect({ data: entity });
     expect(selectedSpy).toHaveBeenCalledWith(entity);
     expect(closedSpy).toHaveBeenCalled();
+  });
+
+  it('#584: lists solution elements with their kind as the type', async () => {
+    comp.visible = true;
+    comp.projectName = 'proj1';
+    comp.entityType = 'SolutionElement';
+    comp.ngOnChanges({ visible: new SimpleChange(false, true, false) });
+    await fixture.whenStable();
+    expect(comp.entities().map(e => [e.name, e.typeName])).toEqual([['Shop', 'System'], ['Web App', 'Container']]);
+  });
+
+  it('#584: excludeRefs hides by type and id, so an actor and an element with one id stay apart', async () => {
+    actorServiceMock.listActors.mockResolvedValue([{ id: 2, name: 'Customer' }, { id: 3, name: 'Clerk' }]);
+    comp.visible = true;
+    comp.projectName = 'proj1';
+    comp.entityTypes = ['Actor', 'SolutionElement'];
+    comp.excludeRefs = [{ entityType: 'Actor', id: 2 }, { entityType: 'SolutionElement', id: 3 }];
+    comp.ngOnChanges({ visible: new SimpleChange(false, true, false) });
+    await fixture.whenStable();
+    expect(comp.entities().map(e => e.entityType + ':' + e.name)).toEqual(['Actor:Clerk', 'SolutionElement:Shop']);
+    expect(comp.typeLabel('SolutionElement')).toBe('Solution element');
+    expect(comp.typeLabel('Actor')).toBe('Actor');
   });
 });

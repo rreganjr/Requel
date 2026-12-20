@@ -22,8 +22,10 @@ package com.rreganjr.requel.service.gateway;
 
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.gateway.QueryGateway;
+import com.rreganjr.requel.service.api.dto.ServerInfoDto;
 import com.rreganjr.requel.service.api.dto.AnnotationsDto;
 import com.rreganjr.requel.service.api.dto.EntityReferenceDto;
+import com.rreganjr.requel.service.api.dto.ProjectSearchResultDto;
 import com.rreganjr.requel.service.api.dto.GlossaryTermDto;
 import com.rreganjr.requel.service.api.dto.OpenIssueDto;
 import com.rreganjr.requel.service.api.dto.ProjectDto;
@@ -55,6 +57,24 @@ public class GatewayQueryController {
 
     public GatewayQueryController(QueryGateway queryGateway) {
         this.queryGateway = queryGateway;
+    }
+
+    /** Issue #449: the server's version, commit and build time. */
+    @GetMapping("/server-info")
+    public ServerInfoDto getServerInfo() {
+        return queryGateway.getServerInfo();
+    }
+
+    /** #514: the domains loaded on the server. */
+    @GetMapping("/domains")
+    public List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
+        return queryGateway.listDomains();
+    }
+
+    /** #514: one domain, by key. */
+    @GetMapping("/domains/{key}")
+    public com.rreganjr.requel.service.api.dto.DomainDto getDomain(@PathVariable String key) {
+        return queryGateway.getDomain(key);
     }
 
     @GetMapping("/projects")
@@ -103,10 +123,14 @@ public class GatewayQueryController {
         return queryGateway.getEntityNeighbors(name, entityType, entityId);
     }
 
+    /** #504: a plain list; {@code type}, {@code offset} and {@code limit} are optional. */
     @GetMapping("/projects/{name}/search")
-    public List<EntityReferenceDto> searchProjectEntities(@PathVariable String name,
-            @RequestParam("q") String query) {
-        return queryGateway.searchProjectEntities(name, query);
+    public List<ProjectSearchResultDto> searchProjectEntities(@PathVariable String name,
+            @RequestParam(name = "q", required = false) String query,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) Integer offset,
+            @RequestParam(required = false) Integer limit) {
+        return queryGateway.searchProjectEntities(name, query, type, offset, limit);
     }
 
     /** Issue #272: a source by system and external id; an empty body when there is none. */
@@ -124,6 +148,83 @@ public class GatewayQueryController {
             @RequestParam String externalId,
             @RequestParam(required = false) String fragment) {
         return queryGateway.findEntitiesBySource(name, system, externalId, fragment);
+    }
+
+    /** #497: the goal matrix and the gaps; #586 only the gaps of the given kinds. */
+    @GetMapping("/projects/{name}/traceability")
+    public com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(
+            @PathVariable String name, @RequestParam(required = false) String kinds) {
+        return queryGateway.getTraceability(name, kinds);
+    }
+
+    /** #575: a UML diagram of the project, or of a use case's scenario; #577 the goal graph. */
+    @GetMapping("/projects/{name}/diagrams/{type}")
+    public com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(@PathVariable String name,
+            @PathVariable String type, @RequestParam(required = false) String useCase,
+            @RequestParam(required = false) Long scenarioId,
+            @RequestParam(required = false) String goal,
+            @RequestParam(required = false) Integer depth,
+            @RequestParam(required = false) String system,
+            @RequestParam(required = false) String format) {
+        return queryGateway.getDiagram(name, type, useCase, scenarioId, goal, depth, system, format);
+    }
+
+    /** #542: the entity with a key. */
+    @GetMapping("/projects/{name}/entities/by-key/{key}")
+    public com.rreganjr.requel.service.api.dto.EntityReferenceDto getEntityByKey(
+            @PathVariable String name, @PathVariable String key) {
+        return queryGateway.getEntityByKey(name, key);
+    }
+
+    /**
+     * #496: run a report generator. The query parameters are the generator's own parameters; the
+     * document comes back as JSON with its media type and extension.
+     */
+    @GetMapping("/projects/{name}/reports/{generator}/run")
+    public com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(
+            @PathVariable String name, @PathVariable String generator,
+            @RequestParam(required = false)
+            org.springframework.util.MultiValueMap<String, String> params) {
+        java.util.Map<String, String> given = new java.util.LinkedHashMap<>();
+        if (params != null) {
+            params.forEach((param, values) -> {
+                if (values.size() != 1) {
+                    throw new IllegalArgumentException("The parameter " + param
+                            + " must be given once.");
+                }
+                given.put(param, values.get(0));
+            });
+        }
+        return queryGateway.runReport(name, generator, given);
+    }
+
+    /** #500: the project's baselines, newest first. */
+    @GetMapping("/projects/{name}/baselines")
+    public java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
+            @PathVariable String name) {
+        return queryGateway.listBaselines(name);
+    }
+
+    /** #500: what changed from one baseline to another, or to now. */
+    @GetMapping("/projects/{name}/baselines/diff")
+    public com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(
+            @PathVariable String name, @RequestParam Long from,
+            @RequestParam(required = false) String to) {
+        return queryGateway.diffBaselines(name, from, to);
+    }
+
+    /** #503: the project's document import sessions, newest first. */
+    @GetMapping("/projects/{name}/imports")
+    public java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
+            @PathVariable String name) {
+        return queryGateway.listImportSessions(name);
+    }
+
+    /** #503: a document import session with its candidates. */
+    @GetMapping("/projects/{name}/imports/{id}")
+    public com.rreganjr.requel.service.api.dto.ImportSessionDto getImportSession(
+            @PathVariable String name, @PathVariable Long id) {
+        return queryGateway.getImportSession(name, id);
     }
 
     /** Issue #273: every source and reference of the project, with precedence. */
@@ -156,6 +257,13 @@ public class GatewayQueryController {
     public com.rreganjr.requel.service.api.dto.ProjectContentDto getProjectContent(
             @PathVariable String name, @RequestParam(required = false) String annotations) {
         return queryGateway.getProjectContent(name, annotations);
+    }
+
+    /** Issue #580: the project's lean model; {@code entityTypes} narrows it. */
+    @GetMapping("/projects/{name}/model")
+    public com.rreganjr.requel.service.api.dto.ProjectModelDto getProjectModel(
+            @PathVariable String name, @RequestParam(required = false) String entityTypes) {
+        return queryGateway.getProjectModel(name, entityTypes);
     }
 
     /** Issue #338: {@code minSeverity} narrows the context's open issues only. */

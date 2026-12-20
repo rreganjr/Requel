@@ -75,6 +75,54 @@ class McpReadServiceTest {
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
+	/** Issue #449. */
+	@Test
+	void callsServerInfoTool() {
+		Map<String, Object> response = service.callTool(json("""
+				{ "name": "getServerInfo", "arguments": {} }
+				"""));
+
+		JsonNode content = objectMapper.valueToTree(response.get("content"));
+		assertThat(content.get(0).path("text").asText()).contains("\"version\" : \"2.2.0\"")
+				.contains("\"commit\" : \"8f67ab9\"");
+		assertThat(response.get("isError")).isEqualTo(false);
+	}
+
+	/** Issue #449: offered with no arguments and the shared description. */
+	@Test
+	@SuppressWarnings("unchecked")
+	void serverInfoToolIsListed() {
+		McpToolDescriptor tool = ((List<McpToolDescriptor>) service.listTools().get("tools")).stream()
+				.filter(t -> "getServerInfo".equals(t.name())).findFirst().orElseThrow();
+		assertThat(tool.description()).isEqualTo(QueryDescriptions.GET_SERVER_INFO);
+		assertThat(objectMapper.valueToTree(tool.inputSchema()).path("properties").size()).isZero();
+	}
+
+	/** #514: the domain reads, by key. */
+	@Test
+	void callsTheDomainTools() {
+		Map<String, Object> list = service.callTool(json("""
+				{ "name": "listDomains", "arguments": {} }
+				"""));
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+				.contains("\"web-application\"").contains("\"questionCount\" : 4");
+
+		Map<String, Object> domain = service.callTool(json("""
+				{ "name": "getDomain", "arguments": { "key": "web-application" } }
+				"""));
+		assertThat(objectMapper.valueToTree(domain.get("content")).get(0).path("text").asText())
+				.contains("\"A site builder\"").contains("\"constraint\"");
+		assertThat(gateway.lastDomainKey).isEqualTo("web-application");
+	}
+
+	/** #514: getDomain needs a key. */
+	@Test
+	void getDomainWithoutAKeyIsInvalid() {
+		assertThatThrownBy(() -> service.callTool(json("""
+				{ "name": "getDomain", "arguments": {} }
+				"""))).isInstanceOf(McpInvalidParamsException.class).hasMessageContaining("key");
+	}
+
 	@Test
 	void callsOpenIssuesTool() {
 		Map<String, Object> response = service.callTool(json("""
@@ -140,6 +188,188 @@ class McpReadServiceTest {
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
 		assertThat(content.get(0).path("text").asText()).contains("Improve login");
 		assertThat(response.get("isError")).isEqualTo(false);
+	}
+
+	@Test
+	void searchPassesTheTypeOffsetAndLimitAndReturnsTheSnippet() {
+		Map<String, Object> response = service.callTool(json("""
+				{
+				  "name": "searchProjectEntities",
+				  "arguments": { "projectName": "Sample", "query": "login", "entityType": "Goal",
+				                 "offset": 200, "limit": 50 }
+				}
+				"""));
+
+		assertThat(gateway.lastSearch).containsExactly("Sample", "login", "Goal", 200, 50);
+		JsonNode content = objectMapper.valueToTree(response.get("content"));
+		assertThat(content.get(0).path("text").asText()).contains("\"matchedField\" : \"name\"")
+				.contains("\"snippet\" : \"Improve login\"");
+	}
+
+	@Test
+	void searchRefusesANonIntegerLimit() {
+		assertThatThrownBy(() -> service.callTool(json("""
+				{
+				  "name": "searchProjectEntities",
+				  "arguments": { "projectName": "Sample", "query": "login", "limit": "lots" }
+				}
+				""")))
+				.isInstanceOf(McpInvalidParamsException.class)
+				.hasMessageContaining("limit");
+	}
+
+	@Test
+	void callsGetTraceabilityTool() {
+		Map<String, Object> response = service.callTool(json("""
+				{ "name": "getTraceability", "arguments": { "projectName": "Sample" } }
+				"""));
+
+		JsonNode content = objectMapper.valueToTree(response.get("content"));
+		assertThat(content.get(0).path("text").asText()).contains("\"realized\" : false")
+				.contains("GOAL_NOT_REALIZED");
+	}
+
+	/** #586: kinds reaches the gateway, and the tool describes it. */
+	@Test
+	void passesTheTraceabilityKinds() {
+		Map<String, Object> response = service.callTool(json("""
+				{ "name": "getTraceability", "arguments": { "projectName": "Sample",
+				  "kinds": "USE_CASE_NOT_REALIZED" } }
+				"""));
+
+		JsonNode content = objectMapper.valueToTree(response.get("content"));
+		assertThat(content.get(0).path("text").asText()).contains("kinds=USE_CASE_NOT_REALIZED");
+		assertThat(objectMapper.valueToTree(service.listTools()).toString())
+				.contains(QueryDescriptions.TRACEABILITY_KINDS.substring(0, 40));
+	}
+
+	/** #500: the baseline reads; diffBaselines passes from, and to only when given. */
+	@Test
+	void callsTheBaselineTools() {
+		Map<String, Object> list = service.callTool(json("""
+				{ "name": "listBaselines", "arguments": { "projectName": "Sample" } }
+				"""));
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+				.contains("\"Signed off\"").contains("\"MANUAL\"");
+
+		Map<String, Object> diff = service.callTool(json("""
+				{ "name": "diffBaselines", "arguments": { "projectName": "Sample", "from": 3 } }
+				"""));
+		assertThat(objectMapper.valueToTree(diff.get("content")).get(0).path("text").asText())
+				.contains("\"ADDED\"").contains("Improve login");
+		assertThat(gateway.lastDiff).containsExactly("Sample", 3L, null);
+
+		service.callTool(json("""
+				{ "name": "diffBaselines", "arguments": { "projectName": "Sample", "from": 3, "to": "7" } }
+				"""));
+		assertThat(gateway.lastDiff).containsExactly("Sample", 3L, "7");
+	}
+
+	/** #503: the import session reads. */
+	@Test
+	void callsTheImportSessionTools() {
+		Map<String, Object> list = service.callTool(json("""
+				{ "name": "listImportSessions", "arguments": { "projectName": "Sample" } }
+				"""));
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+				.contains("\"Tool library\"").contains("\"READY\"");
+
+		Map<String, Object> one = service.callTool(json("""
+				{ "name": "getImportSession", "arguments": { "projectName": "Sample", "sessionId": 5 } }
+				"""));
+		assertThat(objectMapper.valueToTree(one.get("content")).get(0).path("text").asText())
+				.contains("Loans end on time").contains("\"PENDING\"");
+	}
+
+	@Test
+	void callsTheEntityByKeyTool() {
+		Map<String, Object> found = service.callTool(json("""
+				{ "name": "getEntityByKey", "arguments": { "projectName": "Sample", "key": "go-7q2k9m" } }
+				"""));
+		assertThat(objectMapper.valueToTree(found.get("content")).get(0).path("text").asText())
+				.contains("\"GO-7Q2K9M\"").contains("Improve login").contains("\"Goal\"");
+	}
+
+	/** #575: the use case as a key or a number, the scenario and the format reach the gateway. */
+	@Test
+	void callsTheGetDiagramTool() {
+		Map<String, Object> byKey = service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "sequence",
+				  "useCase": "UC-6PZ68X", "scenarioId": 7, "format": "plantuml" } }
+				"""));
+		Map<String, Object> byNumber = service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "activity",
+				  "useCase": 42 } }
+				"""));
+
+		assertThat(objectMapper.valueToTree(byKey.get("content")).get(0).path("text").asText())
+				.contains("\"sequence\"").contains("\"plantuml\"")
+				.contains("useCase=UC-6PZ68X scenarioId=7");
+		assertThat(objectMapper.valueToTree(byNumber.get("content")).get(0).path("text").asText())
+				.contains("useCase=42 scenarioId=null");
+	}
+
+	/** #577: the goal graph's goal (a key or a number) and depth reach the gateway. */
+	@Test
+	void callsTheGetDiagramToolForTheGoalGraph() {
+		Map<String, Object> byKey = service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "goals",
+				  "goal": "GO-7Q2K9M", "depth": 2 } }
+				"""));
+		Map<String, Object> whole = service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "goals" } }
+				"""));
+
+		assertThat(objectMapper.valueToTree(byKey.get("content")).get(0).path("text").asText())
+				.contains("\"goals\"").contains("goal=GO-7Q2K9M depth=2");
+		assertThat(objectMapper.valueToTree(whole.get("content")).get(0).path("text").asText())
+				.contains("goal=null depth=null");
+	}
+
+	/** #577: the getDiagram tool offers the goals type and its goal and depth arguments. */
+	@Test
+	@SuppressWarnings("unchecked")
+	void theGetDiagramToolDescribesTheGoalGraph() {
+		McpToolDescriptor tool = ((List<McpToolDescriptor>) service.listTools().get("tools")).stream()
+				.filter(t -> "getDiagram".equals(t.name())).findFirst().orElseThrow();
+		String schema = objectMapper.valueToTree(tool.inputSchema()).toString();
+		assertThat(schema).contains("\"goals\"").contains("\"goal\"").contains("\"depth\"");
+		assertThat(tool.description()).contains("goal graph");
+	}
+
+	/** #575: a scenario id that isn't a whole number is an invalid-params error. */
+	@Test
+	void getDiagramRefusesAScenarioThatIsNotANumber() {
+		assertThatThrownBy(() -> service.callTool(json("""
+				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "activity",
+				  "useCase": "42", "scenarioId": "seven" } }
+				"""))).isInstanceOf(McpInvalidParamsException.class).hasMessageContaining("scenarioId");
+	}
+
+	/** #496: tag and the parameters object both reach the gateway. */
+	@Test
+	void callsTheRunReportTool() {
+		Map<String, Object> found = service.callTool(json("""
+				{ "name": "runReport", "arguments": { "projectName": "Sample", "generator": "gherkin",
+				  "tag": "smoke", "parameters": { "lang": "en" } } }
+				"""));
+		String text = objectMapper.valueToTree(found.get("content")).get(0).path("text").asText();
+		assertThat(text).contains("\"text/x-gherkin\"").contains("\".feature\"")
+				.contains("# gherkin {lang=en, tag=smoke}").contains("Feature: Sample");
+	}
+
+	@Test
+	void runReportRefusesParametersThatAreNotStrings() {
+		assertThatThrownBy(() -> service.callTool(json("""
+				{ "name": "runReport", "arguments": { "projectName": "Sample", "generator": "gherkin",
+				  "parameters": { "tag": 3 } } }
+				"""))).isInstanceOf(McpInvalidParamsException.class)
+				.hasMessageContaining("Parameter tag must be a string.");
+		assertThatThrownBy(() -> service.callTool(json("""
+				{ "name": "runReport", "arguments": { "projectName": "Sample", "generator": "gherkin",
+				  "tag": "a", "parameters": { "tag": "b" } } }
+				"""))).isInstanceOf(McpInvalidParamsException.class)
+				.hasMessageContaining("tag is given twice");
 	}
 
 	@Test
@@ -580,5 +810,22 @@ class McpReadServiceTest {
 		} catch (Exception e) {
 			throw new AssertionError(e);
 		}
+	}
+
+	// ---- #580: the lean project model read -------------------------------------------------------
+
+	@Test
+	void getProjectModelIsOfferedAndPassesEntityTypes() throws Exception {
+		JsonNode schema = schemaOf("getProjectModel");
+		assertThat(schema.at("/properties/entityTypes/type").asText()).isEqualTo("string");
+		assertThat(schema.at("/required").toString()).isEqualTo("[\"projectName\"]");
+		assertThat(schema.at("/additionalProperties").asBoolean(true)).isFalse();
+
+		Map<String, Object> result = service.callTool(json("""
+				{ "name": "getProjectModel",
+				  "arguments": { "projectName": "Sample", "entityTypes": "goals" } }
+				"""));
+		assertThat(result.get("isError")).isEqualTo(false);
+		assertThat(result.toString()).contains("GO-STUB01").doesNotContain("annotations");
 	}
 }

@@ -76,10 +76,28 @@ final class RequelMcpToolCallback implements ToolCallback {
 			Map<String, Object> result = toolService.callTool(params);
 			auditor.recordToolCall(toolName, true, null, null, startNanos);
 			return extractText(result);
+		} catch (org.springframework.web.server.ResponseStatusException e) {
+			// #609: the reason is the sentence for the caller; "404 NOT_FOUND" alone says nothing.
+			String message = toolMessage(e);
+			auditor.recordToolCall(toolName, false, null, message, startNanos);
+			throw new IllegalStateException(message, e);
 		} catch (RuntimeException e) {
 			auditor.recordToolCall(toolName, false, null, e.getMessage(), startNanos);
 			throw e;
 		}
+	}
+
+	/** #609: a read's failure as a sentence: its reason, or what the status means when it has none. */
+	static String toolMessage(org.springframework.web.server.ResponseStatusException e) {
+		if (e.getReason() != null && !e.getReason().isBlank()) {
+			return e.getReason();
+		}
+		return switch (e.getStatusCode().value()) {
+			case 404 -> "Not found: check the project name and the ids or keys in the arguments.";
+			case 403 -> "You don't have access to that project.";
+			case 400 -> "The arguments aren't valid for this tool.";
+			default -> "The read failed (" + e.getStatusCode().value() + ").";
+		};
 	}
 
 	private JsonNode parseArguments(String toolInput) {

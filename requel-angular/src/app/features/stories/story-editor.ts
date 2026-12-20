@@ -21,7 +21,10 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, ViewChild, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { PageHeaderComponent } from '../../shared/page-header';
+import { ReviewStatusComponent } from '../../shared/review-status';
+import { ReviewDto, ReviewedEntity } from '../../models/review';
+import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
+import { isNotFound } from '../../core/http-errors';
 import { AppCardComponent } from '../../shared/app-card';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
@@ -30,8 +33,6 @@ import { ButtonModule } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { SelectModule } from 'primeng/select';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { UpdateBannerComponent } from '../../shared/app-update-banner';
 import { AnnouncerService } from '../../core/announcer.service';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -46,19 +47,18 @@ import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
 import { RelationshipSectionComponent } from '../../shared/app-relationship-section';
-import { AnnotationsSectionComponent } from '../../shared/annotations-section';
 import { AiReviewButtonComponent } from '../../shared/ai-review-button';
-import { SourcesSectionComponent } from '../../shared/sources-section';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
-import { LoadingStateComponent } from '../../shared/loading-state';
-import { ErrorStateComponent } from '../../shared/error-state';
 import {
   AppFormWizardComponent,
   AppWizardStepComponent,
   WizardCommitRequest,
 } from '../../shared/app-form-wizard';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
+import { TermsUsedComponent } from '../../shared/terms-used';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 /** Wording for the stale-version recovery path, so the 409 case reads as recoverable. */
 const STALE_VERSION_MESSAGE =
@@ -68,20 +68,24 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-story-editor',
   standalone: true,
-  imports: [AiReviewButtonComponent, PageHeaderComponent, AppCardComponent, RouterLink, ReactiveFormsModule, NgTemplateOutlet,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, ReactiveFormsModule, NgTemplateOutlet,
             ButtonModule, InputText, TextareaModule, SelectModule,
-            SubmitErrorComponent, UpdateBannerComponent, ConfirmDialogModule, EntitySelectorDialogComponent,
+            ConfirmDialogModule, EntitySelectorDialogComponent,
             RelationshipSectionComponent,
-            AnnotationsSectionComponent, SourcesSectionComponent, AppFieldComponent, AppFieldControlDirective,
-            AppFormWizardComponent, AppWizardStepComponent,
-            LoadingStateComponent, ErrorStateComponent],
+            AppFieldComponent, AppFieldControlDirective,
+            AppFormWizardComponent, AppWizardStepComponent],
   providers: [ConfirmationService],
   template: `
     <div class="story-editor" data-testid="story-editor">
-      <div class="page-header">
-        <app-page-header [title]="isNew() ? 'New Story' : storyName()" />
-        <div class="page-actions">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary"
+      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Story' : storyName()" entityLabel="Story"
+                         [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'stories']"
+                         [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="story-editor-error"
+                         [updateAvailable]="updateAvailable()" updateTestid="story-update-banner"
+                         [projectName]="projectName" entityType="Story" [entityId]="storyId" testid="story-editor"
+                         (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
+                         (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
+        <ng-container ngProjectAs="[actions]">
+          <p-button label="Stories" icon="pi pi-list" severity="secondary"
                     data-testid="story-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew()) {
@@ -96,125 +100,108 @@ const STALE_VERSION_MESSAGE =
                         [outlined]="true" (onClick)="onDelete()" />
             }
           }
-        </div>
-      </div>
+        </ng-container>
+        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="Story"
+                           [entityId]="storyId" [version]="version" [review]="isNew() ? null : review()"
+                           (changed)="onReviewChanged($event)" />
+        <ng-template rqEditorBody>
+          @if (isNew()) {
+            <!--
+              Create runs as a wizard so Goals and Additional Actors are reachable before
+              the first save. Step 1 commits EditStory on Continue, which is what gives the
+              later steps the persisted storyId their association commands need.
+            -->
+            <app-form-wizard
+              [(activeKey)]="wizardStep"
+              navLabel="New story steps"
+              (stepCommit)="onStepCommit($event)"
+              (cancelled)="onBack()"
+              (finished)="onWizardFinished()"
+              data-testid="story-wizard"
+            >
+              <app-wizard-step key="details" label="Details" helper="Name, type and text"
+                               [form]="detailsForm">
+                <ng-template>
+                  <ng-container [ngTemplateOutlet]="detailsFields" />
+                </ng-template>
+              </app-wizard-step>
 
-      <app-submit-error [message]="errorMessage()" testid="story-editor-error" [retryable]="retryable()" (retry)="onSave()" />
-      @if (updateAvailable()) {
-        <app-update-banner message="This story was changed elsewhere. Your unsaved changes are preserved."
-                           testid="story-update-banner"
-                           (reload)="reloadFromExternalChange()" (dismiss)="updateAvailable.set(false)" />
-      }
+              <app-wizard-step key="goals" label="Goals" helper="Goals this story serves"
+                               [optional]="true">
+                <ng-template>
+                  <ng-container [ngTemplateOutlet]="goalsSection"
+                                [ngTemplateOutletContext]="{ heading: false }" />
+                </ng-template>
+              </app-wizard-step>
 
-      @if (loading()) {
-        <app-card>
-          <app-loading-state label="Loading story…" [lines]="4" testid="story-editor-loading" />
-        </app-card>
-      } @else if (loadError()) {
-        <app-error-state [message]="loadError()!" testid="story-editor-load-error"
-                         (retry)="retryLoad()" />
-      } @else if (isNew()) {
-        <!--
-          Create runs as a wizard so Goals and Additional Actors are reachable before
-          the first save. Step 1 commits EditStory on Continue, which is what gives the
-          later steps the persisted storyId their association commands need.
-        -->
-        <app-form-wizard
-          [(activeKey)]="wizardStep"
-          navLabel="New story steps"
-          (stepCommit)="onStepCommit($event)"
-          (cancelled)="onBack()"
-          (finished)="onWizardFinished()"
-          data-testid="story-wizard"
-        >
-          <app-wizard-step key="details" label="Details" helper="Name, type and text"
-                           [form]="detailsForm">
-            <ng-template>
+              <app-wizard-step key="actors" label="Additional Actors"
+                               helper="Actors beyond the primary" [optional]="true">
+                <ng-template>
+                  <ng-container [ngTemplateOutlet]="actorsSection"
+                                [ngTemplateOutletContext]="{ heading: false }" />
+                </ng-template>
+              </app-wizard-step>
+            </app-form-wizard>
+          } @else {
+            <app-card>
               <ng-container [ngTemplateOutlet]="detailsFields" />
-            </ng-template>
-          </app-wizard-step>
 
-          <app-wizard-step key="goals" label="Goals" helper="Goals this story serves"
-                           [optional]="true">
-            <ng-template>
-              <ng-container [ngTemplateOutlet]="goalsSection"
-                            [ngTemplateOutletContext]="{ heading: false }" />
-            </ng-template>
-          </app-wizard-step>
+              <div class="form-actions">
+                <p-button label="Save" icon="pi pi-check" data-testid="story-save"
+                          [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
+                <!-- #387: beside Save; disabled while there are unsaved changes. -->
+                <app-ai-review-button entityType="Story" [entityId]="storyId"
+                                      [dirty]="hasUnsavedChanges()" />
+              </div>
+            </app-card>
 
-          <app-wizard-step key="actors" label="Additional Actors"
-                           helper="Actors beyond the primary" [optional]="true">
-            <ng-template>
-              <ng-container [ngTemplateOutlet]="actorsSection"
-                            [ngTemplateOutletContext]="{ heading: false }" />
-            </ng-template>
-          </app-wizard-step>
-        </app-form-wizard>
-      } @else {
-        <app-card>
-          <ng-container [ngTemplateOutlet]="detailsFields" />
-
-          <div class="form-actions">
-            <p-button label="Save" icon="pi pi-check" data-testid="story-save"
-                      [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
-            <!-- #387: beside Save; disabled while there are unsaved changes. -->
-            <app-ai-review-button entityType="Story" [entityId]="storyId"
-                                  [dirty]="hasUnsavedChanges()" />
-          </div>
-        </app-card>
-
-        <ng-container [ngTemplateOutlet]="goalsSection"
-                      [ngTemplateOutletContext]="{ heading: true }" />
-        <ng-container [ngTemplateOutlet]="actorsSection"
-                      [ngTemplateOutletContext]="{ heading: true }" />
-        <ng-container [ngTemplateOutlet]="referencedBySection"
-                      [ngTemplateOutletContext]="{ heading: true }" />
-      }
-
-      <app-entity-selector-dialog
-        [visible]="showGoalSelector"
-        [projectName]="projectName"
-        entityType="Goal"
-        [excludeIds]="existingGoalIds()"
-        (selected)="onGoalSelected($event)"
-        (closed)="showGoalSelector = false" />
-
-      <app-entity-selector-dialog
-        [visible]="showActorSelector"
-        [projectName]="projectName"
-        entityType="Actor"
-        [excludeIds]="existingActorIds()"
-        (selected)="onActorSelected($event)"
-        (closed)="showActorSelector = false" />
-
-      <app-entity-selector-dialog
-        [visible]="showReferrerSelector"
-        [projectName]="projectName"
-        entityType="UseCase"
-        title="Add to Use Case"
-        [excludeIds]="existingReferrerIds()"
-        (selected)="onReferrerSelected($event)"
-        (closed)="showReferrerSelector = false" />
-
-      <!--
-        Annotations render against a persisted entity, so they stay outside the wizard
-        and appear once the story exists rather than as a dead panel during create.
-      -->
-      @if (storyId != null) {
-        <app-annotations-section
-          (resolved)="onIssueResolved()"
-          [projectName]="projectName"
-          entityType="Story"
-          [entityId]="storyId"
-          />
-          <app-sources-section
+            <ng-container [ngTemplateOutlet]="goalsSection"
+                          [ngTemplateOutletContext]="{ heading: true }" />
+            <ng-container [ngTemplateOutlet]="actorsSection"
+                          [ngTemplateOutletContext]="{ heading: true }" />
+            <ng-container [ngTemplateOutlet]="criteriaSection" />
+            <ng-container [ngTemplateOutlet]="referencedBySection"
+                          [ngTemplateOutletContext]="{ heading: true }" />
+          }
+        </ng-template>
+        <ng-container ngProjectAs="[after]">
+          <app-entity-selector-dialog
+            [visible]="showGoalSelector"
             [projectName]="projectName"
-            entityType="Story"
-            [entityId]="storyId"
-            />
-      }
+            entityType="Goal"
+            [excludeIds]="existingGoalIds()"
+            (selected)="onGoalSelected($event)"
+            (closed)="showGoalSelector = false" />
 
-      <p-confirmDialog />
+          <app-entity-selector-dialog
+            [visible]="showActorSelector"
+            [projectName]="projectName"
+            entityType="Actor"
+            [excludeIds]="existingActorIds()"
+            (selected)="onActorSelected($event)"
+            (closed)="showActorSelector = false" />
+
+          <app-entity-selector-dialog
+            [visible]="showScenarioSelector"
+            [projectName]="projectName"
+            entityType="Scenario"
+            title="Add a Scenario"
+            [excludeIds]="existingScenarioIds()"
+            (selected)="onScenarioSelected($event)"
+            (closed)="showScenarioSelector = false" />
+
+          <app-entity-selector-dialog
+            [visible]="showReferrerSelector"
+            [projectName]="projectName"
+            entityType="UseCase"
+            title="Add to Use Case"
+            [excludeIds]="existingReferrerIds()"
+            (selected)="onReferrerSelected($event)"
+            (closed)="showReferrerSelector = false" />
+
+          <p-confirmDialog />
+        </ng-container>
+      </app-entity-editor>
 
       <!--
         Shared bodies, used by both the wizard step and the edit view so the two modes
@@ -263,9 +250,10 @@ const STALE_VERSION_MESSAGE =
 
         <app-field label="Text" [control]="detailsForm.controls.text" [divider]="false"
                    [submitted]="submitted()">
-          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" rows="4" [autoResize]="true"
+          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" rows="4" appAutoGrow
                     placeholder="Story text" data-testid="story-text"></textarea>
         </app-field>
+        <app-terms-used [projectName]="projectName" [name]="detailsForm.controls.name.value" [text]="detailsForm.controls.text.value" />
       </ng-template>
 
       <ng-template #goalsSection let-heading="heading">
@@ -302,6 +290,34 @@ const STALE_VERSION_MESSAGE =
         </app-relationship-section>
       </ng-template>
 
+      <!--
+        #578: the scenarios that realize the story are its acceptance criteria. The requirements
+        (EARS) report reads each one's steps as WHEN / THE SYSTEM SHALL.
+      -->
+      <ng-template #criteriaSection>
+        <app-relationship-section #storyScenariosSection
+          title="Acceptance Criteria"
+          description="The scenarios that realize this story, in order."
+          [items]="story()?.scenarios ?? []" [headers]="['Scenario']"
+          [canAdd]="canEdit() && storyId != null"
+          addLabel="Add Scenario" addTestid="story-add-scenario"
+          removeTestid="story-remove-scenario" rowTestid="story-scenario-row" testid="story-scenarios"
+          emptyText="No scenarios yet. Create one for this story or add one the project has."
+          [removeAriaLabel]="scenarioRemoveAria" [trackBy]="refTrackBy"
+          (add)="showScenarioSelector = true" (remove)="onRemoveScenario($event)">
+          <ng-template #row let-sc>
+            <td><a class="entity-link" data-testid="story-scenario-link" [routerLink]="['/projects', projectName, 'scenarios', sc.id]">{{ sc.name }}</a></td>
+          </ng-template>
+        </app-relationship-section>
+        @if (canEdit() && storyId != null) {
+          <div class="form-actions">
+            <p-button label="Create a scenario for this story" icon="pi pi-plus" size="small"
+                      [outlined]="true" data-testid="story-create-scenario"
+                      (onClick)="onCreateScenario()" />
+          </div>
+        }
+      </ng-template>
+
       <ng-template #referencedBySection let-heading="heading">
         <app-relationship-section #storyReferencedBySection
           title="Referenced By" [showHeading]="heading"
@@ -327,8 +343,6 @@ const STALE_VERSION_MESSAGE =
     </div>
   `,
   styles: [`
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-    .page-actions { display: flex; gap: 0.5rem; }
     .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
     .section { margin-top: 1.5rem; }
     .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; gap: 0.5rem; }
@@ -363,6 +377,27 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
    */
   loading = signal(true);
   loadError = signal<string | null>(null);
+  /** #525: the story read answered 404 (deleted, or never existed). */
+  notFound = signal(false);
+  /** #501: the review status and approval, from the last read or save. */
+  readonly review = signal<ReviewDto | null>(null);
+  /** #542: the key the entity is cited by; shown in the header with a copy button. */
+  readonly entityKey = signal<string | null>(null);
+
+  /** #501: a review command's result: its version and status, without touching the form. */
+  onReviewChanged(entity: ReviewedEntity): void {
+    this.version = entity.version;
+    this.takeReview(entity);
+  }
+
+  /** #501: take the review status from a DTO that carries one. */
+  private takeReview(dto: { review?: ReviewDto | null; entityKey?: string | null } | null | undefined): void {
+    if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+    // #542: the key never changes, so any DTO that carries it will do.
+    if (dto?.entityKey) this.entityKey.set(dto.entityKey);
+  }
+  readonly editorState = computed<EntityEditorState>(() =>
+    this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   saving = signal(false);
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('Story'));
@@ -402,6 +437,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   wizardStep = 'details';
 
   showGoalSelector = false;
+  showScenarioSelector = false;
   showActorSelector = false;
   showReferrerSelector = false;
   storyTypeOptions = [
@@ -411,7 +447,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
   projectName = '';
   storyId: number | null = null;
-  private version: number | null = null;
+  protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
 
@@ -445,6 +481,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         this.story.set(null);
         this.storyId = null;
         this.version = null;
+        this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
         this.detailsForm.reset({ name: '', storyType: 'Success', primaryActorName: '', text: '' });
@@ -461,7 +498,13 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
       if (!newIsNew) {
         this.isNew.set(false);
-        this.storyId = +idParam;
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.notFound.set(true);
+          return;
+        }
+        this.storyId = parsedId;
         this.loadStory();
       }
     });
@@ -538,6 +581,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
     if (skeleton) {
       this.loading.set(true);
       this.loadError.set(null);
+      this.notFound.set(false);
     }
     try {
       const s = await this.storyService.getStory(this.projectName, this.storyId!);
@@ -545,6 +589,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       // 409 on the next save.
       this.story.set(s);
       this.version = s.version;
+      this.takeReview(s);
       if (!this.hasUnsavedChanges()) {
         this.storyName.set(s.name);
         this.detailsForm.reset({
@@ -554,8 +599,10 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
           text: s.text,
         });
       }
-    } catch {
-      if (skeleton) {
+    } catch (e) {
+      if (skeleton && isNotFound(e)) {
+        this.notFound.set(true);
+      } else if (skeleton) {
         this.loadError.set('Failed to load story.');
       } else {
         this.showError('Failed to load story.');
@@ -609,6 +656,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       return;
     }
     this.version = entity.version;
+    this.takeReview(entity);
     this.story.set(entity);
   }
 
@@ -705,6 +753,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       if (saved) {
         this.storyId = saved.id;
         this.version = saved.version;
+        this.takeReview(saved);
         this.storyName.set(saved.name);
       }
       this.detailsForm.markAsPristine();
@@ -805,6 +854,60 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   @ViewChild('storyGoalsSection') storyGoalsSection?: RelationshipSectionComponent<EntityReferenceDto>;
   @ViewChild('storyActorsSection') storyActorsSection?: RelationshipSectionComponent<EntityReferenceDto>;
   @ViewChild('storyReferencedBySection') storyReferencedBySection?: RelationshipSectionComponent<EntityReferenceDto>;
+  @ViewChild('storyScenariosSection') storyScenariosSection?: RelationshipSectionComponent<EntityReferenceDto>;
+  scenarioRemoveAria = (sc: EntityReferenceDto): string => 'Remove scenario ' + sc.name;
+
+  existingScenarioIds(): number[] {
+    return (this.story()?.scenarios ?? [])
+      .filter(sc => sc.id != null)
+      .map(sc => sc.id!);
+  }
+
+  /** #578: a new scenario, named for the story, that realizes it once it is created. */
+  onCreateScenario(): void {
+    this.router.navigate(['/projects', this.projectName, 'scenarios', 'new'], {
+      queryParams: { story: this.storyId, scenarioName: this.storyName() || this.story()?.name || '' },
+    });
+  }
+
+  async onScenarioSelected(ref: EntityReferenceDto): Promise<void> {
+    this.showScenarioSelector = false;
+    try {
+      const result = await this.commandService.execute('AddScenarioToStory', {
+        projectName: this.projectName,
+        storyId: this.storyId,
+        scenarioId: ref.id
+      });
+      if (result.success) {
+        this.applyAssociationResult(result.entity as StoryDto | null);
+        this.messageService.add({ severity: 'success', summary: 'Scenario added', detail: 'Scenario added.' });
+        this.storyScenariosSection?.announceAdded(ref.name);
+      } else {
+        this.showError(result.error ?? 'Failed to add scenario.');
+      }
+    } catch {
+      this.showError('Failed to add scenario.');
+    }
+  }
+
+  async onRemoveScenario(ref: EntityReferenceDto): Promise<void> {
+    try {
+      const result = await this.commandService.execute('RemoveScenarioFromStory', {
+        projectName: this.projectName,
+        storyId: this.storyId,
+        scenarioId: ref.id
+      });
+      if (result.success) {
+        this.applyAssociationResult(result.entity as StoryDto | null);
+        this.messageService.add({ severity: 'success', summary: 'Scenario removed', detail: 'Scenario removed.' });
+        this.storyScenariosSection?.announceRemoved(ref.name);
+      } else {
+        this.showError(result.error ?? 'Failed to remove scenario.');
+      }
+    } catch {
+      this.showError('Failed to remove scenario.');
+    }
+  }
   /** Accessible names + row identity for the relationship lists. */
   goalRemoveAria = (g: EntityReferenceDto): string => 'Remove goal ' + g.name;
   actorRemoveAria = (a: EntityReferenceDto): string => 'Remove actor ' + a.name;

@@ -11,24 +11,37 @@ const byPath = (p: string) => children.find(c => c.path === p);
 const EXPECTED = [
   '', 'account', 'settings',
   'users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
+  'organizations', 'organizations/:name/definitions', 'organizations/:name/definitions/:key',
   'projects', 'projects/new',
   'projects/:name/stakeholders', 'projects/:name/stakeholders/:stakeholderId',
   'projects/:name/goals', 'projects/:name/goals/:goalId',
   'projects/:name/stories', 'projects/:name/stories/:storyId',
   'projects/:name/actors', 'projects/:name/actors/:actorId',
   'projects/:name/scenarios', 'projects/:name/scenarios/:scenarioId',
+  'projects/:name/steps',
   'projects/:name/steps/:stepId',
   'projects/:name/use-cases', 'projects/:name/use-cases/:useCaseId',
+  // #584
+  'projects/:name/model', 'projects/:name/model/elements/:elementId',
+  'projects/:name/model/relationships/:relationshipId',
   'projects/:name/terms', 'projects/:name/terms/:termId',
   'projects/:name/dictionary',
   'projects/:name/definitions', 'projects/:name/definitions/:key',
   'projects/:name/reports', 'projects/:name/reports/:reportId',
   'projects/:name/open-issues',
+  'projects/:name/traceability',
+  'projects/:name/baselines',
+  'projects/:name/baselines/compare',
+  'projects/:name/imports', 'projects/:name/imports/:id',
+  'projects/:name/search',
   'projects/:name/edit',
   'projects/:name',
+  // #514
+  'domains', 'domains/:key',
 ];
 
-const ADMIN = ['users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance'];
+const ADMIN = ['users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
+  'organizations', 'organizations/:name/definitions', 'organizations/:name/definitions/:key'];
 const EDITORS = [
   'account', 'users/:username', 'projects/new', 'projects/:name/edit',
   'projects/:name/stakeholders/:stakeholderId', 'projects/:name/goals/:goalId',
@@ -36,6 +49,8 @@ const EDITORS = [
   'projects/:name/scenarios/:scenarioId', 'projects/:name/use-cases/:useCaseId',
   'projects/:name/terms/:termId', 'projects/:name/reports/:reportId',
   'projects/:name/definitions/:key', 'projects/:name/steps/:stepId',
+  'organizations/:name/definitions/:key',
+  'projects/:name/model/elements/:elementId', 'projects/:name/model/relationships/:relationshipId',
 ];
 
 describe('app routes (#142)', () => {
@@ -48,6 +63,10 @@ describe('app routes (#142)', () => {
 
   it('covers every expected child path exactly once', () => {
     expect([...children.map(c => c.path)].sort()).toEqual([...EXPECTED].sort());
+  });
+
+  it('leaves the domain pages open to anyone signed in (#514)', () => {
+    for (const p of ['domains', 'domains/:key']) expect(byPath(p)?.canActivate, p).toBeUndefined();
   });
 
   it('gates admin routes with adminGuard', () => {

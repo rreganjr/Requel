@@ -34,8 +34,10 @@ import com.rreganjr.requel.service.api.dto.DeleteProjectDictionaryWordInput;
 import com.rreganjr.requel.service.api.dto.DictionaryWordDto;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -177,6 +179,18 @@ public class ProjectCommandRegistrar {
         this.projectRepository = projectRepository;
         this.registry = registry;
         this.dictionaryRepository = dictionaryRepository;
+    }
+
+    /**
+     * Issue #370: a definition command writes a project's definitions, or an organization's when
+     * organizationName is given (the command refuses both or neither).
+     */
+    private void definitionScope(com.rreganjr.requel.project.command.AssistantDefinitionCommand c,
+            String projectName, String organizationName) {
+        if (projectName != null && !projectName.isBlank()) {
+            c.setProject(projectRepository.findProjectByName(projectName));
+        }
+        c.setOrganizationName(organizationName);
     }
 
     @PostConstruct
@@ -567,6 +581,139 @@ public class ProjectCommandRegistrar {
                     c.setExpectedVersion(i.version()); // #296: was accepted and dropped
                 });
 
+        // #583 Relationships
+        registry.register("EditModelRelationship",
+                com.rreganjr.requel.service.api.dto.EditModelRelationshipInput.class,
+                factory::newEditModelRelationshipCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.EditModelRelationshipCommand c = (com.rreganjr.requel.project.command.EditModelRelationshipCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.EditModelRelationshipInput i = (com.rreganjr.requel.service.api.dto.EditModelRelationshipInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    if (i.relationshipId() != null) {
+                        c.setModelRelationship(findModelRelationshipById(project, i.relationshipId()));
+                        c.setExpectedVersion(i.version());
+                    }
+                    if (i.fromId() != null) {
+                        c.setFrom(findRelationshipEnd(project, i.fromType(), i.fromId(), "fromType"));
+                    }
+                    if (i.toId() != null) {
+                        c.setTo(findRelationshipEnd(project, i.toType(), i.toId(), "toType"));
+                    }
+                    c.setText(i.description());
+                    c.setTechnology(i.technology());
+                    if (i.useCaseIds() != null) {
+                        List<UseCase> useCases = new java.util.ArrayList<>();
+                        for (Long useCaseId : i.useCaseIds()) {
+                            useCases.add(findUseCaseById(project, useCaseId));
+                        }
+                        c.setUseCases(useCases);
+                    }
+                    c.setProjectOrDomain(project);
+                },
+                null,
+                cmd -> ProjectQueryController.toModelRelationshipDto(
+                        ((com.rreganjr.requel.project.command.EditModelRelationshipCommand) cmd).getModelRelationship(), true));
+
+        registry.register("DeleteModelRelationship",
+                com.rreganjr.requel.service.api.dto.DeleteModelRelationshipInput.class,
+                factory::newDeleteModelRelationshipCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.DeleteModelRelationshipCommand c = (com.rreganjr.requel.project.command.DeleteModelRelationshipCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.DeleteModelRelationshipInput i = (com.rreganjr.requel.service.api.dto.DeleteModelRelationshipInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setModelRelationship(findModelRelationshipById(project, i.relationshipId()));
+                    c.setExpectedVersion(i.version());
+                });
+
+        registry.register("AddUseCaseToRelationship",
+                com.rreganjr.requel.service.api.dto.AddUseCaseToRelationshipInput.class,
+                factory::newAddUseCaseToRelationshipCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand c = (com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.AddUseCaseToRelationshipInput i = (com.rreganjr.requel.service.api.dto.AddUseCaseToRelationshipInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setModelRelationship(findModelRelationshipById(project, i.relationshipId()));
+                    c.setUseCase(findUseCaseById(project, i.useCaseId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toModelRelationshipDto(
+                        ((com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand) cmd).getModelRelationship(), true));
+
+        registry.register("RemoveUseCaseFromRelationship",
+                com.rreganjr.requel.service.api.dto.RemoveUseCaseFromRelationshipInput.class,
+                factory::newRemoveUseCaseFromRelationshipCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand c = (com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.RemoveUseCaseFromRelationshipInput i = (com.rreganjr.requel.service.api.dto.RemoveUseCaseFromRelationshipInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setModelRelationship(findModelRelationshipById(project, i.relationshipId()));
+                    c.setUseCase(findUseCaseById(project, i.useCaseId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toModelRelationshipDto(
+                        ((com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand) cmd).getModelRelationship(), true));
+
+        // #582 Solution elements
+        registry.register("EditSolutionElement",
+                com.rreganjr.requel.service.api.dto.EditSolutionElementInput.class,
+                factory::newEditSolutionElementCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.EditSolutionElementCommand c =
+                            (com.rreganjr.requel.project.command.EditSolutionElementCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.EditSolutionElementInput i =
+                            (com.rreganjr.requel.service.api.dto.EditSolutionElementInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    if (i.solutionElementId() != null) {
+                        c.setSolutionElement(findSolutionElementById(project, i.solutionElementId()));
+                        c.setExpectedVersion(i.version());
+                    }
+                    c.setName(i.name());
+                    c.setText(i.description());
+                    if (i.kind() != null) {
+                        c.setKind(com.rreganjr.requel.project.SolutionElementKind.parse(i.kind()));
+                    }
+                    if (i.parentId() != null) {
+                        c.setParent(findSolutionElementById(project, i.parentId()));
+                    }
+                    c.setTechnology(i.technology());
+                    c.setExternal(i.external());
+                    c.setProjectOrDomain(project);
+                },
+                null,
+                cmd -> ProjectQueryController.toSolutionElementDto(
+                        ((com.rreganjr.requel.project.command.EditSolutionElementCommand) cmd)
+                                .getSolutionElement(), true));
+
+        registry.register("MoveSolutionElement",
+                com.rreganjr.requel.service.api.dto.MoveSolutionElementInput.class,
+                factory::newMoveSolutionElementCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.MoveSolutionElementCommand c =
+                            (com.rreganjr.requel.project.command.MoveSolutionElementCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.MoveSolutionElementInput i =
+                            (com.rreganjr.requel.service.api.dto.MoveSolutionElementInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setSolutionElement(findSolutionElementById(project, i.solutionElementId()));
+                    c.setParent(i.parentId() == null ? null : findSolutionElementById(project, i.parentId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toSolutionElementDto(
+                        ((com.rreganjr.requel.project.command.MoveSolutionElementCommand) cmd)
+                                .getSolutionElement(), true));
+
+        registry.register("DeleteSolutionElement",
+                com.rreganjr.requel.service.api.dto.DeleteSolutionElementInput.class,
+                factory::newDeleteSolutionElementCommand,
+                (cmd, input) -> {
+                    com.rreganjr.requel.project.command.DeleteSolutionElementCommand c =
+                            (com.rreganjr.requel.project.command.DeleteSolutionElementCommand) cmd;
+                    com.rreganjr.requel.service.api.dto.DeleteSolutionElementInput i =
+                            (com.rreganjr.requel.service.api.dto.DeleteSolutionElementInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setSolutionElement(findSolutionElementById(project, i.solutionElementId()));
+                    c.setExpectedVersion(i.version());
+                });
+
         // Use Cases & Scenarios
         registry.register("EditUseCase", EditUseCaseInput.class,
                 factory::newEditUseCaseCommand,
@@ -575,16 +722,20 @@ public class ProjectCommandRegistrar {
                     EditUseCaseInput i = (EditUseCaseInput) input;
                     Project project = projectRepository.findProjectByName(i.projectName());
                     c.setProjectOrDomain(project);
+                    UseCase existingUseCase = null;
                     if (i.useCaseId() != null) {
-                        c.setUseCase(findUseCaseById(project, i.useCaseId()));
+                        existingUseCase = findUseCaseById(project, i.useCaseId());
+                        c.setUseCase(existingUseCase);
                         c.setExpectedVersion(i.version());
                     }
                     c.setName(i.name());
                     if (i.text() != null) c.setText(i.text());
                     if (i.primaryActorName() != null) c.setPrimaryActorName(i.primaryActorName());
-                    // No steps on this input, so leave them null: a non-null (even empty) list
-                    // replaces the primary scenario's steps, which is how every use-case save
-                    // used to wipe them (#325).
+                    // Absent steps stay null: a non-null (even empty) list replaces the primary
+                    // scenario's steps, which is how every use-case save used to wipe them
+                    // (#325). #503: a list is the primary scenario's whole step list.
+                    c.setStepCommands(i.steps() == null ? null
+                            : stepCommands(project, primaryStepsByName(existingUseCase, i.steps())));
                 },
                 null,
                 cmd -> ProjectQueryController.toUseCaseDetailDto(((EditUseCaseCommand) cmd).getUseCase()));
@@ -600,6 +751,35 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toUseCaseDetailDto(((AddScenarioToUseCaseCommand) cmd).getUseCase()));
+
+        // #578: a story's acceptance criteria
+        registry.register("AddScenarioToStory",
+                com.rreganjr.requel.service.api.dto.AddScenarioToStoryInput.class,
+                factory::newAddScenarioToStoryCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.AddScenarioToStoryCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.AddScenarioToStoryInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setStory(findStoryById(project, i.storyId()));
+                    c.setScenario(findScenarioById(project, i.scenarioId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toStoryDetailDto(
+                        ((com.rreganjr.requel.project.command.AddScenarioToStoryCommand) cmd).getStory()));
+
+        registry.register("RemoveScenarioFromStory",
+                com.rreganjr.requel.service.api.dto.RemoveScenarioFromStoryInput.class,
+                factory::newRemoveScenarioFromStoryCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.RemoveScenarioFromStoryCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.RemoveScenarioFromStoryInput) input;
+                    Project project = projectRepository.findProjectByName(i.projectName());
+                    c.setStory(findStoryById(project, i.storyId()));
+                    c.setScenario(findScenarioById(project, i.scenarioId()));
+                },
+                null,
+                cmd -> ProjectQueryController.toStoryDetailDto(
+                        ((com.rreganjr.requel.project.command.RemoveScenarioFromStoryCommand) cmd).getStory()));
 
         registry.register("RemoveScenarioFromUseCase", RemoveScenarioFromUseCaseInput.class,
                 factory::newRemoveScenarioFromUseCaseCommand,
@@ -625,6 +805,47 @@ public class ProjectCommandRegistrar {
                 null,
                 cmd -> ProjectQueryController.toUseCaseDetailDto(((SetPrimaryScenarioOnUseCaseCommand) cmd).getUseCase()));
 
+        // #501: review status and approval of goals, stories, use cases, scenarios, actors and
+        // glossary terms. Each returns the entity's own DTO, so its editors get the SSE refresh.
+        registry.register("SetReviewStatus", com.rreganjr.requel.service.api.dto.ReviewStatusInput.class,
+                factory::newSetReviewStatusCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.SetReviewStatusCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.ReviewStatusInput) input;
+                    c.setEntity(findReviewable(projectRepository.findProjectByName(i.projectName()),
+                            i.entityType(), i.entityId()));
+                    c.setStatus(com.rreganjr.requel.project.ReviewStatus.parse(i.status())
+                            .orElseThrow(() -> new IllegalArgumentException(
+                                    "status must be Draft or InReview: " + i.status())));
+                    c.setExpectedVersion(i.version());
+                },
+                null,
+                cmd -> reviewableDto(((com.rreganjr.requel.project.command.ReviewCommand) cmd).getEntity()));
+
+        registry.register("Approve", com.rreganjr.requel.service.api.dto.ApproveInput.class,
+                factory::newApproveCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.ApproveCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.ApproveInput) input;
+                    c.setEntity(findReviewable(projectRepository.findProjectByName(i.projectName()),
+                            i.entityType(), i.entityId()));
+                    c.setExpectedVersion(i.version());
+                },
+                null,
+                cmd -> reviewableDto(((com.rreganjr.requel.project.command.ReviewCommand) cmd).getEntity()));
+
+        registry.register("RevokeApproval", com.rreganjr.requel.service.api.dto.RevokeApprovalInput.class,
+                factory::newRevokeApprovalCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.RevokeApprovalCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.RevokeApprovalInput) input;
+                    c.setEntity(findReviewable(projectRepository.findProjectByName(i.projectName()),
+                            i.entityType(), i.entityId()));
+                    c.setExpectedVersion(i.version());
+                },
+                null,
+                cmd -> reviewableDto(((com.rreganjr.requel.project.command.ReviewCommand) cmd).getEntity()));
+
         registry.register("EditScenario", EditScenarioInput.class,
                 factory::newEditScenarioCommand,
                 (cmd, input) -> {
@@ -639,55 +860,11 @@ public class ProjectCommandRegistrar {
                     if (i.name() != null) c.setName(i.name());
                     if (i.text() != null) c.setText(i.text());
                     if (i.scenarioTypeName() != null) c.setScenarioTypeName(i.scenarioTypeName());
+                    c.setActorRoleName(i.actorRole());
+                    c.setActorName(i.actorName());
 
-                    List<EditScenarioStepCommand> stepCmds = new ArrayList<>();
-                    if (i.steps() != null) {
-                        for (EditStepInput si : i.steps()) {
-                            if (si.isScenario() && si.stepId() == null) {
-                                // New sub-scenario — create inline
-                                EditScenarioCommand subCmd = (EditScenarioCommand) factory.newEditScenarioCommand();
-                                subCmd.setProjectOrDomain(project);
-                                subCmd.setName(si.name());
-                                if (si.text() != null) subCmd.setText(si.text());
-                                subCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
-                                subCmd.setStepCommands(new ArrayList<>());
-                                stepCmds.add(subCmd);
-                            } else if (si.isScenario()) {
-                                // Existing sub-scenario reference — pass through as a step update
-                                // using EditScenarioStepCommand so we don't clear its own step list
-                                EditScenarioStepCommand subCmd = factory.newEditScenarioStepCommand();
-                                Scenario existingSub = findScenarioById(project, si.stepId());
-                                subCmd.setProjectOrDomain(project);
-                                subCmd.setStep(existingSub);
-                                subCmd.setName(si.name() != null ? si.name() : existingSub.getName());
-                                subCmd.setText(si.text() != null ? si.text() : existingSub.getText());
-                                subCmd.setScenarioTypeName(si.scenarioTypeName() != null
-                                        ? si.scenarioTypeName() : existingSub.getType().name());
-                                stepCmds.add(subCmd);
-                            } else if (si.stepId() == null) {
-                                // New plain step
-                                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
-                                stepCmd.setProjectOrDomain(project);
-                                stepCmd.setName(si.name());
-                                if (si.text() != null) stepCmd.setText(si.text());
-                                stepCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
-                                stepCmds.add(stepCmd);
-                            } else {
-                                // Existing plain step
-                                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
-                                Step existingStep = findStepByIdAcrossScenarios(project, si.stepId());
-                                stepCmd.setProjectOrDomain(project);
-                                stepCmd.setStep(existingStep);
-                                stepCmd.setName(si.name() != null ? si.name() : existingStep.getName());
-                                stepCmd.setText(si.text() != null ? si.text() : existingStep.getText());
-                                stepCmd.setScenarioTypeName(si.scenarioTypeName() != null
-                                        ? si.scenarioTypeName() : existingStep.getType().name());
-                                stepCmds.add(stepCmd);
-                            }
-                        }
-                    }
                     // Absent steps leave the list as it is; [] removes them all (#325).
-                    c.setStepCommands(i.steps() != null ? stepCmds : null);
+                    c.setStepCommands(i.steps() != null ? stepCommands(project, i.steps()) : null);
                 },
                 null,
                 cmd -> ProjectQueryController.toScenarioDetailDto(((EditScenarioCommand) cmd).getScenario()));
@@ -733,6 +910,8 @@ public class ProjectCommandRegistrar {
                     if (i.text() != null) c.setText(i.text());
                     c.setScenarioTypeName(i.scenarioTypeName() != null
                             ? i.scenarioTypeName() : step.getType().name());
+                    c.setActorRoleName(i.actorRole());
+                    c.setActorName(i.actorName());
                 },
                 null,
                 cmd -> ProjectQueryController.toStepDetailDto(((EditScenarioStepCommand) cmd).getStep()));
@@ -766,6 +945,11 @@ public class ProjectCommandRegistrar {
                     c.setName(step.getName());
                     c.setText(step.getText());
                     c.setScenarioTypeName(step.getType().name());
+                    // #468: the scenario's name keeps the step's actor role.
+                    if (step.getActorRole() != null) {
+                        c.setActorRoleName(step.getActorRole().name());
+                        if (step.getActor() != null) c.setActorName(step.getActor().getName());
+                    }
                 },
                 null,
                 cmd -> ProjectQueryController.toScenarioDetailDto(
@@ -863,6 +1047,58 @@ public class ProjectCommandRegistrar {
                     c.setIgnoredFindingId(i.ignoredFindingId());
                 });
 
+        // #500: baselines.
+        registry.register("CreateBaseline",
+                com.rreganjr.requel.service.api.dto.CreateBaselineInput.class,
+                factory::newCreateBaselineCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.CreateBaselineCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.CreateBaselineInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setName(i.name());
+                },
+                null,
+                cmd -> com.rreganjr.requel.service.baseline.BaselineDtos.of(
+                        ((com.rreganjr.requel.project.command.CreateBaselineCommand) cmd).getBaseline()));
+
+        registry.register("EditBaseline",
+                com.rreganjr.requel.service.api.dto.EditBaselineInput.class,
+                factory::newEditBaselineCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.EditBaselineCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.EditBaselineInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setBaselineId(i.baselineId());
+                    c.setName(i.name());
+                },
+                null,
+                cmd -> com.rreganjr.requel.service.baseline.BaselineDtos.of(
+                        ((com.rreganjr.requel.project.command.EditBaselineCommand) cmd).getBaseline()));
+
+        registry.register("DeleteBaseline",
+                com.rreganjr.requel.service.api.dto.DeleteBaselineInput.class,
+                factory::newDeleteBaselineCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.DeleteBaselineCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.DeleteBaselineInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setBaselineId(i.baselineId());
+                });
+
+        registry.register("RestoreBaseline",
+                com.rreganjr.requel.service.api.dto.RestoreBaselineInput.class,
+                factory::newRestoreBaselineCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.RestoreBaselineCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.RestoreBaselineInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setBaselineId(i.baselineId());
+                    c.setNewName(i.newName());
+                },
+                null,
+                cmd -> toDto(((com.rreganjr.requel.project.command.RestoreBaselineCommand) cmd)
+                        .getRestoredProject()));
+
         registry.register("EditProjectAssistantSetting",
                 com.rreganjr.requel.service.api.dto.EditProjectAssistantSettingInput.class,
                 factory::newEditProjectAssistantSettingCommand,
@@ -874,14 +1110,15 @@ public class ProjectCommandRegistrar {
                     c.setEnabled(i.enabled());
                 });
 
-        // Issue #264: authoring the project's assistant definitions (AssistantDefinition[Edit]).
+        // Issue #264: authoring the project's assistant definitions (AssistantDefinition[Edit]);
+        // #370: or, with organizationName, an organization's (SystemAdmin).
         registry.register("CreateAssistantDefinition",
                 com.rreganjr.requel.service.api.dto.CreateAssistantDefinitionInput.class,
                 factory::newCreateAssistantDefinitionCommand,
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.CreateAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                     c.setDraft(com.rreganjr.requel.service.query.AssistantDefinitionDtos.toDraft(
                             i.kind(), i.key(), i.displayName(), i.scope(), i.contextProviders(),
@@ -896,7 +1133,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.EditAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                     c.setLockVersion(i.version());
                     c.setDraft(com.rreganjr.requel.service.query.AssistantDefinitionDtos.toDraft(
@@ -912,7 +1149,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.ForkAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                 },
                 null, AssistantDefinitionResults::definition);
@@ -923,7 +1160,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.RevertAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                     c.setLockVersion(i.version());
                 });
@@ -934,7 +1171,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     var c = (com.rreganjr.requel.project.command.AssistantDefinitionCommand) cmd;
                     var i = (com.rreganjr.requel.service.api.dto.DeleteAssistantDefinitionInput) input;
-                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    definitionScope(c, i.projectName(), i.organizationName());
                     c.setKey(i.key());
                     c.setLockVersion(i.version());
                 });
@@ -973,6 +1210,8 @@ public class ProjectCommandRegistrar {
         registry.register("EditAddWordToGlossaryPosition", factory::newEditAddWordToGlossaryPositionCommand);
         registry.register("EditAddActorToProjectPosition", factory::newEditAddActorToProjectPositionCommand);
         registry.register("EditMergeStepsPosition", factory::newEditMergeStepsPositionCommand); // #472
+        registry.register("EditSetStepActorPosition", factory::newEditSetStepActorPositionCommand); // #468
+        registry.register("EditAddActorToUseCasePosition", factory::newEditAddActorToUseCasePositionCommand); // #468
         registry.register("ReplaceGlossaryTerm", factory::newReplaceGlossaryTermCommand);
 
         // Reports
@@ -1040,6 +1279,43 @@ public class ProjectCommandRegistrar {
             }
         }
         throw new NotFoundInputException("Stakeholder not found: " + stakeholderId);
+    }
+
+    /** #501: the reviewable an input names, by its type and id within the project. */
+    static com.rreganjr.requel.project.Reviewable findReviewable(Project project, String entityType,
+            Long entityId) {
+        if (entityType == null) {
+            throw new IllegalArgumentException("entityType is required");
+        }
+        return switch (entityType) {
+            case "Goal" -> findGoalById(project, entityId);
+            case "Story" -> findStoryById(project, entityId);
+            case "UseCase" -> findUseCaseById(project, entityId);
+            case "Scenario" -> findScenarioById(project, entityId);
+            case "Actor" -> findActorById(project, entityId);
+            case "GlossaryTerm" -> findTermById(project, entityId);
+            case "SolutionElement" -> findSolutionElementById(project, entityId); // #582
+            case "ModelRelationship" -> findModelRelationshipById(project, entityId); // #583
+            default -> throw new IllegalArgumentException("entityType must be Goal, Story, UseCase,"
+                    + " Scenario, Actor, GlossaryTerm, SolutionElement or ModelRelationship: " + entityType);
+        };
+    }
+
+    /** #501: a reviewable's own detail DTO (GoalDto and so on). */
+    static Object reviewableDto(com.rreganjr.requel.project.Reviewable entity) {
+        if (entity instanceof Goal g) return ProjectQueryController.toGoalDetailDto(g);
+        if (entity instanceof Story st) return ProjectQueryController.toStoryDetailDto(st);
+        if (entity instanceof UseCase uc) return ProjectQueryController.toUseCaseDetailDto(uc);
+        if (entity instanceof Scenario sc) return ProjectQueryController.toScenarioDetailDto(sc);
+        if (entity instanceof Actor a) return ProjectQueryController.toActorDetailDto(a);
+        if (entity instanceof GlossaryTerm t) return ProjectQueryController.toGlossaryTermDetailDto(t);
+        if (entity instanceof com.rreganjr.requel.project.SolutionElement e) {
+            return ProjectQueryController.toSolutionElementDto(e, true); // #582
+        }
+        if (entity instanceof com.rreganjr.requel.project.ModelRelationship r) {
+            return ProjectQueryController.toModelRelationshipDto(r, true); // #583
+        }
+        throw new IllegalStateException("not a reviewable: " + entity);
     }
 
     private static Goal findGoalById(Project project, Long goalId) {
@@ -1134,6 +1410,91 @@ public class ProjectCommandRegistrar {
                 "'" + containerType + "' is not a valid actor container type (expected Project, UseCase, or Story)");
     }
 
+    /**
+     * The step commands for a scenario's whole step list (EditScenario's steps, and since #503 a
+     * use case's primary scenario): new and existing plain steps and sub-scenarios.
+     */
+    private List<EditScenarioStepCommand> stepCommands(Project project, List<EditStepInput> steps) {
+        List<EditScenarioStepCommand> stepCmds = new ArrayList<>();
+        for (EditStepInput si : steps) {
+            if (si.isScenario() && si.stepId() == null) {
+                // New sub-scenario — create inline
+                EditScenarioCommand subCmd = (EditScenarioCommand) factory.newEditScenarioCommand();
+                subCmd.setProjectOrDomain(project);
+                subCmd.setName(si.name());
+                if (si.text() != null) subCmd.setText(si.text());
+                subCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
+                subCmd.setStepCommands(new ArrayList<>());
+                subCmd.setActorRoleName(si.actorRole());
+                subCmd.setActorName(si.actorName());
+                stepCmds.add(subCmd);
+            } else if (si.isScenario()) {
+                // Existing sub-scenario reference — pass through as a step update
+                // using EditScenarioStepCommand so we don't clear its own step list
+                EditScenarioStepCommand subCmd = factory.newEditScenarioStepCommand();
+                Scenario existingSub = findScenarioById(project, si.stepId());
+                subCmd.setProjectOrDomain(project);
+                subCmd.setStep(existingSub);
+                subCmd.setName(si.name() != null ? si.name() : existingSub.getName());
+                subCmd.setText(si.text() != null ? si.text() : existingSub.getText());
+                subCmd.setScenarioTypeName(si.scenarioTypeName() != null
+                        ? si.scenarioTypeName() : existingSub.getType().name());
+                subCmd.setActorRoleName(si.actorRole());
+                subCmd.setActorName(si.actorName());
+                stepCmds.add(subCmd);
+            } else if (si.stepId() == null) {
+                // New plain step
+                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
+                stepCmd.setProjectOrDomain(project);
+                stepCmd.setName(si.name());
+                if (si.text() != null) stepCmd.setText(si.text());
+                stepCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
+                stepCmd.setActorRoleName(si.actorRole());
+                stepCmd.setActorName(si.actorName());
+                stepCmds.add(stepCmd);
+            } else {
+                // Existing plain step
+                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
+                Step existingStep = findStepByIdAcrossScenarios(project, si.stepId());
+                stepCmd.setProjectOrDomain(project);
+                stepCmd.setStep(existingStep);
+                stepCmd.setName(si.name() != null ? si.name() : existingStep.getName());
+                stepCmd.setText(si.text() != null ? si.text() : existingStep.getText());
+                stepCmd.setScenarioTypeName(si.scenarioTypeName() != null
+                        ? si.scenarioTypeName() : existingStep.getType().name());
+                stepCmd.setActorRoleName(si.actorRole());
+                stepCmd.setActorName(si.actorName());
+                stepCmds.add(stepCmd);
+            }
+        }
+        return stepCmds;
+    }
+
+    /**
+     * #503: a use case's steps are given by name (an import, an upsert from a source), so a step
+     * with no id named like a plain step already in the primary scenario is that step: it is
+     * kept rather than refused as a name clash.
+     */
+    private static List<EditStepInput> primaryStepsByName(UseCase useCase, List<EditStepInput> steps) {
+        if (useCase == null || useCase.getScenario() == null) {
+            return steps;
+        }
+        Map<String, Step> existing = new HashMap<>();
+        for (Step step : useCase.getScenario().getSteps()) {
+            if (!(step instanceof Scenario) && step.getName() != null) {
+                existing.putIfAbsent(step.getName().trim().toLowerCase(java.util.Locale.ROOT), step);
+            }
+        }
+        List<EditStepInput> resolved = new ArrayList<>(steps.size());
+        for (EditStepInput si : steps) {
+            Step match = (si.stepId() == null && !si.isScenario() && si.name() != null)
+                    ? existing.remove(si.name().trim().toLowerCase(java.util.Locale.ROOT)) : null;
+            resolved.add(match == null ? si : new EditStepInput(match.getId(), si.name(), si.text(),
+                    si.scenarioTypeName(), false, si.actorRole(), si.actorName()));
+        }
+        return resolved;
+    }
+
     private static UseCase findUseCaseById(Project project, Long useCaseId) {
         for (UseCase uc : project.getUseCases()) {
             if (uc.getId().equals(useCaseId)) return uc;
@@ -1146,6 +1507,33 @@ public class ProjectCommandRegistrar {
             if (a.getId().equals(actorId)) return a;
         }
         throw new NotFoundInputException("Actor not found: " + actorId);
+    }
+
+    private static com.rreganjr.requel.project.ModelRelationship findModelRelationshipById(Project project, Long id) {
+        for (com.rreganjr.requel.project.ModelRelationship r : project.getModelRelationships()) {
+            if (r.getId().equals(id)) return r;
+        }
+        throw new NotFoundInputException("Relationship not found: " + id);
+    }
+
+    /** #583: an Actor or SolutionElement by id; the type is required with the id. */
+    private static com.rreganjr.requel.project.ProjectOrDomainEntity findRelationshipEnd(Project project,
+            String type, Long id, String field) {
+        if (type == null) {
+            throw new IllegalArgumentException(field + " is required with its id: Actor or SolutionElement.");
+        }
+        return switch (type) {
+            case "Actor" -> findActorById(project, id);
+            case "SolutionElement" -> findSolutionElementById(project, id);
+            default -> throw new IllegalArgumentException(field + " must be Actor or SolutionElement: " + type);
+        };
+    }
+
+    private static com.rreganjr.requel.project.SolutionElement findSolutionElementById(Project project, Long id) {
+        for (com.rreganjr.requel.project.SolutionElement e : project.getSolutionElements()) {
+            if (e.getId().equals(id)) return e;
+        }
+        throw new NotFoundInputException("SolutionElement not found: " + id);
     }
 
     private static List<EntityReferenceDto> refs(List<ReplaceTermTextCommand.Outcome> outcomes) {
@@ -1237,12 +1625,16 @@ public class ProjectCommandRegistrar {
                 project.getActors().size(),
                 project.getUseCases().size(),
                 project.getScenarios().size(),
+                projectRepository.countPlainSteps(project),
                 project.getGlossaryTerms().size(),
                 project.getReportGenerators().size(),
                 dictionaryRepository.countProjectWords(project.getId()),
                 // canDelete is only meaningful on the list query (ProjectQueryController),
                 // which resolves the caller; command-result DTOs report false.
-                false
+                false,
+                null,
+                project.getSolutionElements().size(),
+                project.getModelRelationships().size()
         );
     }
 

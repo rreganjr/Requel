@@ -1,0 +1,9 @@
+@startuml
+title Say <U+0022>hi<U+0022>; ~<b>now~</b>: A #1: <U+0022>quoted<U+0022>
+|Visitor|
+start
+:types ~*~*bold~*~*, a<U+005C>b and <U+0022>quotes<U+0022>;\nthen ~/~/ more;
+|System|
+:answers ~<ok> & ~-~- done;
+stop
+@enduml

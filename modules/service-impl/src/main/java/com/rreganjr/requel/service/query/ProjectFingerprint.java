@@ -87,6 +87,9 @@ public class ProjectFingerprint {
 		if (summary instanceof ObjectNode summaryNode) {
 			summaryNode.remove("reportGeneratorCount");
 			summaryNode.remove("dictionaryWordCount");
+			// #500: whether the caller may delete the project is about the caller, not the
+			// content; left in, two users would get different fingerprints of the same project.
+			summaryNode.remove("canDelete");
 		}
 		stripVersions(root);
 		root.set("sources", sources(project));

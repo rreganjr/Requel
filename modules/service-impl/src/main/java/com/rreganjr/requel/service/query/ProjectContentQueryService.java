@@ -57,6 +57,7 @@ import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.StepNames;
 import com.rreganjr.requel.project.Stakeholder;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
@@ -198,6 +199,13 @@ public class ProjectContentQueryService {
 				.map(s -> build.step(s)).toList();
 		List<GlossaryTermContentDto> glossary = sorted(project.getGlossaryTerms()).stream()
 				.map(t -> build.term(t)).toList();
+		List<com.rreganjr.requel.service.api.dto.SolutionElementContentDto> solutionElements =
+				com.rreganjr.requel.project.SolutionElements.inTreeOrder(project.getSolutionElements())
+						.stream().map(e -> build.solutionElement(e)).toList();
+		List<com.rreganjr.requel.service.api.dto.ModelRelationshipContentDto> relationships =
+				project.getModelRelationships().stream()
+						.sorted(com.rreganjr.requel.project.ModelRelationship.BY_ENDS)
+						.map(r -> build.relationship(r)).toList();
 
 		int characters = build.totalCharacters();
 		if (enforceCap && maxCharacters > 0 && characters > maxCharacters) {
@@ -206,7 +214,8 @@ public class ProjectContentQueryService {
 		}
 		ProjectDto summary = projectQueryController.toProjectDto(project);
 		return new ProjectContentDto(summary, mode.name(), characters, maxCharacters,
-				stakeholders, goals, stories, actors, useCases, scenarioDtos, stepDtos, glossary);
+				stakeholders, goals, stories, actors, useCases, scenarioDtos, stepDtos, glossary,
+				solutionElements, relationships);
 	}
 
 	/**
@@ -248,6 +257,8 @@ public class ProjectContentQueryService {
 		all.addAll(scenarios);
 		all.addAll(steps);
 		all.addAll(project.getGlossaryTerms());
+		all.addAll(project.getSolutionElements());
+		all.addAll(project.getModelRelationships());
 		return freshness.staleAnnotations(all);
 	}
 
@@ -284,7 +295,7 @@ public class ProjectContentQueryService {
 			this.mode = mode;
 			this.stale = stale;
 			for (String section : List.of("stakeholders", "goals", "stories", "actors", "useCases",
-					"scenarios", "steps", "glossary", "annotations")) {
+					"scenarios", "steps", "glossary", "solutionElements", "relationships", "annotations")) {
 				tallies.put(section, new int[2]);
 			}
 		}
@@ -308,20 +319,20 @@ public class ProjectContentQueryService {
 									Comparator.nullsLast(Comparator.naturalOrder())))
 					.toList();
 			return new GoalContentDto(g.getId(), g.getVersion(), g.getName(), g.getText(),
-					relations, tags(g), annotations(g));
+					relations, tags(g), annotations(g), ProjectQueryController.keyOf(g));
 		}
 
 		StoryContentDto story(Story s) {
 			count("stories", s.getName(), s.getText());
 			return new StoryContentDto(s.getId(), s.getVersion(), s.getName(), s.getText(),
 					nameOf(s.getStoryType()), ids(s.getGoals(), Goal::getId),
-					ids(s.getActors(), Actor::getId), tags(s), annotations(s));
+					ids(s.getActors(), Actor::getId), tags(s), annotations(s), ProjectQueryController.keyOf(s));
 		}
 
 		ActorContentDto actor(Actor a) {
 			count("actors", a.getName(), a.getText());
 			return new ActorContentDto(a.getId(), a.getVersion(), a.getName(), a.getText(),
-					ids(a.getGoals(), Goal::getId), tags(a), annotations(a));
+					ids(a.getGoals(), Goal::getId), tags(a), annotations(a), ProjectQueryController.keyOf(a));
 		}
 
 		UseCaseContentDto useCase(UseCase u) {
@@ -330,7 +341,7 @@ public class ProjectContentQueryService {
 					idOf(u.getPrimaryActor()), idOf(u.getScenario()),
 					ids(u.getAdditionalScenarios(), Scenario::getId), ids(u.getGoals(), Goal::getId),
 					ids(u.getActors(), Actor::getId), ids(u.getStories(), Story::getId), tags(u),
-					annotations(u));
+					annotations(u), ProjectQueryController.keyOf(u));
 		}
 
 		ScenarioContentDto scenario(Scenario s) {
@@ -340,19 +351,42 @@ public class ProjectContentQueryService {
 							step.getId()))
 					.toList();
 			return new ScenarioContentDto(s.getId(), s.getVersion(), s.getName(), s.getText(),
-					nameOf(s.getType()), stepRefs, tags(s), annotations(s));
+					nameOf(s.getType()), stepRefs, tags(s), annotations(s),
+					ProjectQueryController.actorRoleOf(s), ProjectQueryController.actorIdOf(s),
+					ProjectQueryController.actorNameOf(s), StepNames.display(s), ProjectQueryController.keyOf(s));
 		}
 
 		StepContentDto step(Step s) {
 			count("steps", s.getName(), s.getText());
 			return new StepContentDto(s.getId(), s.getVersion(), s.getName(), s.getText(),
-					nameOf(s.getType()), tags(s), annotations(s));
+					nameOf(s.getType()), tags(s), annotations(s),
+					ProjectQueryController.actorRoleOf(s), ProjectQueryController.actorIdOf(s),
+					ProjectQueryController.actorNameOf(s), StepNames.display(s), ProjectQueryController.keyOf(s));
+		}
+
+		com.rreganjr.requel.service.api.dto.SolutionElementContentDto solutionElement(
+				com.rreganjr.requel.project.SolutionElement e) {
+			count("solutionElements", e.getName(), e.getText());
+			return new com.rreganjr.requel.service.api.dto.SolutionElementContentDto(e.getId(),
+					e.getVersion(), e.getName(), e.getText(), e.getKind().name(),
+					e.getParent() == null ? null : e.getParent().getId(), e.getTechnology(),
+					e.isExternal(), tags(e), annotations(e), ProjectQueryController.keyOf(e));
+		}
+
+		com.rreganjr.requel.service.api.dto.ModelRelationshipContentDto relationship(
+				com.rreganjr.requel.project.ModelRelationship r) {
+			count("relationships", r.getName(), r.getText());
+			return new com.rreganjr.requel.service.api.dto.ModelRelationshipContentDto(r.getId(),
+					r.getVersion(), r.getText(), r.getFromType(), r.getFrom().getId(), r.getToType(),
+					r.getTo().getId(), r.getTechnology(),
+					r.getUseCases().stream().map(u -> u.getId()).sorted().toList(), tags(r),
+					annotations(r), ProjectQueryController.keyOf(r));
 		}
 
 		GlossaryTermContentDto term(GlossaryTerm t) {
 			count("glossary", t.getName(), t.getText());
 			return new GlossaryTermContentDto(t.getId(), t.getVersion(), t.getName(), t.getText(),
-					idOf(t.getCanonicalTerm()), tags(t), annotations(t));
+					idOf(t.getCanonicalTerm()), tags(t), annotations(t), ProjectQueryController.keyOf(t));
 		}
 
 		private AnnotationsDto annotations(Annotatable annotatable) {

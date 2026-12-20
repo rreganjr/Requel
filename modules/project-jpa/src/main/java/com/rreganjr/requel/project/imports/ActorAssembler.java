@@ -20,12 +20,13 @@
  */
 package com.rreganjr.requel.project.imports;
 
+import com.rreganjr.requel.project.ProjectOrDomain;
+
 import com.rreganjr.requel.imports.AggregateAssembler;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.ActorImportDraft;
 import com.rreganjr.requel.project.Goal;
-import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.impl.ActorImpl;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.platform.identity.User;
@@ -38,11 +39,11 @@ import org.springframework.util.StringUtils;
  */
 public class ActorAssembler implements AggregateAssembler<ActorImportDraft, ActorImpl> {
 
-    private final Project project;
+    private final ProjectOrDomain project; // #514: a domain loads through the same assemblers
     private final UserRepository userRepository;
     private final User defaultCreatedBy;
 
-    public ActorAssembler(Project project, UserRepository userRepository, User defaultCreatedBy) {
+    public ActorAssembler(ProjectOrDomain project, UserRepository userRepository, User defaultCreatedBy) {
         this.project = project;
         this.userRepository = userRepository;
         this.defaultCreatedBy = defaultCreatedBy;
@@ -79,6 +80,8 @@ public class ActorAssembler implements AggregateAssembler<ActorImportDraft, Acto
         attachGlossaryTerms(actor, draft.getGlossaryTermExternalIds(), unitOfWork);
 
         // Cache the assembled actor for later references (e.g., use cases)
+        ReviewImports.apply(actor, draft.getReview(), unitOfWork, userRepository); // #501
+        EntityKeyImports.apply(actor, draft.getEntityKey(), unitOfWork); // #542
         unitOfWork.register(ActorImpl.class, draft.getExternalId(), actor);
         unitOfWork.register(com.rreganjr.requel.project.Actor.class, draft.getExternalId(), actor);
         return actor;

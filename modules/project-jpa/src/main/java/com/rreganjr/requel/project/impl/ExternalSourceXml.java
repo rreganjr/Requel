@@ -35,7 +35,10 @@ import jakarta.xml.bind.annotation.XmlType;
  * import by the external-source StAX importer. The file never carries a database id. Issue #273
  * adds the source's note and the sources it defers to, named by system and external id.
  */
-@XmlType(name = "externalSource", namespace = "http://www.rreganjr.com/requel")
+// #509: the schema's sequence is sourceLink then defersTo; without propOrder JAXB wrote defersTo
+// first, so a source with both failed to validate against project.xsd.
+@XmlType(name = "externalSource", namespace = "http://www.rreganjr.com/requel",
+		propOrder = { "links", "defersTo" })
 @XmlAccessorType(XmlAccessType.NONE)
 public class ExternalSourceXml {
 

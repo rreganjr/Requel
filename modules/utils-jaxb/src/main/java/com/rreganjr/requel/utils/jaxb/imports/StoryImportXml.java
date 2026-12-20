@@ -31,7 +31,7 @@ import java.util.List;
 
 @XmlRootElement(name = "story", namespace = "http://www.rreganjr.com/requel")
 @XmlAccessorType(XmlAccessType.FIELD)
-public class StoryImportXml {
+public class StoryImportXml extends ReviewableImportXml {
 
     @XmlAttribute(name = "id")
     private String id;
@@ -55,6 +55,11 @@ public class StoryImportXml {
     @XmlElement(name = "goalRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> goalRefs = new ArrayList<>();
 
+    /** #578: the scenarios that realize the story, in order. */
+    @XmlElementWrapper(name = "scenarios", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "scenarioRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> scenarioRefs = new ArrayList<>();
+
     @XmlElementWrapper(name = "actors", namespace = "http://www.rreganjr.com/requel")
     @XmlElement(name = "actorRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> actorRefs = new ArrayList<>();
@@ -75,6 +80,7 @@ public class StoryImportXml {
     public String getPrimaryActorRef() { return primaryActorRef; }
     public List<String> getGoalRefs() { return goalRefs; }
     public List<String> getActorRefs() { return actorRefs; }
+    public List<String> getScenarioRefs() { return scenarioRefs; }
     public List<String> getAnnotationRefs() { return annotationRefs; }
     public List<String> getGlossaryTermRefs() { return glossaryTermRefs; }
 }

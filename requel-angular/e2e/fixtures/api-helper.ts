@@ -124,17 +124,33 @@ async function command(
   return res.json() as Promise<Record<string, unknown>>;
 }
 
+/**
+ * #514: load a domain file as admin (LoadDomain). Loading the same key and version again changes
+ * nothing, so a rerun against the same database is harmless.
+ */
+export async function loadDomain(api: APIRequestContext, xml: string): Promise<Record<string, unknown>> {
+  const token = await getAdminToken(api);
+  return command(api, token, 'LoadDomain', { content: xml });
+}
+
+/** #515: add a loaded domain to a project as admin (AddDomain): its base set and first question. */
+export async function addDomain(api: APIRequestContext, projectName: string, domainKey: string): Promise<Record<string, unknown>> {
+  const token = await getAdminToken(api);
+  return command(api, token, 'AddDomain', { projectName, domainKey });
+}
+
 export async function createProject(
   api: APIRequestContext,
   name: string,
-  description = ''
+  description = '',
+  organizationName = 'E2E Test Org',
 ): Promise<ProjectFixture> {
   const token = await getAdminToken(api);
   const result = await command(api, token, 'EditProject', {
     projectName: null,
     name,
     description: description || null,
-    organizationName: 'E2E Test Org',
+    organizationName,
   });
   const entity = result['entity'] as { id: number; version: number; name: string };
   return { id: entity.id, version: entity.version, name: entity.name };
@@ -272,6 +288,19 @@ export async function createGoalRelation(
     toGoalName,
     relationType,
   });
+}
+
+/** #577: tags a goal with a flat project tag (e.g. `constraint`), creating the tag if needed. */
+export async function tagGoal(
+  api: APIRequestContext,
+  projectName: string,
+  goalId: number,
+  value: string
+): Promise<void> {
+  const token = await getAdminToken(api);
+  const tag = await command(api, token, 'EditTag', { projectName, value });
+  const tagId = (tag['entity'] as { id: number }).id;
+  await command(api, token, 'AssignTag', { tagId, entityType: 'Goal', entityId: goalId });
 }
 
 export async function createStory(
@@ -421,13 +450,45 @@ export async function createActor(
   text = ''
 ): Promise<ActorFixture> {
   const token = await getAdminToken(api);
+  // EditActor takes the text as description; #579 found the old `text` key was ignored.
   const result = await command(api, token, 'EditActor', {
     projectName,
     name,
-    text: text || name,
+    ...(text ? { description: text } : {}),
   });
   const entity = result['entity'] as { id: number; version: number; name: string };
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
+}
+
+/** #584: a solution element; kind is SYSTEM, CONTAINER, COMPONENT or MODULE, and parentId is required below a system. */
+export async function createSolutionElement(
+  api: APIRequestContext,
+  projectName: string,
+  name: string,
+  kind: 'SYSTEM' | 'CONTAINER' | 'COMPONENT' | 'MODULE',
+  parentId: number | null = null,
+): Promise<{ id: number; version: number; name: string }> {
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditSolutionElement', { projectName, name, kind, parentId });
+  return result['entity'] as { id: number; version: number; name: string };
+}
+
+/** #585: a relationship between two ends, each an Actor or a SolutionElement; #586 citing use cases. */
+export async function createModelRelationship(
+  api: APIRequestContext,
+  projectName: string,
+  from: { type: 'Actor' | 'SolutionElement'; id: number },
+  to: { type: 'Actor' | 'SolutionElement'; id: number },
+  description = '',
+  technology = '',
+  useCaseIds: number[] = [],
+): Promise<{ id: number; version: number; name: string }> {
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditModelRelationship', {
+    projectName, fromType: from.type, fromId: from.id, toType: to.type, toId: to.id, description, technology,
+    ...(useCaseIds.length ? { useCaseIds } : {}),
+  });
+  return result['entity'] as { id: number; version: number; name: string };
 }
 
 /**
@@ -509,17 +570,36 @@ export async function addStepsToUseCaseScenario(
 export async function setScenarioSteps(
   api: APIRequestContext,
   scenario: ScenarioFixture,
-  stepNames: string[]
+  stepNames: (string | { name: string; actorRole?: string; actorName?: string })[]
 ): Promise<number[]> {
   const token = await getAdminToken(api);
   const result = await command(api, token, 'EditScenario', {
     projectName: scenario.projectName,
     scenarioId: scenario.id,
     name: scenario.name,
-    steps: stepNames.map(name => ({ name, scenarioTypeName: 'Primary', isScenario: false })),
+    // #576: a step can carry an actor role (PRIMARY_ACTOR, SYSTEM, NAMED with actorName).
+    steps: stepNames.map(step => ({
+      ...(typeof step === 'string' ? { name: step } : step),
+      scenarioTypeName: 'Primary', isScenario: false,
+    })),
   });
   const entity = result['entity'] as { steps: { id: number }[] };
   return entity.steps.map(step => step.id);
+}
+
+/** #505: replace a scenario's steps with existing steps, by id, so the steps are shared. */
+export async function useExistingSteps(
+  api: APIRequestContext,
+  scenario: ScenarioFixture,
+  stepIds: number[]
+): Promise<void> {
+  const token = await getAdminToken(api);
+  await command(api, token, 'EditScenario', {
+    projectName: scenario.projectName,
+    scenarioId: scenario.id,
+    name: scenario.name,
+    steps: stepIds.map(stepId => ({ stepId })),
+  });
 }
 
 export async function getScenarioStepCount(
@@ -979,4 +1059,53 @@ export async function removeInstallDictionaryWordByLemma(
   } catch (err) {
     console.warn(`[e2e cleanup] removeInstallDictionaryWordByLemma(${lemma}) failed: ${err}`);
   }
+}
+
+/** #500: take a named baseline of a project; returns its id. */
+export async function createBaseline(
+  api: APIRequestContext,
+  projectName: string,
+  name: string
+): Promise<number> {
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'CreateBaseline', { projectName, name });
+  return (result['entity'] as { id: number }).id;
+}
+
+/**
+ * #503: a document import that is already ready for review, with canned candidates (two goals, an
+ * actor, a use case with steps, a glossary term), from the dev-profile fixture endpoint: the e2e
+ * server runs with AI off, so nothing could extract them. #511: mode PROPOSE makes a draft from an
+ * idea instead (an actor, a goal, an inferred story and an inferred term). #587: mode MODEL
+ * proposes a model of the project: the system, a web app and a database, an external email
+ * system, and relationships from its first actor and between the containers.
+ */
+export async function createImportFixture(api: APIRequestContext, projectName: string,
+                                          mode: 'EXTRACT' | 'PROPOSE' | 'MODEL' = 'EXTRACT'): Promise<number> {
+  const res = await api.post(`${BASE_URL}/api/dev/import-fixture?projectName=${encodeURIComponent(projectName)}`
+    + `&mode=${mode}`);
+  if (!res.ok()) {
+    throw new Error(`Import fixture failed: ${res.status()} ${await res.text()}`);
+  }
+  return ((await res.json()) as { sessionId: number }).sessionId;
+}
+
+/**
+ * #563: upload a file to StartDocumentImport as the UI does (multipart, the file part beside an
+ * input part), as admin. Returns the status and body rather than throwing, so a refusal can be
+ * checked.
+ */
+export async function uploadImportFile(api: APIRequestContext, projectName: string,
+                                       file: { name: string; mimeType: string; buffer: Buffer }):
+  Promise<{ status: number; body: string }> {
+  const token = await getAdminToken(api);
+  const res = await api.post(`${BASE_URL}/api/commands/StartDocumentImport`, {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: {
+      input: { name: 'input.json', mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ projectName })) },
+      file,
+    },
+  });
+  return { status: res.status(), body: await res.text() };
 }

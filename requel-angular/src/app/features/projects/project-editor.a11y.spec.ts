@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -8,6 +7,7 @@ import { ProjectService } from '../../core/project.service';
 import { UserService } from '../../core/user.service';
 import { CommandService } from '../../core/command.service';
 import { PermissionService } from '../../core/permission.service';
+import { DocumentImportService } from '../../core/document-import.service';
 import { TagService } from '../../core/tag.service';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
@@ -31,7 +31,6 @@ describe('ProjectEditorComponent - create wizard accessibility', () => {
     TestBed.configureTestingModule({
       imports: [ProjectEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: ProjectService, useValue: {
@@ -55,6 +54,9 @@ describe('ProjectEditorComponent - create wizard accessibility', () => {
           } },
         { provide: ConfirmationService, useValue: { confirm: vi.fn() } },
         { provide: MessageService, useValue: { add: vi.fn() } },
+        // #511: the "Start from an idea" step is in the nav when the server can draft from one
+        { provide: DocumentImportService, useValue: {
+            serverAvailability: vi.fn().mockResolvedValue({ available: true, reason: null }) } },
       ],
     });
     fixture = TestBed.createComponent(ProjectEditorComponent);
@@ -109,6 +111,21 @@ describe('ProjectEditorComponent - create wizard accessibility', () => {
     await flush();
     await settle();
     expect(comp.wizardStep).toBe('tags');
+    await expectNoAxeViolations(wizard);
+  });
+
+  it('has no axe-core violations on the Start from an idea step (#511)', async () => {
+    const wizard = await renderWizard();
+    comp.detailsForm.controls.name.setValue('My New Project');
+    await settle();
+    (wizard.querySelector('[data-testid="wizard-continue"] button') as HTMLButtonElement).click();
+    await flush();
+    await settle();
+    (wizard.querySelector('[data-testid="wizard-continue"] button') as HTMLButtonElement).click();
+    await flush();
+    await settle();
+    expect(comp.wizardStep).toBe('idea');
+    expect(wizard.querySelector('[data-testid="project-idea"]')).not.toBeNull();
     await expectNoAxeViolations(wizard);
   });
 

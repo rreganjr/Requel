@@ -56,9 +56,10 @@ import jakarta.validation.constraints.Size;
 public record LinkSourceInput(
         @NotBlank String projectName,
         @NotBlank
-        @Pattern(regexp = "Goal|Story|Actor|UseCase|Scenario|Step|GlossaryTerm|NonUserStakeholder",
+        @Pattern(regexp = "Goal|Story|Actor|UseCase|Scenario|Step|GlossaryTerm|NonUserStakeholder"
+                + "|SolutionElement|ModelRelationship",
                 message = "must be one of Goal, Story, Actor, UseCase, Scenario, Step, GlossaryTerm,"
-                        + " NonUserStakeholder")
+                        + " NonUserStakeholder, SolutionElement, ModelRelationship")
         String entityType,
         @NotNull Long entityId,
         @NotBlank String system,

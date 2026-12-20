@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { ChangePasswordComponent } from './change-password';
 import { AuthService } from '../../core/auth.service';
@@ -19,7 +18,7 @@ describe('ChangePasswordComponent (#381)', () => {
     };
     TestBed.configureTestingModule({
       imports: [ChangePasswordComponent],
-      providers: [provideNoopAnimations(), provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
     });
     const fixture = TestBed.createComponent(ChangePasswordComponent);
     fixture.detectChanges();

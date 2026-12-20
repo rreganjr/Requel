@@ -1,0 +1,17 @@
+---
+title: "Check out: Pay for an order"
+---
+flowchart TD
+  start((start))
+  s1["Visitor reviews what they chose"]
+  start --> s1
+  s2["The system sends the order total to the payment provider"]
+  s1 --> s2
+  s3["Payment Provider takes the payment"]
+  s2 --> s3
+  s4["The system records the order"]
+  s3 --> s4
+  s5["The system shows a confirmation and emails it"]
+  s4 --> s5
+  stop((end))
+  s5 --> stop

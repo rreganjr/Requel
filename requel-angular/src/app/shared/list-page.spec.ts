@@ -1,7 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { render, screen, fireEvent } from '@testing-library/angular';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ListPageComponent } from './list-page';
 
 @Component({
@@ -16,7 +15,6 @@ class FillHostComponent {
 describe('ListPageComponent', () => {
   it('renders the title in the page header', async () => {
     await render(ListPageComponent, {
-      providers: [provideNoopAnimations()],
       inputs: { title: 'My Goals' }
     });
     expect(screen.getByRole('heading', { name: 'My Goals' })).toBeInTheDocument();
@@ -25,7 +23,7 @@ describe('ListPageComponent', () => {
   it('renders projected [actions] slot content', async () => {
     const { fixture } = await render(
       `<app-list-page title="T"><button actions>New</button></app-list-page>`,
-      { imports: [ListPageComponent], providers: [provideNoopAnimations()] }
+      { imports: [ListPageComponent] }
     );
     fixture.detectChanges();
     expect(screen.getByRole('button', { name: 'New' })).toBeInTheDocument();
@@ -33,7 +31,6 @@ describe('ListPageComponent', () => {
 
   it('renders the search input by default', async () => {
     await render(ListPageComponent, {
-      providers: [provideNoopAnimations()],
       inputs: { title: 'T' }
     });
     expect(screen.getByRole('textbox', { name: 'Search...' })).toBeInTheDocument();
@@ -41,7 +38,6 @@ describe('ListPageComponent', () => {
 
   it('hides the search input when showSearch is false', async () => {
     await render(ListPageComponent, {
-      providers: [provideNoopAnimations()],
       inputs: { title: 'T', showSearch: false }
     });
     expect(screen.queryByRole('textbox', { name: 'Search...' })).not.toBeInTheDocument();
@@ -50,7 +46,6 @@ describe('ListPageComponent', () => {
   it('emits (search) with the typed value on input', async () => {
     const searchSpy = vi.fn();
     await render(ListPageComponent, {
-      providers: [provideNoopAnimations()],
       inputs: { title: 'T' },
       on: { search: searchSpy }
     });
@@ -61,13 +56,12 @@ describe('ListPageComponent', () => {
 
   it('uses searchAriaLabel as the search box accessible name when provided (#138)', async () => {
     await render(ListPageComponent, {
-      providers: [provideNoopAnimations()],
       inputs: { title: 'T', searchAriaLabel: 'Search goals' }
     });
     expect(screen.getByRole('textbox', { name: 'Search goals' })).toBeInTheDocument();
   });
   it('adds lp-fill on the host and fills the card when [fill] is true (#221)', () => {
-    TestBed.configureTestingModule({ imports: [FillHostComponent], providers: [provideNoopAnimations()] });
+    TestBed.configureTestingModule({ imports: [FillHostComponent] });
     const fixture = TestBed.createComponent(FillHostComponent);
     fixture.componentInstance.fill = true;
     fixture.detectChanges();
@@ -77,7 +71,7 @@ describe('ListPageComponent', () => {
   });
 
   it('does not add lp-fill by default (#221)', () => {
-    TestBed.configureTestingModule({ imports: [FillHostComponent], providers: [provideNoopAnimations()] });
+    TestBed.configureTestingModule({ imports: [FillHostComponent] });
     const fixture = TestBed.createComponent(FillHostComponent);
     fixture.detectChanges();
     const host = fixture.nativeElement.querySelector('app-list-page') as HTMLElement;

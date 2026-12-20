@@ -66,11 +66,13 @@ import jakarta.validation.constraints.Size;
  * @author ron
  */
 @Entity
-@Table(name = "terms", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name" }) })
+@Table(name = "terms", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name" }),
+		@UniqueConstraint(name = "uk_terms_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @XmlRootElement(name = "term", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "term", namespace = "http://www.rreganjr.com/requel")
-public class GlossaryTermImpl extends AbstractTextEntity implements GlossaryTerm,
+public class GlossaryTermImpl extends AbstractKeyedEntity implements GlossaryTerm,
 		Comparable<GlossaryTerm> {
 	static final long serialVersionUID = 0L;
 
@@ -168,6 +170,8 @@ public class GlossaryTermImpl extends AbstractTextEntity implements GlossaryTerm
 	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.Step", entity = StepImpl.class)
 	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.UseCase", entity = UseCaseImpl.class)
 	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.Story", entity = StoryImpl.class)
+	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.SolutionElement", entity = SolutionElementImpl.class) // #582
+	@AnyDiscriminatorValue(discriminator = "com.rreganjr.requel.project.ModelRelationship", entity = ModelRelationshipImpl.class) // #583
 	@AnyKeyJavaClass(Long.class)
 	@JoinTable(name = "terms_referers",
 			joinColumns = @JoinColumn(name = "term_id"),

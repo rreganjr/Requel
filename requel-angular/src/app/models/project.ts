@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { ReviewSummaryDto } from './review';
 export interface ProjectDto {
   id: number;
   version: number;
@@ -32,12 +33,19 @@ export interface ProjectDto {
   actorCount: number;
   useCaseCount: number;
   scenarioCount: number;
+  /** Plain steps; scenarios used as steps are counted as scenarios (#505). */
+  stepCount: number;
   glossaryTermCount: number;
   reportGeneratorCount: number;
   /** Words in the project's own dictionary (issue #319); installation words are not counted. */
   dictionaryWordCount: number;
   /** True when the current user holds Project[Delete] on this project (server-computed, #241). */
   canDelete: boolean;
+  /** #501: review status counts; on the single-project read only. */
+  reviewSummary?: ReviewSummaryDto | null;
+  /** #584: the solution model's size; absent from older servers. */
+  solutionElementCount?: number;
+  modelRelationshipCount?: number;
 }
 
 export interface ProjectPermissions {
@@ -51,4 +59,6 @@ export interface ProjectTreeNode {
   type: string;
   name: string;
   children?: ProjectTreeNode[];
+  /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+  entityKey?: string | null;
 }

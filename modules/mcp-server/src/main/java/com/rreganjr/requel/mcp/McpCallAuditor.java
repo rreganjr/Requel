@@ -70,15 +70,33 @@ public class McpCallAuditor {
 	 */
 	public void recordToolCall(String toolName, boolean ok, Integer errorCode, String errorSummary,
 			long startNanos) {
+		recordCall("tools/call", toolName, ok, errorCode, errorSummary, startNanos);
+	}
+
+	/**
+	 * #508: audit any MCP call: {@code tools/call} with the tool name, {@code prompts/get} with
+	 * the prompt name, {@code resources/read} with the resource URI. Best-effort, never throws.
+	 *
+	 * @param method the JSON-RPC method
+	 * @param name   what it was called on, cut to the column's 200 characters
+	 */
+	public void recordCall(String method, String name, boolean ok, Integer errorCode,
+			String errorSummary, long startNanos) {
 		try {
 			long durationMs = Math.max(0, (System.nanoTime() - startNanos) / 1_000_000L);
 			McpCallAudit audit = new McpCallAudit(resolveTriggeringUserId(), null, null,
-					"tools/call", toolName, ok ? "OK" : "ERROR", errorCode, truncate(errorSummary),
-					durationMs, clock.instant());
+					method, cut(name, MAX_NAME), ok ? "OK" : "ERROR", errorCode,
+					truncate(errorSummary), durationMs, clock.instant());
 			repository.save(audit);
 		} catch (RuntimeException e) {
-			log.warn("Failed to record MCP tool-call audit: {}", e.getMessage(), e);
+			log.warn("Failed to record MCP {} audit: {}", method, e.getMessage(), e);
 		}
+	}
+
+	private static final int MAX_NAME = 200;
+
+	private static String cut(String text, int max) {
+		return text == null || text.length() <= max ? text : text.substring(0, max);
 	}
 
 	private Long resolveTriggeringUserId() {

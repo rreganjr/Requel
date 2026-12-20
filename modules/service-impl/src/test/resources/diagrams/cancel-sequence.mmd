@@ -1,0 +1,9 @@
+---
+title: "Cancel a subscription: Cancel from the subscription page"
+---
+sequenceDiagram
+  actor P as Registered User
+  participant System as System
+  P->>System: opens their subscription
+  Note over P,System: ref: Confirm the cancellation
+  System-->>P: ends the subscription

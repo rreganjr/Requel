@@ -29,7 +29,7 @@ import java.util.Set;
  * 
  * @author ron
  */
-public interface Scenario extends Step {
+public interface Scenario extends Step, Reviewable {
 
 	/**
 	 * @return An ordered list of steps, each step is represented by a scenario
@@ -41,6 +41,9 @@ public interface Scenario extends Step {
 	 * @return The use cases that have this scenario as the primary.
 	 */
 	public Set<UseCase> getUsingUseCases();
+
+	/** #578: the stories this scenario is an acceptance criterion of. */
+	public Set<Story> getRealizedStories();
 
 	/**
 	 * This function searches through all reachable scenarios at all levels

@@ -44,16 +44,126 @@
     <figure class="shot">
       <img src="../images/guide/reports.png" alt="The project's reports page listing HTML Specification, HTML Specification (bundled) and Ticket (Markdown), each with Edit and Run." loading="lazy" />
     </figure>
-    <p>Every new project gets two:</p>
+    <p>Every project gets nine:</p>
     <dl>
       <dt>HTML Specification</dt>
       <dd>The whole project as one web page: stakeholders, actors, goals, stories, use cases,
         scenarios and the glossary. <a href="../spec.html">See an example.</a></dd>
       <dt>Ticket (Markdown)</dt>
       <dd>The project as Markdown, to paste into an issue tracker.</dd>
+      <dt>Gherkin Features</dt>
+      <dd>The use cases as a Gherkin <code>.feature</code> file for Cucumber, behave or Reqnroll.
+        <strong>Run</strong> asks for a <em>tag</em>; give one to export only the use cases with
+        that tag, or leave it empty for all of them. <a href="#gherkin">How it maps.</a></dd>
+      <dt>ReqIF</dt>
+      <dd>The project as a ReqIF 1.2 <code>.reqif</code> file to import into DOORS, Polarion,
+        codebeamer or another requirements tool. <a href="#reqif">How it maps.</a></dd>
+      <dt>Requirements (EARS)</dt>
+      <dd>A <code>requirements.md</code> for spec-driven tools such as Kiro or GitHub Spec Kit:
+        each story with its acceptance criteria written in EARS, citing keys.
+        <a href="#ears">How it maps.</a></dd>
+      <dt>AGENTS</dt>
+      <dd>An <code>AGENTS.md</code> for the root of a code repository: what every coding-agent
+        session should know about the project. <a href="#agents">What it holds.</a></dd>
+      <dt>Structurizr DSL</dt>
+      <dd>The solution model as a Structurizr DSL workspace: the C4 model as code, with the same
+        views the Model page draws.</dd>
+      <dt>design</dt>
+      <dd>A <code>design.md</code> for spec-driven tools: each system&rsquo;s context and container
+        views, its containers and the use cases each realizes, and the constraints. Named in lower
+        case so it downloads as <code>design.md</code>.
+        <a href="#design">What it holds.</a></dd>
+      <dt>tasks</dt>
+      <dd>A <code>tasks.md</code>: one task per use case per container, in dependency order, each
+        citing its keys. <a href="#design">How it orders.</a></dd>
     </dl>
     <p>A project imported from an older export may also have its own copies, like the sample&rsquo;s
       <em>HTML Specification</em>; the bundled one is then named <em>(bundled)</em>.</p>
+  </section>
+
+  <section id="gherkin">
+    <h2>Gherkin features</h2>
+    <p>The file is one <code>Feature</code> for the project. Each use case is a <code>Rule</code>,
+      and each scenario it uses is a <code>Scenario</code> under it, the primary one first.
+      Scenarios no use case uses are left out.</p>
+    <ul>
+      <li><strong>Steps.</strong> A precondition&rsquo;s steps are <code>Given</code>. A step done by
+        the primary actor or a named actor is <code>When</code>, and a system step is
+        <code>Then</code>. A step with no actor takes the keyword before it, and a repeat is
+        <code>And</code>. A scenario used as a step is replaced by its own steps.</li>
+      <li><strong>Tags.</strong> Each scenario is tagged with the use case&rsquo;s key and its own,
+        such as <code>@UC-4HX0TA @SC-7Q2K9M</code>, then with the use case&rsquo;s tags and its
+        own. Spaces in a tag become <code>-</code>.</li>
+      <li><strong>Stable.</strong> An unchanged project gives the same file byte for byte, so a diff
+        shows what changed. The first line is the project version.</li>
+    </ul>
+    <p>The <a href="integrations.html#cli">CLI</a> runs it too:
+      <code>requel report Requel gherkin --tag smoke -o requel.feature</code>.</p>
+  </section>
+
+  <section id="reqif">
+    <h2>ReqIF</h2>
+    <p>Each goal, story, actor, use case, scenario, step and glossary term becomes a ReqIF object
+      identified by its key. Re-importing a later export therefore updates the objects in the
+      other tool instead of adding copies. Each object carries its name, text, key, tags and
+      review status. The links between requirements become ReqIF relations. The file has one
+      specification with chapters for goals, actors, stories, use cases (with their scenarios and
+      steps) and the glossary.</p>
+    <p>The file needs a project exported from Requel 2.2 or later. Every element&rsquo;s
+      timestamp is the time of the run, so a re-import always counts as newer.
+      <code>requel report Requel reqif -o requel.reqif</code> runs it from the
+      <a href="integrations.html#cli">CLI</a>.</p>
+  </section>
+
+  <section id="ears">
+    <h2>Requirements (EARS)</h2>
+    <p>Each story is a requirement, headed by its key, with its text as the user story and the
+      scenarios that realize it as its <a href="requirements.html#stories">acceptance
+      criteria</a>. A use case none of whose scenarios realize a story is a requirement too, its
+      scenarios its criteria. Goals tagged <em>constraint</em> are listed at the end.</p>
+    <ul>
+      <li><strong>Criteria.</strong> Each system step closes one criterion: the steps of the
+        primary actor or a named actor before it are its <code>WHEN</code>, joined by
+        <code>AND</code>, and the system step is <code>THE SYSTEM SHALL</code>, its verb in the
+        base form (<em>sends</em> reads <em>send</em>). A precondition&rsquo;s steps are a
+        <code>WHILE</code> on every criterion of the scenario. In an Exception scenario the
+        trigger reads <code>IF &hellip; THEN THE SYSTEM SHALL</code>. A step with no actor, or an
+        actor step no system step answers, is quoted as written.</li>
+      <li><strong>Stable.</strong> An unchanged project gives the same file byte for byte.</li>
+    </ul>
+    <p><code>requel report Requel requirements-ears -o requirements.md</code> runs it from the
+      <a href="integrations.html#cli">CLI</a>.</p>
+  </section>
+
+  <section id="agents">
+    <h2>AGENTS</h2>
+    <p>The file Kiro calls steering and Spec Kit a constitution: short, read by every agent
+      session. It holds the project&rsquo;s purpose, its actors, its goals tagged
+      <em>constraint</em> as rules, the glossary, and how to cite requirement keys in commits and
+      pull requests. Each item is one line: its key, its name and the first sentence of its text.
+      There are no scenarios; the <a href="#ears">Requirements (EARS)</a> report has those.</p>
+    <p>An unchanged project gives the same file byte for byte, so commit it and regenerate it when
+      the project changes. <code>requel report Requel agents-md -o AGENTS.md</code> runs it from the
+      <a href="integrations.html#cli">CLI</a>.</p>
+  </section>
+
+  <section id="design">
+    <h2>Design and tasks</h2>
+    <p>With <a href="#ears">Requirements (EARS)</a> these are the three files Kiro and GitHub Spec
+      Kit work from. Both come from the project&rsquo;s solution model, on its Model page.</p>
+    <p><code>design.md</code> draws each system the project builds as Mermaid diagrams, its
+      context view and its container view, the way the Model page draws them. Then each
+      container: its technology, what it does, the use cases it realizes and what it uses. A
+      container realizes a use case when one of its relationships, or one inside it, cites the use
+      case. The goals tagged <em>constraint</em> close the file.</p>
+    <p><code>tasks.md</code> has one task for each container and use case it realizes, numbered
+      T001, T002 and so on. A container another one calls comes first, and a task lists the
+      tasks it depends on: the same use case in the containers it calls. Use cases no container
+      realizes are listed at the end, so an agent knows they are missing.</p>
+    <p>Both are the same byte for byte for an unchanged project.
+      <code>requel report Requel design-md -o design.md</code> and
+      <code>requel report Requel tasks-md -o tasks.md</code> run them from the
+      <a href="integrations.html#cli">CLI</a>.</p>
   </section>
 
   <section id="templates">
@@ -71,6 +181,9 @@
     <p>Start from a bundled template, or from the
       <a href="../integration/2.1/project.xsd">project schema</a>, to see the elements you can
       select. If a run fails, the message names the cause.</p>
+    <p>A template&rsquo;s top-level <code>xsl:param</code>s are its parameters. <strong>Run</strong>
+      asks for each one, and the API, MCP and CLI pass them by name
+      (Requel sets <code>projectVersion</code> and <code>generatedAt</code>).</p>
   </section>
 
   <nav class="pager" aria-label="Previous and next page">

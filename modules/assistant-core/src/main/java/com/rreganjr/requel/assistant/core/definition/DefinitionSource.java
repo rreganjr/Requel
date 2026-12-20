@@ -25,5 +25,10 @@ public enum DefinitionSource {
 	/** Shipped on the classpath ({@code ai/definitions/*.json}) and seeded at startup. */
 	BUNDLED,
 	/** Authored by, or forked into, one project. Never overwritten by a seed. */
-	PROJECT
+	PROJECT,
+	/**
+	 * Issue #370: authored by, or forked into, an organization by a SystemAdmin. Every project in
+	 * the organization sees it, between the bundled definitions and the project's own.
+	 */
+	ORGANIZATION
 }

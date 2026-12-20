@@ -32,6 +32,7 @@ import java.util.Map;
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.gateway.ProjectContentTooLargeException;
 import com.rreganjr.requel.service.api.dto.ProjectContentDto;
+import com.rreganjr.requel.service.api.dto.ServerInfoDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -64,6 +65,42 @@ class RestQueryGatewayTest {
         f.server().verify();
     }
 
+    /** #514. */
+    @Test
+    void listDomainsAndGetDomainCallTheGatewayEndpoints() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/domains"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("[{\"key\":\"web-application\",\"name\":\"Web\","
+                        + "\"version\":2,\"entityCount\":5,\"questionCount\":1}]",
+                        MediaType.APPLICATION_JSON));
+        f.server().expect(requestTo("/api/gateway/query/domains/web-application"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"key\":\"web-application\",\"name\":\"Web\","
+                        + "\"version\":2,\"questions\":[]}", MediaType.APPLICATION_JSON));
+
+        assertThat(f.gateway().listDomains()).singleElement()
+                .satisfies(d -> assertThat(d.questionCount()).isEqualTo(1));
+        assertThat(f.gateway().getDomain("web-application").version()).isEqualTo(2);
+        f.server().verify();
+    }
+
+    /** Issue #449. */
+    @Test
+    void getServerInfoCallsGatewayEndpoint() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/server-info"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"version\":\"2.2.0\",\"commit\":\"8f67ab9\","
+                        + "\"commitTime\":null,\"buildTime\":\"2026-11-18T23:00:00Z\"}",
+                        MediaType.APPLICATION_JSON));
+
+        ServerInfoDto info = f.gateway().getServerInfo();
+
+        assertThat(info).isEqualTo(new ServerInfoDto("2.2.0", "8f67ab9", null, "2026-11-18T23:00:00Z"));
+        f.server().verify();
+    }
+
     @Test
     void getEntityPassesTypeAndIdAsQueryParams() {
         Fixture f = newFixture();
@@ -75,6 +112,38 @@ class RestQueryGatewayTest {
 
         assertThat(entity).isInstanceOf(Map.class);
         assertThat(((Map<?, ?>) entity).get("name")).isEqualTo("My Goal");
+        f.server().verify();
+    }
+
+    /** #496: the generator's parameters go on the query string, encoded. */
+    @Test
+    void runReportPassesTheParametersEncoded() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo(
+                        "/api/gateway/query/projects/My%20Demo/reports/gherkin/run?tag=smoke%20test%7Bx%7D"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"name\":\"Gherkin Features\",\"mediaType\":\"text/x-gherkin\","
+                        + "\"fileExtension\":\".feature\",\"content\":\"Feature: My Demo\\n\"}",
+                        MediaType.APPLICATION_JSON));
+
+        com.rreganjr.requel.service.api.dto.ReportOutputDto report = f.gateway().runReport(
+                "My Demo", "gherkin", Map.of("tag", "smoke test{x}"));
+
+        assertThat(report.fileExtension()).isEqualTo(".feature");
+        assertThat(report.content()).isEqualTo("Feature: My Demo\n");
+        f.server().verify();
+    }
+
+    @Test
+    void runReportWithNoParametersHasNoQueryString() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/projects/Demo/reports/12/run"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"name\":\"Ticket (Markdown)\",\"mediaType\":\"text/markdown\","
+                        + "\"fileExtension\":\".md\",\"content\":\"# Demo\\n\"}",
+                        MediaType.APPLICATION_JSON));
+
+        assertThat(f.gateway().runReport("Demo", "12", null).mediaType()).isEqualTo("text/markdown");
         f.server().verify();
     }
 
@@ -182,5 +251,132 @@ class RestQueryGatewayTest {
 
         assertThatThrownBy(() -> f.gateway().getProjectContent("Demo", null))
                 .isInstanceOf(RestClientResponseException.class);
+    }
+
+    // ---- #580: the lean project model read -----------------------------------------------------
+
+    @Test
+    void getProjectModelPassesEntityTypesWhenGivenAndReadsTheRefs() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/projects/Demo/model?entityTypes=goals"))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("{\"goals\":[{\"id\":7,\"key\":\"GO-AAAAAA\",\"name\":\"G\","
+                        + "\"relations\":[{\"type\":\"Supports\",\"key\":\"GO-BBBBBB\",\"name\":\"H\"}]}]}",
+                        MediaType.APPLICATION_JSON));
+
+        com.rreganjr.requel.service.api.dto.ProjectModelDto model =
+                f.gateway().getProjectModel("Demo", "goals");
+
+        assertThat(model.goals()).singleElement().satisfies(g -> {
+            assertThat(g.key()).isEqualTo("GO-AAAAAA");
+            assertThat(g.relations()).singleElement()
+                    .satisfies(r -> assertThat(r.name()).isEqualTo("H"));
+        });
+        assertThat(model.actors()).isNull();
+        f.server().verify();
+    }
+
+    @Test
+    void aModelTooLargeResponseComesBackAsTheTypedException() {
+        Fixture f = newFixture();
+        String message = "Project 'Demo' content is 900 characters; the cap is 100";
+        f.server().expect(requestTo("/api/gateway/query/projects/Demo/model"))
+                .andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":\"CONTENT_TOO_LARGE\",\"message\":\"" + message
+                                + "\",\"timestamp\":\"2026-12-10T00:00:00Z\"}"));
+
+        assertThatThrownBy(() -> f.gateway().getProjectModel("Demo", null))
+                .isInstanceOf(ProjectContentTooLargeException.class)
+                .hasMessage(message);
+    }
+
+    // ---- #565: every read goes to the URL the server maps it to -----------------------------
+
+    /** One read: the URL it must call, the call, and a body to answer with. */
+    private record Route(String url, java.util.function.Consumer<RestQueryGateway> call, String body) {
+    }
+
+    private static List<Route> routes() {
+        return List.of(
+                new Route("/api/gateway/query/projects/My%20Demo", g -> g.getProject("My Demo"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/tree", g -> g.getProjectTree("Demo"), "[]"),
+                new Route("/api/gateway/query/projects/Demo/glossary", g -> g.getGlossaryTerms("Demo"), "[]"),
+                new Route("/api/gateway/query/projects/Demo/annotations?entityType=Goal&entityId=7",
+                        g -> g.getAnnotations("Demo", "Goal", 7), "{}"),
+                new Route("/api/gateway/query/projects/Demo/source?system=jira&externalId=CON-1",
+                        g -> g.getSource("Demo", "jira", "CON-1"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/source/entities?system=doc&externalId=spec.md",
+                        g -> g.findEntitiesBySource("Demo", "doc", "spec.md", null), "{}"),
+                new Route("/api/gateway/query/projects/Demo/source/entities?system=doc&externalId=spec.md&fragment=Goal%3Ax",
+                        g -> g.findEntitiesBySource("Demo", "doc", "spec.md", "Goal:x"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/traceability",
+                        g -> g.getTraceability("Demo", null), "{}"),
+                new Route("/api/gateway/query/projects/Demo/traceability",
+                        g -> g.getTraceability("Demo", " "), "{}"),
+                new Route("/api/gateway/query/projects/Demo/traceability?kinds=NO_GOAL%2CNO_STORY",
+                        g -> g.getTraceability("Demo", "NO_GOAL,NO_STORY"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/diagrams/goal-graph",
+                        g -> g.getDiagram("Demo", "goal-graph", null, null, null, null, null, null), "{}"),
+                new Route("/api/gateway/query/projects/Demo/diagrams/sequence?useCase=UC-1&scenarioId=4&goal=GO-2"
+                        + "&depth=3&system=SE-1&format=mermaid",
+                        g -> g.getDiagram("Demo", "sequence", "UC-1", 4L, "GO-2", 3, "SE-1", "mermaid"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/entities/by-key/GO-ABC123",
+                        g -> g.getEntityByKey("Demo", "GO-ABC123"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/reports/agents-md/run",
+                        g -> g.runReport("Demo", "agents-md", null), "{}"),
+                new Route("/api/gateway/query/projects/Demo/baselines", g -> g.listBaselines("Demo"), "[]"),
+                new Route("/api/gateway/query/projects/Demo/baselines/diff?from=3",
+                        g -> g.diffBaselines("Demo", 3L, null), "{}"),
+                new Route("/api/gateway/query/projects/Demo/baselines/diff?from=3",
+                        g -> g.diffBaselines("Demo", 3L, " "), "{}"),
+                new Route("/api/gateway/query/projects/Demo/baselines/diff?from=3&to=current",
+                        g -> g.diffBaselines("Demo", 3L, "current"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/imports", g -> g.listImportSessions("Demo"), "[]"),
+                new Route("/api/gateway/query/projects/Demo/imports/9", g -> g.getImportSession("Demo", 9L), "{}"),
+                new Route("/api/gateway/query/projects/Demo/sources", g -> g.listSources("Demo"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/sources/compare?system=doc&externalId=a.md"
+                        + "&otherSystem=doc&otherExternalId=b.md",
+                        g -> g.compareSources("Demo", "doc", "a.md", "doc", "b.md"), "{}"),
+                new Route("/api/gateway/query/projects/Demo/entity/sources?entityType=Story&entityId=5",
+                        g -> g.getEntitySources("Demo", "Story", 5), "[]"),
+                new Route("/api/gateway/query/projects/Demo/entity/neighbors?entityType=Goal&entityId=5",
+                        g -> g.getEntityNeighbors("Demo", "Goal", 5), "{}"),
+                new Route("/api/gateway/query/projects/Demo/search?q=tool",
+                        g -> g.searchProjectEntities("Demo", "tool", null, null, null), "[]"),
+                new Route("/api/gateway/query/projects/Demo/search?q=tool",
+                        g -> g.searchProjectEntities("Demo", "tool", " ", null, null), "[]"),
+                new Route("/api/gateway/query/projects/Demo/search?q=tool&type=Goal&offset=20&limit=10",
+                        g -> g.searchProjectEntities("Demo", "tool", "Goal", 20, 10), "[]"),
+                new Route("/api/gateway/query/projects/Demo/model",
+                        g -> g.getProjectModel("Demo", null), "{}"));
+    }
+
+    @Test
+    void eachReadCallsItsGatewayUrl() {
+        for (Route route : routes()) {
+            Fixture f = newFixture();
+            f.server().expect(requestTo(route.url())).andExpect(method(HttpMethod.GET))
+                    .andRespond(withSuccess(route.body(), MediaType.APPLICATION_JSON));
+            route.call().accept(f.gateway());
+            f.server().verify();
+        }
+    }
+
+    /** A 422 whose body is not the content-too-large error stays an HTTP error. */
+    @Test
+    void aModel422WithAnotherBodyStaysAnHttpError() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/projects/Demo/model"))
+                .andRespond(withStatus(HttpStatus.UNPROCESSABLE_ENTITY).contentType(MediaType.TEXT_PLAIN)
+                        .body("not json"));
+        assertThatThrownBy(() -> f.gateway().getProjectModel("Demo", null))
+                .isInstanceOf(RestClientResponseException.class);
+        f.server().verify();
+    }
+
+    @Test
+    void theBaseUrlConstructorBuildsAWorkingClient() {
+        assertThat(new RestQueryGateway("http://localhost:1", () -> "token")).isNotNull();
     }
 }

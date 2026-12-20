@@ -98,6 +98,33 @@ public class EditProjectCommandImpl extends AbstractEditProjectCommand implement
 		return project;
 	}
 
+	private com.rreganjr.requel.project.ProjectAssistantDefinitions definitions;
+
+	/** Issue #370: told when a project moves organization, since it resolves definitions by it. */
+	@Autowired(required = false)
+	public void setDefinitions(com.rreganjr.requel.project.ProjectAssistantDefinitions definitions) {
+		this.definitions = definitions;
+	}
+
+	/** Issue #370: forget the project's resolved definitions once the move is committed. */
+	private void organizationChanged(Long projectId) {
+		if (definitions == null || projectId == null) {
+			return;
+		}
+		definitions.organizationChanged(projectId);
+		if (org.springframework.transaction.support.TransactionSynchronizationManager
+				.isSynchronizationActive()) {
+			org.springframework.transaction.support.TransactionSynchronizationManager
+					.registerSynchronization(
+							new org.springframework.transaction.support.TransactionSynchronization() {
+								@Override
+								public void afterCommit() {
+									definitions.organizationChanged(projectId);
+								}
+							});
+		}
+	}
+
 	public void setProject(Project project) {
 		this.project = project;
 	}
@@ -184,7 +211,13 @@ public class EditProjectCommandImpl extends AbstractEditProjectCommand implement
 				projectImpl.setName(getName());
 			}
 			if (isOrganizationSupplied()) {
+				Long before = projectImpl.getOrganization() == null ? null
+						: projectImpl.getOrganization().getId();
 				projectImpl.setOrganization(organization);
+				if (!java.util.Objects.equals(before,
+						organization == null ? null : organization.getId())) {
+					organizationChanged(projectImpl.getId());
+				}
 			}
 			if (getText() != null) {
 				projectImpl.setText(getText());

@@ -88,11 +88,20 @@ import com.rreganjr.requel.service.api.dto.GoalContentDto;
 import com.rreganjr.requel.service.api.dto.IssueDto;
 import com.rreganjr.requel.service.api.dto.ProjectContentDto;
 import com.rreganjr.requel.service.api.dto.ProjectDto;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.GoalModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.Ref;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.ScenarioModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.StepModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.StoryModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.TermModel;
+import com.rreganjr.requel.service.api.dto.ProjectModelDto.UseCaseModel;
 import com.rreganjr.requel.service.api.dto.ScenarioContentDto;
 import com.rreganjr.requel.service.api.dto.StepRefDto;
 import com.rreganjr.requel.service.api.dto.UseCaseContentDto;
 import com.rreganjr.requel.service.auth.CurrentUserResolver;
 import com.rreganjr.requel.service.query.ProjectContentQueryService;
+import com.rreganjr.requel.service.query.ProjectModelQueryService;
 import com.rreganjr.requel.service.query.ProjectQueryController;
 import com.rreganjr.requel.tagging.TagRepository;
 import com.rreganjr.requel.tagging.Taggable;
@@ -158,6 +167,10 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 	private Long stakeholderId;
 	private Long resolvedIssueId;
 	private Long openIssueId;
+	private com.rreganjr.requel.project.SolutionElement platform;
+	private com.rreganjr.requel.project.SolutionElement roundtable;
+	private com.rreganjr.requel.project.SolutionElement zoom;
+	private com.rreganjr.requel.project.ModelRelationship operatorToRoundtable;
 
 	@BeforeAll
 	void setUpFixture() throws Exception {
@@ -223,6 +236,26 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 		Position position = position(admin, resolved, "Yes, in RUNBOOK.md.");
 		argument(admin, position, "The runbook covers every step.");
 		resolve(admin, resolved, position, supporting);
+
+		// #582: the solution tree
+		platform = createElement(admin, project, "Conduit platform",
+				com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+		roundtable = createElement(admin, project, "Roundtable",
+				com.rreganjr.requel.project.SolutionElementKind.CONTAINER, platform, "Spring Boot", null);
+		zoom = createElement(admin, project, "Zoom",
+				com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, "SaaS", true);
+
+		// #583: an arrow citing the use case
+		com.rreganjr.requel.project.command.EditModelRelationshipCommand relate =
+				getProjectCommandFactory().newEditModelRelationshipCommand();
+		relate.setEditedBy(admin);
+		relate.setProjectOrDomain(project);
+		relate.setFrom(operator);
+		relate.setTo(roundtable);
+		relate.setText("Runs rooms in");
+		relate.setTechnology("HTTPS");
+		relate.setUseCases(List.of(useCase));
+		operatorToRoundtable = getCommandHandler().execute(relate).getModelRelationship();
 	}
 
 	@AfterEach
@@ -244,6 +277,10 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 		assertEquals(summary.scenarioCount(), content.scenarios().size(),
 				"every scenario reachable from the project is one of the project's scenarios");
 		assertEquals(summary.glossaryTermCount(), content.glossary().size());
+		// #584: the Model entry's counts.
+		assertEquals(summary.solutionElementCount(), content.solutionElements().size());
+		assertEquals(summary.modelRelationshipCount(), content.relationships().size());
+		assertTrue(summary.modelRelationshipCount() > 0, "the fixture has a relationship");
 		// The summary has no step count: the plain steps are the use case's own step, the shared
 		// step and the sub-scenario's step.
 		assertEquals(3, content.steps().size());
@@ -398,7 +435,7 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 		assertEquals(uncapped.characters(), tooLarge.getCharacters());
 		assertEquals(entitiesOnly, tooLarge.getMaxCharacters());
 		assertEquals(List.of("stakeholders", "goals", "stories", "actors", "useCases",
-				"scenarios", "steps", "glossary", "annotations"),
+				"scenarios", "steps", "glossary", "solutionElements", "relationships", "annotations"),
 				new ArrayList<>(tooLarge.getSections().keySet()));
 		assertEquals(2, tooLarge.getSections().get("goals").count());
 		assertEquals(3, tooLarge.getSections().get("annotations").count());
@@ -413,7 +450,276 @@ public class ProjectContentIT extends AbstractIntegrationTestCase {
 				"the same project fits without its annotations");
 	}
 
+	// ---- #580: the lean model read over the same fixture -------------------------------------------
+
+	@Test
+	void theModelNamesRelationsByKeyAndNameAndKeepsEachEntitysOwnId() throws Exception {
+		authenticate(readerUsername);
+		ProjectModelDto model = queryGateway.getProjectModel(projectName, null);
+
+		GoalModel supporting = model.goals().stream().filter(g -> g.id().equals(supportingGoalId))
+				.findFirst().orElseThrow();
+		assertEquals("More than one person can fill the Operator role.", supporting.text());
+		assertEquals(List.of("area:admin"), supporting.tags());
+		GoalModel supported = model.goals().stream().filter(g -> g.id().equals(supportedGoalId))
+				.findFirst().orElseThrow();
+		assertEquals(1, supporting.relations().size());
+		assertEquals(supported.key(), supporting.relations().get(0).key());
+		assertEquals("Conduit owns the stack", supporting.relations().get(0).name());
+
+		UseCaseModel useCase = model.useCases().get(0);
+		assertEquals(useCaseId, useCase.id());
+		assertEquals("Operator", useCase.primaryActor().name());
+		assertNotNull(useCase.primaryActor().key());
+		assertEquals(List.of("End from the room list"), useCase.additionalScenarios().stream()
+				.map(Ref::name).toList());
+
+		TermModel alternate = model.glossary().stream().filter(t -> t.id().equals(alternateTermId))
+				.findFirst().orElseThrow();
+		assertEquals("webinar", alternate.canonicalTerm().name());
+
+		StoryModel story = model.stories().get(0);
+		assertEquals(List.of("Operators are replaceable"), story.goals().stream().map(Ref::name).toList());
+		assertEquals(List.of("Operator"), story.actors().stream().map(Ref::name).toList());
+
+		String json = objectMapper.writeValueAsString(model);
+		for (String left : List.of("\"version\"", "Id\"", "annotations", "stakeholders",
+				"Raised in the hand-over meeting", "Who holds the second seat?")) {
+			assertFalse(json.contains(left), left + " is not in the lean read: " + json);
+		}
+	}
+
+	@Test
+	void aScenarioListsItsStepsInOrderWithASubScenarioAsAReference() {
+		authenticate(readerUsername);
+		ProjectModelDto model = queryGateway.getProjectModel(projectName, "scenarios");
+		ScenarioModel alternative = model.scenarios().stream()
+				.filter(sc -> sc.id().equals(alternativeScenarioId)).findFirst().orElseThrow();
+		assertEquals(List.of("Open the admin console", "Confirm the end"),
+				alternative.steps().stream().map(StepModel::name).toList());
+		assertNull(alternative.steps().get(0).scenario());
+		assertEquals("Confirm the end", alternative.steps().get(1).scenario().name());
+		assertTrue(model.scenarios().stream().anyMatch(sc -> sc.id().equals(subScenarioId)),
+				"the sub-scenario is listed in full too");
+		assertNull(model.goals(), "a section entityTypes leaves out is not read");
+		assertNull(model.glossary());
+	}
+
+	@Test
+	void entityTypesAreCheckedAndTheReadIsCheckedLikeTheOtherReads() {
+		authenticate(readerUsername);
+		ProjectModelDto some = queryGateway.getProjectModel(projectName, " Goals , USECASES ");
+		assertEquals(2, some.goals().size());
+		assertEquals(1, some.useCases().size());
+		assertNull(some.actors());
+
+		ResponseStatusException badType = assertThrows(ResponseStatusException.class,
+				() -> queryGateway.getProjectModel(projectName, "goals,widgets"));
+		assertEquals(400, badType.getStatusCode().value());
+		assertTrue(String.valueOf(badType.getReason()).contains("widgets"), badType.getReason());
+
+		authenticate(outsiderUsername);
+		ResponseStatusException refused = assertThrows(ResponseStatusException.class,
+				() -> queryGateway.getProjectModel(projectName, null));
+		assertEquals(403, refused.getStatusCode().value());
+	}
+
+	@Test
+	void aModelOverTheCapIsRefusedWithEachSectionAndTheFilterHint() {
+		authenticate(readerUsername);
+		ProjectModelDto full = queryGateway.getProjectModel(projectName, null);
+		int goalsOnly = queryGateway.getProjectModel(projectName, "goals").characters();
+		assertTrue(full.characters() > goalsOnly);
+
+		ProjectModelQueryService capped = new ProjectModelQueryService(getProjectRepository(),
+				currentUserResolver, tagRepository, taggableTypeRegistry, goalsOnly);
+		ProjectContentTooLargeException tooLarge = assertThrows(
+				ProjectContentTooLargeException.class,
+				() -> inTransaction(() -> capped.read(projectName, null)));
+		assertEquals(ProjectModelQueryService.ENTITY_TYPES,
+				new ArrayList<>(tooLarge.getSections().keySet()));
+		assertTrue(tooLarge.getMessage().contains("Retry with entityTypes"), tooLarge.getMessage());
+		assertEquals(goalsOnly, inTransaction(() -> capped.read(projectName, "goals")).characters(),
+				"the same project fits narrowed to its goals");
+	}
+
+	// ---- #582: solution elements in the reads ---------------------------------------------------
+
+	@Test
+	void theContentAndTheModelListTheSolutionTreeInTreeOrder() {
+		authenticate(readerUsername);
+		ProjectContentDto content = queryGateway.getProjectContent(projectName, null);
+		assertEquals(List.of("Conduit platform", "Roundtable", "Zoom"), content.solutionElements()
+				.stream().map(com.rreganjr.requel.service.api.dto.SolutionElementContentDto::name).toList());
+		com.rreganjr.requel.service.api.dto.SolutionElementContentDto container =
+				content.solutionElements().get(1);
+		assertEquals("CONTAINER", container.kind());
+		assertEquals(platform.getId(), container.parentId());
+		assertEquals("Spring Boot", container.technology());
+		assertTrue(content.solutionElements().get(2).external());
+
+		ProjectModelDto model = queryGateway.getProjectModel(projectName, "solutionElements");
+		assertNull(model.goals());
+		ProjectModelDto.SolutionElementModel modelled = model.solutionElements().get(1);
+		assertEquals(roundtable.getId(), modelled.id());
+		assertEquals(platform.getEntityKey(), modelled.parent().key());
+		assertEquals("Conduit platform", modelled.parent().name());
+		assertNull(modelled.external(), "external is given only when true");
+		assertEquals(Boolean.TRUE, model.solutionElements().get(2).external());
+	}
+
+	@Test
+	void anElementIsFoundBySearchByKeyAndReadByTypeAndId() {
+		authenticate(readerUsername);
+		assertTrue(queryGateway.searchProjectEntities(projectName, "roundtable").stream()
+				.anyMatch(r -> "SolutionElement".equals(r.entityType())
+						&& roundtable.getId().equals(r.id())),
+				"search finds the element");
+		com.rreganjr.requel.service.api.dto.EntityReferenceDto byKey = queryGateway.getEntityByKey(
+				projectName, roundtable.getEntityKey());
+		assertEquals("SolutionElement", byKey.entityType());
+		assertEquals(roundtable.getId(), byKey.id());
+
+		com.rreganjr.requel.service.api.dto.SolutionElementDto read =
+				(com.rreganjr.requel.service.api.dto.SolutionElementDto) queryGateway.getEntity(
+						projectName, "SolutionElement", roundtable.getId());
+		assertEquals("CONTAINER", read.kind());
+		assertEquals(1, read.depth());
+		assertEquals("Conduit platform", read.parent().name());
+		assertEquals("Draft", read.review().status());
+		assertEquals(List.of("Conduit platform"), queryGateway.getEntityNeighbors(projectName,
+				"SolutionElement", roundtable.getId()).get("parent").stream()
+				.map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::name).toList());
+	}
+
+	// ---- #583: relationships in the reads ---------------------------------------------------------
+
+	@Test
+	void theContentTheModelAndTheUseCaseCarryTheRelationship() {
+		authenticate(readerUsername);
+		ProjectContentDto content = queryGateway.getProjectContent(projectName, null);
+		com.rreganjr.requel.service.api.dto.ModelRelationshipContentDto inContent =
+				content.relationships().get(0);
+		assertEquals(1, content.relationships().size());
+		assertEquals("Actor", inContent.fromType());
+		assertEquals(actorId, inContent.fromId());
+		assertEquals("SolutionElement", inContent.toType());
+		assertEquals(roundtable.getId(), inContent.toId());
+		assertEquals(List.of(useCaseId), inContent.useCaseIds());
+		assertEquals("HTTPS", inContent.technology());
+
+		ProjectModelDto model = queryGateway.getProjectModel(projectName, "relationships");
+		ProjectModelDto.RelationshipModel modelled = model.relationships().get(0);
+		assertEquals(operatorToRoundtable.getEntityKey(), modelled.key());
+		assertEquals("Operator", modelled.from().name());
+		assertEquals(roundtable.getEntityKey(), modelled.to().key());
+		assertEquals(List.of("End a room"), modelled.useCases().stream()
+				.map(ProjectModelDto.Ref::name).toList());
+
+		com.rreganjr.requel.service.api.dto.UseCaseDto useCase =
+				(com.rreganjr.requel.service.api.dto.UseCaseDto) queryGateway.getEntity(projectName,
+						"UseCase", useCaseId);
+		assertEquals(1, useCase.relationships().size());
+		assertEquals("Operator", useCase.relationships().get(0).from().name());
+		assertEquals("Actor", useCase.relationships().get(0).from().entityType());
+		assertEquals("Roundtable", useCase.relationships().get(0).to().name());
+		assertEquals("HTTPS", useCase.relationships().get(0).technology());
+	}
+
+	@Test
+	void aRelationshipIsFoundBySearchByKeyAndReadByTypeAndId() {
+		authenticate(readerUsername);
+		assertTrue(queryGateway.searchProjectEntities(projectName, "runs rooms").stream()
+				.anyMatch(r -> "ModelRelationship".equals(r.entityType())
+						&& operatorToRoundtable.getId().equals(r.id())),
+				"search finds the relationship by its description");
+		com.rreganjr.requel.service.api.dto.EntityReferenceDto byKey = queryGateway.getEntityByKey(
+				projectName, operatorToRoundtable.getEntityKey());
+		assertEquals("ModelRelationship", byKey.entityType());
+		assertEquals("Operator \u2192 Roundtable", byKey.name());
+
+		com.rreganjr.requel.service.api.dto.ModelRelationshipDto read =
+				(com.rreganjr.requel.service.api.dto.ModelRelationshipDto) queryGateway.getEntity(
+						projectName, "ModelRelationship", operatorToRoundtable.getId());
+		assertEquals("Operator \u2192 Roundtable", read.name());
+		assertEquals("Actor", read.from().entityType());
+		assertEquals("Draft", read.review().status());
+		java.util.Map<String, List<com.rreganjr.requel.service.api.dto.EntityReferenceDto>> neighbors =
+				queryGateway.getEntityNeighbors(projectName, "ModelRelationship", operatorToRoundtable.getId());
+		assertEquals(List.of("Roundtable"), neighbors.get("to").stream()
+				.map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::name).toList());
+		assertEquals(List.of(useCaseId), neighbors.get("useCases").stream()
+				.map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::id).toList());
+	}
+
+	// ---- #565: the neighbors read, for each type, and the report run's refusals -------------------
+
+	private static List<Long> refIds(List<com.rreganjr.requel.service.api.dto.EntityReferenceDto> refs) {
+		return refs.stream().map(com.rreganjr.requel.service.api.dto.EntityReferenceDto::id).toList();
+	}
+
+	@Test
+	void theNeighborsReadNamesEachTypesLinks() {
+		authenticate(readerUsername);
+		var supporting = queryGateway.getEntityNeighbors(projectName, "Goal", supportingGoalId);
+		assertEquals(List.of(supportedGoalId), refIds(supporting.get("relationsFromThisGoal")));
+		assertTrue(refIds(supporting.get("referencedBy")).contains(storyId), supporting.toString());
+		assertEquals(List.of(supportingGoalId), refIds(queryGateway.getEntityNeighbors(projectName,
+				"Goal", supportedGoalId).get("relationsToThisGoal")));
+
+		var story = queryGateway.getEntityNeighbors(projectName, "Story", storyId);
+		assertEquals(List.of(supportingGoalId), refIds(story.get("goals")));
+		assertEquals(List.of(actorId), refIds(story.get("actors")));
+
+		var actor = queryGateway.getEntityNeighbors(projectName, "Actor", actorId);
+		assertTrue(refIds(actor.get("referencedByUseCases")).contains(useCaseId), actor.toString());
+		assertTrue(refIds(actor.get("referencedByStories")).contains(storyId), actor.toString());
+
+		var useCase = queryGateway.getEntityNeighbors(projectName, "UseCase", useCaseId);
+		assertEquals(List.of(primaryScenarioId, alternativeScenarioId), refIds(useCase.get("scenarios")));
+
+		assertEquals(List.of(sharedStepId, subScenarioId), refIds(queryGateway.getEntityNeighbors(
+				projectName, "Scenario", alternativeScenarioId).get("steps")));
+
+		assertEquals(List.of(canonicalTermId), refIds(queryGateway.getEntityNeighbors(projectName,
+				"GlossaryTerm", alternateTermId).get("canonicalTerm")));
+		assertTrue(refIds(queryGateway.getEntityNeighbors(projectName, "GlossaryTerm", canonicalTermId)
+				.get("alternateTerms")).contains(alternateTermId));
+	}
+
+	@Test
+	void aReportRunNamesAMissingProjectAndRefusesAnOutsider() {
+		authenticate(readerUsername);
+		org.springframework.web.server.ResponseStatusException missing = assertThrows(
+				org.springframework.web.server.ResponseStatusException.class,
+				() -> queryGateway.runReport("no-such-project-" + System.nanoTime(), "agents-md", null));
+		assertEquals(404, missing.getStatusCode().value());
+
+		authenticate(outsiderUsername);
+		org.springframework.web.server.ResponseStatusException refused = assertThrows(
+				org.springframework.web.server.ResponseStatusException.class,
+				() -> queryGateway.runReport(projectName, "agents-md", java.util.Map.of()));
+		assertEquals(403, refused.getStatusCode().value());
+	}
+
 	// ---- helpers ---------------------------------------------------------------------------------
+
+	private com.rreganjr.requel.project.SolutionElement createElement(User admin, Project project,
+			String name, com.rreganjr.requel.project.SolutionElementKind kind,
+			com.rreganjr.requel.project.SolutionElement parent, String technology, Boolean external)
+			throws Exception {
+		com.rreganjr.requel.project.command.EditSolutionElementCommand command =
+				getProjectCommandFactory().newEditSolutionElementCommand();
+		command.setEditedBy(admin);
+		command.setProjectOrDomain(project);
+		command.setName(name);
+		command.setText(name + ".");
+		command.setKind(kind);
+		command.setParent(parent);
+		command.setTechnology(technology);
+		command.setExternal(external);
+		return getCommandHandler().execute(command).getSolutionElement();
+	}
 
 	private static GoalContentDto goal(ProjectContentDto content, Long id) {
 		return content.goals().stream().filter(g -> g.id().equals(id)).findFirst().orElseThrow();

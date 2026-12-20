@@ -66,6 +66,11 @@ final class AuthorizationHints {
         if (requirement instanceof RequiresRolePermission r) {
             return r.permissionName() + " role permission";
         }
+        if (requirement instanceof AuthorizationRequirement.RequiresAll r) {
+            // #515
+            return r.requirements().stream().map(AuthorizationHints::render)
+                    .collect(java.util.stream.Collectors.joining(" and "));
+        }
         throw new IllegalArgumentException("No hint rendering for " + requirement.getClass().getName());
     }
 

@@ -59,6 +59,8 @@ import com.rreganjr.requel.project.command.DeleteUseCaseCommand;
 import com.rreganjr.requel.project.command.EditActorCommand;
 import com.rreganjr.requel.project.command.EditAddActorToProjectPositionCommand;
 import com.rreganjr.requel.project.command.EditMergeStepsPositionCommand;
+import com.rreganjr.requel.project.command.EditSetStepActorPositionCommand;
+import com.rreganjr.requel.project.command.EditAddActorToUseCasePositionCommand;
 import com.rreganjr.requel.project.command.EditAddWordToGlossaryPositionCommand;
 import com.rreganjr.requel.project.command.AddGlossaryTermRefererCommand;
 import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
@@ -353,6 +355,18 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	}
 
 	@Override
+	public EditSetStepActorPositionCommand newEditSetStepActorPositionCommand() {
+		return (EditSetStepActorPositionCommand) getCreationStrategy().newInstance(
+				EditSetStepActorPositionCommandImpl.class);
+	}
+
+	@Override
+	public EditAddActorToUseCasePositionCommand newEditAddActorToUseCasePositionCommand() {
+		return (EditAddActorToUseCasePositionCommand) getCreationStrategy().newInstance(
+				EditAddActorToUseCasePositionCommandImpl.class);
+	}
+
+	@Override
 	public ReplaceGlossaryTermCommand newReplaceGlossaryTermCommand() {
 		return (ReplaceGlossaryTermCommand) getCreationStrategy().newInstance(
 				ReplaceGlossaryTermCommandImpl.class);
@@ -361,6 +375,18 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	@Override
 	public EditUseCaseCommand newEditUseCaseCommand() {
 		return (EditUseCaseCommand) getCreationStrategy().newInstance(EditUseCaseCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.AddScenarioToStoryCommand newAddScenarioToStoryCommand() {
+		return (com.rreganjr.requel.project.command.AddScenarioToStoryCommand) getCreationStrategy()
+				.newInstance(AddScenarioToStoryCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RemoveScenarioFromStoryCommand newRemoveScenarioFromStoryCommand() {
+		return (com.rreganjr.requel.project.command.RemoveScenarioFromStoryCommand) getCreationStrategy()
+				.newInstance(RemoveScenarioFromStoryCommandImpl.class);
 	}
 
 	@Override
@@ -376,6 +402,48 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	@Override
 	public SetPrimaryScenarioOnUseCaseCommand newSetPrimaryScenarioOnUseCaseCommand() {
 		return (SetPrimaryScenarioOnUseCaseCommand) getCreationStrategy().newInstance(SetPrimaryScenarioOnUseCaseCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.SetReviewStatusCommand newSetReviewStatusCommand() {
+		return (com.rreganjr.requel.project.command.SetReviewStatusCommand) getCreationStrategy()
+				.newInstance(SetReviewStatusCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.ApproveCommand newApproveCommand() {
+		return (com.rreganjr.requel.project.command.ApproveCommand) getCreationStrategy()
+				.newInstance(ApproveCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RevokeApprovalCommand newRevokeApprovalCommand() {
+		return (com.rreganjr.requel.project.command.RevokeApprovalCommand) getCreationStrategy()
+				.newInstance(RevokeApprovalCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.CreateBaselineCommand newCreateBaselineCommand() {
+		return (com.rreganjr.requel.project.command.CreateBaselineCommand) getCreationStrategy()
+				.newInstance(CreateBaselineCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.EditBaselineCommand newEditBaselineCommand() {
+		return (com.rreganjr.requel.project.command.EditBaselineCommand) getCreationStrategy()
+				.newInstance(EditBaselineCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.DeleteBaselineCommand newDeleteBaselineCommand() {
+		return (com.rreganjr.requel.project.command.DeleteBaselineCommand) getCreationStrategy()
+				.newInstance(DeleteBaselineCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RestoreBaselineCommand newRestoreBaselineCommand() {
+		return (com.rreganjr.requel.project.command.RestoreBaselineCommand) getCreationStrategy()
+				.newInstance(RestoreBaselineCommandImpl.class);
 	}
 
 	@Override
@@ -443,6 +511,48 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	@Override
 	public DeleteActorCommand newDeleteActorCommand() {
 		return (DeleteActorCommand) getCreationStrategy().newInstance(DeleteActorCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.EditSolutionElementCommand newEditSolutionElementCommand() {
+		return (com.rreganjr.requel.project.command.EditSolutionElementCommand) getCreationStrategy()
+				.newInstance(EditSolutionElementCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.MoveSolutionElementCommand newMoveSolutionElementCommand() {
+		return (com.rreganjr.requel.project.command.MoveSolutionElementCommand) getCreationStrategy()
+				.newInstance(MoveSolutionElementCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.DeleteSolutionElementCommand newDeleteSolutionElementCommand() {
+		return (com.rreganjr.requel.project.command.DeleteSolutionElementCommand) getCreationStrategy()
+				.newInstance(DeleteSolutionElementCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.EditModelRelationshipCommand newEditModelRelationshipCommand() {
+		return (com.rreganjr.requel.project.command.EditModelRelationshipCommand) getCreationStrategy()
+				.newInstance(EditModelRelationshipCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.DeleteModelRelationshipCommand newDeleteModelRelationshipCommand() {
+		return (com.rreganjr.requel.project.command.DeleteModelRelationshipCommand) getCreationStrategy()
+				.newInstance(DeleteModelRelationshipCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand newAddUseCaseToRelationshipCommand() {
+		return (com.rreganjr.requel.project.command.AddUseCaseToRelationshipCommand) getCreationStrategy()
+				.newInstance(AddUseCaseToRelationshipCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand newRemoveUseCaseFromRelationshipCommand() {
+		return (com.rreganjr.requel.project.command.RemoveUseCaseFromRelationshipCommand) getCreationStrategy()
+				.newInstance(RemoveUseCaseFromRelationshipCommandImpl.class);
 	}
 
 	@Override

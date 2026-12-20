@@ -160,6 +160,12 @@ public class DeleteScenarioCommandImpl extends AbstractDeleteProjectEntityComman
 		for (UseCase usecase : scenario.getProjectOrDomain().getUseCases()) {
 			usecase.getAdditionalScenarios().remove(scenario);
 		}
+		// #578: the stories this scenario realizes own the story_scenarios rows; unlink it from each.
+		Long scenarioId = scenario.getId();
+		for (com.rreganjr.requel.project.Story story : new java.util.ArrayList<>(
+				scenario.getRealizedStories())) {
+			story.getScenarios().removeIf(s -> scenarioId.equals(s.getId()));
+		}
 		scenario.getProjectOrDomain().getScenarios().remove(scenario);
 		// #247: clear any annotation link committed since this entity was loaded.
 		removeAllAnnotationsBeforeDelete(scenario, editedBy);

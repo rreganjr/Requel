@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ApiTokensComponent } from './api-tokens';
 import { TokenService } from '../../core/token.service';
 import { getOpenDialog, expectNoAxeViolations } from '../../shared/testing/a11y';
@@ -13,7 +12,6 @@ describe('ApiTokensComponent — create-token dialog accessibility', () => {
     TestBed.configureTestingModule({
       imports: [ApiTokensComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: TokenService, useValue: { list: vi.fn().mockResolvedValue([]) } },
       ],
     });

@@ -20,7 +20,7 @@
  */
 import { Data } from '@angular/router';
 
-export type RouteSection = 'dashboard' | 'account' | 'admin' | 'project';
+export type RouteSection = 'dashboard' | 'account' | 'admin' | 'project' | 'domain';
 
 export type ArtifactType =
   | 'project'
@@ -34,6 +34,8 @@ export type ArtifactType =
   | 'report'
   | 'stakeholder'
   | 'open-issue'
+  | 'solution-element'
+  | 'model-relationship'
   | 'user';
 
 /**

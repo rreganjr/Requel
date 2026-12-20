@@ -27,4 +27,17 @@ package com.rreganjr.requel.assistant.ai;
 public interface AiAnalysisClient {
 
 	AiAnalysisResponse analyze(AiAnalysisRequest request) throws AiAnalysisException;
+
+	/**
+	 * #503: a request whose reply is the output schema's object itself rather than review
+	 * findings (a document import's candidates), read into {@code type}. The same data-handling
+	 * rules apply. A provider that can't do it refuses.
+	 *
+	 * @throws AiAnalysisException when the provider fails, refuses, or the reply doesn't parse
+	 */
+	default <T> AiTypedResponse<T> analyzeAs(AiAnalysisRequest request, Class<T> type)
+			throws AiAnalysisException {
+		throw new AiAnalysisException("The configured AI provider can't run "
+				+ request.taskType());
+	}
 }

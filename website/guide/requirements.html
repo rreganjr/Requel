@@ -76,6 +76,12 @@
     <p><em>This Goal&rsquo;s Relations</em> lists the ones you added here; <em>Related To This
       Goal</em> lists the ones other goals point at it. Actors, stakeholders, stories and use cases
       reference goals from their own editors.</p>
+    <p>The goal editor&rsquo;s <strong>Graph</strong> section draws this goal and the goals related
+      to it, one, two or three relations out. A goal sits above the goals that refine, support,
+      measure or depend on it; a conflict is a red dashed line, and a goal tagged
+      <code>constraint</code> is a hexagon marked &laquo;constraint&raquo;. On the
+      <strong>Goals</strong> list, <strong>Graph</strong> swaps the table for every goal of the
+      project. <em>Download PlantUML</em> saves either as a <code>.puml</code> file.</p>
     <figure class="shot">
       <img src="../images/guide/goal-editor.png" alt="The goal editor: name and description, relations, Referenced By, tags and annotations." loading="lazy" />
     </figure>
@@ -88,6 +94,13 @@
       <strong>primary actor</strong> it is told from, add any other actors and the goals it
       illustrates, and <strong>Add to Use Case</strong> to file it under the use case it
       describes.</p>
+    <p>Its <strong>Acceptance Criteria</strong> are the scenarios that realize it, in order.
+      <strong>Create a scenario for this story</strong> starts a new scenario named for the story,
+      which is added to it when you save; <strong>Add Scenario</strong> adds one the project
+      already has. A scenario can realize several stories, and its <strong>Referenced By</strong>
+      lists them with the use cases that use it. The
+      <a href="reports.html#ears">Requirements (EARS)</a> report reads each criterion&rsquo;s steps
+      as <em>WHEN &hellip; THE SYSTEM SHALL &hellip;</em>.</p>
     <figure class="shot">
       <img src="../images/guide/story-editor.png" alt="The story editor: name, type, primary actor and text, with goals, additional actors and the use case that references it." loading="lazy" />
     </figure>
@@ -109,12 +122,19 @@
         the use case; <em>Select Existing</em> reuses a primary scenario. <em>Open in Editor</em>
         edits its steps.</li>
       <li><strong>Additional Scenarios</strong>: alternatives and exceptions.</li>
+      <li><strong>Diagrams</strong>: open it to see the scenario as a UML activity diagram or a
+        sequence diagram. With additional scenarios, pick the one to draw. <em>Show source</em>
+        shows the Mermaid text and <em>Download PlantUML</em> saves the same diagram as a
+        <code>.puml</code> file.</li>
       <li><strong>Goals</strong>, <strong>Stories</strong> and <strong>Additional Actors</strong>
         it involves.</li>
     </ul>
     <figure class="shot">
       <img src="../images/guide/use-case-editor.png" alt="The use case editor: name, primary actor and description, the primary scenario's steps, additional scenarios, goals and stories." loading="lazy" />
     </figure>
+    <p>On the <strong>Use Cases</strong> list, <strong>Diagram</strong> swaps the table for the
+      project's use case diagram: the actors, the use cases and who does which. The link keeps the
+      view, so a copied link opens on the diagram.</p>
   </section>
 
   <section id="scenarios">
@@ -141,6 +161,16 @@
       use them; pick one to reuse that step instead of adding a new one. Step names are unique
       in a project, so a new step named like an existing one can&rsquo;t be saved: pick it from the
       suggestions, or choose another name.</p>
+    <p>A step can say who does it apart from its wording. Pick <em>Who does it</em> before its
+      name: <em>Primary actor</em>, <em>The system</em> or one of the project&rsquo;s actors, and
+      keep only the action as the name (&ldquo;ends the room&rdquo;). A primary-actor step reads
+      with the primary actor of the use case it is shown in, so one shared step reads
+      &ldquo;Operator ends the room&rdquo; in one use case and &ldquo;Engineer ends the room&rdquo;
+      in another. In a scenario that is in no use case, or in use cases with different primary
+      actors, it reads &ldquo;Primary actor ends the room&rdquo;. <em>In the wording</em> leaves
+      the actor in the name, as before. A scenario&rsquo;s own name can have an actor the same
+      way. Deleting an actor that a step names this way puts the actor back into the step&rsquo;s
+      wording.</p>
     <p>A saved step has a page of its own: its pencil opens it. The page shows the step&rsquo;s
       name, type and notes, the scenarios that use it, and its issues and notes, where an issue
       can be resolved. A step is shared, so an edit there changes it in every scenario listed.
@@ -150,6 +180,12 @@
       highest severity among them, and its tooltip gives the count. Click it to open the
       step&rsquo;s page. A sub-scenario with open issues shows the icon beside its name, and it
       opens the sub-scenario&rsquo;s own page.</p>
+    <p>The <strong>Steps</strong> list, from the project overview or the sidebar, shows every
+      step in the project: who does it, its type, how many scenarios use it, and its open issues
+      with the highest severity. Sub-scenarios aren&rsquo;t listed; they are scenarios. Filter by
+      name or type, or tick <em>Has open issues</em> or <em>Shared</em> (used by more than one
+      scenario). Click a step to open its page; <em>Back</em> there returns to the list as you
+      left it. Steps are added in a scenario, not from the list.</p>
     <figure class="shot">
       <img src="../images/guide/scenario-editor.png" alt="The scenario editor: name, type and description, then the steps." loading="lazy" />
     </figure>
@@ -167,6 +203,14 @@
     </figure>
     <p>Terms are often added straight from an issue: the assistants spot likely terms and offer
       <em>Add to Glossary</em> (<a href="issues.html#resolve">resolving issues</a>).</p>
+    <p>Under the text of a goal, story, actor, use case, scenario, step, stakeholder or term,
+      <strong>Terms used</strong> lists the glossary terms its name and text use, as you type,
+      before you save. Point at a term, or tab to it, to see its definition; click it to open the
+      term. A term matches as a whole word or phrase in any case, so &ldquo;rooms&rdquo; and
+      &ldquo;bedroom&rdquo; don&rsquo;t count as &ldquo;room&rdquo;. The longest term wins:
+      &ldquo;video room&rdquo; is listed, not the &ldquo;room&rdquo; inside it. An alternate shows
+      as <em>alternate &rarr; canonical</em> with the canonical term&rsquo;s definition, so you
+      can see the preferred word. A term&rsquo;s own page never lists the term itself.</p>
   </section>
 
   <section id="tags">
@@ -178,6 +222,57 @@
     <p>Administrators set up <em>Global Tags</em> and <em>Tag Categories</em> for every project. A
       category can limit which kinds of item it applies to, offer a fixed list of values, and be
       <em>exclusive</em> (one value per item).</p>
+  </section>
+
+  <section id="review">
+    <h2>Review and approval</h2>
+    <p>Goals, stories, use cases, scenarios, actors and glossary terms each have a review status,
+      shown under the editor&rsquo;s title: <strong>Draft</strong> (every new item),
+      <strong>In review</strong> or <strong>Approved</strong>.</p>
+    <ul>
+      <li><strong>Submit for review</strong> moves a draft to In review, and <strong>Back to
+        draft</strong> moves it back. That needs Edit on that kind of item.</li>
+      <li><strong>Approve</strong> records who approved the item, when, and its wording at that
+        moment. It needs the <a href="stakeholders.html#permissions">Approve permission</a>, and
+        works on a draft as well as on an item in review.</li>
+      <li>Approve is unavailable while a <a href="issues.html">must-resolve issue</a> on the item
+        is open; the issues are listed under the buttons. For a scenario, issues on its steps
+        count too.</li>
+      <li>Editing an approved item doesn&rsquo;t undo the approval. It shows <strong>Changed
+        since approval</strong> until it is approved again with <strong>Re-approve</strong>, or
+        its wording goes back to what was approved. A scenario&rsquo;s wording includes its
+        steps.</li>
+      <li><strong>Revoke approval</strong> returns the item to Draft.</li>
+    </ul>
+    <p>The lists have a <strong>Status</strong> column and a filter for each status and for
+      <em>Changed since approval</em>. The project overview counts them per kind of item. A copy
+      of an approved item starts as a draft. The status and the approval travel with an exported
+      project; an approver who isn&rsquo;t a user where it is imported shows as unknown. The same
+      actions are the <code>SetReviewStatus</code>, <code>Approve</code> and
+      <code>RevokeApproval</code> commands, for MCP and <code>requel run</code>.</p>
+  </section>
+
+  <section id="keys">
+    <h2>Requirement keys</h2>
+    <p>Every goal, story, actor, use case, scenario, step and glossary term has a key, such as
+      <code>GO-7Q2K9M</code>, shown under the editor&rsquo;s title with a button that copies it.
+      Use the key to cite the item in a commit, a test, a task or a ticket.</p>
+    <ul>
+      <li>The two letters say what kind of item it is: <code>GO</code> goal, <code>ST</code> story,
+        <code>AC</code> actor, <code>UC</code> use case, <code>SC</code> scenario, <code>SP</code>
+        step and <code>GT</code> glossary term. Six letters and digits follow.</li>
+      <li>A key is given when the item is created and never changes: not when it is edited or
+        renamed, and not when the project is exported and imported. A deleted item&rsquo;s key
+        isn&rsquo;t given to another item, and a copy gets its own key.</li>
+      <li>A step shared by several scenarios has one key. Its number in each scenario is still
+        shown, but that changes when steps are added or moved, so cite the key.</li>
+      <li>The lists have a <strong>Key</strong> column, and the traceability page shows keys.
+        Searching for a key opens that item first; case doesn&rsquo;t matter.</li>
+      <li>The <a href="reports.html">ticket and HTML reports</a> show every item&rsquo;s key, so
+        removing an item doesn&rsquo;t renumber the others.</li>
+      <li>On the command line, <code>requel entity-key Requel GO-7Q2K9M</code> shows the item a
+        key names; MCP clients use the <code>getEntityByKey</code> tool.</li>
+    </ul>
   </section>
 
   <section id="sources">

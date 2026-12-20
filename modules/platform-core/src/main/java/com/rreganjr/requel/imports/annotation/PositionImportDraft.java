@@ -33,6 +33,17 @@ public class PositionImportDraft {
     private final String proposedName;
     private final String expectedName;
     private final String expectedSecondName;
+    /** #468: setStepActorPosition's role, and its or addActorToUseCasePosition's actor. */
+    private final String actorRole;
+    private final String actorName;
+    /** #468: addActorToUseCasePosition's use case. */
+    private final String useCaseName;
+    /** #515: applyDomainOptionPosition's domain, version and option. */
+    private final String domainKey;
+    private final Integer domainVersion;
+    private final String optionRef;
+    /** #581: useDomainStepsPosition's domain scenario (with domainKey and domainVersion). */
+    private final String domainScenarioName;
     private final Set<String> argumentExternalIds;
     private final java.util.List<ArgumentDraft> arguments;
 
@@ -45,6 +56,13 @@ public class PositionImportDraft {
         this.proposedName = builder.proposedName;
         this.expectedName = builder.expectedName;
         this.expectedSecondName = builder.expectedSecondName;
+        this.actorRole = builder.actorRole;
+        this.actorName = builder.actorName;
+        this.useCaseName = builder.useCaseName;
+        this.domainKey = builder.domainKey;
+        this.domainVersion = builder.domainVersion;
+        this.optionRef = builder.optionRef;
+        this.domainScenarioName = builder.domainScenarioName;
         this.argumentExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.argumentExternalIds));
         this.arguments = java.util.List.copyOf(builder.arguments);
     }
@@ -89,6 +107,34 @@ public class PositionImportDraft {
         return expectedSecondName;
     }
 
+    public String getActorRole() {
+        return actorRole;
+    }
+
+    public String getActorName() {
+        return actorName;
+    }
+
+    public String getUseCaseName() {
+        return useCaseName;
+    }
+
+    public String getDomainKey() {
+        return domainKey;
+    }
+
+    public Integer getDomainVersion() {
+        return domainVersion;
+    }
+
+    public String getOptionRef() {
+        return optionRef;
+    }
+
+    public String getDomainScenarioName() {
+        return domainScenarioName;
+    }
+
     public Set<String> getArgumentExternalIds() {
         return argumentExternalIds;
     }
@@ -108,6 +154,13 @@ public class PositionImportDraft {
         private String proposedName;
         private String expectedName;
         private String expectedSecondName;
+        private String actorRole;
+        private String actorName;
+        private String useCaseName;
+        private String domainKey;
+        private Integer domainVersion;
+        private String optionRef;
+        private String domainScenarioName;
         private Set<String> argumentExternalIds = new HashSet<>();
         private java.util.List<ArgumentDraft> arguments = new java.util.ArrayList<>();
 
@@ -134,6 +187,27 @@ public class PositionImportDraft {
         }
         public Builder expectedSecondName(String expectedSecondName) {
             this.expectedSecondName = expectedSecondName; return this;
+        }
+        public Builder actorRole(String actorRole) {
+            this.actorRole = actorRole; return this;
+        }
+        public Builder actorName(String actorName) {
+            this.actorName = actorName; return this;
+        }
+        public Builder useCaseName(String useCaseName) {
+            this.useCaseName = useCaseName; return this;
+        }
+        public Builder domainKey(String domainKey) {
+            this.domainKey = domainKey; return this;
+        }
+        public Builder domainVersion(Integer domainVersion) {
+            this.domainVersion = domainVersion; return this;
+        }
+        public Builder optionRef(String optionRef) {
+            this.optionRef = optionRef; return this;
+        }
+        public Builder domainScenarioName(String domainScenarioName) {
+            this.domainScenarioName = domainScenarioName; return this;
         }
         public Builder argumentExternalIds(Set<String> ids) {
             if (ids != null) this.argumentExternalIds.addAll(ids);

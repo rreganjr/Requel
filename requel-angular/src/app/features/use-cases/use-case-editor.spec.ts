@@ -1,5 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Location } from '@angular/common';
 import { BehaviorSubject, EMPTY, Subject } from 'rxjs';
@@ -15,6 +15,8 @@ import { CommandService } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
+import { TermsUsedComponent } from '../../shared/terms-used';
+import { UseCaseDiagramsComponent } from './use-case-diagrams';
 
 const MOCK_ACTORS = [
   { id: 1, version: 0, name: 'Customer', text: null, goals: null, referencedByUseCases: null, referencedByStories: null }
@@ -67,7 +69,6 @@ describe('UseCaseEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [UseCaseEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: Location, useValue: { back: vi.fn() } },
@@ -87,6 +88,21 @@ describe('UseCaseEditorComponent', () => {
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
   });
 
+  it('feeds the Terms used row the name and text as typed (#506)', async () => {
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    comp.detailsForm.controls.name.setValue('Speed up the Host');
+    const text = fixture.nativeElement.querySelector('[data-testid="use-case-text"]') as HTMLTextAreaElement;
+    text.value = 'The Host ends the video room';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const row = fixture.debugElement.query(By.directive(TermsUsedComponent)).componentInstance as TermsUsedComponent;
+    expect(row.projectName()).toBe('proj1');
+    expect(row.name()).toBe('Speed up the Host');
+    expect(row.text()).toBe('The Host ends the video room');
+  });
+
   it('isNew() is true when useCaseId param is "new"', async () => {
     fixture.detectChanges();
     await flush();
@@ -101,6 +117,26 @@ describe('UseCaseEditorComponent', () => {
     expect(comp.useCaseName()).toBe('Place Order');
     expect(comp.goals().length).toBe(1);
     expect(comp.stories().length).toBe(1);
+  });
+
+  it('#468: its scenario\'s steps read with this use case\'s primary actor', async () => {
+    useCaseServiceMock.getUseCase.mockResolvedValue({ ...MOCK_USE_CASE, scenarioId: 40, scenarioName: 'Customer places an order' });
+    scenarioServiceMock.getScenario.mockResolvedValue({
+      id: 40, version: 0, name: 'places an order', text: null, scenarioType: 'Primary', createdBy: null,
+      referencedBy: null, actorRole: 'PRIMARY_ACTOR',
+      steps: [
+        { id: 1, version: 0, name: 'picks a product', text: null, scenarioType: 'Primary', isScenario: false, scenarioId: null, actorRole: 'PRIMARY_ACTOR' },
+        { id: 2, version: 0, name: 'reserves stock', text: null, scenarioType: 'Primary', isScenario: false, scenarioId: null, actorRole: 'SYSTEM' },
+        { id: 3, version: 0, name: 'Clerk confirms', text: null, scenarioType: 'Primary', isScenario: false, scenarioId: null },
+      ],
+    });
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const names = Array.from((fixture.nativeElement as HTMLElement)
+      .querySelectorAll('[data-testid="use-case-step-name"]')).map(td => td.textContent?.trim());
+    expect(names).toEqual(['Customer picks a product', 'The system reserves stock', 'Clerk confirms']);
   });
 
   it('actorOptions populated from actorService.listActors', async () => {
@@ -190,6 +226,37 @@ describe('UseCaseEditorComponent', () => {
     expect(comp.actors().length).toBe(1);
     expect(comp.additionalScenarios().length).toBe(1);
     expect(comp.additionalScenarios()[0].name).toBe('Exception flow');
+  });
+
+  it('#583: lists the relationships that realize it, read-only, and hides the section without any', async () => {
+    useCaseServiceMock.getUseCase.mockResolvedValue({
+      ...MOCK_USE_CASE,
+      relationships: [
+        { id: 7, entityKey: 'RL-7Q2K9M', technology: 'HTTPS',
+          from: { entityType: 'Actor', id: 1, name: 'Customer' },
+          to: { entityType: 'SolutionElement', id: 4, name: 'Web App' } },
+        { id: 8, from: { entityType: 'SolutionElement', id: 4, name: 'Web App' },
+          to: { entityType: 'SolutionElement', id: 5, name: 'API' } }
+      ]
+    });
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const rows = fixture.nativeElement.querySelectorAll('[data-testid="use-case-realized-by-row"]');
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent.replace(/\s+/g, ' ').trim()).toBe('Customer → Web App · HTTPS');
+    expect(rows[0].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/7');
+    expect(rows[1].textContent.replace(/\s+/g, ' ').trim()).toBe('Web App → API');
+    expect(rows[1].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/8');
+  });
+
+  it('#583: shows no Realized by section when nothing cites the use case', async () => {
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="use-case-realized-by"]')).toBeNull();
   });
 
   // #173: trackChanges()/hasChanges() are gone; the form owns dirtiness.
@@ -488,6 +555,22 @@ describe('UseCaseEditorComponent', () => {
       expect(el().querySelector('[data-testid="use-case-name"]')).not.toBeNull();
     });
 
+    it('shows the not-found state, with no actions or sections, when the use case read answers 404 (#525)', async () => {
+      useCaseServiceMock.getUseCase.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
+
+      paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '999' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(el().querySelector('[data-testid="use-case-editor-not-found"]')).not.toBeNull();
+      expect(el().querySelector('h1')!.textContent).toContain('Use case not found');
+      expect(el().querySelector('[data-testid="use-case-editor-load-error"]')).toBeNull();
+      expect(el().querySelector('[data-testid="use-case-delete"]')).toBeNull();
+      expect(el().querySelector('app-annotations-section')).toBeNull();
+      expect(el().querySelector('app-sources-section')).toBeNull();
+    });
+
     // Background callers pass skeleton=false. Blanking the form under a user who is reading it
     // because someone else touched the entity would be its own bug.
     it('does not blank the form for a background reload', async () => {
@@ -530,5 +613,31 @@ describe('UseCaseEditorComponent', () => {
     fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
     fixture.detectChanges();
     expect(button.dirty()).toBe(true);
+  });
+
+  // #576: the Diagrams section sits after the scenarios in the edit view, never in the wizard.
+  it('shows the Diagrams section in the edit view, fed the use case and its scenarios', async () => {
+    useCaseServiceMock.getUseCase.mockResolvedValue({ ...MOCK_USE_CASE, entityKey: 'UC-30', scenarioId: null });
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
+    const de = fixture.debugElement.query(By.directive(UseCaseDiagramsComponent));
+    expect(de).not.toBeNull();
+    const diagrams = de.componentInstance as UseCaseDiagramsComponent;
+    expect(diagrams.projectName()).toBe('proj1');
+    expect(diagrams.useCaseId()).toBe(30);
+    expect(diagrams.fileStem()).toBe('UC-30');
+    expect(diagrams.primaryScenarioName()).toBeNull();
+    expect(diagrams.open()).toBe(false);
+  });
+
+  it('has no Diagrams section in the create wizard', async () => {
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: 'new' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect(fixture.debugElement.query(By.directive(UseCaseDiagramsComponent))).toBeNull();
   });
 });

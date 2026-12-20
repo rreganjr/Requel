@@ -57,4 +57,5 @@ export interface AiReviewRun {
  * The types the editors offer "Review with AI" on. Steps are reviewable over the API, MCP and
  * the CLI, but have no editor of their own (they are edited in a dialog in the scenario editor).
  */
-export const EDITOR_REVIEWABLE_TYPES = ['Goal', 'Story', 'Actor', 'UseCase', 'Scenario', 'GlossaryTerm'];
+export const EDITOR_REVIEWABLE_TYPES = ['Goal', 'Story', 'Actor', 'UseCase', 'Scenario', 'GlossaryTerm',
+  'SolutionElement', 'ModelRelationship'];

@@ -32,5 +32,44 @@ public record ScenarioDto(
     String scenarioType,
     String createdBy,
     List<StepDto> steps,
-    List<EntityReferenceDto> referencedBy
-) {}
+    List<EntityReferenceDto> referencedBy,
+    /** #468: PRIMARY_ACTOR, SYSTEM or NAMED; absent when the name itself says who does it. */
+    String actorRole,
+    /** #468: the actor a NAMED role names. */
+    Long actorId,
+    String actorName,
+    /** #468: the name as it reads with the actor filled in (the name itself when no role). */
+    String displayName,
+    /** #468: how the name reads in each use case the scenario is in (detail read only). */
+    List<UseCaseReadingDto> readsIn,
+    /**
+     * #468: the one primary actor of every use case the scenario is in, which a step's
+     * PRIMARY_ACTOR role reads as here; absent when there is none or they differ.
+     */
+    String primaryActorName,
+        /** #501: the review status and approval; absent where a DTO is built without it. */
+        ReviewDto review,
+    /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+    String entityKey,
+    /**
+     * #578: the use cases this is the primary scenario of (detail read only). Apart from
+     * referencedBy, whose entries (additional scenario of a use case, acceptance criterion of a
+     * story) can be removed from here.
+     */
+    List<EntityReferenceDto> primaryOf
+) {
+    /** Without the #578 primary use cases. */
+    public ScenarioDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<StepDto> steps, List<EntityReferenceDto> referencedBy, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn, String primaryActorName, ReviewDto review, String entityKey) {
+        this(id, version, name, text, scenarioType, createdBy, steps, referencedBy, actorRole, actorId, actorName, displayName, readsIn, primaryActorName, review, entityKey, null);
+    }
+
+    /** Without the #542 key. */
+    public ScenarioDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<StepDto> steps, List<EntityReferenceDto> referencedBy, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn, String primaryActorName, ReviewDto review) {
+        this(id, version, name, text, scenarioType, createdBy, steps, referencedBy, actorRole, actorId, actorName, displayName, readsIn, primaryActorName, review, null);
+    }
+
+    /** Without the review status (#501): the builders that don't need it. */
+    public ScenarioDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<StepDto> steps, List<EntityReferenceDto> referencedBy, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn, String primaryActorName) {
+        this(id, version, name, text, scenarioType, createdBy, steps, referencedBy, actorRole, actorId, actorName, displayName, readsIn, primaryActorName, null);
+    }
+}

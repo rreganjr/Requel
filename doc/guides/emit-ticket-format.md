@@ -31,8 +31,8 @@ prints no dates.
 | Sources line | structural | the project's sources (#272/#273); `none recorded` when there are none |
 | Problem statement | **narrative** | — |
 | Blocking check | **narrative** | picked from the open issues by a person or assistant |
-| Goals | structural | every goal: name and text, numbered in creation order |
-| Actors | structural | every actor: name and text |
+| Goals | structural | every goal: key, name and text, in creation order |
+| Actors | structural | every actor: key, name and text |
 | Use Cases | structural | each use case: text, primary actor, actors, goals, its primary scenario and each additional scenario with ordered steps; a sub-scenario is nested under its step, and a scenario with no steps says so |
 | Other Scenarios | structural | scenarios no use case or scenario uses, so every scenario appears somewhere |
 | Glossary | structural | every term: definition, and the canonical term an alternate stands for |
@@ -41,6 +41,12 @@ prints no dates.
 | Open questions (prose) | **narrative** | — |
 | Resources | structural | each source: title, kind, locator, note, the sources it defers to, and the entities derived from or citing it |
 | Traceability | structural | counts per type (goals, actors, use cases, scenarios, steps, stories, glossary terms, open issues and how many are stale, advisory issues) and the source list |
+
+Every goal, actor, use case, scenario, step and glossary term is shown with its key, such as
+`GO-7Q2K9M` ([#542](https://github.com/rreganjr/Requel/issues/542)), and so is each entity an
+open issue is on. A key never changes, so a task or commit can cite it, and deleting an entity
+changes no other line. Steps keep their position number as well, since a step can be shared by
+several scenarios. An export from before keys renders without them.
 
 Advisory issues (`mustBeResolved = false`, which includes the legacy lexical findings after
 [#268](https://github.com/rreganjr/Requel/issues/268)) are counted in Traceability and not
@@ -71,8 +77,9 @@ runs on the JDK's XSLTC with secure processing on, so it cannot import other sty
 external documents.
 
 - **Output type.** `xsl:output` decides the download. An explicit `media-type` wins
-  (`text/markdown` gives `.md`). Without one, `method="text"` is `text/plain` (`.txt`), and
-  `xml` or `html` is `text/html` (`.html`).
+  (`text/markdown` gives `.md`, `text/x-gherkin` gives `.feature`, `application/reqif+xml` gives
+  `.reqif`). Without one, `method="text"` is `text/plain` (`.txt`), and `xml` or `html` is
+  `text/html` (`.html`).
 - **Stable output.** Sort every list, by `substring-after(@id, '_')` as a number for creation
   order. The export's own order is not stable, because some of its collections are hash sets.
   Print no dates and do not use `generate-id()`.
@@ -91,6 +98,12 @@ external documents.
 - **XSLTC quirk.** A `for-each` with an `xsl:sort` over a node-set passed in by `xsl:with-param`
   produces nothing. Sort at the call site with `apply-templates` instead, as the ticket
   generator's `ref-list` mode does.
+- **Parameters.** A top-level `xsl:param` is a parameter a caller can set
+  ([#496](https://github.com/rreganjr/Requel/issues/496)), except the two Requel sets:
+  `projectVersion` and `generatedAt` (the run time, ISO-8601 UTC, #512). Callers set them
+  with the run URL's query parameters, the MCP `runReport` tool's `parameters` and the CLI's
+  `--param name=value`. The report list shows each one in the run dialog. A run with one the template doesn't declare, one
+  given twice, more than 16, or a value over 200 characters is a 400 naming it.
 - **Stale.** An exported annotation carries `staleOn`: the ids of the entities it is stale on
   ([#270](https://github.com/rreganjr/Requel/issues/270)). It is export-only, and import ignores
   it.
@@ -103,6 +116,13 @@ Every project has one of each bundled generator, linked by its `builtin_key`:
 | --- | --- | --- |
 | `project-html` | HTML Specification | `xslt/project2html.xslt` |
 | `ticket-markdown` | Ticket (Markdown) | `xslt/project2ticket-md.xslt` |
+| `gherkin` | Gherkin Features | `xslt/project2gherkin.xslt`, see [emit-gherkin-format.md](emit-gherkin-format.md) |
+| `reqif` | ReqIF | `xslt/project2reqif.xslt`, see [emit-reqif-format.md](emit-reqif-format.md) |
+| `requirements-ears` | Requirements (EARS) | `xslt/project2requirements-md.xslt`, see [emit-requirements-format.md](emit-requirements-format.md) |
+| `agents-md` | AGENTS | `xslt/project2agents-md.xslt`, see [emit-agents-format.md](emit-agents-format.md) |
+| `structurizr-dsl` | Structurizr DSL | `xslt/project2structurizr-dsl.xslt`, see [SOLUTION_ELEMENTS.md](../architecture/SOLUTION_ELEMENTS.md#c4-views-and-the-dsl) |
+| `design-md` | design | `xslt/project2design-md.xslt`, see [emit-design-format.md](emit-design-format.md) |
+| `tasks-md` | tasks | `xslt/project2tasks-md.xslt`, see [emit-design-format.md](emit-design-format.md) |
 
 - A keyed generator renders the current bundled template, not its stored copy, so an updated
   bundle reaches every project.

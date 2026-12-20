@@ -21,10 +21,15 @@
 package com.rreganjr.requel.mcp;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -77,12 +82,14 @@ public class McpReadService {
 	@Autowired(required = false)
 	public void setAiReviewGateway(AiReviewGateway aiReviewGateway) {
 		this.aiReviewGateway = aiReviewGateway;
+		this.argumentNames = null; // the tool list changed
 	}
 
 	/** #387: whether AI is on for the server; the AI review tools are offered only then. */
 	@Value("${requel.ai.enabled:false}")
 	public void setAiEnabled(boolean aiEnabled) {
 		this.aiEnabled = aiEnabled;
+		this.argumentNames = null; // the tool list changed
 	}
 
 	/** #387: getAiReview is offered when AI is on and the backend is present. */
@@ -98,11 +105,23 @@ public class McpReadService {
 		return aiReviewReadOffered() && writeService.isWriteEnabled();
 	}
 
+	/** #508: whether the write tools are offered, so a prompt that names them can be offered too. */
+	public boolean writeToolsOffered() {
+		return writeService.isWriteEnabled();
+	}
+
 	public Map<String, Object> listTools() {
 		List<McpToolDescriptor> tools = new ArrayList<>(List.of(
+				new McpToolDescriptor("getServerInfo", QueryDescriptions.GET_SERVER_INFO,
+						Map.of("type", "object", "properties", Map.of(), "additionalProperties",
+								false)),
 				new McpToolDescriptor("listProjects", QueryDescriptions.LIST_PROJECTS,
 						Map.of("type", "object", "properties", Map.of(), "additionalProperties",
 								false)),
+				new McpToolDescriptor("listDomains", QueryDescriptions.LIST_DOMAINS,
+						Map.of("type", "object", "properties", Map.of(), "additionalProperties",
+								false)),
+				new McpToolDescriptor("getDomain", QueryDescriptions.GET_DOMAIN, domainKeySchema()),
 				new McpToolDescriptor("getProject", QueryDescriptions.GET_PROJECT,
 						projectNameSchema()),
 				new McpToolDescriptor("getProjectTree", QueryDescriptions.GET_PROJECT_TREE,
@@ -111,6 +130,22 @@ public class McpReadService {
 						projectNameSchema()),
 				new McpToolDescriptor("getOpenIssues", QueryDescriptions.GET_OPEN_ISSUES,
 						minSeveritySchema()),
+				new McpToolDescriptor("getTraceability", QueryDescriptions.GET_TRACEABILITY,
+						traceabilitySchema()),
+				new McpToolDescriptor("getEntityByKey", QueryDescriptions.GET_ENTITY_BY_KEY,
+						entityKeySchema()),
+				new McpToolDescriptor("getDiagram", QueryDescriptions.GET_DIAGRAM,
+						diagramSchema()),
+				new McpToolDescriptor("runReport", QueryDescriptions.RUN_REPORT,
+						runReportSchema()),
+				new McpToolDescriptor("listBaselines", QueryDescriptions.LIST_BASELINES,
+						projectNameSchema()),
+				new McpToolDescriptor("diffBaselines", QueryDescriptions.DIFF_BASELINES,
+						diffBaselinesSchema()),
+				new McpToolDescriptor("listImportSessions", QueryDescriptions.LIST_IMPORT_SESSIONS,
+						projectNameSchema()),
+				new McpToolDescriptor("getImportSession", QueryDescriptions.GET_IMPORT_SESSION,
+						importSessionSchema()),
 				new McpToolDescriptor("getAnnotations", QueryDescriptions.GET_ANNOTATIONS,
 						entityRefSchema(QueryDescriptions.ANNOTATABLE_ENTITY_TYPES,
 								QueryDescriptions.ANNOTATABLE_ENTITY_TYPE)),
@@ -126,6 +161,8 @@ public class McpReadService {
 						minSeveritySchema()),
 				new McpToolDescriptor("getProjectContent", QueryDescriptions.GET_PROJECT_CONTENT,
 						projectContentSchema()),
+				new McpToolDescriptor("getProjectModel", QueryDescriptions.GET_PROJECT_MODEL,
+						projectModelSchema()),
 				new McpToolDescriptor("draftAnnotation", QueryDescriptions.DRAFT_ANNOTATION,
 						draftAnnotationSchema()),
 				new McpToolDescriptor("getSource", QueryDescriptions.GET_SOURCE,
@@ -152,18 +189,77 @@ public class McpReadService {
 		return Map.of("tools", tools);
 	}
 
+	/**
+	 * #580: the #383 spike called a tool with argument names its schema doesn't have and got a
+	 * NullPointerException from deep in the call. Every tool whose schema closes its properties
+	 * ({@code additionalProperties: false}) now refuses an argument not among them up front, as
+	 * invalid params naming it and listing the valid ones. An unknown tool is left to the dispatch,
+	 * which reports it.
+	 */
+	void rejectUnknownArguments(String toolName, JsonNode arguments) {
+		if (arguments == null || !arguments.isObject() || arguments.isEmpty()) {
+			return;
+		}
+		Set<String> valid = argumentNames().get(toolName);
+		if (valid == null) {
+			return;
+		}
+		List<String> unknown = new ArrayList<>();
+		arguments.fieldNames().forEachRemaining(field -> {
+			if (!valid.contains(field)) {
+				unknown.add(field);
+			}
+		});
+		if (!unknown.isEmpty()) {
+			Collections.sort(unknown);
+			throw new McpInvalidParamsException((unknown.size() == 1 ? "Unknown argument " : "Unknown arguments ")
+					+ unknown.stream().map(u -> "\"" + u + "\"").collect(Collectors.joining(", "))
+					+ " for " + toolName + ". Valid arguments: "
+					+ (valid.isEmpty() ? "none" : String.join(", ", new TreeSet<>(valid))) + ".");
+		}
+	}
+
+	/** Each closed tool's property names, built once from {@link #listTools()}. */
+	private Map<String, Set<String>> argumentNames() {
+		Map<String, Set<String>> names = this.argumentNames;
+		if (names == null) {
+			Map<String, Set<String>> built = new HashMap<>();
+			@SuppressWarnings("unchecked")
+			List<McpToolDescriptor> tools = (List<McpToolDescriptor>) listTools().get("tools");
+			for (McpToolDescriptor tool : tools) {
+				Map<String, Object> schema = tool.inputSchema();
+				if (schema == null || !Boolean.FALSE.equals(schema.get("additionalProperties"))) {
+					continue;
+				}
+				Object properties = schema.get("properties");
+				built.put(tool.name(), properties instanceof Map<?, ?> map
+						? map.keySet().stream().map(String::valueOf).collect(Collectors.toSet())
+						: Set.of());
+			}
+			names = Map.copyOf(built);
+			this.argumentNames = names;
+		}
+		return names;
+	}
+
+	private volatile Map<String, Set<String>> argumentNames;
+
 	public Map<String, Object> callTool(JsonNode params) {
 		String name = requiredText(params, "name");
 		JsonNode arguments = params != null ? params.get("arguments") : null;
-		// Single rate-limit chokepoint for every transport (JSON-RPC + Spring AI both route here).
+		// Single rate-limit chokepoint: every tool call and resource read routes here.
 		rateLimiter.check(McpClientContext.clientId(), name);
+		rejectUnknownArguments(name, arguments);
 		if (writeService.handles(name)) {
 			Object writeResult = writeService.call(name, arguments);
 			return Map.of("content", List.of(new McpTextContent("text", toJson(writeResult))),
 					"isError", false);
 		}
 		Object result = switch (name) {
+			case "getServerInfo" -> projectQueryGateway.getServerInfo();
 			case "listProjects" -> projectQueryGateway.listProjects();
+			case "listDomains" -> projectQueryGateway.listDomains();
+			case "getDomain" -> projectQueryGateway.getDomain(requiredText(arguments, "key"));
 			case "getProject" -> projectQueryGateway.getProject(requiredText(arguments,
 					"projectName"));
 			case "getProjectTree" -> projectQueryGateway.getProjectTree(requiredText(
@@ -182,11 +278,15 @@ public class McpReadService {
 					requiredText(arguments, "projectName"), requiredText(arguments, "entityType"),
 					requiredLong(arguments, "entityId"));
 			case "searchProjectEntities" -> projectQueryGateway.searchProjectEntities(
-					requiredText(arguments, "projectName"), requiredText(arguments, "query"));
+					requiredText(arguments, "projectName"), requiredText(arguments, "query"),
+					optionalText(arguments, "entityType"), optionalInteger(arguments, "offset"),
+					optionalInteger(arguments, "limit"));
 			case "getProjectContext" -> projectQueryGateway.getProjectContext(
 					requiredText(arguments, "projectName"), minSeverity(arguments));
 			case "getProjectContent" -> projectQueryGateway.getProjectContent(
 					requiredText(arguments, "projectName"), optionalText(arguments, "annotations"));
+			case "getProjectModel" -> projectQueryGateway.getProjectModel(
+					requiredText(arguments, "projectName"), optionalText(arguments, "entityTypes"));
 			case "draftAnnotation" -> draftAnnotation(arguments);
 			case "getSource" -> projectQueryGateway.getSource(
 					requiredText(arguments, "projectName"), requiredText(arguments, "system"),
@@ -199,6 +299,27 @@ public class McpReadService {
 					requiredLong(arguments, "entityId"));
 			case "listSources" -> projectQueryGateway.listSources(
 					requiredText(arguments, "projectName"));
+			case "getTraceability" -> projectQueryGateway.getTraceability(
+					requiredText(arguments, "projectName"), optionalText(arguments, "kinds"));
+			case "getEntityByKey" -> projectQueryGateway.getEntityByKey(
+					requiredText(arguments, "projectName"), requiredText(arguments, "key"));
+			case "getDiagram" -> projectQueryGateway.getDiagram(
+					requiredText(arguments, "projectName"), requiredText(arguments, "type"),
+					idOrKey(arguments, "useCase"), optionalLongValue(arguments, "scenarioId"),
+					idOrKey(arguments, "goal"), optionalInteger(arguments, "depth"),
+					idOrKey(arguments, "system"), optionalText(arguments, "format"));
+			case "runReport" -> projectQueryGateway.runReport(
+					requiredText(arguments, "projectName"), requiredText(arguments, "generator"),
+					reportParameters(arguments));
+			case "listBaselines" -> projectQueryGateway.listBaselines(
+					requiredText(arguments, "projectName"));
+			case "diffBaselines" -> projectQueryGateway.diffBaselines(
+					requiredText(arguments, "projectName"), requiredLong(arguments, "from"),
+					optionalText(arguments, "to"));
+			case "listImportSessions" -> projectQueryGateway.listImportSessions(
+					requiredText(arguments, "projectName"));
+			case "getImportSession" -> projectQueryGateway.getImportSession(
+					requiredText(arguments, "projectName"), requiredLong(arguments, "sessionId"));
 			case "compareSources" -> projectQueryGateway.compareSources(
 					requiredText(arguments, "projectName"), requiredText(arguments, "system"),
 					requiredText(arguments, "externalId"), requiredText(arguments, "otherSystem"),
@@ -280,6 +401,13 @@ public class McpReadService {
 		return Map.of("type", "string", "enum", values, "description", description);
 	}
 
+	/** #514: a domain's key. */
+	private Map<String, Object> domainKeySchema() {
+		return Map.of("type", "object",
+				"properties", Map.of("key", property("string", QueryDescriptions.DOMAIN_KEY)),
+				"required", List.of("key"), "additionalProperties", false);
+	}
+
 	private Map<String, Object> projectNameSchema() {
 		return Map.of("type", "object",
 				"properties", Map.of("projectName",
@@ -310,6 +438,23 @@ public class McpReadService {
 	}
 
 	/** #274: the project name plus the optional annotation mode. */
+	/** #586: the project name plus the optional gap kinds to keep. */
+	private Map<String, Object> traceabilitySchema() {
+		return Map.of("type", "object",
+				"properties", Map.of(
+						"projectName", property("string", QueryDescriptions.PROJECT_NAME),
+						"kinds", property("string", QueryDescriptions.TRACEABILITY_KINDS)),
+				"required", List.of("projectName"), "additionalProperties", false);
+	}
+
+	private Map<String, Object> projectModelSchema() {
+		return Map.of("type", "object",
+				"properties", Map.of(
+						"projectName", property("string", QueryDescriptions.PROJECT_NAME),
+						"entityTypes", property("string", QueryDescriptions.MODEL_ENTITY_TYPES)),
+				"required", List.of("projectName"), "additionalProperties", false);
+	}
+
 	private Map<String, Object> projectContentSchema() {
 		return Map.of("type", "object",
 				"properties", Map.of(
@@ -425,11 +570,127 @@ public class McpReadService {
 				"additionalProperties", false);
 	}
 
+	/** #542: the project and the key. */
+	private Map<String, Object> entityKeySchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("key", property("string", QueryDescriptions.ENTITY_KEY));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "key"), "additionalProperties", false);
+	}
+
+	/** #575: the project, the diagram type, the use case and scenario, and the format. */
+	private Map<String, Object> diagramSchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("type", enumProperty(QueryDescriptions.DIAGRAM_TYPES,
+				QueryDescriptions.DIAGRAM_TYPE));
+		properties.put("useCase", property("string", QueryDescriptions.DIAGRAM_USE_CASE));
+		properties.put("scenarioId", property("integer", QueryDescriptions.DIAGRAM_SCENARIO));
+		properties.put("goal", property("string", QueryDescriptions.DIAGRAM_GOAL));
+		properties.put("depth", property("integer", QueryDescriptions.DIAGRAM_DEPTH));
+		properties.put("system", property("string", QueryDescriptions.DIAGRAM_SYSTEM));
+		properties.put("format", enumProperty(QueryDescriptions.DIAGRAM_FORMATS,
+				QueryDescriptions.DIAGRAM_FORMAT));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "type"), "additionalProperties", false);
+	}
+
+	/** #575: an id or a key, given as text or as a whole number. */
+	private static String idOrKey(JsonNode params, String fieldName) {
+		JsonNode value = params == null ? null : params.get(fieldName);
+		if (value == null || value.isNull()) {
+			return null;
+		}
+		if (value.isIntegralNumber()) {
+			return value.asText();
+		}
+		if (!value.isTextual()) {
+			throw new McpInvalidParamsException("Field " + fieldName + " must be an id or a key.");
+		}
+		return value.asText();
+	}
+
+	/** #575: an optional whole number. */
+	private static Long optionalLongValue(JsonNode params, String fieldName) {
+		JsonNode value = params == null ? null : params.get(fieldName);
+		if (value == null || value.isNull()) {
+			return null;
+		}
+		if (!value.canConvertToLong() || !value.isIntegralNumber()) {
+			throw new McpInvalidParamsException("Field " + fieldName + " must be an integer.");
+		}
+		return value.asLong();
+	}
+
+	/** #496: the project, the generator, and its parameters; tag is the Gherkin one, by name. */
+	private Map<String, Object> runReportSchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("generator", property("string", QueryDescriptions.REPORT_GENERATOR));
+		properties.put("tag", property("string", QueryDescriptions.REPORT_TAG));
+		properties.put("parameters", Map.of("type", "object",
+				"additionalProperties", Map.of("type", "string"),
+				"description", QueryDescriptions.REPORT_PARAMETERS));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "generator"), "additionalProperties", false);
+	}
+
+	/** #496: the parameters object, with tag added when given on its own. */
+	private static Map<String, String> reportParameters(JsonNode arguments) {
+		Map<String, String> parameters = new java.util.LinkedHashMap<>();
+		JsonNode given = arguments == null ? null : arguments.get("parameters");
+		if (given != null && !given.isNull()) {
+			if (!given.isObject()) {
+				throw new McpInvalidParamsException("Field parameters must be an object.");
+			}
+			given.fields().forEachRemaining(field -> {
+				if (!field.getValue().isTextual()) {
+					throw new McpInvalidParamsException("Parameter " + field.getKey()
+							+ " must be a string.");
+				}
+				parameters.put(field.getKey(), field.getValue().asText());
+			});
+		}
+		String tag = optionalText(arguments, "tag");
+		if (tag != null) {
+			if (parameters.containsKey("tag") && !tag.equals(parameters.get("tag"))) {
+				throw new McpInvalidParamsException("tag is given twice, with different values.");
+			}
+			parameters.put("tag", tag);
+		}
+		return parameters;
+	}
+
+	/** #500: the project, the older baseline and the optional newer one. */
+	private Map<String, Object> diffBaselinesSchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("from", property("integer", QueryDescriptions.BASELINE_FROM));
+		properties.put("to", property("string", QueryDescriptions.BASELINE_TO));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "from"), "additionalProperties", false);
+	}
+
+	/** #503: the project and the import session. */
+	private Map<String, Object> importSessionSchema() {
+		Map<String, Object> properties = new java.util.LinkedHashMap<>();
+		properties.put("projectName", property("string", QueryDescriptions.PROJECT_NAME));
+		properties.put("sessionId", property("integer", QueryDescriptions.IMPORT_SESSION_ID));
+		return Map.of("type", "object", "properties", properties,
+				"required", List.of("projectName", "sessionId"), "additionalProperties", false);
+	}
+
 	private Map<String, Object> searchSchema() {
 		return Map.of("type", "object",
 				"properties", Map.of(
 						"projectName", property("string", QueryDescriptions.PROJECT_NAME),
-						"query", property("string", QueryDescriptions.SEARCH_QUERY)),
+						"query", property("string", QueryDescriptions.SEARCH_QUERY),
+						// #504
+						"entityType", enumProperty(QueryDescriptions.SEARCHABLE_ENTITY_TYPES,
+								QueryDescriptions.SEARCH_ENTITY_TYPE),
+						"offset", property("integer", QueryDescriptions.SEARCH_OFFSET),
+						"limit", property("integer", QueryDescriptions.SEARCH_LIMIT)),
 				"required", List.of("projectName", "query"),
 				"additionalProperties", false);
 	}
@@ -452,6 +713,18 @@ public class McpReadService {
 	private static String optionalText(JsonNode params, String fieldName) {
 		JsonNode value = params == null ? null : params.get(fieldName);
 		return value == null || value.isNull() || !value.isTextual() ? null : value.asText();
+	}
+
+	/** #504: an optional integer; anything else given for it is an invalid-params error. */
+	private static Integer optionalInteger(JsonNode params, String fieldName) {
+		JsonNode value = params == null ? null : params.get(fieldName);
+		if (value == null || value.isNull()) {
+			return null;
+		}
+		if (!value.canConvertToInt() || !value.isIntegralNumber()) {
+			throw new McpInvalidParamsException("Field " + fieldName + " must be an integer.");
+		}
+		return value.asInt();
 	}
 
 	private static boolean optionalBoolean(JsonNode params, String fieldName, boolean defaultValue) {

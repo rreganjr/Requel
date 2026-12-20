@@ -29,10 +29,17 @@ import jakarta.validation.constraints.NotNull;
  * Input for deleting one of a project's own assistant definitions (issue #264). Needs
  * AssistantDefinition[Edit].
  */
-@CommandDescription("Deletes one of the project's own AI assistant definitions.")
+@CommandDescription("Deletes one of the project's own AI assistant definitions, or with"
+        + " organizationName (SystemAdmin only, #370) one of the organization's own; projects"
+        + " that customized it keep their copy as their own.")
 public record DeleteAssistantDefinitionInput(
-        @NotBlank String projectName,
+        String projectName,
         @NotBlank String key,
-        @NotNull Integer version
+        @NotNull Integer version,
+        String organizationName
 ) {
+    /** A project's delete (before #370's organizationName). */
+    public DeleteAssistantDefinitionInput(String projectName, String key, Integer version) {
+        this(projectName, key, version, null);
+    }
 }

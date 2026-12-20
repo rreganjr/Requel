@@ -31,6 +31,13 @@ package com.rreganjr.requel.service.api.dto;
 public record EntityReferenceDto(
         String entityType,
         Long id,
-        String name
+        String name,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public EntityReferenceDto(String entityType, Long id, String name) {
+        this(entityType, id, name, null);
+    }
+
 }

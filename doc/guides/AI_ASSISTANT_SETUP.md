@@ -849,6 +849,160 @@ what comes back:
 What a badly written definition *can* do is raise misleading issues in its own project. Grant the
 permission accordingly.
 
+### Organization definitions (#370)
+
+An organization's definitions sit between the bundled ones and a project's own. Each key is
+resolved bottom up, each layer overriding the one below: bundled, then the project's organization's,
+then the project's.
+
+- **Who.** Only a SystemAdmin reads and writes them, at *Admin → Organizations*
+  (`/organizations`, then an organization's *AI definitions*). It is the same list and editor as a
+  project's.
+- **Customize** in an organization copies a bundled definition; **Revert** restores the bundled
+  one; **New definition** adds an organization-only key. A key one of the organization's projects
+  already has as its own can't be created there (the error names the projects); rename theirs
+  first.
+- **Defaults, not locks.** A project sees the organization's definitions as *Organization* and can
+  customize or switch each one off like a bundled one. A project's customization copies the
+  organization's definition when there is one, else the bundled one. Reverting it restores
+  whichever it copied. The list says when that layer has moved on ("Organization v4 is newer"), or
+  when the organization has since customized a definition the project copied from the bundled one.
+- **Deleting** an organization's own definition leaves projects that customized it with their
+  copies, now their own.
+- **Which projects.** The project's organization, set in the project wizard or the project editor.
+  Moving a project to another organization changes what it resolves on the next run.
+- **Limits.** An organization may own at most `requel.ai.definitions.max-per-organization`
+  (default: the per-project limit).
+- **Runs** record the source `ORGANIZATION` and its version.
+- **The API.**
+  - `GET /api/admin/organizations/{name}/definitions[/{key}]` read them.
+  - The five definition commands take `organizationName` in place of `projectName`.
+  - A project's `GET .../definitions/{key}` returns the organization's definition as the baseline
+    of a copy made from it.
+
+## 11d. Document import: requirements from a document
+
+An *import* reads a document and extracts candidate requirements from it: goals, stories, actors,
+use cases with the steps of their main scenario, and glossary terms. The user reviews them, and
+only the accepted ones are created (#503).
+
+- **Start it.** *Import* on the project overview (upload a `.md`, `.txt`, `.docx` or `.pdf`
+  file, or paste the text with a title); the `StartDocumentImport` command or MCP tool (pasted
+  text, or a `.docx` or PDF as `contentBase64`); or
+  `requel import start --project P --file spec.docx [--title T] [--wait]`. A file is also
+  accepted as the multipart `file` part of `POST /api/commands/StartDocumentImport`. It needs Edit
+  on the project.
+- **Word and PDF (#563)** are read into Markdown before anything else, and only once the import
+  can run. A `.docx` keeps its headings (the built-in *Title* and *Heading 1-6* styles; a heading
+  formatted by hand comes through as a paragraph), bulleted and numbered lists and tables;
+  headers, footers, comments, footnotes, deleted text and images are left out. A PDF is read page
+  by page in reading order (a multi-column layout may interleave); a line at the top or bottom of
+  at least half the pages, and at least 3, ignoring its digits, is a running header, footer or
+  page number and is dropped. Refused with a message: a scanned PDF (fewer than 20 characters of
+  text a page), a PDF that needs a password to open (one with only printing or copying
+  restrictions is read), a password-protected `.docx`, a Word 97-2003 `.doc` (save it as
+  `.docx`), and a `.docx` that inflates more than 100 times or past 100 MB an entry (a zip bomb).
+  The session keeps the uploaded media type and file name; its text is the Markdown read from the
+  file, which is what candidates' excerpts are checked against.
+- **The extraction** runs in the background on the assistant run worker: one provider call per
+  piece of the document. A document longer than `requel.import.max-chunk-chars` is split at its
+  Markdown headings. The model gets the names the project already has, so it reuses them, and
+  copies the document's words for each candidate; a candidate whose words aren't in the document
+  is flagged. The same data-handling rules as reviews apply (section 11): with a remote provider
+  and `egress.external` off, the import is refused before any call, and the redaction settings
+  apply to the text.
+- **Review.** `getImportSession` (or the review page) lists the candidates. A candidate named like
+  an existing entity of its type is matched to it and shown as an update. `DecideImportCandidates`
+  accepts, rejects, or accepts with an edited payload.
+- **Apply.** `ApplyDocumentImport` runs each accepted candidate through `UpsertFromSource`, as
+  source system `document` with the session's title as the external id, actors and terms first,
+  then goals, stories and use cases, then the goals and actors each story and use case names. A
+  re-import under the same title updates what changed and leaves the rest; an entity edited in
+  Requel since is a conflict, with an issue carrying the new wording, and the import is kept until
+  it is resolved. Each candidate is authorized on its own: one the user can't edit is `REFUSED`
+  and the rest apply. Otherwise the import is deleted once applied.
+- **Abandoned imports** are deleted after `requel.import.retention-days` without a change.
+
+| Property | Default | What |
+|---|---|---|
+| `requel.import.max-text-chars` | 200000 | the longest document; a longer one is refused, not cut |
+| `requel.import.max-upload-bytes` | 10485760 | the largest uploaded file, or decoded `contentBase64` |
+| `requel.import.max-chunk-chars` | 24000 | the longest piece sent in one provider call |
+| `requel.import.retention-days` | 14 | how long an untouched import is kept |
+| `requel.import.retention.cron` | `0 43 3 * * *` | when the clean-up runs |
+
+The bundled definition is `ai-extract-requirements` (`kind: EXTRACT`, task
+`REQUIREMENTS_EXTRACT`, output schema `RequirementsExtractOutput` v1). Its vocabulary is the entity
+types it extracts; a project can fork it to change the instructions or drop a type. OCR, `.doc`,
+`.odt`, `.rtf`, HTML, `.pptx` and spreadsheets aren't read.
+
+## 11e. Drafting requirements from an idea
+
+A *proposal* is an import whose source is a rough idea, not a document: a few sentences on who a
+project is for and what they need. The model drafts the goals, stories, actors, use cases and
+glossary terms the idea implies, and the user reviews them exactly as for a document (#511).
+
+- **Start it.** The Import page's *From an idea* switch (or `/projects/{name}/imports?mode=idea`);
+  the optional *Start from an idea* step of the New project wizard, which starts the draft in the
+  project it just created, titled with the project's name; `StartDocumentImport` with
+  `"mode": "PROPOSE"`; or `requel import start --project P --file idea.txt --mode propose`.
+- **Quoted or inferred.** Each candidate either quotes the idea's words (checked like a
+  document's) or comes back with an empty excerpt and the *assumption* it rests on. The review page
+  and `getImportSession` mark those `inferred` with the assumption, and `requel import show` prints
+  `[inferred]` and an `assumes:` line, so a guess is never mistaken for something the user said.
+- **Apply** is the same as for a document, with source system `idea`: the drafted entities link to
+  the idea's title, and drafting again under the same title updates them.
+- **Availability** follows the same rules as a document import, per mode:
+  `GET /api/projects/{name}/imports/availability?mode=PROPOSE` for a project, and
+  `GET /api/imports/availability?mode=PROPOSE` for one not created yet (server settings and the
+  bundled definitions only; with `requel.ai.project-allowlist` set a new project is never on it,
+  so the wizard step is hidden). The wizard shows its step only when drafting is available; a
+  draft it can't start hands the idea and the reason to the Import page rather than holding up
+  the new project.
+
+The bundled definition is `ai-propose-requirements` (`kind: PROPOSE`, task
+`REQUIREMENTS_PROPOSE`, output schema `RequirementsProposeOutput` v1, which adds `assumption` to
+each candidate). It uses the same limits, chunking, context providers and data-handling rules as
+`ai-extract-requirements`, and a project can fork it the same way.
+
+## 11f. Proposing a C4 model from the requirements
+
+A *model proposal* is an import whose source is the project's own requirements (#587). The AI
+proposes the systems, containers and relationships of a C4 model. Each comes with a reason, the
+keys of the requirements it comes from, and what it invented. You review the proposal on the same
+screen as a document import.
+
+- **Start it.**
+  - The Model page's **Propose a model** button. If proposing can't run here, it says why.
+  - `StartDocumentImport` with `"mode": "MODEL"` and no text.
+  - `requel import start --project P --mode model`, with no file.
+
+  A project needs at least one use case.
+- **What it reads.** At the start, the server lists the requirements as Markdown, each with its key:
+  - the actors;
+  - the use cases, with their actors, goals and steps (who acts in each);
+  - the goals tagged `constraint`;
+  - the glossary;
+  - the model the project already has.
+
+  That list is the session's text, so the run and the review see the same snapshot.
+- **Derived or invented.** A candidate lists in `invented` what no requirement states: `element`
+  (nothing names it) or `technology` (the AI chose it). The review marks both. A cited key that
+  isn't in the requirements is flagged, as an unfound excerpt is for a document.
+- **Apply**, with source system `model`:
+  - Systems go first, then containers, then relationships. A container's system, a relationship's
+    ends and its use cases are found by name.
+  - A relationship whose end isn't in the project fails with a message, and the rest still apply.
+  - An element or relationship the project already has is linked to the proposal and left as it is.
+  - Each created or updated entity gets a note with the reason, the cited keys and what was invented.
+- **Availability:** `GET /api/projects/{name}/imports/availability?mode=MODEL`.
+
+The bundled definition is `ai-propose-model`: `kind: PROPOSE`, task `MODEL_PROPOSE`, output schema
+`ModelProposeOutput` v1, context providers `model-requirements` and `import-existing-names`. A
+`PROPOSE` definition serves either `REQUIREMENTS_PROPOSE` with `RequirementsProposeOutput` or
+`MODEL_PROPOSE` with `ModelProposeOutput`. It proposes systems and containers only; components are
+left to people.
+
 ## 12. Measuring review quality
 
 `scripts/ai-eval/` holds a fixture project of deliberately flawed (and deliberately clean)

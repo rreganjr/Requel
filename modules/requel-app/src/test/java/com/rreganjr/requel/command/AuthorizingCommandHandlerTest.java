@@ -246,6 +246,35 @@ class AuthorizingCommandHandlerTest {
         verify(delegate).execute(cmd);
     }
 
+    /** #515: RequiresAll passes only when every requirement does; the first missing one refuses. */
+    @Test
+    void requiresAllRefusesWhenAnyOneIsMissing() throws Exception {
+        ProjectAuthCmd cmd = mock(ProjectAuthCmd.class);
+        com.rreganjr.platform.identity.User user = mock(com.rreganjr.platform.identity.User.class);
+        Project project = mock(Project.class);
+        UserStakeholder stakeholder = mock(UserStakeholder.class);
+        StakeholderPermission perm = mock(StakeholderPermission.class);
+
+        when(cmd.getAuthorizationRequirement()).thenReturn(new RequiresAll(java.util.List.of(
+                new RequiresStakeholderPermission(com.rreganjr.requel.project.Goal.class, "Edit"),
+                new RequiresStakeholderPermission(com.rreganjr.requel.project.Actor.class, "Edit"))));
+        when(cmd.getEditedBy()).thenReturn(user);
+        when(cmd.getProject()).thenReturn(project);
+        when(project.getUserStakeholder(user)).thenReturn(stakeholder);
+        when(stakeholder.getStakeholderPermissions()).thenReturn(Set.of(perm));
+        when(perm.getPermissionKey()).thenReturn(com.rreganjr.requel.project.Goal.class.getName() + "[Edit]");
+        when(user.getUsername()).thenReturn("alice");
+
+        assertThatThrownBy(() -> handler.execute(cmd)).isInstanceOf(AuthorizationException.class);
+        verify(delegate, never()).execute(any());
+
+        StakeholderPermission actorPerm = mock(StakeholderPermission.class);
+        when(actorPerm.getPermissionKey()).thenReturn(com.rreganjr.requel.project.Actor.class.getName() + "[Edit]");
+        when(stakeholder.getStakeholderPermissions()).thenReturn(Set.of(perm, actorPerm));
+        handler.execute(cmd);
+        verify(delegate).execute(cmd);
+    }
+
     @Test
     void requiresStakeholderPermissionThrowsWhenPermissionKeyNotFound() {
         ProjectAuthCmd cmd = mock(ProjectAuthCmd.class);

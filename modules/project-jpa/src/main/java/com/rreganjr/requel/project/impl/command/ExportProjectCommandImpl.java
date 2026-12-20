@@ -31,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Controller;
 
+import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.annotation.impl.AbstractAnnotation;
@@ -96,6 +97,11 @@ public class ExportProjectCommandImpl extends AbstractProjectCommand implements
 		classes.add(AddActorPosition.class);
 		// #472
 		classes.add(com.rreganjr.requel.project.impl.MergeStepsPosition.class);
+		classes.add(com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class); // #515
+		classes.add(com.rreganjr.requel.project.impl.UseDomainStepsPosition.class); // #581
+		// #468
+		classes.add(com.rreganjr.requel.project.impl.SetStepActorPosition.class);
+		classes.add(com.rreganjr.requel.project.impl.AddActorToUseCasePosition.class);
 		// Issue #313: the project's own dictionary words, reachable from
 		// AbstractProjectOrDomain.getDictionaryWords().
 		classes.add(com.rreganjr.nlp.dictionary.ProjectDictionaryWord.class);
@@ -286,6 +292,10 @@ public class ExportProjectCommandImpl extends AbstractProjectCommand implements
 	 */
 	@Override
 	public void execute() {
+		if (project == null) {
+			// #565: a command with no project named failed in the marshaller and answered 500.
+			throw NoSuchEntityException.byQuery(Project.class, "project", null);
+		}
 		try {
 			// Enrich the project's transient <tags> block from the tagging SPI (issue #112,
 			// Phase 5). Uses only strings + an IDREF, so this command never references a tag JPA
@@ -314,6 +324,22 @@ public class ExportProjectCommandImpl extends AbstractProjectCommand implements
 
 				// Issue #371: the project's own assistant definitions; bundled ones aren't exported.
 				projectImpl.setExportAssistantDefinitions(exportAssistantDefinitions(projectImpl));
+
+				// #516: the domains added to the project, with the name so a server that hasn't
+				// the domain still shows it by name.
+				java.util.List<com.rreganjr.requel.project.impl.AppliedDomainXml> applied =
+						new java.util.ArrayList<>();
+				for (com.rreganjr.requel.project.impl.AppliedDomainImpl domain : projectImpl.getAppliedDomains()) {
+					applied.add(new com.rreganjr.requel.project.impl.AppliedDomainXml(domain.getDomainKey(),
+							domain.getDomainName(), domain.getDomainVersion(),
+							domain.getAppliedAt() == null ? null
+									: com.rreganjr.requel.utils.DateUtils.standardDateAndTime
+											.format(domain.getAppliedAt()),
+							domain.getAppliedBy() == null ? null : domain.getAppliedBy().getUsername()));
+				}
+				applied.sort(java.util.Comparator.comparing(
+						com.rreganjr.requel.project.impl.AppliedDomainXml::getKey));
+				projectImpl.setExportAppliedDomains(applied);
 
 				// Issue #275: which annotations are stale on which entities (#270).
 				staleMarked = markStale(projectImpl);

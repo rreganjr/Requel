@@ -20,6 +20,7 @@
  */
 package com.rreganjr.requel.assistant.core.context;
 
+import com.rreganjr.requel.project.StepNames;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.UseCase;
@@ -232,6 +234,12 @@ public class EntityContextPackBuilder {
 		if (target instanceof GlossaryTerm term) {
 			return EntityRef.of("GlossaryTerm", term.getId());
 		}
+		if (target instanceof com.rreganjr.requel.project.ModelRelationship relationship) {
+			return EntityRef.of("ModelRelationship", relationship.getId());
+		}
+		if (target instanceof SolutionElement element) {
+			return EntityRef.of("SolutionElement", element.getId());
+		}
 		throw new IllegalArgumentException(
 				"Unsupported target type for EntityContextPack: " + target.getClass().getName());
 	}
@@ -249,8 +257,11 @@ public class EntityContextPackBuilder {
 					text, authors.of(project.getCreatedBy()));
 		}
 		if (target instanceof Scenario scenario) {
-			String name = ContextPackTextUtils.prepareName("scenario.name", scenario.getName(), policy,
-					redacted);
+			// #468: names read with their actor role filled in, for this scenario's use cases.
+			List<com.rreganjr.requel.project.UseCase> scenarioUseCases =
+					StepNames.useCasesOfScenario(scenario);
+			String name = ContextPackTextUtils.prepareName("scenario.name",
+					StepNames.renderFor(scenario, scenarioUseCases), policy, redacted);
 			String text = ContextPackTextUtils.prepareText("scenario.text", scenario.getText(),
 					maxField, policy, redacted, truncated);
 			String typeName = scenario.getType() != null ? scenario.getType().name() : null;
@@ -259,7 +270,7 @@ public class EntityContextPackBuilder {
 				String stepText = ContextPackTextUtils.prepareText("scenario.step[" + step.getId()
 						+ "].text", step.getText(), maxField, policy, redacted, truncated);
 				String stepName = ContextPackTextUtils.prepareName("scenario.step[" + step.getId()
-						+ "].name", step.getName(), policy, redacted);
+						+ "].name", StepNames.renderFor(step, scenarioUseCases), policy, redacted);
 				steps.add(new StepSnapshot(step.getId(), step.getVersion(), stepName, stepText,
 						step instanceof Scenario));
 				budget.add(stepName, stepText);
@@ -269,8 +280,8 @@ public class EntityContextPackBuilder {
 					text, typeName, steps);
 		}
 		if (target instanceof Step step) {
-			String name = ContextPackTextUtils.prepareName("step.name", step.getName(), policy,
-					redacted);
+			String name = ContextPackTextUtils.prepareName("step.name", StepNames.display(step),
+					policy, redacted);
 			String text = ContextPackTextUtils.prepareText("step.text", step.getText(), maxField,
 					policy, redacted, truncated);
 			budget.add(name, text);
@@ -327,6 +338,39 @@ public class EntityContextPackBuilder {
 					maxField, policy, redacted, truncated);
 			budget.add(name, text);
 			return new GlossaryTermSnapshot(term.getId(), term.getVersion(), name, text);
+		}
+		if (target instanceof SolutionElement element) {
+			// #582
+			String name = ContextPackTextUtils.prepareName("solutionElement.name", element.getName(),
+					policy, redacted);
+			String text = ContextPackTextUtils.prepareText("solutionElement.text", element.getText(),
+					maxField, policy, redacted, truncated);
+			EntityRef parent = element.getParent() != null
+					? EntityRef.of("SolutionElement", element.getParent().getId())
+					: null;
+			budget.add(name, text);
+			return new SolutionElementSnapshot(element.getId(), element.getVersion(), name, text,
+					element.getKind().name(), element.getTechnology(), element.isExternal(), parent);
+		}
+		if (target instanceof com.rreganjr.requel.project.ModelRelationship relationship) {
+			// #583
+			String name = ContextPackTextUtils.prepareName("relationship.name", relationship.getName(),
+					policy, redacted);
+			String text = ContextPackTextUtils.prepareText("relationship.text", relationship.getText(),
+					maxField, policy, redacted, truncated);
+			String fromName = ContextPackTextUtils.prepareName("relationship.from",
+					relationship.getFrom().getName(), policy, redacted);
+			String toName = ContextPackTextUtils.prepareName("relationship.to",
+					relationship.getTo().getName(), policy, redacted);
+			java.util.List<EntityRef> useCases = relationship.getUseCases().stream()
+					.map(u -> EntityRef.of("UseCase", u.getId()))
+					.sorted(java.util.Comparator.comparing(EntityRef::entityId))
+					.toList();
+			budget.add(name, text);
+			return new ModelRelationshipSnapshot(relationship.getId(), relationship.getVersion(), name,
+					text, EntityRef.of(relationship.getFromType(), relationship.getFrom().getId()),
+					fromName, EntityRef.of(relationship.getToType(), relationship.getTo().getId()), toName,
+					relationship.getTechnology(), useCases);
 		}
 		throw new IllegalArgumentException(
 				"Unsupported target type for EntityContextPack: " + target.getClass().getName());

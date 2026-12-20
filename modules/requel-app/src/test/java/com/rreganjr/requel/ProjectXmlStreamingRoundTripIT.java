@@ -21,6 +21,7 @@
 package com.rreganjr.requel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -256,6 +257,82 @@ class ProjectXmlStreamingRoundTripIT {
 	}
 
 	/**
+	 * #501: review status and approval travel in the project file: an approved goal keeps its
+	 * approver, time and fingerprint, so one changed after approval still reads as changed; an
+	 * in-review story stays in review; a draft writes nothing; and an approver unknown on the
+	 * importing install keeps the approval with the approver unknown.
+	 */
+	@Test
+	@Transactional
+	void reviewStatusAndApprovalRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Goal approved = originalProject.getGoals().iterator().next();
+		com.rreganjr.requel.project.Actor changed = originalProject.getActors().iterator().next();
+		java.util.Date when = new java.util.Date(1_700_000_000_000L);
+		((com.rreganjr.requel.project.impl.GoalImpl) approved).approve(projectUser, when);
+		((com.rreganjr.requel.project.impl.ActorImpl) changed).approve(projectUser, when);
+		changed.setText(changed.getText() + " (edited after approval)");
+		Scenario scenario = originalProject.getScenarios().iterator().next();
+		((com.rreganjr.requel.project.impl.ScenarioImpl) scenario).approve(projectUser, when);
+		com.rreganjr.requel.project.Story story = originalProject.getStories().iterator().next();
+		story.setReviewStatus(com.rreganjr.requel.project.ReviewStatus.InReview);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported review attributes")
+				.contains("reviewStatus=\"Approved\"")
+				.contains("reviewStatus=\"InReview\"")
+				.contains("approvedBy=\"" + projectUser.getUsername() + "\"")
+				.contains("approvalFingerprint=\"" + ((com.rreganjr.requel.project.Reviewable) approved)
+						.getApprovalFingerprint() + "\"")
+				.doesNotContain("reviewStatus=\"Draft\"");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " ReviewReimport " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		Goal reApproved = goalNamed(reimported, approved.getName());
+		assertThat(reApproved.getReviewStatus()).isEqualTo(com.rreganjr.requel.project.ReviewStatus.Approved);
+		assertThat(reApproved.getApprovedBy().getUsername()).isEqualTo(projectUser.getUsername());
+		assertThat(reApproved.getApprovedAt()).isEqualTo(when);
+		assertThat(reApproved.getApprovalFingerprint()).isEqualTo(approved.getApprovalFingerprint());
+		assertThat(reApproved.isChangedSinceApproval()).as("unchanged approval").isFalse();
+		com.rreganjr.requel.project.Actor reChanged = reimported.getActors().stream()
+				.filter(a -> a.getName().equals(changed.getName())).findFirst().orElseThrow();
+		assertThat(reChanged.getReviewStatus()).isEqualTo(com.rreganjr.requel.project.ReviewStatus.Approved);
+		assertThat(reChanged.isChangedSinceApproval()).as("changed after approval, before export").isTrue();
+		Scenario reScenario = reimported.getScenarios().stream()
+				.filter(s -> s.getName().equals(scenario.getName())).findFirst().orElseThrow();
+		assertThat(reScenario.getReviewStatus()).isEqualTo(com.rreganjr.requel.project.ReviewStatus.Approved);
+		assertThat(reScenario.isChangedSinceApproval()).as("scenario with its steps, unchanged").isFalse();
+		assertThat(reimported.getStories().stream().filter(s -> s.getName().equals(story.getName()))
+				.findFirst().orElseThrow().getReviewStatus())
+				.isEqualTo(com.rreganjr.requel.project.ReviewStatus.InReview);
+		assertThat(reimported.getUseCases()).as("the use cases were never reviewed").isNotEmpty()
+				.allSatisfy(uc -> assertThat(uc.getReviewStatus())
+						.isEqualTo(com.rreganjr.requel.project.ReviewStatus.Draft));
+
+		// An approver this install doesn't have: the approval stays, the approver is unknown.
+		byte[] unknownApprover = xml.replace("approvedBy=\"" + projectUser.getUsername() + "\"",
+				"approvedBy=\"ghost-approver-" + System.nanoTime() + "\"").getBytes(StandardCharsets.UTF_8);
+		Project ghost = importProject(unknownApprover, projectUser,
+				originalProject.getName() + " GhostReimport " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		Goal ghostApproved = goalNamed(ghost, approved.getName());
+		assertThat(ghostApproved.getReviewStatus()).isEqualTo(com.rreganjr.requel.project.ReviewStatus.Approved);
+		assertThat(ghostApproved.getApprovedBy()).isNull();
+		assertThat(ghostApproved.isChangedSinceApproval()).isFalse();
+	}
+
+	private static Goal goalNamed(Project project, String name) {
+		return project.getGoals().stream().filter(g -> g.getName().equals(name)).findFirst()
+				.orElseThrow(() -> new AssertionError("no goal named " + name));
+	}
+
+	/**
 	 * The project's own dictionary travels with the project file (issue #313).
 	 * <p>
 	 * The words are written and read through DictionaryRepository, not through the project's
@@ -403,6 +480,65 @@ class ProjectXmlStreamingRoundTripIT {
 				"resolvedByPosition=\"POS_missing\"").getBytes(StandardCharsets.UTF_8);
 		String brokenName = originalProject.getName() + " Dangling " + Instant.now().toEpochMilli();
 		assertThat(importProject(brokenBytes, projectUser, brokenName)).isNotNull();
+	}
+
+	/**
+	 * Issue #607: two issues with the same text on different entities, sharing their positions,
+	 * each keep every position through an import. The import builds them unsaved, a position's
+	 * issues are a sorted set, and annotations compared by text alone, so the set kept one issue
+	 * and the other came in with no positions (an assistant's vague-word issues, which share the
+	 * "Ignore this word." and "Change the word" positions, lost all of theirs).
+	 */
+	@Test
+	@Transactional
+	void sameTextIssuesSharingPositionsEachKeepThemThroughAnImport() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+		Goal printGoal = createGoal(originalProject, "Print a statement " + ts,
+				"The clerk prints a statement.", projectUser);
+		Goal mailGoal = createGoal(originalProject, "Mail a statement " + ts,
+				"The clerk mails a statement.", projectUser);
+		String issueText = "The word \"statement\" in the Text is vague " + ts + ".";
+		com.rreganjr.requel.annotation.Issue onPrint = addIssue(originalProject, printGoal,
+				projectUser, issueText);
+		com.rreganjr.requel.annotation.Issue onMail = addIssue(originalProject, mailGoal,
+				projectUser, issueText);
+		com.rreganjr.requel.annotation.Position rename = null;
+		for (com.rreganjr.requel.annotation.Issue issue : List.of(onPrint, onMail)) {
+			com.rreganjr.requel.annotation.command.EditPositionCommand ignore =
+					annotationCommandFactory.newEditIgnorePositionCommand();
+			ignore.setEditedBy(projectUser);
+			ignore.setIssue(issue);
+			ignore.setText("Ignore this word.");
+			commandHandler.execute(ignore);
+			com.rreganjr.requel.annotation.command.EditPositionCommand change =
+					annotationCommandFactory.newEditPositionCommand();
+			change.setEditedBy(projectUser);
+			change.setIssue(issue);
+			change.setText("Change the word \"statement\" to \"summary\" " + ts + ".");
+			if (rename != null) {
+				change.setPosition(rename);
+			}
+			rename = commandHandler.execute(change).getPosition();
+		}
+		entityManager.flush();
+		assertThat(rename.getIssues()).as("the two issues share the position").hasSize(2);
+
+		String reName = originalProject.getName() + " Shared " + Instant.now().toEpochMilli();
+		importProject(exportProject(originalProject), projectUser, reName);
+		entityManager.flush();
+		entityManager.clear();
+
+		for (Goal goal : List.of(printGoal, mailGoal)) {
+			com.rreganjr.requel.annotation.Issue imported = issueWithText(issuesOnGoal(reName, goal),
+					issueText);
+			assertThat(imported.getPositions()).as("positions on the issue on " + goal.getName())
+					.extracting(com.rreganjr.requel.annotation.Position::getText)
+					.containsExactlyInAnyOrder("Ignore this word.",
+							"Change the word \"statement\" to \"summary\" " + ts + ".");
+		}
 	}
 
 	/**
@@ -738,6 +874,519 @@ class ProjectXmlStreamingRoundTripIT {
 	}
 
 	/**
+	 * #516: the project's applied domains round-trip, one this server doesn't have included: its
+	 * record is kept, by name, so the overview shows it as not loaded.
+	 */
+	@Test
+	@Transactional
+	void appliedDomainsRoundTripEvenWhenTheServerLacksTheDomain() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		com.rreganjr.requel.project.impl.ProjectImpl impl = entityManager.find(
+				com.rreganjr.requel.project.impl.ProjectImpl.class, originalProject.getId());
+		impl.getAppliedDomains().add(new com.rreganjr.requel.project.impl.AppliedDomainImpl(
+				"elsewhere-domain", "A Domain From Elsewhere", 4, new java.util.Date(),
+				entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, projectUser.getId())));
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<appliedDomain ").contains("key=\"elsewhere-domain\"");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Domains " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		com.rreganjr.requel.project.impl.ProjectImpl imported = entityManager.find(
+				com.rreganjr.requel.project.impl.ProjectImpl.class, reimported.getId());
+		assertThat(imported.getAppliedDomains()).singleElement().satisfies(applied -> {
+			assertThat(applied.getDomainKey()).isEqualTo("elsewhere-domain");
+			assertThat(applied.getDomainName()).isEqualTo("A Domain From Elsewhere");
+			assertThat(applied.getDomainVersion()).isEqualTo(4);
+			assertThat(applied.getAppliedBy().getUsername()).isEqualTo(projectUser.getUsername());
+		});
+	}
+
+	/** #515: a domain question on the project round-trips with its options' domain, version and ref. */
+	@Test
+	@Transactional
+	void applyDomainOptionPositionRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(originalProject);
+		issueCommand.setText("Self-hosted or a site builder? " + ts);
+		issueCommand.setMustBeResolved(true);
+		com.rreganjr.requel.annotation.Issue issue = com.rreganjr.repository.jpa.EntityProxyInterceptor
+				.unwrap(commandHandler.execute(issueCommand).getIssue());
+		issue = entityManager.find(com.rreganjr.requel.annotation.impl.IssueImpl.class, issue.getId());
+		com.rreganjr.requel.project.impl.ApplyDomainOptionPosition option =
+				new com.rreganjr.requel.project.impl.ApplyDomainOptionPosition("Self-hosted",
+						entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, projectUser.getId()),
+						"fixture-domain", 3, "q1/o2");
+		entityManager.persist(option);
+		option.getIssues().add(issue);
+		issue.getPositions().add(option);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<applyDomainOptionPosition ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Domain " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		com.rreganjr.requel.project.impl.ApplyDomainOptionPosition imported = reimported
+				.getAnnotations().stream().map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Self-hosted or a site builder? " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no ApplyDomainOptionPosition imported"));
+		assertThat(imported.getText()).isEqualTo("Self-hosted");
+		assertThat(imported.getDomainKey()).isEqualTo("fixture-domain");
+		assertThat(imported.getDomainVersion()).isEqualTo(3);
+		assertThat(imported.getOptionRef()).isEqualTo("q1/o2");
+	}
+
+	/** #581: a differing-steps question round-trips with its domain, version and scenario name. */
+	@Test
+	@Transactional
+	void useDomainStepsPositionRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(originalProject);
+		issueCommand.setText("Version 2 has different steps " + ts);
+		com.rreganjr.requel.annotation.Issue issue = com.rreganjr.repository.jpa.EntityProxyInterceptor
+				.unwrap(commandHandler.execute(issueCommand).getIssue());
+		issue = entityManager.find(com.rreganjr.requel.annotation.impl.IssueImpl.class, issue.getId());
+		com.rreganjr.requel.project.impl.UseDomainStepsPosition use =
+				new com.rreganjr.requel.project.impl.UseDomainStepsPosition("Use version 2's steps.",
+						entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, projectUser.getId()),
+						"web-application", 2, "Pay for an order");
+		entityManager.persist(use);
+		use.getIssues().add(issue);
+		issue.getPositions().add(use);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<useDomainStepsPosition ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Steps " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		com.rreganjr.requel.project.impl.UseDomainStepsPosition imported = reimported
+				.getAnnotations().stream().map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Version 2 has different steps " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.project.impl.UseDomainStepsPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.UseDomainStepsPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no UseDomainStepsPosition imported"));
+		assertThat(imported.getText()).isEqualTo("Use version 2's steps.");
+		assertThat(imported.getDomainKey()).isEqualTo("web-application");
+		assertThat(imported.getDomainVersion()).isEqualTo(2);
+		assertThat(imported.getDomainScenarioName()).isEqualTo("Pay for an order");
+	}
+
+	/** #468: the two new positions round-trip with what they change. */
+	@Test
+	@Transactional
+	void setStepActorAndAddActorToUseCasePositionsRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Goal goal = originalProject.getGoals().iterator().next();
+		String ts = Long.toString(System.nanoTime());
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(goal);
+		issueCommand.setText("Who does it " + ts);
+		issueCommand.setMustBeResolved(false);
+		com.rreganjr.requel.annotation.Issue issue = commandHandler.execute(issueCommand).getIssue();
+		com.rreganjr.requel.project.command.EditSetStepActorPositionCommand set =
+				projectCommandFactory.newEditSetStepActorPositionCommand();
+		set.setEditedBy(projectUser);
+		set.setIssue(issue);
+		set.setText("Set the actor to Clerk: \"Clerk files it " + ts + "\".");
+		set.setProposedName("files it " + ts);
+		set.setExpectedName("File it " + ts);
+		set.setActorRoleName("NAMED");
+		set.setActorName("Clerk");
+		commandHandler.execute(set);
+		com.rreganjr.requel.project.command.EditAddActorToUseCasePositionCommand add =
+				projectCommandFactory.newEditAddActorToUseCasePositionCommand();
+		add.setEditedBy(projectUser);
+		add.setIssue(issue);
+		add.setText("Add \"Clerk\" to the use case \"Close " + ts + "\".");
+		add.setActorName("Clerk");
+		add.setUseCaseName("Close " + ts);
+		commandHandler.execute(add);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<setStepActorPosition ").contains("<addActorToUseCasePosition ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Pos " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		java.util.List<Object> positions = reimported.getGoals().stream()
+				.filter(candidate -> candidate.getName().equals(goal.getName())).findFirst()
+				.orElseThrow().getAnnotations().stream().map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Who does it " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(position -> (Object) org.hibernate.Hibernate.unproxy(position)).toList();
+		com.rreganjr.requel.project.impl.SetStepActorPosition importedSet = positions.stream()
+				.filter(com.rreganjr.requel.project.impl.SetStepActorPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.SetStepActorPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no SetStepActorPosition"));
+		assertThat(importedSet.getProposedName()).isEqualTo("files it " + ts);
+		assertThat(importedSet.getExpectedName()).isEqualTo("File it " + ts);
+		assertThat(importedSet.getActorRoleName()).isEqualTo("NAMED");
+		assertThat(importedSet.getActorName()).isEqualTo("Clerk");
+		com.rreganjr.requel.project.impl.AddActorToUseCasePosition importedAdd = positions.stream()
+				.filter(com.rreganjr.requel.project.impl.AddActorToUseCasePosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.AddActorToUseCasePosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no AddActorToUseCasePosition"));
+		assertThat(importedAdd.getActorName()).isEqualTo("Clerk");
+		assertThat(importedAdd.getUseCaseName()).isEqualTo("Close " + ts);
+	}
+
+	/**
+	 * #468: each actor role on a step, and a role on a scenario's own name, round-trips; a NAMED
+	 * role keeps its actor.
+	 */
+	@Test
+	@Transactional
+	void stepActorRolesRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Actor actor = originalProject.getActors().iterator().next();
+		String ts = Long.toString(System.nanoTime());
+
+		EditScenarioStepCommand primary = newScenarioStepCommand(originalProject, projectUser,
+				"ends the room " + ts, null, ScenarioType.Primary);
+		primary.setActorRoleName("PRIMARY_ACTOR");
+		EditScenarioStepCommand system = newScenarioStepCommand(originalProject, projectUser,
+				"logs the end " + ts, null, ScenarioType.Primary);
+		system.setActorRoleName("SYSTEM");
+		EditScenarioStepCommand named = newScenarioStepCommand(originalProject, projectUser,
+				"approves the end " + ts, null, ScenarioType.Primary);
+		named.setActorName(actor.getName());
+		EditScenarioStepCommand plain = newScenarioStepCommand(originalProject, projectUser,
+				"Someone tidies up " + ts, null, ScenarioType.Primary);
+		EditScenarioCommand scenarioCommand = projectCommandFactory.newEditScenarioCommand();
+		scenarioCommand.setAnalysisEnabled(false);
+		scenarioCommand.setEditedBy(projectUser);
+		scenarioCommand.setProjectOrDomain(originalProject);
+		scenarioCommand.setName("ends a room " + ts);
+		scenarioCommand.setScenarioTypeName(ScenarioType.Primary.name());
+		scenarioCommand.setActorRoleName("PRIMARY_ACTOR");
+		scenarioCommand.setStepCommands(List.of(primary, system, named, plain));
+		commandHandler.execute(scenarioCommand);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String exported = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(exported).as("exported XML").contains("actorRole=\"PRIMARY_ACTOR\"")
+				.contains("actorRole=\"SYSTEM\"").contains("actorRole=\"NAMED\"")
+				.contains("actorRef>");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Roles " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		java.util.Map<String, Step> byName = new java.util.HashMap<>();
+		for (Scenario scenario : reimported.getScenarios()) {
+			byName.put(scenario.getName(), scenario);
+			for (Step step : scenario.getSteps()) {
+				byName.put(step.getName(), step);
+			}
+		}
+		assertThat(byName.get("ends a room " + ts).getActorRole())
+				.isEqualTo(com.rreganjr.requel.project.ActorRole.PRIMARY_ACTOR);
+		assertThat(byName.get("ends the room " + ts).getActorRole())
+				.isEqualTo(com.rreganjr.requel.project.ActorRole.PRIMARY_ACTOR);
+		assertThat(byName.get("logs the end " + ts).getActorRole())
+				.isEqualTo(com.rreganjr.requel.project.ActorRole.SYSTEM);
+		Step importedNamed = byName.get("approves the end " + ts);
+		assertThat(importedNamed.getActorRole())
+				.isEqualTo(com.rreganjr.requel.project.ActorRole.NAMED);
+		assertThat(importedNamed.getActor().getName()).isEqualTo(actor.getName());
+		assertThat(importedNamed.getActor().getProjectOrDomain()).isEqualTo(reimported);
+		assertThat(byName.get("Someone tidies up " + ts).getActorRole()).isNull();
+	}
+
+	/** Issue #578: a story's scenarios round-trip in the story's order. */
+	@Test
+	@Transactional
+	void storyScenariosRoundTripInOrder() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Story story = originalProject.getStories().iterator().next();
+		Scenario standalone = originalProject.getScenarios().stream()
+				.filter(s -> s.getName().startsWith("Standalone Scenario ")).findFirst().orElseThrow();
+		Scenario primary = originalProject.getUseCases().iterator().next().getScenario();
+		for (Scenario scenario : List.of(standalone, primary)) {
+			com.rreganjr.requel.project.command.AddScenarioToStoryCommand add = projectCommandFactory
+					.newAddScenarioToStoryCommand();
+			add.setEditedBy(projectUser);
+			add.setStory(story);
+			add.setScenario(scenario);
+			commandHandler.execute(add);
+		}
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.containsPattern("<(\\w+:)?scenarios>\\s*<(\\w+:)?scenarioRef>");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Stories " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		Story imported = findStoryByName(reimported, story.getName());
+		assertThat(imported.getScenarios()).extracting(Scenario::getName)
+				.containsExactly(standalone.getName(), primary.getName());
+		assertThat(imported.getScenarios()).allSatisfy(
+				s -> assertThat(s.getProjectOrDomain()).isEqualTo(reimported));
+	}
+
+	/**
+	 * Issue #582: the solution tree round-trips as nesting, with each element's kind, technology,
+	 * external flag, key and annotations.
+	 */
+	@Test
+	@Transactional
+	void solutionElementsRoundTripAsATree() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		com.rreganjr.requel.project.SolutionElement shop = solutionElement(originalProject, projectUser,
+				"Shop", com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+		solutionElement(originalProject, projectUser, "Stripe",
+				com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, "Payments API", true);
+		com.rreganjr.requel.project.SolutionElement api = solutionElement(originalProject, projectUser,
+				"API", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, shop, "Spring Boot", null);
+		com.rreganjr.requel.project.SolutionElement cart = solutionElement(originalProject, projectUser,
+				"Cart", com.rreganjr.requel.project.SolutionElementKind.COMPONENT, api, null, null);
+		solutionElement(originalProject, projectUser, "Pricing",
+				com.rreganjr.requel.project.SolutionElementKind.MODULE, cart, null, null);
+		addNote(originalProject, cart, projectUser, "The cart holds at most 50 lines.");
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported XML").containsPattern(
+				"<(\\w+:)?solutionElements>\\s*<(\\w+:)?solutionElement [^>]*kind=\"SYSTEM\"");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Solution " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		java.util.Map<String, com.rreganjr.requel.project.SolutionElement> byName = new java.util.HashMap<>();
+		reimported.getSolutionElements().forEach(e -> byName.put(e.getName(), e));
+		assertThat(byName).containsOnlyKeys("Shop", "Stripe", "API", "Cart", "Pricing");
+		assertThat(byName.get("Stripe").isExternal()).isTrue();
+		assertThat(byName.get("Stripe").getTechnology()).isEqualTo("Payments API");
+		assertThat(byName.get("Shop").isExternal()).isFalse();
+		assertThat(byName.get("API").getKind()).isEqualTo(com.rreganjr.requel.project.SolutionElementKind.CONTAINER);
+		assertThat(byName.get("API").getTechnology()).isEqualTo("Spring Boot");
+		assertThat(byName.get("API").getParent().getId()).isEqualTo(byName.get("Shop").getId());
+		assertThat(byName.get("Cart").getParent().getId()).isEqualTo(byName.get("API").getId());
+		assertThat(byName.get("Pricing").getParent().getId()).isEqualTo(byName.get("Cart").getId());
+		assertThat(byName.get("Stripe").getParent()).isNull();
+		assertThat(byName.get("Shop").getChildren()).extracting(com.rreganjr.requel.project.SolutionElement::getName)
+				.containsExactly("API");
+		assertThat(byName.get("Cart").getEntityKey()).isEqualTo(cart.getEntityKey()).startsWith("SE-");
+		assertThat(byName.get("Cart").getAnnotations()).extracting(Annotation::getText)
+				.containsExactly("The cart holds at most 50 lines.");
+	}
+
+	/**
+	 * Issue #583 (AC): an actor-to-container relationship citing two use cases round-trips, with
+	 * its key, technology, description and annotations; so does an element-to-element one.
+	 */
+	@Test
+	@Transactional
+	void relationshipsRoundTripWithTheirUseCases() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String suffix = " " + UUID.randomUUID();
+		Actor customer = createActor(originalProject, "Customer" + suffix, "Buys things.", projectUser);
+		com.rreganjr.requel.project.SolutionElement shop = solutionElement(originalProject, projectUser,
+				"Shop", com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+		com.rreganjr.requel.project.SolutionElement web = solutionElement(originalProject, projectUser,
+				"Web App", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, shop, "Angular", null);
+		com.rreganjr.requel.project.SolutionElement api = solutionElement(originalProject, projectUser,
+				"API", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, shop, "Spring Boot", null);
+		UseCase browse = createUseCase(originalProject, "Customer" + suffix,
+				List.of(newScenarioStepCommand(originalProject, projectUser, "Browse step" + suffix,
+						"The customer browses.", ScenarioType.Primary)),
+				"Browse" + suffix, "Browse the catalog.", projectUser);
+		UseCase buy = createUseCase(originalProject, "Customer" + suffix,
+				List.of(newScenarioStepCommand(originalProject, projectUser, "Buy step" + suffix,
+						"The customer buys.", ScenarioType.Primary)),
+				"Buy" + suffix, "Buy an item.", projectUser);
+		com.rreganjr.requel.project.ModelRelationship uses = relationship(originalProject, projectUser,
+				customer, web, "Shops using", "HTTPS", List.of(browse, buy));
+		relationship(originalProject, projectUser, web, api, "Calls", "JSON/HTTPS", List.of());
+		addNote(originalProject, uses, projectUser, "Mostly mobile.");
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported XML").containsPattern(
+				"<(\\w+:)?relationships>\\s*<(\\w+:)?relationship [^>]*from=\"ACT_");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Relationships " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		java.util.Map<String, com.rreganjr.requel.project.ModelRelationship> byName = new java.util.HashMap<>();
+		reimported.getModelRelationships().forEach(r -> byName.put(r.getName(), r));
+		assertThat(byName).containsOnlyKeys("Customer" + suffix + " \u2192 Web App", "Web App \u2192 API");
+		com.rreganjr.requel.project.ModelRelationship back = byName.get("Customer" + suffix + " \u2192 Web App");
+		assertThat(back.getFrom()).isInstanceOf(Actor.class);
+		assertThat(back.getTo()).isInstanceOf(com.rreganjr.requel.project.SolutionElement.class);
+		assertThat(back.getTechnology()).isEqualTo("HTTPS");
+		assertThat(back.getText()).isEqualTo("Shops using");
+		assertThat(back.getEntityKey()).isEqualTo(uses.getEntityKey()).startsWith("RL-");
+		assertThat(back.getUseCases()).extracting(UseCase::getName)
+				.containsExactlyInAnyOrder("Browse" + suffix, "Buy" + suffix);
+		assertThat(back.getAnnotations()).extracting(Annotation::getText).containsExactly("Mostly mobile.");
+		assertThat(byName.get("Web App \u2192 API").getUseCases()).isEmpty();
+	}
+
+	/** Issue #583: a file whose relationship joins two actors is refused, saying why. */
+	@Test
+	@Transactional
+	void aRelationshipThatBreaksAnEndRuleIsRefused() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Actor clerk = createActor(originalProject, "Clerk " + UUID.randomUUID(), "Works the till.", projectUser);
+		entityManager.flush();
+		String xml = new String(exportProject(originalProject), StandardCharsets.UTF_8);
+		java.util.regex.Matcher actorIds = java.util.regex.Pattern.compile("<(\\w+:)?actor [^>]*id=\"(ACT_\\d+)\"")
+				.matcher(xml);
+		List<String> ids = new java.util.ArrayList<>();
+		String p = "";
+		while (actorIds.find()) {
+			ids.add(actorIds.group(2));
+			p = actorIds.group(1) == null ? "" : actorIds.group(1);
+		}
+		assertThat(ids).hasSizeGreaterThanOrEqualTo(2);
+		java.util.regex.Matcher organization = java.util.regex.Pattern
+				.compile("<(\\w+:)?organization[ >]").matcher(xml);
+		assertThat(organization.find()).isTrue();
+		String broken = xml.substring(0, organization.start()) + "<" + p + "relationships><" + p
+				+ "relationship id=\"REL_1\" from=\"" + ids.get(0) + "\" to=\"" + ids.get(1)
+				+ "\" revision=\"1\"/></" + p + "relationships>" + xml.substring(organization.start());
+
+		assertThatThrownBy(() -> importProject(broken.getBytes(StandardCharsets.UTF_8), projectUser,
+				originalProject.getName() + " Broken " + Instant.now().toEpochMilli()))
+				.hasStackTraceContaining("A relationship can't join two actors");
+		assertThat(clerk.getId()).isNotNull();
+	}
+
+	private com.rreganjr.requel.project.ModelRelationship relationship(Project project, User editor,
+			com.rreganjr.requel.project.ProjectOrDomainEntity from,
+			com.rreganjr.requel.project.ProjectOrDomainEntity to, String text, String technology,
+			List<UseCase> useCases) throws Exception {
+		com.rreganjr.requel.project.command.EditModelRelationshipCommand command = projectCommandFactory
+				.newEditModelRelationshipCommand();
+		command.setEditedBy(editor);
+		command.setProjectOrDomain(project);
+		command.setFrom(from);
+		command.setTo(to);
+		command.setText(text);
+		command.setTechnology(technology);
+		command.setUseCases(useCases);
+		return commandHandler.execute(command).getModelRelationship();
+	}
+
+	/** Issue #582: a file whose solution tree breaks the level rules is refused, saying which. */
+	@Test
+	@Transactional
+	void aSolutionTreeThatBreaksTheRulesIsRefused() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		entityManager.flush();
+		String xml = new String(exportProject(originalProject), StandardCharsets.UTF_8);
+		java.util.regex.Matcher organization = java.util.regex.Pattern
+				.compile("<(\\w+:)?organization[ >]").matcher(xml);
+		assertThat(organization.find()).as("the project's organization element").isTrue();
+		String p = organization.group(1) == null ? "" : organization.group(1);
+		String broken = xml.substring(0, organization.start()) + "<" + p + "solutionElements><" + p
+				+ "solutionElement id=\"SEL_1\" kind=\"CONTAINER\" revision=\"1\"><" + p
+				+ "name>Loose</" + p + "name></" + p + "solutionElement></" + p + "solutionElements>"
+				+ xml.substring(organization.start());
+
+		assertThatThrownBy(() -> importProject(broken.getBytes(StandardCharsets.UTF_8), projectUser,
+				originalProject.getName() + " Broken " + Instant.now().toEpochMilli()))
+				.hasStackTraceContaining("A CONTAINER must sit in a SYSTEM; Loose has no parent.");
+	}
+
+	private com.rreganjr.requel.project.SolutionElement solutionElement(Project project, User editor,
+			String name, com.rreganjr.requel.project.SolutionElementKind kind,
+			com.rreganjr.requel.project.SolutionElement parent, String technology, Boolean external)
+			throws Exception {
+		com.rreganjr.requel.project.command.EditSolutionElementCommand command = projectCommandFactory
+				.newEditSolutionElementCommand();
+		command.setEditedBy(editor);
+		command.setProjectOrDomain(project);
+		command.setName(name);
+		command.setText(name + " text.");
+		command.setKind(kind);
+		command.setParent(parent);
+		command.setTechnology(technology);
+		command.setExternal(external);
+		return commandHandler.execute(command).getSolutionElement();
+	}
+
+	/**
 	 * Issue #320: ignored findings and the IgnorePosition marker round-trip, with each key
 	 * rebuilt for the entity's new id and pointing at the imported issue.
 	 */
@@ -902,6 +1551,10 @@ class ProjectXmlStreamingRoundTripIT {
 		provenanceStore.link(new com.rreganjr.requel.project.ProvenanceStore.LinkSpec(runbook,
 				com.rreganjr.requel.project.SourceLinkRelation.CITES, "Goal", goal.getId(), "§4",
 				null, null, null), projectUser);
+		// #509: a source with both links and a defers-to edge, which exported out of schema order.
+		provenanceStore.link(new com.rreganjr.requel.project.ProvenanceStore.LinkSpec(guide,
+				com.rreganjr.requel.project.SourceLinkRelation.CITES, "Goal", goal.getId(), "§2",
+				null, null, null), projectUser);
 		entityManager.flush();
 
 		byte[] exportedBytes = exportProject(originalProject);
@@ -920,6 +1573,8 @@ class ProjectXmlStreamingRoundTripIT {
 				.orElseThrow();
 		assertThat(importedGuide.getKind()).isEqualTo("guide");
 		assertThat(importedGuide.getNote()).isEqualTo("Operator procedures");
+		assertThat(provenanceStore.linksForSource(importedGuide.getId()))
+				.as("the deferring source's own citation survives import").hasSize(1);
 		var importedRunbook = provenanceStore.findSource(reimported.getId(), "doc", "RUNBOOK-" + ts)
 				.orElseThrow();
 		var links = provenanceStore.linksForSource(importedRunbook.getId());

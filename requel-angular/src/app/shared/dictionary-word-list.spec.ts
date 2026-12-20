@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ConfirmationService } from 'primeng/api';
 import { DictionaryWordListComponent } from './dictionary-word-list';
 import { expectNoAxeViolations } from './testing/a11y';
@@ -11,7 +10,6 @@ describe('DictionaryWordListComponent (#319)', () => {
   function render(inputs: Partial<DictionaryWordListComponent> = {}) {
     TestBed.configureTestingModule({
       imports: [DictionaryWordListComponent],
-      providers: [provideNoopAnimations()],
     });
     const fixture = TestBed.createComponent(DictionaryWordListComponent);
     const comp = fixture.componentInstance;

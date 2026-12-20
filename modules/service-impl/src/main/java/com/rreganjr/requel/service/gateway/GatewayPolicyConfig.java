@@ -58,16 +58,28 @@ public class GatewayPolicyConfig {
             "EditNonUserStakeholder", "DeleteStakeholder",
             // Goals
             "EditGoal", "EditGoalRelation", "DeleteGoalRelation", "CopyGoal", "DeleteGoal",
+            // #501: review status and approval, on every reviewable type; Approve and
+            // RevokeApproval need the Approve permission on the entity's type
+            "SetReviewStatus", "Approve", "RevokeApproval",
+            // #500: baselines. Restore creates a project, gated like import by createProjects.
+            "CreateBaseline", "EditBaseline", "DeleteBaseline", "RestoreBaseline",
+            // #503: document import
+            "StartDocumentImport", "DecideImportCandidates", "ApplyDocumentImport",
+            "DiscardDocumentImport",
             "AddGoalToGoalContainer", "RemoveGoalFromGoalContainer",
             // Stories
             "EditStory", "CopyStory", "DeleteStory",
             "AddStoryToStoryContainer", "RemoveStoryFromStoryContainer",
             // Actors
             "EditActor", "CopyActor", "DeleteActor",
+            "EditSolutionElement", "MoveSolutionElement", "DeleteSolutionElement", // #582
+            "EditModelRelationship", "DeleteModelRelationship", // #583
+            "AddUseCaseToRelationship", "RemoveUseCaseFromRelationship", // #583
             "AddActorToActorContainer", "RemoveActorFromActorContainer",
             // Use cases
             "EditUseCase", "CopyUseCase", "DeleteUseCase",
             "AddScenarioToUseCase", "RemoveScenarioFromUseCase", "SetPrimaryScenarioOnUseCase",
+            "AddScenarioToStory", "RemoveScenarioFromStory", // #578
             // Scenarios (EditScenario / ConvertStepToScenario inherit auth from EditScenarioStep).
             // Steps are managed through EditScenario's steps array, which replaces the whole list
             // on save: send a step with no stepId to create it, with its stepId to edit it, and
@@ -105,10 +117,18 @@ public class GatewayPolicyConfig {
             // Accepting a position resolves its issue (#330): Annotation[Edit], plus Edit on
             // whatever the position changes (Fix Spelling's entities, Add as Actor's actor).
             "ResolveIssue",
+            // #507: one action on many issues; each issue still goes through ResolveIssue or
+            // EditIssue and their checks, so it adds no permission of its own.
+            "BulkResolveIssues",
             // Tagging / categorization (tags reuse the Annotation stakeholder permission:
             // Edit to create/assign, Delete to delete; global/system tags require admin)
             "EditTag", "DeleteTag", "AssignTag", "UnassignTag",
-            "EditTagCategory", "DeleteTagCategory");
+            "EditTagCategory", "DeleteTagCategory",
+            // #514: load a domain file. SystemAdmin at the command layer, not a project
+            // permission; on the gateway so the CLI and MCP clients can load domains.
+            "LoadDomain",
+            // #516: add a domain to a project (project-scoped); hide or show one (SystemAdmin)
+            "AddDomain", "HideDomain");
 
     /**
      * Commands that must never be exposed, even if mistakenly added to the allowlist. Covers
@@ -136,7 +156,8 @@ public class GatewayPolicyConfig {
             // cascade steps, #75) but never driven by an external client
             "ReplaceGlossaryTerm", "EditAddWordToGlossaryPosition", "EditAddActorToProjectPosition",
             "RemoveUnneedLexicalIssues", "EditLexicalIssue", "EditChangeSpellingPosition",
-            "EditRewriteNamePosition", "EditMergeStepsPosition",
+            "EditRewriteNamePosition", "EditMergeStepsPosition", "EditSetStepActorPosition",
+            "EditAddActorToUseCasePosition",
             "EditAddWordToDictionaryPosition", "RemoveAnnotationFromAnnotatable");
 
     @Bean

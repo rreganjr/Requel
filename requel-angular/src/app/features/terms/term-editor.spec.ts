@@ -1,5 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY, Subject } from 'rxjs';
 import { MessageService } from 'primeng/api';
@@ -11,6 +11,7 @@ import { TermService } from '../../core/term.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { AnnouncerService } from '../../core/announcer.service';
+import { TermsUsedComponent } from '../../shared/terms-used';
 
 const MOCK_TERMS = [
   { id: 1, name: 'Actor', text: 'A participant.' },
@@ -67,7 +68,6 @@ describe('TermEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [TermEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: TermService, useValue: termServiceMock },
@@ -87,6 +87,30 @@ describe('TermEditorComponent', () => {
     comp.form.setValue({ name, text, canonicalTermId });
     comp.form.markAsDirty();
   }
+
+  it("never lists the term being edited in its own Terms used row (#506)", async () => {
+    paramMap$.next(convertToParamMap({ name: 'proj1', termId: '2' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const row = fixture.debugElement.query(By.directive(TermsUsedComponent)).componentInstance as TermsUsedComponent;
+    expect(row.excludeTermId()).toBe(2);
+  });
+
+  it('feeds the Terms used row the name and text as typed (#506)', async () => {
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    comp.form.controls.name.setValue('Speed up the Host');
+    const text = fixture.nativeElement.querySelector('textarea#text') as HTMLTextAreaElement;
+    text.value = 'The Host ends the video room';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const row = fixture.debugElement.query(By.directive(TermsUsedComponent)).componentInstance as TermsUsedComponent;
+    expect(row.projectName()).toBe('proj1');
+    expect(row.name()).toBe('Speed up the Host');
+    expect(row.text()).toBe('The Host ends the video room');
+  });
 
   it('isNew() is true when termId param is "new"', async () => {
     fixture.detectChanges();
@@ -184,6 +208,24 @@ describe('TermEditorComponent', () => {
 
       expect(el().querySelector('[data-testid="term-editor-load-error"]')).toBeNull();
       expect(comp.form.controls.name.value).toBe('Goal');
+    });
+
+    it('shows the not-found state, with no actions or sections, when the term read answers 404 (#525)', async () => {
+      termServiceMock.getTerm.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
+
+      paramMap$.next(convertToParamMap({ name: 'proj1', termId: '999' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(el().querySelector('[data-testid="term-editor-not-found"]')).not.toBeNull();
+      expect(el().querySelector('h1')!.textContent).toContain('Glossary term not found');
+      expect(el().querySelector('[data-testid="term-editor-load-error"]')).toBeNull();
+      expect(el().querySelector('[data-testid="term-back"]')).toBeNull();
+      expect(el().querySelector('[data-testid="term-delete"]')).toBeNull();
+      expect(el().querySelector('app-annotations-section')).toBeNull();
+      expect(el().querySelector('app-sources-section')).toBeNull();
+      expect(el().querySelector('input#name')).toBeNull();
     });
 
     // An SSE refresh passes skeleton=false. Blanking the form under a user who is reading it

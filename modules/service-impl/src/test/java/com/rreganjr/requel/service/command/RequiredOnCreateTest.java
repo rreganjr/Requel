@@ -77,7 +77,9 @@ class RequiredOnCreateTest {
                 Arguments.of(EditGlossaryTermInput.class, "termId"),
                 Arguments.of(EditNonUserStakeholderInput.class, "stakeholderId"),
                 Arguments.of(EditReportGeneratorInput.class, "reportId"),
-                Arguments.of(EditStoryInput.class, "storyId"));
+                Arguments.of(EditStoryInput.class, "storyId"),
+                Arguments.of(com.rreganjr.requel.service.api.dto.EditSolutionElementInput.class,
+                        "solutionElementId")); // #582
     }
 
     @ParameterizedTest(name = "{0}: create without a name is refused on name")

@@ -73,23 +73,41 @@ public interface ProjectAssistantDefinitions {
 	}
 
 	/**
-	 * A definition as a project sees it.
+	 * A definition as a project (or, #370, an organization) sees it.
 	 *
-	 * @param source BUNDLED or PROJECT
+	 * @param source BUNDLED, ORGANIZATION (#370) or PROJECT
 	 * @param version the content version (bumped by every saved edit; recorded on each run)
-	 * @param forkedFromVersion the bundled version a fork was made from, or null
-	 * @param bundledVersion the current bundled version of the key, or null for a project-only key;
-	 *        above {@code forkedFromVersion} means the bundled definition has moved on
-	 * @param lockVersion the optimistic-lock version a write must send back (0 for bundled)
+	 * @param forkedFromVersion the version of the layer below a customization was made from, or
+	 *        null
+	 * @param bundledVersion the current bundled version of the key, or null when nothing is
+	 *        bundled under it
+	 * @param lockVersion the optimistic-lock version a write must send back (0 for a definition
+	 *        the reader can't write)
 	 * @param inEffectFor the entity types (or set kinds) this definition covers in the project,
 	 *        after a specific definition beats the fallback; every type for a policy with an empty
 	 *        scope
+	 * @param organizationVersion #370: the project's organization's version of the key, or null
+	 * @param forkedFromSource #370: the layer a customization copied, BUNDLED or ORGANIZATION;
+	 *        when that layer's version is above {@code forkedFromVersion} it has moved on
 	 */
 	record View(String key, String displayName, String kind, String taskType, Set<String> scope,
 			List<String> contextProviders, Map<String, Integer> contextBudgets,
 			String instructions, List<Vocabulary> vocabulary, boolean localOnly, String source,
 			int version, Integer forkedFromVersion, Integer bundledVersion, int lockVersion,
-			List<String> inEffectFor) {
+			List<String> inEffectFor, Integer organizationVersion, String forkedFromSource) {
+
+		/** A view with no organization layer (before #370). */
+		public View(String key, String displayName, String kind, String taskType,
+				Set<String> scope, List<String> contextProviders,
+				Map<String, Integer> contextBudgets, String instructions,
+				List<Vocabulary> vocabulary, boolean localOnly, String source, int version,
+				Integer forkedFromVersion, Integer bundledVersion, int lockVersion,
+				List<String> inEffectFor) {
+			this(key, displayName, kind, taskType, scope, contextProviders, contextBudgets,
+					instructions, vocabulary, localOnly, source, version, forkedFromVersion,
+					bundledVersion, lockVersion, inEffectFor, null,
+					forkedFromVersion == null ? null : "BUNDLED");
+		}
 	}
 
 	/** Every definition in effect in {@code projectId}: bundled, overridden by its own. */
@@ -153,5 +171,56 @@ public interface ProjectAssistantDefinitions {
 	/** Delete a definition the project created. */
 	default void delete(Long projectId, String key, int lockVersion) {
 		throw new UnsupportedOperationException("authoring is not available");
+	}
+
+	// ---- #370: the organization layer (SystemAdmin) -----------------------------------------
+
+	/**
+	 * Every definition in effect in {@code organizationId}: bundled, overridden by the
+	 * organization's own. What each of its projects starts from.
+	 */
+	default List<View> organizationEffective(Long organizationId) {
+		return List.of();
+	}
+
+	/** The definition {@code key} as {@code organizationId} sees it, or empty. */
+	default Optional<View> organizationFind(Long organizationId, String key) {
+		return Optional.empty();
+	}
+
+	/**
+	 * A new organization-only definition. Refused for a bundled key, and for a key a project of
+	 * the organization has as its own.
+	 */
+	default View organizationCreate(Long organizationId, Draft draft, String by) {
+		throw new UnsupportedOperationException("authoring is not available");
+	}
+
+	/** Change the organization's definition {@code key}. */
+	default View organizationEdit(Long organizationId, String key, int lockVersion, Draft draft,
+			String by) {
+		throw new UnsupportedOperationException("authoring is not available");
+	}
+
+	/** Copy the bundled definition {@code key} into the organization, to edit. */
+	default View organizationFork(Long organizationId, String key, String by) {
+		throw new UnsupportedOperationException("authoring is not available");
+	}
+
+	/** Drop the organization's copy of a bundled definition: the bundled one is back. */
+	default void organizationRevert(Long organizationId, String key, int lockVersion) {
+		throw new UnsupportedOperationException("authoring is not available");
+	}
+
+	/**
+	 * Delete a definition the organization created. Projects that customized it keep their copy
+	 * as their own.
+	 */
+	default void organizationDelete(Long organizationId, String key, int lockVersion) {
+		throw new UnsupportedOperationException("authoring is not available");
+	}
+
+	/** {@code projectId} moved to another organization (or none): forget what it resolved. */
+	default void organizationChanged(Long projectId) {
 	}
 }

@@ -52,7 +52,7 @@ public class AssistantDefinitionValidator {
 
 	/** Entity types a review can target ({@code AiReviewService.REVIEWABLE_TYPES}). */
 	public static final Set<String> REVIEWABLE_TYPES = Set.of("Goal", "Story", "Actor", "UseCase",
-			"Scenario", "Step", "GlossaryTerm");
+			"Scenario", "Step", "GlossaryTerm", "SolutionElement", "ModelRelationship");
 
 	/**
 	 * Issue #261: the built-in context provider ids, used when no {@code ContextProviderRegistry}
@@ -66,13 +66,23 @@ public class AssistantDefinitionValidator {
 	/** {@code name:version} of the output schemas the executor can load. */
 	public static final Set<String> OUTPUT_SCHEMAS = Set.of("RequirementsReviewOutput:1",
 			"RequirementsReviewOutput:2", AssistantDefinition.POLICY_OUTPUT_SCHEMA + ":1",
-			AssistantDefinition.CORPUS_OUTPUT_SCHEMA + ":1");
+			AssistantDefinition.CORPUS_OUTPUT_SCHEMA + ":1",
+			AssistantDefinition.EXTRACT_OUTPUT_SCHEMA + ":1",
+			AssistantDefinition.PROPOSE_OUTPUT_SCHEMA + ":1",
+			AssistantDefinition.MODEL_PROPOSE_OUTPUT_SCHEMA + ":1");
 
 	/**
 	 * Issue #266: the context a corpus definition reads. The corpus executor builds both; they are
 	 * not per-entity providers, so only a corpus definition may name them.
 	 */
 	public static final Set<String> CORPUS_PROVIDERS = Set.of("corpus-index", "corpus-candidates");
+
+	/**
+	 * #503: the context an extract definition reads: the document (a chunk of it) and the names
+	 * the project already has. The extraction builds both itself.
+	 */
+	public static final Set<String> EXTRACT_PROVIDERS = Set.of("import-document",
+			"import-existing-names", "model-requirements");
 
 	/** Characters per token used to turn the token budget into a character cap. */
 	static final int CHARS_PER_TOKEN = 4;
@@ -146,7 +156,7 @@ public class AssistantDefinitionValidator {
 		checkKind(definition, problems);
 		// #266: a corpus definition's scope is set kinds, and it reads the corpus context only
 		Set<String> knownScope = definition.isCorpus() ? AssistantDefinition.CORPUS_SET_KINDS
-				: REVIEWABLE_TYPES;
+				: definition.isImport() ? AssistantDefinition.EXTRACT_TARGETS : REVIEWABLE_TYPES;
 		Set<String> unknownTypes = new TreeSet<String>(definition.scope());
 		unknownTypes.removeAll(knownScope);
 		if (!unknownTypes.isEmpty()) {
@@ -159,7 +169,8 @@ public class AssistantDefinitionValidator {
 			problems.add(new Problem("contextProviders",
 					"at least one context provider is required"));
 		}
-		Set<String> knownProviders = definition.isCorpus() ? CORPUS_PROVIDERS : contextProviders;
+		Set<String> knownProviders = definition.isCorpus() ? CORPUS_PROVIDERS
+				: definition.isImport() ? EXTRACT_PROVIDERS : contextProviders;
 		Set<String> unknownProviders = new TreeSet<String>(definition.contextProviders());
 		unknownProviders.removeAll(knownProviders);
 		if (!unknownProviders.isEmpty()) {
@@ -256,6 +267,17 @@ public class AssistantDefinitionValidator {
 				AssistantDefinition.POLICY_OUTPUT_SCHEMA);
 		checkPairing(definition, problems, DefinitionKind.CORPUS, AssistantDefinition.CORPUS_REVIEW,
 				AssistantDefinition.CORPUS_OUTPUT_SCHEMA);
+		checkPairing(definition, problems, DefinitionKind.EXTRACT,
+				AssistantDefinition.REQUIREMENTS_EXTRACT, AssistantDefinition.EXTRACT_OUTPUT_SCHEMA);
+		// #587: a propose definition drafts requirements from an idea, or a model from them
+		if (AssistantDefinition.MODEL_PROPOSE.equals(definition.taskType())
+				|| AssistantDefinition.MODEL_PROPOSE_OUTPUT_SCHEMA.equals(definition.outputSchemaName())) {
+			checkPairing(definition, problems, DefinitionKind.PROPOSE,
+					AssistantDefinition.MODEL_PROPOSE, AssistantDefinition.MODEL_PROPOSE_OUTPUT_SCHEMA);
+		} else {
+			checkPairing(definition, problems, DefinitionKind.PROPOSE,
+					AssistantDefinition.REQUIREMENTS_PROPOSE, AssistantDefinition.PROPOSE_OUTPUT_SCHEMA);
+		}
 	}
 
 	/**

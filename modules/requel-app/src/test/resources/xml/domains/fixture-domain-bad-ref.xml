@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- #514: the test fixture domain, loaded at startup in every IT context. -->
+<domain xmlns="http://www.rreganjr.com/requel" key="fixture-domain" version="1">
+    <name>Fixture Domain</name>
+    <description>A small domain the domain tests load.</description>
+    <glossary>
+        <term id="T1" revision="1">
+            <text>Someone who reads the site.</text>
+            <name>Site Visitor</name>
+        </term>
+    </glossary>
+    <goals>
+        <goal id="G1" revision="1">
+            <text>Every page loads in under two seconds.</text>
+            <name>Pages load fast</name>
+        </goal>
+        <goal id="G2" revision="1">
+            <text>The site builder's plan limits storage, plugins and traffic.</text>
+            <name>Live within the site builder plan</name>
+        </goal>
+        <goal id="G3" revision="1">
+            <text>Someone keeps the server's operating system patched.</text>
+            <name>Keep the server patched</name>
+        </goal>
+    </goals>
+    <actors>
+        <actor id="A1" revision="1">
+            <text>Someone who reads the site.</text>
+            <name>Visitor</name>
+        </actor>
+        <actor id="A2" revision="1">
+            <text>Someone who runs the server.</text>
+            <name>Server Administrator</name>
+        </actor>
+        <actor id="A3" revision="1">
+            <text>Someone who edits pages in the site builder.</text>
+            <name>Site Editor</name>
+        </actor>
+    </actors>
+    <stories>
+        <story id="S1" storyType="Success" revision="1">
+            <text>A visitor finds the contact page from the home page in one click.</text>
+            <actors>
+                <actorRef>A1</actorRef>
+            </actors>
+            <name>Visitor finds the contact page</name>
+        </story>
+    </stories>
+    <scenarios>
+        <step id="P1" scenarioType="Primary" revision="1">
+            <name>The editor opens the page in the site builder</name>
+        </step>
+        <step id="P2" scenarioType="Primary" revision="1">
+            <name>The editor publishes the page</name>
+        </step>
+        <scenario id="SC1" scenarioType="Primary" revision="1">
+            <name>Publish a page in the site builder</name>
+            <steps>
+                <stepRef>P1</stepRef>
+                <stepRef>P2</stepRef>
+            </steps>
+        </scenario>
+    </scenarios>
+    <usecases>
+        <usecase id="UC1" revision="1">
+            <text>An editor publishes a page through the site builder.</text>
+            <name>Publish a page</name>
+            <primaryActorRef>A3</primaryActorRef>
+            <scenarioRef>SC1</scenarioRef>
+        </usecase>
+    </usecases>
+    <tags>
+        <tagAssignment entityType="Goal" entityRef="G2" token="constraint"/>
+    </tags>
+    <questions>
+        <question severity="HIGH">
+            <text>Is this self-hosted, or built on a site builder?</text>
+            <option>
+                <text>Self-hosted</text>
+                <adds>
+                    <ref id="G9"/>
+                    <ref id="A2"/>
+                </adds>
+                <question severity="MEDIUM">
+                    <text>Who patches the server?</text>
+                    <option>
+                        <text>Our team</text>
+                    </option>
+                    <option>
+                        <text>A managed host</text>
+                    </option>
+                </question>
+            </option>
+            <option>
+                <text>A site builder</text>
+                <adds>
+                    <ref id="G2"/>
+                    <ref id="A3"/>
+                    <ref id="UC1"/>
+                    <ref id="SC1"/>
+                </adds>
+            </option>
+        </question>
+    </questions>
+</domain>

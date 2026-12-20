@@ -36,5 +36,21 @@ public record StepDetailDto(
     String text,
     String scenarioType,
     String createdBy,
-    List<EntityReferenceDto> usedIn
-) {}
+    List<EntityReferenceDto> usedIn,
+    /** #468: PRIMARY_ACTOR, SYSTEM or NAMED; absent when the name itself says who does it. */
+    String actorRole,
+    /** #468: the actor a NAMED role names. */
+    Long actorId,
+    String actorName,
+    /** #468: the name as it reads with the actor filled in (the name itself when no role). */
+    String displayName,
+    /** #468: how the name reads in each use case the step is in, by use case name. */
+    List<UseCaseReadingDto> readsIn,
+    /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+    String entityKey
+) {
+    /** Without the #542 key. */
+    public StepDetailDto(Long id, int version, String name, String text, String scenarioType, String createdBy, List<EntityReferenceDto> usedIn, String actorRole, Long actorId, String actorName, String displayName, List<UseCaseReadingDto> readsIn) {
+        this(id, version, name, text, scenarioType, createdBy, usedIn, actorRole, actorId, actorName, displayName, readsIn, null);
+    }
+}

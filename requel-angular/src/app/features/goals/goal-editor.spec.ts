@@ -1,5 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, Subject } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -17,6 +17,8 @@ import { AnnouncerService } from '../../core/announcer.service';
 import { StreamEventEnvelope } from '../../models/stream';
 import { AppWizardStepComponent, WizardCommitRequest } from '../../shared/app-form-wizard';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
+import { TermsUsedComponent } from '../../shared/terms-used';
+import { GoalGraphComponent } from './goal-graph';
 
 const MOCK_GOAL = {
   id: 10, version: 5, name: 'Improve UX', text: 'Make it great.',
@@ -100,7 +102,6 @@ describe('GoalEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [GoalEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: GoalService, useValue: goalServiceMock },
@@ -138,6 +139,19 @@ describe('GoalEditorComponent', () => {
     await flush();
     fixture.detectChanges();
   }
+
+  it('feeds the Terms used row the name and text as typed (#506)', async () => {
+    await renderNew();
+    comp.detailsForm.controls.name.setValue('Speed up the Host');
+    const text = fixture.nativeElement.querySelector('[data-testid="goal-text"]') as HTMLTextAreaElement;
+    text.value = 'The Host ends the video room';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const row = fixture.debugElement.query(By.directive(TermsUsedComponent)).componentInstance as TermsUsedComponent;
+    expect(row.projectName()).toBe('proj1');
+    expect(row.name()).toBe('Speed up the Host');
+    expect(row.text()).toBe('The Host ends the video room');
+  });
 
   it('isNew() is true when goalId param is "new"', async () => {
     await renderNew();
@@ -294,6 +308,31 @@ describe('GoalEditorComponent', () => {
 
       comp.onWizardFinished();
       expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'goals', 10]);
+    });
+  });
+
+  describe('review status (#501)', () => {
+    it('shows the goal\'s review status under the header, not in the create wizard', async () => {
+      (permissionServiceMock as Record<string, unknown>)['canApprove'] = vi.fn().mockReturnValue(true);
+      goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL,
+        review: { status: 'InReview', changedSinceApproval: false, blockingIssues: [] } });
+      await renderExisting();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="review-status-badge"]')?.textContent).toContain('In review');
+      expect(el.querySelector('[data-testid="review-approve"]')).not.toBeNull();
+    });
+
+    it('takes the version and status from a review command, so the next save isn\'t stale', async () => {
+      await renderExisting();
+      comp.onReviewChanged({ id: 10, version: 11,
+        review: { status: 'Approved', approvedBy: 'Pat', changedSinceApproval: false } });
+      expect(comp.review()?.status).toBe('Approved');
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...MOCK_GOAL, version: 12,
+        review: { status: 'Approved', changedSinceApproval: true } } });
+      comp.detailsForm.setValue({ name: 'Renamed', text: '' });
+      await comp.onSave();
+      expect(editGoalCall(0)).toEqual(expect.objectContaining({ goalId: 10, version: 11 }));
+      expect(comp.review()?.changedSinceApproval).toBe(true);
     });
   });
 
@@ -583,6 +622,36 @@ describe('GoalEditorComponent', () => {
       expect(el().querySelector('[data-testid="goal-name"]')).not.toBeNull();
     });
 
+    it('shows the not-found state, with no actions or sections, when the goal read answers 404 (#525)', async () => {
+      goalServiceMock.getGoal.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
+
+      paramMap$.next(convertToParamMap({ name: 'proj1', goalId: '999' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(el().querySelector('[data-testid="goal-editor-not-found"]')).not.toBeNull();
+      expect(el().querySelector('h1')!.textContent).toContain('Goal not found');
+      expect(el().querySelector('[data-testid="goal-editor-load-error"]')).toBeNull();
+      expect(el().querySelector('[data-testid="goal-back"]')).toBeNull();
+      expect(el().querySelector('[data-testid="goal-copy"]')).toBeNull();
+      expect(el().querySelector('[data-testid="goal-delete"]')).toBeNull();
+      expect(el().querySelector('[data-testid="goal-name"]')).toBeNull();
+      expect(el().querySelector('app-annotations-section')).toBeNull();
+      expect(el().querySelector('app-sources-section')).toBeNull();
+    });
+
+    it.each(['abc', '999999.', '-1', '0'])('#609: shows the not-found state for the id %s without asking the server', async id => {
+      goalServiceMock.getGoal.mockClear();
+      paramMap$.next(convertToParamMap({ name: 'proj1', goalId: id }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(el().querySelector('[data-testid="goal-editor-not-found"]')).not.toBeNull();
+      expect(goalServiceMock.getGoal).not.toHaveBeenCalled();
+    });
+
     // Background callers pass skeleton=false. Blanking the form under a user who is reading it
     // because someone else touched the entity would be its own bug.
     it('does not blank the form for a background reload', async () => {
@@ -767,5 +836,27 @@ describe('GoalEditorComponent', () => {
     fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
     fixture.detectChanges();
     expect(button.dirty()).toBe(true);
+  });
+
+  // #577: the Graph section sits after the relations in the edit view, never in the wizard.
+  it('shows the Graph section in the edit view, fed the goal', async () => {
+    goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, entityKey: 'GO-10' });
+    paramMap$.next(convertToParamMap({ name: 'proj1', goalId: '10' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+    fixture.detectChanges();
+    const de = fixture.debugElement.query(By.directive(GoalGraphComponent));
+    expect(de).not.toBeNull();
+    const graph = de.componentInstance as GoalGraphComponent;
+    expect(graph.projectName()).toBe('proj1');
+    expect(graph.goalId()).toBe(10);
+    expect(graph.fileStem()).toBe('GO-10');
+    expect(graph.open()).toBe(false);
+  });
+
+  it('has no Graph section in the create wizard', async () => {
+    await renderNew();
+    expect(fixture.debugElement.query(By.directive(GoalGraphComponent))).toBeNull();
   });
 });

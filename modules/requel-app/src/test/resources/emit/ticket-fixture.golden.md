@@ -5,17 +5,17 @@ Sources: Production Guide v1.1, PROJ-1235
 
 ## Goals
 
-1. **Operators are replaceable** — More than one person can fill the Operator role.
-2. **Viewers stay invisible** — Viewers are never shown to the panel.
+- `GO-000009` **Operators are replaceable** — More than one person can fill the Operator role.
+- `GO-000010` **Viewers stay invisible** — Viewers are never shown to the panel.
 
 ## Actors
 
-- **Operator** — Runs a live room.
-- **Viewer** — Watches the relay.
+- `AC-000003` **Operator** — Runs a live room.
+- `AC-000004` **Viewer** — Watches the relay.
 
 ## Use Cases
 
-### End a room
+### `UC-000005` End a room
 
 An operator ends a room.
 
@@ -23,38 +23,38 @@ Primary actor: Operator
 Actors: Viewer
 Goals: Operators are replaceable, Viewers stay invisible
 
-**Primary scenario: End a room**
+**Primary scenario: `SC-000006` End a room**
 
-1. Open the admin console
-2. Press End
+1. `SP-000001` Open the admin console
+2. `SP-000002` Press End
 
-**Scenario: End from the room list**
+**Scenario: `SC-000008` End from the room list**
 
-1. Press End
-2. Confirm the end
-   1. Confirm in the dialog
+1. `SP-000002` Press End
+2. `SC-000007` Confirm the end
+   1. `SP-000003` Confirm in the dialog
 
 ## Other Scenarios
 
-**Scenario: Rehearse in test**
+**Scenario: `SC-000013` Rehearse in test**
 
-1. Open the admin console
+1. `SP-000001` Open the admin console
 
-**Scenario: Archive a room**
+**Scenario: `SC-000014` Archive a room**
 
 _No steps recorded._
 
 ## Glossary
 
-- **webinar** — A Zoom webinar.
-- **livestream** — The viewer relay. (see **webinar**)
+- `GT-000011` **webinar** — A Zoom webinar.
+- `GT-000012` **livestream** — The viewer relay. (see **webinar**)
 
 ## Open Issues
 
-- **HIGH** Who holds the second seat? — on Goal "Operators are replaceable"
-- **HIGH** Shared high, stale only on the goal. — on Actor "Operator", Goal "Viewers stay invisible" (stale: the entity changed since this was raised)
-- **HIGH** Stale high on the replaceable goal. — on Goal "Operators are replaceable" (stale: the entity changed since this was raised)
-- **LOW** Low, fresh. — on Goal "Viewers stay invisible"
+- **HIGH** Who holds the second seat? — on Goal `GO-000009` "Operators are replaceable"
+- **HIGH** Shared high, stale only on the goal. — on Actor `AC-000003` "Operator", Goal `GO-000010` "Viewers stay invisible" (stale: the entity changed since this was raised)
+- **HIGH** Stale high on the replaceable goal. — on Goal `GO-000009` "Operators are replaceable" (stale: the entity changed since this was raised)
+- **LOW** Low, fresh. — on Goal `GO-000010` "Viewers stay invisible"
 
 ## Resources
 

@@ -37,5 +37,26 @@ public record UseCaseDto(
         List<GoalDto> goals,
         List<ActorDto> actors,
         List<StoryDto> stories,
-        List<ScenarioDto> additionalScenarios
-) {}
+        List<ScenarioDto> additionalScenarios,
+        /** #501: the review status and approval; absent where a DTO is built without it. */
+        ReviewDto review,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey,
+        /** #583: the relationships that cite this use case as realized; absent where not built. */
+        List<RelationshipSummaryDto> relationships
+) {
+    /** Without the #583 relationships. */
+    public UseCaseDto(Long id, int version, String name, String text, String primaryActorName, String createdBy, Long scenarioId, String scenarioName, Integer scenarioStepCount, List<GoalDto> goals, List<ActorDto> actors, List<StoryDto> stories, List<ScenarioDto> additionalScenarios, ReviewDto review, String entityKey) {
+        this(id, version, name, text, primaryActorName, createdBy, scenarioId, scenarioName, scenarioStepCount, goals, actors, stories, additionalScenarios, review, entityKey, null);
+    }
+
+    /** Without the #542 key. */
+    public UseCaseDto(Long id, int version, String name, String text, String primaryActorName, String createdBy, Long scenarioId, String scenarioName, Integer scenarioStepCount, List<GoalDto> goals, List<ActorDto> actors, List<StoryDto> stories, List<ScenarioDto> additionalScenarios, ReviewDto review) {
+        this(id, version, name, text, primaryActorName, createdBy, scenarioId, scenarioName, scenarioStepCount, goals, actors, stories, additionalScenarios, review, null);
+    }
+
+    /** Without the review status (#501): the builders that don't need it. */
+    public UseCaseDto(Long id, int version, String name, String text, String primaryActorName, String createdBy, Long scenarioId, String scenarioName, Integer scenarioStepCount, List<GoalDto> goals, List<ActorDto> actors, List<StoryDto> stories, List<ScenarioDto> additionalScenarios) {
+        this(id, version, name, text, primaryActorName, createdBy, scenarioId, scenarioName, scenarioStepCount, goals, actors, stories, additionalScenarios, null);
+    }
+}

@@ -29,10 +29,17 @@ import jakarta.validation.constraints.NotNull;
  * Input for dropping a project's copy of a bundled assistant definition, so the bundled one runs
  * again (issue #264). Needs AssistantDefinition[Edit].
  */
-@CommandDescription("Reverts a customized AI assistant definition to the bundled one.")
+@CommandDescription("Reverts a customized AI assistant definition to the layer below it: a"
+        + " project's to its organization's (or the bundled one), an organization's"
+        + " (organizationName, SystemAdmin only, #370) to the bundled one.")
 public record RevertAssistantDefinitionInput(
-        @NotBlank String projectName,
+        String projectName,
         @NotBlank String key,
-        @NotNull Integer version
+        @NotNull Integer version,
+        String organizationName
 ) {
+    /** A project's revert (before #370's organizationName). */
+    public RevertAssistantDefinitionInput(String projectName, String key, Integer version) {
+        this(projectName, key, version, null);
+    }
 }

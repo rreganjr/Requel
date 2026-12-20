@@ -47,6 +47,14 @@ class AuthorizationHintsTest {
     }
 
     @Test
+    void allOfSeveralReadsAsAList() {
+        assertThat(AuthorizationHints.render(new AuthorizationRequirement.RequiresAll(java.util.List.of(
+                new RequiresStakeholderPermission(Goal.class, "Edit"),
+                new RequiresStakeholderPermission(Project.class, "Edit")))))
+                .isEqualTo("Goal[Edit] and Project[Edit]");
+    }
+
+    @Test
     void theAdministratorAlternativeIsNamed() {
         assertThat(AuthorizationHints.render(new RequiresStakeholderPermissionOrSystemAdminRole(
                 Project.class, "Delete", SystemAdminUserRole.class)))
@@ -83,6 +91,6 @@ class AuthorizationHintsTest {
                 .extracting(Class::getSimpleName)
                 .containsExactlyInAnyOrder("RequiresSystemRole", "RequiresRolePermission",
                         "RequiresStakeholderPermission",
-                        "RequiresStakeholderPermissionOrSystemAdminRole");
+                        "RequiresStakeholderPermissionOrSystemAdminRole", "RequiresAll");
     }
 }

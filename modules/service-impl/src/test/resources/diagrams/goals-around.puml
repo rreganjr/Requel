@@ -1,0 +1,8 @@
+@startuml
+title Web Shop: goals around Use a site builder
+rectangle "Builder hosting" as G137
+rectangle "Easy to update" as G135
+rectangle "Use a site builder" as G136 #line.bold
+G136 -up-> G135 : supports
+G136 -up-> G137 : depends on
+@enduml

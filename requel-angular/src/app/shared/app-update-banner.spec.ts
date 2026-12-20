@@ -1,11 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { UpdateBannerComponent } from './app-update-banner';
 
 function setup(over: Partial<UpdateBannerComponent> = {}) {
   TestBed.configureTestingModule({
     imports: [UpdateBannerComponent],
-    providers: [provideNoopAnimations()]
   });
   const fixture = TestBed.createComponent(UpdateBannerComponent);
   Object.assign(fixture.componentInstance, { message: 'This goal was changed elsewhere.', testid: 'goal-update', ...over });

@@ -41,12 +41,13 @@ permissions:
   pages: write
   id-token: write
 
+# Upload and deploy are separate jobs (#559), GitHub's starter-workflow shape. Since
+# 2026-12-02 a deploy in the same job as its upload fails with "No artifacts named
+# github-pages were found": the artifact listing lags the upload (actions/deploy-pages#458).
+# Starting the second job gives the listing time to catch up.
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -58,6 +59,13 @@ jobs:
         with:
           path: website
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v5

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { GlobalTagsComponent } from './global-tags';
 import { TagService } from '../../core/tag.service';
@@ -16,7 +15,6 @@ describe('GlobalTagsComponent — accessibility (issue #138)', () => {
     TestBed.configureTestingModule({
       imports: [GlobalTagsComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: TagService, useValue: {
           getTagsForProject: vi.fn().mockResolvedValue(MOCK_GLOBAL_TAGS),
           editTag: vi.fn().mockResolvedValue({ success: true, entity: { id: 2 } }),

@@ -177,6 +177,14 @@ public class CommandController {
             log.warn("Command business rule violation: {} - {}", commandType, e.getMessage());
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ErrorResponse.of("CONFLICT", e.getMessage()));
+        } catch (com.rreganjr.requel.project.InvalidDomainFileException e) {
+            // #514: every problem in a refused domain file, one violation each
+            var violations = new java.util.ArrayList<CommandResult.FieldViolation>();
+            for (String problem : e.problems()) {
+                violations.add(new CommandResult.FieldViolation(null, problem));
+            }
+            return ResponseEntity.unprocessableEntity()
+                    .body(CommandResult.validationFailure("The domain file is invalid", violations));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(ErrorResponse.of("BAD_REQUEST", e.getMessage()));

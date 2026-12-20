@@ -1,8 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Menu } from 'primeng/menu';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AppDataTableComponent, DataTableColumn, RowAction } from './app-data-table';
 
 interface Row {
@@ -30,7 +29,6 @@ describe('AppDataTableComponent (issue #157)', () => {
   function make() {
     TestBed.configureTestingModule({
       imports: [AppDataTableComponent],
-      providers: [provideNoopAnimations()]
     });
     const fixture = TestBed.createComponent(AppDataTableComponent<Row>);
     const comp = fixture.componentInstance;
@@ -38,6 +36,26 @@ describe('AppDataTableComponent (issue #157)', () => {
     comp.columns = COLUMNS;
     return { fixture, comp };
   }
+
+  it('names the selection checkboxes, limits select-all to the page, and clears (#507)', () => {
+    const { fixture, comp } = make();
+    comp.selectable = true;
+    comp.selectionPageOnly = true;
+    comp.selectAllLabel = 'Select every row here';
+    comp.rowSelectLabel = (row: Row) => `Select ${row.name}`;
+    fixture.detectChanges();
+    const header = fixture.nativeElement.querySelector('th.dt-select-col input') as HTMLInputElement;
+    expect(header.getAttribute('aria-label')).toBe('Select every row here');
+    const first = fixture.nativeElement.querySelector('td.dt-select-col input') as HTMLInputElement;
+    expect(first.getAttribute('aria-label')).toBe(`Select ${ROWS[0].name}`);
+
+    const seen: Row[][] = [];
+    comp.selectionChange.subscribe((rows: Row[]) => seen.push(rows));
+    comp.onSelectionChange([ROWS[0]]);
+    comp.clearSelection();
+    expect(comp.selection).toEqual([]);
+    expect(seen).toEqual([[ROWS[0]], []]);
+  });
 
   it('renders a header per column and default text cells (incl. dotted paths)', () => {
     const { fixture } = make();
@@ -54,6 +72,28 @@ describe('AppDataTableComponent (issue #157)', () => {
     expect(firstRowCells).toContain('Alpha');
     expect(firstRowCells).toContain('alice');
     expect(firstRowCells).toContain('A-label');
+  });
+
+  it('names the actions column for screen readers (#519: axe empty-table-header)', () => {
+    const { fixture } = make();
+    fixture.detectChanges();
+    const actions = fixture.nativeElement.querySelector('thead th.dt-actions-col');
+    expect(actions.textContent.trim()).toBe('Actions');
+    expect(actions.querySelector('.rq-visually-hidden')).not.toBeNull();
+  });
+
+  it('hides the paginator while every row fits on one page (#519)', () => {
+    const { fixture, comp } = make();
+    comp.rows = 20;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.p-paginator')).toBeNull();
+  });
+
+  it('shows the paginator once there is more than one page', () => {
+    const { fixture, comp } = make();
+    comp.rows = 1;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.p-paginator')).not.toBeNull();
   });
 
   it('marks a sortable column with a sort icon', () => {
@@ -80,6 +120,20 @@ describe('AppDataTableComponent (issue #157)', () => {
     const spy = vi.spyOn(dt, 'filterGlobal');
     comp.onSearch('beta');
     expect(spy).toHaveBeenCalledWith('beta', 'contains');
+  });
+
+  it('shows a seeded search text and emits every change (#505)', () => {
+    const { fixture, comp } = make();
+    comp.searchText = 'beta';
+    const seen: string[] = [];
+    comp.searchChange.subscribe((v: string) => seen.push(v));
+    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector('[data-testid="data-table-search"]') as HTMLInputElement;
+    return fixture.whenStable().then(() => {
+      expect(input.value).toBe('beta');
+      comp.onSearch('gam');
+      expect(seen).toEqual(['gam']);
+    });
   });
 
   it('renders an empty state when there are no rows', () => {
@@ -140,7 +194,9 @@ describe('AppDataTableComponent (issue #157)', () => {
     it('gives the ⋯ trigger an accessible name (#136/#137)', () => {
       const { fixture } = make();
       fixture.detectChanges();
-      const trigger = fixture.nativeElement.querySelector('[data-testid="data-table-row-actions"]');
+      // #519: on the <button> itself. An aria-label on the p-button host named nothing the
+      // screen reader lands on, so every row's trigger was an unnamed button.
+      const trigger = fixture.nativeElement.querySelector('[data-testid="data-table-row-actions"] button');
       expect(trigger.getAttribute('aria-label')).toBe('Row actions');
     });
 
@@ -210,7 +266,6 @@ describe('AppDataTableComponent template overrides', () => {
   it('replaces the ⋯ menu with a projected <ng-template #rowActions>', () => {
     TestBed.configureTestingModule({
       imports: [OverrideHostComponent],
-      providers: [provideNoopAnimations()]
     });
     const fixture = TestBed.createComponent(OverrideHostComponent);
     fixture.detectChanges();
@@ -232,7 +287,7 @@ describe('AppDataTableComponent link column (issue #129)', () => {
   function make() {
     TestBed.configureTestingModule({
       imports: [AppDataTableComponent],
-      providers: [provideNoopAnimations(), provideRouter([{ path: '**', children: [] }])]
+      providers: [provideRouter([{ path: '**', children: [] }])]
     });
     const fixture = TestBed.createComponent(AppDataTableComponent<Row>);
     const comp = fixture.componentInstance;
@@ -254,6 +309,16 @@ describe('AppDataTableComponent link column (issue #129)', () => {
     const createdCell = Array.from(firstRow.querySelectorAll('td'))
       .find(td => td.textContent?.trim() === 'alice');
     expect(createdCell?.querySelector('a')).toBeNull();
+  });
+
+  it('carries the column\'s link state when the link is followed (#505)', async () => {
+    const { fixture, comp } = make();
+    comp.columns = [{ ...LINK_COLUMNS[0], linkState: { fromList: true } }, LINK_COLUMNS[1]];
+    fixture.detectChanges();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl');
+    (fixture.nativeElement.querySelector('a.dt-link') as HTMLAnchorElement).click();
+    expect(navigate).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ state: { fromList: true } }));
   });
 
   it('does not emit rowClick when the name link is clicked (stopPropagation)', () => {

@@ -20,13 +20,14 @@
  */
 package com.rreganjr.requel.project.imports;
 
+import com.rreganjr.requel.project.ProjectOrDomain;
+
 import com.rreganjr.requel.imports.AggregateAssembler;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.StoryImportDraft;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.Goal;
-import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.impl.StoryImpl;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.platform.identity.User;
@@ -39,11 +40,11 @@ import org.springframework.util.StringUtils;
  */
 public class StoryAssembler implements AggregateAssembler<StoryImportDraft, StoryImpl> {
 
-    private final Project project;
+    private final ProjectOrDomain project; // #514: a domain loads through the same assemblers
     private final UserRepository userRepository;
     private final User defaultCreatedBy;
 
-    public StoryAssembler(Project project, UserRepository userRepository, User defaultCreatedBy) {
+    public StoryAssembler(ProjectOrDomain project, UserRepository userRepository, User defaultCreatedBy) {
         this.project = project;
         this.userRepository = userRepository;
         this.defaultCreatedBy = defaultCreatedBy;
@@ -70,6 +71,8 @@ public class StoryAssembler implements AggregateAssembler<StoryImportDraft, Stor
                 com.rreganjr.requel.project.StoryType.valueOf(draft.getStoryType()));
 
         // Register early for cross references (e.g., usecases)
+        ReviewImports.apply(story, draft.getReview(), unitOfWork, userRepository); // #501
+        EntityKeyImports.apply(story, draft.getEntityKey(), unitOfWork); // #542
         unitOfWork.register(StoryImpl.class, draft.getExternalId(), story);
         unitOfWork.register(com.rreganjr.requel.project.Story.class, draft.getExternalId(), story);
 
@@ -103,6 +106,22 @@ public class StoryAssembler implements AggregateAssembler<StoryImportDraft, Stor
         attachGlossaryTerms(story, draft.getGlossaryTermExternalIds(), unitOfWork);
 
         return story;
+    }
+
+    /**
+     * #578: the scenarios that realize the story, in order. Called once the scenarios are
+     * assembled, since stories are assembled before them.
+     */
+    public void attachScenarios(StoryImportDraft draft, ImportUnitOfWork unitOfWork) {
+        if (draft == null || draft.getScenarioExternalIds().isEmpty()) {
+            return;
+        }
+        unitOfWork.resolve(StoryImpl.class, draft.getExternalId()).ifPresent(story -> {
+            for (String scenarioId : draft.getScenarioExternalIds()) {
+                unitOfWork.resolve(com.rreganjr.requel.project.Scenario.class, scenarioId)
+                        .ifPresent(scenario -> story.getScenarios().add(scenario));
+            }
+        });
     }
 
     private User resolveCreatedBy(StoryImportDraft draft, ImportUnitOfWork unitOfWork) {

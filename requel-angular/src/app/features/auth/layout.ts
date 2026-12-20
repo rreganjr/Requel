@@ -104,7 +104,7 @@ function persistSidebarCollapsed(collapsed: boolean): void {
             <i class="pi pi-bars" aria-hidden="true"></i>
           </button>
           <a routerLink="/" class="header-brand" data-testid="header-brand">
-            <img src="images/logo_robot.png" alt="Requel" class="header-logo" />
+            <img src="images/logo_robot.png" alt="" class="header-logo" />
             <span class="header-title">REQUEL</span>
           </a>
           @if (showBack()) {
@@ -158,13 +158,22 @@ function persistSidebarCollapsed(collapsed: boolean): void {
       top: 0;
     }
 
+    /* #609: the shell is fixed to the viewport, so the document itself never scrolls (it was
+       about 24px taller than the window): only main-content scrolls, and an open dropdown, which
+       closes when anything around it scrolls, isn't closed by a scroll of the page. */
+    :host {
+      display: block;
+      position: fixed;
+      inset: 0;
+    }
+
     .layout {
       display: flex;
       flex-direction: column;
       /* Fixed to the viewport so the shell (header + sidebar) stays put and the
          main content area owns the scroll — the bounded height an opt-in fill
          page needs to scroll its own body instead of growing the page (#221). */
-      height: 100vh;
+      height: 100%;
     }
 
     .app-header {
@@ -194,6 +203,12 @@ function persistSidebarCollapsed(collapsed: boolean): void {
       align-items: center;
       min-width: 0;
       overflow: hidden;
+    }
+    /* #519: below the sidebar's collapse point the trail has room for a few characters per
+       crumb ("› u… › P…"), which reads as noise. The page title and the back button carry
+       the location there. */
+    @media (max-width: 767.98px) {
+      .breadcrumb-region { display: none; }
     }
 
     .header-brand {
@@ -230,7 +245,7 @@ function persistSidebarCollapsed(collapsed: boolean): void {
       cursor: pointer;
     }
     .icon-btn:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.12);
+      background: var(--rq-header-hover-bg);
     }
     .icon-btn:focus-visible {
       outline: 2px solid var(--rq-header-fg);

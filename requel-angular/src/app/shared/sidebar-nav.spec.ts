@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { signal } from '@angular/core';
 import { Subject, EMPTY } from 'rxjs';
-import { SidebarNavComponent } from './sidebar-nav';
+import { SidebarNavComponent, sidebarSection } from './sidebar-nav';
+import { Component } from '@angular/core';
+
+@Component({ standalone: true, template: '' })
+class BlankPage {}
 import { AuthService } from '../core/auth.service';
 import { EventStreamService } from '../core/event-stream.service';
 import { ProjectService } from '../core/project.service';
@@ -22,7 +25,7 @@ const MOCK_PROJECT: ProjectDto = {
   id: 1, version: 0, name: 'Proj A', description: null,
   organizationName: null, createdBy: null, status: null,
   stakeholderCount: 2, goalCount: 3, storyCount: 1,
-  actorCount: 4, scenarioCount: 5, useCaseCount: 0,
+  actorCount: 4, scenarioCount: 5, stepCount: 6, useCaseCount: 0,
   glossaryTermCount: 2, reportGeneratorCount: 1, dictionaryWordCount: 3, canDelete: false
 };
 
@@ -58,7 +61,6 @@ describe('SidebarNavComponent', () => {
     TestBed.configureTestingModule({
       imports: [SidebarNavComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: AuthService, useValue: authServiceMock },
         { provide: ProjectService, useValue: projectServiceMock },
@@ -149,6 +151,13 @@ describe('SidebarNavComponent', () => {
     const types = children.map(c => c.data?.type);
     expect(types.indexOf('Dictionary')).toBe(types.indexOf('Glossary') + 1);
     expect(children.find(c => c.data?.type === 'Dictionary')?.label).toBe('Dictionary (3)');
+    // #505: plain steps, counted, between scenarios and use cases.
+    expect(types.indexOf('Steps')).toBe(types.indexOf('Scenarios') + 1);
+    expect(types.indexOf('Use Cases')).toBe(types.indexOf('Steps') + 1);
+    expect(children.find(c => c.data?.type === 'Steps')?.label).toBe('Steps (6)');
+    // #584: the model, elements and relationships together, right after use cases.
+    expect(types.indexOf('Model')).toBe(types.indexOf('Use Cases') + 1);
+    expect(children.find(c => c.data?.type === 'Model')?.label).toBe('Model (0)');
   });
 
   // ----- group open/closed state (#154) --------------------------------
@@ -246,7 +255,9 @@ describe('SidebarNavComponent', () => {
     ['Stories', 'stories'],
     ['Actors', 'actors'],
     ['Scenarios', 'scenarios'],
+    ['Steps', 'steps'],
     ['Use Cases', 'use-cases'],
+    ['Model', 'model'],
     ['Stakeholders', 'stakeholders'],
     ['Glossary', 'terms'],
     ['Dictionary', 'dictionary'],
@@ -258,6 +269,34 @@ describe('SidebarNavComponent', () => {
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     comp.onNodeSelect({ node: { data: { type, projectName: 'Proj A' } } });
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'Proj A', route]);
+  });
+
+  it('#609: sidebarSection maps a URL to the project and its section', () => {
+    expect(sidebarSection('/projects/Proj%20A')).toEqual({ projectName: 'Proj A', type: 'project' });
+    expect(sidebarSection('/projects/Proj%20A/goals')).toEqual({ projectName: 'Proj A', type: 'Goals' });
+    expect(sidebarSection('/projects/Proj%20A/goals/12?x=1')).toEqual({ projectName: 'Proj A', type: 'Goals' });
+    expect(sidebarSection('/projects/Proj%20A/use-cases/3')).toEqual({ projectName: 'Proj A', type: 'Use Cases' });
+    expect(sidebarSection('/projects/Proj%20A/open-issues')).toEqual({ projectName: 'Proj A', type: 'OpenIssues' });
+    expect(sidebarSection('/projects/Proj%20A/traceability')).toBeNull();
+    expect(sidebarSection('/projects/new')).toBeNull();
+    expect(sidebarSection('/users')).toBeNull();
+  });
+
+  it('#609: highlights the page shown, not the last item clicked', async () => {
+    const fixture = setup(makeUser(['ProjectUserRole']));
+    const router = TestBed.inject(Router);
+    router.resetConfig([{ path: '**', component: BlankPage }]);
+    fixture.detectChanges();
+    await new Promise(r => setTimeout(r, 0));
+
+    await router.navigateByUrl('/projects/Proj%20A/open-issues');
+    expect(comp.selectedNode()?.data?.type).toBe('OpenIssues');
+    await router.navigateByUrl('/projects/Proj%20A/goals/7');
+    expect(comp.selectedNode()?.data?.type).toBe('Goals');
+    await router.navigateByUrl('/projects/Proj%20A/traceability');
+    expect(comp.selectedNode()).toBeNull();
+    await router.navigateByUrl('/projects/Proj%20A');
+    expect(comp.selectedNode()?.data?.name).toBe('Proj A');
   });
 
   it('onImportFile calls importProject with the file and reloads', async () => {

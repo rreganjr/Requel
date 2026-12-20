@@ -117,6 +117,11 @@ public class DeleteUseCaseCommandImpl extends AbstractDeleteProjectEntityCommand
 		// remove this entity as a referer to any terms
 		// #386: by native delete; removing from the @ManyToAny referers set fails in Hibernate.
 		getProjectRepository().removeGlossaryTermReferer(null, usecase);
+		// #583: relationships that cite this use case stop citing it; they stay.
+		for (com.rreganjr.requel.project.ModelRelationship relationship : usecase.getProjectOrDomain()
+				.getModelRelationships()) {
+			relationship.getUseCases().removeIf(u -> u.getId().equals(usecase.getId()));
+		}
 		Set<Actor> actors = new HashSet<Actor>(usecase.getActors());
 		actors.add(usecase.getPrimaryActor());
 		for (Actor actor : actors) {

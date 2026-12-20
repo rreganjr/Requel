@@ -347,10 +347,57 @@ public class EntityProvenanceIT extends AbstractIntegrationTestCase {
 					key, "UC-1", "The host ends a room", null);
 		}
 		SourceEntitiesDto produced = queryGateway.findEntitiesBySource(projectName, "jira", key, null);
-		assertEquals(10, produced.links().size(), "8 goals, an actor and a use case, once each");
-		assertEquals(Set.of("Goal", "Actor", "UseCase"),
+		assertEquals(11, produced.links().size(),
+				"8 goals, an actor, a use case and its primary scenario (#503), once each");
+		assertEquals(Set.of("Goal", "Actor", "UseCase", "Scenario"),
 				produced.links().stream().map(EntitySourceLinkDto::entityType)
 						.collect(Collectors.toSet()));
+	}
+
+	/**
+	 * #503: a use case upserted with steps creates its primary scenario with them, links the
+	 * scenario to the same source, and replaces the steps when the fragment changes.
+	 */
+	@Test
+	void aUseCaseUpsertCarriesItsPrimaryScenarioStepsAndLinksTheScenario() throws Exception {
+		authenticate(editorUsername);
+		String key = source("uc-steps");
+		List<String> two = List.of("Host opens the room " + key, "Host ends the room " + key);
+
+		UpsertFromSourceResultDto created = upsert("EditUseCase", useCaseInput(key, two), key,
+				"UC-steps", "Open, then end", null);
+		assertEquals("CREATED", created.status());
+		assertEquals(two, primaryStepNames(created.entityId()));
+		List<EntitySourceLinkDto> links = queryGateway.findEntitiesBySource(projectName, "jira",
+				key, null).links();
+		assertEquals(Set.of("UseCase", "Scenario"),
+				links.stream().map(EntitySourceLinkDto::entityType).collect(Collectors.toSet()));
+		assertEquals("UC-steps#primary", links.stream()
+				.filter(l -> "Scenario".equals(l.entityType())).findFirst().orElseThrow().fragment());
+
+		assertEquals("UNCHANGED", upsert("EditUseCase", useCaseInput(key, two), key, "UC-steps",
+				"Open, then end", null).status());
+		assertEquals(two, primaryStepNames(created.entityId()));
+
+		List<String> three = List.of("Host opens the room " + key, "Host mutes everyone " + key,
+				"Host ends the room " + key);
+		UpsertFromSourceResultDto updated = upsert("EditUseCase", useCaseInput(key, three), key,
+				"UC-steps", "Open, mute, then end", null);
+		assertEquals("UPDATED", updated.status());
+		assertEquals(created.entityId(), updated.entityId());
+		assertEquals(three, primaryStepNames(created.entityId()));
+	}
+
+	private Map<String, Object> useCaseInput(String key, List<String> stepNames) {
+		List<Map<String, Object>> steps = stepNames.stream()
+				.map(name -> Map.<String, Object>of("name", name, "isScenario", false)).toList();
+		return Map.of("name", "Run a room " + key, "text", "A host runs a room",
+				"primaryActorName", "Room host " + key, "steps", steps);
+	}
+
+	private List<String> primaryStepNames(Long useCaseId) {
+		return inTransaction(() -> getProjectRepository().findById(UseCase.class, useCaseId)
+				.getScenario().getSteps().stream().map(step -> step.getName()).toList());
 	}
 
 	// ---- AC2: both directions --------------------------------------------------------------------

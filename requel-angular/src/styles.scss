@@ -161,6 +161,15 @@
   --rq-tag-warning-fg: var(--p-amber-800, #92400e);
   --rq-tag-danger-bg: var(--p-red-100, #fee2e2);
   --rq-tag-danger-fg: var(--p-red-700, #b91c1c);
+  /* #504: a search match highlighted in its snippet. */
+  --rq-highlight-bg: var(--p-amber-200, #fde68a);
+  --rq-highlight-fg: var(--p-gray-900, #111827);
+  // #519: an info banner's edge, a drop target, and the header's hover wash. Components use
+  // these instead of palette stops, which don't change in dark mode.
+  --rq-tag-info-border: var(--p-sky-200, #bae6fd);
+  --rq-drop-target-bg: var(--rq-tag-primary-bg);
+  --rq-drop-target-border: var(--p-primary-color);
+  --rq-header-hover-bg: rgba(255, 255, 255, 0.12);
   --rq-tag-neutral-bg: var(--p-surface-200);
   --rq-tag-neutral-fg: var(--p-text-secondary-color);
 
@@ -192,6 +201,15 @@
   --p-font-family: var(--rq-font-family);
 }
 
+/* #529 - accents whose 600 stop is under AA with white text (emerald, amber) take their
+   light-mode primary one stop down. ThemeService sets the class from LIGHT_PRIMARY_STOP;
+   dark mode keeps the preset's 400 stop. */
+html.rq-primary-stop-700:not(.rq-dark) {
+  --p-primary-color: var(--p-primary-700);
+  --p-primary-hover-color: var(--p-primary-800);
+  --p-primary-active-color: var(--p-primary-900);
+}
+
 /* #159 - dark scheme token overrides. Most --rq-* tokens are --p-* aliases and
    flip automatically via the preset's dark colorScheme; only tokens carrying a
    literal color or a light-surface assumption are overridden here. No
@@ -219,6 +237,9 @@
   --rq-tag-warning-fg: #fcd34d;
   --rq-tag-danger-bg: rgba(248, 113, 113, 0.16);
   --rq-tag-danger-fg: #fca5a5;
+  --rq-highlight-bg: rgba(251, 191, 36, 0.35);
+  --rq-highlight-fg: #fef3c7;
+  --rq-tag-info-border: rgba(56, 189, 248, 0.35);
 }
 
 html, body {

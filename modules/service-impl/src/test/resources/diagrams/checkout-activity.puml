@@ -1,0 +1,14 @@
+@startuml
+title Check out: Pay for an order
+|Visitor|
+start
+:reviews what they chose;
+|System|
+:sends the order total to the payment provider;
+|Payment Provider|
+:takes the payment;
+|System|
+:records the order;
+:shows a confirmation and emails it;
+stop
+@enduml

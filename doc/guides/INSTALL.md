@@ -15,6 +15,11 @@ reach the server.
 - About 3 GB of memory for Requel (the compose file gives the JVM a 2 GB heap) plus MySQL.
 - The first start on an empty database loads the dictionary, which takes a few minutes. The
   web port opens when it is done.
+- About 2 GB of free disk for the database. Run MySQL without its binary log
+  (`--disable-log-bin`), as the compose files do: with it on, the dictionary load writes
+  gigabytes of binlog, and a full disk stops MySQL with "Disk is full writing ... binlog". If
+  that happens, `docker system df` shows what is using the space; free it, then
+  `docker compose down --volumes` and start again.
 
 ## Docker Compose
 
@@ -22,7 +27,7 @@ reach the server.
 
    ```bash
    mkdir requel && cd requel
-   curl -fsSLO https://raw.githubusercontent.com/rreganjr/Requel/v2.1.1/docker-compose.yml
+   curl -fsSLO https://raw.githubusercontent.com/rreganjr/Requel/v2.2.0/docker-compose.yml
    ```
 
 2. Create the secret Requel signs login tokens with. Keep this file: a new secret logs
@@ -59,7 +64,7 @@ docker network create requel-net
 
 docker run -d --name requel-db --network requel-net \
   -e MYSQL_ROOT_PASSWORD=change-me -e MYSQL_DATABASE=requel \
-  -v requel-db:/var/lib/mysql mysql:8.4
+  -v requel-db:/var/lib/mysql mysql:8.4 --disable-log-bin
 
 docker run -d --name requel --network requel-net -p 8080:8080 --restart unless-stopped \
   -e "SPRING_DATASOURCE_URL=jdbc:mysql://requel-db:3306/requel?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC" \
@@ -67,7 +72,7 @@ docker run -d --name requel --network requel-net -p 8080:8080 --restart unless-s
   -e SPRING_DATASOURCE_PASSWORD=change-me \
   -e "REQUEL_JWT_SECRET=$(openssl rand -base64 48)" \
   -e "_JAVA_OPTIONS=-Xmx2g" \
-  rreganjr/requel:2.1.1
+  rreganjr/requel:2.2.0
 ```
 
 MySQL takes a few seconds to accept connections on first start. If Requel starts before it does,
@@ -79,8 +84,8 @@ Generate the secret once and reuse it when you recreate the container. Then foll
 
 ## The jar
 
-1. Download `requel-app-2.1.1.jar` from the
-   [2.1.1 release](https://github.com/rreganjr/Requel/releases/tag/v2.1.1).
+1. Download `requel-app-2.2.0.jar` from the
+   [2.2.0 release](https://github.com/rreganjr/Requel/releases/tag/v2.2.0).
 2. Create an empty database and a user for it in your MySQL 8.4:
 
    ```sql
@@ -96,7 +101,7 @@ Generate the secret once and reuse it when you recreate the container. Then foll
    export SPRING_DATASOURCE_USERNAME=requel
    export SPRING_DATASOURCE_PASSWORD=change-me
    export REQUEL_JWT_SECRET='<the output of: openssl rand -base64 48>'
-   java -Xmx2g -jar requel-app-2.1.1.jar
+   java -Xmx2g -jar requel-app-2.2.0.jar
    ```
 
 4. Wait for `Started Application`, then log in as in step 4 of the Compose section.
@@ -109,10 +114,12 @@ reset endpoints.
 
 **Back up the database first** (`mysqldump --single-transaction requel > requel-backup.sql`).
 
-- **From 2.0.x:** replace the image or jar and start it. Flyway applies the new migrations.
-  Upgrading from 2.0.2 or earlier signs everyone out once; sign in again.
-- **From 1.2:** start 2.1 on the same database (MySQL 8.4). 1.2 already has Flyway history,
-  so 2.1 migrates it in place on first start; logins and projects carry over.
+- **From 2.0.x or 2.1.x:** replace the image or jar and start it. Flyway applies the new
+  migrations. Upgrading from 2.0.2 or earlier signs everyone out once; sign in again.
+  A project started from a domain that has since been updated (2.2 ships Web Application
+  version 3) offers the update in its overview's Domains panel.
+- **From 1.2:** start 2.2 on the same database (MySQL 8.4). 1.2 already has Flyway history,
+  so 2.2 migrates it in place on first start; logins and projects carry over.
 - **From 1.0.1, 1.0.2 or 1.1.0:** these databases have no Flyway history, so Requel won't
   touch one unless you ask it to upgrade it in place:
   1. Back it up (above).
@@ -147,8 +154,8 @@ install; other users need the *manage API tokens* permission, which an admin gra
 page.
 
 ```bash
-java -jar requel-cli-2.1.1.jar login --token reqpat_...
-java -jar requel-cli-2.1.1.jar projects
+java -jar requel-cli-2.2.0.jar login --token reqpat_...
+java -jar requel-cli-2.2.0.jar projects
 ```
 
 For an MCP client, send it as a bearer token: `Authorization: Bearer reqpat_...` against
@@ -173,6 +180,42 @@ Requel first, and registration is off by default. Turn on one of:
 Either way, registered clients get loopback-only redirects, PKCE, a consent screen and the `mcp`
 scope. If a client can't do any of this, give it a PAT.
 
+**What an MCP client gets.** Besides the tools, Requel offers (#508, #509):
+
+- **Prompts**, which clients show as slash commands:
+  - `review-project` looks for problems the assistants miss and drafts an issue or note for each;
+  - `emit-ticket` drafts a ticket for a coding agent from the ticket export;
+  - `ingest-document` turns a document into requirements, recording it as their source;
+  - `reverse-engineer-feature` builds a feature's requirements from its code and the issues and
+    plans behind it, each linked to where it came from (#509; a worked example is
+    `doc/work/2.2/509-reverse-engineer-findings.md`).
+
+  The last two are offered only when the write tools are on.
+- **Resources** a client can attach:
+  - `requel://projects/{projectName}/content`, `/glossary` and `/open-issues`;
+  - `/reports/{generator}`, which takes `gherkin`, `reqif`, `requirements-ears`, `agents-md`,
+    `structurizr-dsl`, `design-md`, `tasks-md`, `ticket-markdown`, `project-html` or a generator's
+    id or name;
+  - `requel://projects`, which lists the projects you can read with these URIs.
+
+  Each resource reads as the matching tool does, with the same permissions.
+
+## Monitoring
+
+Requel serves Spring Boot's Actuator endpoints under `/actuator`:
+
+- `GET /actuator/health` is open to anyone, for load balancers and container health checks. It
+  answers `{"status":"UP"}`; a system admin also sees the database and disk details.
+- `GET /actuator/info` (version, git commit, build time, Java and OS) and `GET /actuator/metrics`
+  (JVM memory and GC, request latency, database pool, threads) need a system admin, signed in or
+  with an admin PAT as a bearer token.
+- Prometheus isn't bundled. To add it, rebuild with the `micrometer-registry-prometheus`
+  dependency, add `prometheus` to `management.endpoints.web.exposure.include`, and have Prometheus
+  send an admin PAT as a bearer token.
+
+Any signed-in user can see which version a server is running with `requel-cli server-info`, or the
+`getServerInfo` MCP tool.
+
 ## Configuration reference
 
 Set these as environment variables (shown) or as `--property=value` arguments.
@@ -191,6 +234,7 @@ Set these as environment variables (shown) or as `--property=value` arguments.
 | `REQUEL_OAUTH_DCR_ENABLED` / `_REGISTRAR_CLIENT_SECRET` | `false` / none | Gated OAuth client registration for MCP clients; see [Connect the CLI or an AI client](#connect-the-cli-or-an-ai-client) |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | none | Set to `native` behind a reverse proxy, so Requel sees each client's address; see [Sign-in limits](#sign-in-limits) |
 | `REQUEL_LOGIN_THROTTLE_*` | see below | The sign-in limits |
+| `REQUEL_IMPORT_*` | see the guide | Document import limits and retention; see [Document import](AI_ASSISTANT_SETUP.md#11d-document-import-requirements-from-a-document) |
 
 ### Sign-in limits
 

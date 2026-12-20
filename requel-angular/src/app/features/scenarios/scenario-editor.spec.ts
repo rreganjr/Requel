@@ -1,5 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { ActorService } from '../../core/actor.service';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Location } from '@angular/common';
 import { BehaviorSubject, EMPTY, Subject } from 'rxjs';
@@ -13,6 +14,7 @@ import { CommandService } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
+import { TermsUsedComponent } from '../../shared/terms-used';
 
 const MOCK_STEPS = [
   { id: 1, name: 'User opens login page', text: null, scenarioType: 'Primary', isScenario: false },
@@ -66,7 +68,6 @@ describe('ScenarioEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [ScenarioEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: Location, useValue: { back: vi.fn() } },
@@ -75,13 +76,29 @@ describe('ScenarioEditorComponent', () => {
         { provide: ProjectService, useValue: { notifyTreeChanged: vi.fn() } },
         { provide: PermissionService, useValue: permissionServiceMock },
         { provide: EventStreamService, useValue: eventStreamServiceMock },
-        { provide: MessageService, useValue: { add: vi.fn() } }
+        { provide: MessageService, useValue: { add: vi.fn() } },
+        { provide: ActorService, useValue: { listActors: vi.fn().mockResolvedValue([{ id: 1, name: 'User' }, { id: 2, name: 'Clerk' }]) } }
       ]
     });
     fixture = TestBed.createComponent(ScenarioEditorComponent);
     comp = fixture.componentInstance;
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  });
+
+  it('feeds the Terms used row the name and text as typed (#506)', async () => {
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    comp.detailsForm.controls.name.setValue('Speed up the Host');
+    const text = fixture.nativeElement.querySelector('[data-testid="scenario-text"]') as HTMLTextAreaElement;
+    text.value = 'The Host ends the video room';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const row = fixture.debugElement.query(By.directive(TermsUsedComponent)).componentInstance as TermsUsedComponent;
+    expect(row.projectName()).toBe('proj1');
+    expect(row.name()).toBe('Speed up the Host');
+    expect(row.text()).toBe('The Host ends the video room');
   });
 
   it('isNew() is true and stepsForm empty when scenarioId param is "new"', async () => {
@@ -99,6 +116,19 @@ describe('ScenarioEditorComponent', () => {
     expect(comp.scenarioName()).toBe('Login Flow');
     expect(comp.stepsForm.length).toBe(2);
     expect(stepValues()[0].name).toBe('User opens login page');
+  });
+
+  it('shows the scenario\'s key in the header and each saved step\'s key in its row (#542)', async () => {
+    scenarioServiceMock.getScenario.mockResolvedValue({ ...MOCK_SCENARIO, entityKey: 'SC-4HX0TA',
+      steps: [{ ...MOCK_STEPS[0], entityKey: 'SP-2M8RXQ' }, MOCK_STEPS[1]] });
+    paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: '15' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="scenario-editor-key-value"]')!.textContent!.trim()).toBe('SC-4HX0TA');
+    const keys = Array.from(el.querySelectorAll('[data-testid="scenario-step-key"]')).map(k => k.textContent!.trim());
+    expect(keys).toEqual(['SP-2M8RXQ']);
   });
 
   it('renders the add-step controls as real buttons that add a step', async () => {
@@ -210,7 +240,7 @@ describe('ScenarioEditorComponent', () => {
     const group = stepAt(0);
     comp.openStepEdit(group);
     expect(comp.editingStep()).toBe(group);
-    comp.editForm.setValue({ name: 'Edited Name', scenarioType: 'Alternative', text: 'Some notes' });
+    comp.editForm.setValue({ who: '', name: 'Edited Name', scenarioType: 'Alternative', text: 'Some notes' });
     comp.applyStepEdit();
     expect(comp.editingStep()).toBeNull();
     expect(group.controls.name.value).toBe('Edited Name');
@@ -322,10 +352,91 @@ describe('ScenarioEditorComponent', () => {
     expect(comp.detailsForm.controls.name.value).toBe('Login Flow');
   });
 
+  it('shows the not-found state, with no actions or sections, when the scenario read answers 404 (#525)', async () => {
+    scenarioServiceMock.getScenario.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
+    paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: '999' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(comp.loadError()).toBeNull();
+    expect(el.querySelector('[data-testid="scenario-editor-not-found"]')).not.toBeNull();
+    expect(el.querySelector('h1')!.textContent).toContain('Scenario not found');
+    for (const id of ['scenario-editor-load-error', 'scenario-back', 'scenario-copy', 'scenario-delete', 'scenario-save']) {
+      expect(el.querySelector(`[data-testid="${id}"]`)).toBeNull();
+    }
+    expect(el.querySelector('app-annotations-section')).toBeNull();
+    expect(el.querySelector('app-sources-section')).toBeNull();
+  });
+
   // #173 required test. EditScenarioCommandImpl calls checkExpectedVersion and then merges
   // the scenario twice, so every accepted save bumps @Version. If the wizard held the version
   // captured at step 1, coming back to Details and continuing again would 409. This asserts
   // the held version is re-read from each result instead.
+  describe('stories and primary use cases (#578)', () => {
+    const withReferrers = {
+      ...MOCK_SCENARIO,
+      primaryOf: [{ entityType: 'UseCase', id: 5, name: 'Buy' }],
+      referencedBy: [{ entityType: 'UseCase', id: 6, name: 'Return' },
+        { entityType: 'Story', id: 5, name: 'Check out' }],
+    };
+
+    async function renderExisting(): Promise<void> {
+      scenarioServiceMock.getScenario.mockResolvedValue(withReferrers);
+      paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: '15' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+    }
+
+    it('lists the use cases it is the primary scenario of, with no remove', async () => {
+      await renderExisting();
+      const rows = Array.from(fixture.nativeElement.querySelectorAll('[data-testid="scenario-referrer-row"]')) as HTMLElement[];
+      expect(rows.map(r => r.querySelector('[data-testid="scenario-referrer-type"]')?.textContent?.trim()))
+        .toEqual(['Use Case (primary scenario)', 'Use Case', 'Story']);
+      expect(rows.map(r => !!r.querySelector('[data-testid="scenario-remove-referrer"]')))
+        .toEqual([false, true, true]);
+      expect(rows[2].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/stories/5');
+    });
+
+    it('leaves only use cases out of the Add to Use Case picker, not a story with the same id', async () => {
+      await renderExisting();
+      expect(comp.existingReferrerIds()).toEqual([5, 6]);
+      expect(comp.referrers().filter(r => r.entityType === 'UseCase').map(r => r.id)).toEqual([5, 6]);
+    });
+
+    it('removes a story with RemoveScenarioFromStory and a use case with RemoveScenarioFromUseCase', async () => {
+      await renderExisting();
+      await comp.onRemoveReferrer({ entityType: 'Story', id: 5, name: 'Check out' });
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('RemoveScenarioFromStory',
+        { projectName: 'proj1', storyId: 5, scenarioId: 15 });
+      await comp.onRemoveReferrer({ entityType: 'UseCase', id: 6, name: 'Return' });
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('RemoveScenarioFromUseCase',
+        { projectName: 'proj1', useCaseId: 6, scenarioId: 15 });
+    });
+
+    it('a scenario started from a story is named for it and realizes it once created', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (TestBed.inject(ActivatedRoute) as any).snapshot = {
+        queryParamMap: convertToParamMap({ story: '20', scenarioName: 'User logs in' }) };
+      fixture.detectChanges();
+      await flush();
+      expect(comp.detailsForm.controls.name.value).toBe('User logs in');
+
+      const request = { step: { key: 'details' }, complete: vi.fn(), fail: vi.fn() };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await comp.onStepCommit(request as any);
+      expect(request.complete).toHaveBeenCalled();
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('AddScenarioToStory',
+        { projectName: 'proj1', storyId: 20, scenarioId: 15 });
+
+      // a second save of the same new scenario does not link it again
+      await comp.onStepCommit(request as any);
+      expect(commandServiceMock.execute.mock.calls.filter(c => c[0] === 'AddScenarioToStory'))
+        .toHaveLength(1);
+    });
+  });
+
   describe('wizard version contract (#173)', () => {
     const created = { ...MOCK_SCENARIO, id: 15, version: 1, name: 'Created' };
 
@@ -650,7 +761,7 @@ describe('ScenarioEditorComponent', () => {
       group.controls.text.setValue('some notes');
       comp.openStepEdit(group);
       expect(comp.editForm.getRawValue()).toEqual({
-        name: 'User opens login page', scenarioType: 'Primary', text: 'some notes',
+        who: '', name: 'User opens login page', scenarioType: 'Primary', text: 'some notes',
       });
       expect(comp.editSubmitted()).toBe(false);
     });
@@ -661,7 +772,7 @@ describe('ScenarioEditorComponent', () => {
       await flush();
       const group = stepAt(0);
       comp.openStepEdit(group);
-      comp.editForm.setValue({ name: 'Renamed step', scenarioType: 'Alternative', text: 'note' });
+      comp.editForm.setValue({ who: '', name: 'Renamed step', scenarioType: 'Alternative', text: 'note' });
       comp.applyStepEdit();
       expect(comp.editingStep()).toBeNull();
       expect(group.controls.name.value).toBe('Renamed step');
@@ -722,9 +833,9 @@ describe('ScenarioEditorComponent', () => {
 
   describe('#483: reusing an existing step', () => {
     const STEPS = [
-      { id: 1, name: MOCK_STEPS[0].name, text: null, scenarioType: 'Primary', usedIn: 1 },
-      { id: 40, name: 'Download the receipt', text: 'As a PDF', scenarioType: 'Alternative', usedIn: 2 },
-      { id: 41, name: 'Downscale the image', text: null, scenarioType: 'Primary', usedIn: 1 },
+      { id: 1, name: MOCK_STEPS[0].name, text: null, scenarioType: 'Primary', usedIn: 1, openIssues: 0 },
+      { id: 40, name: 'Download the receipt', text: 'As a PDF', scenarioType: 'Alternative', usedIn: 2, openIssues: 0 },
+      { id: 41, name: 'Downscale the image', text: null, scenarioType: 'Primary', usedIn: 1, openIssues: 0 },
     ];
 
     async function loadExisting(): Promise<void> {
@@ -816,6 +927,70 @@ describe('ScenarioEditorComponent', () => {
       await comp.onSave();
 
       expect(comp.errorMessage()).toBe('Something else conflicted.');
+    });
+  });
+
+  describe('#468: actor roles', () => {
+    const ROLE_SCENARIO = {
+      ...MOCK_SCENARIO, name: 'ends a room', actorRole: 'PRIMARY_ACTOR',
+      displayName: 'Operator ends a room', primaryActorName: 'Operator',
+      readsIn: [{ useCaseId: 5, useCaseName: 'Run a session', primaryActorName: 'Operator', readsAs: 'Operator ends a room' }],
+      steps: [
+        { id: 1, name: 'ends the room', text: null, scenarioType: 'Primary', isScenario: false, actorRole: 'PRIMARY_ACTOR' },
+        { id: 2, name: 'logs the end', text: null, scenarioType: 'Primary', isScenario: false, actorRole: 'SYSTEM' },
+        { id: 3, name: 'approves it', text: null, scenarioType: 'Primary', isScenario: false, actorRole: 'NAMED', actorName: 'Clerk' },
+        { id: 4, name: 'Clerk tidies up', text: null, scenarioType: 'Primary', isScenario: false },
+        { id: 9, name: 'closes the session', text: null, scenarioType: 'Primary', isScenario: true, actorRole: 'PRIMARY_ACTOR' },
+      ],
+    };
+
+    async function loadRoleScenario(): Promise<HTMLElement> {
+      scenarioServiceMock.getScenario.mockResolvedValue(ROLE_SCENARIO);
+      paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: '15' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('loads each role into its row, and the scenario name reads as its display name', async () => {
+      const el = await loadRoleScenario();
+      expect(stepValues().map(step => step.who))
+        .toEqual(['PRIMARY_ACTOR', 'SYSTEM', 'NAMED:Clerk', '', 'PRIMARY_ACTOR']);
+      expect(comp.detailsForm.controls.who.value).toBe('PRIMARY_ACTOR');
+      expect(comp.scenarioName()).toBe('Operator ends a room');
+      expect(comp.roleChoices().map(c => c.label))
+        .toEqual(['In the wording', 'Primary actor (Operator)', 'The system', 'Clerk', 'User']);
+      // a nested scenario reads with the shared primary actor; its role is edited on its page
+      expect(el.querySelector('[data-testid="scenario-step-link"]')?.textContent?.trim())
+        .toBe('Operator closes the session');
+      expect(stepAt(4).controls.who.disabled).toBe(true);
+      expect(el.querySelectorAll('[data-testid="scenario-step-who"]').length).toBe(4);
+    });
+
+    it('Save sends each plain step\'s role, NONE for none, and leaves a nested scenario\'s alone', async () => {
+      await loadRoleScenario();
+      stepAt(3).controls.who.setValue('NAMED:Clerk');
+      stepAt(3).controls.name.setValue('tidies up');
+      stepAt(3).markAsDirty();
+      comp.detailsForm.controls.who.setValue('');
+      comp.detailsForm.markAsDirty();
+      await comp.onSave();
+      const input = commandServiceMock.execute.mock.calls.at(-1)![1];
+      expect(input.actorRole).toBe('NONE');
+      expect(input.steps.map((step: { actorRole?: string; actorName?: string }) =>
+        [step.actorRole, step.actorName])).toEqual([
+        ['PRIMARY_ACTOR', undefined], ['SYSTEM', undefined], ['NAMED', 'Clerk'],
+        ['NAMED', 'Clerk'], [undefined, undefined],
+      ]);
+    });
+
+    it('the name helper says how the scenario reads in each use case', async () => {
+      await loadRoleScenario();
+      comp.detailsForm.controls.name.setValue('closes a room');
+      expect(comp.scenarioReadsAs()).toBe('Reads "Operator closes a room" in Run a session.');
+      comp.detailsForm.controls.who.setValue('SYSTEM');
+      expect(comp.scenarioReadsAs()).toBe('Reads "The system closes a room" in Run a session.');
     });
   });
 

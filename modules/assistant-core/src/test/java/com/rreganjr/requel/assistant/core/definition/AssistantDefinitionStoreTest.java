@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -66,16 +67,39 @@ class AssistantDefinitionStoreTest {
 			}
 			return entity;
 		});
-		when(repository.findByProjectIdIsNull()).thenAnswer(inv -> rows.stream()
-				.filter(r -> r.getProjectId() == null).toList());
-		when(repository.findVisibleTo(anyLong())).thenAnswer(inv -> rows.stream()
-				.filter(r -> r.getProjectId() == null
-						|| Objects.equals(r.getProjectId(), inv.getArgument(0)))
+		when(repository.findByProjectIdIsNullAndOrganizationIdIsNull()).thenAnswer(inv -> rows
+				.stream().filter(r -> r.getProjectId() == null && r.getOrganizationId() == null)
 				.toList());
-		when(repository.findByDefinitionKeyAndProjectIdIsNull(anyString())).thenAnswer(inv -> rows
-				.stream().filter(r -> r.getProjectId() == null
-						&& r.getDefinitionKey().equals(inv.getArgument(0)))
-				.findFirst());
+		when(repository.findVisibleTo(anyLong(), nullable(Long.class))).thenAnswer(inv -> rows
+				.stream().filter(r -> Objects.equals(r.getProjectId(), inv.getArgument(0))
+						|| (r.getProjectId() == null && (r.getOrganizationId() == null
+								|| Objects.equals(r.getOrganizationId(), inv.getArgument(1)))))
+				.toList());
+		when(repository.findVisibleToOrganization(anyLong())).thenAnswer(inv -> rows.stream()
+				.filter(r -> r.getProjectId() == null && (r.getOrganizationId() == null
+						|| Objects.equals(r.getOrganizationId(), inv.getArgument(0))))
+				.toList());
+		when(repository.findByDefinitionKeyAndProjectIdIsNullAndOrganizationIdIsNull(anyString()))
+				.thenAnswer(inv -> rows.stream().filter(r -> r.getProjectId() == null
+						&& r.getOrganizationId() == null
+						&& r.getDefinitionKey().equals(inv.getArgument(0))).findFirst());
+		when(repository.findByDefinitionKeyAndOrganizationId(anyString(), anyLong())).thenAnswer(
+				inv -> rows.stream().filter(r -> Objects.equals(r.getOrganizationId(),
+						inv.getArgument(1)) && r.getDefinitionKey().equals(inv.getArgument(0)))
+						.findFirst());
+		when(repository.countByOrganizationId(anyLong())).thenAnswer(inv -> rows.stream()
+				.filter(r -> Objects.equals(r.getOrganizationId(), inv.getArgument(0))).count());
+		when(repository.findByDefinitionKeyAndProjectIdIn(anyString(), any())).thenAnswer(
+				inv -> rows.stream().filter(r -> r.getDefinitionKey().equals(inv.getArgument(0))
+						&& ((java.util.Collection<?>) inv.getArgument(1)).contains(r.getProjectId()))
+						.toList());
+		when(repository.findByDefinitionKeyAndForkedFromSourceAndProjectIdIn(anyString(),
+				anyString(), any())).thenAnswer(inv -> rows.stream()
+						.filter(r -> r.getDefinitionKey().equals(inv.getArgument(0))
+								&& Objects.equals(r.getForkedFromSource(), inv.getArgument(1))
+								&& ((java.util.Collection<?>) inv.getArgument(2))
+										.contains(r.getProjectId()))
+						.toList());
 		when(repository.findByDefinitionKeyAndProjectId(anyString(), anyLong())).thenAnswer(
 				inv -> rows.stream().filter(r -> Objects.equals(r.getProjectId(),
 						inv.getArgument(1)) && r.getDefinitionKey().equals(inv.getArgument(0)))
@@ -177,7 +201,7 @@ class AssistantDefinitionStoreTest {
 		for (int i = 0; i < 20; i++) {
 			store.definitionsFor(5L, TASK);
 		}
-		verify(repository, times(1)).findVisibleTo(5L);
+		verify(repository, times(1)).findVisibleTo(5L, null);
 	}
 
 	@Test

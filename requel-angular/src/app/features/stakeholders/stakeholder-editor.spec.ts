@@ -1,5 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY, Subject } from 'rxjs';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -9,6 +9,8 @@ import { CommandService } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
+import { By } from '@angular/platform-browser';
+import { TermsUsedComponent } from '../../shared/terms-used';
 
 const MOCK_CANDIDATES = [{ username: 'alice', name: 'Alice' }];
 
@@ -102,7 +104,6 @@ describe('StakeholderEditorComponent', () => {
     TestBed.configureTestingModule({
       imports: [StakeholderEditorComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
         { provide: StakeholderService, useValue: stakeholderServiceMock },
@@ -117,6 +118,22 @@ describe('StakeholderEditorComponent', () => {
     comp = fixture.componentInstance;
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
+  });
+
+  it('feeds the Terms used row the name and text as typed (#506)', async () => {
+    paramMap$.next(convertToParamMap({ name: 'proj1', stakeholderId: 'new-nonuser' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    comp.detailsForm.controls.name.setValue('Speed up the Host');
+    const text = fixture.nativeElement.querySelector('[data-testid="stakeholder-text"]') as HTMLTextAreaElement;
+    text.value = 'The Host ends the video room';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const row = fixture.debugElement.query(By.directive(TermsUsedComponent)).componentInstance as TermsUsedComponent;
+    expect(row.projectName()).toBe('proj1');
+    expect(row.name()).toBe('Speed up the Host');
+    expect(row.text()).toBe('The Host ends the video room');
   });
 
   it('isNew() and isUserType() are true for "new-user" param', async () => {
@@ -304,6 +321,28 @@ describe('StakeholderEditorComponent', () => {
 
       expect(comp.permissionControl(`${SC}[Edit]`).enabled).toBe(true);
       expect(comp.impliedNotes()).toEqual([]);
+    });
+  });
+
+  describe('Approve permission (#501)', () => {
+    it('has an Approve column, with a box only where the type has the permission', async () => {
+      stakeholderServiceMock.getAvailablePermissions.mockResolvedValue([
+        ...MOCK_AVAILABLE_PERMISSIONS,
+        { entityType: 'Goal', permissionKey: 'approve_goal', permissionType: 'Approve' },
+        { entityType: 'Stakeholder', permissionKey: 'edit_stakeholder', permissionType: 'Edit' },
+      ]);
+      paramMap$.next(convertToParamMap({ name: 'proj1', stakeholderId: '50' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const headers = Array.from(el.querySelectorAll('.permission-header')).map(h => h.textContent?.trim());
+      expect(headers).toEqual(['', 'Edit', 'Delete', 'Grant', 'Approve']);
+      expect(el.querySelector('[data-testid="stakeholder-perm-approve_goal"]')).not.toBeNull();
+      expect(el.querySelectorAll('[data-testid^="stakeholder-perm-approve"]').length).toBe(1);
+      // the Stakeholder row's Approve cell is there, empty, so the grid stays aligned
+      expect(el.querySelectorAll('.permission-check').length % 4).toBe(0);
     });
   });
 
@@ -638,6 +677,22 @@ describe('StakeholderEditorComponent', () => {
 
       expect(el().querySelector('[data-testid="stakeholder-editor-load-error"]')).toBeNull();
       expect(el().querySelector('[data-testid="stakeholder-name"]')).not.toBeNull();
+    });
+
+    it('shows the not-found state, with no actions or sections, when the stakeholder read answers 404 (#525)', async () => {
+      stakeholderServiceMock.getStakeholder.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
+
+      paramMap$.next(convertToParamMap({ name: 'proj1', stakeholderId: '999' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+
+      expect(el().querySelector('[data-testid="stakeholder-editor-not-found"]')).not.toBeNull();
+      expect(el().querySelector('h1')!.textContent).toContain('Stakeholder not found');
+      expect(el().querySelector('p-button')).toBeNull();
+      expect(el().querySelector('[data-testid="stakeholder-editor-load-error"]')).toBeNull();
+      expect(el().querySelector('app-annotations-section')).toBeNull();
+      expect(el().querySelector('app-sources-section')).toBeNull();
     });
 
     // Background callers pass skeleton=false. Blanking the form under a user who is reading it

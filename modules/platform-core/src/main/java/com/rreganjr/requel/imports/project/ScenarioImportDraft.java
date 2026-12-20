@@ -31,22 +31,34 @@ import java.util.Set;
  * Format-agnostic representation of a scenario or step import payload.
  */
 public class ScenarioImportDraft {
+    /** #501: the review status and approval, or null for a draft / an older export. */
+    private final ReviewImportState review;
+    /** #542: the key the export recorded, or null for an older export. */
+    private final String entityKey;
     private final String externalId;
     private final String createdByExternalId;
     private final String name;
     private final String description;
     private final String scenarioType;
+    /** #468: the step's actor role as written, or null. */
+    private final String actorRole;
+    /** #468: the external id of the actor a NAMED step names, or null. */
+    private final String actorExternalId;
     /** In scenario order (#263: a set lost the order of every imported scenario's steps). */
     private final List<String> stepRefs;
     private final Set<String> annotationExternalIds;
     private final boolean scenarioElement;
 
     private ScenarioImportDraft(Builder builder) {
+        this.review = builder.review;
+        this.entityKey = builder.entityKey;
         this.externalId = builder.externalId;
         this.createdByExternalId = builder.createdByExternalId;
         this.name = builder.name;
         this.description = builder.description;
         this.scenarioType = builder.scenarioType;
+        this.actorRole = builder.actorRole;
+        this.actorExternalId = builder.actorExternalId;
         this.stepRefs = Collections.unmodifiableList(new ArrayList<>(builder.stepRefs));
         this.annotationExternalIds =
                 Collections.unmodifiableSet(new HashSet<>(builder.annotationExternalIds));
@@ -71,6 +83,10 @@ public class ScenarioImportDraft {
 
     public String getScenarioType() { return scenarioType; }
 
+    public String getActorRole() { return actorRole; }
+
+    public String getActorExternalId() { return actorExternalId; }
+
     public List<String> getStepRefs() {
         return stepRefs;
     }
@@ -83,16 +99,44 @@ public class ScenarioImportDraft {
         return scenarioElement;
     }
 
+    /** #501: null when the export recorded no review status (a draft). */
+    public ReviewImportState getReview() {
+        return review;
+    }
+
+    /** #542: null when the export recorded no key. */
+    public String getEntityKey() {
+        return entityKey;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
 
     public static final class Builder {
+        private ReviewImportState review;
+
+        /** #501 */
+        public Builder review(ReviewImportState review) {
+            this.review = review;
+            return this;
+        }
+
+        private String entityKey;
+
+        /** #542 */
+        public Builder entityKey(String entityKey) {
+            this.entityKey = entityKey;
+            return this;
+        }
+
         private String externalId;
         private String createdByExternalId;
         private String name;
         private String description;
         private String scenarioType;
+        private String actorRole;
+        private String actorExternalId;
         private List<String> stepRefs = new ArrayList<>();
         private Set<String> annotationExternalIds = new HashSet<>();
         private boolean scenarioElement = true;
@@ -119,6 +163,16 @@ public class ScenarioImportDraft {
 
         public Builder scenarioType(String scenarioType) {
             this.scenarioType = scenarioType;
+            return this;
+        }
+
+        public Builder actorRole(String actorRole) {
+            this.actorRole = actorRole;
+            return this;
+        }
+
+        public Builder actorExternalId(String actorExternalId) {
+            this.actorExternalId = actorExternalId;
             return this;
         }
 

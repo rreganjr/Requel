@@ -21,7 +21,10 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, ViewChild, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { PageHeaderComponent } from '../../shared/page-header';
+import { ReviewStatusComponent } from '../../shared/review-status';
+import { ReviewDto, ReviewedEntity } from '../../models/review';
+import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
+import { isNotFound } from '../../core/http-errors';
 import { AppCardComponent } from '../../shared/app-card';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Location, NgTemplateOutlet } from '@angular/common';
@@ -34,8 +37,6 @@ import { AutoComplete } from 'primeng/autocomplete';
 import { TextareaModule } from 'primeng/textarea';
 import { SelectModule } from 'primeng/select';
 import { MessageModule } from 'primeng/message';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { UpdateBannerComponent } from '../../shared/app-update-banner';
 import { AnnouncerService } from '../../core/announcer.service';
 import { DialogModule } from 'primeng/dialog';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -53,11 +54,7 @@ import { ScenarioSelectorDialogComponent, ScenarioRef } from '../../shared/scena
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
 import { RelationshipSectionComponent } from '../../shared/app-relationship-section';
 import { EntityReferenceDto } from '../../models/entity-reference';
-import { AnnotationsSectionComponent } from '../../shared/annotations-section';
 import { AiReviewButtonComponent } from '../../shared/ai-review-button';
-import { SourcesSectionComponent } from '../../shared/sources-section';
-import { LoadingStateComponent } from '../../shared/loading-state';
-import { ErrorStateComponent } from '../../shared/error-state';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
 import { InlineErrorComponent } from '../../shared/app-inline-error';
 import {
@@ -68,7 +65,14 @@ import {
 import { applyCommandErrors, clearServerErrors } from '../../shared/form-errors';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { issueSeverityTone } from '../../shared/severity';
+import { TermsUsedComponent } from '../../shared/terms-used';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { ActorService } from '../../core/actor.service';
+import {
+  actorRoleChoices, actorRoleFieldsOf, fromActorRoleChoice, readsAs, toActorRoleChoice,
+} from '../../shared/actor-role';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 const SCENARIO_TYPE_OPTIONS = [
   { label: 'Primary', value: 'Primary' },
@@ -94,6 +98,8 @@ const STALE_VERSION_MESSAGE =
  */
 type StepGroup = FormGroup<{
   stepId: FormControl<number | null>;
+  /** #468: who does the step: '' (the wording says), PRIMARY_ACTOR, SYSTEM or NAMED:<actor>. */
+  who: FormControl<string>;
   name: FormControl<string>;
   text: FormControl<string | null>;
   scenarioType: FormControl<string>;
@@ -104,24 +110,31 @@ type StepGroup = FormGroup<{
 /** #483: how many existing steps a new step's name suggests at most. */
 const STEP_SUGGESTION_LIMIT = 10;
 
+/** #578: a Referenced By row; `primary` marks a use case this is the primary scenario of. */
+type ReferrerRow = EntityReferenceDto & { primary?: boolean };
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-scenario-editor',
   standalone: true,
-  imports: [AiReviewButtonComponent, PageHeaderComponent, AppCardComponent, RouterLink, NgTemplateOutlet,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet,
             ReactiveFormsModule, ButtonModule, InputText, AutoComplete, TextareaModule, SelectModule,
-            MessageModule, SubmitErrorComponent, UpdateBannerComponent, DialogModule, ConfirmDialogModule, TooltipModule, DragDropModule,
-            ScenarioSelectorDialogComponent, AnnotationsSectionComponent, SourcesSectionComponent, LoadingStateComponent,
-            ErrorStateComponent, AppFieldComponent, AppFieldControlDirective,
+            MessageModule, DialogModule, ConfirmDialogModule, TooltipModule, DragDropModule,
+            ScenarioSelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
             AppFormWizardComponent, AppWizardStepComponent, InlineErrorComponent,
             EntitySelectorDialogComponent, RelationshipSectionComponent],
   providers: [ConfirmationService],
   template: `
     <div class="scenario-editor" data-testid="scenario-editor">
-      <div class="page-header">
-        <app-page-header [title]="isNew() ? 'New Scenario' : scenarioName()" />
-        <div class="page-actions">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary" data-testid="scenario-back"
+      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Scenario' : scenarioName()" entityLabel="Scenario"
+                         [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'scenarios']"
+                         [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="scenario-error"
+                         [updateAvailable]="updateAvailable()" updateTestid="scenario-update-banner"
+                         [projectName]="projectName" entityType="Scenario" [entityId]="scenarioId" testid="scenario-editor"
+                         (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
+                         (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
+        <ng-container ngProjectAs="[actions]">
+          <p-button label="Scenarios" icon="pi pi-list" severity="secondary" data-testid="scenario-back"
                     [outlined]="true" (onClick)="onBack()" />
           @if (!isNew()) {
             @if (canEdit()) {
@@ -133,126 +146,125 @@ const STEP_SUGGESTION_LIMIT = 10;
                         [outlined]="true" (onClick)="onDelete()" />
             }
           }
-        </div>
-      </div>
+        </ng-container>
+        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="Scenario"
+                           [entityId]="scenarioId" [version]="version" [review]="isNew() ? null : review()"
+                           (changed)="onReviewChanged($event)" />
+        <ng-template rqEditorBody>
+          @if (isNew()) {
+            <!--
+              Create runs as a wizard (#173). Steps *are* the scenario - gating them behind a
+              first save is what made the old create flow produce an empty scenario the user had
+              to navigate back into.
 
-      <app-submit-error [message]="errorMessage()" testid="scenario-error" [retryable]="retryable()" (retry)="onSave()" />
-      @if (updateAvailable()) {
-        <app-update-banner message="This scenario was changed elsewhere. Your unsaved changes are preserved."
-                           testid="scenario-update-banner"
-                           (reload)="reloadFromExternalChange()" (dismiss)="updateAvailable.set(false)" />
-      }
+              Unlike goal/story, both steps commit the SAME command: EditScenario carries the
+              whole step list and rebuilds scenario.getSteps() server-side, so there is no
+              per-association command to issue. Step 2 therefore re-sends name/type/text, which
+              is why saveDetails() always reads them from the form rather than from a snapshot
+              taken at step 1 - otherwise a back-navigation edit to the name would be silently
+              discarded on Done.
+            -->
+            <app-form-wizard
+              [(activeKey)]="wizardStep"
+              navLabel="New scenario steps"
+              (stepCommit)="onStepCommit($event)"
+              (cancelled)="onBack()"
+              (finished)="onWizardFinished()"
+              data-testid="scenario-wizard"
+            >
+              <app-wizard-step key="details" label="Details" helper="Name, type and description"
+                               [form]="detailsForm">
+                <ng-template>
+                  <ng-container [ngTemplateOutlet]="detailsFields" />
+                </ng-template>
+              </app-wizard-step>
 
-      @if (loading()) {
-        <app-card>
-          <app-loading-state label="Loading scenario…" [lines]="4" testid="scenario-editor-loading" />
-        </app-card>
-      } @else if (loadError()) {
-        <app-error-state [message]="loadError()!" testid="scenario-editor-load-error"
-                         (retry)="retryLoad()" />
-      } @else if (isNew()) {
-        <!--
-          Create runs as a wizard (#173). Steps *are* the scenario - gating them behind a
-          first save is what made the old create flow produce an empty scenario the user had
-          to navigate back into.
-
-          Unlike goal/story, both steps commit the SAME command: EditScenario carries the
-          whole step list and rebuilds scenario.getSteps() server-side, so there is no
-          per-association command to issue. Step 2 therefore re-sends name/type/text, which
-          is why saveDetails() always reads them from the form rather than from a snapshot
-          taken at step 1 - otherwise a back-navigation edit to the name would be silently
-          discarded on Done.
-        -->
-        <app-form-wizard
-          [(activeKey)]="wizardStep"
-          navLabel="New scenario steps"
-          (stepCommit)="onStepCommit($event)"
-          (cancelled)="onBack()"
-          (finished)="onWizardFinished()"
-          data-testid="scenario-wizard"
-        >
-          <app-wizard-step key="details" label="Details" helper="Name, type and description"
-                           [form]="detailsForm">
-            <ng-template>
+              <app-wizard-step key="steps" label="Steps" helper="Write the scenario">
+                <ng-template>
+                  <!-- heading: false - the wizard panel's own h2 already reads "Steps". -->
+                  <ng-container [ngTemplateOutlet]="stepsSection"
+                                [ngTemplateOutletContext]="{ heading: false }" />
+                </ng-template>
+              </app-wizard-step>
+            </app-form-wizard>
+          } @else {
+            <app-card>
               <ng-container [ngTemplateOutlet]="detailsFields" />
-            </ng-template>
-          </app-wizard-step>
 
-          <app-wizard-step key="steps" label="Steps" helper="Write the scenario">
-            <ng-template>
-              <!-- heading: false - the wizard panel's own h2 already reads "Steps". -->
-              <ng-container [ngTemplateOutlet]="stepsSection"
-                            [ngTemplateOutletContext]="{ heading: false }" />
-            </ng-template>
-          </app-wizard-step>
-        </app-form-wizard>
-      } @else {
-        <app-card>
-          <ng-container [ngTemplateOutlet]="detailsFields" />
+              <div class="form-actions">
+                <p-button label="Save" icon="pi pi-check" data-testid="scenario-save"
+                          [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
+                <!-- #387: beside Save; disabled while there are unsaved changes. -->
+                <app-ai-review-button entityType="Scenario" [entityId]="scenarioId"
+                                      [dirty]="hasUnsavedChanges()" />
+              </div>
+            </app-card>
 
-          <div class="form-actions">
-            <p-button label="Save" icon="pi pi-check" data-testid="scenario-save"
-                      [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
-            <!-- #387: beside Save; disabled while there are unsaved changes. -->
-            <app-ai-review-button entityType="Scenario" [entityId]="scenarioId"
-                                  [dirty]="hasUnsavedChanges()" />
-          </div>
-        </app-card>
+            <ng-container [ngTemplateOutlet]="stepsSection"
+                          [ngTemplateOutletContext]="{ heading: true }" />
+            <ng-container [ngTemplateOutlet]="referencedBySection"
+                          [ngTemplateOutletContext]="{ heading: true }" />
+          }
+        </ng-template>
+        <ng-container ngProjectAs="[after]">
+          <!-- Step detail edit dialog -->
+          <p-dialog [visible]="editingStep() !== null" (visibleChange)="onStepDialogVisibleChange($event)"
+                    [modal]="true" [focusOnShow]="true" [dismissableMask]="true" closeAriaLabel="Close"
+                    [style]="{ width: '32rem' }" appendTo="body" header="Step Details"
+                    data-testid="scenario-step-edit-dialog">
+            <app-field label="Who does it" controlId="stepEditWho" [control]="editForm.controls.who"
+                       [submitted]="editSubmitted()">
+              <p-select appFieldControl inputId="stepEditWho" data-testid="scenario-step-edit-who"
+                        [formControl]="editForm.controls.who" [options]="roleChoices()"
+                        optionLabel="label" optionValue="value" appendTo="body" />
+            </app-field>
+            <app-field label="Name" controlId="stepEditName" [control]="editForm.controls.name"
+                       [errorMessages]="stepNameErrors" [submitted]="editSubmitted()">
+              <input appFieldControl pInputText [formControl]="editForm.controls.name" id="stepEditName"
+                     [attr.maxlength]="nameMaxLength" data-testid="scenario-step-edit-name"
+                     placeholder="Step description..." />
+            </app-field>
 
-        <ng-container [ngTemplateOutlet]="stepsSection"
-                      [ngTemplateOutletContext]="{ heading: true }" />
-        <ng-container [ngTemplateOutlet]="referencedBySection"
-                      [ngTemplateOutletContext]="{ heading: true }" />
-      }
+            <app-field label="Type" controlId="stepEditType" [control]="editForm.controls.scenarioType"
+                       [submitted]="editSubmitted()">
+              <p-select appFieldControl inputId="stepEditType" data-testid="scenario-step-edit-type"
+                        [formControl]="editForm.controls.scenarioType"
+                        [options]="typeOptions" optionLabel="label" optionValue="value" appendTo="body" />
+            </app-field>
 
-      <!-- Step detail edit dialog -->
-      <p-dialog [visible]="editingStep() !== null" (visibleChange)="onStepDialogVisibleChange($event)"
-                [modal]="true" [focusOnShow]="true" [dismissableMask]="true" closeAriaLabel="Close"
-                [style]="{ width: '32rem' }" appendTo="body" header="Step Details"
-                data-testid="scenario-step-edit-dialog">
-        <app-field label="Name" controlId="stepEditName" [control]="editForm.controls.name"
-                   [errorMessages]="stepNameErrors" [submitted]="editSubmitted()">
-          <input appFieldControl pInputText [formControl]="editForm.controls.name" id="stepEditName"
-                 [attr.maxlength]="nameMaxLength" data-testid="scenario-step-edit-name"
-                 placeholder="Step description..." />
-        </app-field>
+            <app-field label="Notes" controlId="stepEditText" [control]="editForm.controls.text" [divider]="false"
+                       [submitted]="editSubmitted()">
+              <textarea appFieldControl pTextarea [formControl]="editForm.controls.text" id="stepEditText" rows="4" appAutoGrow
+                        data-testid="scenario-step-edit-text"
+                        placeholder="Additional details or notes..."></textarea>
+            </app-field>
+            <div class="dialog-actions">
+              <p-button label="Apply" icon="pi pi-check" size="small" data-testid="scenario-step-edit-apply"
+                        (onClick)="applyStepEdit()" />
+              <p-button label="Cancel" severity="secondary" [outlined]="true" size="small"
+                        (onClick)="closeStepEdit()" />
+            </div>
+          </p-dialog>
 
-        <app-field label="Type" controlId="stepEditType" [control]="editForm.controls.scenarioType"
-                   [submitted]="editSubmitted()">
-          <p-select appFieldControl inputId="stepEditType" data-testid="scenario-step-edit-type"
-                    [formControl]="editForm.controls.scenarioType"
-                    [options]="typeOptions" optionLabel="label" optionValue="value" appendTo="body" />
-        </app-field>
+          <app-scenario-selector-dialog
+            [visible]="showScenarioSelector"
+            [projectName]="projectName"
+            [excludeIds]="excludeScenarioIds()"
+            (selected)="onSubScenarioSelected($event)"
+            (closed)="showScenarioSelector = false" />
 
-        <app-field label="Notes" controlId="stepEditText" [control]="editForm.controls.text" [divider]="false"
-                   [submitted]="editSubmitted()">
-          <textarea appFieldControl pTextarea [formControl]="editForm.controls.text" id="stepEditText" rows="4" [autoResize]="true"
-                    data-testid="scenario-step-edit-text"
-                    placeholder="Additional details or notes..."></textarea>
-        </app-field>
-        <div class="dialog-actions">
-          <p-button label="Apply" icon="pi pi-check" size="small" data-testid="scenario-step-edit-apply"
-                    (onClick)="applyStepEdit()" />
-          <p-button label="Cancel" severity="secondary" [outlined]="true" size="small"
-                    (onClick)="closeStepEdit()" />
-        </div>
-      </p-dialog>
+          <app-entity-selector-dialog
+            [visible]="showReferrerSelector"
+            [projectName]="projectName"
+            entityType="UseCase"
+            title="Add to Use Case"
+            [excludeIds]="existingReferrerIds()"
+            (selected)="onReferrerSelected($event)"
+            (closed)="showReferrerSelector = false" />
 
-      <app-scenario-selector-dialog
-        [visible]="showScenarioSelector"
-        [projectName]="projectName"
-        [excludeIds]="excludeScenarioIds()"
-        (selected)="onSubScenarioSelected($event)"
-        (closed)="showScenarioSelector = false" />
-
-      <app-entity-selector-dialog
-        [visible]="showReferrerSelector"
-        [projectName]="projectName"
-        entityType="UseCase"
-        title="Add to Use Case"
-        [excludeIds]="existingReferrerIds()"
-        (selected)="onReferrerSelected($event)"
-        (closed)="showReferrerSelector = false" />
+          <p-confirmDialog />
+        </ng-container>
+      </app-entity-editor>
 
       <!-- #476: a warning icon on a sub-scenario row with open issues, colored by the highest
            severity; it opens the page where they can be seen and resolved. (#478: a plain step's
@@ -273,15 +285,16 @@ const STEP_SUGGESTION_LIMIT = 10;
       <ng-template #referencedBySection let-heading="heading">
         <app-relationship-section #scenarioReferencedBySection
           title="Referenced By" [showHeading]="heading"
-          [items]="scenario()?.referencedBy ?? []" [headers]="['Type', 'Name']"
+          [items]="referrers()" [headers]="['Type', 'Name']"
           [canAdd]="canEdit() && scenarioId != null"
           addLabel="Add to Use Case" addTestid="scenario-add-referrer"
           removeTestid="scenario-remove-referrer" rowTestid="scenario-referrer-row" testid="scenario-referenced-by"
-          emptyText="Not referenced by any use case yet."
-          [removeAriaLabel]="referrerRemoveAria" [trackBy]="refTrackBy"
+          emptyText="Not referenced by any use case or story yet."
+          [removeAriaLabel]="referrerRemoveAria" [trackBy]="referrerTrackBy"
+          [canRemoveRow]="canRemoveReferrer"
           (add)="showReferrerSelector = true" (remove)="onRemoveReferrer($event)">
           <ng-template #row let-r>
-            <td>{{ r.entityType }}</td>
+            <td data-testid="scenario-referrer-type">{{ referrerType(r) }}</td>
             <td>
               @if (referrerLink(r); as link) {
                 <a class="entity-link" data-testid="scenario-referrer-link" [routerLink]="link">{{ r.name }}</a>
@@ -294,33 +307,22 @@ const STEP_SUGGESTION_LIMIT = 10;
       </ng-template>
 
       <!--
-        Annotations render against a persisted entity, so they stay outside the wizard and
-        appear once the scenario exists rather than as a dead panel during create.
-      -->
-      @if (scenarioId != null) {
-        <app-annotations-section
-          (resolved)="onIssueResolved()"
-          [projectName]="projectName"
-          entityType="Scenario"
-          [entityId]="scenarioId"
-          />
-          <app-sources-section
-            [projectName]="projectName"
-            entityType="Scenario"
-            [entityId]="scenarioId"
-            />
-      }
-
-      <p-confirmDialog />
-
-      <!--
         Shared bodies. Each is used by both the wizard step and the edit view, so the two
         modes cannot drift apart. Controls bind with [formControl], not formControlName:
         these templates are projected into the wizard, where formControlName would look for
         a parent formGroup that is not there.
       -->
       <ng-template #detailsFields>
-        <app-field label="Name" helper="What happens in this scenario."
+        <!-- #468: a scenario's name can have an actor role too. -->
+        <app-field label="Who does it" controlId="scenarioWho" [control]="detailsForm.controls.who"
+                   [submitted]="submitted()"
+                   helper="With an actor, the name is only the action.">
+          <p-select appFieldControl inputId="scenarioWho" data-testid="scenario-who"
+                    [formControl]="detailsForm.controls.who" [options]="roleChoices()"
+                    optionLabel="label" optionValue="value" />
+        </app-field>
+        <app-field [label]="detailsForm.controls.who.value ? 'Action' : 'Name'"
+                   [helper]="detailsForm.controls.who.value ? scenarioReadsAs() : 'What happens in this scenario.'"
                    controlId="name" [control]="detailsForm.controls.name"
                    [errorMessages]="nameErrors"
                    [submitted]="submitted()">
@@ -339,9 +341,10 @@ const STEP_SUGGESTION_LIMIT = 10;
 
         <app-field label="Description" controlId="text" [control]="detailsForm.controls.text" [divider]="false"
                    [submitted]="submitted()">
-          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" [autoResize]="true"
+          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" appAutoGrow
                     placeholder="Scenario description" data-testid="scenario-text"></textarea>
         </app-field>
+        <app-terms-used [projectName]="projectName" [name]="detailsForm.controls.name.value" [text]="detailsForm.controls.text.value" />
       </ng-template>
 
       <ng-template #stepsSection let-heading="heading">
@@ -377,11 +380,14 @@ const STEP_SUGGESTION_LIMIT = 10;
                     <i class="pi pi-bars"></i>
                   </span>
                 }
+                @if (stepKeyOf(group); as stepKey) {
+                  <code class="step-key" data-testid="scenario-step-key">{{ stepKey }}</code>
+                }
                 @if (group.controls.isScenario.value) {
                   <i class="pi pi-sitemap step-icon"></i>
                   <a class="entity-link step-name"
                      data-testid="scenario-step-link"
-                     [routerLink]="['/projects', projectName, 'scenarios', group.controls.stepId.value!]">{{ group.controls.name.value }}</a>
+                     [routerLink]="['/projects', projectName, 'scenarios', group.controls.stepId.value!]">{{ rowReadsAs(group) }}</a>
                   <span class="step-type-badge">{{ group.controls.scenarioType.value }}</span>
                   <ng-container [ngTemplateOutlet]="stepIssuesIcon" [ngTemplateOutletContext]="{ $implicit: group }" />
                   @if (canEdit()) {
@@ -391,6 +397,13 @@ const STEP_SUGGESTION_LIMIT = 10;
                               (onClick)="removeStep(group)" />
                   }
                 } @else {
+                  <!-- #468: who does the step; with an actor the name is only the action. -->
+                  <p-select [formControl]="group.controls.who" [options]="roleChoices()"
+                            optionLabel="label" optionValue="value" appendTo="body"
+                            class="step-who" data-testid="scenario-step-who"
+                            [ariaLabel]="'Step ' + (stepIndex + 1) + ': who does it'"
+                            [readonly]="!canEdit()"
+                            (onChange)="onStepNameChange()" />
                   @if (group.controls.isNew.value && canEdit()) {
                     <!-- #483: a new step's name suggests the project's existing steps; picking one
                          links that step instead of adding a new one. -->
@@ -412,7 +425,7 @@ const STEP_SUGGESTION_LIMIT = 10;
                                     (onBlur)="onStepNameChange()">
                       <ng-template #item let-step>
                         <div class="step-suggestion" data-testid="scenario-step-suggestion">
-                          <span class="step-suggestion-name">{{ step.name }}</span>
+                          <span class="step-suggestion-name">{{ step.displayName ?? step.name }}</span>
                           <span class="step-suggestion-meta">{{ step.scenarioType }} &middot;
                             used in {{ step.usedIn }} {{ step.usedIn === 1 ? 'scenario' : 'scenarios' }}</span>
                         </div>
@@ -497,8 +510,6 @@ const STEP_SUGGESTION_LIMIT = 10;
     </div>
   `,
   styles: [`
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-    .page-actions { display: flex; gap: 0.5rem; }
     .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
     .section { margin-top: 1.5rem; }
     .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
@@ -518,12 +529,19 @@ const STEP_SUGGESTION_LIMIT = 10;
     /* Inline per-step required message drops to its own line under the input. */
     app-inline-error { display: block; }
     .step-row app-inline-error:has(p) { flex-basis: 100%; margin-left: 1.75rem; }
+    /* #468: the step's actor role, compact before its name. */
+    .step-who { flex: 0 1 12rem; width: 12rem; min-width: 8rem; }
     .step-row:last-child { border-bottom: none; }
+    /* #542 */
+    .step-key {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: var(--rq-font-size-xs); color: var(--rq-text-muted-color);
+    }
     .step-row.cdk-drag-animating { transition: transform 250ms cubic-bezier(0,0,0.2,1); }
     .step-list.cdk-drop-list-dragging .step-row:not(.cdk-drag-placeholder) { transition: transform 250ms cubic-bezier(0,0,0.2,1); }
     .step-row-placeholder {
-      height: 41px; background: var(--p-primary-50, #e8f0fe);
-      border: 2px dashed var(--p-primary-300, #93b4fb);
+      height: 41px; background: var(--rq-drop-target-bg);
+      border: 2px dashed var(--rq-drop-target-border);
       border-radius: 4px; flex: 1;
     }
 
@@ -546,7 +564,8 @@ const STEP_SUGGESTION_LIMIT = 10;
     }
     .drag-handle:active { cursor: grabbing; }
 
-    .step-name-input { flex: 1; min-width: 0; font-size: 0.9rem; }
+    /* #468: room for the action beside the role; on a narrow window it wraps under it. */
+    .step-name-input { flex: 1 1 12rem; min-width: 0; font-size: 0.9rem; }
     /* #483: the autocomplete fills the row like the plain input, and its suggestions show each
        step's type and use under its name. */
     .step-name-suggest { display: flex; }
@@ -572,7 +591,36 @@ const STEP_SUGGESTION_LIMIT = 10;
 })
 export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   isNew = signal(true);
+  /**
+   * #578: the story a new scenario was started from (`?story=<id>`); the scenario realizes it
+   * once it is created.
+   */
+  private forStoryId: number | null = null;
   scenarioName = signal('');
+  /** #468: the project's actors, for the "Who does it" choices. */
+  private readonly actorService = inject(ActorService);
+  readonly actorNames = signal<string[]>([]);
+  readonly roleChoices = computed(() => actorRoleChoices(this.actorNames(),
+    this.scenario()?.primaryActorName));
+  /** #468: the details form's role and name, as a signal for the "reads as" helper text. */
+  private readonly detailsValue = signal({ who: '', name: '' });
+  readonly scenarioReadsAs = computed(() => {
+    const { who, name } = this.detailsValue();
+    const readings = this.scenario()?.readsIn ?? [];
+    const fields = actorRoleFieldsOf(who);
+    if (!readings.length) return 'Reads "' + readsAs(name, fields, null) + '".';
+    return 'Reads ' + readings.map(r => '"' + readsAs(name, fields, r.primaryActorName) + '" in '
+      + r.useCaseName).join('; ') + '.';
+  });
+
+  /**
+   * #468: how a row reads in this scenario: its role filled in with the primary actor the
+   * scenario's use cases share, or the role itself when they don't.
+   */
+  rowReadsAs(group: StepGroup): string {
+    return readsAs(group.controls.name.value, actorRoleFieldsOf(group.controls.who.value),
+      this.scenario()?.primaryActorName);
+  }
   /** #486: the breadcrumb and tab title follow this entity's current name (a rename, a rewrite). */
   private readonly artifactName = inject(ArtifactNameService);
   private readonly leafNameSync = effect(() => {
@@ -593,6 +641,43 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   // Load failures tracked separately from save/SSE errors so the retryable
   // error state replaces the form only when the initial load fails.
   loadError = signal<string | null>(null);
+  /** #525: the scenario read answered 404 (deleted, or never existed). */
+  notFound = signal(false);
+  /** #501: the review status and approval, from the last read or save. */
+  readonly review = signal<ReviewDto | null>(null);
+  /** #542: the key the entity is cited by; shown in the header with a copy button. */
+  readonly entityKey = signal<string | null>(null);
+  /** #542: each saved step's key, by step id (a shared step has one key wherever it is used). */
+  readonly stepKeys = signal<Map<number, string>>(new Map());
+
+  /** #501: a review command's result: its version and status, without touching the form. */
+  onReviewChanged(entity: ReviewedEntity): void {
+    this.version = entity.version;
+    this.takeReview(entity);
+  }
+
+  /** #501: take the review status from a DTO that carries one. */
+  private takeReview(dto: { review?: ReviewDto | null; entityKey?: string | null;
+                               steps?: { id: number; entityKey?: string | null }[] | null } | null | undefined): void {
+    if (dto && dto.review !== undefined) this.review.set(dto.review ?? null);
+    // #542: the key never changes, so any DTO that carries it will do.
+    if (dto?.entityKey) this.entityKey.set(dto.entityKey);
+    if (dto?.steps) {
+      const keys = new Map(this.stepKeys());
+      for (const step of dto.steps) {
+        if (step.entityKey) keys.set(step.id, step.entityKey);
+      }
+      this.stepKeys.set(keys);
+    }
+  }
+
+  /** #542: a step row's key, once the step is saved. */
+  stepKeyOf(group: StepGroup): string | null {
+    const id = group.controls.stepId.value;
+    return id == null ? null : this.stepKeys().get(id) ?? null;
+  }
+  readonly editorState = computed<EntityEditorState>(() =>
+    this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   saving = signal(false);
   submitted = signal(false);
   // #276: derived from the service signal rather than snapshotted after the load.
@@ -635,6 +720,8 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
    * is no bound to mirror and inventing one would reject content the server accepts.
    */
   readonly detailsForm = new FormGroup({
+    /** #468: the scenario name's actor role, as a step's. */
+    who: new FormControl('', { nonNullable: true }),
     name: new FormControl('', {
       validators: [Validators.required, Validators.maxLength(ARTIFACT_NAME_MAX_LENGTH)],
       nonNullable: true,
@@ -661,6 +748,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
    * Apply (via markStepsDirty) touches the persisted list.
    */
   readonly editForm = new FormGroup({
+    who: new FormControl('', { nonNullable: true }),
     name: new FormControl('', {
       validators: [Validators.required, Validators.maxLength(ARTIFACT_NAME_MAX_LENGTH)],
       nonNullable: true,
@@ -674,7 +762,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
 
   projectName = '';
   scenarioId: number | null = null;
-  private version: number | null = null;
+  protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
 
@@ -693,8 +781,15 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   ) {}
 
   ngOnInit(): void {
+    this.detailsForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const { who, name } = this.detailsForm.getRawValue();
+      this.detailsValue.set({ who, name });
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
+      void this.actorService.listActors(this.projectName)
+        .then(actors => this.actorNames.set(actors.map(a => a.name)))
+        .catch(() => this.actorNames.set([]));
       const idParam = params.get('scenarioId') ?? '';
       const newIsNew = idParam === 'new';
 
@@ -707,9 +802,15 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
         this.scenario.set(null);
         this.scenarioId = null;
         this.version = null;
+        this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
-        this.detailsForm.reset({ name: '', scenarioType: 'Primary', text: '' });
+        // #578: "Create a scenario for this story" passes the story and a name to start from.
+        const query = this.route.snapshot?.queryParamMap;
+        const story = Number(query?.get('story'));
+        this.forStoryId = Number.isInteger(story) && story > 0 ? story : null;
+        this.detailsForm.reset({ who: '', name: query?.get('scenarioName') ?? '',
+          scenarioType: 'Primary', text: '' });
         this.stepsForm.clear();
         this.stepsForm.markAsPristine();
         // New scenarios don't load — resolve the loading/error state so the
@@ -722,7 +823,13 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
 
       if (!newIsNew) {
         this.isNew.set(false);
-        this.scenarioId = +idParam;
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.notFound.set(true);
+          return;
+        }
+        this.scenarioId = parsedId;
         this.loadScenario();
       }
     });
@@ -808,29 +915,35 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     if (skeleton) {
       this.loading.set(true);
       this.loadError.set(null);
+      this.notFound.set(false);
     }
     try {
       const s = await this.scenarioService.getScenario(this.projectName, this.scenarioId!);
       // Always take the version. The entity moved on, and holding the stale one guarantees a
       // 409 on the user's next save.
       this.version = s.version;
+      this.takeReview(s);
       this.scenario.set(s);
       // Checked after the fetch so it catches edits made while the request was in flight.
       if (this.hasUnsavedChanges() || this.saving() || this.editingStep() !== null) {
         this.mergeStepIds(s.steps ?? []);
         return;
       }
-      this.scenarioName.set(s.name);
+      this.scenarioName.set(s.displayName ?? s.name);
       this.detailsForm.reset({
+        who: toActorRoleChoice(s),
         name: s.name,
         scenarioType: s.scenarioType ?? 'Primary',
         text: s.text ?? '',
       });
       this.setStepsFromServer(s.steps ?? []);
-    } catch {
+    } catch (e) {
       // A background refresh failure shows a non-blocking message; an initial
-      // load failure shows the retryable error state in place of the form.
-      if (skeleton) {
+      // load failure shows the retryable error state in place of the form, or the
+      // not-found state when the scenario doesn't exist (#525).
+      if (skeleton && isNotFound(e)) {
+        this.notFound.set(true);
+      } else if (skeleton) {
         this.loadError.set('Failed to load scenario.');
       } else {
         this.showError('Failed to load scenario.');
@@ -898,6 +1011,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     for (const step of steps) {
       this.stepsForm.push(this.makeStepGroup({
         stepId: step.id,
+        who: toActorRoleChoice(step),
         name: step.name,
         text: step.text ?? null,
         scenarioType: step.scenarioType ?? this.detailsForm.controls.scenarioType.value,
@@ -954,6 +1068,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   onStepSuggestionSelected(group: StepGroup, step: StepSummaryDto): void {
     group.patchValue({
       stepId: step.id,
+      who: toActorRoleChoice(step),
       name: step.name,
       text: step.text ?? null,
       scenarioType: step.scenarioType ?? group.controls.scenarioType.value,
@@ -1034,7 +1149,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
    * invalid; `getRawValue()` still emits it, so the submit payload is unchanged.
    */
   private makeStepGroup(data: {
-    stepId: number | null; name: string; text: string | null;
+    stepId: number | null; who?: string; name: string; text: string | null;
     scenarioType: string; isScenario: boolean; isNew: boolean;
   }): StepGroup {
     const name = new FormControl(data.name, {
@@ -1042,8 +1157,12 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
       nonNullable: true,
     });
     if (data.isScenario) name.disable();
+    const who = new FormControl(data.who ?? '', { nonNullable: true });
+    // A nested scenario's role is edited on its own page.
+    if (data.isScenario) who.disable();
     return new FormGroup({
       stepId: new FormControl<number | null>(data.stepId),
+      who,
       name,
       text: new FormControl<string | null>(data.text),
       scenarioType: new FormControl(data.scenarioType, { nonNullable: true }),
@@ -1149,6 +1268,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   openStepEdit(group: StepGroup): void {
     this.editSubmitted.set(false);
     this.editForm.reset({
+      who: group.controls.who.value,
       name: group.controls.name.value,
       scenarioType: group.controls.scenarioType.value,
       text: group.controls.text.value,
@@ -1166,8 +1286,8 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
       this.editForm.markAllAsTouched();
       return;
     }
-    const { name, scenarioType, text } = this.editForm.getRawValue();
-    group.patchValue({ name, scenarioType, text: text || null });
+    const { who, name, scenarioType, text } = this.editForm.getRawValue();
+    group.patchValue({ who, name, scenarioType, text: text || null });
     this.markStepsDirty();
     this.editingStep.set(null);
   }
@@ -1205,7 +1325,9 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
       // '' clears; null would leave the step's text as it is (#316).
       text: step.text ?? '',
       scenarioTypeName: step.scenarioType,
-      isScenario: step.isScenario
+      isScenario: step.isScenario,
+      // #468: a plain step's role (NONE clears it); a nested scenario's is left as it is.
+      ...(step.isScenario ? {} : fromActorRoleChoice(step.who)),
     }));
   }
 
@@ -1264,10 +1386,12 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     this.showError(null);
     clearServerErrors(this.detailsForm);
     try {
-      const { name, scenarioType, text } = this.detailsForm.getRawValue();
+      const { who, name, scenarioType, text } = this.detailsForm.getRawValue();
       const input: Record<string, unknown> = {
         projectName: this.projectName,
         name,
+        // #468: the scenario name's role; NONE clears it.
+        ...fromActorRoleChoice(who),
         // '' clears; null would leave the text as it is (#316).
         text,
         scenarioTypeName: scenarioType,
@@ -1294,7 +1418,11 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
       if (saved) {
         this.scenarioId = saved.id;
         this.version = saved.version;
-        this.scenarioName.set(saved.name);
+        this.takeReview(saved);
+        this.scenarioName.set(saved.displayName ?? saved.name);
+      }
+      if (wasCreate && this.forStoryId != null && this.scenarioId != null) {
+        await this.linkToStory(this.forStoryId);
       }
       this.detailsForm.markAsPristine();
       this.stepsForm.markAsPristine();
@@ -1395,9 +1523,47 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     });
   }
 
-  @ViewChild('scenarioReferencedBySection') scenarioReferencedBySection?: RelationshipSectionComponent<EntityReferenceDto>;
+  @ViewChild('scenarioReferencedBySection') scenarioReferencedBySection?: RelationshipSectionComponent<ReferrerRow>;
   referrerRemoveAria = (r: EntityReferenceDto): string => 'Remove reference from ' + r.name;
   refTrackBy = (x: EntityReferenceDto) => x.id;
+  referrerTrackBy = (x: ReferrerRow) => (x.primary ? 'primary-' : x.entityType + '-') + x.id;
+  /** #578: a use case's primary scenario is changed on the use case, so its row has no remove. */
+  canRemoveReferrer = (r: ReferrerRow): boolean => !r.primary;
+
+  /**
+   * #578: everything that uses this scenario: the use cases it is the primary scenario of, then
+   * the use cases it is an additional scenario of and the stories it realizes.
+   */
+  referrers(): ReferrerRow[] {
+    const scenario = this.scenario();
+    return [
+      ...(scenario?.primaryOf ?? []).map(r => ({ ...r, primary: true })),
+      ...(scenario?.referencedBy ?? []),
+    ];
+  }
+
+  referrerType(r: ReferrerRow): string {
+    const label: Record<string, string> = { UseCase: 'Use Case', Story: 'Story' };
+    const type = label[r.entityType] ?? r.entityType;
+    return r.primary ? type + ' (primary scenario)' : type;
+  }
+
+  /** #578: the new scenario realizes the story it was started from. */
+  private async linkToStory(storyId: number): Promise<void> {
+    const result = await this.commandService.execute('AddScenarioToStory', {
+      projectName: this.projectName,
+      storyId,
+      scenarioId: this.scenarioId,
+    });
+    if (result.success) {
+      this.forStoryId = null;
+      const story = result.entity as { name?: string } | null;
+      this.messageService.add({ severity: 'success', summary: 'Linked',
+        detail: 'This scenario is an acceptance criterion of ' + (story?.name ?? 'the story') + '.' });
+    } else {
+      this.showError(result.error ?? 'The scenario was saved but could not be linked to the story.');
+    }
+  }
 
   /** Route for a referring container row, or null when its type has no editor route. */
   referrerLink(r: EntityReferenceDto): unknown[] | null {
@@ -1409,9 +1575,10 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     return path && r.id != null ? ['/projects', this.projectName, path, r.id] : null;
   }
 
+  /** The use cases already using this scenario, left out of the Add to Use Case picker. */
   existingReferrerIds(): number[] {
-    return (this.scenario()?.referencedBy ?? [])
-      .filter(r => r.id != null)
+    return this.referrers()
+      .filter(r => r.id != null && r.entityType === 'UseCase')
       .map(r => r.id!);
   }
 
@@ -1440,13 +1607,19 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     }
   }
 
-  async onRemoveReferrer(ref: EntityReferenceDto): Promise<void> {
+  async onRemoveReferrer(ref: ReferrerRow): Promise<void> {
     try {
-      const result = await this.commandService.execute('RemoveScenarioFromUseCase', {
-        projectName: this.projectName,
-        useCaseId: ref.id,
-        scenarioId: this.scenarioId
-      });
+      const result = ref.entityType === 'Story'
+        ? await this.commandService.execute('RemoveScenarioFromStory', {
+          projectName: this.projectName,
+          storyId: ref.id,
+          scenarioId: this.scenarioId
+        })
+        : await this.commandService.execute('RemoveScenarioFromUseCase', {
+          projectName: this.projectName,
+          useCaseId: ref.id,
+          scenarioId: this.scenarioId
+        });
       if (result.success) {
         await this.loadScenario(false);
         this.messageService.add({ severity: 'success', summary: 'Reference removed', detail: 'Reference removed.' });

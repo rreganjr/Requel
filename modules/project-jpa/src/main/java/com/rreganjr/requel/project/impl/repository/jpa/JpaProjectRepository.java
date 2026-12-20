@@ -75,6 +75,7 @@ import com.rreganjr.requel.project.exception.NoSuchProjectException;
 import com.rreganjr.requel.project.impl.AddActorPosition;
 import com.rreganjr.requel.project.impl.AddGlossaryTermPosition;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
+import com.rreganjr.requel.project.impl.ProjectImpl;
 import com.rreganjr.platform.identity.User;
 
 /**
@@ -137,7 +138,16 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 			Query query = getEntityManager()
 					.createQuery("select e from " + entityName + " as e where e.id = :id");
 			query.setParameter("id", id);
-			return entityType.cast(query.getSingleResult());
+			Object entity = query.getSingleResult();
+			// #514: an entity a domain owns is not part of any project; to a project read it isn't there.
+			if (entity instanceof com.rreganjr.requel.project.ProjectOrDomainEntity owned
+					&& org.hibernate.Hibernate.unproxy(owned.getProjectOrDomain()) instanceof com.rreganjr.requel.project.Domain) {
+				throw new NoResultException();
+			}
+			if (entity instanceof com.rreganjr.requel.project.Domain) {
+				throw new NoResultException();
+			}
+			return entityType.cast(entity);
 		} catch (NoResultException e) {
 			throw NoSuchEntityException.byQuery(entityType, new String[] { "id" },
 					new Object[] { id });
@@ -248,6 +258,19 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 			query.setParameter("step", step);
 			query.setParameter("except", except);
 			return ((Number) query.getSingleResult()).longValue() > 0;
+		} catch (Exception e) {
+			throw convertException(e, Step.class, null, EntityExceptionActionType.Reading);
+		}
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public java.util.List<Step> findStepsNamingActor(Actor actor) {
+		try {
+			Query query = getEntityManager().createQuery(
+					"select step from StepImpl step where step.actor = :actor order by step.id");
+			query.setParameter("actor", actor);
+			return query.getResultList();
 		} catch (Exception e) {
 			throw convertException(e, Step.class, null, EntityExceptionActionType.Reading);
 		}
@@ -682,5 +705,17 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 			query.setParameter("name", trimmed);
 			return query.getSingleResult();
 		}
+	}
+
+	@Override
+	public int countPlainSteps(Project project) {
+		// Bind the managed entity: a caller can hold a proxy Hibernate can't bind (#504).
+		ProjectImpl managed = getEntityManager().find(ProjectImpl.class, project.getId());
+		Long count = getEntityManager()
+				.createQuery("select count(e) from StepImpl e where e.projectOrDomain = :project"
+						+ " and type(e) = StepImpl", Long.class)
+				.setParameter("project", managed)
+				.getSingleResult();
+		return count.intValue();
 	}
 }

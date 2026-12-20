@@ -58,9 +58,39 @@ public final class BuiltinReportGenerators {
 			"xslt/project2html.xslt");
 	public static final Builtin TICKET_MARKDOWN = new Builtin("ticket-markdown",
 			"Ticket (Markdown)", "xslt/project2ticket-md.xslt");
+	/** #496: the project as a Gherkin feature file. */
+	public static final Builtin GHERKIN = new Builtin("gherkin", "Gherkin Features",
+			"xslt/project2gherkin.xslt");
+
+	/** #512: the project as a ReqIF 1.2 file, for DOORS, Polarion, codebeamer and the like. */
+	public static final Builtin REQIF = new Builtin("reqif", "ReqIF", "xslt/project2reqif.xslt");
+
+	/** #578: the project as a requirements.md, user stories with EARS acceptance criteria. */
+	public static final Builtin REQUIREMENTS_EARS = new Builtin("requirements-ears",
+			"Requirements (EARS)", "xslt/project2requirements-md.xslt");
+
+	/** #579: the project as an AGENTS.md, the context every coding-agent session should have. */
+	public static final Builtin AGENTS_MD = new Builtin("agents-md", "AGENTS",
+			"xslt/project2agents-md.xslt");
+
+	/** #585: the solution model as a Structurizr DSL workspace (C4 model as code). */
+	public static final Builtin STRUCTURIZR_DSL = new Builtin("structurizr-dsl", "Structurizr DSL",
+			"xslt/project2structurizr-dsl.xslt");
+
+	/**
+	 * #588: the solution model as a design.md: C4 views, containers and what they realize. Named
+	 * design, so a run downloads as design.md, the name Kiro and Spec Kit read.
+	 */
+	public static final Builtin DESIGN_MD = new Builtin("design-md", "design",
+			"xslt/project2design-md.xslt");
+
+	/** #588: a tasks.md, one task per use case per container, in dependency order; downloads as tasks.md. */
+	public static final Builtin TASKS_MD = new Builtin("tasks-md", "tasks",
+			"xslt/project2tasks-md.xslt");
 
 	/** In creation order. */
-	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN);
+	public static final List<Builtin> ALL = List.of(PROJECT_HTML, TICKET_MARKDOWN, GHERKIN, REQIF,
+			REQUIREMENTS_EARS, AGENTS_MD, STRUCTURIZR_DSL, DESIGN_MD, TASKS_MD);
 
 	private BuiltinReportGenerators() {
 	}

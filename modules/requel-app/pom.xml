@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.rreganjr.requel</groupId>
         <artifactId>Requel-parent</artifactId>
-        <version>2.1.1</version>
+        <version>2.2.0</version>
         <relativePath>../../pom.xml</relativePath>
     </parent>
 
@@ -48,6 +48,8 @@
                 <includes>
                     <include>Requel.xml</include>
                     <include>project.xsd</include>
+                    <!-- #517: the domain format guide's example, which DomainLoaderIT loads -->
+                    <include>web-shop-domain.xml</include>
                 </includes>
                 <targetPath>doc/samples</targetPath>
             </testResource>
@@ -181,6 +183,37 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- #449: META-INF/build-info.properties, read by /actuator/info and the
+                         getServerInfo gateway read (version, build time). -->
+                    <execution>
+                        <id>build-info</id>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- #449: git.properties (branch, short commit, commit time) for /actuator/info and
+                 getServerInfo. Version and goal binding come from the Spring Boot parent. A build
+                 without a usable .git (a source archive, an odd worktree) still succeeds; the
+                 git section is then simply absent. -->
+            <plugin>
+                <groupId>io.github.git-commit-id</groupId>
+                <artifactId>git-commit-id-maven-plugin</artifactId>
+                <configuration>
+                    <failOnNoGitDirectory>false</failOnNoGitDirectory>
+                    <failOnUnableToExtractRepoInfo>false</failOnUnableToExtractRepoInfo>
+                    <!-- The format Spring Boot's GitProperties parses; the plugin's default
+                         (an offset with a colon) leaves the commit time unreadable. -->
+                    <dateFormat>yyyy-MM-dd'T'HH:mm:ssZ</dateFormat>
+                    <includeOnlyProperties>
+                        <includeOnlyProperty>^git.branch$</includeOnlyProperty>
+                        <includeOnlyProperty>^git.commit.id$</includeOnlyProperty>
+                        <includeOnlyProperty>^git.commit.id.abbrev$</includeOnlyProperty>
+                        <includeOnlyProperty>^git.commit.time$</includeOnlyProperty>
+                    </includeOnlyProperties>
+                </configuration>
             </plugin>
 
             <!-- #321: the coverage aggregate moved to modules/coverage-report, which covers every
@@ -346,18 +379,19 @@
             <artifactId>flyway-mysql</artifactId>
         </dependency>
 
-        <!-- https://mvnrepository.com/artifact/org.apache.commons/commons-compress -->
+        <!-- https://mvnrepository.com/artifact/org.apache.commons/commons-compress
+             At least the version POI (#563) is built against: an older pin here wins over it. -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
-            <version>1.26.2</version>
+            <version>1.28.0</version>
         </dependency>
 
-        <!-- https://mvnrepository.com/artifact/commons-io/commons-io -->
+        <!-- https://mvnrepository.com/artifact/commons-io/commons-io (same reason) -->
         <dependency>
             <groupId>commons-io</groupId>
             <artifactId>commons-io</artifactId>
-            <version>2.16.1</version>
+            <version>2.22.0</version>
         </dependency>
 
         <!-- JAXB -->
@@ -501,6 +535,19 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <!-- #585: C4ViewsIT parses the Structurizr DSL report with Structurizr's own parser. -->
+            <groupId>com.structurizr</groupId>
+            <artifactId>structurizr-dsl</artifactId>
+            <version>${structurizr.version}</version>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>commons-logging</groupId>
+                    <artifactId>commons-logging</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
             <!-- #489: TypedCommandsCatalogIT builds the CLI's typed subcommands from this
                  server's real command catalog. requel-cli is published shaded, so this brings
                  copies of its dependencies (spring-web, jackson); they are the versions this
@@ -508,6 +555,21 @@
             <groupId>com.rreganjr.requel</groupId>
             <artifactId>requel-cli</artifactId>
             <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- #496: Project2GherkinXsltTest parses the Gherkin export with the official
+                 Cucumber parser (MIT), so a file the generator writes is one Cucumber reads.
+                 messages is pinned because gherkin asks for it by version range. Test scope. -->
+            <groupId>io.cucumber</groupId>
+            <artifactId>gherkin</artifactId>
+            <version>43.0.0</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>messages</artifactId>
+            <version>35.0.0</version>
             <scope>test</scope>
         </dependency>
         <!-- JUnit 5 (Jupiter) is provided transitively by spring-boot-starter-test -->

@@ -50,6 +50,13 @@ public class PositionImportXmlMapper {
                 .proposedName(xml.getProposedName())
                 .expectedName(xml.getExpectedName())
                 .expectedSecondName(xml.getExpectedSecondName())
+                .actorRole(xml.getActorRole())
+                .actorName(xml.getActorName())
+                .useCaseName(xml.getUseCaseName())
+                .domainKey(xml.getDomainKey())
+                .domainVersion(xml.getDomainVersion())
+                .optionRef(xml.getOptionRef())
+                .domainScenarioName(xml.getDomainScenarioName())
                 .argumentExternalIds(new HashSet<>())
                 .arguments(argumentDrafts)
                 .build();

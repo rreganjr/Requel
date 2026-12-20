@@ -115,6 +115,23 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 		this.assistantDefinitions = assistantDefinitions;
 	}
 
+	private com.rreganjr.requel.project.BaselineStore baselineStore;
+
+	/** #500: the project's baselines; setter-injected like the other per-project stores. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setBaselineStore(com.rreganjr.requel.project.BaselineStore baselineStore) {
+		this.baselineStore = baselineStore;
+	}
+
+	private com.rreganjr.requel.project.DocumentImportStore documentImportStore;
+
+	/** #503: the project's document import sessions; setter-injected like the baselines. */
+	@org.springframework.beans.factory.annotation.Autowired(required = false)
+	public void setDocumentImportStore(
+			com.rreganjr.requel.project.DocumentImportStore documentImportStore) {
+		this.documentImportStore = documentImportStore;
+	}
+
 	private Project project;
 
 	private Integer expectedVersion;
@@ -182,6 +199,15 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 		// them belongs to the tagging module (it owns TagRepository, which project-jpa
 		// does not depend on) - a follow-up, not this command.
 
+		// 0) #583 Relationships, before the actors, elements and use cases at their ends.
+		for (com.rreganjr.requel.project.ModelRelationship relationship : new java.util.ArrayList<>(
+				project.getModelRelationships())) {
+			com.rreganjr.requel.project.command.DeleteModelRelationshipCommand command =
+					getProjectCommandFactory().newDeleteModelRelationshipCommand();
+			command.setModelRelationship(relationship);
+			executeStep(command, editedBy);
+		}
+
 		// 1) Use-cases first (#247). DeleteUseCase deletes the use-case's own primary and
 		// additional scenarios (and their steps) with it: scenarios a use case owns are not
 		// reliably reachable from project.getScenarios(), and one that IS also there must
@@ -242,6 +268,18 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 		for (Actor actor : new HashSet<Actor>(project.getActors())) {
 			DeleteActorCommand command = getProjectCommandFactory().newDeleteActorCommand();
 			command.setActor(actor);
+			executeStep(command, editedBy);
+		}
+
+		// 4b) #582 Solution elements: each system takes its subtree, deepest first.
+		for (com.rreganjr.requel.project.SolutionElement element : new java.util.ArrayList<>(
+				project.getSolutionElements())) {
+			if (element.getParent() != null) {
+				continue;
+			}
+			com.rreganjr.requel.project.command.DeleteSolutionElementCommand command =
+					getProjectCommandFactory().newDeleteSolutionElementCommand();
+			command.setSolutionElement(element);
 			executeStep(command, editedBy);
 		}
 
@@ -311,6 +349,14 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 		// Issue #260: the project's own assistant definitions. Keyed by project id, no foreign key.
 		if (assistantDefinitions != null) {
 			assistantDefinitions.deleteForProject(project.getId());
+		}
+		// #503: the project's document import sessions. Keyed by project id, no foreign key.
+		if (documentImportStore != null) {
+			documentImportStore.deleteForProject(project.getId());
+		}
+		// #500: the project's baselines. Keyed by project id, no foreign key to the project.
+		if (baselineStore != null) {
+			baselineStore.deleteForProject(project.getId());
 		}
 
 		// 11) The project's own annotations.

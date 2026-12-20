@@ -37,6 +37,8 @@ public class GlossaryTermImportXmlMapper {
                 .text(xml.getText())
                 .canonicalTermExternalId(xml.getCanonicalTerm())
                 .annotationExternalIds(new HashSet<>(xml.getAnnotationRefs()))
+                .review(xml.toReviewState()) // #501
+                .entityKey(xml.getKey()) // #542
                 .build();
     }
 }

@@ -120,6 +120,13 @@ export const projectRoutes: Routes = [
     canDeactivate: [dirtyCheckGuard],
   },
   {
+    // #505: the project's plain steps, with usage and open issues.
+    path: 'projects/:name/steps',
+    title: 'Steps',
+    data: routeData({ section: 'project', artifactType: 'step', breadcrumb: 'Steps' }),
+    loadComponent: () => import('../steps/step-list').then(m => m.StepListComponent),
+  },
+  {
     // #476: a plain step on its own page, so its issues can be seen and resolved.
     path: 'projects/:name/steps/:stepId',
     title: 'Step',
@@ -141,6 +148,30 @@ export const projectRoutes: Routes = [
     data: routeData({ section: 'project', artifactType: 'use-case' }),
     resolve: { entityName: artifactNameResolver },
     loadComponent: () => import('../use-cases/use-case-editor').then(m => m.UseCaseEditorComponent),
+    canDeactivate: [dirtyCheckGuard],
+  },
+
+  // #584: the solution model, one page with its two editors under it.
+  {
+    path: 'projects/:name/model',
+    title: 'Model',
+    data: routeData({ section: 'project', breadcrumb: 'Model' }),
+    loadComponent: () => import('../model/model-page').then(m => m.ModelPageComponent),
+  },
+  {
+    path: 'projects/:name/model/elements/:elementId',
+    title: 'Solution element',
+    data: routeData({ section: 'project', artifactType: 'solution-element' }),
+    resolve: { entityName: artifactNameResolver },
+    loadComponent: () => import('../model/solution-element-editor').then(m => m.SolutionElementEditorComponent),
+    canDeactivate: [dirtyCheckGuard],
+  },
+  {
+    path: 'projects/:name/model/relationships/:relationshipId',
+    title: 'Relationship',
+    data: routeData({ section: 'project', artifactType: 'model-relationship' }),
+    resolve: { entityName: artifactNameResolver },
+    loadComponent: () => import('../model/model-relationship-editor').then(m => m.ModelRelationshipEditorComponent),
     canDeactivate: [dirtyCheckGuard],
   },
 
@@ -202,6 +233,49 @@ export const projectRoutes: Routes = [
     title: 'Open issues',
     data: routeData({ section: 'project', artifactType: 'open-issue', breadcrumb: 'Open issues' }),
     loadComponent: () => import('../open-issues/open-issues').then(m => m.OpenIssuesComponent),
+  },
+
+  {
+    // #497: the goal matrix and the gaps.
+    path: 'projects/:name/traceability',
+    title: 'Traceability',
+    data: routeData({ section: 'project', breadcrumb: 'Traceability' }),
+    loadComponent: () => import('../traceability/traceability').then(m => m.TraceabilityComponent),
+  },
+  {
+    // #500: baselines, and comparing two of them (or one with now).
+    path: 'projects/:name/baselines',
+    title: 'Baselines',
+    data: routeData({ section: 'project', breadcrumb: 'Baselines' }),
+    loadComponent: () => import('../baselines/baseline-list').then(m => m.BaselineListComponent),
+  },
+  {
+    // #503: import requirements from a document, and review an import's candidates.
+    path: 'projects/:name/imports',
+    title: 'Import requirements',
+    data: routeData({ section: 'project', breadcrumb: 'Import requirements' }),
+    loadComponent: () => import('../document-import/document-import').then(m => m.DocumentImportComponent),
+  },
+  {
+    path: 'projects/:name/imports/:id',
+    title: 'Review import',
+    data: routeData({ section: 'project', breadcrumb: 'Review import' }),
+    loadComponent: () => import('../document-import/document-import-review')
+      .then(m => m.DocumentImportReviewComponent),
+    // #609: leaving with accepted candidates not applied asks first.
+    canDeactivate: [(component: { confirmLeave?: () => boolean }) => component.confirmLeave?.() ?? true],
+  },
+  {
+    path: 'projects/:name/baselines/compare',
+    title: 'Compare baselines',
+    data: routeData({ section: 'project', breadcrumb: 'Compare baselines' }),
+    loadComponent: () => import('../baselines/baseline-compare').then(m => m.BaselineCompareComponent),
+  },
+  {
+    path: 'projects/:name/search',
+    title: 'Search',
+    data: routeData({ section: 'project', breadcrumb: 'Search' }),
+    loadComponent: () => import('../search/project-search').then(m => m.ProjectSearchComponent),
   },
 
   {

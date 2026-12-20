@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SubmitErrorComponent } from './app-submit-error';
 import { expectNoAxeViolations } from './testing/a11y';
 
@@ -7,7 +6,6 @@ describe('SubmitErrorComponent — accessibility', () => {
   function render(inputs: Partial<SubmitErrorComponent>) {
     TestBed.configureTestingModule({
       imports: [SubmitErrorComponent],
-      providers: [provideNoopAnimations()],
     });
     const fixture = TestBed.createComponent(SubmitErrorComponent);
     Object.assign(fixture.componentInstance, inputs);

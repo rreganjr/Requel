@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { GlobalTagsComponent } from './global-tags';
 import { TagService } from '../../core/tag.service';
@@ -31,13 +30,23 @@ describe('GlobalTagsComponent', () => {
     TestBed.configureTestingModule({
       imports: [GlobalTagsComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: TagService, useValue: tagServiceMock },
         { provide: MessageService, useValue: { add: vi.fn() } }
       ]
     });
     fixture = TestBed.createComponent(GlobalTagsComponent);
     comp = fixture.componentInstance;
+  });
+
+  it('renders in the shared list frame: title, then the add form and table in the card (#528)', async () => {
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('app-list-page h1')?.textContent).toContain('Global Tags');
+    const card = el.querySelector('app-list-page app-card');
+    expect(card?.querySelector('[data-testid="global-tag-add-form"]')).not.toBeNull();
+    expect(card?.querySelector('app-data-table')).not.toBeNull();
   });
 
   it('loads global tags on init (no projectName argument)', async () => {

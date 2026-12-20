@@ -20,9 +20,9 @@
  */
 import { Component, computed, OnDestroy, OnInit, signal, ViewChild, ChangeDetectionStrategy, inject, DestroyRef, effect } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { PageHeaderComponent } from '../../shared/page-header';
+import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
+import { isNotFound } from '../../core/http-errors';
 import { AppCardComponent } from '../../shared/app-card';
-import { SourcesSectionComponent } from '../../shared/sources-section';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
@@ -32,8 +32,6 @@ import { InputText } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { UpdateBannerComponent } from '../../shared/app-update-banner';
 import { AnnouncerService } from '../../core/announcer.service';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -47,8 +45,6 @@ import { EventStreamService } from '../../core/event-stream.service';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
 import { RelationshipSectionComponent } from '../../shared/app-relationship-section';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
-import { LoadingStateComponent } from '../../shared/loading-state';
-import { ErrorStateComponent } from '../../shared/error-state';
 import {
   AppFormWizardComponent,
   AppWizardStepComponent,
@@ -56,9 +52,12 @@ import {
 } from '../../shared/app-form-wizard';
 import { applyCommandErrors, clearServerErrors } from '../../shared/form-errors';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
+import { TermsUsedComponent } from '../../shared/terms-used';
 import { CommandResult } from '../../models/command';
 import { DEFINITION_RISK } from '../../models/assistant-definition';
 import { ArtifactNameService } from '../../core/artifact-name.service';
+import { AutoGrowDirective } from '../../shared/auto-grow';
+import { routeId } from '../../shared/entity-routes';
 
 
 /** Joins page-level violations that resolved to no control. */
@@ -86,104 +85,88 @@ export function userLabel(stakeholderName: string, username: string): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-stakeholder-editor',
   standalone: true,
-  imports: [SourcesSectionComponent, PageHeaderComponent, AppCardComponent, NgTemplateOutlet, ReactiveFormsModule, RouterLink,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, TermsUsedComponent, AppCardComponent, NgTemplateOutlet, ReactiveFormsModule, RouterLink,
             ButtonModule, InputText, TextareaModule, SelectModule,
-            CheckboxModule, SubmitErrorComponent, UpdateBannerComponent, ConfirmDialogModule, RelationshipSectionComponent,
+            CheckboxModule, ConfirmDialogModule, RelationshipSectionComponent,
             EntitySelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
-            AppFormWizardComponent, AppWizardStepComponent,
-            LoadingStateComponent, ErrorStateComponent],
+            AppFormWizardComponent, AppWizardStepComponent],
   providers: [ConfirmationService],
   template: `
     <div class="stakeholder-editor">
-      <div class="page-header">
-        <app-page-header [title]="isNew() ? (isUserType() ? 'Add User Stakeholder' : 'Add Non-User Stakeholder') : stakeholderName()" />
-        <div class="page-actions">
-          <p-button label="Back" icon="pi pi-arrow-left" severity="secondary"
+      <app-entity-editor [title]="isNew() ? (isUserType() ? 'Add User Stakeholder' : 'Add Non-User Stakeholder') : stakeholderName()" entityLabel="Stakeholder"
+                         [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'stakeholders']"
+                         [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="stakeholder-error"
+                         [updateAvailable]="updateAvailable()" updateTestid="stakeholder-update-banner"
+                         [projectName]="projectName" entityType="NonUserStakeholder" [entityId]="stakeholderId"
+                         [showAnnotations]="false" [showSources]="!isNew() && !isUserType()" testid="stakeholder-editor"
+                         (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
+                         (dismissUpdate)="updateAvailable.set(false)">
+        <ng-container ngProjectAs="[actions]">
+          <p-button label="Stakeholders" icon="pi pi-list" severity="secondary"
                     [outlined]="true" (onClick)="onBack()" />
           @if (canDelete() && !isNew()) {
             <p-button label="Delete" icon="pi pi-trash" severity="danger"
                       [outlined]="true" (onClick)="onDelete()" />
           }
-        </div>
-      </div>
+        </ng-container>
+        <ng-template rqEditorBody>
+          @if (isNew()) {
+            <!--
+              Create runs as a wizard (#173) so Goals is reachable before the first save. The User
+              select stays on step 1 and stays [disabled]="!isNew()" - it is the mode selector, and
+              EditUserStakeholder is keyed by username, so it can never change after creation.
+            -->
+            <app-form-wizard
+              [(activeKey)]="wizardStep"
+              navLabel="New stakeholder steps"
+              (stepCommit)="onStepCommit($event)"
+              (cancelled)="onBack()"
+              (finished)="onWizardFinished()"
+              data-testid="stakeholder-wizard"
+            >
+              <app-wizard-step key="details" label="Details"
+                               [helper]="isUserType() ? 'User, team and permissions' : 'Name and description'"
+                               [form]="detailsForm">
+                <ng-template>
+                  <ng-container [ngTemplateOutlet]="detailsFields" />
+                </ng-template>
+              </app-wizard-step>
 
-      <app-submit-error [message]="errorMessage()" testid="stakeholder-error" [retryable]="retryable()" (retry)="onSave()" />
-      @if (updateAvailable()) {
-        <app-update-banner message="This stakeholder was changed elsewhere. Your unsaved changes are preserved."
-                           testid="stakeholder-update-banner"
-                           (reload)="reloadFromExternalChange()" (dismiss)="updateAvailable.set(false)" />
-      }
-
-      @if (loading()) {
-        <app-card>
-          <app-loading-state label="Loading stakeholder…" [lines]="4" testid="stakeholder-editor-loading" />
-        </app-card>
-      } @else if (loadError()) {
-        <app-error-state [message]="loadError()!" testid="stakeholder-editor-load-error"
-                         (retry)="retryLoad()" />
-      } @else if (isNew()) {
-        <!--
-          Create runs as a wizard (#173) so Goals is reachable before the first save. The User
-          select stays on step 1 and stays [disabled]="!isNew()" - it is the mode selector, and
-          EditUserStakeholder is keyed by username, so it can never change after creation.
-        -->
-        <app-form-wizard
-          [(activeKey)]="wizardStep"
-          navLabel="New stakeholder steps"
-          (stepCommit)="onStepCommit($event)"
-          (cancelled)="onBack()"
-          (finished)="onWizardFinished()"
-          data-testid="stakeholder-wizard"
-        >
-          <app-wizard-step key="details" label="Details"
-                           [helper]="isUserType() ? 'User, team and permissions' : 'Name and description'"
-                           [form]="detailsForm">
-            <ng-template>
+              <app-wizard-step key="goals" label="Goals" helper="Link goals to this stakeholder"
+                               [optional]="true">
+                <ng-template>
+                  <!-- heading: false - the wizard panel's own h2 already reads "Goals". -->
+                  <ng-container [ngTemplateOutlet]="goalsSection"
+                                [ngTemplateOutletContext]="{ heading: false }" />
+                </ng-template>
+              </app-wizard-step>
+            </app-form-wizard>
+          } @else {
+            <app-card>
               <ng-container [ngTemplateOutlet]="detailsFields" />
-            </ng-template>
-          </app-wizard-step>
 
-          <app-wizard-step key="goals" label="Goals" helper="Link goals to this stakeholder"
-                           [optional]="true">
-            <ng-template>
-              <!-- heading: false - the wizard panel's own h2 already reads "Goals". -->
-              <ng-container [ngTemplateOutlet]="goalsSection"
-                            [ngTemplateOutletContext]="{ heading: false }" />
-            </ng-template>
-          </app-wizard-step>
-        </app-form-wizard>
-      } @else {
-        <app-card>
-          <ng-container [ngTemplateOutlet]="detailsFields" />
+              <div class="form-actions">
+                <p-button label="Save" icon="pi pi-check" data-testid="stakeholder-save"
+                          [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
+              </div>
+            </app-card>
 
-          <div class="form-actions">
-            <p-button label="Save" icon="pi pi-check" data-testid="stakeholder-save"
-                      [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
-          </div>
-        </app-card>
-
-        <ng-container [ngTemplateOutlet]="goalsSection"
-                      [ngTemplateOutletContext]="{ heading: true }" />
-
-        <!-- #272: where a non-user stakeholder came from; a user stakeholder is never ingested. -->
-        @if (!isUserType()) {
-          <app-sources-section
+            <ng-container [ngTemplateOutlet]="goalsSection"
+                          [ngTemplateOutletContext]="{ heading: true }" />
+          }
+        </ng-template>
+        <ng-container ngProjectAs="[after]">
+          <app-entity-selector-dialog
+            [visible]="showGoalSelector"
             [projectName]="projectName"
-            entityType="NonUserStakeholder"
-            [entityId]="stakeholderId"
-            />
-        }
-      }
+            entityType="Goal"
+            [excludeIds]="goalIds()"
+            (selected)="onGoalSelected($event)"
+            (closed)="showGoalSelector = false" />
 
-      <app-entity-selector-dialog
-        [visible]="showGoalSelector"
-        [projectName]="projectName"
-        entityType="Goal"
-        [excludeIds]="goalIds()"
-        (selected)="onGoalSelected($event)"
-        (closed)="showGoalSelector = false" />
-
-      <p-confirmDialog />
+          <p-confirmDialog />
+        </ng-container>
+      </app-entity-editor>
 
       <!--
         Shared bodies, used by both the wizard step and the edit view so the two cannot drift.
@@ -218,14 +201,16 @@ export function userLabel(stakeholderName: string, username: string): string {
 
           @if (permissionGroups().length > 0) {
             <div class="permissions-section">
-              <!-- h3 under the card/panel heading, not a page-level section title. -->
-              <h3 id="stakeholder-permissions-heading">Permissions</h3>
+              <!-- #519: h2, like the editor's other section titles; an h3 here followed the
+                   page's h1 directly (axe heading-order). -->
+              <h2 class="rq-section-title" id="stakeholder-permissions-heading">Permissions</h2>
               <div class="permission-grid" role="group"
                    aria-labelledby="stakeholder-permissions-heading">
                 <div class="permission-header"></div>
                 <div class="permission-header">Edit</div>
                 <div class="permission-header">Delete</div>
                 <div class="permission-header">Grant</div>
+                <div class="permission-header">Approve</div>
                 @for (group of permissionGroups(); track group.entityType) {
                   <div class="permission-entity">{{ entityLabel(group.entityType) }}</div>
                   @for (type of permissionTypes; track type) {
@@ -288,10 +273,11 @@ export function userLabel(stakeholderName: string, username: string): string {
 
           <app-field label="Description" controlId="text" [control]="detailsForm.controls.text" [divider]="false"
                      [submitted]="submitted()">
-            <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" [autoResize]="true"
+            <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" id="text" rows="4" appAutoGrow
                       placeholder="Description of this stakeholder"
                       data-testid="stakeholder-text"></textarea>
           </app-field>
+          <app-terms-used [projectName]="projectName" [name]="detailsForm.controls.name.value" [text]="detailsForm.controls.text.value" />
         }
       </ng-template>
 
@@ -314,13 +300,11 @@ export function userLabel(stakeholderName: string, username: string): string {
     </div>
   `,
   styles: [`
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
-    .page-actions { display: flex; gap: 0.5rem; }
     .readonly-field { color: var(--p-text-color); padding: 0.5rem 0; }
     .form-actions { margin-top: 1rem; }
     .permissions-section { grid-column: 1 / -1; margin-top: 0.5rem; }
-    .permissions-section h3 { margin: 0 0 0.5rem 0; font-size: 1rem; }
-    .permission-grid { display: grid; grid-template-columns: 140px repeat(3, 60px); gap: 0.25rem 0.5rem; align-items: center; }
+    .permissions-section h2 { margin: 0 0 0.5rem 0; }
+    .permission-grid { display: grid; grid-template-columns: 140px repeat(4, 64px); gap: 0.25rem 0.5rem; align-items: center; }
     .permission-header { font-weight: 600; font-size: 0.85rem; text-align: center; }
     .permission-entity { font-size: 0.9rem; }
     .permission-check { text-align: center; }
@@ -361,6 +345,10 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
    */
   loading = signal(true);
   loadError = signal<string | null>(null);
+  /** #525: the stakeholder read answered 404 (deleted, or never existed). */
+  notFound = signal(false);
+  readonly editorState = computed<EntityEditorState>(() =>
+    this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   saving = signal(false);
   // #276: derived from the service signal rather than snapshotted after the load.
   canDelete = computed(() => this.permissionService.canDelete('Stakeholder'));
@@ -379,7 +367,8 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
   goalTrackBy = (g: EntityReferenceDto) => g.id;
 
   /** Column order of the permission matrix; was an inline array literal in the template. */
-  readonly permissionTypes = ['Edit', 'Delete', 'Grant'];
+  // #501: Approve exists only on the reviewable types; other rows leave that cell empty.
+  readonly permissionTypes = ['Edit', 'Delete', 'Grant', 'Approve'];
 
   /** Issue #75: what each permission implies and covers, and which Grant governs it. */
   readonly permissionRules = signal<StakeholderPermissionRules>(
@@ -590,7 +579,13 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
         this.resetForCreate(false);
       } else {
         this.isNew.set(false);
-        this.stakeholderId = +idParam;
+        const parsedId = routeId(idParam);
+        if (parsedId == null) {
+          this.loading.set(false);
+          this.notFound.set(true);
+          return;
+        }
+        this.stakeholderId = parsedId;
         this.loadStakeholder();
       }
     });
@@ -721,6 +716,7 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
     if (skeleton) {
       this.loading.set(true);
       this.loadError.set(null);
+      this.notFound.set(false);
     }
     try {
       const s = await this.stakeholderService.getStakeholder(this.projectName, this.stakeholderId!);
@@ -756,8 +752,10 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
         this.detailsForm.markAsPristine();
         this.permissionsForm.markAsPristine();
       }
-    } catch {
-      if (skeleton) {
+    } catch (e) {
+      if (skeleton && isNotFound(e)) {
+        this.notFound.set(true);
+      } else if (skeleton) {
         this.loadError.set('Failed to load stakeholder.');
       } else {
         this.showError('Failed to load stakeholder.');

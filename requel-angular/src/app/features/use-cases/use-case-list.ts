@@ -18,47 +18,69 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, OnInit, signal, TemplateRef, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, TemplateRef, untracked, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { UseCaseDto } from '../../models/use-case';
 import { UseCaseService } from '../../core/use-case.service';
 import { PermissionService } from '../../core/permission.service';
+import { ReviewCellComponent } from '../../shared/review-cell';
+import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
+import { DiagramComponent } from '../../shared/app-diagram';
+import { ListViewOption, ListViewToggleComponent } from '../../shared/list-view-toggle';
+import { DiagramService } from '../../core/diagram.service';
+import { DiagramDto } from '../../models/diagram';
+
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-use-case-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent,
+            ListViewToggleComponent, DiagramComponent],
   template: `
     <app-list-page title="Use Cases" [fill]="true" [showSearch]="false">
+      <app-list-view-toggle actions [options]="viewOptions" [(value)]="view"
+                            ariaLabel="Show use cases as" testid="use-case-list-view" />
       <app-submit-error [message]="errorMessage()" testid="use-case-list-error" />
 
-      <app-data-table scrollHeight="flex" [value]="useCases()" [columns]="columns" [loading]="loading()"
+      @if (view() === 'diagram') {
+        <div class="uc-list-diagram">
+          <app-diagram [text]="diagram()?.text ?? null" [title]="diagram()?.title ?? 'Use case diagram'"
+                       [loading]="diagramLoading()" [error]="diagramError()"
+                       downloadLabel="Download PlantUML" (download)="downloadPlantUml()"
+                       testid="use-case-list-diagram" />
+        </div>
+      } @else {
+      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search use cases..."
-                      [globalFilterFields]="['name', 'primaryActorName', 'createdBy']"
+                      [globalFilterFields]="['name', 'primaryActorName', 'createdBy', 'entityKey']"
                       testid="use-case-list" (rowClick)="onSelect({ data: $event })"
                       emptyTitle="No use cases yet"
                       emptyMessage="Capture the goals actors accomplish with this system."
                       emptyIcon="pi-directions" emptyActionLabel="New Use Case"
                       [showEmptyAction]="canEdit()" (emptyAction)="onCreate()">
         <div toolbarActions>
+          <app-review-filter [(value)]="reviewFilter" />
           @if (canEdit()) {
             <p-button label="New Use Case" icon="pi pi-plus" (onClick)="onCreate()" />
           }
         </div>
       </app-data-table>
+      }
     </app-list-page>
 
     <ng-template #primaryActorCell let-uc>{{ uc.primaryActorName ?? '—' }}</ng-template>
+    <ng-template #reviewCell let-uc><app-review-cell [review]="uc.review" /></ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
        scrolls between a pinned header and the paginator. */
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .uc-list-diagram { flex: 1 1 auto; min-height: 0; overflow: auto; }
   `]
 })
 export class UseCaseListComponent implements OnInit {
@@ -67,6 +89,10 @@ export class UseCaseListComponent implements OnInit {
   errorMessage = signal<string | null>(null);
   // #276: derived from the service signal rather than snapshotted after the load.
   canEdit = computed(() => this.permissionService.canEdit('UseCase'));
+  /** #501: the review-status filter, kept in the `review` query parameter. */
+  reviewFilter = signal<ReviewFilter | null>(null);
+  reviewFiltered = computed(() => this.useCases().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
+  @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: UseCaseDto }>;
 
   @ViewChild('primaryActorCell', { static: true }) primaryActorCell!: TemplateRef<{ $implicit: UseCaseDto }>;
   columns: DataTableColumn<UseCaseDto>[] = [];
@@ -74,6 +100,17 @@ export class UseCaseListComponent implements OnInit {
     { label: 'Open', icon: 'pi pi-eye', command: uc => this.onSelect({ data: uc }) }
   ];
 
+  /** #576: table or diagram, kept in the `view` query parameter by the toggle. */
+  readonly view = signal<string>('table');
+  readonly viewOptions: ListViewOption[] = [
+    { label: 'Table', value: 'table', icon: 'pi pi-table' },
+    { label: 'Diagram', value: 'diagram', icon: 'pi pi-sitemap' },
+  ];
+  readonly diagram = signal<DiagramDto | null>(null);
+  readonly diagramLoading = signal(false);
+  readonly diagramError = signal<string | null>(null);
+
+  private readonly diagramService = inject(DiagramService);
   private projectName = '';
 
   constructor(
@@ -81,11 +118,22 @@ export class UseCaseListComponent implements OnInit {
     private router: Router,
     private useCaseService: UseCaseService,
     private permissionService: PermissionService
-  ) {}
+  ) {
+    // #576: the diagram is fetched the first time the Diagram view is shown.
+    effect(() => {
+      if (this.view() === 'diagram') {
+        untracked(() => {
+          if (!this.diagram() && !this.diagramLoading()) void this.loadDiagram();
+        });
+      }
+    });
+  }
 
   async ngOnInit(): Promise<void> {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: uc => ['/projects', this.projectName, 'use-cases', uc.id] },
+      { field: 'entityKey', header: 'Key', sortable: true }, // #542
+      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'primaryActorName', header: 'Primary Actor', cellTemplate: this.primaryActorCell },
       { field: 'createdBy', header: 'Created By', sortable: true }
     ];
@@ -103,6 +151,27 @@ export class UseCaseListComponent implements OnInit {
   onSelect(event: { data?: UseCaseDto | UseCaseDto[] }): void {
     const uc = Array.isArray(event.data) ? event.data[0] : event.data;
     if (uc) this.router.navigate(['/projects', this.projectName, 'use-cases', uc.id]);
+  }
+
+  async loadDiagram(): Promise<void> {
+    this.diagramLoading.set(true);
+    this.diagramError.set(null);
+    try {
+      this.diagram.set(await this.diagramService.useCaseDiagram(this.projectName));
+    } catch (e) {
+      this.diagramError.set(DiagramService.errorMessage(e));
+    } finally {
+      this.diagramLoading.set(false);
+    }
+  }
+
+  async downloadPlantUml(): Promise<void> {
+    try {
+      const dto = await this.diagramService.useCaseDiagram(this.projectName, 'plantuml');
+      this.diagramService.download(dto, `${this.projectName}-usecases`);
+    } catch (e) {
+      this.diagramError.set(DiagramService.errorMessage(e));
+    }
   }
 
   onCreate(): void {

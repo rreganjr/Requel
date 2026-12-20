@@ -1,0 +1,355 @@
+# Domains: the file format
+
+A **domain** is a starter for a kind of project, such as a web shop: the goals, actors, stories,
+use cases and glossary terms most projects of that kind need, and questions whose answers each add
+more of them. Domains are written as XML files and loaded into Requel; in the app they are
+browse-only (Domains, in the sidebar). This guide is enough to write one, by hand or with an AI,
+without reading the code.
+
+The schema is [`doc/samples/domain.xsd`](../samples/domain.xsd), published at
+`https://rreganjr.github.io/Requel/integration/2.1/domain.xsd`. It includes `project.xsd` and
+reuses its entity elements unchanged, so a domain's goals and use cases are written exactly as in
+a project export.
+
+## Summary
+
+1. Write the file: a `<domain>` with a key and a version, the entities, then the questions.
+2. Check it: `requel domain validate my-domain.xml` (offline; no server or login).
+3. Load it: a system administrator runs `requel domain load my-domain.xml`, or puts it in
+   `domains/` on the server's classpath to load at startup.
+4. To change it, raise its version and load it again: the new version replaces the old.
+5. Use it: check it in the New project wizard, or **Add domain** on a project's overview
+   (`AddDomain`).
+
+## The parts of a domain
+
+- **The base set:** the entities no answer adds. Every project the domain is applied to gets them.
+- **Questions:** each becomes an issue in the project, with a severity (see "Answering a
+  question").
+- **Options:** the answers to a question. Each lists the entities it **adds** (its bundle) and the
+  follow-on questions it raises. An entity can be in more than one option's bundle.
+- **Constraints:** a goal tagged `constraint`. There is no separate constraint element.
+
+## The format, element by element
+
+All elements are in the namespace `http://www.rreganjr.com/requel`.
+
+### `<domain>`
+
+The root. Its children come in this order, and all but `name` are optional.
+
+| Attribute | Required | Meaning |
+|---|---|---|
+| `key` | yes | The domain's identity, unique among domains: lowercase words joined by hyphens, at most 100 characters, e.g. `web-shop`. |
+| `version` | yes | A positive whole number. Loading a file whose key is loaded replaces it only if this is higher. |
+
+| Child | Meaning |
+|---|---|
+| `<name>` | The name shown in the app, unique among domains (a project may share it). |
+| `<description>` | A sentence or two shown under the name. |
+| `<glossary>` | `<term>` elements. |
+| `<goals>` | `<goal>` elements. |
+| `<actors>` | `<actor>` elements. |
+| `<stories>` | `<story>` elements. |
+| `<scenarios>` | `<step>` and `<scenario>` elements; a scenario lists its steps. |
+| `<usecases>` | `<usecase>` elements. |
+| `<tags>` | `<tagAssignment>` elements, for the constraint tag and any other tags. |
+| `<questions>` | The top-level `<question>` elements. |
+
+### Entities
+
+Each entity element is the one a project file uses. What a domain needs:
+
+- `id`: any XML name, unique in the file. Options, scenarios, use cases and stories refer to
+  entities by it.
+- `revision="1"`: required by `project.xsd`; its value isn't used.
+- `<text>` (optional) and then `<name>`, in that order.
+
+By type:
+
+| Element | Notes |
+|---|---|
+| `<term>` | A glossary term. `canonicalTerm="ID"` makes it a synonym of another term. |
+| `<goal>` | A goal. Tag it `constraint` to make it a constraint. `<goalRelations>` (after `<name>`) holds a `<goalRelation relationType="Refines" toGoal="ID"/>` for each relation from it (`Supports`, `Conflicts`, `Refines` and the rest, as in a project file). A relation reaches a project once it has both goals, whichever arrived first. |
+| `<actor>` | An actor. |
+| `<story>` | `storyType="Success"` or `"Exception"`. `<actors><actorRef>ID</actorRef></actors>` lists its actors (before `<name>`). |
+| `<step>` | A step, in `<scenarios>`, with `scenarioType="Primary"` (or `PreCondition`, `Optional`, `Alternative`, `Exception`). It is only used through a scenario. |
+| `<scenario>` | A scenario: `<name>`, then `<steps>` with a `<stepRef>ID</stepRef>` per step, in order. |
+| `<usecase>` | A use case: `<text>`, `<name>`, then `<primaryActorRef>ID</primaryActorRef>` (required) and `<scenarioRef>ID</scenarioRef>`. |
+
+A `createdBy`, `key` or review attribute on an entity is ignored: a domain's entities get their own
+keys and start as drafts.
+
+### `<tags>`
+
+`<tagAssignment entityType="Goal" entityRef="ID" token="constraint"/>` tags an entity.
+`entityType` is `Goal`, `Actor`, `Story`, `UseCase` or `Scenario`; `token` is a tag such as
+`constraint` or `category:value`.
+
+### `<question>`
+
+| Part | Meaning |
+|---|---|
+| `severity` attribute | `LOW`, `MEDIUM` or `HIGH`: the severity of the issue it becomes. |
+| `<text>` | The question. |
+| `<option>` (one or more) | The answers. |
+
+### `<option>`
+
+| Part | Meaning |
+|---|---|
+| `id` attribute (optional) | Names the option across versions: unique in the file, and not an entity's id. A question raised from version 1 can still be answered after version 2 loads when an option there has the same `id` (#515). Without one, the option is named by its place in the file, and a later version must keep that place and the question's and the option's text. Give options ids. |
+| `<text>` | The answer. |
+| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario or term. Not a step: add its scenario, which brings its steps. List a use case's scenario with it: the use case brings its scenario when it is copied, but a scenario no option lists is in the base set. |
+| `<question>` (any number) | The follow-on questions this answer raises, written here, inside it. |
+
+Because a follow-on question is written inside the option that raises it, the questions form a
+tree.
+
+## An example
+
+A small web shop. The base set is a goal, an actor, a story and a term. The first question
+branches: taking payments through a provider adds a constraint and raises a follow-on question,
+one of whose answers adds a second constraint. The second question's "Yes" adds a use case and its
+scenario.
+
+<!-- example: doc/samples/web-shop-domain.xml -->
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  #517: the example domain in doc/guides/DOMAINS.md, which shows this file verbatim. A small shop
+  that sells online: a base set every shop gets, and two questions; the first branches into a
+  follow-on question, and one answer brings a constraint.
+-->
+<domain xmlns="http://www.rreganjr.com/requel" key="web-shop" version="1">
+    <name>Web Shop</name>
+    <description>A starter for a small shop that sells products online.</description>
+
+    <glossary>
+        <term id="t-customer" revision="1">
+            <text>Someone who buys from the shop.</text>
+            <name>Customer</name>
+        </term>
+    </glossary>
+
+    <goals>
+        <goal id="g-sell" revision="1">
+            <text>Customers can find a product and pay for it online.</text>
+            <name>Sell products online</name>
+        </goal>
+        <goal id="g-no-card-data" revision="1">
+            <text>Card numbers go to the payment provider and are never sent to or stored by the shop.</text>
+            <name>Card data never touches the shop</name>
+        </goal>
+        <goal id="g-pci" revision="1">
+            <text>The shop meets PCI DSS for the card data it handles.</text>
+            <name>Meet PCI DSS</name>
+        </goal>
+    </goals>
+
+    <actors>
+        <actor id="a-customer" revision="1">
+            <text>Someone who buys from the shop.</text>
+            <name>Customer</name>
+        </actor>
+        <actor id="a-provider" revision="1">
+            <text>The company that takes the card payments.</text>
+            <name>Payment Provider</name>
+        </actor>
+    </actors>
+
+    <stories>
+        <story id="s-checkout" storyType="Success" revision="1">
+            <text>A customer puts a product in the cart and pays for it in under a minute.</text>
+            <actors>
+                <actorRef>a-customer</actorRef>
+            </actors>
+            <name>Quick checkout</name>
+        </story>
+    </stories>
+
+    <scenarios>
+        <step id="p-open" scenarioType="Primary" revision="1">
+            <name>The customer opens the sign-in page</name>
+        </step>
+        <step id="p-sign-in" scenarioType="Primary" revision="1">
+            <name>The customer signs in with an email and a password</name>
+        </step>
+        <scenario id="sc-sign-in" scenarioType="Primary" revision="1">
+            <name>Sign in with a password</name>
+            <steps>
+                <stepRef>p-open</stepRef>
+                <stepRef>p-sign-in</stepRef>
+            </steps>
+        </scenario>
+    </scenarios>
+
+    <usecases>
+        <usecase id="uc-sign-in" revision="1">
+            <text>A customer signs in to see past orders and check out faster.</text>
+            <name>Sign in</name>
+            <primaryActorRef>a-customer</primaryActorRef>
+            <scenarioRef>sc-sign-in</scenarioRef>
+        </usecase>
+    </usecases>
+
+    <tags>
+        <tagAssignment entityType="Goal" entityRef="g-no-card-data" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="g-pci" token="constraint"/>
+    </tags>
+
+    <questions>
+        <question severity="HIGH">
+            <text>Who takes the card payments: a payment provider, or the shop itself?</text>
+            <option id="o-provider">
+                <text>A payment provider</text>
+                <adds>
+                    <ref id="g-no-card-data"/>
+                    <ref id="a-provider"/>
+                </adds>
+                <question severity="MEDIUM">
+                    <text>Does the payment provider host the checkout page?</text>
+                    <option id="o-provider-hosted">
+                        <text>Yes, the provider's hosted page</text>
+                    </option>
+                    <option id="o-provider-fields">
+                        <text>No, the provider's fields in our page</text>
+                        <adds>
+                            <ref id="g-pci"/>
+                        </adds>
+                    </option>
+                </question>
+            </option>
+            <option id="o-shop">
+                <text>The shop itself</text>
+                <adds>
+                    <ref id="g-pci"/>
+                </adds>
+            </option>
+        </question>
+        <question severity="MEDIUM">
+            <text>Do customers need accounts?</text>
+            <option id="o-guest">
+                <text>No, guest checkout only</text>
+            </option>
+            <option id="o-accounts">
+                <text>Yes</text>
+                <adds>
+                    <ref id="uc-sign-in"/>
+                    <ref id="sc-sign-in"/>
+                </adds>
+            </option>
+        </question>
+    </questions>
+</domain>
+```
+
+The same file is [`doc/samples/web-shop-domain.xml`](../samples/web-shop-domain.xml); the tests
+validate and load it, so the example can't drift from the format.
+
+## Checking a file
+
+`requel domain validate FILE` checks a file against the schema and the rules the server's loader
+applies, without a server, and prints `FILE:LINE: message` for each problem (exit code 5), or
+`FILE is a valid domain file (KEY vN).` (exit code 0). `--output json` prints the problems as JSON.
+
+| Check | Message, in short |
+|---|---|
+| The schema | The parser's message, e.g. a missing `revision`, a severity that isn't `LOW`, `MEDIUM` or `HIGH`, or elements out of order. |
+| A ref to an id the file doesn't have | `the option "…" adds 'ID', which no goal, actor, story, use case, scenario or glossary term in the file has` (at the ref) |
+| A ref to a step | `the option "…" adds the step 'ID'; add its scenario instead` |
+| A ref to an option's `id` | `the option "…" adds the option 'ID'` |
+| A use case with no primary actor | `the use case 'ID' has no primaryActorRef` |
+| A step with a named actor that its use case doesn't have | `the step 'ID' names the actor 'ID', which the use case 'ID' … neither has as its primary actor nor lists in its actors` (at the step's `actorRef`). A step whose `actorRole` is `NAMED` must name the primary actor or one of the `<actors>` of every use case that reaches its scenario; otherwise a project started from the domain gets an "actor … is not associated to the use case" issue on the step. (#609) |
+| A question with no options | `the question "…" has no options` |
+| A follow-on cycle | `the question "…" is raised again further down its own branch (first asked on line N)`: a question whose text an enclosing question on the same branch already asks. An interactive Q&A would ask it forever. The same question on another branch is fine. |
+
+Loading checks two more things, which depend on what the server has: another domain can't have the
+same name, and a version at or below the loaded one changes nothing.
+
+## Answering a question
+
+A question raised on a project is an issue on the project itself. It has one position for each
+option, labelled **Choose**, and an Ignore position ("This question doesn't apply to this
+project."). It is raised once per project: if an issue on the project already offers one of its
+options, it isn't raised again.
+
+Choosing an option resolves the issue and:
+
+1. **Copies the option's bundle into the project.** This includes what each entity needs: a use
+   case's primary actor and scenario, a scenario's steps, and a story's primary actor.
+2. **Matches by name.** An entity whose name the project already has (of the same type) is linked,
+   not copied, and its gaps are filled. Filling only adds: a blank description, the actors, goals
+   and stories it lacks, goal relations between goals the project has, the domain's steps for a
+   scenario that has none, and the domain entity's tags. Nothing is overwritten, reordered or
+   removed, and a use case's primary actor never changes.
+   A scenario that already has other steps keeps them (other means a different name, role or
+   named actor, or a different order). Instead the project gets an issue on that scenario: "The
+   <domain> domain's version N has different steps for this scenario.", with the answers **Use
+   version N's steps** and **Keep this scenario's steps**. It is raised once per scenario and
+   domain version. Using the domain's steps gives the scenario the domain's steps in order, with
+   their roles; steps that drop out stay in the project. (#581)
+3. **Keeps tags.** A goal tagged `constraint` in the domain is tagged `constraint` in the project.
+4. **Records the source.** Each entity it creates records the domain as its source (provenance
+   system `requel-domain`, the domain's key, and the fragment `<version>/<option id or place>`).
+   A linked entity records none: it was the project's.
+5. **Raises the option's follow-on questions** as new issues.
+
+Choosing the same option again changes nothing. It needs `Edit` on each kind of entity the option
+adds, as well as on annotations, and without it nothing changes.
+
+If a later version of the domain has been loaded since the question was raised, the option is
+taken from the loaded version: by its `id`, or, for an option without one, by its place in the
+file, provided the question's and the option's text are unchanged. Otherwise choosing it is
+refused, with a message naming both versions.
+
+## Adding a domain to a project
+
+`AddDomain` (the wizard's Domains step, **Add domain** on the overview, or
+`requel add-domain --project-name ... --domain-key ...` with the CLI) adds a loaded domain to a project:
+
+1. **Copies the base set** (the entities in no option's bundle), matching by name and filling gaps
+   as choosing an option does. Each entity it creates records the domain as its source, with the
+   fragment `<version>/base`.
+2. **Raises the domain's first questions** as issues on the project (see "Answering a question").
+   They are listed in the project's open issues and under **Annotations** on the overview,
+   where each answer's **Choose** applies it.
+3. **Records the domain on the project**, with its name and version. The overview lists it.
+
+Adding the version the project has changes nothing (`UNCHANGED`). When a later version is
+loaded, adding it again applies that version (`UPDATED`): its base set is copied, any new first
+questions are raised, and the recorded version moves. Every scenario the project has with the name
+of one of the domain's is checked too, since the answers the project chose aren't copied again:
+one whose steps changed gets the "different steps" issue above. That is how a project on the Web
+Application domain's version 1 gets version 2's steps with actor roles. It needs `Edit` on annotations and on each
+kind of entity the base set adds.
+
+The project's domains are part of its XML export (`<appliedDomains>`). A project imported into a
+server that doesn't have one of its domains keeps the record and shows the domain as not loaded;
+its questions can be answered once an administrator loads the domain.
+
+### Hiding a domain
+
+A system administrator can hide a domain (`HideDomain`, or **Hide** on the Domains page). A hidden
+domain isn't listed for other users or offered in the wizard or **Add domain**, and `AddDomain`
+refuses it. Projects that have it, and their questions, keep working, and it can still be read by
+its key. Loading a later version keeps it hidden. **Show** offers it again.
+
+## Loading
+
+- **Bundled:** every `domains/*.xml` on the server's classpath loads at startup, in file-name order.
+  A file that fails is logged and skipped; startup goes on. Requel ships one: **Web Application**
+  (`web-application`, in `modules/requel-app/src/main/resources/domains/`), a starter for a website
+  or web app. Its base set is three quality goals (secure and trustworthy, fast and reliable, easy
+  to run and keep current) and what every site needs; nine questions cover who builds it, hosting,
+  sign-in, payments, traffic, content, privacy, accessibility and search engines.
+- **Uploaded:** a system administrator loads a file with `requel domain load FILE`, or the
+  `LoadDomain` command (REST `POST /api/commands/LoadDomain` with `content` or `contentBase64`, or
+  a multipart file; the gateway and MCP take the same input). An invalid file is refused with every
+  problem, and nothing is stored.
+- **Versions:** the same key at the same version changes nothing (`UNCHANGED`); a higher version
+  replaces the loaded one (`REPLACED`); a lower one changes nothing (`OLDER`).
+
+Anyone signed in can list and read domains: Domains in the sidebar, `GET /api/domains` and
+`/api/domains/{key}`, `requel domains` and `requel domain show KEY`, and the MCP tools
+`listDomains` and `getDomain`. No project read or command returns a domain or its entities.

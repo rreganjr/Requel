@@ -35,6 +35,13 @@ public record GoalContentDto(
         String text,
         List<GoalRelationContentDto> relations,
         List<String> tags,
-        AnnotationsDto annotations
+        AnnotationsDto annotations,
+        /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
+        String entityKey
 ) {
+    /** Without the #542 key. */
+    public GoalContentDto(Long id, int version, String name, String text, List<GoalRelationContentDto> relations, List<String> tags, AnnotationsDto annotations) {
+        this(id, version, name, text, relations, tags, annotations, null);
+    }
+
 }

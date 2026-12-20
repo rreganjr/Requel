@@ -27,7 +27,6 @@ import org.springframework.stereotype.Controller;
 import com.rreganjr.command.AbstractCommandFactory;
 import com.rreganjr.command.CommandFactoryStrategy;
 import com.rreganjr.requel.user.command.EditUserCommand;
-import com.rreganjr.requel.user.command.LoginCommand;
 import com.rreganjr.requel.user.command.UserCommandFactory;
 
 /**
@@ -44,11 +43,6 @@ public class UserCommandFactoryImpl extends AbstractCommandFactory implements Us
 	@Autowired
 	public UserCommandFactoryImpl(CommandFactoryStrategy creationStrategy) {
 		super(creationStrategy);
-	}
-
-	@Override
-	public LoginCommand newLoginCommand() {
-		return (LoginCommand) getCreationStrategy().newInstance(LoginCommandImpl.class);
 	}
 
 	@Override

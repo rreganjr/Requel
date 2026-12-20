@@ -24,6 +24,9 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -98,8 +101,11 @@ public class StakeholderPermissionImpl implements StakeholderPermission {
 		this.entityType = entityType;
 	}
 
+	// #501: a VARCHAR (V46), not a native enum column, so adding a permission type such as
+	// Approve is not a column change; @JdbcTypeCode keeps H2's schema the same shape.
 	@Enumerated(EnumType.STRING)
-	@Column(name = "permission_type", nullable = false, updatable = false)
+	@JdbcTypeCode(SqlTypes.VARCHAR)
+	@Column(name = "permission_type", length = 32, nullable = false, updatable = false)
 	@XmlAttribute(name = "permissionType")
 	@XmlJavaTypeAdapter(StakeholderPermissionTypeAdapter.class)
 	public StakeholderPermissionType getPermissionType() {

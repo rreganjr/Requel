@@ -1,0 +1,11 @@
+@startuml
+title Check out: Pay for an order
+actor "Visitor" as P
+participant "System" as System
+actor "Payment Provider" as N102
+P -> System : reviews what they chose
+System -> N102 : sends the order total to the payment provider
+N102 --> System : takes the payment
+System -> System : records the order
+System --> P : shows a confirmation and emails it
+@enduml

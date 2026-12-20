@@ -28,11 +28,6 @@ import com.rreganjr.command.CommandFactory;
 public interface UserCommandFactory extends CommandFactory {
 
 	/**
-	 * @return a new LoginCommand for authenticating a user of the system.
-	 */
-	public LoginCommand newLoginCommand();
-
-	/**
 	 * @return a new EditUserCommand for creating or editing a user of the
 	 *         system.
 	 */

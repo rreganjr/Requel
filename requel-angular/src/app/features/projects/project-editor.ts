@@ -23,7 +23,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PageHeaderComponent } from '../../shared/page-header';
 import { AppCardComponent } from '../../shared/app-card';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
 import { InputText } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
@@ -36,8 +36,12 @@ import { ProjectDto } from '../../models/project';
 import { OrganizationDto } from '../../models/user';
 import { ProjectService } from '../../core/project.service';
 import { UserService } from '../../core/user.service';
+import { CheckboxModule } from 'primeng/checkbox';
+import { DomainService } from '../../core/domain.service';
+import { DomainSummaryDto } from '../../models/domain';
 import { CommandService, isNetworkError } from '../../core/command.service';
 import { PermissionService } from '../../core/permission.service';
+import { DocumentImportService } from '../../core/document-import.service';
 import { TagSelectorComponent } from '../../shared/tag-selector';
 import { LoadingStateComponent } from '../../shared/loading-state';
 import { ErrorStateComponent } from '../../shared/error-state';
@@ -50,6 +54,7 @@ import {
 import { applyCommandErrors, clearServerErrors } from '../../shared/form-errors';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { CommandResult } from '../../models/command';
+import { AutoGrowDirective } from '../../shared/auto-grow';
 
 /** Joins page-level violations that resolved to no control. */
 const SEPARATOR = '; ';
@@ -58,11 +63,11 @@ const SEPARATOR = '; ';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-editor',
   standalone: true,
-  imports: [PageHeaderComponent, AppCardComponent, NgTemplateOutlet, ReactiveFormsModule,
+  imports: [AutoGrowDirective, PageHeaderComponent, AppCardComponent, NgTemplateOutlet, ReactiveFormsModule,
             InputText, TextareaModule, ButtonModule, SelectModule, MessageModule, SubmitErrorComponent,
             TagSelectorComponent, LoadingStateComponent, ErrorStateComponent,
             AppFieldComponent, AppFieldControlDirective,
-            AppFormWizardComponent, AppWizardStepComponent],
+            AppFormWizardComponent, AppWizardStepComponent, FormsModule, CheckboxModule],
   template: `
     <div class="project-editor" data-testid="project-editor">
       <div class="page-header">
@@ -112,12 +117,55 @@ const SEPARATOR = '; ';
             </ng-template>
           </app-wizard-step>
 
+          @if (domainChoices().length > 0) {
+            <!-- #516: shown only when the server has domains to offer -->
+            <app-wizard-step key="domains" label="Domains" helper="Start from a kind of project"
+                             [optional]="true">
+              <ng-template>
+                <p class="hint">A domain adds the goals, actors, stories and glossary terms most
+                  projects of its kind need, and asks questions (as open issues) whose answers add
+                  more. Choose any that fit; you can add one later from the project overview.</p>
+                <ul class="domain-choices">
+                  @for (d of domainChoices(); track d.key) {
+                    <li>
+                      <p-checkbox [binary]="true" [inputId]="'project-domain-' + d.key"
+                                  [ngModel]="checkedDomains().has(d.key)"
+                                  (ngModelChange)="toggleDomain(d.key, $event)"
+                                  [attr.data-testid]="'project-domain-' + d.key" />
+                      <label [for]="'project-domain-' + d.key">{{ d.name }}</label>
+                      @if (d.description) {
+                        <p class="domain-description">{{ d.description }}</p>
+                      }
+                    </li>
+                  }
+                </ul>
+              </ng-template>
+            </app-wizard-step>
+          }
+
           <app-wizard-step key="tags" label="Tags" helper="Categorise this project"
                            [optional]="true">
             <ng-template>
               <ng-container [ngTemplateOutlet]="tagsSection" />
             </ng-template>
           </app-wizard-step>
+
+          @if (ideaAvailable()) {
+            <!-- #511: shown only when the server can draft from an idea -->
+            <app-wizard-step key="idea" label="Start from an idea" helper="Draft requirements with AI"
+                             [optional]="true">
+              <ng-template>
+                <p class="hint">Describe what the project is for in a few sentences, and Requel's AI
+                  assistant drafts the goals, stories, actors, use cases and glossary terms it implies
+                  for you to review. Leave it empty to start with an empty project.</p>
+                <app-field label="Your idea" controlId="project-idea" [control]="ideaControl" [divider]="false">
+                  <textarea appFieldControl pTextarea [formControl]="ideaControl" id="project-idea"
+                            rows="6" data-testid="project-idea"
+                            placeholder="Who it's for, what they need to do, and why"></textarea>
+                </app-field>
+              </ng-template>
+            </app-wizard-step>
+          }
         </app-form-wizard>
       } @else {
         <app-card>
@@ -158,7 +206,7 @@ const SEPARATOR = '; ';
         <app-field label="Description" controlId="description" [control]="detailsForm.controls.description"
                    [divider]="false" [submitted]="submitted()">
           <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.description" id="description"
-                    rows="4" [autoResize]="true" data-testid="project-description"></textarea>
+                    rows="4" appAutoGrow data-testid="project-description"></textarea>
         </app-field>
       </ng-template>
 
@@ -178,8 +226,15 @@ const SEPARATOR = '; ';
   `,
   styles: [`
     .project-editor { max-width: 800px; }
-    .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--rq-space-2); margin-bottom: 1rem; }
     .empty-text { color: var(--p-text-muted-color); font-style: italic; }
+    .hint { color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-3); }
+    .domain-choices { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+      gap: var(--rq-space-3); }
+    .domain-choices li { display: grid; grid-template-columns: auto 1fr; column-gap: var(--rq-space-2);
+      align-items: center; }
+    .domain-choices label { font-weight: 600; }
+    .domain-description { grid-column: 2; margin: 0; color: var(--p-text-secondary-color); }
     .actions { display: flex; gap: 0.5rem; }
   `]
 })
@@ -241,6 +296,20 @@ export class ProjectEditorComponent implements OnInit, DirtyCheckable {
   );
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly importService = inject(DocumentImportService);
+
+  /** #516: the loaded, shown domains offered on the Domains step, and the ones checked. */
+  readonly domainChoices = signal<DomainSummaryDto[]>([]);
+  readonly checkedDomains = signal<ReadonlySet<string>>(new Set());
+  private readonly domainService = inject(DomainService);
+
+  /** #511: the optional "Start from an idea" step, shown when the server can draft from one. */
+  readonly ideaAvailable = signal(false);
+  readonly ideaControl = new FormControl('', { nonNullable: true });
+  /** What the idea step did, for {@link onWizardFinished}. */
+  private ideaOutcome: { sessionId?: number; idea?: string; error?: string } | null = null;
+  /** #609: the idea step's start, while it runs; Done waits for it. */
+  private ideaStarting: Promise<void> | null = null;
 
   constructor(
     private route: ActivatedRoute,
@@ -273,6 +342,15 @@ export class ProjectEditorComponent implements OnInit, DirtyCheckable {
     return this.detailsForm.valid && this.detailsForm.dirty && !this.saving();
   }
 
+  /** #511: whether a new project could start from an idea; any failure hides the step. */
+  private async loadIdeaAvailability(): Promise<void> {
+    try {
+      this.ideaAvailable.set((await this.importService.serverAvailability('PROPOSE')).available);
+    } catch {
+      this.ideaAvailable.set(false);
+    }
+  }
+
   /** Re-run the last attempted load; wired to the error state's (retry) output. */
   retryLoad(): void {
     void this.loadProject(this.lastNameParam);
@@ -298,6 +376,11 @@ export class ProjectEditorComponent implements OnInit, DirtyCheckable {
         this.projectVersion = null;
         this.tagEntityId.set(null);
         this.originalName.set('');
+        this.ideaControl.reset('');
+        this.ideaOutcome = null;
+        void this.loadIdeaAvailability();
+        this.checkedDomains.set(new Set());
+        void this.loadDomainChoices();
         this.wizardStep = 'details';
         this.submitted.set(false);
         this.detailsForm.reset({ name: '', organization: null, description: '' });
@@ -319,6 +402,14 @@ export class ProjectEditorComponent implements OnInit, DirtyCheckable {
    * five whose second step needs no version handling at all.
    */
   async onStepCommit(request: WizardCommitRequest): Promise<void> {
+    if (request.step.key === 'idea') {
+      await this.startIdea(request);
+      return;
+    }
+    if (request.step.key === 'domains') {
+      await this.addDomains(request);
+      return;
+    }
     if (request.step.key !== 'details') {
       request.complete();
       return;
@@ -333,14 +424,120 @@ export class ProjectEditorComponent implements OnInit, DirtyCheckable {
     request.fail(result.error ?? 'Save failed.');
   }
 
-  /** Done on the last step: the project exists, so route to it by its saved name. */
-  onWizardFinished(): void {
+  /**
+   * Done on the last step: the project exists, so route to it by its saved name - or, #511, to
+   * the review of the requirements drafted from the idea, or to the import page with the idea and
+   * why its draft could not start.
+   */
+  async onWizardFinished(): Promise<void> {
     const name = this.originalName();
-    if (name) {
-      void this.router.navigate(['/projects', name]);
-    } else {
+    if (!name) {
       this.onCancel();
+      return;
     }
+    // #609: Done could run before the idea's draft had started, which opened the overview and
+    // left the draft to be found by chance. Wait for it; failing that, find the project's draft.
+    await this.ideaStarting;
+    let idea = this.ideaOutcome;
+    this.ideaOutcome = null;
+    if (idea == null && this.ideaControl.value.trim()) {
+      const drafts = await this.importService.list(name).catch(() => []);
+      const draft = drafts.find(d => d.mode === 'PROPOSE');
+      if (draft) idea = { sessionId: draft.id };
+    }
+    if (idea?.sessionId != null) {
+      void this.router.navigate(['/projects', name, 'imports', idea.sessionId]);
+    } else if (idea?.error) {
+      void this.router.navigate(['/projects', name, 'imports'], {
+        queryParams: { mode: 'idea' },
+        state: { idea: idea.idea, error: idea.error },
+      });
+    } else {
+      void this.router.navigate(['/projects', name]);
+    }
+  }
+
+  /** #516: check or uncheck a domain on the Domains step. */
+  toggleDomain(key: string, checked: boolean): void {
+    const next = new Set(this.checkedDomains());
+    if (checked) {
+      next.add(key);
+    } else {
+      next.delete(key);
+    }
+    this.checkedDomains.set(next);
+  }
+
+  /** #516: the domains a new project could start from; any failure hides the step. */
+  private async loadDomainChoices(): Promise<void> {
+    try {
+      this.domainChoices.set((await this.domainService.list()).filter(d => !d.hidden));
+    } catch {
+      this.domainChoices.set([]);
+    }
+  }
+
+  /**
+   * #516: the Domains step's commit: AddDomain for each checked domain, in the list's order. One
+   * that fails is reported and the others still apply; committing again leaves the added ones as
+   * they are (the server reports them unchanged).
+   */
+  private async addDomains(request: WizardCommitRequest): Promise<void> {
+    const name = this.originalName();
+    const keys = this.domainChoices().map(d => d.key).filter(k => this.checkedDomains().has(k));
+    if (!name || keys.length === 0) {
+      request.complete();
+      return;
+    }
+    const failed: string[] = [];
+    for (const key of keys) {
+      try {
+        const result = await this.domainService.add(name, key);
+        if (!result.success) {
+          failed.push(`${key}: ${result.error ?? 'not added'}`);
+        }
+      } catch {
+        failed.push(`${key}: not added`);
+      }
+    }
+    if (failed.length > 0) {
+      request.fail('Some domains were not added. ' + failed.join('; '));
+      return;
+    }
+    request.complete();
+  }
+
+  /**
+   * #511: the idea step's commit. An empty idea skips it. Otherwise the draft starts in the
+   * project just created, titled with its name; a refusal doesn't hold the wizard (the project
+   * exists), it hands the idea to the import page with the reason.
+   */
+  private startIdea(request: WizardCommitRequest): Promise<void> {
+    this.ideaStarting = this.doStartIdea(request).finally(() => { this.ideaStarting = null; });
+    return this.ideaStarting;
+  }
+
+  private async doStartIdea(request: WizardCommitRequest): Promise<void> {
+    const idea = this.ideaControl.value.trim();
+    const name = this.originalName();
+    if (!idea || !name) {
+      request.complete();
+      return;
+    }
+    let error: string;
+    try {
+      const result = await this.importService.startIdea(name, name, idea);
+      if (result.success && result.entity) {
+        this.ideaOutcome = { sessionId: result.entity.id };
+        request.complete();
+        return;
+      }
+      error = result.error ?? 'The draft could not start.';
+    } catch {
+      error = 'The draft could not start.';
+    }
+    this.ideaOutcome = { idea, error };
+    request.complete();
   }
 
   /**

@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * @author ron
  */
-public interface Story extends TextEntity, GoalContainer, ActorContainer, Comparable<Story> {
+public interface Story extends Reviewable, Keyed, GoalContainer, ActorContainer, Comparable<Story> {
 
 	/**
 	 * @return the primary actor for this story, or null if none is set
@@ -45,6 +45,12 @@ public interface Story extends TextEntity, GoalContainer, ActorContainer, Compar
 	 * @return
 	 */
 	public Set<StoryContainer> getReferers();
+
+	/**
+	 * #578: the scenarios that realize this story, in the order they were added: its acceptance
+	 * criteria.
+	 */
+	public java.util.List<Scenario> getScenarios();
 
 	/**
 	 * @return The type of story: Success or Exceptional

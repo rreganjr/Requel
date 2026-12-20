@@ -134,6 +134,8 @@ public final class RelationshipFindings {
 		return switch (type) {
 		case "UseCase" -> "Use case";
 		case "GlossaryTerm" -> "Glossary term";
+		case "SolutionElement" -> "Solution element";
+		case "ModelRelationship" -> "Relationship";
 		default -> type;
 		};
 	}

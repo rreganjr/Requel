@@ -5,29 +5,29 @@
     <name>Fixture Room</name>
     <text>The fixture project.</text>
     <glossary>
-        <term id="TRM_12" canonicalTerm="TRM_11">
+        <term id="TRM_12" key="GT-000012" canonicalTerm="TRM_11">
             <name>livestream</name>
             <text>The viewer relay.</text>
         </term>
-        <term id="TRM_11">
+        <term id="TRM_11" key="GT-000011">
             <name>webinar</name>
             <text>A Zoom
                 webinar.</text>
         </term>
     </glossary>
     <actors>
-        <actor id="ACT_4">
+        <actor id="ACT_4" key="AC-000004">
             <name>Viewer</name>
             <text>Watches the relay.</text>
         </actor>
-        <actor id="ACT_3">
+        <actor id="ACT_3" key="AC-000003">
             <name>Operator</name>
             <text>Runs a live room.</text>
             <annotations><annotationRef>ANN_22</annotationRef></annotations>
         </actor>
     </actors>
     <goals>
-        <goal id="GOL_10">
+        <goal id="GOL_10" key="GO-000010">
             <name>Viewers stay invisible</name>
             <text>Viewers are never shown to the panel.</text>
             <annotations>
@@ -35,7 +35,7 @@
                 <annotationRef>ANN_22</annotationRef>
             </annotations>
         </goal>
-        <goal id="GOL_9">
+        <goal id="GOL_9" key="GO-000009">
             <name>Operators are replaceable</name>
             <text>More than one person can fill the Operator role.</text>
             <annotations>
@@ -47,13 +47,13 @@
         </goal>
     </goals>
     <stories>
-        <story id="STR_2" storyType="Success">
+        <story id="STR_2" key="ST-000002" storyType="Success">
             <name>Hand-over</name>
             <text>The owner hands the service over.</text>
         </story>
     </stories>
     <usecases>
-        <usecase id="UC_5">
+        <usecase id="UC_5" key="UC-000005">
             <name>End a room</name>
             <text>An operator ends a room.</text>
             <actors><actorRef>ACT_4</actorRef></actors>
@@ -64,25 +64,25 @@
         </usecase>
     </usecases>
     <scenarios>
-        <scenario id="SCN_8" scenarioType="Primary">
+        <scenario id="SCN_8" key="SC-000008" scenarioType="Primary">
             <name>End from the room list</name>
             <steps><stepRef>STP_2</stepRef><stepRef>SCN_7</stepRef></steps>
         </scenario>
-        <step id="STP_3" scenarioType="Primary"><name>Confirm in the dialog</name></step>
-        <scenario id="SCN_6" scenarioType="Primary">
+        <step id="STP_3" key="SP-000003" scenarioType="Primary"><name>Confirm in the dialog</name></step>
+        <scenario id="SCN_6" key="SC-000006" scenarioType="Primary">
             <name>End a room</name>
             <steps><stepRef>STP_1</stepRef><stepRef>STP_2</stepRef></steps>
         </scenario>
-        <step id="STP_2" scenarioType="Primary"><name>Press End</name></step>
-        <scenario id="SCN_7" scenarioType="Primary">
+        <step id="STP_2" key="SP-000002" scenarioType="Primary"><name>Press End</name></step>
+        <scenario id="SCN_7" key="SC-000007" scenarioType="Primary">
             <name>Confirm the end</name>
             <steps><stepRef>STP_3</stepRef></steps>
         </scenario>
-        <step id="STP_1" scenarioType="Primary"><name>Open the admin console</name></step>
-        <scenario id="SCN_14" scenarioType="Primary">
+        <step id="STP_1" key="SP-000001" scenarioType="Primary"><name>Open the admin console</name></step>
+        <scenario id="SCN_14" key="SC-000014" scenarioType="Primary">
             <name>Archive a room</name>
         </scenario>
-        <scenario id="SCN_13" scenarioType="Primary">
+        <scenario id="SCN_13" key="SC-000013" scenarioType="Primary">
             <name>Rehearse in test</name>
             <steps><stepRef>STP_1</stepRef></steps>
         </scenario>

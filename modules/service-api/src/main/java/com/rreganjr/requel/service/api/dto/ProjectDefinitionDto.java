@@ -27,14 +27,17 @@ import java.util.Set;
 /**
  * One of a project's assistant definitions as the authoring page shows it (issue #264).
  *
- * @param source BUNDLED or PROJECT
+ * @param source BUNDLED, ORGANIZATION (#370) or PROJECT
  * @param version the content version, recorded on each run
- * @param forkedFromVersion the bundled version a copy was made from, or null
+ * @param forkedFromVersion the version of the layer below a copy was made from, or null
  * @param bundledVersion the bundled key's current version, or null for a project-only key;
  *        above forkedFromVersion means the bundled definition is newer
  * @param lockVersion send back on edit, revert and delete (0 for a bundled definition)
  * @param inEffectFor the entity types (set kinds for CORPUS) it covers in the project
  * @param enabled the project's switch (#268), or null where not read
+ * @param organizationVersion #370: the organization's version of the key, or null; above
+ *        forkedFromVersion, for a copy of the organization's, means the organization's is newer
+ * @param forkedFromSource #370: the layer a copy was made from, BUNDLED or ORGANIZATION
  */
 public record ProjectDefinitionDto(
         String key,
@@ -53,6 +56,8 @@ public record ProjectDefinitionDto(
         Integer bundledVersion,
         int lockVersion,
         List<String> inEffectFor,
-        Boolean enabled
+        Boolean enabled,
+        Integer organizationVersion,
+        String forkedFromSource
 ) {
 }

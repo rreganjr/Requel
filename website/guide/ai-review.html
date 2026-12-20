@@ -95,6 +95,57 @@
       between them.</p>
   </section>
 
+  <section id="import">
+    <h2>Importing requirements from a document</h2>
+    <p><strong>Import</strong>, at the top of the project overview, reads a document and finds the
+      goals, stories, actors, use cases (with their steps) and glossary terms in it. Upload a
+      Markdown (<code>.md</code>), text (<code>.txt</code>), Word (<code>.docx</code>) or PDF
+      file, or paste the text with a title. A Word document keeps its headings, lists and tables;
+      a PDF&rsquo;s repeated headers, footers and page numbers are left out. A scanned PDF (an
+      image of text) can&rsquo;t be read, and an old Word <code>.doc</code> has to be saved as
+      <code>.docx</code> first. Nothing is created until you have reviewed what was found:</p>
+    <ul>
+      <li>Each candidate shows the words of the document it came from. One whose words aren&rsquo;t
+        in the document is flagged, since the model may have made it up.</li>
+      <li>A candidate named like something the project already has is shown as an update, with the
+        current text beside the imported one.</li>
+      <li><strong>Accept</strong>, <strong>Edit</strong> (then accept) or <strong>Reject</strong>
+        each one, or accept or reject a whole group. Decisions are saved as you go, so you can come
+        back to an import from the Import page.</li>
+      <li><strong>Apply</strong> creates or updates the accepted ones, each linked to the document
+        as its source, then adds the goals and actors each story and use case names. A candidate
+        you can&rsquo;t edit (no Edit on goals, say) is reported and the rest still apply.</li>
+    </ul>
+    <p>Import a revised version under the same title and the requirements it changed are updated;
+      one you edited in Requel since is left as it is and an issue carries the new wording. The
+      import uses the project&rsquo;s AI settings: it is off when AI is off, and refused when the
+      project doesn&rsquo;t allow sending its text to an external provider. The same steps are the
+      <code>StartDocumentImport</code>, <code>getImportSession</code>,
+      <code>DecideImportCandidates</code> and <code>ApplyDocumentImport</code> MCP tools and
+      <code>requel import</code> on the command line.</p>
+  </section>
+
+  <section id="idea">
+    <h2>Drafting requirements from an idea</h2>
+    <p>No document yet? Switch the Import page to <strong>From an idea</strong> and describe the
+      project in a few sentences: who it is for, what they need to do and why. The AI assistant
+      drafts the goals, stories, actors, use cases and glossary terms the idea implies, and you
+      review them the same way as an import. A new project can start this way too: the New project
+      wizard&rsquo;s last step, <strong>Start from an idea</strong>, takes the idea and opens the
+      draft as soon as the project is created.</p>
+    <ul>
+      <li>A candidate that comes from your words quotes them.</li>
+      <li>One the assistant inferred is marked <strong>Inferred</strong> and says what it
+        <strong>assumes</strong>, so you can tell a guess from what you said before accepting
+        it.</li>
+      <li>Applied requirements are linked to the idea&rsquo;s title as their source, so drafting
+        again under the same title updates them.</li>
+    </ul>
+    <p>Drafting uses the same AI settings as an import, and the wizard step only appears when it
+      is available. On the command line it is
+      <code>requel import start --mode propose</code>.</p>
+  </section>
+
   <section id="definitions">
     <h2>AI definitions</h2>
     <p>Every review, policy and corpus analysis follows a <em>definition</em>: the instructions to
@@ -118,6 +169,11 @@
     <p>Changing definitions needs the <em>AI definitions</em> stakeholder permission
       (<a href="stakeholders.html#permissions">Stakeholders</a>). Requel still checks what the model
       returns, but a badly written definition can raise misleading issues.</p>
+    <p><strong>Organization definitions.</strong> An administrator can set an organization&rsquo;s
+      house standard under <strong>Admin &rarr; Organizations</strong>: customize a bundled
+      definition or add one, and every project in the organization starts from it. The project
+      sees it marked <em>Organization</em> and can still customize it or switch it off; reverting
+      the project&rsquo;s copy goes back to the organization&rsquo;s.</p>
   </section>
 
   <section id="data">

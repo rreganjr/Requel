@@ -1,0 +1,20 @@
+@startuml
+title Web Shop: goals
+rectangle "Builder hosting" as G137
+rectangle "Easy to update" as G135
+rectangle "Fast pages" as G132
+rectangle "Pages load in under two seconds" as G133 <<constraint>>
+rectangle "Rich media on every page" as G134
+rectangle "Say <U+0022>hi<U+0022>; ~<b>#1~</b> ~-~- now" as G138
+rectangle "Secure and trustworthy" as G129
+rectangle "Serve every page over HTTPS" as G130 <<constraint>>
+rectangle "Store only password hashes" as G131 <<constraint>>
+rectangle "Use a site builder" as G136
+G132 -[#D32F2F,dashed]- G134 : conflicts
+G133 -up-> G132 : measures
+G138 -- G132 : duplicates
+G130 -up-> G129 : refines
+G131 -up-> G129 : refines
+G136 -up-> G135 : supports
+G136 -up-> G137 : depends on
+@enduml

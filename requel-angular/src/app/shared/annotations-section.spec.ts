@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { render, screen } from '@testing-library/angular';
 import { provideRouter } from '@angular/router';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
 import { AnnotationsSectionComponent } from './annotations-section';
 import { Subject } from 'rxjs';
@@ -47,7 +46,6 @@ describe('AnnotationsSectionComponent', () => {
   function providers(canEditAnnotations = false) {
     permissionServiceMock.canEdit.mockReturnValue(canEditAnnotations);
     return [
-      provideNoopAnimations(),
       { provide: AnnotationService, useValue: annotationServiceMock },
       { provide: MessageService, useValue: messageServiceMock },
       { provide: PermissionService, useValue: permissionServiceMock },
@@ -362,7 +360,6 @@ describe('AnnotationsSectionComponent (method coverage)', () => {
     TestBed.configureTestingModule({
       imports: [AnnotationsSectionComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: AnnotationService, useValue: annotationServiceMock },
         { provide: MessageService, useValue: messageServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
@@ -538,6 +535,10 @@ describe('AnnotationsSectionComponent (method coverage)', () => {
     expect(comp.resolveLabel('ChangeSpellingPosition')).toBe('Fix Spelling');
     expect(comp.resolveLabel('RewriteNamePosition')).toBe('Rewrite');
     expect(comp.resolveLabel('MergeStepsPosition')).toBe('Merge');
+    expect(comp.resolveLabel('SetStepActorPosition')).toBe('Set Actor');
+    expect(comp.resolveLabel('AddActorToUseCasePosition')).toBe('Add to Use Case');
+    expect(comp.resolveLabel('ApplyDomainOptionPosition')).toBe('Choose');
+    expect(comp.resolveLabel('UseDomainStepsPosition')).toBe('Use'); // #581
     expect(comp.resolveLabel('AddActorPosition')).toBe('Add as Actor');
     expect(comp.resolveLabel('AddGlossaryTermPosition')).toBe('Add to Glossary');
     expect(comp.resolveLabel('IgnorePosition')).toBe('Ignore');

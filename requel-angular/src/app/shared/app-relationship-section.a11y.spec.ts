@@ -1,6 +1,5 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { RelationshipSectionComponent } from './app-relationship-section';
 import { expectNoAxeViolations } from './testing/a11y';
 
@@ -33,7 +32,6 @@ describe('RelationshipSectionComponent — accessibility', () => {
   function render(over: Partial<HostComponent> = {}): HTMLElement {
     TestBed.configureTestingModule({
       imports: [HostComponent],
-      providers: [provideNoopAnimations()]
     });
     const fixture = TestBed.createComponent(HostComponent);
     Object.assign(fixture.componentInstance, over);

@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
@@ -31,7 +30,6 @@ describe('OpenIssuesComponent', () => {
     TestBed.configureTestingModule({
       imports: [OpenIssuesComponent],
       providers: [
-        provideNoopAnimations(),
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -79,7 +77,7 @@ describe('OpenIssuesComponent', () => {
     fixture.detectChanges();
     httpTesting.expectOne(r => r.url.includes('open-issues')).flush([]);
     await flush();
-    expect(comp.routeFor(MOCK_ISSUES[0])).toEqual(['/projects', 'proj1', 'goals', 10]);
+    expect(comp.routeFor(MOCK_ISSUES[0])).toEqual(['/projects', 'proj1', 'goals', '10']);
   });
 
   it('routeFor links a step issue to the step page (#476)', async () => {
@@ -87,7 +85,7 @@ describe('OpenIssuesComponent', () => {
     httpTesting.expectOne(r => r.url.includes('open-issues')).flush([]);
     await flush();
     expect(comp.routeFor({ ...MOCK_ISSUES[0], entityType: 'Step', entityId: 9 }))
-      .toEqual(['/projects', 'proj1', 'steps', 9]);
+      .toEqual(['/projects', 'proj1', 'steps', '9']);
   });
 
   it('routeFor returns null for an unmapped entity type', async () => {
@@ -105,6 +103,16 @@ describe('OpenIssuesComponent', () => {
     const a = fixture.nativeElement.querySelector('[data-testid="open-issue-entity-link"]');
     expect(a.tagName).toBe('A');
     expect(a.getAttribute('href')).toBe('/projects/proj1/goals/10');
+  });
+
+  it('#609: links an issue on the project to the overview, at its notes and issues', async () => {
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('open-issues'))
+      .flush([{ ...MOCK_ISSUES[0], entityType: 'Project', entityId: 3, entityName: 'proj1' }]);
+    await flush();
+    fixture.detectChanges();
+    const a = fixture.nativeElement.querySelector('[data-testid="open-issue-entity-link"]');
+    expect(a.getAttribute('href')).toBe('/projects/proj1#annotations');
   });
 
   // Issue #141 (WCAG 1.4.1 Use of Color): the "Required" column must convey

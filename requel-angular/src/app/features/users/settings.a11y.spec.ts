@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { SettingsComponent } from './settings';
 import { PreferencesService } from '../../core/preferences.service';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
@@ -13,7 +12,6 @@ describe('SettingsComponent accessibility (issue #132)', () => {
     TestBed.configureTestingModule({
       imports: [SettingsComponent],
       providers: [
-        provideNoopAnimations(),
         {
           provide: PreferencesService,
           useValue: {

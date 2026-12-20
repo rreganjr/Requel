@@ -26,6 +26,7 @@ import java.util.Map;
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.service.api.dto.AnnotationsDto;
 import com.rreganjr.requel.service.api.dto.EntityReferenceDto;
+import com.rreganjr.requel.service.api.dto.ProjectSearchResultDto;
 import com.rreganjr.requel.service.api.dto.GlossaryTermDto;
 import com.rreganjr.requel.service.api.dto.OpenIssueDto;
 import com.rreganjr.requel.service.api.dto.EntitySourceLinkDto;
@@ -33,6 +34,7 @@ import com.rreganjr.requel.service.api.dto.ExternalSourceDto;
 import com.rreganjr.requel.service.api.dto.ProjectContentDto;
 import com.rreganjr.requel.service.api.dto.ProjectDto;
 import com.rreganjr.requel.service.api.dto.ProjectTreeNodeDto;
+import com.rreganjr.requel.service.api.dto.ServerInfoDto;
 import com.rreganjr.requel.service.api.dto.SourceEntitiesDto;
 
 /**
@@ -82,10 +84,22 @@ public interface QueryGateway {
             long entityId);
 
     /**
-     * Find a project's goals / stories / actors / use cases / scenarios / glossary terms whose
-     * name contains {@code query} (case-insensitive), as {@link EntityReferenceDto}s.
+     * #504: a project's requirements and issues whose name or text contains {@code query}
+     * (ignoring case, at least 2 characters), the first {@code ProjectSearchService.DEFAULT_LIMIT}
+     * of them. See {@link #searchProjectEntities(String, String, String, Integer, Integer)}.
      */
-    List<EntityReferenceDto> searchProjectEntities(String projectName, String query);
+    default List<ProjectSearchResultDto> searchProjectEntities(String projectName, String query) {
+        return searchProjectEntities(projectName, query, null, null, null);
+    }
+
+    /**
+     * #504: a project's goals, stories, actors, use cases, scenarios, steps, glossary terms and
+     * stakeholders whose name or text contains {@code query}, and its issues whose text does:
+     * name matches first, then by type, then creation; {@code offset} and {@code limit} (default
+     * 200, at most 1000) page through them. {@code entityType} (optional) keeps one type.
+     */
+    List<ProjectSearchResultDto> searchProjectEntities(String projectName, String query,
+            String entityType, Integer offset, Integer limit);
 
     /**
      * A composite context bundle for a project: its summary, content tree, glossary, and open
@@ -117,6 +131,21 @@ public interface QueryGateway {
     }
 
     /**
+     * Issue #580: a project in the compact shape an agent building a model from it needs: each
+     * entity with its id, key, name, text and tags, relations by key and name, steps inside their
+     * scenario with their role, and no annotations, versions or stakeholders.
+     *
+     * @param entityTypes a comma-separated subset of goals, actors, stories, useCases, scenarios
+     *                    and glossary, any case; null for all
+     * @throws ProjectContentTooLargeException when the read is over the configured cap
+     */
+    default com.rreganjr.requel.service.api.dto.ProjectModelDto getProjectModel(String projectName,
+            String entityTypes) {
+        throw new UnsupportedOperationException(
+                "getProjectModel is not supported by this gateway");
+    }
+
+    /**
      * Issue #272: a project's external source by system and external id (exact), or null when the
      * project has none. Its {@code contentHash} is the version last recorded, so comparing it with
      * the source's current hash tells a changed source from an unchanged one without reading any
@@ -140,6 +169,97 @@ public interface QueryGateway {
      * Issue #273: every source and reference of the project, with link counts and the precedence
      * between them.
      */
+    /**
+     * #497: what references each goal, and the requirements nothing traces to or from (stories
+     * without goals, actors nothing uses, scenarios no use case reaches, and so on).
+     */
+    default com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName) {
+        return getTraceability(projectName, null);
+    }
+
+    /**
+     * #586: the same, keeping only the gaps of the given kinds.
+     *
+     * @param kinds a comma-separated list of gap kinds, or null for every kind; an unknown kind
+     *              is refused with the valid kinds
+     */
+    default com.rreganjr.requel.service.api.dto.TraceabilityDto getTraceability(String projectName,
+            String kinds) {
+        throw new UnsupportedOperationException("getTraceability is not supported by this gateway");
+    }
+
+    /**
+     * #575: a UML diagram as Mermaid or PlantUML text: the project's use case diagram (type
+     * {@code usecases}), or an {@code activity} or {@code sequence} diagram of a use case's
+     * scenario. #577: type {@code goals} is the goal graph, of the whole project or around one
+     * goal.
+     *
+     * @param useCase    the use case's id or key; required for activity and sequence
+     * @param scenarioId one of the use case's scenarios; null for its primary scenario
+     * @param goal       #577: the goal to draw the goal graph around, by id or key; null for
+     *                   every goal
+     * @param depth      #577: how many relations out from {@code goal} (1 to 3); null for 1
+     * @param system     #585: for {@code context} and {@code container}, the system, by id or key
+     * @param format     {@code mermaid} (the default when null), {@code plantuml}, or for the C4
+     *                   views {@code c4plantuml}
+     */
+    default com.rreganjr.requel.service.api.dto.DiagramDto getDiagram(String projectName,
+            String type, String useCase, Long scenarioId, String goal, Integer depth,
+            String system, String format) {
+        throw new UnsupportedOperationException("getDiagram is not supported by this gateway");
+    }
+
+    /**
+     * #542: the entity with this key (any case, with Crockford's look-alikes), as its type, id,
+     * name and key.
+     */
+    default com.rreganjr.requel.service.api.dto.EntityReferenceDto getEntityByKey(
+            String projectName, String key) {
+        throw new UnsupportedOperationException("getEntityByKey is not supported by this gateway");
+    }
+
+    /**
+     * #496: run one of the project's report generators and return its document.
+     *
+     * @param generator  the generator's id, built-in key ({@code gherkin}, {@code ticket-markdown},
+     *                   {@code project-html}, {@code reqif}, {@code requirements-ears}, {@code agents-md}, {@code structurizr-dsl}, {@code design-md}, {@code tasks-md}) or name, any
+     *                   case
+     * @param parameters the generator's own parameters, such as the Gherkin generator's
+     *                   {@code tag}; null or empty for none
+     */
+    default com.rreganjr.requel.service.api.dto.ReportOutputDto runReport(String projectName,
+            String generator, java.util.Map<String, String> parameters) {
+        throw new UnsupportedOperationException("runReport is not supported by this gateway");
+    }
+
+    /** #500: the project's baselines, newest first. */
+    default java.util.List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(
+            String projectName) {
+        throw new UnsupportedOperationException("listBaselines is not supported by this gateway");
+    }
+
+    /**
+     * #500: what changed from baseline {@code from} to {@code to}, another baseline's id or
+     * {@code "now"} (null means now).
+     */
+    default com.rreganjr.requel.service.api.dto.BaselineDiffDto diffBaselines(String projectName,
+            Long from, String to) {
+        throw new UnsupportedOperationException("diffBaselines is not supported by this gateway");
+    }
+
+    /** #503: the project's document import sessions, newest first, without candidates. */
+    default java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
+            String projectName) {
+        throw new UnsupportedOperationException(
+                "listImportSessions is not supported by this gateway");
+    }
+
+    /** #503: a document import session with its candidates. */
+    default com.rreganjr.requel.service.api.dto.ImportSessionDto getImportSession(
+            String projectName, Long sessionId) {
+        throw new UnsupportedOperationException("getImportSession is not supported by this gateway");
+    }
+
     default com.rreganjr.requel.service.api.dto.ProjectSourcesDto listSources(String projectName) {
         throw new UnsupportedOperationException("listSources is not supported by this gateway");
     }
@@ -156,5 +276,20 @@ public interface QueryGateway {
             long entityId) {
         throw new UnsupportedOperationException(
                 "getEntitySources is not supported by this gateway");
+    }
+
+    /** Issue #449: the version (and commit and build time) of the Requel server answering. */
+    /** #514: the domains loaded on the server, by name. */
+    default List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
+        throw new UnsupportedOperationException("listDomains is not supported by this gateway");
+    }
+
+    /** #514: one domain, by key, with its base set and question tree. */
+    default com.rreganjr.requel.service.api.dto.DomainDto getDomain(String key) {
+        throw new UnsupportedOperationException("getDomain is not supported by this gateway");
+    }
+
+    default ServerInfoDto getServerInfo() {
+        throw new UnsupportedOperationException("getServerInfo is not supported by this gateway");
     }
 }

@@ -28,10 +28,18 @@ import jakarta.validation.constraints.NotBlank;
  * Input for copying a bundled assistant definition into a project to customize it (issue #264).
  * Needs AssistantDefinition[Edit].
  */
-@CommandDescription("Copies a bundled AI assistant definition into the project so it can be"
-        + " customized there. The copy records the bundled version it came from.")
+@CommandDescription("Copies the definition a project sees below its own - its organization's,"
+        + " else the bundled one - into the project so it can be customized there. The copy"
+        + " records the layer and version it came from. With organizationName instead of"
+        + " projectName (SystemAdmin only, #370) it copies a bundled definition into the"
+        + " organization.")
 public record ForkAssistantDefinitionInput(
-        @NotBlank String projectName,
-        @NotBlank String key
+        String projectName,
+        @NotBlank String key,
+        String organizationName
 ) {
+    /** A project's fork (before #370's organizationName). */
+    public ForkAssistantDefinitionInput(String projectName, String key) {
+        this(projectName, key, null);
+    }
 }

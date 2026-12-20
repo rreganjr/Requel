@@ -4,13 +4,14 @@ Web-based requirements management: goals, stories, actors, scenarios and use cas
 issue/position/argument discussion layer and automated NLP and AI review.
 
 - Source and full docs: https://github.com/rreganjr/Requel
-- Install guide (Compose, Docker, jar, upgrading, settings): https://github.com/rreganjr/Requel/blob/v2.1.1/doc/guides/INSTALL.md
+- Install guide (Compose, Docker, jar, upgrading, settings): https://github.com/rreganjr/Requel/blob/v2.2.0/doc/guides/INSTALL.md
 
 ## Tags
 
 | Tag | What it is |
 |---|---|
-| `latest`, `2.1.1` | Current release. Multi-platform: `linux/amd64` and `linux/arm64` |
+| `latest`, `2.2.0` | Current release. Multi-platform: `linux/amd64` and `linux/arm64` |
+| `2.1.1` | Last 2.1 release |
 | `2.1.0` | Earlier 2.1 release; its MCP server leaks a database connection per tool call, fixed in 2.1.1 |
 | `2.0.3` | Last 2.0 release |
 | `2.0.2`, `2.0.1`, `2.0.0` | Earlier 2.0 releases; see [Security](#security) |
@@ -44,7 +45,7 @@ Upgrading from 2.0.2 or earlier signs everyone out once.
 
 ```bash
 mkdir requel && cd requel
-curl -fsSLO https://raw.githubusercontent.com/rreganjr/Requel/v2.1.1/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/rreganjr/Requel/v2.2.0/docker-compose.yml
 echo "REQUEL_JWT_SECRET=$(openssl rand -base64 48)" > .env
 docker compose up -d
 docker compose logs -f web     # Ctrl-C once "Started Application" appears
@@ -72,7 +73,7 @@ docker run -d --name requel --network requel-net -p 8080:8080 --restart unless-s
   -e SPRING_DATASOURCE_PASSWORD=change-me \
   -e "REQUEL_JWT_SECRET=$(openssl rand -base64 48)" \
   -e "_JAVA_OPTIONS=-Xmx2g" \
-  rreganjr/requel:2.1.1
+  rreganjr/requel:2.2.0
 
 docker logs -f requel          # Ctrl-C once "Started Application" appears
 ```
@@ -83,7 +84,7 @@ and reuse it when you recreate the container.
 
 ## Try the sample project
 
-Download [Requel.xml](https://raw.githubusercontent.com/rreganjr/Requel/v2.1.1/doc/samples/Requel.xml)
+Download [Requel.xml](https://raw.githubusercontent.com/rreganjr/Requel/v2.2.0/doc/samples/Requel.xml)
 and import it from **Projects → Import**.
 
 ## Settings
@@ -95,10 +96,10 @@ and import it from **Projects → Import**.
 | `REQUEL_JWT_SECRET` | none: required | Signs login tokens; at least 32 characters; keep it stable |
 | `SERVER_PORT` | `8080` | HTTP port inside the container |
 | `_JAVA_OPTIONS` | JVM default | Memory, e.g. `-Xmx2g` |
-| `REQUEL_AI_*`, `SPRING_PROFILES_ACTIVE=ai-…` | assistant off | AI review provider; see [AI assistant setup](https://github.com/rreganjr/Requel/blob/v2.1.1/doc/guides/AI_ASSISTANT_SETUP.md) |
+| `REQUEL_AI_*`, `SPRING_PROFILES_ACTIVE=ai-…` | assistant off | AI review provider; see [AI assistant setup](https://github.com/rreganjr/Requel/blob/v2.2.0/doc/guides/AI_ASSISTANT_SETUP.md) |
 
 The full list, including the OAuth settings for MCP clients and `requel-cli`, is in the
-[install guide](https://github.com/rreganjr/Requel/blob/v2.1.1/doc/guides/INSTALL.md#configuration-reference).
+[install guide](https://github.com/rreganjr/Requel/blob/v2.2.0/doc/guides/INSTALL.md#configuration-reference).
 Don't set `SPRING_PROFILES_ACTIVE=dev`: it is for developing Requel and opens unauthenticated
 reset endpoints.
 
@@ -106,13 +107,13 @@ reset endpoints.
 
 Back up the database first (`mysqldump --single-transaction requel > requel-backup.sql`).
 
-- **From 2.0.x:** change the image tag and recreate the container. Flyway applies the new migrations. Upgrading
+- **From 2.0.x or 2.1.x:** change the image tag and recreate the container. Flyway applies the new migrations. Upgrading
   from 2.0.2 or earlier signs everyone out once; sign in again.
-- **From 1.2:** start 2.1 on the same MySQL 8.4 database; it migrates in place on first start.
+- **From 1.2:** start 2.2 on the same MySQL 8.4 database; it migrates in place on first start.
 - **From 1.0.1, 1.0.2 or 1.1.0:** start once with `REQUEL_UPGRADE_FROM_1X=true` to upgrade the
   database in place (a 1.0.x database moves from MySQL 5.x to 8.4 by dump/load first). Without
   it, Requel refuses to start on these databases and leaves them untouched. Details in the
-  [install guide](https://github.com/rreganjr/Requel/blob/v2.1.1/doc/guides/INSTALL.md#upgrading).
+  [install guide](https://github.com/rreganjr/Requel/blob/v2.2.0/doc/guides/INSTALL.md#upgrading).
 
 ## Before you expose it
 

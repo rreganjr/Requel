@@ -1,3 +1,4 @@
+import { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import {
   createProject, deleteProject,
@@ -8,6 +9,25 @@ import {
 } from './fixtures/api-helper';
 
 const PROJECT_NAME = `e2e-open-issues-${Date.now()}`;
+
+/**
+ * Pick a severity in the min-severity dropdown. The #338 test hung in CI on a later pick: the
+ * list from the previous pick was still closing, so a click either missed the trigger or hit an
+ * option of the closing list, which then detached and left the click waiting until the test
+ * timed out. So: wait for any open list to close (Escape if it is still open), open the dropdown,
+ * click the option with a short timeout, and retry the whole pick if any step misses.
+ */
+async function pickSeverity(page: Page, label: string): Promise<void> {
+  const listbox = page.getByRole('listbox');
+  await expect(async () => {
+    if (await listbox.count() > 0) {
+      await page.keyboard.press('Escape');
+    }
+    await expect(listbox).toHaveCount(0, { timeout: 2000 });
+    await page.getByTestId('open-issues-min-severity').click();
+    await page.getByRole('option', { name: label }).click({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
+}
 
 let goalToCleanup: GoalFixture | null = null;
 let storyToCleanup: StoryFixture | null = null;
@@ -157,18 +177,15 @@ test.describe('Open Issues', () => {
     const ours = page.getByTestId('open-issue-text').filter({ hasText: tag });
     await expect(ours).toHaveCount(3);
 
-    await page.getByTestId('open-issues-min-severity').click();
-    await page.getByRole('option', { name: 'High only' }).click();
+    await pickSeverity(page, 'High only');
     await expect(ours).toHaveCount(1);
     await expect(ours).toHaveText(highText);
 
-    await page.getByTestId('open-issues-min-severity').click();
-    await page.getByRole('option', { name: 'Medium and up' }).click();
+    await pickSeverity(page, 'Medium and up');
     await expect(ours).toHaveCount(2);
     await expect(page.getByTestId('open-issue-text').filter({ hasText: lowText })).toHaveCount(0);
 
-    await page.getByTestId('open-issues-min-severity').click();
-    await page.getByRole('option', { name: 'All severities' }).click();
+    await pickSeverity(page, 'All severities');
     await expect(ours).toHaveCount(3);
     expect(loads).toBe(1);
 

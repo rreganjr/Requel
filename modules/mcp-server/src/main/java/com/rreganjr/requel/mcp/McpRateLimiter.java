@@ -22,8 +22,8 @@ package com.rreganjr.requel.mcp;
 
 /**
  * SPI seam for per-client rate limiting of MCP tool calls (issue #69 Slice 5). Invoked once per
- * tool call at the single chokepoint ({@link McpReadService#callTool}), so it covers every
- * transport (the hand-rolled JSON-RPC server and the Spring AI MCP server). The default
+ * tool call at the single chokepoint ({@link McpReadService#callTool}), so it covers every tool
+ * call and resource read on the Streamable HTTP transport, the only one since #98. The default
  * {@link NoOpMcpRateLimiter} allows everything; a real limiter (e.g. token bucket keyed by client
  * or authenticated user) can be dropped in later as a {@code @Primary} bean with no call-site
  * change.

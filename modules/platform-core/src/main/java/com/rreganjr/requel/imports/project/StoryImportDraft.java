@@ -29,6 +29,10 @@ import java.util.Set;
  * Format-agnostic representation of a story import payload.
  */
 public class StoryImportDraft {
+    /** #501: the review status and approval, or null for a draft / an older export. */
+    private final ReviewImportState review;
+    /** #542: the key the export recorded, or null for an older export. */
+    private final String entityKey;
     private final String externalId;
     private final String createdByExternalId;
     private final String name;
@@ -36,11 +40,15 @@ public class StoryImportDraft {
     private final String storyType;
     private final String primaryActorExternalId;
     private final Set<String> goalExternalIds;
+    /** #578: the scenarios that realize the story, in order. */
+    private final java.util.List<String> scenarioExternalIds;
     private final Set<String> actorExternalIds;
     private final Set<String> annotationExternalIds;
     private final Set<String> glossaryTermExternalIds;
 
     private StoryImportDraft(Builder builder) {
+        this.review = builder.review;
+        this.entityKey = builder.entityKey;
         this.externalId = builder.externalId;
         this.createdByExternalId = builder.createdByExternalId;
         this.name = builder.name;
@@ -48,6 +56,7 @@ public class StoryImportDraft {
         this.storyType = builder.storyType;
         this.primaryActorExternalId = builder.primaryActorExternalId;
         this.goalExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.goalExternalIds));
+        this.scenarioExternalIds = java.util.List.copyOf(builder.scenarioExternalIds);
         this.actorExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.actorExternalIds));
         this.annotationExternalIds =
                 Collections.unmodifiableSet(new HashSet<>(builder.annotationExternalIds));
@@ -81,6 +90,10 @@ public class StoryImportDraft {
         return goalExternalIds;
     }
 
+    public java.util.List<String> getScenarioExternalIds() {
+        return scenarioExternalIds;
+    }
+
     public Set<String> getActorExternalIds() {
         return actorExternalIds;
     }
@@ -93,11 +106,37 @@ public class StoryImportDraft {
         return glossaryTermExternalIds;
     }
 
+    /** #501: null when the export recorded no review status (a draft). */
+    public ReviewImportState getReview() {
+        return review;
+    }
+
+    /** #542: null when the export recorded no key. */
+    public String getEntityKey() {
+        return entityKey;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
 
     public static final class Builder {
+        private ReviewImportState review;
+
+        /** #501 */
+        public Builder review(ReviewImportState review) {
+            this.review = review;
+            return this;
+        }
+
+        private String entityKey;
+
+        /** #542 */
+        public Builder entityKey(String entityKey) {
+            this.entityKey = entityKey;
+            return this;
+        }
+
         private String externalId;
         private String createdByExternalId;
         private String name;
@@ -105,6 +144,7 @@ public class StoryImportDraft {
         private String storyType;
         private String primaryActorExternalId;
         private Set<String> goalExternalIds = new HashSet<>();
+        private java.util.List<String> scenarioExternalIds = new java.util.ArrayList<>();
         private Set<String> actorExternalIds = new HashSet<>();
         private Set<String> annotationExternalIds = new HashSet<>();
         private Set<String> glossaryTermExternalIds = new HashSet<>();
@@ -136,6 +176,13 @@ public class StoryImportDraft {
 
         public Builder primaryActorExternalId(String primaryActorExternalId) {
             this.primaryActorExternalId = primaryActorExternalId;
+            return this;
+        }
+
+        public Builder scenarioExternalIds(java.util.List<String> scenarioExternalIds) {
+            if (scenarioExternalIds != null) {
+                this.scenarioExternalIds.addAll(scenarioExternalIds);
+            }
             return this;
         }
 

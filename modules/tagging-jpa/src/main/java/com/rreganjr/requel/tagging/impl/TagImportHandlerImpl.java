@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import com.rreganjr.platform.identity.User;
+import com.rreganjr.repository.jpa.EntityProxyInterceptor;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.tagging.Tag;
@@ -85,8 +86,11 @@ public class TagImportHandlerImpl implements TagImportHandler {
 			}
 		}
 
-		TagImpl managed = (TagImpl) tagRepository.get(tag);
-		managed.getTaggables().add(target);
+		// #517: the repository hands back a proxy unless a command or an initializer is on the
+		// stack (DomainObjectWrappingAdvice), and a taggable added through the proxy's collection is
+		// lost. Work on the entity itself, as JpaAssistantIdentities does.
+		TagImpl managed = (TagImpl) EntityProxyInterceptor.unwrap(tagRepository.get(tag));
+		managed.getTaggables().add(EntityProxyInterceptor.unwrap(target));
 		tagRepository.merge(managed);
 	}
 

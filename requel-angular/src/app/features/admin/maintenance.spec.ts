@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { MaintenanceComponent } from './maintenance';
 import { MaintenanceService } from '../../core/maintenance.service';
@@ -28,7 +27,6 @@ describe('MaintenanceComponent (issue #256)', () => {
     TestBed.configureTestingModule({
       imports: [MaintenanceComponent],
       providers: [
-        provideNoopAnimations(),
         { provide: MaintenanceService, useValue: maintenanceServiceMock },
         { provide: MessageService, useValue: { add: vi.fn() } },
       ],
@@ -50,6 +48,12 @@ describe('MaintenanceComponent (issue #256)', () => {
     return vi.spyOn(cs, 'confirm').mockImplementation((conf: any) =>
       accept ? conf.accept?.() : undefined);
   }
+
+  it('renders in the shared list frame, the repair task in the card (#528)', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('app-list-page h1')?.textContent).toContain('Maintenance');
+    expect(el.querySelector('app-list-page app-card [data-testid="repair-stakeholders-task"]')).not.toBeNull();
+  });
 
   it('repairs one project without confirming when a name is given', async () => {
     const confirm = stubConfirm(true);

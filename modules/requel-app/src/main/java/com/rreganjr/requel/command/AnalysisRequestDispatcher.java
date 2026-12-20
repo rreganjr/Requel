@@ -63,7 +63,7 @@ public class AnalysisRequestDispatcher {
 	 * are not analyzed.
 	 */
 	static final List<String> PROJECT_ANALYSIS_TYPES = List.of("Goal", "Story", "Actor",
-			"UseCase", "Scenario", "Step", "GlossaryTerm");
+			"UseCase", "Scenario", "Step", "GlossaryTerm", "SolutionElement", "ModelRelationship");
 
 	private final AssistantDispatcher assistantDispatcher;
 	private final UserRepository userRepository;
@@ -142,6 +142,20 @@ public class AnalysisRequestDispatcher {
 		UserRef triggeringUserRef = new UserRef(triggeringUser.getId(), triggeringUser.getUsername());
 		assistantDispatcher.dispatch(new AnalysisRequest(targetRef, EntityRef.of("Project", projectId),
 				triggeringUserRef, assistantUserRef(), taskType, Locale.getDefault(), Map.of()));
+	}
+
+	/**
+	 * #503: dispatch a run on {@code targetRef} of {@code projectId} for {@code taskType}, on
+	 * behalf of {@code triggeringUser}: a document import's extraction, whose target is its session.
+	 *
+	 * @return the id of the run queued, or null when the dispatcher refused it
+	 */
+	public String dispatchTo(EntityRef targetRef, Long projectId, User triggeringUser,
+			String taskType) {
+		UserRef triggeringUserRef = new UserRef(triggeringUser.getId(), triggeringUser.getUsername());
+		return runId(assistantDispatcher.dispatch(new AnalysisRequest(targetRef,
+				EntityRef.of("Project", projectId), triggeringUserRef, assistantUserRef(), taskType,
+				Locale.getDefault(), Map.of())));
 	}
 
 	/**
