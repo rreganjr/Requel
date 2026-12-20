@@ -1,0 +1,41 @@
+# #635 Baseline history redesign implementation plan
+
+https://github.com/rreganjr/Requel/issues/635
+
+Target release **2.3**. Base implementation on `release/2.3`. The approved mockups are attached to the issue and available locally in `tmp/baseline-history-ux/`.
+
+## Summary
+
+Make the existing Baselines page a history of saved project versions. Show when and why each snapshot was taken, make comparison with the current project a row action, and show the direction of a comparison between two saved baselines before opening the diff.
+
+| View | Mockup |
+| --- | --- |
+| Newest-first history, grouped by month | `01-baseline-history.png` |
+| From and To selection with matching history rows highlighted | `02-compare-two-baselines.png` |
+| Take baseline dialog with name and retention explanation | `03-take-baseline.png` |
+
+## 1. Baseline history
+
+- Keep `/projects/:name/baselines` and the existing project workspace link. Use **Baseline history** as the page heading and link back to the project overview. Coordinate the wording and the Project tools entry with #615.
+- Update `BaselineListComponent` using the shared page, filter, and table conventions from #632. Group by calendar month in the same time zone used for row timestamps. Order newest first and retain the baseline ID as a stable tie-breaker for matching timestamps. If the list is paginated, keep the month label visible at the start of every page.
+- Use `BaselineService.list` and `BaselineDto`. Show the timestamp, display name, capture reason, and creator. Render a descriptive label for an unnamed daily or before-import snapshot, and use **Requel** when there is no user. Keep the capture reason on a named automatic snapshot. Provide name and metadata filtering and **All**, **Named**, and **Unnamed** views based on whether the snapshot has a name.
+- Explain that named baselines are kept until deleted and that Requel retains a limited number of unnamed automatic snapshots. Keep the existing pruning rules. Distinguish an empty history, no filter matches, and a load failure with retry. Show a filtered count when a filter is applied.
+
+## 2. Comparison entry points
+
+- Move **Compare with current** out of the row menu. Open the existing compare route with the baseline ID as `from` and `to=now`. Keep comparison available wherever the user has baseline read access.
+- **Compare two baselines** opens a panel above history with labeled **From** and **To** selectors and highlights the corresponding visible rows. List baselines by timestamp with both name or fallback label and time so duplicate names and unnamed snapshots are distinguishable. Require two distinct baselines from the current project. Submit the IDs in the order shown and use the existing comparison route and diff service.
+- Keep selector choices independent of the history filter so hiding a row leaves the chosen comparison intact. If a chosen baseline disappears after refresh, clear that choice and show a message. When a baseline is deleted or pruned before the diff loads, offer a route back to history to select another. Preserve history filter and comparison state on return using the existing route and list state patterns. Keep direct comparison links working.
+
+## 3. Capture and existing actions
+
+- Keep **Take baseline** visible for users with `Project[Edit]`. Open the name dialog, require a nonblank name, explain retention, and reuse the existing `CreateBaseline` command. Disable duplicate submission and keep the entered name if saving fails. On success, refresh the history, identify the newly created baseline, and provide clear feedback if the active filter hides it.
+- Keep **Download XML**, **Name baseline** or **Rename**, **Restore as a new project**, and **Delete** available from the row menu as permitted today. Naming a daily or before-import snapshot keeps it with named baselines while preserving the original capture reason. Keep the existing confirmations and the separate create-project permission for restoring a copy.
+- This ticket covers history and the entry points into the existing comparison. Restore over the current project remains in #610. The comparison results layout and baseline storage contracts stay outside this ticket.
+
+## Verification
+
+- Extend the existing `baseline-list.spec.ts` and baseline browser coverage. Check month boundaries, timestamp ties, named automatic snapshots, duplicate names, filters and counts, and keyboard use in the list and dialogs. Check a narrow screen and load, empty, and no-match states.
+- Compare a baseline with the current project and compare two saved versions. Verify the displayed direction matches the route, Back restores history context, and a missing or expired baseline can be replaced by a new selection.
+- Take and name baselines as an editor. Exercise blank input, cancel, successful capture, and failure with the draft intact. Verify the automatic snapshot keeps its original reason after naming.
+- Check baseline comparison and XML download with a project reader. Verify create, rename, delete, and restore-as-copy still follow their existing permission rules. Confirm the restore-as-copy path opens the new project.
