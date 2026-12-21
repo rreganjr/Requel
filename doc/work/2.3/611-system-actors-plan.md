@@ -10,15 +10,17 @@ Give an actor a kind, **Person** (the default) or **System**. `C4Workspace` adds
 
 ## Locked decisions
 
-### Proposed, to confirm at sign-off
+### At review (Ron), December 21, 2026
 
-These answer the issue's "Decisions for the review". None is confirmed yet.
+These answer the issue's "Decisions for the review".
 
 1. **A System actor can be a step's named actor and a use case's primary or additional actor.** Requirements text does not change; only the C4 rendering does.
 2. **"Propose a model" (#587) does not set the kind in this ticket.** It may mention in its evidence that an actor looks like a system. Suggesting a change to an existing actor is a different kind of proposal and can follow.
 3. **The field is `kind`**, with values `PERSON` and `SYSTEM`, shown as **Person** and **System**. It parallels `SolutionElementKind`, and "kind" is what #630 and #637 already call it.
 
 ### My calls
+
+Ron confirmed the name-clash rule and the version 3 to 4 update on December 21, 2026.
 
 - **Migration:** the next integer after `V59` when the PR is ready, `ALTER TABLE actors ADD COLUMN kind varchar(16) NOT NULL DEFAULT 'PERSON'`. Existing actors become Person.
 - **XML:** an optional `kind` attribute on `actor` in `project.xsd` and `domain.xsd`. Absent means Person, so older files import unchanged.
