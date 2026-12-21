@@ -41,3 +41,13 @@ Match the page title to **Reports** in project navigation. Help users choose a r
 - Verify a no-parameter report sends one generation request and starts the correct browser download. Verify a parameterized report generates once, displays the exact filename, and can download the same output without another request.
 - Run Gherkin with a tag, a category-qualified tag, and a blank value. Verify a custom report with multiple parameters and confirm runs from the list and editor have matching behavior. Check that running the saved template leaves unsaved editor edits intact.
 - Check a server validation error, an explained report failure, and a generic network error. Verify parameter retention, retry, deliberate regeneration after editing, and dismissal or project changes during a pending run. Check focus return, narrow layouts, and a project reader's ability to run and download reports.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #632 (list layout) and #643.
+- **Hands off to:** None.
+- **Touches:** Frontend only.
+- **Existing Playwright coverage to update in the same PR:** `reports`, `gherkin-export-496`, `reqif-export-512`, `agents-export-579`; page object `ReportEditorPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
