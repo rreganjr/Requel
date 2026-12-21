@@ -12,9 +12,9 @@ Two existing commands already do each half. `DeleteProjectCommandImpl` deletes a
 
 ## Locked decisions
 
-### Proposed, to confirm at sign-off
+### At review (Ron), December 21, 2026
 
-These answer the issue's "Decisions for the review". None is confirmed yet.
+These answer the issue's "Decisions for the review".
 
 1. **Requirements content is always restored whole:** goals, stories, actors, use cases, scenarios and steps, glossary terms, solution elements and relationships, report generators, applied domains, external sources and their links, review status, and the annotations on all of them. There is no partial rollback of requirements, because the items depend on each other.
 2. **Five project settings are restored only when chosen in the dialog.** Each is a checkbox, and each is in the baseline export already:
@@ -25,13 +25,15 @@ These answer the issue's "Decisions for the review". None is confirmed yet.
    - **Ignored findings**
 
    Unchecked, the project keeps what it has now. Checked, that part is replaced with the baseline's. This covers both cases: a rollback that must not disturb who has access, and a rollback whose purpose is to undo a bad stakeholder or permission change.
-3. **Ids and keys:** content comes back as new rows. Keys (#542) come from the baseline, so citations by key still resolve. A bookmarked URL with an entity id stops resolving. Matching rows by key to keep ids is out of scope.
+3. **Ids and keys:** content comes back as new rows. Keys (#542) come from the baseline, so citations by key still resolve. A bookmarked URL with an entity id stops resolving, because item routes take the numeric id today. Matching rows by key to keep ids is out of scope. Links that use the key in place of the id would survive a restore; that is proposed as its own ticket.
 4. **Permission:** `Project[Delete]` or system admin, the requirement `DeleteProjectCommandImpl` uses, because the command deletes everything the project holds.
 5. **Running work:** queued and running assistant runs and open import sessions for the project are cancelled before the delete. The command holds the project row's write lock (`AssistantProjectGate`) so a late assistant write cannot land in the middle.
 6. **Confirmation:** a dialog naming the baseline and its date, with the five checkboxes, saying a `PRE_RESTORE` baseline is taken first and that open import reviews are discarded. When **Stakeholders and project access** is checked, the dialog lists who would gain, lose, or change access before the user confirms.
 7. **Defaults:** all five are unchecked. The `PRE_RESTORE` baseline holds all five, so a restore with the wrong choices can be undone.
 
 ### My calls
+
+Ron confirmed these on December 21, 2026.
 
 - **No migration.** `project_baselines.trigger_type` is `varchar(16)` with no check constraint, and `PRE_RESTORE` is 11 characters.
 - `PRE_RESTORE` is automatic and unnamed, so it is pruned with the others under `requel.baselines.auto.keep`.
