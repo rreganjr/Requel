@@ -62,3 +62,15 @@ Keep the wizard. Put the starting choice first, put Tags last, and send idea and
 - Check both existing-project import entry links, selected-mode styling, mode-local drafts, staged uploads, pasted-text validation, re-import with the same source title, and existing domain cueing and permissions.
 - Verify through the shared review tests that decision changes survive reload, an idea's assumptions and a document's revision comparison remain visible, unchanged items stay out of apply totals, and applying a subset preserves actionable pending work. Check that a later apply cannot reapply completed work and that model proposals still work.
 - Manually check both themes and narrow widths. Walk from a new idea and a new document into review, then apply a subset and resume. Verify the result counts and the project items changed. Repeat from **Expand from an idea** and **Import from a document** in Project tools.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #615 (Project tools) and #643.
+- **Hands off to:** #637 replaces the domain choice on Starting point and the **Add a domain** picker with its shared preview.
+- **Touches:** Backend and frontend. The opt-in partial apply changes the import session contract in `modules/**`, so the gate includes `mvn clean verify`. Confirm at ticket review whether retaining pending candidates changes stored session data and needs a migration.
+- **Existing Playwright coverage to update in the same PR:** `form-wizard`, `projects`, `document-import-503`, `document-import-563`, `draft-from-idea-511`, `domains-516`, `propose-model-587`; page objects `FormWizardPage`, `wizard`, `ProjectsPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Decide at ticket review:**
+  - How a retried follow-up avoids a second project or import: a request identity in the command stack, or client-side guards only. Section 1 leaves this as "where the command stack supports it".
