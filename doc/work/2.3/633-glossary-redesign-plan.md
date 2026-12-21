@@ -22,8 +22,8 @@ Make Glossary a place to look up project terminology and see where it is used. O
 
 ## 2. Term reader and editor
 
-- Keep the current saved-term and new-term links. Open a saved term on **Definition** with its review status and links to its alternate names or preferred term. Put references in **Used in** and reuse existing annotation and discussion controls in **Notes & issues**. Preserve deep links to annotations and review actions as the content moves.
-- Open the editable form through **Edit term** for users allowed to edit glossary terms. Keep `TermService.saveTerm`, validation, dirty-form protection, and the existing create and delete behavior. Label the existing `canonicalTermId` selector **Preferred term**. Save or cancel returns to the term's definition. Preserve server rules for linking alternates and for retaining a previous name after a substantive rename, including case-only and name-collision handling.
+- Keep the current saved-term and new-term links. Open a saved term on **Definition**, landing by permission. A user who cannot edit glossary terms sees the definition as a static page with its review status and links to its alternate names or preferred term (`02-glossary-definition.png`). A user who can edit lands on the **Edit term** form on the same tab, with the same links (`03-glossary-edit-alternate.png`). Put references in **Used in** and reuse existing annotation and discussion controls in **Notes & issues**. Preserve deep links to annotations and review actions as the content moves.
+- Show the **Edit term** form directly to users allowed to edit glossary terms. There is no separate Edit action. Keep `TermService.saveTerm`, validation, dirty-form protection, and the existing create and delete behavior. Label the existing `canonicalTermId` selector **Preferred term**. Saving keeps the user on the form with the saved values. Preserve server rules for linking alternates and for retaining a previous name after a substantive rename, including case-only and name-collision handling.
 
 ## 3. Usage and wording replacement
 
