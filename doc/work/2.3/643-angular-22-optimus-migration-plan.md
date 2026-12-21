@@ -12,7 +12,7 @@ Use the spike artifacts in `tmp/606-primeng-spike/` as references. Reapply the m
 
 ## 1. Upgrade the dependency graph and tooling
 
-1. Capture the current `release/2.3` frontend build and test baseline. Use the exact Node and npm versions from the build environment when recording install results. Angular 22's supported Node 22 line starts at **22.22.3**, which the Maven frontend plugin already pins. Check the versions used by the GitHub CI, release, and container jobs against the same requirement.
+1. Capture the current `release/2.3` frontend build and test baseline. Use the exact Node and npm versions from the build environment when recording install results. Angular 22's supported Node 22 line starts at **22.22.3**, which the Maven frontend plugin already pins. Check the versions used by the GitHub CI, release, and container jobs against the same requirement. Those three workflows set `node-version: "22"`, which floats. Pin them to the Maven plugin's patch level, or confirm the runner resolves 22.22.3 or later.
 2. Run the [OpenNG migration schematic](https://v1.optimus.openng.org/migration/primeng) with Optimus 1 on the Angular 21 checkout, as tested in #606. Complete the PrimeNG removal in that compatible dependency graph so the later install starts without the outgoing PrimeNG peers. Review the schematic report and keep the source's original formatting where the schematic only reformatted it.
 3. Advance Angular framework, CDK, CLI/build, and TypeScript together with the compatible Optimus 2 and theme package. Review the [Angular 22 upgrade guidance](https://angular.dev/update-guide) and run the applicable Angular CLI migrations. Regenerate the npm lockfile with normal peer checks. Verify that a clean `npm ci` installs the final graph without forced peers and that PrimeNG, PrimeUIX themes, and PrimeIcons are absent from the resolved tree.
 4. Inspect the actual dependency paths behind the existing `glob`, `minimatch`, `tar`, and `beasties` overrides. Remove or adjust each override only after a clean resolution confirms it is redundant or its underlying package has changed. Record the reason for any retained override and confirm the affected build paths still work.
@@ -29,11 +29,11 @@ Angular toolchain references are the [version compatibility table](https://angul
 
 ## 3. Migrate Playwright locators and run the release gates
 
-- Audit the **15 e2e source files** identified in the spike for selectors coupled to library DOM. Replace affected selectors with accessible roles and names, associated labels, or stable application test IDs when a semantic locator is ambiguous. Preserve behavior assertions and exercise shared page objects through their callers.
+- Audit the e2e sources for selectors coupled to library DOM. Count them again on the branch: the proposal estimated about 13 files, this plan first said 15, and a grep of `release/2.3` for `p-` element and class selectors finds 20 of the 53 e2e files, before the page objects. Replace affected selectors with accessible roles and names, associated labels, or stable application test IDs when a semantic locator is ambiguous. Preserve behavior assertions and exercise shared page objects through their callers.
 - Run `npm ci`, lint, both application and spec type checks, development and production builds, and the full non-watch Angular suite. Run the Maven packaging path to verify frontend build integration and that the application JAR serves the compiled frontend and icon assets. Use the repo's CI jobs to verify the builds that produce release artifacts.
 - Run the Spring-backed Playwright suite against an isolated disposable fixture instance. The suite resets test accounts and project fixtures. Include existing flows for sign-in and password changes, sidebar navigation, goal and scenario editors, entity selection, tags, imports, and issue paging and bulk actions.
 - Compare the existing UI before and after with the UI review walk. Check light and dark, alternate primary colors, desktop and narrow widths, keyboard focus, dialogs and stacked overlays, required-field and error messages, and dense list tables. Record screenshot differences and distinguish pre-existing issues by reproducing them on the baseline.
-- Add the per-ticket verification script once the issue number is assigned. Carry forward the #606 checks for the picker and table interactions as migration evidence. The prototype's expanded issue row is exercised in the spike fixture and ships through #622.
+- Add the per-ticket verification script as `tmp/643-verify.sh`. Carry forward the #606 checks for the picker and table interactions as migration evidence. The prototype's expanded issue row is exercised in the spike fixture and ships through #622.
 
 ## Acceptance mapping
 
@@ -42,4 +42,14 @@ Angular toolchain references are the [version compatibility table](https://angul
 | Dependency graph | A clean install uses Angular 22 and Optimus 2 with the OpenNG themes and icons. Package resolution and the Node setup work in the frontend, Maven, and CI paths. |
 | Behavior and appearance | Existing routes and screens remain usable. Appearance settings, overlays, table interactions, icon rendering, and picker focus pass visual and keyboard checks. |
 | Regression coverage | Full frontend and backend-backed browser suites pass. Updated selectors use application semantics and cover the same behaviors. |
-| Handoff | The implementation PR references #606 and the delivery issue. Shared Requel components are ready for #632. |
+| Handoff | The implementation PR references #606 and #643. Shared Requel components are ready for #632. |
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** Nothing. This is the first delivery ticket of 2.3.
+- **Hands off to:** Every redesign builds on it. #632 starts the shared list work from it.
+- **Touches:** Frontend, the Maven frontend build, and the CI workflows. No `modules/**` Java change is expected, but the gate still includes the Maven packaging path.
+- **Existing Playwright coverage to update in the same PR:** Every spec and page object with library-coupled selectors (see section 3).
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
