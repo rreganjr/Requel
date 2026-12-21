@@ -1,0 +1,45 @@
+# #643 Angular 22 and Optimus UI migration plan
+
+Delivery issue [#643](https://github.com/rreganjr/Requel/issues/643). Target **v2.3**. Base the implementation branch on `release/2.3` and land the migration in one PR. This implements the decision from [#606](https://github.com/rreganjr/Requel/issues/606).
+
+## Scope and decisions
+
+Upgrade the existing Requel Angular frontend to Angular 22 and replace PrimeNG 21 with Optimus UI 2, including the OpenNG theme and icon packages. Preserve the current production routes, permissions, service contracts, and user flows. Keep Requel's appearance and public shared-component APIs usable by the page redesigns. Browse and Find (#632) adopts the migrated shared components, and #622 owns shipping the new inline Open Issues discussion.
+
+Start with the versions verified in #606. The spike built Angular framework and CDK **22.3.4**, CLI and build **22.3.2**, TypeScript **6.0.3**, Optimus and its themes **2.2.3**, and OpenNG icons **1.0.0**. It passed **1,840 frontend tests** and all six Chromium fixture checks. The Spring-backed Playwright suite and the visual review of the packaged app are delivery gates.
+
+Use the spike artifacts in `tmp/606-primeng-spike/` as references. Reapply the migration to a fresh issue branch and retain only the dependency, integration, and verification changes needed to ship it. The Material comparison, fixture application, and screenshots remain spike evidence.
+
+## 1. Upgrade the dependency graph and tooling
+
+1. Capture the current `release/2.3` frontend build and test baseline. Use the exact Node and npm versions from the build environment when recording install results. Angular 22's supported Node 22 line starts at **22.22.3**, which the Maven frontend plugin already pins. Check the versions used by the GitHub CI, release, and container jobs against the same requirement.
+2. Run the [OpenNG migration schematic](https://v1.optimus.openng.org/migration/primeng) with Optimus 1 on the Angular 21 checkout, as tested in #606. Complete the PrimeNG removal in that compatible dependency graph so the later install starts without the outgoing PrimeNG peers. Review the schematic report and keep the source's original formatting where the schematic only reformatted it.
+3. Advance Angular framework, CDK, CLI/build, and TypeScript together with the compatible Optimus 2 and theme package. Review the [Angular 22 upgrade guidance](https://angular.dev/update-guide) and run the applicable Angular CLI migrations. Regenerate the npm lockfile with normal peer checks. Verify that a clean `npm ci` installs the final graph without forced peers and that PrimeNG, PrimeUIX themes, and PrimeIcons are absent from the resolved tree.
+4. Inspect the actual dependency paths behind the existing `glob`, `minimatch`, `tar`, and `beasties` overrides. Remove or adjust each override only after a clean resolution confirms it is redundant or its underlying package has changed. Record the reason for any retained override and confirm the affected build paths still work.
+
+Angular toolchain references are the [version compatibility table](https://angular.dev/reference/versions) and the [CLI update reference](https://angular.dev/cli/update).
+
+## 2. Migrate the Requel integration
+
+- Wire `provideOptimus` in the application configuration. Move the Aura preset and the `definePreset` and `updatePrimaryPalette` imports to the OpenNG theme package. Verify `.rq-dark`, the light/dark/system modes, saved appearance preferences, primary palette changes, and the `--p-*` and `--rq-*` tokens that Requel consumes.
+- Load the OpenNG icon stylesheet in `styles.scss`. Keep the existing `pi` glyph classes and verify that the font assets are packaged and load in the browser.
+- Inspect TypeScript imports, Sass, test mocks, and lint configuration for functional PrimeNG references the schematic misses. Update the theme mocks and the rule that enforces per-component imports. Update the existing theme and shared-component guidance to name the new packages where it describes the current implementation.
+- Retain the public contracts of the shared data table, field, dialog, and selector wrappers. Verify selects and menus inside scrollable windows and dialogs, including the existing overlay placement. Carry forward the focused shared entity-picker repair from the spike. Restore focus to a still-present launch control after selection or dismissal, and keep the existing selected and closed outputs consistent for callers.
+- Limit template changes to migration needs. Preserve the original text boundaries in the review status and import review templates. Use the reactive host input in the field-group test so it continues to check that projected rows update on Angular 22.
+
+## 3. Migrate Playwright locators and run the release gates
+
+- Audit the **15 e2e source files** identified in the spike for selectors coupled to library DOM. Replace affected selectors with accessible roles and names, associated labels, or stable application test IDs when a semantic locator is ambiguous. Preserve behavior assertions and exercise shared page objects through their callers.
+- Run `npm ci`, lint, both application and spec type checks, development and production builds, and the full non-watch Angular suite. Run the Maven packaging path to verify frontend build integration and that the application JAR serves the compiled frontend and icon assets. Use the repo's CI jobs to verify the builds that produce release artifacts.
+- Run the Spring-backed Playwright suite against an isolated disposable fixture instance. The suite resets test accounts and project fixtures. Include existing flows for sign-in and password changes, sidebar navigation, goal and scenario editors, entity selection, tags, imports, and issue paging and bulk actions.
+- Compare the existing UI before and after with the UI review walk. Check light and dark, alternate primary colors, desktop and narrow widths, keyboard focus, dialogs and stacked overlays, required-field and error messages, and dense list tables. Record screenshot differences and distinguish pre-existing issues by reproducing them on the baseline.
+- Add the per-ticket verification script once the issue number is assigned. Carry forward the #606 checks for the picker and table interactions as migration evidence. The prototype's expanded issue row is exercised in the spike fixture and ships through #622.
+
+## Acceptance mapping
+
+| Area | Delivery evidence |
+| --- | --- |
+| Dependency graph | A clean install uses Angular 22 and Optimus 2 with the OpenNG themes and icons. Package resolution and the Node setup work in the frontend, Maven, and CI paths. |
+| Behavior and appearance | Existing routes and screens remain usable. Appearance settings, overlays, table interactions, icon rendering, and picker focus pass visual and keyboard checks. |
+| Regression coverage | Full frontend and backend-backed browser suites pass. Updated selectors use application semantics and cover the same behaviors. |
+| Handoff | The implementation PR references #606 and the delivery issue. Shared Requel components are ready for #632. |
