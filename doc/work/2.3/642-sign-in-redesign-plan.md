@@ -15,7 +15,7 @@ Bring sign-in and password changes into the same design as the rest of Requel. K
 
 ## 1. Shared authentication layout
 
-- Use one small layout for `/login` and `/change-password`, outside the authenticated project shell. Reuse the Requel wordmark and colors, plus the shared card, form, button, and error components on the 2.3 component library selected in #606.
+- Use one small layout for `/login` and `/change-password`, outside the authenticated project shell. Reuse the Requel wordmark and colors, plus the shared card, form, button, and error components on Optimus UI, which #643 lands.
 - Keep one heading per page, explicit field labels, visible keyboard focus, password visibility controls, and the current password-manager autocomplete values. Remove the card's fixed minimum width, use a single column on narrow screens, and allow scrolling when the viewport is short or the on-screen keyboard is open. Keep desktop username focus and check on a phone that opening sign-in leaves the keyboard closed until the user taps a field.
 
 ## 2. Sign-in and retry
@@ -39,3 +39,13 @@ Bring sign-in and password changes into the same design as the rest of Requel. K
 | Accessibility and responsive behavior | Check keyboard order, visible focus, announced errors, password visibility, and autofill. Verify the form at desktop and mobile widths and on a short viewport with the keyboard open. |
 
 Extend the existing login and change-password component and accessibility coverage for the changed behavior. No new authentication endpoints are needed.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #643. #641 adds the My account link to the voluntary flow; `/change-password` works without it.
+- **Hands off to:** None.
+- **Touches:** Frontend only.
+- **Existing Playwright coverage to update in the same PR:** `auth`, `change-password`; page object `LoginPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
