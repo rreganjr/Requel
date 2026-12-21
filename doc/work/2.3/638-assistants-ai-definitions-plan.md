@@ -18,7 +18,7 @@ Give project checks, AI definitions, and AI data handling a shared destination u
 
 ## 1. Project checks and the re-run dialog
 
-- Open **Assistants** from Project tools in the Project brief (#615), with **Project checks**, **AI definitions**, and **Data handling** reachable directly. Keep the current definitions and editor URLs working. Use the existing catalog and project setting commands for check toggles. Describe what each automatic check does and group on-demand AI review, policies, and corpus analysis by where they run. Link to Open Issues for findings.
+- Open **Assistants** from Project tools in the Project brief (#615), with **Project checks**, **AI definitions**, and **Data handling** reachable directly. Give it its own route under the project (proposed `/projects/:name/assistants`, with `tab=checks`, `tab=definitions`, and `tab=data-handling`) in place of the panel on the overview. #639 links to the Data handling tab, and #641 reuses the definitions list and editor for organizations. Keep the current definitions and editor URLs working. Use the existing catalog and project setting commands for check toggles. Describe what each automatic check does and group on-demand AI review, policies, and corpus analysis by where they run. Link to Open Issues for findings.
 - **Re-run checks** opens a modal showing eligible automatic checks. Preselect checks that are on in the project and show each stored setting in a separate **Project default** column. Let the user select any available check for this run, including a check whose project default is off. **Reset to defaults** reselects from the loaded project defaults. Keep the run action available when all defaults are off if at least one check is available to select. Disable submission when the selection is empty, and reflect the selected count in the button label.
 - Submit the explicit check IDs with the existing project analysis command. Keep inputs available while a request is rejected or retried, and prevent a second submission while the first is pending. On acceptance, tell users that findings appear in Open Issues as processing completes. Keep project edits under `Project[Edit]`, re-runs under `Annotation[Edit]`, and definition management under `AssistantDefinition[Edit]`.
 
@@ -52,3 +52,13 @@ Give project checks, AI definitions, and AI data handling a shared destination u
 - Extend dispatcher and project analysis tests to cover rejection of empty, unknown, and non-automatic selections; a selected project-off check; a queued selection rebuilt from storage; and a target outside the selected check's scope. Exercise both subset and normal runs. Verify unrelated findings and stored defaults remain intact. Verify caller omission and import-triggered runs still use existing defaults.
 - Check bundled, organization, and project sources and their effective coverage. Compare a project copy with a newer organization definition, including the case in which a formerly bundled copy now sits above an organization definition. Verify revert behavior, stale versions, permission checks, and the organization route.
 - Check external provider permission and masking independently. Verify that denied remote requests and definition-level local-only behavior remain enforced, and that a failed settings change leaves the saved project values visible.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #615 (Project tools), #632 (list patterns), and #643.
+- **Hands off to:** #639 links to Data handling and renames the corpus analysis group. #641 reuses the definitions list and editor.
+- **Touches:** Backend and frontend. `assistantIds` on the project analysis command, the eligibility rule, and the revert-target field change `modules/**`, so the gate includes `mvn clean verify`. No migration expected, since the run store already persists request attributes.
+- **Existing Playwright coverage to update in the same PR:** `org-definitions-370`. No existing e2e covers the project Assistants panel, so add one for the re-run dialog. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
