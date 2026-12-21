@@ -8,7 +8,7 @@ retro.
 ## Summary
 
 This plan covers 29 delivery tickets and the #606 UI library spike. Issue #624
-tracks the release. The planned work totals 202 provisional points, including the spike.
+tracks the release. The planned work totals 205 provisional points, including the spike.
 All of it ships in 2.3. The release has no date and ships when the work is done. Confirm
 estimates during ticket review.
 
@@ -43,7 +43,7 @@ The backend follow-ons can run alongside #643. Complete #611 before the Model pa
 |---|---|---|---|
 | 3 | #611 Actors that are systems, drawn as external software systems in C4 | 5 *est.* | Migration, `project.xsd`, and a Web Application domain version 4. Before #621, so the diagram redesign styles external systems from the start. Plan: `611-system-actors-plan.md`. |
 | 4 | #613 Merge all on a step-sequence issue | 5 *est.* | New position type, resolve command, migration, and `project.xsd` with a round-trip test. Split from #609. Plan: `613-merge-all-steps-plan.md`. |
-| 5 | #610 Restore a baseline over its project | 5 *est.* | Replaces a project's content in one transaction: MySQL IT (Testcontainers), and grep the e2e log for lock waits. New `PRE_RESTORE` trigger, no migration. Plan: `610-restore-baseline-over-project-plan.md`. |
+| 5 | #610 Restore a baseline over its project | 8 *est.* | Replaces a project's content in one transaction, with stakeholders and access, organization, AI definitions, dictionary, and ignored findings each restored only when chosen: MySQL IT (Testcontainers), and grep the e2e log for lock waits. New `PRE_RESTORE` trigger, no migration. Plan: `610-restore-baseline-over-project-plan.md`. |
 
 ### Phase 3 — redesigns
 
@@ -84,9 +84,9 @@ deep links, and permissions to preserve. Start shared UI work from the #643 migr
 | Work | Provisional points |
 |---|---:|
 | Phase 1 UI library, including the completed spike | 7 |
-| Phase 2 model and backend follow-ons | 15 |
+| Phase 2 model and backend follow-ons | 18 |
 | Phase 3 filed redesigns | 180 |
-| **Total planned work** | **202** |
+| **Total planned work** | **205** |
 
 References, Admin and My account, and sign-in add 16 provisional points. Domains (#637) is an epic
 of four tickets totalling 34 points, so the catalog, the new bundle item types, versioned
@@ -104,7 +104,7 @@ candidate findings.
 |---|---|
 | #611 | Proposed in the plan, to confirm at sign-off: a System actor can be a step's or use case's actor; "Propose a model" does not set the kind; the field is `kind` |
 | #613 | Proposed in the plan, to confirm at sign-off: a child table, one row per pairwise merge, chained for three in a row |
-| #610 | Proposed in the plan, to confirm at sign-off: stakeholders, organization, definitions, dictionary and ignored findings are kept; content returns as new rows with the baseline's keys; `Project[Delete]`; running work is cancelled |
+| #610 | Proposed in the plan, to confirm at sign-off: requirements content is always restored whole; stakeholders and access, organization, AI definitions, dictionary and ignored findings are each restored only when checked in the dialog, all unchecked by default; content returns as new rows with the baseline's keys; `Project[Delete]`; running work is cancelled |
 | #619 | How a retried follow-up avoids a second project or import: a request identity in the command stack, or client-side guards only. Whether keeping pending candidates after an apply changes the stored session |
 | #621 | The wire shape for node markers and typed references on the interactive C4 response |
 | #625 | Whether a step can occur twice in one scenario, which decides whether a step reference needs an occurrence |
