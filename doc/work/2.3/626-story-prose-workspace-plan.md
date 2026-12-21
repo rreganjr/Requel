@@ -39,3 +39,14 @@ Stories can contain several paragraphs of narrative and can stand on their own b
 - Open a story with both its owning project and a use case in the reference data. Verify **Used in use cases** lists and counts the use case, and exercise adding and removing one. Confirm the **Goals served** list displays and updates its own links.
 - Verify **Linked scenarios** retains ordering, links to existing editors, and supports creating, linking, and unlinking a scenario. Check the requirements report still uses the stored scenario links for acceptance criteria.
 - Check an assigned and unassigned primary actor, additional actor actions, annotation links, review actions, and stories with no relationships. Verify keyboard focus, both themes, and a narrow layout.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #625 (tab support in the shared editor shell) and #643.
+- **Hands off to:** #627 and #630 reuse the permission-based reader or form landing. Build it in the shared editor shell.
+- **Tabs:** Tabs use the `tab` query parameter through the tab support the first entity-page redesign to land adds to the shared editor shell (#625 in the planned order).
+- **Touches:** Frontend only.
+- **Existing Playwright coverage to update in the same PR:** `stories`, `story-criteria-578`, `dirty-guard`; page object `StoryEditorPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
