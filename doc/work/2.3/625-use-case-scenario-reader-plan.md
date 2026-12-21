@@ -10,7 +10,8 @@ The current Use Case editor puts the primary scenario, diagrams, related require
 
 | View | Mockup |
 | --- | --- |
-| Scenario reader and primary steps | `01-use-case-scenario-reader.png` |
+| Scenario reader and primary steps, for a user who can edit | `01-use-case-scenario-reader.png` |
+| The same reader for a user who cannot edit | `09-use-case-read-only.png` |
 | Activity diagram for the selected scenario | `06-use-case-reader-diagram.png` |
 | Goals, stories, and model relationships | `07-use-case-traceability.png` |
 | Primary and additional actors | `08-use-case-actors.png` |
@@ -20,7 +21,7 @@ The current Use Case editor puts the primary scenario, diagrams, related require
 
 ## 1. Use Case reader
 
-- Keep direct use case URLs and use the saved use case's **Scenarios** view as the landing. Show the name, description, primary actor, and review status in the header. **Edit use case** opens the existing details form, where the available actions and saves follow existing permissions and validation. Keep the existing creation wizard and its association steps.
+- Keep direct use case URLs and use the saved use case's **Scenarios** view as the landing. Show the name, description, primary actor, and review status in the header. **Edit use case** opens the existing details form, where the available actions and saves follow existing permissions and validation. Land by permission. A user who can edit the use case sees the reader with **Edit use case**, **Add scenario**, **Edit scenario**, and **Edit step**. A user who cannot sees the same reader as a static page with none of those actions. Scenario selection, Steps and Diagram, the PlantUML download, the tabs, and links work for both. Keep the existing creation wizard and its association steps.
 - Provide **Scenarios**, **Traceability**, **Actors**, and **Notes & issues** as views of the same use case. Keep the active view and scenario in validated route state so links and browser Back are predictable. Preserve the selected scenario and its Steps or Diagram mode when switching views.
 - List the primary scenario first and label additional scenarios with their stored type, such as **Alternative** or **Exception**. On desktop use a left rail and selected scenario panel. At narrow widths put the selector above the panel with the same available scenarios and actions. If the use case has only additional scenarios, select the first available one. If it has no scenarios, show the existing create and select paths where permitted.
 - Render ordered steps with the actor names resolved for this use case, retaining linked sub-scenarios and step issue indicators where available. Use the existing scenario summary and detail reads via `ScenarioService`. Fetch details for the selected scenario as needed, ignore late results from a previous selection, and provide local loading, no-steps, and retry states. Keep **Add scenario**, including primary create/select and existing additional association management, available to editors. Distinguish an empty scenario from a failed load.
