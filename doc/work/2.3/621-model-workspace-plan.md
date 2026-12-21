@@ -2,7 +2,7 @@
 
 https://github.com/rreganjr/Requel/issues/621
 
-Target release **2.3**. The approved mockups and renderer comparison are attached to the issue and also available in `tmp/model-ux/`.
+Target release **2.3**. Lands after #611, which gives actors a Person or System kind and draws System actors as external software systems. Style and map those nodes from the start. The approved mockups and renderer comparison are attached to the issue and also available in `tmp/model-ux/`.
 
 ## Summary
 
@@ -49,3 +49,15 @@ Today the Model page puts the solution element tree and relationship table above
 - Extend C4 tests to cover marker-to-entity mapping, duplicate labels, boundary versus node selection, and implied or folded relationships. Verify the existing C4 exports and normal diagram endpoints still work. Exercise the pinned renderer with safe text labels and both palettes.
 - Update Model page specs for default and fallback tabs, deep links and Back, shared selection, permission gates, grouping with distinct same-name subjects, and separate failure states. Retain move validation and model proposal coverage.
 - In Release 2.2 or equivalent sample data, switch between the system context and container view, select **Web App**, open its two findings together, and navigate to the existing editor. Follow **Visitor → Web App** to its relationship and check the linked use case. Verify source and both downloads, keyboard selection, zoom/fit, and behavior for an external element without a diagram view. Repeat with a read-only project, a project without an internal system, and an empty model.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #611 (System actors as external software systems) and #643.
+- **Hands off to:** None.
+- **Touches:** Backend and frontend. Node markers and typed references on the interactive C4 response change `modules/**`, so the gate includes `mvn clean verify`. No migration.
+- **Existing Playwright coverage to update in the same PR:** `model-584`, `c4-585`, `propose-model-587`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Decide at ticket review:**
+  - The wire shape for markers and typed references: an additive field on the interactive C4 view read, or a separate read.
