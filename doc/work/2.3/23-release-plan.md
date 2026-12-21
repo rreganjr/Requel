@@ -102,7 +102,6 @@ candidate findings.
 
 | Issue | Decision |
 |---|---|
-| #611 | Proposed in the plan, to confirm at sign-off: a System actor can be a step's or use case's actor; "Propose a model" does not set the kind; the field is `kind` |
 | #613 | Proposed in the plan, to confirm at sign-off: a child table, one row per pairwise merge, chained for three in a row |
 | #610 | Proposed in the plan, to confirm at sign-off: requirements content is always restored whole; stakeholders and access, organization, AI definitions, dictionary and ignored findings are each restored only when checked in the dialog, all unchecked by default; content returns as new rows with the baseline's keys; `Project[Delete]`; running work is cancelled |
 | #619 | How a retried follow-up avoids a second project or import: a request identity in the command stack, or client-side guards only. Whether keeping pending candidates after an apply changes the stored session |
@@ -118,6 +117,7 @@ candidate findings.
 
 | Issue | Decision |
 |---|---|
+| #611 | A System actor can be a step's or use case's actor. "Propose a model" does not set the kind. The field is `kind`, with Person and System |
 | #615 | The coverage summary is a new read, `GET /api/projects/{name}/traceability/summary`, shared with #617 |
 | #619 | XML project import stays in the sidebar |
 | #621 | Diagram nodes map to model items through markers Requel generates from the `C4Workspace`, not through names |
