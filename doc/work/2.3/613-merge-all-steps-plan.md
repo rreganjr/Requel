@@ -10,13 +10,15 @@ When a step-sequence issue offers two or more merges, add one **Merge all** posi
 
 ## Locked decisions
 
-### Proposed, to confirm at sign-off
+### At review (Ron), December 21, 2026
 
-The release plan lists one open decision: a child table, or ordered columns on one row.
+The release plan listed one open decision: a child table, or ordered columns on one row.
 
 1. **A child table.** `positions` is one table for every position type, and `MergeStepsPosition` already spends three of its columns (`proposed_name`, `expected_name`, `expected_second_name`). A position with any number of merges does not fit fixed columns.
 
 ### My calls
+
+Ron confirmed these on December 21, 2026.
 
 - **Each row is one pairwise merge with the same three fields** `MergeStepsPosition` has, plus an ordinal. The new position applies them in order through the path `MERGE_STEPS` uses.
 - **Three in a row is two rows that chain.** For steps A, B, C by the same actor the assistant emits (A + B → AB) then (AB + C → ABC): the second row's expected name is the first row's proposed name. The run ends as one step and no two rows consume the same step.
