@@ -19,7 +19,7 @@ The mockups use Release 2.2 as a reference project. The observed 24 of 56 items 
 ## 1. Coverage and shared data
 
 - Open **Coverage** first. Show **All checked items** above the per-type table. Each assessed row shows a two-part bar, an explicit count such as “7 of 8 with gaps,” and a link to the matching gaps when there are any. The total row offers **View all gaps**.
-- Derive every row from the applicable checks in the server traceability service. Reuse the lightweight summary read proposed in [#615](https://github.com/rreganjr/Requel/issues/615) for the Project brief. Land the shared contract once, preferably in #615, and use it from both screens. Keep the existing detailed API and gateway, MCP, and CLI consumers compatible.
+- Derive every row from the applicable checks in the server traceability service. Reuse the lightweight summary read proposed in [#615](https://github.com/rreganjr/Requel/issues/615) for the Project brief. Land the shared contract once, preferably in #615, and use it from both screens. The read returns rows in the order of the table below, and #615 arranges them in its own mockup order. Keep the existing detailed API and gateway, MCP, and CLI consumers compatible.
 - Sum the eligible counts and distinct affected counts by type for the total. Eligible records have at least one applicable check. Deduplicate affected records by entity type and ID across gap kinds. One story can contribute one affected item to Coverage and two findings to Gaps. The blue bar segment means **No reported gaps**.
 - Keep the existing semantics for constraints, goals realized through refinement, nested scenarios, assistant stakeholder exclusions, and model ancestor coverage. Apply model checks only when a project has solution elements. Empty applicable types can show **No items to check**. Hide inapplicable model checks and show text in place of a bar when the overall denominator is zero.
 - Load the summary on entry. Fetch the existing goal matrix and unfiltered gap entries when the detail views need them, then reuse the result while the project is unchanged. Show the Gaps and Goal links tab badges once detail data is available. The Gaps badge counts findings. Keep summary and detail loading and retry states independent. Discard stale responses if the user navigates to another project.
@@ -36,14 +36,14 @@ The mockups use Release 2.2 as a reference project. The observed 24 of 56 items 
 
 ## 2. Gaps and navigation
 
-- Keep the existing `/projects/:name/traceability` route. Use query state for the active view and the existing `kinds` parameter for the gap-kind filter. Proposed values are `view=coverage`, `view=gaps`, and `view=goals`. A legacy URL carrying recognized gap kinds opens **Gaps** even without an explicit view.
+- Keep the existing `/projects/:name/traceability` route. Use query state for the active view and the existing `kinds` parameter for the gap-kind filter. Proposed values are `view=coverage`, `view=gaps`, and `view=goals`. `view=goals` also accepts `goal=<goal id>` to select a goal, so the Goal page (#627) can link back to the same selection. An unknown or removed ID falls back to the list with no selection. A legacy URL carrying recognized gap kinds opens **Gaps** even without an explicit view.
 - A per-type **View gaps** link selects the type's applicable kinds, opens **Gaps**, expands the matching groups, and brings focus to the first matching heading after the data renders. For example, the Use cases row opens the use-case groups and shows the seven model-relationship findings in the reference project. The total row clears the kind filter. Switching back to Coverage restores the project-wide counts.
 - Provide **All gaps**, type shortcuts with finding counts, and local search by item name or key. Retain precise kind filtering for existing links and for types with more than one kind. Keep group labels and guidance specific to the missing link. Preserve direct links to the existing editors, and preserve the ability to show multiple gap findings on the same item.
 - Keep the view and kind selection shareable and compatible with reload and browser Back. A filter or search with no matches offers a clear way to reset it. A project with no findings gets a separate, accurate empty state.
 
 ## 3. Goal links and matrix
 
-- Use a searchable goal list with a status filter and a selected-goal detail pane on wide screens. Include the goal name, key when available, and the current statuses for realized, realized through refining goals, constraint, and not realized. List the selected goal's existing references with direct links to use cases, stories, stakeholders, actors, solution elements, and model relationships as relevant.
+- Use a searchable goal list with a status filter and a selected-goal detail pane on wide screens. Include the goal name, key when available, and the current statuses for realized, realized through refining goals, constraint, and not realized. List the selected goal's existing references with direct links to use cases, stories, stakeholders, actors, solution elements, and model relationships as relevant. Give the selected goal an **Open goal** link to its page. #627 retargets that link to the goal's Traceability tab when it lands.
 - Present the existing full matrix through **Open matrix**. Reuse the current table columns, model-column visibility, and entity navigation. Keep the selected goal when returning from the matrix where practical. On narrow screens, use a stacked detail view with a clear route back to the list.
 - Use the Project brief's layout, Requel theme tokens, and visible text beside color-coded status and coverage. Ensure keyboard focus and screen reader navigation work across the views, group disclosures, and matrix.
 
@@ -59,3 +59,13 @@ The mockups use Release 2.2 as a reference project. The observed 24 of 56 items 
 - Verify the aggregate and per-type counts agree with the unfiltered detail response. Include a story or use case with two findings, assistant stakeholders, constraints, refined goals, and a project without a solution model. Reuse the shared summary integration tests from #615 where available.
 - Extend the Traceability Angular tests for the default view, legacy `kinds` links, per-type drilldown when two kinds apply, clear filters, a project without findings, empty counts, and distinct loading and error behavior. Verify that a failed summary request still allows navigating to the detailed views.
 - Manually check Release 2.2 or equivalent sample data. Open Coverage from the Project brief, open the Use cases gaps, follow a use case, and use Back to restore the view. Select a goal and compare its linked records with the full matrix. Check both themes at desktop and narrow widths with keyboard navigation.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #615, which lands the summary read, and #643.
+- **Hands off to:** #627 links to `view=goals&goal=<goal id>` and receives the **Open goal** link.
+- **Touches:** Frontend only when #615 has landed the summary read. If this ticket goes first it carries the read and the `mvn clean verify` gate.
+- **Existing Playwright coverage to update in the same PR:** `traceability-497`, `traceability-586`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
