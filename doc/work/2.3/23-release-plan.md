@@ -102,7 +102,6 @@ candidate findings.
 
 | Issue | Decision |
 |---|---|
-| #610 | Proposed in the plan, to confirm at sign-off: requirements content is always restored whole; stakeholders and access, organization, AI definitions, dictionary and ignored findings are each restored only when checked in the dialog, all unchecked by default; content returns as new rows with the baseline's keys; `Project[Delete]`; running work is cancelled |
 | #619 | How a retried follow-up avoids a second project or import: a request identity in the command stack, or client-side guards only. Whether keeping pending candidates after an apply changes the stored session |
 | #621 | The wire shape for node markers and typed references on the interactive C4 response |
 | #625 | Whether a step can occur twice in one scenario, which decides whether a step reference needs an occurrence |
@@ -110,12 +109,11 @@ candidate findings.
 | #633 | Whether `replaceTermText` takes the expected wording so the server can refuse a stale preview |
 | #646 | Where domain drafts are stored and how a draft revision is checked against the published base version |
 
-#610, #611, and #613 run alongside #643, so their sign-offs come first.
-
 ### Decided in the plans
 
 | Issue | Decision |
 |---|---|
+| #610 | Requirements content is always restored whole. Stakeholders and access, organization, AI definitions, dictionary, and ignored findings are each restored only when checked, all unchecked by default. Content returns as new rows with the baseline's keys. `Project[Delete]`. Running work is cancelled |
 | #611 | A System actor can be a step's or use case's actor. "Propose a model" does not set the kind. The field is `kind`, with Person and System |
 | #613 | Merge all stores its merges in a child table, one row per pairwise merge, chained for three in a row, applied all or nothing |
 | #615 | The coverage summary is a new read, `GET /api/projects/{name}/traceability/summary`, shared with #617 |
