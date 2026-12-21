@@ -30,8 +30,8 @@ Make the existing Baselines page a history of saved project versions. Show when 
 ## 3. Capture and existing actions
 
 - Keep **Take baseline** visible for users with `Project[Edit]`. Open the name dialog, require a nonblank name, explain retention, and reuse the existing `CreateBaseline` command. Disable duplicate submission and keep the entered name if saving fails. On success, refresh the history, identify the newly created baseline, and provide clear feedback if the active filter hides it.
-- Keep **Download XML**, **Name baseline** or **Rename**, **Restore as a new project**, and **Delete** available from the row menu as permitted today. Naming a daily or before-import snapshot keeps it with named baselines while preserving the original capture reason. Keep the existing confirmations and the separate create-project permission for restoring a copy.
-- This ticket covers history and the entry points into the existing comparison. Restore over the current project remains in #610. The comparison results layout and baseline storage contracts stay outside this ticket.
+- Keep **Download XML**, **Name baseline** or **Rename**, **Restore as a new project**, and **Delete** available from the row menu as permitted today. #610 is ordered before this ticket. When it has landed, keep its **Restore over this project** action and confirmation in the same menu, and give the `PRE_RESTORE` snapshots it takes a descriptive capture reason alongside daily and before-import. Naming a daily or before-import snapshot keeps it with named baselines while preserving the original capture reason. Keep the existing confirmations and the separate create-project permission for restoring a copy.
+- This ticket covers history and the entry points into the existing comparison. The restore-over-project behavior belongs to #610. This ticket keeps its action reachable. The comparison results layout and baseline storage contracts stay outside this ticket.
 
 ## Verification
 
@@ -39,3 +39,13 @@ Make the existing Baselines page a history of saved project versions. Show when 
 - Compare a baseline with the current project and compare two saved versions. Verify the displayed direction matches the route, Back restores history context, and a missing or expired baseline can be replaced by a new selection.
 - Take and name baselines as an editor. Exercise blank input, cancel, successful capture, and failure with the draft intact. Verify the automatic snapshot keeps its original reason after naming.
 - Check baseline comparison and XML download with a project reader. Verify create, rename, delete, and restore-as-copy still follow their existing permission rules. Confirm the restore-as-copy path opens the new project.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #610 (Restore over this project, `PRE_RESTORE`), #632 (list layout), and #643.
+- **Hands off to:** None.
+- **Touches:** Frontend only.
+- **Existing Playwright coverage to update in the same PR:** `baselines-500`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
