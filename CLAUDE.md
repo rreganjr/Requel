@@ -315,7 +315,8 @@ The Angular SPA is backed by a hybrid CQRS API:
 
 ## Key Documentation
 
-- `doc/work/2.1/21-release-plan.md` — the 2.1 release: issue order, sizes and open decisions
+- `doc/work/2.3/23-release-plan.md` — the 2.3 release: issue order, sizes and open decisions
+- `doc/work/2.2/22-release-plan.md` — the 2.2 release: modeling and C4, living-document features, document import, domains
 - `doc/work/2.0/20-release-plan.md` - the 2.0 release: new Angular UI, CQRS API, SSE streaming, AI assistance, MCP support
 - `doc/architecture/AUTH_ARCH.md` — authorization architecture: AuthorizingCommandHandler, permission model, Angular PermissionService
 - `doc/architecture/MODULARIZATION_PLAN.md` — module dependency graph, refactoring roadmap, package conventions
