@@ -20,7 +20,7 @@ A scenario owns an ordered sequence. A project step has its own identity and can
 
 - Keep the existing Scenarios list, saved scenario routes, and creation wizard. Open saved scenarios on **Steps**, with **Details**, **Used in**, and **Notes & issues** next to it. Reuse the current scenario fields, review controls, scenario references, and annotations.
 - Show ordered rows with the action, contextual actor, and available issue indicator. Keep drag reorder and offer keyboard-operable move actions. Keep sub-scenarios as linked scenario rows. Insert, reorder, and remove rows in the scenario draft and apply the sequence in **Save scenario**.
-- Coordinate with #625. **Edit step** from a Use Case focuses the corresponding row. A shared row exposes its usage and explicit edit choices. Keep **Back to [use case]** and **Save & return** when a valid source use case is present. After saving a replacement, resolve the new row identity before returning focus to it. Retain existing draft protection when leaving a scenario.
+- Coordinate with #625, which lands first and adds the return context to the current editor. Reuse its query parameters and return helper rather than adding a second mechanism. **Edit step** from a Use Case focuses the corresponding row. A shared row exposes its usage and explicit edit choices. Keep **Back to [use case]** and **Save & return** when a valid source use case is present. After saving a replacement, resolve the new row identity before returning focus to it. Retain existing draft protection when leaving a scenario.
 - **Add step** offers **Reuse existing** and **Write new**, with the intended insertion point visible. Reuse the project's searchable plain-step list and keep the current exclusion for steps already in the scenario. Show the action, actor role, and available usage. Selecting an existing step adds its stable ID to the sequence draft. Keep **Add sub-scenario** as a distinct action using the existing selector and validation.
 
 ## 2. Project Steps and shared edits
@@ -43,3 +43,16 @@ A scenario owns an ordered sequence. A project step has its own identity and can
 - Save a shared wording change and see it in both scenarios. Reorder or link from a stale scenario view after a step edit and confirm the newer step fields survive. Verify read-only access, keyboard reordering, a nested scenario, and duplicate-link validation.
 - Copy a shared row and verify that the saved sequence contains the new ID at the same position. Confirm that the other scenario keeps the original ID and wording, and that the new ID has its own notes and discussion. Exercise cancel, duplicate name, stale scenario version, final-use change, and a forced save failure. Check that the failure leaves the draft retryable and creates no orphan.
 - Exercise #625's **Save & return** for a normal sequence edit and a copied step. Verify that the use case reader restores the scenario and the intended step, and that its diagram refreshes when opened.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #625 (return context) and #643. The Steps list takes the shared list layout from #632.
+- **Hands off to:** None.
+- **Touches:** Backend and frontend. Reference-only sequence saves and the transactional copy change `modules/**`, so the gate includes `mvn clean verify`. No migration expected.
+- **Existing Playwright coverage to update in the same PR:** `scenarios`, `scenario-steps-143`, `step-list-505`, `step-page-476`, `step-reuse-483`, `step-actor-role-468`; page object `ScenarioEditorPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Decide at ticket review:**
+  - How a sequence save sends reused and retained rows as references only: a flag on `EditScenario` or a new command. Section 2 says to review the contract and does not pick one.
+  - Which transactional path creates the copy for **Use a copy here**. Section 3 names two candidates.
