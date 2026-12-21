@@ -44,6 +44,33 @@ Angular toolchain references are the [version compatibility table](https://angul
 | Regression coverage | Full frontend and backend-backed browser suites pass. Updated selectors use application semantics and cover the same behaviors. |
 | Handoff | The implementation PR references #606 and #643. Shared Requel components are ready for #632. |
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Node in CI is pinned.** `ci.yml`, `release.yml`, and `container-publish.yml` move from `node-version: "22"` to 22.22.3, the version the Maven frontend plugin pins.
+2. **Playwright locators go in this PR.** About 20 of the 53 e2e specs select on PrimeNG markup, so CI fails without them. They move to roles, labels, or stable test IDs.
+3. **No visual changes.** Pages look and behave as they do now. The shared list layout ships in #632 and the inline Open Issues row in #622.
+4. **A blocking Optimus regression stops the ticket.** Report it. Switching to Angular Material is not decided inside this ticket.
+5. **The four `doc/ui` files that name PrimeNG are updated in this PR:** `SHARED_UI_COMPONENTS.md`, `BUNDLE_AND_DEPENDENCIES.md`, `ZONELESS_READINESS.md`, and `UI_DESIGN_GUIDE.md`.
+6. **Dependabot PR #604 (minimatch) is settled here,** with the review of the four npm overrides. It is either made redundant and closed, or merged first.
+7. **The `pi pi-*` icon classes stay.** They do not break: `@openng/icons` 1.0.0 has the same 314 `.pi-*` classes and glyph codepoints as `primeicons` 7.0.0 and byte-identical font files, with only the package and the `font-family` name changed (#606 proposal, "Icons"). The spike built and tested the app on it.
+8. **5 points.**
+
+## Out of scope
+
+- The new list layout, the inline Open Issues discussion, and every page redesign.
+- Renaming the `pi pi-*` icon classes or replacing the icon set.
+- A move to Angular Material.
+- Zoneless change detection and any other Angular 22 feature the upgrade does not require.
+
+## Risks
+
+- **Selector churn in e2e.** The locator pass touches about 20 specs and the page objects. A locator that is changed and also loosened hides a regression, so each rewritten locator keeps its behavior assertion.
+- **TypeScript 5.9 to 6.0** can surface new type errors outside the migrated files. Fix them in place and keep the diff to what the compiler requires.
+- **The icon font fails to load in the packaged app.** The class names match, but the font files and `font-family` are renamed. Check that the fonts are in the JAR and render in the browser, as section 2 says.
+- **Optimus is a young fork.** The tripwires for falling back to Material are in the #606 proposal.
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -52,4 +79,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Hands off to:** Every redesign builds on it. #632 starts the shared list work from it.
 - **Touches:** Frontend, the Maven frontend build, and the CI workflows. No `modules/**` Java change is expected, but the gate still includes the Maven packaging path.
 - **Existing Playwright coverage to update in the same PR:** Every spec and page object with library-coupled selectors (see section 3).
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing. The acceptance mapping is above.
