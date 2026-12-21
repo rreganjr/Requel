@@ -15,6 +15,7 @@ The saved Goal page currently stacks the details form, relationship tables, grap
 | Related goals list with direction-specific labels | `03-goal-related-goals.png` |
 | Goal graph with depth and export controls | `04-goal-related-graph.png` |
 | Direct references and project Traceability link | `05-goal-traceability.png` |
+| Consistency review launched from the Goal | `tmp/corpus-analysis-ux/08-goal-consistency-review.png` |
 
 ## 1. Goal landing and editing
 
@@ -34,8 +35,14 @@ The saved Goal page currently stacks the details form, relationship tables, grap
 - Reuse **Add reference** and the current reference removal flow for eligible types. Keep the editor actions permission-gated and update the visible groups after a successful change. Keep direct reference counts independent of project-wide realization and coverage calculations.
 - Coordinate with #617. From the project Traceability goal view, an **Open goal** link opens the selected goal's **Traceability** tab. The **Project traceability** action carries the same goal ID back to the project view to restore the selection when supported. Keep an ordinary goal link opening **Goal** and a usable project Traceability destination while the project-wide goal view is being delivered.
 
+## 4. Consistency review entry point
+
+- Provide **Review consistency** on the saved Goal page. It opens the shared review with the goal selected, the goals reachable through relationships in either direction, and eligible items that refer directly to any of those goals. Use the existing server scope rules independently of the Related goals graph's display depth. On close or return, restore the Goal view and focus to the entry point.
+- Keep the existing **AI review** for feedback on the goal itself. The Consistency review follow-up owns the scope preview, run controls, and shared results for relationships across items. The corresponding Use Case entry point is in [#625](https://github.com/rreganjr/Requel/issues/625). Follow-up ticket: [#639](https://github.com/rreganjr/Requel/issues/639).
+
 ## Verification
 
 - Open the same goal as a reader and as an editor. Check description paragraphs, tags, review and item actions, save validation, and the dirty-change flow across tabs, reloads, browser Back, and a concurrent update.
 - Use outgoing, incoming, and symmetric relationships to verify direction, one count per relation, link navigation, and the existing add and remove rules. Toggle List and Graph, change depth, download PlantUML, and check empty and failed graph states.
 - Verify the four supported add-reference types, grouping, counts, and links. Follow a goal from project Traceability into its local **Traceability** tab and back to the same goal selection. Check direct URLs, a goal without references, annotation links, keyboard focus, both themes, and a narrow layout.
+- Open **Review consistency** from a goal with incoming and outgoing links. Verify that its scope follows the server goal graph and changing the displayed graph depth does not change it. Verify the existing single-goal AI review remains available under its current rules.
