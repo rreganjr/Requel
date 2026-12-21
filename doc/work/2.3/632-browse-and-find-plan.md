@@ -17,10 +17,10 @@ Requel's standard lists already share `ListPageComponent` and `AppDataTableCompo
 
 ## 1. Shared lists and navigation
 
-- Standardize the layout through `ListPageComponent`, `PageHeaderComponent`, and `AppDataTableComponent`. Place the title, optional view switch, and primary action in the header. Put a single scope-specific filter, such as **Filter goals**, on the left below it and place page-specific filters alongside it. Let controls wrap at narrow widths. Use the same layout regardless of the underlying table adapter selected through #606.
+- Standardize the layout through `ListPageComponent`, `PageHeaderComponent`, and `AppDataTableComponent`. Place the title, optional view switch, and primary action in the header. Put a single scope-specific filter, such as **Filter goals**, on the left below it and place page-specific filters alongside it. Let controls wrap at narrow widths. Build on the Optimus UI table that #643 lands. The #606 spike chose it.
 - Lead each table with a real link on the item's name and a short description when the existing summary provides one. Keep each page's useful columns, sortable headers, review status, and accessible row actions. Count filtered rows before pagination and distinguish the filtered count from the page size.
 - Start with Goals and Use Cases to verify the shared layout and their existing Graph and Diagram switches. Apply it to Stories, Actors, Stakeholders, Scenarios, Steps, Glossary, Reports, and Baselines where they use the shared table. Coordinate with #622 for Open Issues so selection, bulk actions, and inline discussion remain usable. Use the common page controls on custom content such as Domains and Dictionary where they fit. Embedded tables and admin lists should be able to use the shared components with their existing configurations.
-- Preserve existing create and row-action permission gates. Retain existing URLs and filter parameters, including Steps' query and usage filters and the Goals and Use Cases view switches. Keep the list query, filter, sort, view, and page in restorable state so opening a record and returning brings the user back to the same place.
+- Preserve existing create and row-action permission gates. Retain existing URLs and filter parameters, including Steps' query and usage filters and the Goals and Use Cases view switches. Keep the list query, filter, sort, view, and page in restorable state so opening a record and returning brings the user back to the same place. Hold that state in URL query parameters, as the Steps list already does, so reload, Back, and copied links agree. The later list redesigns (#630, #631, #633, #635, #636, #638, #640, #641) rely on this one mechanism.
 
 ## 2. Search project
 
@@ -35,3 +35,13 @@ Requel's standard lists already share `ListPageComponent` and `AppDataTableCompo
 - Open a result from a filtered list and return. Repeat from the no-match project search action and verify the same local query, filters, view, sort, and page are restored. Open direct search and list URLs and use browser Back and Forward.
 - Exercise a short query, zero local matches, zero project matches, a load failure, type filters, and multiple pages of results. Open an issue result and confirm it reaches the correct subject. Verify changing project or query cannot show results from an earlier request.
 - Verify keyboard navigation and focus on return, both themes, a narrow layout, and representative embedded and admin tables using the existing wrapper options.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #643.
+- **Hands off to:** #622 and every list redesign: #628 (Steps), #630, #631, #633, #634, #635, #636, #637, #638, #640, and #641.
+- **Touches:** Frontend only.
+- **Existing Playwright coverage to update in the same PR:** Page object `BaseListPage`, and `goals`, `use-cases`, `stories`, `actors`, `stakeholders`, `scenarios`, `step-list-505`, `terms`, `reports`, `baselines-500`, `project-search-504`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
