@@ -36,3 +36,13 @@ Put the project's spell-check word list and assistant finding exceptions in sepa
 - Add a valid spelling and exercise duplicate, whitespace, and length validation. Cancel and confirm removal. Resolve an **Add to Dictionary** finding and verify the spelling appears in this project. Recheck the installation-wide admin Dictionary flow.
 - Stop ignoring one item-specific finding while the same wording is ignored on another item or field. Verify only the selected ignore is removed, the affected item is rechecked, and failure leaves the row and filters in place.
 - Stop ignoring a project-wide glossary candidate with matching rows on multiple items. Verify the confirmation explains the project scope, all matching rows and the count refresh, unrelated ignores remain, and the selected item is rechecked. Use the existing `DeleteIgnoredFindingCommandImplTest` coverage as the server regression baseline.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #632 (common list controls) and #643.
+- **Hands off to:** None.
+- **Touches:** Frontend only.
+- **Existing Playwright coverage to update in the same PR:** `dictionary`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
