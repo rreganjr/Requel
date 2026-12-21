@@ -71,7 +71,7 @@ intended are recorded, with a reason, in `scripts/doc-link-allow.tsv`.
 | Folder | Contents | Files |
 |---|---|---|
 | [backlog](work/backlog/) | proposals, not yet scheduled | 8 |
-| [2.3](work/2.3/INDEX.md) | release 2.3 | 1 |
+| [2.3](work/2.3/INDEX.md) | release 2.3 | 33 |
 | [2.2](work/2.2/INDEX.md) | release 2.2 | 59 |
 | [2.1](work/2.1/INDEX.md) | release 2.1 | 34 |
 | [2.0](work/2.0/INDEX.md) | release 2.0 | 178 |

@@ -6,6 +6,42 @@ Issue state is read live from GitHub at generation time; it is not stored in the
 
 | Issue | State | Title | Artifacts |
 |---|---|---|---|
-| [#606](https://github.com/rreganjr/Requel/issues/606) | **open** | Spike: replace PrimeNG - Optimus UI on Angular 22 vs one component on Angular Material | [606-primeng-replacement-proposal.md](606-primeng-replacement-proposal.md) |
+| [#606](https://github.com/rreganjr/Requel/issues/606) | **open** | Spike: replace PrimeNG - Optimus UI on Angular 22 vs one component on Angular Material | [606-primeng-replacement-proposal.md](606-primeng-replacement-proposal.md), [606-primeng-spike-findings.md](606-primeng-spike-findings.md) |
+| [#610](https://github.com/rreganjr/Requel/issues/610) | **open** | Restore a baseline over its project, with a pre-restore baseline | [610-restore-baseline-over-project-plan.md](610-restore-baseline-over-project-plan.md) |
+| [#611](https://github.com/rreganjr/Requel/issues/611) | **open** | Actors that are systems: draw them as external software systems in C4 | [611-system-actors-plan.md](611-system-actors-plan.md) |
+| [#613](https://github.com/rreganjr/Requel/issues/613) | **open** | Merge all on a step-sequence issue | [613-merge-all-steps-plan.md](613-merge-all-steps-plan.md) |
+| [#615](https://github.com/rreganjr/Requel/issues/615) | **open** | Redesign the project overview as a Project brief | [615-project-brief-plan.md](615-project-brief-plan.md) |
+| [#617](https://github.com/rreganjr/Requel/issues/617) | **open** | Make Traceability coverage-first with gap drilldowns and goal links | [617-traceability-views-plan.md](617-traceability-views-plan.md) |
+| [#619](https://github.com/rreganjr/Requel/issues/619) | **open** | Redesign the New project wizard and requirements import | [619-new-project-import-redesign-plan.md](619-new-project-import-redesign-plan.md) |
+| [#621](https://github.com/rreganjr/Requel/issues/621) | **open** | Redesign the Model page around the C4 diagram | [621-model-workspace-plan.md](621-model-workspace-plan.md) |
+| [#622](https://github.com/rreganjr/Requel/issues/622) | **open** | Redesign Open Issues with inline discussions | [622-open-issues-inline-discussion-plan.md](622-open-issues-inline-discussion-plan.md) |
+| [#625](https://github.com/rreganjr/Requel/issues/625) | **open** | Redesign the Use Case page around scenarios | [625-use-case-scenario-reader-plan.md](625-use-case-scenario-reader-plan.md) |
+| [#626](https://github.com/rreganjr/Requel/issues/626) | **open** | Redesign the Story page around prose | [626-story-prose-workspace-plan.md](626-story-prose-workspace-plan.md) |
+| [#627](https://github.com/rreganjr/Requel/issues/627) | **open** | Redesign the Goal page around the goal statement | [627-goal-page-redesign-plan.md](627-goal-page-redesign-plan.md) |
+| [#628](https://github.com/rreganjr/Requel/issues/628) | **open** | Redesign Scenarios and Steps around step reuse | [628-scenario-steps-redesign-plan.md](628-scenario-steps-redesign-plan.md) |
+| [#630](https://github.com/rreganjr/Requel/issues/630) | **open** | Redesign the Actors directory and detail page | [630-actor-page-redesign-plan.md](630-actor-page-redesign-plan.md) |
+| [#631](https://github.com/rreganjr/Requel/issues/631) | **open** | Redesign Stakeholders and project access | [631-stakeholder-page-redesign-plan.md](631-stakeholder-page-redesign-plan.md) |
+| [#632](https://github.com/rreganjr/Requel/issues/632) | **open** | Unify project lists and project search | [632-browse-and-find-plan.md](632-browse-and-find-plan.md) |
+| [#633](https://github.com/rreganjr/Requel/issues/633) | **open** | Redesign the Glossary around preferred terms and usage | [633-glossary-redesign-plan.md](633-glossary-redesign-plan.md) |
+| [#634](https://github.com/rreganjr/Requel/issues/634) | **open** | Separate accepted words and ignored findings in Dictionary | [634-dictionary-redesign-plan.md](634-dictionary-redesign-plan.md) |
+| [#635](https://github.com/rreganjr/Requel/issues/635) | **open** | Redesign Baseline History and comparison setup | [635-baseline-history-redesign-plan.md](635-baseline-history-redesign-plan.md) |
+| [#636](https://github.com/rreganjr/Requel/issues/636) | **open** | Redesign Reports and the report run drawer | [636-reports-redesign-plan.md](636-reports-redesign-plan.md) |
+| [#637](https://github.com/rreganjr/Requel/issues/637) | **open** | Redesign Domains and add in-app domain authoring | [637-domains-redesign-plan.md](637-domains-redesign-plan.md) |
+| [#638](https://github.com/rreganjr/Requel/issues/638) | **open** | Redesign Assistants and AI definitions with per-run check selection | [638-assistants-ai-definitions-plan.md](638-assistants-ai-definitions-plan.md) |
+| [#639](https://github.com/rreganjr/Requel/issues/639) | **open** | Add project and scoped Consistency review | [639-consistency-review-plan.md](639-consistency-review-plan.md) |
+| [#640](https://github.com/rreganjr/Requel/issues/640) | **open** | Redesign project References around sources and linked items | [640-references-redesign-plan.md](640-references-redesign-plan.md) |
+| [#641](https://github.com/rreganjr/Requel/issues/641) | **open** | Redesign Admin and My account for Requel 2.3 | [641-admin-account-redesign-plan.md](641-admin-account-redesign-plan.md) |
+| [#642](https://github.com/rreganjr/Requel/issues/642) | **open** | Redesign sign-in and password change for Requel 2.3 | [642-sign-in-redesign-plan.md](642-sign-in-redesign-plan.md) |
+| [#643](https://github.com/rreganjr/Requel/issues/643) | **open** | Upgrade Requel to Angular 22 and Optimus UI | [643-angular-22-optimus-migration-plan.md](643-angular-22-optimus-migration-plan.md) |
+| [#644](https://github.com/rreganjr/Requel/issues/644) | **open** | Domains catalog, shared preview, and project domain updates | [644-domains-catalog-preview-plan.md](644-domains-catalog-preview-plan.md) |
+| [#645](https://github.com/rreganjr/Requel/issues/645) | **open** | Domain bundles for model elements, relationships, and stakeholders without accounts | [645-domain-bundle-item-types-plan.md](645-domain-bundle-item-types-plan.md) |
+| [#646](https://github.com/rreganjr/Requel/issues/646) | **open** | Author and publish domain versions in the app | [646-domain-authoring-plan.md](646-domain-authoring-plan.md) |
+| [#647](https://github.com/rreganjr/Requel/issues/647) | **open** | Open-text domain questions with answer review in Open Issues | [647-domain-open-text-questions-plan.md](647-domain-open-text-questions-plan.md) |
 
-1 issues, 1 files.
+## Unattributed
+
+No issue number in the filename, or a leading number that is not an issue (e.g. `20-release-plan.md` is the 2.0 release plan). Informational, not a defect.
+
+- [23-release-plan.md](23-release-plan.md)
+
+31 issues, 33 files.
