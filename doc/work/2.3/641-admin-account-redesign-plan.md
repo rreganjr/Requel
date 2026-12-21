@@ -20,7 +20,7 @@ Apply the shared Requel page, list, and form patterns to system administration a
 
 ## 1. Shared navigation and page patterns
 
-- Apply the shared Browse and Find controls from #632 to the Admin lists. Use the established page header, empty and failed-load states, row actions, form sections, and focus behavior. Build on the component library selected for 2.3 in #606.
+- Apply the shared Browse and Find controls from #632 to the Admin lists. Use the established page header, empty and failed-load states, row actions, form sections, and focus behavior. Build on Optimus UI, which #643 lands.
 - Use one **Users** entry with **New user** on the page, and one **Tags** entry with **Global tags** and **Tag categories** tabs. Keep `/users`, `/users/:username` (including the current create entry point), `/global-tags`, and `/tag-categories` working directly. Keep Organizations, Maintenance, and Installation dictionary in Admin.
 - Add **My account** to the signed-in user menu. Use `/account` for Profile, keep `/settings` opening Preferences, and give API access a direct link that checks the current permission. Keep `/change-password` working, including the forced change at sign-in. Ensure Back and direct links select the right view and preserve the authenticated shell and breadcrumbs.
 
@@ -66,3 +66,13 @@ Apply the shared Requel page, list, and form patterns to system administration a
 | Maintenance | Check a named project, blank one-project input, all-projects cancel and confirm, repeat clicks during a run, results, and failure. Assert that only explicit confirmed all-project scope reaches the command without a project name. |
 
 Update the existing Angular component, route, and accessibility coverage for the changed flows. Verify keyboard order, dialog focus, busy and error feedback, and narrow layouts. This work is scoped to the UI and routing. The existing service and command contracts cover the proposed screens.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #632 (list layout), #638 (definitions list and editor), and #643.
+- **Hands off to:** #642 opens the voluntary password change from My account.
+- **Touches:** Frontend only.
+- **Existing Playwright coverage to update in the same PR:** `admin`, `account`, `settings`, `org-definitions-370`; page objects `UserEditorPage`, `SettingsPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
