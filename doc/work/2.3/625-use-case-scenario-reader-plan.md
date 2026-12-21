@@ -16,6 +16,7 @@ The current Use Case editor puts the primary scenario, diagrams, related require
 | Primary and additional actors | `08-use-case-actors.png` |
 | Scenario editor opened at a step | `04-scenario-editor-from-use-case.png` |
 | Return to the reader after saving | `05-use-case-return-after-save.png` |
+| Consistency review launched from the Use Case | `tmp/corpus-analysis-ux/07-use-case-consistency-review.png` |
 
 ## 1. Use Case reader
 
@@ -37,8 +38,14 @@ The current Use Case editor puts the primary scenario, diagrams, related require
 - Show **Back to [use case]** and **Save & return** when entered with valid use case context. Use the existing save path for both **Save** and **Save & return**. Stay in the editor on failure or conflict and retain the entered changes. Preserve the unsaved-change guard on Back. Direct access from the Scenarios list keeps its existing destination and save behavior. A shared scenario remains shared.
 - After a successful **Save & return**, reload the saved scenario and restore the selected scenario, view, and edited step. Restore focus to the corresponding control where visible, and highlight the updated row in Steps. Refresh the Activity or Sequence diagram when opened, or immediately if Diagram was the return view. If the scenario was removed, fall back to the primary scenario or the current empty state.
 
+## 4. Consistency review entry point
+
+- Provide **Review consistency** on the saved Use Case reader. It opens the shared review with this use case selected, including its primary actor, primary and additional scenarios, nested scenarios, and their steps. It uses the saved use case rather than the currently selected scenario. On close or return, restore the reader view and focus to the entry point.
+- The Consistency review follow-up owns the scope preview, run controls, and shared results. Keep use-case and project access and run authorization aligned with that flow. The corresponding Goal entry point is in [#627](https://github.com/rreganjr/Requel/issues/627). Follow-up ticket: [#639](https://github.com/rreganjr/Requel/issues/639).
+
 ## Verification
 
 - Cover primary, alternative, exception, no primary, and no scenario use cases. Verify selection after reload and browser Back, including stale scenario IDs and responses that arrive out of order. Check how shared scenarios read under use cases with different primary actors.
 - Open an exception step, edit it, and use **Save & return**. Confirm the same scenario and updated step appear in the reader, then open Diagram and verify it reflects the saved edit. Repeat from Diagram, with a failed save, with unsaved changes on Back, and from a direct scenario editor link.
 - Exercise Activity and Sequence with more than one scenario and download PlantUML for each. Verify existing goal, story, actor, model relationship, and annotation links. Test adding or removing associations with an editor, read-only access, keyboard focus, both themes, and a narrow layout.
+- Open **Review consistency** with an alternative scenario selected. Verify the scope includes the saved use case and all eligible scenarios and steps, and closing the review restores the previously selected scenario and view.
