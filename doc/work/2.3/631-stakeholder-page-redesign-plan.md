@@ -19,7 +19,7 @@ Use one directory for both stakeholder types. A project user has a linked Requel
 
 ## 1. Directory and creation
 
-- Keep `/projects/:name/stakeholders` as the directory. Show name, stakeholder type, team where applicable, and linked goal count. Use **Project user** and **No linked account** as display labels for the existing types. Keep search by name, team, and email, and add **All**, **Project users**, and **No linked account** filters. Make the filter state available when returning from a record. Keep contact values in the linked account's detail view.
+- Keep `/projects/:name/stakeholders` as the directory, on the shared list layout and restorable list state from #632. Show name, stakeholder type, team where applicable, and linked goal count. Use **Project user** and **No linked account** as display labels for the existing types. Keep search by name, team, and email, and add **All**, **Project users**, and **No linked account** filters. Make the filter state available when returning from a record. Keep contact values in the linked account's detail view.
 - Add the goal count to the project stakeholder summary read using a project-scoped aggregate. Count distinct linked goals using the same association as the detail page. Preserve the existing summary contract through an additive field and avoid a detail request per directory row.
 - **Add stakeholder** presents **Add a project user** and **Add without a linked account**. Each choice sends the user to its existing creation route and wizard. Keep the current eligibility checks for selecting a user, the team and permission inputs for project users, and the name and description inputs for the other type. Keep goal linking available in the wizard after the first save.
 
@@ -41,3 +41,14 @@ Use one directory for both stakeholder types. A project user has a linked Requel
 - Edit a project user's team while an access draft is pending, then save access while a team draft is pending. Confirm each action commits its own changes, and verify that clearing the team works through **Save details**. Exercise a failed save, version conflict, and an external update with unsaved changes.
 - Filter the permission matrix and make a grant change. Verify hidden permission rows retain their saved choices, implied grants show their source, and an editor with limited authority sees the applicable restrictions. Exercise permission refresh after an authorized self-change and verify project access follows the current rules.
 - Link and remove a goal for both stakeholder types, verify the count and destination, and check a reader and editor, keyboard navigation, both themes, and a narrow layout.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #632 (list layout) and #643.
+- **Hands off to:** #641's user editor points administrators here for project access. #637 creates stakeholders without accounts from domain answers and follows this page's labels.
+- **Tabs:** Tabs use the `tab` query parameter through the tab support the first entity-page redesign to land adds to the shared editor shell (#625 in the planned order).
+- **Touches:** Backend and frontend. The additive goal count changes `modules/**`, so the gate includes `mvn clean verify`. No migration.
+- **Existing Playwright coverage to update in the same PR:** `stakeholders`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
