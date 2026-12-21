@@ -34,13 +34,13 @@ The current Use Case editor puts the primary scenario, diagrams, related require
 
 ## 3. Edit a scenario and return
 
-- **Edit scenario** opens the existing scenario editor with use case context. **Edit step** opens that same editor and focuses the selected editable step. Carry the use case, scenario, chosen view, and optional step reference in navigation state supported by a direct URL or reload. Validate that the scenario belongs to the indicated use case and the step is still present. Use stable identifiers for each item, with an occurrence when a step is reused in the same scenario. Fall back to the scenario heading when the step can no longer be located.
+- **Edit scenario** opens the existing scenario editor with use case context. **Edit step** opens that same editor and focuses the selected editable step. Carry the use case, scenario, chosen view, and optional step reference in query parameters on the scenario editor URL, so the context survives a reload and a copied link. This settles the release plan's open decision. Put the parsing and the return navigation in one small helper that #628 reuses when it rebuilds the editor. Validate that the scenario belongs to the indicated use case and the step is still present. Use stable identifiers for each item, with an occurrence when a step is reused in the same scenario. Confirm at ticket review whether a step can appear twice in one scenario: the step selector excludes steps already in the scenario (#628), so the occurrence may only matter for older data. Fall back to the scenario heading when the step can no longer be located.
 - Show **Back to [use case]** and **Save & return** when entered with valid use case context. Use the existing save path for both **Save** and **Save & return**. Stay in the editor on failure or conflict and retain the entered changes. Preserve the unsaved-change guard on Back. Direct access from the Scenarios list keeps its existing destination and save behavior. A shared scenario remains shared.
 - After a successful **Save & return**, reload the saved scenario and restore the selected scenario, view, and edited step. Restore focus to the corresponding control where visible, and highlight the updated row in Steps. Refresh the Activity or Sequence diagram when opened, or immediately if Diagram was the return view. If the scenario was removed, fall back to the primary scenario or the current empty state.
 
 ## 4. Consistency review entry point
 
-- Provide **Review consistency** on the saved Use Case reader. It opens the shared review with this use case selected, including its primary actor, primary and additional scenarios, nested scenarios, and their steps. It uses the saved use case rather than the currently selected scenario. On close or return, restore the reader view and focus to the entry point.
+- The **Review consistency** action ships with #639, which lands after this ticket and owns the shared review. This ticket leaves room for it beside the other item actions and makes the reader's scenario and view restorable from the URL, which is what #639 needs to return here. When #639 adds the action, it opens the shared review with this use case selected, including its primary actor, primary and additional scenarios, nested scenarios, and their steps, using the saved use case rather than the currently selected scenario.
 - The Consistency review follow-up owns the scope preview, run controls, and shared results. Keep use-case and project access and run authorization aligned with that flow. The corresponding Goal entry point is in [#627](https://github.com/rreganjr/Requel/issues/627). Follow-up ticket: [#639](https://github.com/rreganjr/Requel/issues/639).
 
 ## Verification
@@ -48,4 +48,16 @@ The current Use Case editor puts the primary scenario, diagrams, related require
 - Cover primary, alternative, exception, no primary, and no scenario use cases. Verify selection after reload and browser Back, including stale scenario IDs and responses that arrive out of order. Check how shared scenarios read under use cases with different primary actors.
 - Open an exception step, edit it, and use **Save & return**. Confirm the same scenario and updated step appear in the reader, then open Diagram and verify it reflects the saved edit. Repeat from Diagram, with a failed save, with unsaved changes on Back, and from a direct scenario editor link.
 - Exercise Activity and Sequence with more than one scenario and download PlantUML for each. Verify existing goal, story, actor, model relationship, and annotation links. Test adding or removing associations with an editor, read-only access, keyboard focus, both themes, and a narrow layout.
-- Open **Review consistency** with an alternative scenario selected. Verify the scope includes the saved use case and all eligible scenarios and steps, and closing the review restores the previously selected scenario and view.
+- Reload, and follow a copied link, with an alternative scenario and the Diagram view selected. Verify both are restored. #639 verifies the **Review consistency** scope and the return to this state.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #643.
+- **Hands off to:** #628 reuses the return helper. #639 adds the **Review consistency** action. #626, #627, #630, #631, and #633 reuse the tab support this ticket adds to the shared editor shell (`tab` query parameter).
+- **Touches:** Frontend only.
+- **Existing Playwright coverage to update in the same PR:** `use-cases`, `scenarios`, `diagrams-576`; page objects `UseCaseEditorPage`, `ScenarioEditorPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Decide at ticket review:**
+  - Whether a step can occur twice in one scenario, which decides whether the step reference needs an occurrence.
