@@ -38,3 +38,16 @@ Make Glossary a place to look up project terminology and see where it is used. O
 - Rename a term with earlier linked usage and verify the former name is still available as an alternate. Cover a case-only change, a conflicting name, and an alternate that has no definition.
 - Check grouped usage with a linked item that contains both names and an item with an older link but neither wording. Verify group labels and unique item counts.
 - Preview and cancel a bulk replacement and confirm no edits occurred. Exercise single and bulk replacement with a mix of editable items, permission changes, removed wording, and a renamed destination. Verify correct outcomes and refreshed usage. Keep the existing `GlossaryRenameApiIT` and `ReplaceTermTextIT` coverage for server behavior.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #632 (list layout) and #643.
+- **Hands off to:** None.
+- **Tabs:** Tabs use the `tab` query parameter through the tab support the first entity-page redesign to land adds to the shared editor shell (#625 in the planned order).
+- **Touches:** Backend and frontend. The additive preferred-wording matches on the term detail change `modules/**`, so the gate includes `mvn clean verify`. No migration.
+- **Existing Playwright coverage to update in the same PR:** `terms`, `terms-used-506`; page object `TermEditorPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Decide at ticket review:**
+  - Whether `replaceTermText` takes the expected source and destination wording so the server can refuse a stale preview. Section 3 says "if needed".
