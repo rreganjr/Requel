@@ -17,7 +17,7 @@ Make **References** a Project tools destination where users can find a source, o
 
 ## 1. References list and navigation
 
-- Open a project-scoped **References** page from Project tools in the Project brief (#615). Use the shared Browse and Find layout from #632. Show each source's title or external ID, kind, and description where available. Filter by source name, system, or external ID, with a separate source-type filter. Keep sources with zero linked items visible and distinguish empty, no-match, and failed-load states.
+- Open a project-scoped **References** page from Project tools in the Project brief (#615), at its own route (proposed `/projects/:name/references`, with the source detail beneath it). The overview has no References route today. Use the shared Browse and Find layout from #632. Show each source's title or external ID, kind, and description where available. Filter by source name, system, or external ID, with a separate source-type filter. Keep sources with zero linked items visible and distinguish empty, no-match, and failed-load states.
 - Show **Derived items** and **Citing items** as counts that open the corresponding source tab. Use a stable source identity such as its system and external ID in detail links. Encode both values through the router and restore filters and focus when returning to the list.
 - The current list returns link counts, and an item can have several links to different fragments of the same source. Add distinct item counts by source and relation using the pair of target type and ID. Keep existing link-count fields for API callers. Match the list counts to the readable items in the detail view, and compute the summary without a detail request per source.
 
@@ -40,3 +40,13 @@ Make **References** a Project tools destination where users can find a source, o
 - Verify separate counts for derived and citing items, including two fragments linked to one item and the same item present in both tabs. Confirm grouped fragments, status flags, and links to the saved items. Exercise a deleted target and a user outside the project.
 - Compare two sources with a direct relationship, two connected through an intermediate source, and two with no precedence. Reverse the comparison order and confirm it still names the same winning source. Verify any recorded note appears on the correct relationship.
 - Extend the existing References and provenance coverage for the new reads and views. Check loading, empty, and error states, keyboard focus, narrow layouts, and the existing gateway read and write paths.
+
+## Dependencies, gates and open decisions
+
+Added in the 2.3 cross-plan review on December 21, 2026.
+
+- **Lands after:** #615 (Project tools), #632 (list layout), and #643.
+- **Hands off to:** None.
+- **Touches:** Backend and frontend. The source detail and compare reads and the distinct item counts change `modules/**`, so the gate includes `mvn clean verify`. No migration.
+- **Existing Playwright coverage to update in the same PR:** None covers References today. Add one for the list, a source's two tabs, and a comparison.
+- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
