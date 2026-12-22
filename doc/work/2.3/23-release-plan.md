@@ -102,9 +102,7 @@ candidate findings.
 
 ## Decisions needed before the ticket starts
 
-| Issue | Decision |
-|---|---|
-| #646 | Where domain drafts are stored and how a draft revision is checked against the published base version |
+None are open. Every ticket's decisions were settled at review on December 21, 2026, and are recorded in its plan.
 
 ### Decided in the plans
 
@@ -124,6 +122,7 @@ candidate findings.
 | #633 | `replaceTermText` takes optional expected source and destination wording, and the server refuses a stale preview |
 | #639 | #639 adds the Review consistency action to the Use Case and Goal pages, because it lands after #625 and #627 |
 | #615, #617 | The summary read has one row order. Each screen arranges its rows by `entityType`, and the two screens need not match |
+| #646 | A domain draft is a domain XML document in a `domain_drafts` table, one per domain. Saves check the draft revision, and publishing checks the published version it started from |
 | #637 | Split into four tickets: #644, #645, #646, and #647 |
 | #643, #619, #628 | 5, 13, and 13 points |
 
