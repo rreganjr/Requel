@@ -106,7 +106,6 @@ candidate findings.
 |---|---|
 | #619 | How a retried follow-up avoids a second project or import: a request identity in the command stack, or client-side guards only. Whether keeping pending candidates after an apply changes the stored session |
 | #621 | The wire shape for node markers and typed references on the interactive C4 response |
-| #625 | Whether a step can occur twice in one scenario, which decides whether a step reference needs an occurrence |
 | #628 | How a sequence save sends reused rows as references only (a flag on `EditScenario` or a new command), and which transactional path creates the copy for Use a copy here |
 | #633 | Whether `replaceTermText` takes the expected wording so the server can refuse a stale preview |
 | #646 | Where domain drafts are stored and how a draft revision is checked against the published base version |
@@ -124,7 +123,7 @@ candidate findings.
 | #619 | XML project import stays in the sidebar |
 | #621 | Diagram nodes map to model items through markers Requel generates from the `C4Workspace`, not through names |
 | #622 | The inline discussion reuses the annotations read |
-| #625 | The use case, scenario, view, and step travel in query parameters on the scenario editor URL, and #628 reuses them |
+| #625 | The use case, scenario, view, and step travel in query parameters on the scenario editor URL, and #628 reuses them. A step is identified by its key, with no occurrence index |
 | #639 | #639 adds the Review consistency action to the Use Case and Goal pages, because it lands after #625 and #627 |
 | #615, #617 | The summary read has one row order. Each screen arranges its rows by `entityType`, and the two screens need not match |
 | #637 | Split into four tickets: #644, #645, #646, and #647 |
