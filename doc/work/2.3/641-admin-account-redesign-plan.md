@@ -67,6 +67,33 @@ Apply the shared Requel page, list, and form patterns to system administration a
 
 Update the existing Angular component, route, and accessibility coverage for the changed flows. Verify keyboard order, dialog focus, busy and error feedback, and narrow layouts. This work is scoped to the UI and routing. The existing service and command contracts cover the proposed screens.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Admin has five destinations:** Users, Tags, Organizations, Maintenance, and the Installation dictionary. Tags is one entry with Global tags and Tag categories as tabs.
+2. **My account is a new entry in the user menu,** at `/account`, with Profile, Preferences, and API access as tabs. `/settings` keeps working and opens Preferences. `/change-password` keeps working, including the forced change at sign-in.
+3. **Every existing URL keeps working:** `/users`, `/users/:username`, `/global-tags`, `/tag-categories`, and the organization definitions route.
+4. **The user editor has three tabs and one save:** Details, Roles and access, and Password. A save that fails validation on another tab selects that tab and shows the first error.
+5. **API access appears only for a user with `manageApiTokens`,** and a direct link without that permission is refused. Token rules and owner scoping on the server do not change.
+6. **Maintenance makes the scope explicit.** One project is the default and needs a project name. All projects is a separate choice with a confirmation. A blank project name never runs an all-projects repair.
+7. **Organizations opens the organization's AI definitions** through the list and editor from #638. Organizations are still created when a user or project names one.
+8. **Frontend only.** The existing services and commands cover every screen.
+
+## Out of scope
+
+- Creating, renaming, or deleting organizations directly.
+- New roles or permissions.
+- Project access, which is managed under Stakeholders (#631).
+- Sign-in and the password change screens themselves (#642).
+
+## Risks
+
+- **The all-projects repair is the dangerous action on these pages.** Decision 6 is the guard. The spec asserts that only an explicit, confirmed all-projects choice reaches the command without a project name.
+- **Old links.** Admin and settings URLs are bookmarked and used by the e2e helpers. Each old URL gets a direct-visit check as an administrator and as a regular user.
+- **One save across three tabs** can hide a validation error on a tab the user is not looking at. Decision 4 covers it.
+- **The one-time token display** must still appear exactly once after the move to My account.
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -75,4 +102,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Hands off to:** #642 opens the voluntary password change from My account.
 - **Touches:** Frontend only.
 - **Existing Playwright coverage to update in the same PR:** `admin`, `account`, `settings`, `org-definitions-370`; page objects `UserEditorPage`, `SettingsPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing. The Verification table above maps each acceptance area to its checks.
