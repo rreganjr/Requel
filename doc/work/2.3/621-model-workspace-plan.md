@@ -50,14 +50,47 @@ Today the Model page puts the solution element tree and relationship table above
 - Update Model page specs for default and fallback tabs, deep links and Back, shared selection, permission gates, grouping with distinct same-name subjects, and separate failure states. Retain move validation and model proposal coverage.
 - In Release 2.2 or equivalent sample data, switch between the system context and container view, select **Web App**, open its two findings together, and navigate to the existing editor. Follow **Visitor → Web App** to its relationship and check the linked use case. Verify source and both downloads, keyboard selection, zoom/fit, and behavior for an external element without a diagram view. Repeat with a read-only project, a project without an internal system, and an empty model.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Four tabs chosen by `tab=`:** Diagram (the default when a C4 view is available), Elements, Relationships, and Findings. The system, the C4 view, and the selected item are in the URL, and the selected item is identified by key (#648).
+2. **The node mapping is an additive `nodes` list on the C4 view read.** Each entry has the marker Requel generated, the item type, and the item's key and id. Other diagram types and existing callers see the same `DiagramDto` as today, without the field.
+3. **Mermaid stays in strict mode.** The app attaches pointer and keyboard selection after the SVG is sanitized, using the markers, never visible names or Mermaid's generated ids.
+4. **A relationship that stands for several underlying items opens no editor.** An implied or rolled-up line jumps to an editor only when it has exactly one explicit match.
+5. **A System actor (#611) draws as an external software system and is selectable.** Selecting it opens the actor.
+6. **Add to model holds New system and New relationship.** Propose a model stays its own action.
+7. **Layout stays automatic.** Server and frontend; no migration.
+
+## Out of scope
+
+- Dragging nodes or saving a manual layout.
+- Replacing Structurizr or Mermaid, or adding an export format.
+- Changes to the model editors' fields and validation (#584) or to the proposal flow (#587).
+
+## Risks
+
+- **Markers must survive Mermaid's sanitizing.** The spike proved a marked node selectable in strict mode on one sample. Test labels with quotes, angle brackets, and long text.
+- **Mermaid's layout differs from the mockup.** Automatic layout decides positions; review the result on the Release 2.2 sample, not against the static picture.
+- **Selection across four tabs and a round trip through an editor** is where state gets lost. Keep it in the URL and nowhere else.
+- **#611 must land first.** Without it, System actors are still people and decision 5 has nothing to draw.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| Diagram opens by default with a searchable tree, system and view controls, zoom and fit, source, and the two exports; both themes | Default and fallback tab specs; the exports and zoom checks in the manual pass |
+| Selecting a mapped node or a tree item keeps the selection; Show in diagram opens a compatible view; items with no unique match stay reachable in the editors | C4 mapping tests for duplicate labels, boundary versus node, and implied relationships; shared selection specs |
+| Elements shows parent, details, children, relationships, and findings; Relationships keeps the list and editors; add, move, edit, and propose follow permissions | Model page specs for the inspector, move validation, and permission gates |
+| Findings groups Structurizr results by item, with filter and search, and jumps to the editor | Grouping spec with two same-name subjects; the Web App walk |
+| Tab, view, and selection survive navigation; loading, failure, and empty states are clear; keyboard and narrow layouts | Deep link and Back specs; separate failure state specs; the read-only and empty-model passes |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
 
-- **Lands after:** #611 (System actors as external software systems) and #643.
+- **Lands after:** #611 (System actors as external software systems), #643, and #648 (item links by key).
 - **Hands off to:** None.
 - **Touches:** Backend and frontend. Node markers and typed references on the interactive C4 response change `modules/**`, so the gate includes `mvn clean verify`. No migration.
 - **Existing Playwright coverage to update in the same PR:** `model-584`, `c4-585`, `propose-model-587`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
-- **Decide at ticket review:**
-  - The wire shape for markers and typed references: an additive field on the interactive C4 view read, or a separate read.
+- **Still to write before coding:** nothing.
