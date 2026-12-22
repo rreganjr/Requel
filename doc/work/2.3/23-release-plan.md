@@ -133,7 +133,7 @@ None are open. Every ticket's decisions were settled at review on December 21, 2
 - **Shared shell:** #625 adds tab support to the shared editor shell and #626 adds the reader-or-form landing by permission. #627, #630, #631, and #633 reuse both.
 - **Playwright:** each redesign updates the existing specs and page objects for its pages in the same PR. The per-plan closing sections list them.
 - **Landing by permission:** on an item page, a user who can edit lands on the form and a user who cannot sees the static page. #626 adds the shared landing. On the Use Case page (#625) the editor's view is the reader with its edit actions, because a use case's content is its scenarios, and a user who cannot edit sees the same page without them. On a Glossary term (#633) an editor lands on the Edit term form.
-- **Plans:** every plan is on `release/2.3`. A ticket branch is cut from `release/2.3` when its work starts. Each redesign plan gains its locked decisions, out-of-scope list, risks, and acceptance mapping at the ticket review, before coding.
+- **Plans:** every plan is on `release/2.3`. A ticket branch is cut from `release/2.3` when its work starts. Each plan has its locked decisions, out-of-scope list, risks, and acceptance mapping, settled at review on December 21, 2026.
 
 ## Release mechanics
 
