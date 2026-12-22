@@ -40,12 +40,46 @@ Make the existing Baselines page a history of saved project versions. Show when 
 - Take and name baselines as an editor. Exercise blank input, cancel, successful capture, and failure with the draft intact. Verify the automatic snapshot keeps its original reason after naming.
 - Check baseline comparison and XML download with a project reader. Verify create, rename, delete, and restore-as-copy still follow their existing permission rules. Confirm the restore-as-copy path opens the new project.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **History is grouped by calendar month, newest first,** in the time zone the row timestamps use, with the baseline id breaking ties.
+2. **Compare with current is a visible action on every row.** Compare two baselines opens a panel with labeled From and To selectors, and the chosen rows are highlighted when visible. The selection does not depend on the list filter.
+3. **All, Named, and Unnamed views.** A named automatic snapshot keeps its original capture reason.
+4. **The row menu keeps every existing action and the ones earlier tickets add:** Download XML, Name or Rename, Restore as a new project, Delete, and Restore over this project from #610. **Export history** and **Import history** from #649 sit on the page header.
+5. **Capture reasons have labels:** daily, before import, and **Before restore** for #610's `PRE_RESTORE`. A baseline imported by #649 shows its original reason and the stored username when the user does not exist here.
+6. **Take baseline requires a name** and explains that named baselines are not pruned.
+7. **Frontend only.**
+
+## Out of scope
+
+- The comparison results layout.
+- Restore behavior (#610) and the history archive (#649). This ticket only keeps their actions reachable.
+- The pruning rules.
+
+## Risks
+
+- **Three tickets touch this page.** #610 and #649 add actions to the current list before this redesign. Carry each one over; decision 4 is the checklist.
+- **Month grouping with pagination and filters.** Keep the month label at the top of each page, and show a filtered count.
+- **A baseline pruned or deleted while selected** for comparison. Clear the choice with a message, as section 2 says.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| History is grouped by month, newest first; each row shows the baseline, when, the capture reason, and who; filter; named and unnamed distinguished; a named automatic snapshot keeps its reason | `baseline-list.spec.ts` for month boundaries, ties, named automatic snapshots, filters and counts |
+| Compare with current opens the diff; Compare two baselines shows From and To and highlights rows; returning restores context | Direction matches the route; Back restores history; a missing baseline can be replaced |
+| Editors take a baseline and see that a name prevents pruning; a capture refreshes the history | Blank input, cancel, success, and failure with the draft kept |
+| Download, naming, deleting, and restoring as a new project stay available under existing permissions; existing compare links and the overview entry work | Reader and editor permission specs; restore-as-copy opens the new project |
+| Empty, no-match, and error states differ; keyboard and narrow widths | State specs; keyboard use in the list and dialogs |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
 
-- **Lands after:** #610 (Restore over this project, `PRE_RESTORE`), #632 (list layout), and #643.
+- **Lands after:** #610 (Restore over this project, `PRE_RESTORE`), #649 (export and import of the history), #632 (list layout), and #643.
 - **Hands off to:** None.
 - **Touches:** Frontend only.
 - **Existing Playwright coverage to update in the same PR:** `baselines-500`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
