@@ -57,6 +57,40 @@ Add **Traceability coverage** immediately below Review status. Use a compact pro
 - Update workspace specs for the action locations, role gating, review disclosure and changed links, zero-count artifact links, actionable imports, and coverage loading, failure, and project navigation. Retain the #614 annotations regression. Update XML export and delete specs for successful download, API error, confirmation, and role behavior.
 - Manually check a populated project, a new or empty project, and a read-only project in desktop and narrow layouts, in light and dark themes. Tab through the header and drilldowns. Export a project from Tools and verify the XML download. Open and cancel Delete, then verify confirmation on a disposable project. Open Traceability and compare each bar with the corresponding gaps. Follow an existing project notes or issue link into the overview.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **The coverage summary is a new read, shared with #617, and it lands in this ticket:** `GET /api/projects/{name}/traceability/summary`, returning the eligible count and the with-gaps count per item type. Each screen arranges its rows by `entityType`; the two screens need not match.
+2. **Export project XML moves to Project tools** and leaves the saved-project editor. The sidebar's Import project XML stays.
+3. **Assistants, Corpus analysis, and References stay on the overview as in-page sections in this ticket.** #638, #639, and #640 move them to their own pages.
+4. **Delete project is a red outlined button in the header** beside Edit project, shown only with delete permission, reusing the existing confirmation.
+5. **The blocking-issues link opens Open Issues unfiltered for now.** #622 retargets it to the required filter.
+6. **Coverage loads separately from the rest of the page.** A slow or failed read leaves the overview usable and shows the coverage as unavailable, never as zero gaps.
+
+## Out of scope
+
+- Splitting **Import requirements** into document, idea, and domain entries (#619).
+- Moving Assistants, Consistency review, or References to their own pages (#638, #639, #640).
+- The Traceability page itself (#617) and the Open Issues filter (#622).
+- Any change to what the artifact, review, or issue counts mean.
+
+## Risks
+
+- **Two computations of the same gaps.** The summary and the detail read must come from the same checks in `TraceabilityService`, or the brief and the Traceability page disagree. The IT compares them on one project.
+- **The overview holds a lot of embedded behavior** (imports, annotations, assistants, corpus analysis). Reordering the page can drop a refresh or a permission gate. Keep each embedded component and its inputs as they are and move only where it sits.
+- **The `#annotations` deep link** broke once before (#614, #618). The regression spec stays, and the manual check follows a real link from Open Issues.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| Edit project opens the editor from the header; Delete project shows with delete permission and opens the existing confirmation | Workspace specs for action locations and role gating; the delete specs |
+| Needs attention shows open and blocking counts together, links to actionable import sessions, and keeps setup prompts | Workspace specs for actionable imports and prompts |
+| Review status keeps counts, breakdown, and changed links; Traceability coverage shows bars and counts per type, counting an entity with several gaps once | `TraceabilityIT` summary cases; workspace specs for the disclosure and coverage |
+| Artifacts keeps every count and destination; Project tools starts with Import requirements and Export project XML and keeps the other tools; annotation deep links work | Zero-count link specs, export specs, the #614 annotations regression |
+| Works at narrow widths, in both themes, with the keyboard; coverage loading or failure leaves the page usable | Coverage loading and failure specs; the manual pass |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -65,4 +99,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Hands off to:** #617 reuses the summary read. #622 retargets the required-issue link to `scope=required`. #619, #638, #639, and #640 retarget Project tools entries. #632 owns project search in the header.
 - **Touches:** Backend and frontend. The summary read changes `modules/**`, so the gate includes `mvn clean verify`. No migration or XML format change.
 - **Existing Playwright coverage to update in the same PR:** `projects`, `delete-project`, `annotations`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
