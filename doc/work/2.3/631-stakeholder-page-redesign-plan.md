@@ -42,13 +42,47 @@ Use one directory for both stakeholder types. A project user has a linked Requel
 - Filter the permission matrix and make a grant change. Verify hidden permission rows retain their saved choices, implied grants show their source, and an editor with limited authority sees the applicable restrictions. Exercise permission refresh after an authorized self-change and verify project access follows the current rules.
 - Link and remove a goal for both stakeholder types, verify the count and destination, and check a reader and editor, keyboard navigation, both themes, and a narrow layout.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Tabs chosen by `tab=`:** Details (the default), Project access for a linked project user only, and Goals.
+2. **Display labels are Project user and No linked account** for the two existing stakeholder types. The types themselves do not change.
+3. **Two separate saves.** Save details commits the team change and leaves permissions alone. Save access commits the full permission selection, including permissions hidden by the current filter, and sends the last saved team with it.
+4. **Implied permissions show as Included with the reason,** from the existing permission rules. The server authorizes every permission change.
+5. **A stakeholder without a linked account lands by permission** on its description: a reader sees it as static text, an editor lands on the form. A project user's Details shows the linked account, contact information, and the editable team.
+6. **The goal count is an additive field on the stakeholder summary read.** Server and frontend; no migration.
+7. **Stakeholder links use the stakeholder's key,** which #648 adds.
+
+## Out of scope
+
+- Changing the permission catalog or its rules.
+- Converting a stakeholder from one type to the other.
+- Creating user accounts. The installation's Users page (#641) does that.
+
+## Risks
+
+- **Save access must never drop a permission the filter hid.** It sends the complete selection. The test filters the matrix, changes one grant, saves, and compares every other permission with its saved value.
+- **Two drafts on one record version.** Saving one tab moves the version the other tab's draft was based on. Section 3 says to reload and revalidate on conflict; the test saves each tab while the other has a pending draft.
+- **Self-change.** A user editing their own access can remove the permission they are using. Keep the existing refresh and server checks, and test an authorized self-change.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| The directory shows name, type, team, and linked goal count, with search, a type filter, and Add stakeholder opening the existing wizards | Directory and chooser specs; both creation routes |
+| Details opens first; project users show account, contact, and team; a stakeholder without an account has a description reader and form | Role specs for both types |
+| Project access shows the matrix with filters, included permissions and their explanations; each save commits only its own change; filtering preserves hidden permissions | The two-draft tests; the filtered-matrix test; implied grant display |
+| Goals links to the stakeholder's goals for either type, with add and remove and updated counts | Goal link specs for both types |
+| Both creation paths, direct links, draft protection, and error feedback; keyboard and narrow widths | Failed save, version conflict, and external update specs; keyboard and narrow checks |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
 
-- **Lands after:** #632 (list layout) and #643.
+- **Lands after:** #632 (list layout), #643, and #648 (stakeholder keys).
 - **Hands off to:** #641's user editor points administrators here for project access. #637 creates stakeholders without accounts from domain answers and follows this page's labels.
 - **Tabs:** Tabs use the `tab` query parameter through the tab support the first entity-page redesign to land adds to the shared editor shell (#625 in the planned order).
 - **Touches:** Backend and frontend. The additive goal count changes `modules/**`, so the gate includes `mvn clean verify`. No migration.
 - **Existing Playwright coverage to update in the same PR:** `stakeholders`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
