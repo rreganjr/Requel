@@ -44,7 +44,7 @@ The backend follow-ons can run alongside #643. Complete #611 before the Model pa
 | 3 | #611 Actors that are systems, drawn as external software systems in C4 | 5 *est.* | Migration, `project.xsd`, and a Web Application domain version 4. Before #621, so the diagram redesign styles external systems from the start. Plan: `611-system-actors-plan.md`. |
 | 4 | #613 Merge all on a step-sequence issue | 5 *est.* | New position type, resolve command, migration, and `project.xsd` with a round-trip test. Split from #609. Plan: `613-merge-all-steps-plan.md`. |
 | 5 | #610 Restore a baseline over its project | 8 *est.* | Replaces a project's content in one transaction, with stakeholders and access, organization, AI definitions, dictionary, and ignored findings each restored only when chosen: MySQL IT (Testcontainers), and grep the e2e log for lock waits. New `PRE_RESTORE` trigger, no migration. Plan: `610-restore-baseline-over-project-plan.md`. |
-| 6 | #649 Export and import a project's baseline history | 5 *est.* | One archive of every baseline with its metadata, importable into the project on any instance, so the history survives a lost database or a move. Independent of #635. No plan yet. |
+| 6 | #649 Export and import a project's baseline history | 5 *est.* | One archive of every baseline with its metadata, importable into the project on any instance, so the history survives a lost database or a move. Takes a migration. Independent of #635. Plan: `649-baseline-history-archive-plan.md`. |
 | 7 | #648 Permanent item links by key | 8 *est.* | Item routes and reads accept a key or an id, the app's links use the key, and stakeholders and reports get keys, so a link survives export, import, and #610's restore. Takes a migration and changes `project.xsd`. Before the item-page redesigns (#625 to #633), so they build their links on keys once. Plan: `648-permanent-item-links-plan.md`. |
 
 ### Phase 3 — redesigns
@@ -117,6 +117,7 @@ candidate findings.
 |---|---|
 | #610 | Requirements content is always restored whole. Stakeholders and access, organization, AI definitions, dictionary, and ignored findings are each restored only when checked, all unchecked by default. Content returns as new rows with the baseline's keys. `Project[Delete]`. Running work is cancelled |
 | #648 | Routes and item reads accept a key or an id. The app's links use the key. Stakeholders (`SH`) and reports (`RP`) get keys. A key of the wrong type redirects |
+| #649 | Baseline history is a separate zip archive. Usernames are kept as text and no accounts are created. Imported automatic baselines are pruned like local ones. Import needs `Project[Edit]` |
 | #611 | A System actor can be a step's or use case's actor. "Propose a model" does not set the kind. The field is `kind`, with Person and System |
 | #613 | Merge all stores its merges in a child table, one row per pairwise merge, chained for three in a row, applied all or nothing |
 | #615 | The coverage summary is a new read, `GET /api/projects/{name}/traceability/summary`, shared with #617 |
@@ -141,7 +142,7 @@ candidate findings.
 ## Release mechanics
 
 - **Migrations:** planned work takes the next integer after `V59` on `release/2.3`. A 2.2.x
-  hotfix that needs one takes `V59.1` on `master`. #611, #613, #646, #647, and #648 need migrations. #610 does
+  hotfix that needs one takes `V59.1` on `master`. #611, #613, #646, #647, #648, and #649 need migrations. #610 does
   not: `trigger_type` is a `varchar(16)`. A ticket takes its number when its PR is ready to
   merge, not when its branch is cut.
 - **XML formats:** #611, #613, #647, and #648 change `project.xsd`, each with a round-trip test.
