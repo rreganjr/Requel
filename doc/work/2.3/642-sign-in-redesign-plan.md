@@ -40,6 +40,30 @@ Bring sign-in and password changes into the same design as the rest of Requel. K
 
 Extend the existing login and change-password component and accessibility coverage for the changed behavior. No new authentication endpoints are needed.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **One shared layout for `/login` and `/change-password`,** outside the signed-in project shell.
+2. **A rejected sign-in shows one message for the username and password together.** It never says which of the two was wrong. The username is kept, the password is cleared and focused.
+3. **Three kinds of failure read differently:** wrong credentials, too many attempts (the existing message from #448), and a service or network failure.
+4. **A required password change explains why the user is there and offers Sign out.** The voluntary change, opened from My account (#641), uses the same form without that explanation.
+5. **Help text points to the Requel administrator.** There is no self-service recovery.
+6. **A second submit is blocked while one is pending.**
+7. **Frontend only.** No new authentication endpoint, and no change to `AuthService`, session handling, or password rules.
+
+## Out of scope
+
+- Self-service password recovery and registration.
+- Single sign-on, or any change to how sessions work.
+- The My account pages (#641).
+
+## Risks
+
+- **Every user passes through these two pages.** A regression here locks everyone out. The e2e `auth` and `change-password` specs and the `LoginPage` page object change in this PR and must pass against the packaged app.
+- **Password managers** depend on the field names and autocomplete values. Keep them as they are and check autofill by hand.
+- **The mobile keyboard** covers the form on a short viewport. The form must scroll, and opening sign-in on a phone must not raise the keyboard before the user taps a field.
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -48,4 +72,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Hands off to:** None.
 - **Touches:** Frontend only.
 - **Existing Playwright coverage to update in the same PR:** `auth`, `change-password`; page object `LoginPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing. The Verification table above maps each flow to its checks.
