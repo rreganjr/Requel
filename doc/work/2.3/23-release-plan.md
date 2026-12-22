@@ -104,7 +104,6 @@ candidate findings.
 
 | Issue | Decision |
 |---|---|
-| #619 | How a retried follow-up avoids a second project or import: a request identity in the command stack, or client-side guards only. Whether keeping pending candidates after an apply changes the stored session |
 | #621 | The wire shape for node markers and typed references on the interactive C4 response |
 | #628 | How a sequence save sends reused rows as references only (a flag on `EditScenario` or a new command), and which transactional path creates the copy for Use a copy here |
 | #633 | Whether `replaceTermText` takes the expected wording so the server can refuse a stale preview |
@@ -120,7 +119,7 @@ candidate findings.
 | #611 | A System actor can be a step's or use case's actor. "Propose a model" does not set the kind. The field is `kind`, with Person and System |
 | #613 | Merge all stores its merges in a child table, one row per pairwise merge, chained for three in a row, applied all or nothing |
 | #615 | The coverage summary is a new read, `GET /api/projects/{name}/traceability/summary`, shared with #617 |
-| #619 | XML project import stays in the sidebar |
+| #619 | XML project import stays in the sidebar. Retry needs no request identity: the wizard keeps the created project's id and reruns only the failed step. Applying a subset keeps the session through an opt-in flag, and a candidate gains an applied state |
 | #621 | Diagram nodes map to model items through markers Requel generates from the `C4Workspace`, not through names |
 | #622 | The inline discussion reuses the annotations read |
 | #625 | The use case, scenario, view, and step travel in query parameters on the scenario editor URL, and #628 reuses them. A step is identified by its key, with no occurrence index |
