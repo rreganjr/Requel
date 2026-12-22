@@ -37,6 +37,41 @@ Put the project's spell-check word list and assistant finding exceptions in sepa
 - Stop ignoring one item-specific finding while the same wording is ignored on another item or field. Verify only the selected ignore is removed, the affected item is rechecked, and failure leaves the row and filters in place.
 - Stop ignoring a project-wide glossary candidate with matching rows on multiple items. Verify the confirmation explains the project scope, all matching rows and the count refresh, unrelated ignores remain, and the selected item is rechecked. Use the existing `DeleteIgnoredFindingCommandImplTest` coverage as the server regression baseline.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Two tabs chosen by `tab=`:** Accepted words (the default) and Ignored findings. Each shows its count and says where its entries apply.
+2. **Accepted words has a filter and a separate add input.** Add and remove use the existing commands under `Project[Edit]`, with the existing validation and a confirmation on remove.
+3. **Stop ignoring removes one ignore and rechecks the affected item,** under `Project[Edit]`, with a confirmation that says the finding may return.
+4. **A glossary-candidate ignore is project-wide (#268).** Its row and its confirmation say so. Stopping one clears the matching ignores across the project and refreshes the whole list. This differs from the mockup's copy, which describes item-level ignores only.
+5. **The two lists load separately,** so a failure in one leaves the other usable.
+6. **Users without `Project[Edit]` can read both lists.** The installation-wide admin dictionary keeps its own controls and permissions.
+7. **Frontend only.**
+
+## Out of scope
+
+- The installation-wide dictionary beyond keeping it working where it shares the list component.
+- Changing what a spelling check or an ignore means.
+- Bulk removal of words or ignores.
+
+## Risks
+
+- **The shared word list component** serves the project page and the admin page. Changes for one must not alter the other; the verification rechecks the admin flow.
+- **Project-wide and item-level ignores look alike in one table.** Decision 4's scope label is what keeps a user from clearing more than they meant to.
+- **Older ignore records** can lack text, field, actor, or a route. Render them without those cells, not as errors.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| Dictionary opens on Accepted words, with a separate Ignored findings tab; each shows its count and scope | Default tab and count specs |
+| Accepted words has a filter and a single-word input; add and remove with confirmation; validation, duplicates, and Add to Dictionary from a finding | Add, duplicate, whitespace, length, and remove specs; resolving an Add to Dictionary finding |
+| Ignored findings filters by text and type and shows wording, type, item and field, and who ignored it, with a link | Filter specs; records with missing fields |
+| Stop ignoring removes the ignore, rechecks the item, updates the list and count, and reports failures | Item-level and project-wide stop-ignoring tests; failure leaves the row and filters |
+| Readers can read both lists; the admin dictionary keeps working | Reader spec; the admin dictionary recheck |
+| Keyboard and narrow layouts; empty, no-match, and failed states differ | State specs; a load failure in either tab |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -45,4 +80,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Hands off to:** None.
 - **Touches:** Frontend only.
 - **Existing Playwright coverage to update in the same PR:** `dictionary`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
