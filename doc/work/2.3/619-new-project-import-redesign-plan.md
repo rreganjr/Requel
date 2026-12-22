@@ -63,6 +63,41 @@ Keep the wizard. Put the starting choice first, put Tags last, and send idea and
 - Verify through the shared review tests that decision changes survive reload, an idea's assumptions and a document's revision comparison remain visible, unchanged items stay out of apply totals, and applying a subset preserves actionable pending work. Check that a later apply cannot reapply completed work and that model proposals still work.
 - Manually check both themes and narrow widths. Walk from a new idea and a new document into review, then apply a subset and resume. Verify the result counts and the project items changed. Repeat from **Expand from an idea** and **Import from a document** in Project tools.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **The final wizard button is the only action that creates anything.** No project, domain, tag, or import write happens before it.
+2. **XML project import stays in the sidebar.** It is not a wizard starting point.
+3. **Retry without a request identity in the command stack.** After the project is created the wizard holds its id and never calls create again; a retry runs only the step that failed. Project names are unique, so a repeated create is refused by the server anyway. For an import whose start response was lost, the wizard looks for a session it just started in that project, by source title and time, before starting another.
+4. **Applying a subset keeps the session.** The apply command takes an opt-in flag. With it, applied candidates are marked applied, pending ones stay for later review, and the session is removed only when nothing actionable is left. Callers that omit the flag, including model proposals, behave as today.
+5. **A candidate gains an applied state** beside pending, accepted, and rejected, so a resumed session never reapplies finished work.
+6. **Include and Exclude replace Accept and Reject in the UI only.** The server's decision values keep their names.
+7. **13 points.**
+
+## Out of scope
+
+- The domain preview on Starting point and in Add a domain (#644). This ticket keeps the existing picker.
+- Model proposal review beyond keeping it working on the shared route.
+- Any change to extraction, drafting, or matching.
+
+## Risks
+
+- **A server contract changes under three callers:** document import, idea drafts, and model proposals. The opt-in flag keeps the other two on today's behavior; the tests run all three.
+- **The applied state** is stored with the candidate. The `decision` column is an unconstrained `varchar(16)`, so a new value needs no migration, but every reader of that column must handle it: the session list, the Project brief's actionable-import check, and the gateway.
+- **Recovery after a partial failure** is the part users will hit least and notice most. The wizard must say plainly that the project exists and which step failed.
+- **A selected file is lost on reload.** The recovery state says so and asks for the file again.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| Starting point is first; Empty and Domain go to Project details; Idea or document adds Source; Tags is last and optional | Wizard specs for the four paths, with Back and Cancel |
+| Idea text and a filename suggest editable details; the final action creates once, applies setup, and opens the import session; a failed follow-up leaves a usable project and a retry | Final-action-only spec; failed setup, failed import start, and repeat-submission specs |
+| Project tools has direct document, idea, and domain entries; the right mode opens; existing reviews resume; an explicit action starts processing | Entry link and mode specs; staged upload and pasted-text validation |
+| The shared review shows evidence, assumptions, or current and proposed; Include and Exclude save; Apply changes reports the outcome and keeps remaining candidates | Review specs: decisions survive reload, subset apply keeps pending work, a later apply does not reapply |
+| Existing review links, source matching, domain and tag behavior, XML import, and model proposal evidence remain; keyboard, themes, narrow layouts | Re-import with the same title; XML import; model proposal specs; the manual pass |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -71,6 +106,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Hands off to:** #637 replaces the domain choice on Starting point and the **Add a domain** picker with its shared preview.
 - **Touches:** Backend and frontend. The opt-in partial apply changes the import session contract in `modules/**`, so the gate includes `mvn clean verify`. Confirm at ticket review whether retaining pending candidates changes stored session data and needs a migration.
 - **Existing Playwright coverage to update in the same PR:** `form-wizard`, `projects`, `document-import-503`, `document-import-563`, `draft-from-idea-511`, `domains-516`, `propose-model-587`; page objects `FormWizardPage`, `wizard`, `ProjectsPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
-- **Decide at ticket review:**
-  - How a retried follow-up avoids a second project or import: a request identity in the command stack, or client-side guards only. Section 1 leaves this as "where the command stack supports it".
+- **Still to write before coding:** nothing.
