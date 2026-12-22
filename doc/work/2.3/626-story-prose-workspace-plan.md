@@ -40,6 +40,39 @@ Stories can contain several paragraphs of narrative and can stand on their own b
 - Verify **Linked scenarios** retains ordering, links to existing editors, and supports creating, linking, and unlinking a scenario. Check the requirements report still uses the stored scenario links for acceptance criteria.
 - Check an assigned and unassigned primary actor, additional actor actions, annotation links, review actions, and stories with no relationships. Verify keyboard focus, both themes, and a narrow layout.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Four tabs chosen by `tab=`:** Story (the default), Traceability, Actors, and Notes & issues, on the tab support #625 adds to the shared editor shell.
+2. **Landing by permission.** A user who cannot edit the story sees the prose as a static page. A user who can lands on the form. This ticket builds that landing in the shared editor shell, and #627 and #630 reuse it.
+3. **The story text is plain text.** Paragraph and line breaks are kept; nothing is interpreted as Markdown or HTML.
+4. **Unsaved edits survive a tab switch.** The existing dirty guard applies when leaving the story.
+5. **Used in use cases** lists the story's `referencedBy` entries of type Use Case, and the count uses the same filter.
+6. **Frontend only.**
+
+## Out of scope
+
+- Markdown or rich text in the story.
+- New story fields, or changes to the story type list.
+- An editor for acceptance criteria beyond the existing linked scenarios.
+
+## Risks
+
+- **The shared landing is built here and reused twice.** Build it against the Story page but keep Story-specific markup out of the shell.
+- **A draft kept across tabs meets a background refresh.** The existing optimistic-lock recovery must still leave the user's text in place; the spec covers a concurrent update with unsaved text on another tab.
+- **Long prose at narrow widths.** Check line length and wrapping on a multi-paragraph story.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| Story opens by default; readers see the full narrative with its breaks and the primary actor; editors land on the form with Save story | Role specs for the two landing states on a multi-paragraph story |
+| Switching tabs preserves unsaved edits; validation, review, save feedback, and concurrent-change protection work | Tab switch, failed save, and concurrent update specs |
+| Traceability shows Goals served, Used in use cases, and Linked scenarios, with counts and permission-gated actions | Traceability specs with a use case and the owning project in the reference data |
+| Linked scenarios shows saved order and opens the editor; the report still uses the links as acceptance criteria | Order and link specs; `story-criteria-578.e2e.ts` |
+| Actors shows primary and additional; Notes & issues opens annotations; keyboard and narrow widths | Actors and annotation link specs; keyboard and narrow checks |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -49,4 +82,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Tabs:** Tabs use the `tab` query parameter through the tab support the first entity-page redesign to land adds to the shared editor shell (#625 in the planned order).
 - **Touches:** Frontend only.
 - **Existing Playwright coverage to update in the same PR:** `stories`, `story-criteria-578`, `dirty-guard`; page object `StoryEditorPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
