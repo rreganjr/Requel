@@ -104,7 +104,6 @@ candidate findings.
 
 | Issue | Decision |
 |---|---|
-| #621 | The wire shape for node markers and typed references on the interactive C4 response |
 | #628 | How a sequence save sends reused rows as references only (a flag on `EditScenario` or a new command), and which transactional path creates the copy for Use a copy here |
 | #633 | Whether `replaceTermText` takes the expected wording so the server can refuse a stale preview |
 | #646 | Where domain drafts are stored and how a draft revision is checked against the published base version |
@@ -120,7 +119,7 @@ candidate findings.
 | #613 | Merge all stores its merges in a child table, one row per pairwise merge, chained for three in a row, applied all or nothing |
 | #615 | The coverage summary is a new read, `GET /api/projects/{name}/traceability/summary`, shared with #617 |
 | #619 | XML project import stays in the sidebar. Retry needs no request identity: the wizard keeps the created project's id and reruns only the failed step. Applying a subset keeps the session through an opt-in flag, and a candidate gains an applied state |
-| #621 | Diagram nodes map to model items through markers Requel generates from the `C4Workspace`, not through names |
+| #621 | Diagram nodes map to model items through markers Requel generates from the `C4Workspace`, not through names. The mapping is an additive `nodes` list on the C4 view read |
 | #622 | The inline discussion reuses the annotations read |
 | #625 | The use case, scenario, view, and step travel in query parameters on the scenario editor URL, and #628 reuses them. A step is identified by its key, with no occurrence index |
 | #639 | #639 adds the Review consistency action to the Use Case and Goal pages, because it lands after #625 and #627 |
