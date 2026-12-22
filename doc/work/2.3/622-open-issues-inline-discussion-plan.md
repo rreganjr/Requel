@@ -29,6 +29,40 @@ Target release **2.3**. The approved design is `tmp/open-issues-ux/02-open-issue
 - Cover keyboard disclosure, focus, paging, and column span with selection enabled. Check a failed detail load can be retried while other table controls remain usable. Verify normal table consumers render as before.
 - In a project with open discussions and assistant findings, select two spelling findings and expand an unchecked required issue. Read its positions and arguments, follow the project item link, and confirm expanding or collapsing the row leaves the bulk selection intact. Exercise the bulk confirmation, mixed outcomes, and refreshed counts. Check a project-level issue, a finding without positions, a read-only user, both themes, and a narrow layout.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Filters are in the URL:** `scope=required` and `scope=advisory`, with All issues as the default. This ticket retargets the Project brief's blocking-issues link to `scope=required`.
+2. **`issue=` opens the table with that issue's discussion expanded,** clearing any filter that would hide it. #639's results and the Domains questions (#647) link this way.
+3. **One discussion is open at a time,** in a full-width row directly under its issue. Opening another closes the first.
+4. **The panel is read-only for ordinary issues.** Adding positions or arguments and resolving the issue stay on the project item's page. #647 later adds answering an open-text domain question inside the panel, through the per-kind panel template.
+5. **Expanding or collapsing never changes the checked rows.** Bulk actions keep their confirmations and per-issue results.
+6. **Select-all stays scoped to the current page.**
+7. **The inline discussion reuses the annotations read.** Frontend only. The expanded row is an opt-in on the shared table component, so other tables render as before.
+
+## Out of scope
+
+- Resolving an issue or editing its discussion inline.
+- Any change to how severity, staleness, or "requires resolution" is computed.
+- The answer review for open-text domain questions (#647).
+
+## Risks
+
+- **The shared table changes.** The expanded row is added to `AppDataTableComponent`, which every list uses. Keep it opt-in and add a spec that an ordinary table's markup is unchanged.
+- **Expansion, selection, paging, and filtering interact.** The cases that break are a filter or page change that hides the open row, and a bulk action that removes it. Section 3 covers both; each needs a spec.
+- **One read per expansion** returns all annotations for the subject, not one issue. It is fine for a click-to-open panel; do not preload it for every row.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| All issues is the default; Requires resolution and Advisory filter it; severity and resolution are separate columns; project-wide counts, search, item type, severity, and stale controls | Component specs for scope, counts, and combined filters |
+| Open issue expands a full-width discussion under its row, one at a time; Hide issue collapses it; the item link opens the existing view | Expansion specs: one at a time, match by issue id, column span with selection on |
+| An issue without positions is readable; a failed load can be retried; keyboard and narrow widths work | Empty and failed-load specs; keyboard disclosure and focus specs |
+| Opening or closing a discussion leaves checked rows and the bulk toolbar in place; bulk actions keep confirmations and feedback | Selection-preserved specs; `bulk-issues-507.e2e.ts` |
+| The brief's required-issue link opens the Requires resolution filter; the general link opens All issues | Deep link spec for `scope=required`; the Project brief link spec |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -37,4 +71,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Hands off to:** #637 adds open-text answer review to the panel. #639 links to an issue with `issue=<issue id>`.
 - **Touches:** Frontend only.
 - **Existing Playwright coverage to update in the same PR:** `open-issues`, `bulk-issues-507`, `domain-answer-515`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
