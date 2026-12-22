@@ -42,12 +42,47 @@ Match the page title to **Reports** in project navigation. Help users choose a r
 - Run Gherkin with a tag, a category-qualified tag, and a blank value. Verify a custom report with multiple parameters and confirm runs from the list and editor have matching behavior. Check that running the saved template leaves unsaved editor edits intact.
 - Check a server validation error, an explained report failure, and a generic network error. Verify parameter retention, retry, deliberate regeneration after editing, and dismissal or project changes during a pending run. Check focus return, narrow layouts, and a project reader's ability to run and download reports.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Two run actions.** A report with no user parameters gets **Run & download**, which generates and starts the browser download in one click. A report that declares parameters gets **Configure run**, which opens the drawer.
+2. **One drawer for the list and the template editor.** Both run the saved template. Running from the editor leaves unsaved edits in place and says the run uses the saved template.
+3. **Descriptions and extensions for bundled reports are keyed to `builtinKey`,** so a renamed bundled report keeps them. A custom template with an unknown extension shows **Template-defined**. The downloaded filename always comes from the response.
+4. **A parameterized run keeps its output in memory for the open drawer.** Download file saves those bytes without running again. Closing the drawer or leaving the project releases them.
+5. **Blank parameter values are omitted** so template defaults apply. The server still supplies reserved values such as `projectVersion` and `generatedAt`.
+6. **Report links use the report's key,** which #648 adds.
+7. **Frontend only.** The run endpoint, its errors, and the output formats do not change.
+
+## Out of scope
+
+- Template authoring, the template language, and the bundled templates' content.
+- Storing generated reports on the server, or a run history.
+- New parameter types beyond labeled text inputs.
+
+## Risks
+
+- **A large report held in memory** in the browser until the drawer closes. Release it on close and on project change, and revoke the temporary download URL after use.
+- **Two entry points, one flow.** The list and the editor must behave the same; the verification runs the same report from both.
+- **The bundled registry changes.** Check every bundled report has a description and extension, so a newly added one does not show blank.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| The list is titled Reports on the #632 pattern, with a description and the real extension per bundled report; the response names the downloaded file | List specs for representative bundled templates and a custom template with an extension known only from the response |
+| Run & download downloads in one click; Configure run opens the drawer from the list or the editor | One request and one download for a no-parameter report; drawer from both entry points |
+| The drawer labels inputs and explains defaults; Gherkin Features has an optional Use case tag; custom templates expose their parameters | Gherkin with a tag, a category-qualified tag, and blank; a custom report with several parameters |
+| Generate report shows progress and blocks a second submit; Report ready shows the filename and choices; Download file does not regenerate; Edit parameters restores values | Generates once, downloads the same output with no second request, deliberate regeneration after editing |
+| On failure the drawer keeps the input and shows the server's reason with a retry; quick-run errors show with their report | Validation error, explained failure, and network error specs |
+| Template authoring, permissions, and formats keep working; keyboard and narrow layouts | Reader can run and download; focus return; narrow checks |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
 
-- **Lands after:** #632 (list layout) and #643.
+- **Lands after:** #632 (list layout), #643, and #648 (report keys).
 - **Hands off to:** None.
 - **Touches:** Frontend only.
 - **Existing Playwright coverage to update in the same PR:** `reports`, `gherkin-export-496`, `reqif-export-512`, `agents-export-579`; page object `ReportEditorPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
