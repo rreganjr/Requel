@@ -36,7 +36,7 @@ The mockups use Release 2.2 as a reference project. The observed 24 of 56 items 
 
 ## 2. Gaps and navigation
 
-- Keep the existing `/projects/:name/traceability` route. Use query state for the active view and the existing `kinds` parameter for the gap-kind filter. Proposed values are `view=coverage`, `view=gaps`, and `view=goals`. `view=goals` also accepts `goal=<goal id>` to select a goal, so the Goal page (#627) can link back to the same selection. An unknown or removed ID falls back to the list with no selection. A legacy URL carrying recognized gap kinds opens **Gaps** even without an explicit view.
+- Keep the existing `/projects/:name/traceability` route. Use query state for the active view and the existing `kinds` parameter for the gap-kind filter. Proposed values are `view=coverage`, `view=gaps`, and `view=goals`. `view=goals` also accepts `goal=<goal key or id>` to select a goal, so the Goal page (#627) can link back to the same selection. An unknown or removed value falls back to the list with no selection. A legacy URL carrying recognized gap kinds opens **Gaps** even without an explicit view.
 - A per-type **View gaps** link selects the type's applicable kinds, opens **Gaps**, expands the matching groups, and brings focus to the first matching heading after the data renders. For example, the Use cases row opens the use-case groups and shows the seven model-relationship findings in the reference project. The total row clears the kind filter. Switching back to Coverage restores the project-wide counts.
 - Provide **All gaps**, type shortcuts with finding counts, and local search by item name or key. Retain precise kind filtering for existing links and for types with more than one kind. Keep group labels and guidance specific to the missing link. Preserve direct links to the existing editors, and preserve the ability to show multiple gap findings on the same item.
 - Keep the view and kind selection shareable and compatible with reload and browser Back. A filter or search with no matches offers a clear way to reset it. A project with no findings gets a separate, accurate empty state.
@@ -60,12 +60,45 @@ The mockups use Release 2.2 as a reference project. The observed 24 of 56 items 
 - Extend the Traceability Angular tests for the default view, legacy `kinds` links, per-type drilldown when two kinds apply, clear filters, a project without findings, empty counts, and distinct loading and error behavior. Verify that a failed summary request still allows navigating to the detailed views.
 - Manually check Release 2.2 or equivalent sample data. Open Coverage from the Project brief, open the Use cases gaps, follow a use case, and use Back to restore the view. Select a goal and compare its linked records with the full matrix. Check both themes at desktop and narrow widths with keyboard navigation.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Three views on the existing route,** chosen by `view=coverage`, `view=gaps`, or `view=goals`. Coverage is the default. A link with a `kinds` filter and no `view` opens Gaps.
+2. **Coverage counts an item once; the Gaps badge counts findings.**
+3. **The selected goal is in the URL as `goal=` and takes the goal's key or id.** The app writes the key (#648). An unknown value falls back to the list with nothing selected.
+4. **Open matrix shows the existing matrix inside the Goal links view,** not in a dialog, with `matrix=1` in the URL so Back returns to the goal list.
+5. **Open goal links to the goal's page.** #627 retargets it to that page's Traceability tab.
+6. **The summary read comes from #615.** This ticket is frontend only. Its rows need not match the Project brief's order.
+
+## Out of scope
+
+- Any change to the gap rules or to which items are eligible.
+- The matrix's columns and content.
+- The Goal page (#627) and the Project brief (#615).
+
+## Risks
+
+- **Old links.** `kinds` links come from the Project brief, search, and bookmarks. Decision 1 keeps them working; the spec covers a `kinds` link with and without `view`.
+- **Two reads on one page.** The summary and the detail load separately, so the tab badges can lag the Coverage numbers. Show badges only when detail has loaded, as section 1 says.
+- **If #615 slips,** this ticket carries the summary read and its `mvn clean verify` gate.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| Coverage is the default; All checked items first; an item with several gaps counted once | Specs for the default view and counts; the comparison with the unfiltered detail response |
+| View gaps opens Gaps filtered to the type with sections expanded; View all gaps clears it; `kinds` links still work | Drilldown specs, including a type with two kinds; legacy link specs |
+| Gaps groups by missing link, with type filters and name or key search; several findings per item stay visible | Gaps specs for filters, search, and an item with two findings |
+| Goal links shows each goal's status and references; Open matrix brings up the matrix; a link can select a goal | Goal list, selection by `goal=`, and matrix specs |
+| Coverage and the brief use the same summary; empty, loading, and error states differ; keyboard, themes, narrow layouts | Summary failure spec; the manual pass from the Project brief |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
 
 - **Lands after:** #615, which lands the summary read, and #643.
-- **Hands off to:** #627 links to `view=goals&goal=<goal id>` and receives the **Open goal** link.
+- **Hands off to:** #627 links to `view=goals&goal=<goal key>` and receives the **Open goal** link.
 - **Touches:** Frontend only when #615 has landed the summary read. If this ticket goes first it carries the read and the `mvn clean verify` gate.
 - **Existing Playwright coverage to update in the same PR:** `traceability-497`, `traceability-586`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
