@@ -40,6 +40,41 @@ Make it easy to scan the project's actors, read an actor's description, and see 
 - Exercise an actor that is primary in one use case, additional in another, and linked to a story and a goal. Include a primary-only reference, both memberships on an item, and a Story and Use Case with the same ID. Confirm role labels, distinct counts, correct destinations, and that changing an additional association leaves the primary selection in effect.
 - Check keyboard navigation, both themes, a narrow layout, and feedback for failed reads and association changes.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **Three tabs chosen by `tab=`:** Actor (the default), Traceability, and Notes & issues.
+2. **Landing by permission,** using the shared landing from #626: a reader sees the description, an editor lands on the form.
+3. **The Person or System kind from #611 shows in the directory, the reader, and the editor,** and the editor keeps #611's choice.
+4. **Directory counts are distinct use cases and distinct stories,** including uses where the actor is only the primary actor. Goals are not in those counts.
+5. **Role labels come from the story's or use case's own saved associations.** When an actor is both primary and additional on one item, the row shows Primary actor.
+6. **Add to use case and Add to story add the actor as an additional actor.** The primary actor is changed on the story or use case itself.
+7. **The counts and roles are additive fields on the existing actor reads.** Server and frontend; no migration.
+
+## Out of scope
+
+- Changing a story's or use case's primary actor from the Actor page.
+- The actor kind itself (#611) and how it draws in C4.
+- Merging duplicate actors.
+
+## Risks
+
+- **Counts and the Traceability tab must agree.** Both use one membership rule on the server; the test compares the directory count with the rows shown.
+- **Primary-only usage** may have no reverse-reference row in older data. Section 3 says to derive it from the source associations; the test includes an actor that is primary and nowhere else.
+- **A story and a use case can share a numeric id.** Selectors and row identity use the type with the id, or the key.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| The directory shows descriptions, distinct use case and story counts, and review status, with search, review filter, and the new actor wizard | Directory specs; create through the wizard; an actor with no usage |
+| Actor opens by default; readers see the description and a traceability shortcut; editors land on the form; Notes & issues opens annotations | Role specs for the two landing states; annotation links |
+| Traceability groups goals, use cases, and stories with Primary or Additional labels; directory counts match the rows, including primary-only | The actor that is primary in one use case, additional in another, and linked to a story and a goal |
+| Permitted users link goals and add or remove additional associations; primary changes happen on the owning item | Add and remove specs; removing an additional link leaves the primary in place |
+| The kind from #611 shows in the directory, reader, and editor | Kind specs for a Person and a System actor |
+| Links, keyboard, both permission states, narrow widths; review, validation, and unsaved-edit protection | Keyboard and narrow checks; background update with an unsaved description |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
@@ -49,4 +84,4 @@ Added in the 2.3 cross-plan review on December 21, 2026.
 - **Tabs:** Tabs use the `tab` query parameter through the tab support the first entity-page redesign to land adds to the shared editor shell (#625 in the planned order).
 - **Touches:** Backend and frontend. The additive count and role fields change `modules/**`, so the gate includes `mvn clean verify`. No migration.
 - **Existing Playwright coverage to update in the same PR:** `actors`; page object `ActorEditorPage`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
