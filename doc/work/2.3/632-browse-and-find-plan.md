@@ -36,12 +36,49 @@ Requel's standard lists already share `ListPageComponent` and `AppDataTableCompo
 - Exercise a short query, zero local matches, zero project matches, a load failure, type filters, and multiple pages of results. Open an issue result and confirm it reaches the correct subject. Verify changing project or query cannot show results from an earlier request.
 - Verify keyboard navigation and focus on return, both themes, a narrow layout, and representative embedded and admin tables using the existing wrapper options.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **List state lives in URL query parameters:** query, filters, sort, view, and page. Reload, Back, and a copied link agree.
+2. **This ticket applies the shared layout to every standard list:** Goals, Use Cases, Stories, Actors, Stakeholders, Scenarios, Steps, Glossary, Reports, and Baselines. It is layout only. New columns, counts, and filters for a list come with that list's own redesign ticket.
+3. **Search project sits in the project header** on every project page, using the existing search route, service, supported types, and minimum query length. What search finds does not change.
+4. **A list filter with no matches offers "Search project for …"** with the same term, when the term is long enough for project search. **Clear filter** clears the text and keeps the other filters.
+5. **The return link from search is carried in the URL,** and only a path inside the same project is accepted.
+6. **Row links use the item key** from #648, which lands first.
+7. **Frontend only.**
+
+## Out of scope
+
+- The Open Issues table (#622).
+- Domains and Dictionary beyond the common header and filter controls (#644, #634).
+- The admin lists (#641).
+- New columns, usage counts, or filters on any list.
+- Any change to the search service or to what it indexes.
+
+## Risks
+
+- **Ten lists in one PR.** The shared components carry the change, so each list should need configuration, not a rewrite. If a list needs more than that, leave it on its current layout and note it for its redesign ticket.
+- **`BaseListPage` and eleven e2e specs** select on the current list markup. They change with the layout, in this PR.
+- **State in the URL and existing parameters.** Steps already keeps its filters in the URL, and Goals and Use Cases keep their view switch. Keep those parameter names so existing links still work.
+- **An open redirect through the return link.** Decision 5 exists for this; the spec covers a path outside the project and an absolute URL.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| Standard lists share title and action placement, one scoped filter, and a prominent link per item; Goals and Use Cases keep their views; specialized lists keep their filters and actions | List specs for Goals, Use Cases, and one specialized list; the manual pass over all ten |
+| Opening an item and returning restores query, filters, view, sort, and page; empty, no-match, and error states differ | Specs for return from an item and for the three states; direct list URLs with Back and Forward |
+| Search project is in the header and searches the active project; a no-match list offers clear filter or search with the same term | Header spec; the no-match handoff spec, including a short query |
+| Search shows type counts, grouped matches, highlighted text, and links; returning restores the list | Search specs for groups, type filters, Load more, late responses; the return link spec |
+| Keyboard and narrow widths work; actions and results follow current permissions | Keyboard and narrow-layout checks; permission-gated action specs |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026.
 
-- **Lands after:** #643.
+- **Lands after:** #643 and #648 (item links by key).
 - **Hands off to:** #622 and every list redesign: #628 (Steps), #630, #631, #633, #634, #635, #636, #637, #638, #640, and #641.
 - **Touches:** Frontend only.
 - **Existing Playwright coverage to update in the same PR:** Page object `BaseListPage`, and `goals`, `use-cases`, `stories`, `actors`, `stakeholders`, `scenarios`, `step-list-505`, `terms`, `reports`, `baselines-500`, `project-search-504`. These specs encode the current pages, so a redesign that leaves them alone fails in CI.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
