@@ -7,8 +7,8 @@ retro.
 
 ## Summary
 
-This plan covers 30 delivery tickets and the #606 UI library spike. Issue #624
-tracks the release. The planned work totals 210 provisional points, including the spike.
+This plan covers 31 delivery tickets and the #606 UI library spike. Issue #624
+tracks the release. The planned work totals 218 provisional points, including the spike.
 All of it ships in 2.3. The release has no date and ships when the work is done. Confirm
 estimates during ticket review.
 
@@ -44,7 +44,8 @@ The backend follow-ons can run alongside #643. Complete #611 before the Model pa
 | 3 | #611 Actors that are systems, drawn as external software systems in C4 | 5 *est.* | Migration, `project.xsd`, and a Web Application domain version 4. Before #621, so the diagram redesign styles external systems from the start. Plan: `611-system-actors-plan.md`. |
 | 4 | #613 Merge all on a step-sequence issue | 5 *est.* | New position type, resolve command, migration, and `project.xsd` with a round-trip test. Split from #609. Plan: `613-merge-all-steps-plan.md`. |
 | 5 | #610 Restore a baseline over its project | 8 *est.* | Replaces a project's content in one transaction, with stakeholders and access, organization, AI definitions, dictionary, and ignored findings each restored only when chosen: MySQL IT (Testcontainers), and grep the e2e log for lock waits. New `PRE_RESTORE` trigger, no migration. Plan: `610-restore-baseline-over-project-plan.md`. |
-| 6 | #648 Permanent item links by key | 5 *est.* | Item routes accept the key where they take an id, and the app's links use the key, so a link survives export, import, and #610's restore. Frontend. Before the item-page redesigns (#625 to #633), so they build their links on keys once. No plan yet. |
+| 6 | #649 Export and import a project's baseline history | 5 *est.* | One archive of every baseline with its metadata, importable into the project on any instance, so the history survives a lost database or a move. Independent of #635. No plan yet. |
+| 7 | #648 Permanent item links by key | 8 *est.* | Item routes and reads accept a key or an id, the app's links use the key, and stakeholders and reports get keys, so a link survives export, import, and #610's restore. Takes a migration and changes `project.xsd`. Before the item-page redesigns (#625 to #633), so they build their links on keys once. Plan: `648-permanent-item-links-plan.md`. |
 
 ### Phase 3 — redesigns
 
@@ -53,41 +54,41 @@ deep links, and permissions to preserve. Start shared UI work from the #643 migr
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 7 | #615 Project overview as a Project brief | 5 *est.* | First: it adds the shared traceability coverage summary that #617 reuses, and the Project tools entries that #619, #638, #639, and #640 retarget. Plan: `615-project-brief-plan.md`. |
-| 8 | #632 Browse and Find | 8 *est.* | Establish shared list and search patterns early, before adopting them across the redesigned pages. Plan: `632-browse-and-find-plan.md`. |
-| 9 | #617 Traceability: Coverage, Gaps, Goal links | 5 *est.* | Uses #615's coverage summary. The existing `kinds` links and the matrix stay reachable. Defines the `goal` link parameter #627 uses. Plan: `617-traceability-views-plan.md`. |
-| 10 | #622 Open Issues with inline discussions | 5 *est.* | Needs #615's **Requires resolution** link. Bulk actions and their confirmations keep working while a discussion is open. Defines the `issue` link and the panel template #637 and #639 use. After #632. Plan: `622-open-issues-inline-discussion-plan.md`. |
-| 11 | #625 Use Case page around scenarios | 8 *est.* | Scenario reader with Steps and Diagram, plus Traceability, Actors, and Notes & issues. Edit and return to the same scenario and step. Adds tab support to the shared editor shell. The Review consistency action ships with #639. Plan: `625-use-case-scenario-reader-plan.md`. |
-| 12 | #619 New project wizard and requirements import | 13 *est.* | A starting-point step, one shared review for new and existing projects, and a create action that leaves a usable project if its follow-up fails. After #615, which adds the Project tools entry points. Includes a server change so applying a subset keeps the remaining candidates. Plan: `619-new-project-import-redesign-plan.md`. |
-| 13 | #621 Model page around the C4 diagram | 8 *est.* | After #611. Selection mapped between diagram nodes and the tree, with Mermaid in strict mode. Keeps the Structurizr and Mermaid pipeline. Plan: `621-model-workspace-plan.md`. |
-| 14 | #626 Prose-first Story page | 5 *est.* | Readable prose for viewers and the multiline form for editors. Traceability lists goals served, use cases that use the story, and linked scenarios. Plan: `626-story-prose-workspace-plan.md`. |
-| 15 | #627 Goal page around the goal statement | 5 *est.* | Goal reader and editor, related-goal list and graph, and direct references. Coordinate the project-to-goal Traceability link with #617. Include long goal names in verification. The Review consistency action ships with #639. Plan: `627-goal-page-redesign-plan.md`. |
-| 16 | #628 Scenarios and Steps | 13 *est.* | Reuse the return context #625 adds to the scenario editor. Two new server contracts: reference-only sequence saves and the transactional copy. Cover reusing project steps, editing a shared step, and making a copy for one scenario. Plan: `628-scenario-steps-redesign-plan.md`. |
-| 17 | #630 Actors | 5 *est.* | Actor details and project references, with the shared directory pattern from #632. Show the Person or System kind from #611. Plan: `630-actor-page-redesign-plan.md`. |
-| 18 | #631 Stakeholders | 8 *est.* | Linked project users, stakeholders without accounts, project access, and linked goals. Plan: `631-stakeholder-page-redesign-plan.md`. |
-| 19 | #633 Glossary | 8 *est.* | Preferred terms, alternate names, usage, and review before bulk replacement. Apply #632 to the list. Plan: `633-glossary-redesign-plan.md`. |
-| 20 | #634 Dictionary | 3 *est.* | Accepted spellings and ignored findings, with the scope of each action visible. Plan: `634-dictionary-redesign-plan.md`. |
-| 21 | #635 Baseline History | 5 *est.* | Newest-first history and clearer compare setup. Keep #610's Restore over this project action and label its `PRE_RESTORE` snapshots. Plan: `635-baseline-history-redesign-plan.md`. |
-| 22 | #636 Reports | 5 *est.* | Report descriptions, extensions, one-click download, and a shared drawer for parameterized reports. Plan: `636-reports-redesign-plan.md`. |
-| 23 | #637 Domains (epic) | | Delivered by the four tickets below, in this order. Overview and mockup index: `637-domains-redesign-plan.md`. |
-| 24 | #644 Domains catalog, shared preview, and project domain updates | 8 *est.* | One preview for the catalog, the new-project wizard (#619), and Project tools (#615). Applied versions and update review. Plan: `644-domains-catalog-preview-plan.md`. |
-| 25 | #645 Domain bundles for model elements, relationships, and stakeholders without accounts | 5 *est.* | Domain format, read models, and bundle copier. Server only. After #611. Plan: `645-domain-bundle-item-types-plan.md`. |
-| 26 | #646 Author and publish domain versions in the app | 13 *est.* | Drafts, the editor for starter items and fixed questions, publish review, and option compatibility. Takes a migration. Plan: `646-domain-authoring-plan.md`. |
-| 27 | #647 Open-text domain questions with answer review in Open Issues | 8 *est.* | The new question type, the answer kept on the issue, and answer review in #622's inline panel. Takes a migration and changes `project.xsd`. Plan: `647-domain-open-text-questions-plan.md`. |
-| 28 | #638 Assistants and AI definitions | 13 *est.* | Project defaults, one-time check selection through the server queue, definition inheritance and comparison, and AI data handling. Plan: `638-assistants-ai-definitions-plan.md`. |
-| 29 | #639 Consistency review | 8 *est.* | Whole-project review from Project tools, the Review consistency action on the Use Case (#625) and Goal (#627) pages, server scope preview, exact-run tracking, and grouped shared issues. Reuse #638 for the AI data-handling link. Plan: `639-consistency-review-plan.md`. |
-| 30 | #640 References | 5 *est.* | Open from Project tools (#615). Use the #632 list pattern for sources, with derived and citing items, source fragments, and precedence. Plan: `640-references-redesign-plan.md`. |
-| 31 | #641 Admin and My account | 8 *est.* | Use #632 for Users, Tags, and Organizations and reuse #638 for organization definitions. Cover Maintenance repair scope, personal preferences, and API access. Plan: `641-admin-account-redesign-plan.md`. |
-| 32 | #642 Sign-in and password change | 3 *est.* | Share the responsive sign-in and password-change layout. Improve retry and connect the voluntary password-change flow to My account (#641). Plan: `642-sign-in-redesign-plan.md`. |
+| 8 | #615 Project overview as a Project brief | 5 *est.* | First: it adds the shared traceability coverage summary that #617 reuses, and the Project tools entries that #619, #638, #639, and #640 retarget. Plan: `615-project-brief-plan.md`. |
+| 9 | #632 Browse and Find | 8 *est.* | Establish shared list and search patterns early, before adopting them across the redesigned pages. Plan: `632-browse-and-find-plan.md`. |
+| 10 | #617 Traceability: Coverage, Gaps, Goal links | 5 *est.* | Uses #615's coverage summary. The existing `kinds` links and the matrix stay reachable. Defines the `goal` link parameter #627 uses. Plan: `617-traceability-views-plan.md`. |
+| 11 | #622 Open Issues with inline discussions | 5 *est.* | Needs #615's **Requires resolution** link. Bulk actions and their confirmations keep working while a discussion is open. Defines the `issue` link and the panel template #637 and #639 use. After #632. Plan: `622-open-issues-inline-discussion-plan.md`. |
+| 12 | #625 Use Case page around scenarios | 8 *est.* | Scenario reader with Steps and Diagram, plus Traceability, Actors, and Notes & issues. Edit and return to the same scenario and step. Adds tab support to the shared editor shell. The Review consistency action ships with #639. Plan: `625-use-case-scenario-reader-plan.md`. |
+| 13 | #619 New project wizard and requirements import | 13 *est.* | A starting-point step, one shared review for new and existing projects, and a create action that leaves a usable project if its follow-up fails. After #615, which adds the Project tools entry points. Includes a server change so applying a subset keeps the remaining candidates. Plan: `619-new-project-import-redesign-plan.md`. |
+| 14 | #621 Model page around the C4 diagram | 8 *est.* | After #611. Selection mapped between diagram nodes and the tree, with Mermaid in strict mode. Keeps the Structurizr and Mermaid pipeline. Plan: `621-model-workspace-plan.md`. |
+| 15 | #626 Prose-first Story page | 5 *est.* | Readable prose for viewers and the multiline form for editors. Traceability lists goals served, use cases that use the story, and linked scenarios. Plan: `626-story-prose-workspace-plan.md`. |
+| 16 | #627 Goal page around the goal statement | 5 *est.* | Goal reader and editor, related-goal list and graph, and direct references. Coordinate the project-to-goal Traceability link with #617. Include long goal names in verification. The Review consistency action ships with #639. Plan: `627-goal-page-redesign-plan.md`. |
+| 17 | #628 Scenarios and Steps | 13 *est.* | Reuse the return context #625 adds to the scenario editor. Two new server contracts: reference-only sequence saves and the transactional copy. Cover reusing project steps, editing a shared step, and making a copy for one scenario. Plan: `628-scenario-steps-redesign-plan.md`. |
+| 18 | #630 Actors | 5 *est.* | Actor details and project references, with the shared directory pattern from #632. Show the Person or System kind from #611. Plan: `630-actor-page-redesign-plan.md`. |
+| 19 | #631 Stakeholders | 8 *est.* | Linked project users, stakeholders without accounts, project access, and linked goals. Plan: `631-stakeholder-page-redesign-plan.md`. |
+| 20 | #633 Glossary | 8 *est.* | Preferred terms, alternate names, usage, and review before bulk replacement. Apply #632 to the list. Plan: `633-glossary-redesign-plan.md`. |
+| 21 | #634 Dictionary | 3 *est.* | Accepted spellings and ignored findings, with the scope of each action visible. Plan: `634-dictionary-redesign-plan.md`. |
+| 22 | #635 Baseline History | 5 *est.* | Newest-first history and clearer compare setup. Keep #610's Restore over this project action and label its `PRE_RESTORE` snapshots. Plan: `635-baseline-history-redesign-plan.md`. |
+| 23 | #636 Reports | 5 *est.* | Report descriptions, extensions, one-click download, and a shared drawer for parameterized reports. Plan: `636-reports-redesign-plan.md`. |
+| 24 | #637 Domains (epic) | | Delivered by the four tickets below, in this order. Overview and mockup index: `637-domains-redesign-plan.md`. |
+| 25 | #644 Domains catalog, shared preview, and project domain updates | 8 *est.* | One preview for the catalog, the new-project wizard (#619), and Project tools (#615). Applied versions and update review. Plan: `644-domains-catalog-preview-plan.md`. |
+| 26 | #645 Domain bundles for model elements, relationships, and stakeholders without accounts | 5 *est.* | Domain format, read models, and bundle copier. Server only. After #611. Plan: `645-domain-bundle-item-types-plan.md`. |
+| 27 | #646 Author and publish domain versions in the app | 13 *est.* | Drafts, the editor for starter items and fixed questions, publish review, and option compatibility. Takes a migration. Plan: `646-domain-authoring-plan.md`. |
+| 28 | #647 Open-text domain questions with answer review in Open Issues | 8 *est.* | The new question type, the answer kept on the issue, and answer review in #622's inline panel. Takes a migration and changes `project.xsd`. Plan: `647-domain-open-text-questions-plan.md`. |
+| 29 | #638 Assistants and AI definitions | 13 *est.* | Project defaults, one-time check selection through the server queue, definition inheritance and comparison, and AI data handling. Plan: `638-assistants-ai-definitions-plan.md`. |
+| 30 | #639 Consistency review | 8 *est.* | Whole-project review from Project tools, the Review consistency action on the Use Case (#625) and Goal (#627) pages, server scope preview, exact-run tracking, and grouped shared issues. Reuse #638 for the AI data-handling link. Plan: `639-consistency-review-plan.md`. |
+| 31 | #640 References | 5 *est.* | Open from Project tools (#615). Use the #632 list pattern for sources, with derived and citing items, source fragments, and precedence. Plan: `640-references-redesign-plan.md`. |
+| 32 | #641 Admin and My account | 8 *est.* | Use #632 for Users, Tags, and Organizations and reuse #638 for organization definitions. Cover Maintenance repair scope, personal preferences, and API access. Plan: `641-admin-account-redesign-plan.md`. |
+| 33 | #642 Sign-in and password change | 3 *est.* | Share the responsive sign-in and password-change layout. Improve retry and connect the voluntary password-change flow to My account (#641). Plan: `642-sign-in-redesign-plan.md`. |
 
 ## Scope
 
 | Work | Provisional points |
 |---|---:|
 | Phase 1 UI library, including the completed spike | 7 |
-| Phase 2 model and backend follow-ons, and item links | 23 |
+| Phase 2 model and backend follow-ons, and item links | 31 |
 | Phase 3 filed redesigns | 180 |
-| **Total planned work** | **210** |
+| **Total planned work** | **218** |
 
 References, Admin and My account, and sign-in add 16 provisional points. Domains (#637) is an epic
 of four tickets totalling 34 points, so the catalog, the new bundle item types, versioned
@@ -115,6 +116,7 @@ candidate findings.
 | Issue | Decision |
 |---|---|
 | #610 | Requirements content is always restored whole. Stakeholders and access, organization, AI definitions, dictionary, and ignored findings are each restored only when checked, all unchecked by default. Content returns as new rows with the baseline's keys. `Project[Delete]`. Running work is cancelled |
+| #648 | Routes and item reads accept a key or an id. The app's links use the key. Stakeholders (`SH`) and reports (`RP`) get keys. A key of the wrong type redirects |
 | #611 | A System actor can be a step's or use case's actor. "Propose a model" does not set the kind. The field is `kind`, with Person and System |
 | #613 | Merge all stores its merges in a child table, one row per pairwise merge, chained for three in a row, applied all or nothing |
 | #615 | The coverage summary is a new read, `GET /api/projects/{name}/traceability/summary`, shared with #617 |
@@ -139,10 +141,10 @@ candidate findings.
 ## Release mechanics
 
 - **Migrations:** planned work takes the next integer after `V59` on `release/2.3`. A 2.2.x
-  hotfix that needs one takes `V59.1` on `master`. #611, #613, #646, and #647 need migrations. #610 does
+  hotfix that needs one takes `V59.1` on `master`. #611, #613, #646, #647, and #648 need migrations. #610 does
   not: `trigger_type` is a `varchar(16)`. A ticket takes its number when its PR is ready to
   merge, not when its branch is cut.
-- **XML formats:** #611, #613, and #647 change `project.xsd`, each with a round-trip test.
+- **XML formats:** #611, #613, #647, and #648 change `project.xsd`, each with a round-trip test.
   #611, #645, and #647 change the domain format and `doc/guides/DOMAINS.md`.
 - **Hotfixes during 2.3:** branch from `master`, then merge `master` forward into `release/2.3`
   with a merge commit (`RELEASE_PROCESS.md`, "Forward merges").
