@@ -31,6 +31,39 @@ The approved mockups are attached to #637 and available locally in `tmp/domains-
 - Extend the existing domain API, loader, XML format, and browser coverage, including `DomainApiIT`, `DomainLoaderIT`, `AddDomainIT`, and `DomainOptionApplyIT`. Check catalog counts, empty and hidden domains, both preview entry points, versions unavailable on the current server, and preview/apply version conflicts. Verify base items, matching, counts, and links to questions after adding or updating.
 - Check keyboard navigation and focus in the preview, editor, publish review, and Open Issues review. Check readable narrow layouts and clear loading, success, and error states.
 
+## Locked decisions
+
+### At review (Ron), December 21, 2026
+
+1. **One preview, used in three places:** the catalog, **Start with a domain** in the new-project wizard, and **Add a domain** in Project tools. It replaces the plain domain picker #619 keeps.
+2. **The preview shows Included at setup by item type and Questions after setup,** with each answer expandable to its items and follow-up questions. Expanding an answer applies nothing; answers are chosen later in Open Issues.
+3. **Add and update are bound to the version the user reviewed.** `AddDomain` takes an optional expected version. If the available version has changed, the server refuses and the user reviews again. A caller that omits it behaves as today.
+4. **Project Domains is its own page, opened from Project tools:** applied versions, available updates, domains available to add, and applied domains missing from the server.
+5. **After an add or update, the result shows what happened:** new items, matched items, and questions raised, with a link to Open Issues.
+6. **Catalog counts are additive fields on the catalog read.** Server and frontend; no migration.
+
+## Out of scope
+
+- Authoring and publishing domains (#646).
+- Model elements, relationships, and stakeholders as bundle items (#645).
+- Open-text questions (#647).
+- How a domain update matches existing items and fills gaps. This ticket explains the existing behavior; it does not change it.
+
+## Risks
+
+- **The preview is built once and used by two later tickets** (#646 for drafts, #647 for open-text questions). Keep it driven by the domain detail read, with no assumptions about item types.
+- **Counts in the catalog must match the preview.** Both come from the same base-set and top-level-question logic on the server.
+- **A version changing between preview and apply** is rare with file-loaded domains and common once #646 lets administrators publish. Decision 3 is there for that.
+
+## AC mapping
+
+| Acceptance criterion | Check |
+|---|---|
+| The catalog shows descriptions, versions, starter item counts, and initial question counts; the same preview is available from the catalog, the wizard, and Project tools; it shows what is included at setup and what each answer can add | `DomainApiIT` for counts; preview specs from the three entry points; empty and hidden domains |
+| Project Domains shows the applied version and updates; review before applying; the result shows added and matched items and links to questions; access and update rules apply | `AddDomainIT`; Project Domains specs; versions unavailable on the server |
+| Confirmation is bound to the reviewed version; an omitted expected version behaves as today | Preview and apply version-conflict tests |
+| Catalog links, XML and CLI loading, question resolution, and updates keep working; keyboard and narrow layouts | `DomainLoaderIT`, `DomainOptionApplyIT`; `domains-514` and `domains-516` e2e; keyboard and narrow checks |
+
 ## Dependencies, gates and open decisions
 
 Added in the 2.3 cross-plan review on December 21, 2026, when #637 was split.
@@ -39,4 +72,4 @@ Added in the 2.3 cross-plan review on December 21, 2026, when #637 was split.
 - **Hands off to:** #646 reuses the preview for drafts.
 - **Touches:** Backend and frontend. Summary fields on the catalog read and the expected version on `AddDomain` change `modules/**`, so the gate includes `mvn clean verify`. No migration.
 - **Existing Playwright coverage to update in the same PR:** `domains-514`, `domains-516`.
-- **Still to write before coding:** the locked decisions, out-of-scope list, risks, and a mapping from each acceptance criterion to its check, as the 2.2 plans have.
+- **Still to write before coding:** nothing.
