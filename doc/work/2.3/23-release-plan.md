@@ -104,7 +104,6 @@ candidate findings.
 
 | Issue | Decision |
 |---|---|
-| #633 | Whether `replaceTermText` takes the expected wording so the server can refuse a stale preview |
 | #646 | Where domain drafts are stored and how a draft revision is checked against the published base version |
 
 ### Decided in the plans
@@ -122,6 +121,7 @@ candidate findings.
 | #622 | The inline discussion reuses the annotations read |
 | #625 | The use case, scenario, view, and step travel in query parameters on the scenario editor URL, and #628 reuses them. A step is identified by its key, with no occurrence index |
 | #628 | A row with a `stepId` and no content is a reference on the existing `EditScenario` command. Use a copy here is a new step created in the scenario save |
+| #633 | `replaceTermText` takes optional expected source and destination wording, and the server refuses a stale preview |
 | #639 | #639 adds the Review consistency action to the Use Case and Goal pages, because it lands after #625 and #627 |
 | #615, #617 | The summary read has one row order. Each screen arranges its rows by `entityType`, and the two screens need not match |
 | #637 | Split into four tickets: #644, #645, #646, and #647 |
