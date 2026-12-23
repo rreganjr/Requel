@@ -19,7 +19,7 @@
  *
  */
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
  * Non-modal "a newer version is available" banner (issue #140, AC3). Shown by an editor when a

@@ -20,8 +20,8 @@
  */
 import { ChangeDetectionStrategy, Component, OnChanges, OnDestroy, SimpleChanges, input, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ButtonModule } from 'primeng/button';
-import { TooltipModule } from 'primeng/tooltip';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { AiReviewService, AiReviewTarget } from '../core/ai-review.service';
 import { AiReviewRun, EDITOR_REVIEWABLE_TYPES } from '../models/ai-review';
 

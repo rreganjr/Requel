@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { TermEditorComponent } from './term-editor';
 import { TermService } from '../../core/term.service';
 import { PermissionService } from '../../core/permission.service';
@@ -18,7 +18,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 /**
  * One exclusion, for a defect the page under test does not own:
  *
- * - `p-confirmdialog`: PrimeNG marks its host `role="alertdialog"` even when nothing is
+ * - `p-confirmdialog`: Optimus UI marks its host `role="alertdialog"` even when nothing is
  *   showing, so axe reports an unnamed dialog on any page that mounts one. Belongs with
  *   #139 — see the note on `expectNoAxeViolations`.
  *

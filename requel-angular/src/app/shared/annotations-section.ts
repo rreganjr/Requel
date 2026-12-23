@@ -21,12 +21,12 @@
 import { Component, Input, OnChanges, SimpleChanges, signal, computed, ChangeDetectionStrategy, output } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { CheckboxModule } from 'primeng/checkbox';
-import { SelectModule } from 'primeng/select';
-import { MessageService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { CheckboxModule } from '@openng/optimus-ui/checkbox';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { MessageService } from '@openng/optimus-ui/api';
 import { RouterLink } from '@angular/router';
 import { AnnotationSubjectDto, AnnotationsDto, ISSUE_SEVERITY_OPTIONS, IssueDto, IssueSeverity, NoteDto, PositionDto, STALE_LABEL, STALE_TOOLTIP, SUPPORT_LEVEL_OPTIONS, severityLabel, severityRank } from '../models/annotation';
 import { AiReviewService } from '../core/ai-review.service';

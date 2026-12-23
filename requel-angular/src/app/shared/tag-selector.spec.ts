@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/angular';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { TagSelectorComponent } from './tag-selector';
 import { TagService } from '../core/tag.service';
 

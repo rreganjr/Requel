@@ -19,7 +19,7 @@
  *
  */
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { AuthService } from '../../core/auth.service';
 import { RouterLink } from '@angular/router';
 import { DomainService } from '../../core/domain.service';

@@ -20,9 +20,9 @@
  */
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { SelectModule } from 'primeng/select';
-import { TabsModule } from 'primeng/tabs';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { TabsModule } from '@openng/optimus-ui/tabs';
 import { DiagramService } from '../../core/diagram.service';
 import { DiagramDto, ScenarioDiagramType } from '../../models/diagram';
 import { ScenarioDto } from '../../models/scenario';

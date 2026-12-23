@@ -20,11 +20,11 @@
  */
 import { Component, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { TableModule } from '@openng/optimus-ui/table';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { ScenarioDto } from '../models/scenario';
 import { ScenarioService } from '../core/scenario.service';
 import { CommandService } from '../core/command.service';

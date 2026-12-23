@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { Component, DebugElement, Input } from '@angular/core';
 import { EntityEditorComponent } from '../../shared/entity-editor';
 import { StepEditorComponent } from './step-editor';

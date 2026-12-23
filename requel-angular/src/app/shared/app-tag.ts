@@ -25,7 +25,7 @@ import { RQ_TONE_ICON, RqTagVariant, RqTone } from './severity';
  * Shared severity tag primitive (issue #155, N2). A soft-tinted status tag whose
  * background/text colour comes entirely from the `--rq-tag-{tone}-*` tokens in
  * `styles.scss` — the component holds no colour literals. It is a token-driven
- * element rather than a pass-through to PrimeNG `p-tag` on purpose: `p-tag`'s
+ * element rather than a pass-through to Optimus UI `p-tag` on purpose: `p-tag`'s
  * severity styling does not offer the soft-tint look or the sixth `neutral` tone
  * the Requel design calls for, so the tint system lives here while radius/spacing
  * still read the shared `--rq-*` scale for consistency with the rest of Aura.

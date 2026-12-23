@@ -21,7 +21,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { ModelRelationshipEditorComponent } from './model-relationship-editor';
 import { SolutionElementService } from '../../core/solution-element.service';
 import { ModelRelationshipService } from '../../core/model-relationship.service';

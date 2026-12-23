@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
 import { ProjectDefinitionEditorComponent } from './project-definition-editor';
 import { AssistantDefinitionsService } from '../../core/assistant-definitions.service';

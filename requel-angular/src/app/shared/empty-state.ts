@@ -19,7 +19,7 @@
  *
  */
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
  * Shared empty state (issue #131, UI/UX review Finding 2.4). Replaces bare "No X
@@ -40,7 +40,7 @@ import { ButtonModule } from 'primeng/button';
  * API:
  * - `title` — short headline (e.g. "No goals yet").
  * - `message` — one-line guidance on what to do next.
- * - `icon` — optional PrimeNG icon name (e.g. "pi-flag"); omitted by default.
+ * - `icon` — optional Optimus UI icon name (e.g. "pi-flag"); omitted by default.
  * - `actionLabel` / `actionIcon` — the CTA button text/icon.
  * - `showAction` — host-provided permission gate for the CTA.
  * - `(action)` — emitted when the CTA is clicked.
@@ -83,7 +83,7 @@ export class EmptyStateComponent {
   @Input() title = '';
   /** One-line guidance on what to do next. */
   @Input() message = '';
-  /** Optional PrimeNG icon name (e.g. "pi-flag"). */
+  /** Optional Optimus UI icon name (e.g. "pi-flag"). */
   @Input() icon = '';
   /** CTA button label; the button only renders when this is set and showAction is true. */
   @Input() actionLabel = '';

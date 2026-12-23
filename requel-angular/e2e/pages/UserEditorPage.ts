@@ -23,7 +23,7 @@ export class UserListPage {
 
   async clickUser(username: string): Promise<void> {
     await this.searchFor(username);
-    // PrimeNG table rows have an accessible name built from all their cell content.
+    // Optimus UI table rows have an accessible name built from all their cell content.
     // The username is always the first column, so /^username/ matches only that row.
     // Waiting for visibility here also ensures the filter has applied before we click.
     const row = this.page.getByRole('row', { name: new RegExp(`^${username}`, 'i') });
@@ -67,7 +67,7 @@ export class UserEditorPage {
 
   async fillOrganization(org: string): Promise<void> {
     // p-select with [editable]="true": fill() opens an overlay appended to <body>.
-    // Selecting an actual option closes it through PrimeNG's own path; if the
+    // Selecting an actual option closes it through Optimus UI's own path; if the
     // requested test org is not in this database, any existing org is sufficient.
     const input = this.organizationSelect().locator('input');
     await input.fill(org);
@@ -81,7 +81,7 @@ export class UserEditorPage {
 
   async fillPassword(password: string): Promise<void> {
     // p-password wraps the real <input>. fill() sets the value directly but does not
-    // fire per-character input events that PrimeNG's onInput/onModelChange requires.
+    // fire per-character input events that Optimus UI's onInput/onModelChange requires.
     // pressSequentially types one character at a time, firing keydown+input+keyup per
     // char so the ControlValueAccessor propagates the value to the Angular signal.
     // focus() is used instead of click() so that an open p-select dropdown (from org field)

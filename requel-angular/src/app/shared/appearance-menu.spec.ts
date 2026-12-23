@@ -4,7 +4,7 @@ import { AppearanceMenuComponent } from './appearance-menu';
 import { ThemeService } from '../core/theme.service';
 import { getOpenDialog } from './testing/a11y';
 
-vi.mock('@primeuix/themes', () => ({
+vi.mock('@openng/optimus-ui-themes', () => ({
   updatePrimaryPalette: vi.fn(() => ({})),
   definePreset: vi.fn(() => ({})),
 }));

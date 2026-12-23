@@ -20,8 +20,8 @@
  */
 import { Component, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { MessageModule } from 'primeng/message';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { MessageModule } from '@openng/optimus-ui/message';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ProjectDto } from '../../models/project';
 import { ProjectService } from '../../core/project.service';

@@ -19,16 +19,16 @@
  *
  */
 import { Component, OnInit, TemplateRef, ViewChild, signal, computed, ChangeDetectionStrategy, inject, DestroyRef } from '@angular/core';
-import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmationService } from '@openng/optimus-ui/api';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { projectApiUrl } from '../../core/api-url';
-import { ButtonModule } from 'primeng/button';
-import { BadgeModule } from 'primeng/badge';
-import { SelectModule } from 'primeng/select';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { BadgeModule } from '@openng/optimus-ui/badge';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { FormsModule } from '@angular/forms';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ListPageComponent } from '../../shared/list-page';
@@ -79,7 +79,7 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
     <app-list-page title="Open Issues" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="open-issues-error" [retryable]="true" (retry)="loadIssues()" />
       @if (selected().length || bulkRunning()) {
-        <!-- Only while it can open: closed, PrimeNG still renders an unnamed alertdialog host (axe). -->
+        <!-- Only while it can open: closed, Optimus UI still renders an unnamed alertdialog host (axe). -->
         <p-confirmDialog />
       }
 

@@ -29,7 +29,7 @@ class NativeHostComponent {
 }
 
 /**
- * Stands in for a PrimeNG wrapper such as `p-select`: the element carrying
+ * Stands in for an Optimus UI wrapper such as `p-select`: the element carrying
  * `appFieldControl` is not itself focusable and holds the real control inside.
  */
 @Component({

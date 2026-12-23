@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { MaintenanceComponent } from './maintenance';
 import { MaintenanceService } from '../../core/maintenance.service';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';

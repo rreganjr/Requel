@@ -18,25 +18,25 @@
   "private": true,
   "packageManager": "npm@10.9.0",
   "dependencies": {
-    "@angular/cdk": "^21.2.14",
-    "@angular/common": "^21.2.27",
-    "@angular/compiler": "^21.2.27",
-    "@angular/core": "^21.2.27",
-    "@angular/forms": "^21.2.27",
-    "@angular/platform-browser": "^21.2.27",
-    "@angular/router": "^21.2.27",
+    "@angular/cdk": "^22.3.4",
+    "@angular/common": "^22.3.4",
+    "@angular/compiler": "^22.3.4",
+    "@angular/core": "^22.3.4",
+    "@angular/forms": "^22.3.4",
+    "@angular/platform-browser": "^22.3.4",
+    "@angular/router": "^22.3.4",
     "@fontsource-variable/figtree": "^5.3.0",
-    "@primeuix/themes": "^2.0.3",
+    "@openng/icons": "^1.0.0",
+    "@openng/optimus-ui": "~2.2.3",
+    "@openng/optimus-ui-themes": "~2.2.3",
     "mermaid": "^12.4.1",
-    "primeicons": "^7.0.0",
-    "primeng": "~21.1.10",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
   "devDependencies": {
-    "@angular/build": "^21.2.33",
-    "@angular/cli": "^21.2.33",
-    "@angular/compiler-cli": "^21.2.27",
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.4",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.59.1",
     "@testing-library/angular": "^19.7.0",
@@ -49,20 +49,8 @@
     "jsdom": "^28.0.0",
     "monocart-reporter": "^2.0.0",
     "prettier": "^3.8.1",
-    "typescript": "~5.9.2",
+    "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
     "vitest": "^4.0.8"
-  },
-  "//overrides": "#493: @angular/cli 21 pulls in ignore-walk 8 and @tufjs/models 4, which still ask for minimatch ^10 (vulnerable below 11.0.1, Dependabot alert 217); drop each minimatch entry once that package asks for ^11 itself. #548: @angular/cli 21 pins pacote 21.5.1, whose cacache 20 and @npmcli/package-json 7 ask for glob ^13 (vulnerable through 14.0.5, GHSA-qxr8-q827-836c, Dependabot alert 218). #552: pacote 21.5.1 and node-gyp ask for tar 7, all of it vulnerable (fixed in 8.0.2); tar 8 breaks pacote.extract, which the CLI never calls (it reads package metadata only). @angular/build 21 uses beasties 0.4.1, whose css-select 6 asks for a vulnerable css-what 7; beasties 0.5.7 is what @angular/build 22 uses. Drop glob, tar and beasties when Angular goes to 22. primeng stays on ~21.1.10: 21 is the last MIT release (22 is under the commercial PrimeUI license) and it needs Angular 21.",
-  "overrides": {
-    "glob": "^14.0.7",
-    "ignore-walk": {
-      "minimatch": "^11.0.13"
-    },
-    "@tufjs/models": {
-      "minimatch": "^11.0.13"
-    },
-    "tar": "^8.1.8",
-    "beasties": "^0.5.7"
   }
 }

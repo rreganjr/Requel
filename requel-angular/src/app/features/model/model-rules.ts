@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { TreeNode } from 'primeng/api';
+import { TreeNode } from '@openng/optimus-ui/api';
 import { EntityReferenceDto } from '../../models/entity-reference';
 import { ModelRelationshipDto } from '../../models/model-relationship';
 import {
@@ -159,7 +159,7 @@ export function allowedParents(
 }
 
 /**
- * Whether a tree drop landed between nodes (on a drop point) rather than on a node. PrimeNG's
+ * Whether a tree drop landed between nodes (on a drop point) rather than on a node. Optimus UI's
  * drop event doesn't say, but its drop points are their own elements.
  */
 export function isSiblingDrop(event: Event | null | undefined): boolean {

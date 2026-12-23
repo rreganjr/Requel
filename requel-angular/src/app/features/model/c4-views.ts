@@ -21,8 +21,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { SelectModule } from 'primeng/select';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { DiagramComponent } from '../../shared/app-diagram';
 import { DiagramService } from '../../core/diagram.service';
 import { entityRoute } from '../../shared/entity-routes';

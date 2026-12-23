@@ -23,9 +23,9 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Location } from '@angular/common';
 import { NavigationEnd, Router, RouterOutlet, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { ButtonModule } from 'primeng/button';
-import { MenuModule } from 'primeng/menu';
-import { ToastModule } from 'primeng/toast';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { MenuModule } from '@openng/optimus-ui/menu';
+import { ToastModule } from '@openng/optimus-ui/toast';
 import { AuthService } from '../../core/auth.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { PermissionService } from '../../core/permission.service';
@@ -33,7 +33,7 @@ import { AnnouncerService } from '../../core/announcer.service';
 import { SidebarNavComponent } from '../../shared/sidebar-nav';
 import { BreadcrumbComponent } from '../../shared/breadcrumb';
 import { AppearanceMenuComponent } from '../../shared/appearance-menu';
-import { MenuItem, MessageService } from 'primeng/api';
+import { MenuItem, MessageService } from '@openng/optimus-ui/api';
 
 /**
  * localStorage key for whether the user has collapsed the whole sidebar (the

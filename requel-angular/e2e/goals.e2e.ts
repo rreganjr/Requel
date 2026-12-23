@@ -157,6 +157,36 @@ test.describe('Goal relations', () => {
     await page.close();
   });
 
+  test('goal picker: focus returns to Add Relation on Escape, and stays in the relation dialog after a pick (#643)', async ({ adminContext, request }) => {
+    const goalAName = `e2e-goal-focus-a-${Date.now()}`;
+    const goalBName = `e2e-goal-focus-b-${Date.now()}`;
+    goalToCleanup = await createGoal(request, PROJECT_NAME, goalAName);
+    secondGoalToCleanup = await createGoal(request, PROJECT_NAME, goalBName);
+
+    const page = await adminContext.newPage();
+    const listPage = new GoalListPage(page);
+    await listPage.goto(PROJECT_NAME);
+    await listPage.clickGoal(goalAName);
+
+    const addRelation = page.getByTestId('goal-add-relation').locator('button');
+    const picker = page.getByRole('dialog', { name: 'Select Goal' });
+    await addRelation.click();
+    await expect(picker).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
+    await expect(addRelation).toBeFocused();
+
+    await addRelation.click();
+    await picker.getByTestId('entity-selector-row').filter({ hasText: goalBName }).first().click();
+    const relationDialog = page.getByRole('dialog', { name: `Relation to "${goalBName}"` });
+    await expect(relationDialog).toBeVisible();
+    // The picker finishes closing after the relation dialog opens; it must not take focus back.
+    await expect(picker).toHaveCount(0);
+    await expect(relationDialog.locator(':focus')).toHaveCount(1);
+
+    await page.close();
+  });
+
   test('directed relation type → label on this goal, inverse label on the target (#257)', async ({ adminContext, request }) => {
     const goalAName = `e2e-goal-refines-a-${Date.now()}`;
     const goalBName = `e2e-goal-refines-b-${Date.now()}`;

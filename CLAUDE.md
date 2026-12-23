@@ -188,7 +188,7 @@ Recovery — work accidentally committed onto `release/<x.y>`:
 
 ## Build Commands
 
-Requires **Java 17**, **Maven 3.6.3+**, and **Node 22+**. Set `JAVA_HOME` accordingly.
+Requires **Java 17**, **Maven 3.6.3+**, and **Node 22.22.3+**. Set `JAVA_HOME` accordingly.
 
 The NLP data is not in the source tree: the first build on a machine downloads the
 `requel-nlp-data` jar from its GitHub Release (`modules/nlp-data`, see `doc/guides/NLP_DATA.md`).

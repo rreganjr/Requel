@@ -52,7 +52,7 @@ export class AppFieldControlDirective {
    * The element that should actually carry `id` / `aria-*`.
    *
    * For a native control (`input`, `textarea`, `select`) that is the host itself.
-   * For a PrimeNG wrapper such as `p-select` the host is a custom element that is
+   * For an Optimus UI wrapper such as `p-select` the host is a custom element that is
    * not focusable and gets no accessible name from a `<label for>`, so we descend to
    * the first focusable child instead.
    *

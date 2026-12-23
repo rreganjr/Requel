@@ -87,7 +87,7 @@ test.describe('SSE live refresh', () => {
 
     // The goal editor's events$ handler calls `loadGoal(true)` on the
     // matching envelope, which re-fetches the goal and assigns the new
-    // name to `this.name` — and PrimeNG's [(ngModel)] binding propagates
+    // name to `this.name` — and Optimus UI's [(ngModel)] binding propagates
     // that into the visible input. Toleration window covers SSE network
     // hop + reactive change detection.
     await expect(nameInput).toHaveValue(updatedName, { timeout: 10_000 });

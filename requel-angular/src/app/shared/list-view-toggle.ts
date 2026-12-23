@@ -22,13 +22,13 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { SelectButtonModule } from 'primeng/selectbutton';
+import { SelectButtonModule } from '@openng/optimus-ui/selectbutton';
 
 /** One way a list page can show its rows: a table, a diagram, a graph. */
 export interface ListViewOption {
   label: string;
   value: string;
-  /** PrimeIcons class, e.g. `pi pi-table`. */
+  /** OpenNG icons class, e.g. `pi pi-table`. */
   icon: string;
 }
 

@@ -20,8 +20,8 @@
  */
 import { Component, ChangeDetectionStrategy, OnChanges, OnDestroy, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { SelectModule } from 'primeng/select';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { CorpusService } from '../../core/corpus.service';
 import { GoalService } from '../../core/goal.service';
 import { UseCaseService } from '../../core/use-case.service';

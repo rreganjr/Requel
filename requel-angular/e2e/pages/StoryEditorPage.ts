@@ -96,7 +96,7 @@ export class StoryEditorPage {
   }
 
   /**
-   * Select a story type via PrimeNG p-select.
+   * Select a story type via Optimus UI p-select.
    * Clicks the dropdown trigger, then selects the matching option.
    */
   async selectStoryType(type: 'Success' | 'Exception'): Promise<void> {
@@ -155,7 +155,7 @@ export class StoryEditorPage {
   }
 
   /**
-   * Assert both `p-select` rows point their label at the input PrimeNG renders inside
+   * Assert both `p-select` rows point their label at the input Optimus UI renders inside
    * the wrapper — the wrapper case `app-field`'s `controlId` exists for.
    */
   async expectSelectsAccessiblyLabelled(): Promise<void> {

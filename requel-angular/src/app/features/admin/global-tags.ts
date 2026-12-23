@@ -21,10 +21,10 @@
 import { Component, OnInit, TemplateRef, ViewChild, signal, ChangeDetectionStrategy } from '@angular/core';
 import { ListPageComponent } from '../../shared/list-page';
 import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { TagDto } from '../../models/tag';
 import { TagService } from '../../core/tag.service';
 import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';

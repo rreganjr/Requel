@@ -195,7 +195,7 @@ export class ProjectEditorPage {
 
   async delete(): Promise<void> {
     await this.page.getByRole('button', { name: 'Delete' }).click();
-    // PrimeNG confirmation dialog — click Accept
+    // Optimus UI confirmation dialog — click Accept
     await this.page.getByRole('button', { name: 'Yes' }).click();
     await this.page.waitForURL('**/projects');
   }

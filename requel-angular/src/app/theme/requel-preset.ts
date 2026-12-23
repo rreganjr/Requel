@@ -18,15 +18,15 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { definePreset } from '@primeuix/themes';
-import Aura from '@primeuix/themes/aura';
-import type { Preset } from '@primeuix/themes/types';
+import { definePreset } from '@openng/optimus-ui-themes';
+import Aura from '@openng/optimus-ui-themes/aura';
+import type { Preset } from '@openng/optimus-ui-themes/types';
 
 /**
- * RequelPreset — the Requel brand layer over PrimeNG's Aura preset.
+ * RequelPreset — the Requel brand layer over Optimus UI's Aura preset.
  *
- * This is the single source of truth for the app's PrimeNG design tokens.
- * App-level (non-PrimeNG) tokens live in `src/styles.scss` as `--rq-*` CSS
+ * This is the single source of truth for the app's Optimus UI design tokens.
+ * App-level (non-Optimus) tokens live in `src/styles.scss` as `--rq-*` CSS
  * variables. Components must read colors/radius/type from these tokens, never
  * from hard-coded literals. See `src/app/theme/README.md`.
  *
@@ -41,7 +41,7 @@ import type { Preset } from '@primeuix/themes/types';
  *
  * Provenance: primary = Tailwind Blue verbatim; surface = Tailwind Slate
  * verbatim. To reshape either ramp later, regenerate deterministically
- * (e.g. PrimeNG `palette('#1e3a8a')` or an OKLCH lightness sweep), paste the
+ * (e.g. Optimus UI `palette('#1e3a8a')` or an OKLCH lightness sweep), paste the
  * resulting literals here, and record the generator + input hex — never a
  * runtime mix.
  *

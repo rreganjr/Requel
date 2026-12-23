@@ -20,8 +20,8 @@
  */
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideRouter, TitleStrategy, withNavigationErrorHandler } from '@angular/router';
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
-import { providePrimeNG } from 'primeng/config';
+import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
+import { provideOptimus } from '@openng/optimus-ui/config';
 import { RequelPreset } from './theme/requel-preset';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
@@ -33,9 +33,10 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     // #400: a tab left open across an upgrade reloads into the new build instead of failing.
     provideRouter(routes, withNavigationErrorHandler(error => { reloadOnStaleChunk(error); })),
-    provideHttpClient(withInterceptors([authInterceptor])),
+    // #643: Angular 22 defaults HttpClient to fetch; stay on XHR so requests behave as before.
+    provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
     { provide: TitleStrategy, useClass: RequelTitleStrategy },
-    providePrimeNG({
+    provideOptimus({
       theme: {
         preset: RequelPreset,
         // Dark-mode hook only: the Requel dark token set is deferred to #159 (N6).

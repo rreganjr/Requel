@@ -19,7 +19,7 @@
  *
  */
 import { ChangeDetectionStrategy, Component, OnInit, ViewChild, inject, signal } from '@angular/core';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { DictionaryWordDto } from '../../models/dictionary';
 import { DictionaryService } from '../../core/dictionary.service';
 import { ListPageComponent } from '../../shared/list-page';

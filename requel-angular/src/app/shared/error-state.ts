@@ -19,7 +19,7 @@
  *
  */
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
  * Shared failure state (issue #131, UI/UX review Finding 2.4). Two jobs, one

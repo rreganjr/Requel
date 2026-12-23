@@ -21,7 +21,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, TemplateRef, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { SlicePipe } from '@angular/common';
 import { StoryDto } from '../../models/story';

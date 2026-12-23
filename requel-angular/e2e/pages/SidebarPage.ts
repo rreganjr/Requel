@@ -56,7 +56,7 @@ export class SidebarPage {
   /**
    * Expand a project node so its entity-group children render in the DOM.
    *
-   * PrimeNG's p-tree only renders child treeitems when their parent is
+   * Optimus UI's p-tree only renders child treeitems when their parent is
    * expanded — so this is required before any `expectEntityGroup()` call.
    * The toggler is the first `<button>` inside the project's treeitem
    * (the chevron toggle button); clicking it flips `aria-expanded`.

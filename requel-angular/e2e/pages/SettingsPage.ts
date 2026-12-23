@@ -24,7 +24,7 @@ export class SettingsPage {
   async fillProjectLimit(limit: number): Promise<void> {
     const input = this.projectLimit();
     await input.click({ clickCount: 3 }); // select all current text
-    await input.pressSequentially(String(limit)); // PrimeNG responds to real key events
+    await input.pressSequentially(String(limit)); // Optimus UI responds to real key events
   }
 
   /**
@@ -76,6 +76,6 @@ export class SettingsPage {
   }
 
   async expectSuccessMessage(): Promise<void> {
-    await expect(this.page.locator('app-settings p-message')).toBeVisible();
+    await expect(this.page.getByText('Preferences saved.', { exact: true })).toBeVisible();
   }
 }

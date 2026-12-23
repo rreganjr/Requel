@@ -20,7 +20,7 @@
  */
 import { Component, OnInit, TemplateRef, ViewChild, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { UserDto } from '../../models/user';
 import { UserService } from '../../core/user.service';
 import { ListPageComponent } from '../../shared/list-page';

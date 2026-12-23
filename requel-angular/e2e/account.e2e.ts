@@ -45,7 +45,7 @@ test.describe('Edit account', () => {
     const pg1 = await ctx1.newPage();
     await pg1.goto('/login');
     await pg1.locator('#username').fill(username);
-    await pg1.locator('p-password input').fill(initialPassword);
+    await pg1.locator('#password').fill(initialPassword);
     await pg1.getByRole('button', { name: 'Login' }).click();
     await pg1.waitForURL('**/');
     const oldToken = await pg1.evaluate(() => localStorage.getItem('requel_token'));
@@ -105,7 +105,7 @@ test.describe('Edit account', () => {
 
     // Save marks form pristine and shows success message; the field retains the new value
     // Note: reloading shows the old name because edit-account doesn't update authService.user()
-    await expect(page.locator('p-message').first()).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText('Account updated.', { exact: true })).toBeVisible({ timeout: 5000 });
     await expect(nameInput).toHaveValue(newName);
 
     await page.close();

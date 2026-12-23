@@ -22,7 +22,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, model }
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { SelectModule } from 'primeng/select';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { ReviewDto } from '../models/review';
 
 /** #501: a list's review filter: a status, or approved entities changed since their approval. */

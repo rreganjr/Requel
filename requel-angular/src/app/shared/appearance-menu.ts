@@ -19,7 +19,7 @@
  *
  */
 import { Component, ChangeDetectionStrategy, ViewEncapsulation, inject, signal } from '@angular/core';
-import { Dialog } from 'primeng/dialog';
+import { Dialog } from '@openng/optimus-ui/dialog';
 import { ThemeService, ThemeMode } from '../core/theme.service';
 import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
 

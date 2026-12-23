@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ConfirmationService } from 'primeng/api';
+import { ConfirmationService } from '@openng/optimus-ui/api';
 import { DictionaryWordListComponent } from './dictionary-word-list';
 import { expectNoAxeViolations } from './testing/a11y';
 

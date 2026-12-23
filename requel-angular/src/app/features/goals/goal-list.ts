@@ -22,9 +22,9 @@ import { Component, OnInit, TemplateRef, ViewChild, computed, signal, ChangeDete
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { SelectModule } from 'primeng/select';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { SlicePipe } from '@angular/common';
 import { GoalDto } from '../../models/goal';
 import { TagDto, tagLabel } from '../../models/tag';

@@ -1,15 +1,15 @@
-@use "primeicons/primeicons.css";
+@use "@openng/icons/openng-icons.css";
 // Figtree is bundled/self-hosted via @fontsource-variable/figtree (wired into
 // angular.json "styles"), so there is no runtime font-CDN request.
 
-// App-level design tokens (the non-PrimeNG source of truth). PrimeNG token
+// App-level design tokens (the non-Optimus source of truth). Optimus UI token
 // overrides live in src/app/theme/requel-preset.ts; these `--rq-*` variables
 // cover spacing, radius, type scale, layout widths, focus, and app chrome.
 // Components must read from these tokens, not from hard-coded literals.
 // See src/app/theme/README.md.
 :root {
   color-scheme: light;
-  // Base font: Figtree at 14px (denser than PrimeNG's 16px default).
+  // Base font: Figtree at 14px (denser than Optimus UI's 16px default).
   --rq-font-family: 'Figtree Variable', 'Figtree', system-ui, -apple-system,
     'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --rq-font-size-base: 14px;
@@ -76,7 +76,7 @@
   --rq-page-max: 76rem;
   --rq-editor-max: 48rem;
 
-  // Focus ring (mirrors the preset's PrimeNG focus tokens for custom controls).
+  // Focus ring (mirrors the preset's Optimus UI focus tokens for custom controls).
   --rq-focus-ring-width: var(--p-focus-ring-width, 2px);
   --rq-focus-ring-color: var(--p-focus-ring-color, var(--p-primary-color));
   --rq-focus-ring-offset: var(--p-focus-ring-offset, 2px);
@@ -178,13 +178,13 @@
   --rq-chip-bg: var(--p-surface-100);
   --rq-chip-fg: var(--p-text-color);
 
-  // Minimum hit-area sizes for custom (non-PrimeNG) interactive controls
+  // Minimum hit-area sizes for custom (non-Optimus) interactive controls
   // (issue #141, WCAG 2.2 SC 2.5.8 Target Size). `min` is the hard 24px floor
   // for controls packed inline among siblings (e.g. a chip's remove button);
   // `comfortable` (36px) is for standalone actions that sit alone in a row or
   // toolbar (e.g. an add-row button). Apply these as min-box + centering so the
   // visible glyph stays small and the dense 14px design is preserved — the hit
-  // area grows, not the type. PrimeNG controls carry their own target sizing.
+  // area grows, not the type. Optimus UI controls carry their own target sizing.
   --rq-target-min: 24px;
   --rq-target-comfortable: 36px;
 
@@ -197,7 +197,7 @@
   --rq-skeleton-sheen: var(--p-surface-100);
   --rq-skeleton-radius: var(--rq-radius-sm);
 
-  // Make PrimeNG components inherit Figtree (font-family is not set by Aura).
+  // Make Optimus UI components inherit Figtree (font-family is not set by Aura).
   --p-font-family: var(--rq-font-family);
 }
 
@@ -253,7 +253,7 @@ html, body {
 
 // Visible keyboard focus indicator for all interactive elements (WCAG 2.4.7).
 // Uses :focus-visible so the ring shows on keyboard focus only, not on mouse click.
-// Matches the PrimeNG Aura focus-ring tokens (outline-based) with literal fallbacks
+// Matches the Optimus UI Aura focus-ring tokens (outline-based) with literal fallbacks
 // mirroring the Aura primitive, so custom controls look identical to native components.
 :focus-visible {
   outline: var(--p-focus-ring-width, 1px) var(--p-focus-ring-style, solid)
@@ -353,11 +353,11 @@ html, body {
 }
 
 // -------------------------------------------------------------------------
-// PrimeNG component customizations (issue #126)
+// Optimus UI component customizations (issue #126)
 //
 // These rules were previously component-local `:host ::ng-deep` blocks, which
-// pierce view encapsulation and are brittle across PrimeNG upgrades. Each
-// component still tags its PrimeNG element with a `styleClass`/`class` hook
+// pierce view encapsulation and are brittle across Optimus UI upgrades. Each
+// component still tags its Optimus UI element with a `styleClass`/`class` hook
 // (`account-trigger`, `sidebar-tree`, `type-filter-select`); the styling now
 // lives here as ordinary global rules so no encapsulation-piercing is needed.
 // -------------------------------------------------------------------------
@@ -368,7 +368,7 @@ html, body {
 }
 
 // Sidebar project tree: denser label text and a chrome-free container so the
-// tree blends into the sidebar rather than rendering PrimeNG's default panel.
+// tree blends into the sidebar rather than rendering Optimus UI's default panel.
 .sidebar-tree .p-tree-node-label {
   font-size: var(--rq-font-size-xs);
 }
@@ -388,14 +388,14 @@ html, body {
 // with New/Import/List pinned above the tree.
 //
 // Global (not component-local) for the same reason as the rules above: these
-// select PrimeNG's own accordion elements, which carry no component
+// select Optimus UI's own accordion elements, which carry no component
 // encapsulation attribute. Scoped under .sidebar-nav-root so only this nav is
 // affected.
 //
-// Collapse note: once .p-accordion is display:flex, PrimeNG 21's motion no
+// Collapse note: once .p-accordion is display:flex, Optimus UI's motion no
 // longer clips a closed panel (the content's flex-basis reads max-content,
 // ignoring the collapsed grid track), so inactive groups are forced to
-// header-only height here. Open panels are untouched, so PrimeNG's open
+// header-only height here. Open panels are untouched, so Optimus UI's open
 // animation still plays.
 .sidebar-nav-root .p-accordion {
   display: flex;
@@ -414,10 +414,10 @@ html, body {
   overflow: hidden !important;
 }
 
-// PrimeNG's p-motion wrapper animates open/close via inline visibility +
+// Optimus UI's p-motion wrapper animates open/close via inline visibility +
 // max-height, but under this flex layout its measurement never runs, leaving an
 // OPEN panel stuck at the closed values (visibility:hidden; max-height:0). Force
-// the open state for active groups; PrimeNG's own inline values, reinforced by
+// the open state for active groups; Optimus UI's own inline values, reinforced by
 // the inactive-content rule above, keep inactive groups collapsed.
 .sidebar-nav-root .p-accordionpanel-active > .p-accordioncontent p-motion {
   visibility: visible !important;
@@ -469,7 +469,7 @@ html, body {
 
 // p-password full-width inner input (issue #225, L6)
 //
-// PrimeNG's <p-password> renders its own inner <input class="p-password-input">.
+// Optimus UI's <p-password> renders its own inner <input class="p-password-input">.
 // A width:100% on the host wrapper (set wherever p-password is used in a form field)
 // reaches the wrapper but NOT that inner input, so the field renders about half width
 // and looks shorter than the plain inputs beside it. Make the inner input fill the
@@ -562,7 +562,7 @@ p-password .p-password-input {
 // One central default so every form textarea is full width with a consistent,
 // comfortable start height — replacing the narrow browser default and the
 // per-editor width/rows that used to vary field to field. Prose textareas also
-// opt into PrimeNG [autoResize] in their templates so they grow with content;
+// opt into Optimus UI [autoResize] in their templates so they grow with content;
 // this min-height is the floor under that (and gives the non-autoResize XSLT
 // code field a sane minimum too).
 // -------------------------------------------------------------------------
@@ -581,7 +581,7 @@ app-field textarea[pTextarea] {
 //
 // Users who set the OS "reduce motion" preference get animations and
 // transitions neutralized app-wide. A global near-instant reset is the
-// standard approach: it covers app CSS, PrimeNG, and CDK drag/drop without
+// standard approach: it covers app CSS, Optimus UI, and CDK drag/drop without
 // per-component opt-in. Drag/drop still functions — only the animated settle
 // is shortened, not the drag itself.
 // -------------------------------------------------------------------------

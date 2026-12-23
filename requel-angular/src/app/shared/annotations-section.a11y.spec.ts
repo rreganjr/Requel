@@ -1,5 +1,5 @@
 import { render } from '@testing-library/angular';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { AnnotationsSectionComponent } from './annotations-section';
 import { AnnotationService } from '../core/annotation.service';
 import { PermissionService } from '../core/permission.service';

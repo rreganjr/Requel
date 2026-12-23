@@ -56,7 +56,7 @@ export class ScenarioEditorPage {
   }
 
   /**
-   * Select a scenario type via PrimeNG p-select.
+   * Select a scenario type via Optimus UI p-select.
    */
   async selectType(type: 'Primary' | 'PreCondition' | 'Optional' | 'Alternative' | 'Exception'): Promise<void> {
     await this.page.getByTestId('scenario-type').click();
@@ -211,7 +211,7 @@ export class ScenarioEditorPage {
 
   // ── Sub-scenario selector dialog ─────────────────────────────────────────
 
-  /** Locator for the dialog content. PrimeNG renders the dialog into <body>
+  /** Locator for the dialog content. Optimus UI renders the dialog into <body>
    * via appendTo="body", so this can't be scoped to the editor's DOM. */
   private selectorDialog() {
     return this.page.locator('.scenario-selector-dialog');
@@ -275,7 +275,7 @@ export class ScenarioEditorPage {
   }
 
   /**
-   * Dismiss the selector dialog by pressing Escape — exercises PrimeNG's
+   * Dismiss the selector dialog by pressing Escape — exercises Optimus UI's
    * built-in Esc-to-close path which fires (onHide) → the dialog's onHide()
    * handler. We don't expose an explicit close button on the dialog header,
    * so Esc is the cleanest way to drive cancel.

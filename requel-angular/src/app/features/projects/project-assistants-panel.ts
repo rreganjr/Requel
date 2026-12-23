@@ -21,8 +21,8 @@
 import { Component, ChangeDetectionStrategy, OnChanges, computed, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { ToggleSwitchModule } from 'primeng/toggleswitch';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { ToggleSwitchModule } from '@openng/optimus-ui/toggleswitch';
 import { ProjectAssistantsService } from '../../core/project-assistants.service';
 import { ProjectAssistantDto } from '../../models/project-assistant';
 import { ProjectDataHandlingDto } from '../../models/project-data-handling';

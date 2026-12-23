@@ -19,7 +19,7 @@
  *
  */
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
  * #542: an entity's key, such as `GO-7Q2K9M`, the way a commit, test or task cites it, with a

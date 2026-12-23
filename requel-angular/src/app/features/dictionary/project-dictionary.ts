@@ -22,7 +22,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, ViewChild, comp
   signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { DictionaryWordDto, IgnoredFindingDto } from '../../models/dictionary';
 import { DictionaryService } from '../../core/dictionary.service';
 import { PermissionService } from '../../core/permission.service';
