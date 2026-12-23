@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AppFieldComponent, AppFieldControlDirective } from './app-field';
@@ -16,7 +16,7 @@ import { AppFieldGroupComponent } from './app-field-group';
   template: `
     <form [formGroup]="form">
       <app-field-group [columns]="columns">
-        @for (name of visible; track name) {
+        @for (name of visible(); track name) {
           <app-field [label]="name" [control]="form.controls[name]">
             <input appFieldControl [formControl]="form.controls[name]" [attr.data-row]="name" />
           </app-field>
@@ -27,7 +27,7 @@ import { AppFieldGroupComponent } from './app-field-group';
 })
 class GroupHostComponent {
   columns: number | string = 2;
-  visible: Array<'a' | 'b' | 'c' | 'd'> = ['a', 'b', 'c', 'd'];
+  visible = signal<Array<'a' | 'b' | 'c' | 'd'>>(['a', 'b', 'c', 'd']);
   form = new FormGroup({
     a: new FormControl('', { validators: Validators.required, nonNullable: true }),
     b: new FormControl('', { nonNullable: true }),
@@ -110,14 +110,14 @@ describe('AppFieldGroupComponent (issue #172)', () => {
   });
 
   it('suppresses the divider on a partial last row, so no hairline stops mid-row', () => {
-    const fixture = render(host => (host.visible = ['a', 'b', 'c']));
+    const fixture = render(host => host.visible.set(['a', 'b', 'c']));
     const lastRow = rows(fixture).map(row => row.classList.contains('rq-field-cell-last-row'));
     // 3 rows over 2 columns: the final line holds row 3 alone.
     expect(lastRow).toEqual([false, false, true]);
   });
 
   it('treats a single row as its own last row', () => {
-    const fixture = render(host => (host.visible = ['a']));
+    const fixture = render(host => host.visible.set(['a']));
     expect(rows(fixture)[0].classList.contains('rq-field-cell-last-row')).toBe(true);
   });
 
@@ -131,7 +131,7 @@ describe('AppFieldGroupComponent (issue #172)', () => {
 
   it('re-tags rows when the projected set changes after content init', () => {
     const fixture = render();
-    fixture.componentInstance.visible = ['a', 'b', 'c'];
+    fixture.componentInstance.visible.set(['a', 'b', 'c']);
     fixture.detectChanges();
 
     const lastRow = rows(fixture).map(row => row.classList.contains('rq-field-cell-last-row'));
@@ -139,7 +139,7 @@ describe('AppFieldGroupComponent (issue #172)', () => {
   });
 
   it('renders no group markup and stays inert with no rows', () => {
-    const fixture = render(host => (host.visible = []));
+    const fixture = render(host => host.visible.set([]));
     expect(rows(fixture)).toHaveLength(0);
     expect(grid(fixture)).not.toBeNull();
   });

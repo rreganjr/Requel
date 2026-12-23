@@ -206,7 +206,7 @@ current user.
 - (Future) explicit @-mention in annotation text
 
 **Visual treatment:**
-- A small badge or dot on the project name in the sidebar tree (e.g., PrimeNG
+- A small badge or dot on the project name in the sidebar tree (e.g., Optimus UI
   `p-badge` with severity `danger`, or a simple colored dot)
 - The project should sort to the top of the tree (or at least above projects
   with no notifications)
@@ -244,7 +244,7 @@ Used for: Users, Projects, Stakeholders, Goals, Stories, Actors, Use Cases, Glos
 
 - **Page header**: Entity type name (e.g., "Users", "Goals for [Project Name]")
 - **Search bar**: Text input for filtering the table (searches across visible columns)
-- **Table**: PrimeNG DataTable with:
+- **Table**: Optimus UI DataTable with:
   - Sortable column headers
   - Row hover highlight
   - Row click navigates to editor
@@ -257,7 +257,7 @@ Used for: User editor, Project editor, Goal editor, Story editor, etc.
 - **Page header**: "[Entity Type]: [Name]" or "New [Entity Type]"
 - **Form layout**: Two-column grid for short fields, full-width for text areas
 - **Action bar**: Save and Cancel buttons at the bottom of the form
-- **Feedback**: Success/error messages displayed above the form using PrimeNG Message
+- **Feedback**: Success/error messages displayed above the form using Optimus UI Message
 - **Unsaved changes guard**: All editors must protect against accidental data loss
   when the user navigates away from a dirty form (see §7.10 Unsaved Changes Guard)
 
@@ -283,10 +283,10 @@ Used for: IBIS-style issues, positions, arguments on any entity
 ### Semantic Colors
 | Token                 | Value       | Usage                                    |
 |-----------------------|-------------|------------------------------------------|
-| `--rq-success`        | (PrimeNG)   | Success messages, save confirmation       |
-| `--rq-warning`        | (PrimeNG)   | Validation warnings                       |
-| `--rq-danger`         | (PrimeNG)   | Error messages, delete actions            |
-| `--rq-info`           | (PrimeNG)   | Informational badges, hints               |
+| `--rq-success`        | (Optimus UI)   | Success messages, save confirmation       |
+| `--rq-warning`        | (Optimus UI)   | Validation warnings                       |
+| `--rq-danger`         | (Optimus UI)   | Error messages, delete actions            |
+| `--rq-info`           | (Optimus UI)   | Informational badges, hints               |
 
 ### Surface Colors
 | Token                 | Value       | Usage                                    |
@@ -294,11 +294,11 @@ Used for: IBIS-style issues, positions, arguments on any entity
 | `--rq-sidebar-bg`     | (TBD)       | Sidebar background                        |
 | `--rq-header-bg`      | `#1a1a7e`   | Header background (= brand primary)       |
 | `--rq-header-text`    | `#ffffff`   | Header text and icons                     |
-| `--rq-content-bg`     | (PrimeNG)   | Main content background (surface-ground)  |
-| `--rq-border`         | (PrimeNG)   | Borders, dividers (surface-200)           |
+| `--rq-content-bg`     | (Optimus UI)   | Main content background (surface-ground)  |
+| `--rq-border`         | (Optimus UI)   | Borders, dividers (surface-200)           |
 
 ### Notes
-- Defer to PrimeNG Aura preset tokens where possible (`--p-*` variables)
+- Defer to Optimus UI Aura preset tokens where possible (`--p-*` variables)
 - Custom tokens (`--rq-*`) are only for Requel-specific branding
 - Dark mode is out of scope for initial release
 
@@ -310,18 +310,18 @@ Used for: IBIS-style issues, positions, arguments on any entity
 
 | Element               | Font                          | Size / Weight            |
 |-----------------------|-------------------------------|--------------------------|
-| Body text             | PrimeNG default (system font) | 14px / 400               |
-| Page header (h2)      | PrimeNG default               | 24px / 600               |
-| Section header (h3)   | PrimeNG default               | 18px / 600               |
-| Sidebar panel header  | PrimeNG default               | 14px / 600               |
-| Sidebar tree item     | PrimeNG default               | 13px / 400               |
-| Table header          | PrimeNG default               | 13px / 600               |
-| Table body            | PrimeNG default               | 14px / 400               |
-| Form label            | PrimeNG default               | 14px / 500               |
-| Button label          | PrimeNG default               | 14px / 500               |
+| Body text             | Optimus UI default (system font) | 14px / 400               |
+| Page header (h2)      | Optimus UI default               | 24px / 600               |
+| Section header (h3)   | Optimus UI default               | 18px / 600               |
+| Sidebar panel header  | Optimus UI default               | 14px / 600               |
+| Sidebar tree item     | Optimus UI default               | 13px / 400               |
+| Table header          | Optimus UI default               | 13px / 600               |
+| Table body            | Optimus UI default               | 14px / 400               |
+| Form label            | Optimus UI default               | 14px / 500               |
+| Button label          | Optimus UI default               | 14px / 500               |
 
 ### Notes
-- Rely on PrimeNG's `--p-font-family` for consistency
+- Rely on Optimus UI's `--p-font-family` for consistency
 - No custom web fonts in initial release — system font stack is fine
 
 ---
@@ -330,7 +330,7 @@ Used for: IBIS-style issues, positions, arguments on any entity
 
 ### 7.1 Buttons
 
-| Variant       | PrimeNG Severity | Usage                                     |
+| Variant       | Optimus UI Severity | Usage                                     |
 |---------------|------------------|-------------------------------------------|
 | Primary       | (default)        | Save, Submit, primary action per view      |
 | Secondary     | `secondary`      | Cancel, Back, alternative actions          |
@@ -346,7 +346,7 @@ Used for: IBIS-style issues, positions, arguments on any entity
 
 ### 7.2 Sidebar Accordion
 
-**PrimeNG component**: `p-accordion` with `[multiple]="true"`
+**Optimus UI component**: `p-accordion` with `[multiple]="true"`
 
 - Panels have icon + label in header
 - Content area has action links/buttons at top, then scrollable content
@@ -354,7 +354,7 @@ Used for: IBIS-style issues, positions, arguments on any entity
 
 ### 7.3 Data Tables (List Views)
 
-**PrimeNG component**: `p-table`
+**Optimus UI component**: `p-table`
 
 - Always include:
   - Search/filter input above the table
@@ -371,7 +371,7 @@ Used for: IBIS-style issues, positions, arguments on any entity
 - Two-column grid layout for short fields (name, organization, status)
 - Full-width rows for text areas (description, body text)
 - Labels above inputs (not inline/floating)
-- Required fields marked with PrimeNG validation styling
+- Required fields marked with Optimus UI validation styling
 - Action buttons (Save, Cancel) in a row below the form
 
 ### 7.5 Page Headers
@@ -425,12 +425,12 @@ Used in sidebar tree items to show entity counts:
 <span class="entity-count">{{ count }}</span>
 ```
 
-- Small, muted text or PrimeNG `p-badge` with `severity="secondary"`
+- Small, muted text or Optimus UI `p-badge` with `severity="secondary"`
 - Appears next to entity type name: "Goals (12)"
 
 ### 7.9 Feedback Messages
 
-**PrimeNG component**: `p-message`
+**Optimus UI component**: `p-message`
 
 - Displayed above the form/table content area
 - Severity: `success`, `error`, `warn`, `info`
@@ -439,7 +439,7 @@ Used in sidebar tree items to show entity counts:
 
 ### 7.10 Confirmation Dialogs
 
-**PrimeNG component**: `p-confirmDialog`
+**Optimus UI component**: `p-confirmDialog`
 
 - Required for: delete operations, discarding unsaved changes
 - Shows clear description of the action and its consequences
@@ -467,7 +467,7 @@ current editor content.
   to same-route param changes (e.g., `/projects/A` → `/projects/B` reuses the
   component)
 - Track dirty state via Angular's `NgForm.dirty`
-- Use PrimeNG `ConfirmationService.confirm()` for the dialog
+- Use Optimus UI `ConfirmationService.confirm()` for the dialog
 - On cancel, navigate back to the original entity URL with `replaceUrl: true`
   to clean up the browser history entry created by the sidebar click
 - After loading new data, call `form.markAsPristine()` to reset dirty state
@@ -481,7 +481,7 @@ navigation.
 
 ## 8. Spacing and Layout Tokens
 
-> **TODO**: Finalize specific values. Use PrimeNG spacing scale as baseline.
+> **TODO**: Finalize specific values. Use Optimus UI spacing scale as baseline.
 
 | Token                   | Value   | Usage                                  |
 |-------------------------|---------|----------------------------------------|
@@ -523,7 +523,7 @@ a reusable component attached to editor views.
 - Issue status indicator (open, resolved)
 - Standard component that appears as a panel/section within any entity editor
 
-> **TODO**: Define specific PrimeNG components and layout for annotation UI.
+> **TODO**: Define specific Optimus UI components and layout for annotation UI.
 
 ---
 
@@ -548,17 +548,17 @@ a reusable component attached to editor views.
 
 ---
 
-## 12. PrimeNG Configuration
+## 12. Optimus UI Configuration
 
-- **Theme preset**: Aura (via `@primeuix/themes/aura`)
-- **Icon library**: PrimeIcons (`primeicons/primeicons.css`)
+- **Theme preset**: Aura (via `@openng/optimus-ui-themes/aura`)
+- **Icon library**: OpenNG icons (`@openng/icons/openng-icons.css`), which keep the `pi pi-*` class names
 - **Key components used**: Accordion, Tree, DataTable, InputText, Textarea, Select,
   Password, Button, Checkbox, Message, ConfirmDialog, Badge, Menu/Menubar
 
 ### Customization Approach
-- Override PrimeNG design tokens via CSS custom properties where needed
-- Prefer PrimeNG's built-in `--p-*` variables over hardcoded values
-- Define Requel-specific tokens (`--rq-*`) only for branding not covered by PrimeNG
+- Override Optimus UI design tokens via CSS custom properties where needed
+- Prefer Optimus UI's built-in `--p-*` variables over hardcoded values
+- Define Requel-specific tokens (`--rq-*`) only for branding not covered by Optimus UI
 
 ---
 

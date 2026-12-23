@@ -152,7 +152,7 @@ Accessibility is enforced, not assumed:
   baseline the CI unit suite enforces; there are 13 such specs today.
 - **Icon-only controls carry an accessible name** (`ariaLabel` / visually-hidden text) — remove
   buttons, the data-table `⋯` trigger, the update-banner dismiss, etc.
-- **Modals are real modals** — all dialog content uses PrimeNG `p-dialog` with `[modal]`,
+- **Modals are real modals** — all dialog content uses Optimus UI `p-dialog` with `[modal]`,
   `[focusOnShow]`, and a `closeAriaLabel` (issue #139); no hand-rolled overlays remain.
 - **Background status reaches assistive tech** — async/SSE updates announce through the polite live
   region behind `AnnouncerService` rather than silently mutating the DOM (issue #140,
@@ -194,7 +194,7 @@ Checklist, so the layer stays coherent:
 
 ## Cross-references
 
-- `doc/ui/UI_DESIGN_GUIDE.md` — the visual system (layout, color, typography, spacing, PrimeNG config).
+- `doc/ui/UI_DESIGN_GUIDE.md` — the visual system (layout, color, typography, spacing, Optimus UI config).
 - `doc/work/2.0/124-remediation-rollup.md` — the epic rollup and per-ticket plans.
 - Per-component plans: `156-app-card-plan.md`, `157-data-table-plan.md`, `158-form-wizard-field.md`,
   `130-relationship-section-plan.md`, `140-async-sse-announcements-plan.md`, and the #131/#155/#172

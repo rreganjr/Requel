@@ -19,7 +19,7 @@
  *
  */
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
  * Shared inline submit/command error banner (issue #133, UI/UX review Finding 3.2).

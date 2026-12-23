@@ -19,7 +19,7 @@
  *
  */
 import { Injectable, signal, computed, effect, inject, DestroyRef } from '@angular/core';
-import { updatePrimaryPalette } from '@primeuix/themes';
+import { updatePrimaryPalette } from '@openng/optimus-ui-themes';
 import {
   PRIMARY_PALETTES,
   LIGHT_PRIMARY_STOP,

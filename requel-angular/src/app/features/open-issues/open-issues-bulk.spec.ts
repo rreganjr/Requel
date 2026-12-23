@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { ConfirmationService, Confirmation } from 'primeng/api';
+import { ConfirmationService, Confirmation } from '@openng/optimus-ui/api';
 import { BehaviorSubject } from 'rxjs';
 import { OpenIssuesComponent } from './open-issues';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
@@ -175,7 +175,7 @@ describe('OpenIssuesComponent bulk actions (#507)', () => {
 
   it('has no axe violations with the toolbar and a summary showing', async () => {
     // The confirm dialog renders while something is selected; axe would flag its closed host,
-    // which PrimeNG gives role=alertdialog with no name, so check the page around it.
+    // which Optimus UI gives role=alertdialog with no name, so check the page around it.
     await load();
     comp.bulkResult.set({ label: 'Ignored', done: 1, skipped: 0, refused: 0, failed: 0,
       outcomes: [{ issueId: 1, outcome: 'DONE', label: 'Done', text: 'Possible misspelling: systm' }] });

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { StakeholderEditorComponent } from './stakeholder-editor';
 import { StakeholderService } from '../../core/stakeholder.service';
 import { CommandService } from '../../core/command.service';

@@ -26,7 +26,7 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
  * async load is in flight — so editors show the shape of the form instead of a
  * blank surface or stale data.
  *
- * Scope: this is the *editor* loading affordance. List pages keep PrimeNG's own
+ * Scope: this is the *editor* loading affordance. List pages keep Optimus UI's own
  * `p-table [loading]` overlay, which already covers the tabular case.
  *
  * Accessibility: the skeleton bars are decorative (`aria-hidden`); the readable

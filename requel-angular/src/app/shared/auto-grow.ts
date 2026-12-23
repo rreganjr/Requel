@@ -23,7 +23,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
 
 /**
- * #609: a textarea that grows with its text. It replaces PrimeNG's `[autoResize]`, which resizes on
+ * #609: a textarea that grows with its text. It replaces Optimus UI's `[autoResize]`, which resizes on
  * every change detection: each resize sets the height to `auto` first, the page gets shorter for a
  * moment, the scrolling `main` clamps its `scrollTop`, and the content jumps under the pointer, so a
  * click on a button below the textarea lands on nothing. This one resizes only when the value

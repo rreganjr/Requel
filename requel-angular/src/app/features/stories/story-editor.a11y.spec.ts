@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { StoryEditorComponent } from './story-editor';
 import { StoryService } from '../../core/story.service';
 import { ActorService } from '../../core/actor.service';
@@ -23,7 +23,7 @@ const MOCK_STORY = {
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 /**
- * `p-confirmdialog` is excluded: PrimeNG marks its host `role="alertdialog"` even when
+ * `p-confirmdialog` is excluded: Optimus UI marks its host `role="alertdialog"` even when
  * nothing is showing, so axe reports an unnamed dialog on every page that mounts one.
  * Pre-existing and app-wide — see the note on `expectNoAxeViolations` and #139.
  */

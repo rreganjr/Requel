@@ -9,7 +9,7 @@ import { Page, expect } from '@playwright/test';
  * `wizard-cancel` and `wizard-error`.
  *
  * Note the nav buttons carry their testid directly (the nav is hand-rolled), while
- * Continue/Cancel are PrimeNG `p-button`s whose testid lands on the host — hence the
+ * Continue/Cancel are Optimus UI `p-button`s whose testid lands on the host — hence the
  * extra `button` descendant for those two.
  */
 export class FormWizardPage {

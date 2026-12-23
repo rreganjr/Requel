@@ -18,15 +18,15 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, computed, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ChangeDetectionStrategy, Injector, inject } from '@angular/core';
+import { Component, computed, DOCUMENT, ElementRef, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ChangeDetectionStrategy, Injector, inject, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { IconField } from 'primeng/iconfield';
-import { InputIcon } from 'primeng/inputicon';
-import { SelectModule } from 'primeng/select';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { TableModule } from '@openng/optimus-ui/table';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { IconField } from '@openng/optimus-ui/iconfield';
+import { InputIcon } from '@openng/optimus-ui/inputicon';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { EntityReferenceDto } from '../models/entity-reference';
 import { GoalService } from '../core/goal.service';
 import { StoryService } from '../core/story.service';
@@ -59,8 +59,8 @@ import { SOLUTION_ELEMENT_KIND_LABELS } from '../models/solution-element';
   template: `
     <p-dialog [header]="title || ('Select ' + entityType)" [(visible)]="visible" data-testid="entity-selector-dialog"
               [modal]="true" [focusOnShow]="true" closeAriaLabel="Close" appendTo="body"
-              [style]="{ width: '500px' }" (onHide)="closed.emit()">
-      <div class="search-bar">
+              [style]="{ width: '500px' }" (onHide)="onHidden()">
+      <div class="search-bar" #searchBar>
         <p-iconfield>
           <p-inputicon styleClass="pi pi-search" />
           <input pInputText [(ngModel)]="searchText" placeholder="Search..."
@@ -154,6 +154,12 @@ export class EntitySelectorDialogComponent implements OnChanges {
   /** Resolved on first use, so hosts and specs that never list elements need not provide it. */
   private readonly injector = inject(Injector);
 
+  private readonly document = inject(DOCUMENT);
+  @ViewChild('searchBar') private searchBar?: ElementRef<HTMLElement>;
+  /** What had focus when the picker opened; focus returns to it on close. See {@link onHidden}. */
+  private opener: HTMLElement | null = null;
+  private closedBySelection = false;
+
   /** The type column's text: the API's type name, spelled for people where it differs. */
   typeLabel(typeName: string | null | undefined): string {
     return typeName === 'SolutionElement' ? 'Solution element' : (typeName ?? '');
@@ -169,6 +175,11 @@ export class EntitySelectorDialogComponent implements OnChanges {
   ) {}
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['visible']?.currentValue === true) {
+      const focused = this.document.activeElement;
+      this.opener = focused instanceof HTMLElement ? focused : null;
+      this.closedBySelection = false;
+    }
     if (this.visible && (changes['visible'] || changes['projectName'] || changes['entityType'] || changes['entityTypes'])) {
       this.loadEntities();
     }
@@ -247,8 +258,29 @@ export class EntitySelectorDialogComponent implements OnChanges {
   onSelect(event: { data?: EntityReferenceDto | EntityReferenceDto[] }): void {
     const entity = Array.isArray(event.data) ? event.data[0] : event.data;
     if (entity) {
+      this.closedBySelection = true;
       this.selected.emit(entity);
       this.visible = false;
+      this.closed.emit();
+    }
+  }
+
+  /**
+   * Runs once the dialog has finished closing. Selecting a row removes the focused row with the
+   * dialog, which would leave focus on the body, so it goes back to the control that opened the
+   * picker. It stays put when something else took it meanwhile: picking a goal relation opens
+   * the relation-type dialog before this one has finished closing.
+   */
+  onHidden(): void {
+    const active = this.document.activeElement;
+    const unclaimed = !active || active === this.document.body
+      || !!this.searchBar?.nativeElement.closest('[role="dialog"]')?.contains(active);
+    if (unclaimed && this.opener?.isConnected) {
+      this.opener.focus();
+    }
+    this.opener = null;
+    // onSelect has already told the caller.
+    if (!this.closedBySelection) {
       this.closed.emit();
     }
   }

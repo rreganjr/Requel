@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { GoalEditorComponent } from './goal-editor';
 import { GoalService } from '../../core/goal.service';
 import { TagService } from '../../core/tag.service';
@@ -101,7 +101,7 @@ describe('GoalEditorComponent — relation-type dialog accessibility', () => {
 
     // onRelationDialogHide runs on every close path (Add, Cancel, Escape, mask). The opener is
     // programmatic (after the entity selector), so we restore focus explicitly rather than
-    // relying on PrimeNG's last-focused-element default.
+    // relying on Optimus UI's last-focused-element default.
     comp.onRelationDialogHide();
     expect(document.activeElement).toBe(addBtn);
     expect(comp.pendingRelationGoal()).toBeNull();
@@ -126,7 +126,7 @@ describe('GoalEditorComponent — relation-type dialog accessibility', () => {
     }
 
     /**
-     * `p-confirmdialog` is excluded: PrimeNG marks its host `role="alertdialog"` even
+     * `p-confirmdialog` is excluded: Optimus UI marks its host `role="alertdialog"` even
      * when nothing is showing, so axe reports an unnamed dialog on every page that
      * mounts one. Pre-existing and not specific to these forms — see the note on
      * `expectNoAxeViolations` and #139.

@@ -21,9 +21,9 @@
 import { Component, signal, ChangeDetectionStrategy, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { InputText } from 'primeng/inputtext';
-import { Password } from 'primeng/password';
-import { ButtonModule } from 'primeng/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { Password } from '@openng/optimus-ui/password';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { AuthService } from '../../core/auth.service';
 import { AppCardComponent } from '../../shared/app-card';

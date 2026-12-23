@@ -20,7 +20,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { AppTagComponent } from './app-tag';
 import { RqTone } from './severity';
 import { PermissionService } from '../core/permission.service';

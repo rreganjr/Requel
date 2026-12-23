@@ -226,7 +226,7 @@ async function newContext(browser: Browser, view: View, signedOut?: boolean): Pr
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState('domcontentloaded');
   // The event stream keeps a request open, so 'networkidle' never comes.
-  await page.locator('app-loading-state, p-progressspinner, .p-skeleton').first()
+  await page.locator('app-loading-state').first()
     .waitFor({ state: 'detached', timeout: 15_000 }).catch(() => undefined);
   await page.waitForTimeout(500);
 }

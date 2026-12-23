@@ -31,18 +31,18 @@ import { Location, NgTemplateOutlet } from '@angular/common';
 import { map } from 'rxjs/operators';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { AutoComplete } from 'primeng/autocomplete';
-import { TextareaModule } from 'primeng/textarea';
-import { SelectModule } from 'primeng/select';
-import { MessageModule } from 'primeng/message';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { AutoComplete } from '@openng/optimus-ui/autocomplete';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { MessageModule } from '@openng/optimus-ui/message';
 import { AnnouncerService } from '../../core/announcer.service';
-import { DialogModule } from 'primeng/dialog';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TooltipModule } from 'primeng/tooltip';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { DragDropModule, CdkDragDrop } from '@angular/cdk/drag-drop';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { CommandResult } from '../../models/command';
 import { ScenarioDto, StepDto, EditStepInput, StepSummaryDto } from '../../models/scenario';
 import { ScenarioService } from '../../core/scenario.service';
@@ -1297,8 +1297,8 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   }
 
   /**
-   * Bridges PrimeNG's user-initiated closes (Escape, mask click, close icon) back to our
-   * single source of truth. PrimeNG emits visibleChange(false) on those paths; clearing
+   * Bridges Optimus UI's user-initiated closes (Escape, mask click, close icon) back to our
+   * single source of truth. Optimus UI emits visibleChange(false) on those paths; clearing
    * editingStep drives [visible] false and lets the dialog restore focus to the opener.
    * (Apply/Cancel already clear editingStep directly.)
    */

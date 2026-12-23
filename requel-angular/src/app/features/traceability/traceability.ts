@@ -23,7 +23,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MultiSelectModule } from 'primeng/multiselect';
+import { MultiSelectModule } from '@openng/optimus-ui/multiselect';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';

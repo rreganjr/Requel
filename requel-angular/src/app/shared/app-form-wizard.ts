@@ -22,7 +22,7 @@ import { AfterContentInit, Component, ContentChild, ContentChildren, ElementRef,
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormGroup } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { AppCardComponent } from './app-card';
 
 /** Process-wide counter so each wizard's heading id is unique. */
@@ -101,7 +101,7 @@ export interface WizardCommitRequest {
  * A two-column card: vertical step nav on the left, the active step's fields on the
  * right, a Cancel / Continue footer underneath.
  *
- * ## Why this does not wrap PrimeNG's `p-stepper`
+ * ## Why this does not wrap Optimus UI's `p-stepper`
  *
  * The plan originally specified wrapping `p-stepper` the way `app-data-table` wraps
  * `p-table`, to inherit its keyboard nav. That does not work: in PrimeNG 21.1.3

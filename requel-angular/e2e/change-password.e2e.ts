@@ -18,7 +18,7 @@ async function type(page: Page, id: string, value: string): Promise<void> {
 async function signIn(page: Page, username: string, password: string): Promise<void> {
   await page.goto('/login');
   await page.locator('#username').fill(username);
-  await page.locator('p-password input').fill(password);
+  await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Login' }).click();
 }
 

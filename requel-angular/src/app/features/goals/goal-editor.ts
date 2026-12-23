@@ -28,14 +28,14 @@ import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } f
 import { isNotFound } from '../../core/http-errors';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { SelectModule } from 'primeng/select';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { AnnouncerService } from '../../core/announcer.service';
-import { DialogModule } from 'primeng/dialog';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { CommandResult } from '../../models/command';
 import { GoalDto, GoalRelationDto, GoalRelationTypeDto } from '../../models/goal';
 import { EntityReferenceDto } from '../../models/entity-reference';
@@ -836,7 +836,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   /**
    * Called after the relation-type dialog closes by any path (Add, Cancel, Escape, mask).
    * Clears the pending goal and restores focus to the "Add Relation" opener — the dialog is
-   * opened programmatically after the entity selector closes, so PrimeNG's default
+   * opened programmatically after the entity selector closes, so Optimus UI's default
    * restore-to-last-focused-element has no stable target here.
    */
   onRelationDialogHide(): void {

@@ -5,7 +5,8 @@ convention that keeps it small (issue #147, Finding 5.6).
 
 ## Dependencies
 The runtime dependency surface is intentionally small: Angular, Angular CDK,
-PrimeNG, PrimeIcons, RxJS. Testing (Playwright, Vitest) and lint
+Optimus UI (`@openng/optimus-ui`, with its `-themes` and `@openng/icons` packages), RxJS,
+Figtree and Mermaid. Testing (Playwright, Vitest) and lint
 (eslint / typescript-eslint) are dev-only. Keep it that way — a new runtime
 dependency is a bundle decision, not just a code decision.
 
@@ -37,16 +38,23 @@ runs `npm run build` (`ng build`, production by default). A bundle over an
 initial breaks CI; a regression past 1 MB shows up as a warning to act on. The
 GitHub Actions lint step (below) additionally guards the import convention.
 
-## Tree-shakeable PrimeNG imports (AC3)
-Always import PrimeNG from its **per-component entrypoint** — `primeng/button`,
-`primeng/table`, `primeng/api` — never the bare `primeng` barrel, which pulls
-the whole library in and defeats tree-shaking.
+## Tree-shakeable Optimus UI imports (AC3)
+Always import Optimus UI from its **per-component entrypoint** — `@openng/optimus-ui/button`,
+`@openng/optimus-ui/table`, `@openng/optimus-ui/api` — never the bare `@openng/optimus-ui`
+barrel, which pulls the whole library in and defeats tree-shaking.
 
 This is enforced by ESLint (`eslint.config.mjs`): a `no-restricted-imports` rule
-errors on `from 'primeng'`. Run it locally with `npm run lint`; CI runs it too
+errors on `from '@openng/optimus-ui'`. Run it locally with `npm run lint`; CI runs it too
 (`.github/workflows/ci.yml`, "Angular lint" step). The config is deliberately
 scoped to this one guardrail so it stays green on the existing code; broadening
 the ruleset is its own future lint-adoption task.
+
+## Baseline (production, 2026-12-22, after #643)
+Angular 22 and Optimus UI 2, captured with `npm run build`:
+
+- **Initial total: 782.72 kB raw / 168.98 kB estimated transfer**. The same source on Angular 21
+  and PrimeNG 21 was 757.07 kB raw / 179.64 kB, so the move added about 26 kB raw and saved about
+  11 kB over the wire. That leaves ~217 kB under the 1 MB warning budget.
 
 ## Baseline (production, 2026-08-31, after #217)
 Captured with `npm run build:stats`:
@@ -75,12 +83,13 @@ bundle. A new eager `component:` on a route is a bundle decision — prefer
 `loadComponent`.
 
 ### The ~284 kB shared lazy vendor chunk
-Investigated under #217. It is `primeng/table` (~95 kB) + **`primeng/datepicker`
+Investigated under #217, when the library was PrimeNG 21 (#643 replaced it with Optimus UI, a
+fork with the same component structure; the chunk was not re-measured). It is `primeng/table` (~95 kB) + **`primeng/datepicker`
 (~81 kB)** + `@primeuix/styles` (~48 kB) + paginator/selectbutton/togglebutton/
 radiobutton + table icons, shared by ~22 list/editor routes. The datepicker is the
-fattest piece and has **zero direct app usage** — PrimeNG's Table imports it
+fattest piece and has **zero direct app usage** — the library's Table imports it
 transitively for its column-filter UI, so it cannot be split out at the app level
-without PrimeNG-internal changes. It is lazy (never in the initial bundle), so it does
+without changes inside the library. It is lazy (never in the initial bundle), so it does
 not affect the gated budget; left as a documented finding rather than a risky split.
 
 ## Findings become follow-ups (AC4)

@@ -21,10 +21,10 @@
 import { Component, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { PageHeaderComponent } from '../../shared/page-header';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { SelectModule } from 'primeng/select';
-import { MessageModule } from 'primeng/message';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputNumberModule } from '@openng/optimus-ui/inputnumber';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { MessageModule } from '@openng/optimus-ui/message';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { PreferencesService } from '../../core/preferences.service';
 import { AuthService } from '../../core/auth.service';
@@ -172,7 +172,7 @@ export class SettingsComponent implements OnInit {
 
   /**
    * `min`/`max` mirror the `p-inputNumber` bounds so the form cannot hold a value the
-   * widget would not produce, and `integer()` covers the typed case — PrimeNG's
+   * widget would not produce, and `integer()` covers the typed case — Optimus UI's
    * decimal mode will accept a fractional entry that the preference has no meaning
    * for. These are UI bounds, not backend constraints: preferences are not validated
    * server-side, so they never waited on #171 the way the artifact name limit did.
@@ -211,7 +211,7 @@ export class SettingsComponent implements OnInit {
       // patchValue notifies each control's value accessor directly, so p-select and
       // p-inputNumber pick the loaded values up without the ChangeDetectorRef.
       // detectChanges() the ngModel version needed — plain class properties gave
-      // zone.js no reason to run a cycle before PrimeNG read them.
+      // zone.js no reason to run a cycle before Optimus UI read them.
       this.form.patchValue(prefs);
       this.form.markAsPristine();
     } catch {

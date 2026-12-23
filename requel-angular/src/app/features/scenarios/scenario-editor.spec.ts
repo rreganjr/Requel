@@ -4,7 +4,7 @@ import { ActorService } from '../../core/actor.service';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Location } from '@angular/common';
 import { BehaviorSubject, EMPTY, Subject } from 'rxjs';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ScenarioEditorComponent } from './scenario-editor';
 import { By } from '@angular/platform-browser';
 import { ChangeDetectorRef } from '@angular/core';

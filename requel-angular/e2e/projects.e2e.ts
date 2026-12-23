@@ -237,19 +237,19 @@ test.describe('Project management', () => {
 
     await page.goto(`/projects/${importedProjectPathName}/goals`);
     await expect(
-      page.locator('p-table tbody tr', { hasText: goalName }).first(),
+      page.getByRole('row').filter({ hasText: goalName }).first(),
       'imported goal visible in goal list'
     ).toBeVisible();
 
     await page.goto(`/projects/${importedProjectPathName}/actors`);
     await expect(
-      page.locator('p-table tbody tr', { hasText: actorName }).first(),
+      page.getByRole('row').filter({ hasText: actorName }).first(),
       'imported actor visible in actor list'
     ).toBeVisible();
 
     await page.goto(`/projects/${importedProjectPathName}/stories`);
     await expect(
-      page.locator('p-table tbody tr', { hasText: storyName }).first(),
+      page.getByRole('row').filter({ hasText: storyName }).first(),
       'imported story visible in story list'
     ).toBeVisible();
 

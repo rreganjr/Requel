@@ -69,7 +69,7 @@ Docker images: https://hub.docker.com/r/rreganjr/requel/
 
 ### Building from source
 
-Requires **Java 17**, **Maven 3.6.3+** and **Node 22+**. The first build downloads the NLP data
+Requires **Java 17**, **Maven 3.6.3+** and **Node 22.22.3+**. The first build downloads the NLP data
 jar from this repository's GitHub Releases, so it needs to reach github.com (see
 [NLP data](doc/guides/NLP_DATA.md)).
 

@@ -290,7 +290,7 @@ test.describe('Scenario steps', () => {
   });
 
   test('add sub-scenario via selector dialog: Escape cancels and adds nothing', async ({ adminContext, request }) => {
-    // Opens the dialog and dismisses it via Escape (PrimeNG fires (onHide) → the
+    // Opens the dialog and dismisses it via Escape (Optimus UI fires (onHide) → the
     // component's onHide() emits closed). Verifies that no step was appended,
     // covering the no-op exit path.
     const parentName = `e2e-scenario-sub-cancel-${Date.now()}`;

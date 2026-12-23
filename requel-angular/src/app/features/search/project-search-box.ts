@@ -20,8 +20,8 @@
  */
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
 import { MIN_SEARCH_LENGTH } from '../../models/project-search';
 
 let nextId = 0;

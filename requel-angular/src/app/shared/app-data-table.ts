@@ -22,20 +22,20 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, ContentChild, EventEmitter, Input, Output, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { MenuItem } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { IconField } from 'primeng/iconfield';
-import { InputIcon } from 'primeng/inputicon';
-import { Menu, MenuModule } from 'primeng/menu';
-import { Table, TableModule } from 'primeng/table';
+import { MenuItem } from '@openng/optimus-ui/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { IconField } from '@openng/optimus-ui/iconfield';
+import { InputIcon } from '@openng/optimus-ui/inputicon';
+import { Menu, MenuModule } from '@openng/optimus-ui/menu';
+import { Table, TableModule } from '@openng/optimus-ui/table';
 import { EmptyStateComponent } from './empty-state';
 
 /**
  * Column descriptor for {@link AppDataTableComponent}. A column renders
  * `row[field]` as text by default; supply a {@link cellTemplate} for custom
  * content (tag chips, truncated previews, an `app-tag` status). Mark
- * {@link sortable} to add a PrimeNG sortable header.
+ * {@link sortable} to add an Optimus UI sortable header.
  */
 export interface DataTableColumn<T = unknown> {
   /** Property path on the row used for the value, sorting, and global filter. */
@@ -75,7 +75,7 @@ export interface RowAction<T = unknown> {
 }
 
 /**
- * Shared data-table pattern (issue #157, N4). A standalone wrapper over PrimeNG
+ * Shared data-table pattern (issue #157, N4). A standalone wrapper over Optimus UI
  * `Table` so list surfaces share one toolbar/sort/paginate/row-action shape and
  * can be reused outside the list-page shell (dialogs, editor sub-panels).
  *
@@ -83,7 +83,7 @@ export interface RowAction<T = unknown> {
  * page, host it inside `app-list-page` with `[showSearch]="false"` so there is a
  * single search input driving the table's global filter.
  *
- * Row actions (a11y #136/#137): the trailing `⋯` opens a PrimeNG popup menu of
+ * Row actions (a11y #136/#137): the trailing `⋯` opens an Optimus UI popup menu of
  * real, labelled buttons. Precedence is projected template > `rowActions` input
  * > built-in Open/Edit/Delete. Whole-row click also emits `rowClick` as a
  * convenience affordance; the menu is the keyboard-accessible path.
@@ -219,7 +219,7 @@ export interface RowAction<T = unknown> {
     .dt-link:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 2px; border-radius: var(--rq-radius-sm, 3px); }
     .dt-select-col { width: 3rem; text-align: center; }
     .dt-actions-col { width: 3rem; text-align: right; }
-    /* Fill mode (#221): host + PrimeNG table flex to fill the bounded-height
+    /* Fill mode (#221): host + Optimus UI table flex to fill the bounded-height
        parent so scrollHeight="flex" scrolls the body between header/paginator. */
     :host.dt-fill { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
     :host.dt-fill ::ng-deep .p-datatable { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
@@ -231,7 +231,7 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   @Input() value: T[] = [];
   /** Column configuration. */
   @Input() columns: DataTableColumn<T>[] = [];
-  /** Drives the PrimeNG loading overlay. */
+  /** Drives the Optimus UI loading overlay. */
   @Input() loading = false;
   /** Show the built-in paginator. It stays hidden while every row fits on one page (#519:
    *  an empty or one-page list showed page arrows with nothing to page through). */
@@ -320,7 +320,7 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   @Input() searchText = '';
   menuModel: MenuItem[] = [];
 
-  /** The PrimeNG table instance, used to drive the global filter. */
+  /** The Optimus UI table instance, used to drive the global filter. */
   @ViewChild('dt') private dt?: Table;
 
   /** Fields used for the global filter (explicit list or every column field). */

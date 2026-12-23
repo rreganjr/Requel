@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Menu } from 'primeng/menu';
+import { Menu } from '@openng/optimus-ui/menu';
 import { provideRouter, Router } from '@angular/router';
 import { AppDataTableComponent, DataTableColumn, RowAction } from './app-data-table';
 

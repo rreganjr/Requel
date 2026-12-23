@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { ProjectDictionaryComponent } from './project-dictionary';
 import { DictionaryService } from '../../core/dictionary.service';
 import { PermissionService } from '../../core/permission.service';

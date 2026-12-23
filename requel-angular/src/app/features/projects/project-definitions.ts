@@ -22,8 +22,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, injec
   signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MessageService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
+import { MessageService } from '@openng/optimus-ui/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { AssistantDefinitionsService } from '../../core/assistant-definitions.service';
 import { isStaleVersion } from '../../core/command.service';
 import { CommandResult } from '../../models/command';

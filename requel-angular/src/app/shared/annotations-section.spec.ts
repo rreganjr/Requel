@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { render, screen } from '@testing-library/angular';
 import { provideRouter } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { AnnotationsSectionComponent } from './annotations-section';
 import { Subject } from 'rxjs';
 import { AiReviewService, AiReviewTarget } from '../core/ai-review.service';

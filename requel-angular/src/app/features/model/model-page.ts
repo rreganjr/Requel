@@ -21,10 +21,10 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { TableModule } from 'primeng/table';
-import { TreeModule } from 'primeng/tree';
-import { MessageService, PrimeTemplate, TreeDragDropService, TreeNode } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TableModule } from '@openng/optimus-ui/table';
+import { TreeModule } from '@openng/optimus-ui/tree';
+import { MessageService, PrimeTemplate, TreeDragDropService, TreeNode } from '@openng/optimus-ui/api';
 import { ListPageComponent } from '../../shared/list-page';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { EmptyStateComponent } from '../../shared/empty-state';
@@ -43,7 +43,7 @@ import { ModelRelationshipDto } from '../../models/model-relationship';
 import { buildElementTree, isSiblingDrop, resolveDrop } from './model-rules';
 import { C4ViewsComponent } from './c4-views';
 
-/** PrimeNG's tree drop event, with validateDrop on (the tree waits for accept()). */
+/** Optimus UI's tree drop event, with validateDrop on (the tree waits for accept()). */
 interface TreeDropEvent {
   originalEvent?: Event;
   dragNode?: TreeNode<SolutionElementDto> | null;
@@ -104,7 +104,7 @@ interface TreeDropEvent {
                     [validateDrop]="true" draggableScope="model-elements" droppableScope="model-elements"
                     ariaLabel="Solution elements" [pt]="treePt" styleClass="model-tree" data-testid="model-tree"
                     (onNodeDrop)="onNodeDrop($event)">
-              <!-- PrimeNG 21's tree renders a node template only from pTemplate, not from #node. -->
+              <!-- Optimus UI's tree renders a node template only from pTemplate, not from #node. -->
               <ng-template pTemplate="default" let-node>
                 <span class="tree-node" data-testid="model-tree-node" [attr.data-element-id]="node.data.id">
                   <i [class]="kindIcon(node.data)" aria-hidden="true"></i>
@@ -174,7 +174,7 @@ export class ModelPageComponent implements OnInit {
   readonly tree = computed(() => buildElementTree(this.elements()));
   readonly loading = signal(true);
   /**
-   * The toggle button is unfocusable (tabindex -1) and unnamed in PrimeNG 21; the treeitem's
+   * The toggle button is unfocusable (tabindex -1) and unnamed in Optimus UI; the treeitem's
    * aria-expanded already carries its state, so it is hidden from assistive tech, as in the
    * sidebar tree.
    */

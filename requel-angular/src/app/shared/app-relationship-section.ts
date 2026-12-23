@@ -23,7 +23,7 @@ import {
   ChangeDetectionStrategy, Component, ContentChild, ElementRef, EventEmitter,
   Input, Output, TemplateRef, ViewChild, signal
 } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
  * Shared relationship-section pattern (issue #130, 2.3). Renders one
@@ -138,7 +138,7 @@ import { ButtonModule } from 'primeng/button';
     /* The icon remove button otherwise renders taller than a text row, adding an
        "empty row" gap in editable lists that the read-only (canRemove=false) list
        doesn't have. Zero the cell padding and compact the button so every list
-       shares one tight row rhythm. !important beats PrimeNG's p-button-sm sizing. */
+       shares one tight row rhythm. !important beats Optimus UI's p-button-sm sizing. */
     .rq-rel-table td.rq-rel-actions-col { padding-top: 0; padding-bottom: 0; }
     .rq-rel-actions-col ::ng-deep .p-button {
       width: 1.5rem !important; height: 1.5rem !important; padding: 0 !important;

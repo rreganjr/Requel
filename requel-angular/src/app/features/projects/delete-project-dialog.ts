@@ -20,9 +20,9 @@
  */
 import { Component, EventEmitter, Input, Output, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CheckboxModule } from '@openng/optimus-ui/checkbox';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ProjectService } from '../../core/project.service';
 import { CommandService, refusalMessage } from '../../core/command.service';
@@ -215,7 +215,7 @@ export class DeleteProjectDialogComponent {
   }
 
   onVisibleChange(value: boolean): void {
-    // PrimeNG emits false on Esc / mask / close-icon. Ignore any close while a
+    // Optimus UI emits false on Esc / mask / close-icon. Ignore any close while a
     // delete is in flight so the operation can finish deterministically.
     if (!value && this.deleting()) return;
     this._visible = value;

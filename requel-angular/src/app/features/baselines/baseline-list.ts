@@ -22,11 +22,11 @@ import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, ViewChild, com
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { ConfirmationService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { ConfirmationService } from '@openng/optimus-ui/api';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
@@ -298,7 +298,7 @@ export class BaselineListComponent implements OnInit {
   }
 
   confirmDelete(b: BaselineDto): void {
-    // The dialog is only rendered while confirming (closed, PrimeNG leaves an unnamed alertdialog
+    // The dialog is only rendered while confirming (closed, Optimus UI leaves an unnamed alertdialog
     // host, which axe flags), so ask once it has rendered and subscribed.
     this.confirming.set(true);
     setTimeout(() => this.confirmationService.confirm({

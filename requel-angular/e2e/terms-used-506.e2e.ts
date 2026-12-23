@@ -34,7 +34,7 @@ test.describe('Terms used (#506)', () => {
     await expect(chips).toHaveText(['Host', 'video room']);
 
     await chips.first().focus();
-    await expect(page.locator('.p-tooltip')).toContainText('The person running the meeting.');
+    await expect(page.getByRole('tooltip')).toContainText('The person running the meeting.');
 
     // The edit is unsaved, so leaving asks first (dirtyCheckGuard's confirm); accept to open the term.
     page.once('dialog', dialog => void dialog.accept());

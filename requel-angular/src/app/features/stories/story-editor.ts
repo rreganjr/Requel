@@ -29,13 +29,13 @@ import { AppCardComponent } from '../../shared/app-card';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { SelectModule } from 'primeng/select';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { AnnouncerService } from '../../core/announcer.service';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { CommandResult } from '../../models/command';
 import { StoryDto } from '../../models/story';
 import { EntityReferenceDto } from '../../models/entity-reference';
@@ -210,7 +210,7 @@ const STALE_VERSION_MESSAGE =
         parent formGroup that is not there.
 
         The two p-selects pass controlId matching their own inputId, so app-field's
-        <label for> targets the input PrimeNG renders inside its wrapper rather than
+        <label for> targets the input Optimus UI renders inside its wrapper rather than
         depending on DOM-probe timing.
       -->
       <ng-template #detailsFields>

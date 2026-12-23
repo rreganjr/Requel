@@ -19,7 +19,7 @@
  *
  */
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { ThemeService } from '../core/theme.service';
 import { MERMAID_RENDERER } from './mermaid-renderer';
 

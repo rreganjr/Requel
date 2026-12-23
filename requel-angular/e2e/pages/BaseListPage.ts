@@ -34,7 +34,7 @@ export abstract class BaseListPage {
   }
 
   protected tableRowsWithText(text: string): Locator {
-    return this.page.locator('p-table tbody tr', { hasText: text });
+    return this.page.getByRole('row').filter({ hasText: text });
   }
 
   /**

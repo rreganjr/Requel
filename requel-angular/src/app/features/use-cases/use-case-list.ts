@@ -20,7 +20,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, TemplateRef, untracked, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { UseCaseDto } from '../../models/use-case';
 import { UseCaseService } from '../../core/use-case.service';

@@ -22,11 +22,11 @@ import { Component, computed, OnInit, signal, untracked, ViewChild, ElementRef, 
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { AccordionModule } from 'primeng/accordion';
-import { ButtonModule } from 'primeng/button';
-import { TreeModule } from 'primeng/tree';
-import { BadgeModule } from 'primeng/badge';
-import { TreeNode } from 'primeng/api';
+import { AccordionModule } from '@openng/optimus-ui/accordion';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TreeModule } from '@openng/optimus-ui/tree';
+import { BadgeModule } from '@openng/optimus-ui/badge';
+import { TreeNode } from '@openng/optimus-ui/api';
 import { AuthService } from '../core/auth.service';
 import { EventStreamService } from '../core/event-stream.service';
 import { AnnouncerService } from '../core/announcer.service';
@@ -250,13 +250,13 @@ function persistExpandedProjectNames(names: Set<string>): void {
       color: var(--p-text-secondary-color);
     }
 
-    /* .sidebar-tree PrimeNG p-tree overrides live in global styles.scss (#126). */
+    /* .sidebar-tree Optimus UI p-tree overrides live in global styles.scss (#126). */
   `]
 })
 export class SidebarNavComponent implements OnInit {
 
   /**
-   * #519: PrimeNG renders each node's expand/collapse toggle as a nameless button with
+   * #519: Optimus UI renders each node's expand/collapse toggle as a nameless button with
    * tabindex -1. Keyboard and screen-reader users expand from the treeitem itself (arrow keys,
    * aria-expanded), so the toggle is a mouse affordance only: hide it from assistive tech
    * instead of leaving an unnamed button on every page (axe button-name, critical).
@@ -274,7 +274,7 @@ export class SidebarNavComponent implements OnInit {
    *
    * Read via `untracked()` inside `projectTreeNodes` so toggling a single
    * project doesn't force every node to be re-created — the expand/collapse
-   * is already reflected visually by PrimeNG's own click handler; we only
+   * is already reflected visually by Optimus UI's own click handler; we only
    * need the set when the tree is rebuilt (initial load, SSE refresh).
    */
   private readonly expandedProjects = signal<Set<string>>(loadExpandedProjectNames());

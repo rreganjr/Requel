@@ -24,12 +24,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { ConfirmationService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { ConfirmationService } from '@openng/optimus-ui/api';
 import { ListPageComponent } from '../../shared/list-page';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { LoadingStateComponent } from '../../shared/loading-state';
@@ -42,7 +42,7 @@ import {
   ApplyDocumentImportResultDto, IMPORT_ENTITY_TYPES, IMPORT_STATUS_LABELS, IMPORT_TYPE_LABELS,
   ImportCandidateDto, ImportDecision, ImportPayload, ImportSessionDto, MODEL_ENTITY_TYPES, effectivePayload,
 } from '../../models/document-import';
-import { CheckboxModule } from 'primeng/checkbox';
+import { CheckboxModule } from '@openng/optimus-ui/checkbox';
 import { importStatusTone } from './document-import';
 
 /** One group of the review: the candidates of one entity type. */

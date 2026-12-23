@@ -20,7 +20,7 @@
  */
 import { ChangeDetectionStrategy, Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { SelectButtonModule } from 'primeng/selectbutton';
+import { SelectButtonModule } from '@openng/optimus-ui/selectbutton';
 import { DiagramService } from '../../core/diagram.service';
 import { DiagramDto } from '../../models/diagram';
 import { DiagramComponent } from '../../shared/app-diagram';

@@ -21,9 +21,9 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, TemplateRef,
   ViewChild, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { ConfirmationService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { ConfirmationService } from '@openng/optimus-ui/api';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { IgnoredFindingDto } from '../models/dictionary';
 import { AppDataTableComponent, DataTableColumn } from './app-data-table';
 import { entityRoute } from './entity-routes';

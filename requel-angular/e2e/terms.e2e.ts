@@ -171,7 +171,7 @@ test.describe('Glossary term management', () => {
     const editorPage = new TermEditorPage(page);
 
     // Navigate directly to A's editor by id rather than going through the term
-    // list. The list page's PrimeNG global filter searches across multiple
+    // list. The list page's Optimus UI global filter searches across multiple
     // columns (`name`, `text`, `canonicalTermName`, `createdBy`) — so when the
     // search text is the canonical's name, BOTH rows pass the filter:
     //   - A's row (matches via `name`)

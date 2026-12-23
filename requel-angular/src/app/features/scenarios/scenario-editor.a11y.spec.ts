@@ -3,7 +3,7 @@ import { ActorService } from '../../core/actor.service';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { Location } from '@angular/common';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { ScenarioEditorComponent } from './scenario-editor';
 import { ScenarioService } from '../../core/scenario.service';
 import { CommandService } from '../../core/command.service';
@@ -102,7 +102,7 @@ describe('ScenarioEditorComponent — step-detail dialog accessibility', () => {
     await expectNoAxeViolations(getOpenDialog()!);
   });
 
-  it('closes (clears editingStep) when PrimeNG emits visibleChange(false) via Escape/mask', async () => {
+  it('closes (clears editingStep) when Optimus UI emits visibleChange(false) via Escape/mask', async () => {
     await openStepDialog();
     expect(comp.editingStep()).not.toBeNull();
     comp.onStepDialogVisibleChange(false);
