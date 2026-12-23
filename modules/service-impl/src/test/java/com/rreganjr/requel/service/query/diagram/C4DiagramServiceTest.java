@@ -34,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorKind;
 import com.rreganjr.requel.project.ModelRelationship;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
@@ -167,6 +168,45 @@ class C4DiagramServiceTest {
 		relationship(mail, mailActor, "Delivers", "SMTP");
 		var model = C4Workspace.of(project).workspace().getModel();
 		assertThat(model.getPersonWithName("Mail (actor)")).isNotNull();
+	}
+
+	/** #611: a System actor is an external software system, in both directions and both views. */
+	@Test
+	void anActorThatIsASystemIsAnExternalSoftwareSystem() {
+		Actor payments = actor("Payment Provider", "Takes the payments.");
+		when(payments.getKind()).thenReturn(ActorKind.SYSTEM);
+		relationship(api, payments, "Charges cards", "HTTPS");
+		relationship(payments, web, "Returns the shopper", null);
+		C4Workspace c4 = C4Workspace.of(project);
+		var model = c4.workspace().getModel();
+		var system = model.getSoftwareSystemWithName("Payment Provider");
+		assertThat(system.hasTag(C4Workspace.EXTERNAL)).isTrue();
+		assertThat(system.getDescription()).isEqualTo("Takes the payments.");
+		assertThat(model.getPersonWithName("Payment Provider")).isNull();
+		assertThat(model.getPersonWithName("Customer")).isNotNull();
+		// The mapping back is to the actor, and it has no views of its own.
+		assertThat(c4.requelEntity(system)).isSameAs(payments);
+		assertThat(c4.views()).extracting(C4Workspace.View::title)
+				.containsExactly("System context: Shop", "Containers: Shop");
+		assertThat(C4Workspace.outline(c4.workspace())).contains(
+				"SoftwareSystem:Payment Provider AC-" + payments.getId(),
+				"Shop.API -> Payment Provider: Charges cards [HTTPS]",
+				"Payment Provider -> Shop.Web App: Returns the shopper []");
+		for (String view : List.of(DiagramDto.CONTEXT, DiagramDto.CONTAINER)) {
+			assertThat(service.view(project, shop, view, null).text()).contains("Payment Provider");
+			assertThat(service.view(project, shop, view, "c4plantuml").text())
+					.containsPattern("System_Ext\\(|System\\(PaymentProvider");
+		}
+	}
+
+	@Test
+	void aSystemActorNamedLikeASystemIsKeptApart() {
+		Actor mailActor = actor("Mail", null);
+		when(mailActor.getKind()).thenReturn(ActorKind.SYSTEM);
+		relationship(mailActor, web, "Opens", null);
+		var model = C4Workspace.of(project).workspace().getModel();
+		assertThat(model.getSoftwareSystemWithName("Mail (actor)").hasTag(C4Workspace.EXTERNAL)).isTrue();
+		assertThat(model.getSoftwareSystemWithName("Mail")).isNotNull();
 	}
 
 	@Test

@@ -332,7 +332,8 @@ public class ProjectContentQueryService {
 		ActorContentDto actor(Actor a) {
 			count("actors", a.getName(), a.getText());
 			return new ActorContentDto(a.getId(), a.getVersion(), a.getName(), a.getText(),
-					ids(a.getGoals(), Goal::getId), tags(a), annotations(a), ProjectQueryController.keyOf(a));
+					ids(a.getGoals(), Goal::getId), tags(a), annotations(a), ProjectQueryController.keyOf(a),
+					ProjectQueryController.kindOf(a));
 		}
 
 		UseCaseContentDto useCase(UseCase u) {

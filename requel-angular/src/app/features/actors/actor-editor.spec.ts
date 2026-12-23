@@ -125,7 +125,7 @@ describe('ActorEditorComponent', () => {
   it('onSave calls commandService.execute("EditActor") with actor fields', async () => {
     fixture.detectChanges();
     await flush();
-    comp.detailsForm.setValue({ name: 'New Actor', text: 'Description' });
+    comp.detailsForm.setValue({ name: 'New Actor', kind: 'PERSON', text: 'Description' });
     comp.detailsForm.markAsDirty();
     await comp.onSave();
     expect(commandServiceMock.execute).toHaveBeenCalledWith('EditActor', expect.objectContaining({
@@ -135,11 +135,46 @@ describe('ActorEditorComponent', () => {
     }));
   });
 
+  describe('#611: kind', () => {
+    const sentInput = () => commandServiceMock.execute.mock.calls.at(-1)![1] as Record<string, unknown>;
+
+    it('shows the actor\'s kind, and a person when it has none', async () => {
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, kind: 'SYSTEM' });
+      paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
+      fixture.detectChanges();
+      await flush();
+      expect(comp.detailsForm.controls.kind.value).toBe('SYSTEM');
+      actorServiceMock.getActor.mockResolvedValue(MOCK_ACTOR);
+      await comp.reloadFromExternalChange();
+      expect(comp.detailsForm.controls.kind.value).toBe('PERSON');
+    });
+
+    it('sends the kind when the user picked one', async () => {
+      paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
+      fixture.detectChanges();
+      await flush();
+      comp.detailsForm.controls.kind.setValue('SYSTEM');
+      comp.detailsForm.controls.kind.markAsDirty();
+      await comp.onSave();
+      expect(sentInput()['kind']).toBe('SYSTEM');
+    });
+
+    it('leaves the kind out of any other save, so one nobody chose stays open', async () => {
+      paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
+      fixture.detectChanges();
+      await flush();
+      comp.detailsForm.controls.text.setValue('Reworded');
+      comp.detailsForm.controls.text.markAsDirty();
+      await comp.onSave();
+      expect(sentInput()).not.toHaveProperty('kind');
+    });
+  });
+
   // #316: the server reads null as "leave it as it is", so a blank description goes as ''.
   it('onSave sends an empty description to clear it', async () => {
     fixture.detectChanges();
     await flush();
-    comp.detailsForm.setValue({ name: 'New Actor', text: '' });
+    comp.detailsForm.setValue({ name: 'New Actor', kind: 'PERSON', text: '' });
     comp.detailsForm.markAsDirty();
     await comp.onSave();
     expect(commandServiceMock.execute).toHaveBeenCalledWith('EditActor', expect.objectContaining({
@@ -186,7 +221,7 @@ describe('ActorEditorComponent', () => {
       success: true,
       entity: { ...MOCK_ACTOR, name: 'Customer Renamed', version: 1 }
     });
-    comp.detailsForm.setValue({ name: 'Customer Renamed', text: 'Updated description' });
+    comp.detailsForm.setValue({ name: 'Customer Renamed', kind: 'PERSON', text: 'Updated description' });
     comp.detailsForm.markAsDirty();
     await comp.onSave();
 

@@ -3,6 +3,7 @@ import { test, expect } from './fixtures/auth';
 import {
   createProject, deleteProject, createActor, createSolutionElement, createModelRelationship,
 } from './fixtures/api-helper';
+import { ActorEditorPage } from './pages/ActorEditorPage';
 
 // #585: the solution model's C4 views, drawn by Structurizr, on the Model page and a system's
 // page, with the C4-PlantUML download and Structurizr's findings.
@@ -59,6 +60,32 @@ test.describe('C4 views (#585)', () => {
     await expect(finding).toBeVisible();
     await finding.getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(`/model/elements/${api.id}$`));
+    await page.close();
+  });
+
+  test('an actor made a System in its editor is listed as one and drawn as an external system (#611)', async ({ adminContext, request }) => {
+    const ts = Date.now();
+    const provider = await createActor(request, PROJECT_NAME, `Payments ${ts}`, 'Takes the payments.');
+    const till = await createSolutionElement(request, PROJECT_NAME, `Till ${ts}`, 'SYSTEM');
+    await createModelRelationship(request, PROJECT_NAME, { type: 'SolutionElement', id: till.id },
+      { type: 'Actor', id: provider.id }, 'Charges cards', 'HTTPS');
+
+    const page = await adminContext.newPage();
+    const editor = new ActorEditorPage(page);
+    await page.goto(`/projects/${enc}/actors/${provider.id}`);
+    await editor.expectKind('Person');
+    await editor.selectKind('System');
+    await editor.save();
+    await page.reload();
+    await editor.expectKind('System');
+
+    await page.goto(`/projects/${enc}/actors`);
+    await expect(page.getByRole('row').filter({ hasText: `Payments ${ts}` })).toContainText('System');
+
+    await page.goto(`/projects/${enc}/model/elements/${till.id}`);
+    const svg = page.getByTestId('c4-diagram').getByTestId('diagram-svg');
+    await expect(svg).toContainText(`Payments ${ts}`);
+    await expect(svg.locator('.node').filter({ hasText: `Payments ${ts}` })).toContainText('Software System');
     await page.close();
   });
 

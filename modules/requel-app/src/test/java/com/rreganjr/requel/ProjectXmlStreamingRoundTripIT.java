@@ -1242,6 +1242,55 @@ class ProjectXmlStreamingRoundTripIT {
 	}
 
 	/**
+	 * #611 (AC): an actor's kind round-trips, a chosen Person included; an actor with none, as in a
+	 * file from before 2.3, has no attribute and comes back a person nobody chose.
+	 */
+	@Test
+	@Transactional
+	void actorKindsRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String suffix = " " + UUID.randomUUID();
+		Actor payments = createActor(originalProject, "Payments" + suffix, "Takes payments.", projectUser);
+		Actor clerk = createActor(originalProject, "Clerk" + suffix, "Packs orders.", projectUser);
+		createActor(originalProject, "Buyer" + suffix, "Buys things.", projectUser);
+		setKind(payments, com.rreganjr.requel.project.ActorKind.SYSTEM, projectUser);
+		setKind(clerk, com.rreganjr.requel.project.ActorKind.PERSON, projectUser);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported XML").containsPattern("<(\\w+:)?actor [^>]*kind=\"SYSTEM\"")
+				.containsPattern("<(\\w+:)?actor [^>]*kind=\"PERSON\"");
+		assertThat(xml.split("<(\\w+:)?actor [^>]*kind=")).as("only the chosen kinds").hasSize(3);
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Kinds " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		java.util.Map<String, Actor> byName = new java.util.HashMap<>();
+		reimported.getActors().forEach(a -> byName.put(a.getName(), a));
+		assertThat(byName.get("Payments" + suffix).getKind())
+				.isEqualTo(com.rreganjr.requel.project.ActorKind.SYSTEM);
+		assertThat(byName.get("Clerk" + suffix).getChosenKind())
+				.isEqualTo(com.rreganjr.requel.project.ActorKind.PERSON);
+		assertThat(byName.get("Buyer" + suffix).getKind())
+				.isEqualTo(com.rreganjr.requel.project.ActorKind.PERSON);
+		assertThat(byName.get("Buyer" + suffix).getChosenKind()).isNull();
+	}
+
+	private void setKind(Actor actor, com.rreganjr.requel.project.ActorKind kind, User user) throws Exception {
+		com.rreganjr.requel.project.command.EditActorCommand command = projectCommandFactory
+				.newEditActorCommand();
+		command.setEditedBy(user);
+		command.setActor(actor);
+		command.setKind(kind);
+		commandHandler.execute(command);
+	}
+
+	/**
 	 * Issue #583 (AC): an actor-to-container relationship citing two use cases round-trips, with
 	 * its key, technology, description and annotations; so does an element-to-element one.
 	 */

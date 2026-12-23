@@ -93,6 +93,7 @@ import com.rreganjr.requel.tagging.TagImportHandler;
  * own unique-name checks match. A missing one is created through its edit command, with what it
  * needs to exist (a use case's primary actor and scenario, a scenario's steps and sub-scenarios, a
  * story's primary actor). An existing one is linked and its gaps are filled: a blank description,
+ * an actor's kind when nobody has chosen one (#611),
  * the actors, goals and stories it lacks, goal relations it lacks between goals the project has,
  * the steps of a scenario that has none, and the domain entity's tags. Nothing is overwritten,
  * reordered or removed, and a use case's primary actor is never changed.
@@ -295,6 +296,29 @@ public class DomainBundleCopier {
 		return differing;
 	}
 
+	/**
+	 * #611: give the project's actors, named as one of the domain's, the domain's kind where nobody
+	 * has chosen one. A domain update (#516) calls this for every actor of the domain, since the
+	 * options a project chose aren't copied again; nothing else about the actor changes.
+	 */
+	public void fillActorKinds(Project project, Domain domain, User by) throws Exception {
+		Project target = EntityProxyInterceptor.unwrap(projectRepository.get(project));
+		User editedBy = EntityProxyInterceptor.unwrap(projectRepository.get(by));
+		List<Actor> actors = new ArrayList<>(domain.getActors());
+		actors.sort(java.util.Comparator.comparing(Actor::getName, String.CASE_INSENSITIVE_ORDER));
+		for (Actor source : actors) {
+			Actor existing = find(() -> projectRepository.findActorByProjectOrDomainAndName(target,
+					source.getName()));
+			if (existing != null && fillsKind(existing, source)) {
+				EditActorCommand command = commands.newEditActorCommand();
+				command.setEditedBy(editedBy);
+				command.setActor(existing);
+				command.setKind(source.getChosenKind());
+				commandHandler.execute(command);
+			}
+		}
+	}
+
 	/** #581: the same steps, by kind, name, role and named actor, in the same order. */
 	static boolean sameSteps(List<? extends Step> a, List<? extends Step> b) {
 		if (a.size() != b.size()) {
@@ -375,9 +399,15 @@ public class DomainBundleCopier {
 				command.setActorContainer(project);
 				command.setName(source.getName());
 				command.setText(textOf(source));
-			} else if (fills(existing, source)) {
+				command.setKind(source.getChosenKind());
+			} else if (fills(existing, source) || fillsKind(existing, source)) {
 				command.setActor(existing);
-				command.setText(textOf(source));
+				if (fills(existing, source)) {
+					command.setText(textOf(source));
+				}
+				if (fillsKind(existing, source)) {
+					command.setKind(source.getChosenKind());
+				}
 			} else {
 				record(source, existing, false);
 				return existing;
@@ -824,6 +854,11 @@ public class DomainBundleCopier {
 		String have = textOf(existing);
 		String domain = textOf(source);
 		return (have == null || have.isBlank()) && domain != null && !domain.isBlank();
+	}
+
+	/** #611: the domain says what kind of actor this is and nobody in the project has. */
+	private static boolean fillsKind(Actor existing, Actor source) {
+		return existing.getChosenKind() == null && source.getChosenKind() != null;
 	}
 
 	private static String textOf(Object entity) {

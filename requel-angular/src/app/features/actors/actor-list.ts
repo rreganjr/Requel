@@ -24,7 +24,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { SlicePipe } from '@angular/common';
-import { ActorDto } from '../../models/actor';
+import { ACTOR_KIND_LABELS, ActorDto } from '../../models/actor';
 import { ActorService } from '../../core/actor.service';
 import { PermissionService } from '../../core/permission.service';
 import { ReviewCellComponent } from '../../shared/review-cell';
@@ -61,6 +61,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
     <ng-template #textCell let-a>
       <span class="text-preview">{{ a.text | slice:0:80 }}{{ (a.text?.length ?? 0) > 80 ? '...' : '' }}</span>
     </ng-template>
+    <ng-template #kindCell let-a>{{ kindLabel(a) }}</ng-template>
     <ng-template #reviewCell let-a><app-review-cell [review]="a.review" /></ng-template>
   `,
   styles: [`
@@ -82,6 +83,7 @@ export class ActorListComponent implements OnInit {
   reviewFiltered = computed(() => this.actors().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
   @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: ActorDto }>;
 
+  @ViewChild('kindCell', { static: true }) kindCell!: TemplateRef<{ $implicit: ActorDto }>;
   @ViewChild('textCell', { static: true }) textCell!: TemplateRef<{ $implicit: ActorDto }>;
   columns: DataTableColumn<ActorDto>[] = [];
   rowActions: RowAction<ActorDto>[] = [
@@ -102,6 +104,7 @@ export class ActorListComponent implements OnInit {
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, link: a => ['/projects', this.projectName, 'actors', a.id] },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
+      { field: 'kind', header: 'Kind', sortable: true, cellTemplate: this.kindCell }, // #611
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Description', cellTemplate: this.textCell },
       { field: 'createdBy', header: 'Created By', sortable: true }
@@ -131,6 +134,10 @@ export class ActorListComponent implements OnInit {
     const a = Array.isArray(event.data) ? event.data[0] : event.data;
     if (!a) return;
     this.router.navigate(['/projects', this.projectName, 'actors', a.id]);
+  }
+
+  kindLabel(actor: ActorDto): string {
+    return ACTOR_KIND_LABELS[actor.kind ?? 'PERSON'];
   }
 
   onNewActor(): void {

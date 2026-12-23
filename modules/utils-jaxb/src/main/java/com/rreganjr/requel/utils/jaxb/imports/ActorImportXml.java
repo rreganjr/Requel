@@ -42,6 +42,9 @@ public class ActorImportXml extends ReviewableImportXml {
     @XmlAttribute(name = "createdBy")
     private String createdBy;
 
+    @XmlAttribute(name = "kind")
+    private String kind; // #611
+
     @XmlElement(name = "name", namespace = "http://www.rreganjr.com/requel")
     private String name;
 
@@ -66,6 +69,10 @@ public class ActorImportXml extends ReviewableImportXml {
 
     public String getCreatedBy() {
         return createdBy;
+    }
+
+    public String getKind() {
+        return kind;
     }
 
     public String getName() {

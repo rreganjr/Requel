@@ -125,7 +125,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		DomainCheck check = DomainFileChecker.check(xml);
 		assertThat(check.problems()).isEmpty();
 		assertThat(check.key()).isEqualTo(KEY);
-		assertThat(check.version()).isEqualTo(3);
+		assertThat(check.version()).isEqualTo(4);
 
 		SecurityContextHolder.getContext().setAuthentication(
 				new UsernamePasswordAuthenticationToken("admin", "x", List.of()));
@@ -133,7 +133,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 			assertThat(domainQueries.listDomains()).filteredOn(d -> d.key().equals(KEY))
 					.singleElement().satisfies(d -> {
 						assertThat(d.name()).isEqualTo("Web Application");
-						assertThat(d.version()).isEqualTo(3);
+						assertThat(d.version()).isEqualTo(4);
 						assertThat(d.hidden()).isFalse();
 					});
 		} finally {
@@ -388,17 +388,59 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		AddDomainResultDto result = addDomain(project);
 
 		assertThat(result.outcome()).isEqualTo("UPDATED");
-		String asked = "The Web Application domain's version 3 has different steps for this scenario.";
+		String asked = "The Web Application domain's version 4 has different steps for this scenario.";
 		assertThat(openIssues(project)).contains(asked + " LOW");
 		assertThat(stepRoles(project, "Pay for an order")).containsExactly(
 				"The visitor reviews what they chose", "The visitor pays through the payment form",
 				"The visitor gets a confirmation on screen and by email");
 
-		answer(project, asked, "Use version 3's steps.");
+		answer(project, asked, "Use version 4's steps.");
 
 		assertThat(stepRoles(project, "Pay for an order")).hasSize(6)
 				.contains("takes the payment NAMED Payment Provider");
 		assertThat(openIssues(project)).noneMatch(i -> i.startsWith(asked));
+	}
+
+	/**
+	 * #611 (AC): the Payment Provider a new project gets is a system. A project on version 3 gains the
+	 * kind on update, though the option that brought the actor isn't copied again, and keeps a kind
+	 * someone chose.
+	 */
+	@Test
+	void theProvidersAreSystemsAndAnUpdateFillsOnlyAKindNobodyChose() throws Exception {
+		Project project = createProject("kinds");
+		addDomain(project);
+		answer(project, PAYMENTS,
+				"Yes, through a hosted checkout (Stripe Checkout, PayPal, the site builder's store)");
+		assertThat(kind(project, "Payment Provider")).isEqualTo("SYSTEM");
+		assertThat(kind(project, "Visitor")).isNull();
+
+		// as version 3 left it
+		jdbcTemplate.update("UPDATE actors SET kind = NULL WHERE projectordomain_id = ?", project.getId());
+		onVersion3(project);
+		assertThat(addDomain(project).outcome()).isEqualTo("UPDATED");
+		assertThat(kind(project, "Payment Provider")).isEqualTo("SYSTEM");
+		assertThat(kind(project, "Visitor")).isNull();
+
+		Map<String, Object> person = new HashMap<>();
+		person.put("projectName", project.getName());
+		person.put("actorId", jdbcTemplate.queryForObject("SELECT id FROM actors WHERE projectordomain_id = ?"
+				+ " AND name = 'Payment Provider'", Long.class, project.getId()));
+		person.put("kind", "PERSON");
+		asAdmin(() -> commandGateway.execute(new GatewayRequest("EditActor", person, "web-app-it")));
+		onVersion3(project);
+		assertThat(addDomain(project).outcome()).isEqualTo("UPDATED");
+		assertThat(kind(project, "Payment Provider")).isEqualTo("PERSON");
+	}
+
+	private void onVersion3(Project project) {
+		jdbcTemplate.update("UPDATE project_domains SET domain_version = 3 WHERE project_id = ?"
+				+ " AND domain_key = ?", project.getId(), KEY);
+	}
+
+	private String kind(Project project, String actor) {
+		return jdbcTemplate.queryForObject("SELECT kind FROM actors WHERE projectordomain_id = ?"
+				+ " AND name = ?", String.class, project.getId(), actor);
 	}
 
 	/** #577: the goal graph puts each quality goal above the goals that refine it. */

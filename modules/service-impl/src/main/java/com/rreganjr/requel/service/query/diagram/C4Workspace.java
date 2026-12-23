@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorKind;
 import com.rreganjr.requel.project.Keyed;
 import com.rreganjr.requel.project.ModelRelationship;
 import com.rreganjr.requel.project.Project;
@@ -60,8 +61,9 @@ import com.structurizr.view.ViewSet;
  * #585: a project's solution model (#582, #583) as a Structurizr workspace, built in-process. A
  * system is a software system (tagged {@value #EXTERNAL} when external), a container a container,
  * a component a component; a module folds into its component, so a relationship at a module is
- * drawn at the component. The people are the actors that have a relationship. Every element and
- * relationship carries its Requel key as {@value #KEY_PROPERTY}.
+ * drawn at the component. The actors that have a relationship are drawn too: a person as a person,
+ * and one that is another system (#611) as a software system tagged {@value #EXTERNAL}. Every
+ * element and relationship carries its Requel key as {@value #KEY_PROPERTY}.
  *
  * <p>The views are, for each system the project builds (not external), a system context view and,
  * when it has containers, a container view, laid out left to right. The DSL report
@@ -132,7 +134,7 @@ public final class C4Workspace {
 		for (SolutionElement e : SolutionElements.inTreeOrder(project.getSolutionElements())) {
 			c4.addElement(model, e);
 		}
-		// People: the actors with a relationship, by name.
+		// The actors with a relationship, by name.
 		List<ModelRelationship> relationships = new ArrayList<>(project.getModelRelationships());
 		relationships.sort(ModelRelationship.BY_ENDS);
 		List<Actor> actors = new ArrayList<>();
@@ -150,8 +152,15 @@ public final class C4Workspace {
 			String name = model.getPersonWithName(actor.getName()) == null
 					&& model.getSoftwareSystemWithName(actor.getName()) == null
 					? actor.getName() : actor.getName() + " (actor)";
-			Person person = model.addPerson(name, blankToNull(actor.getText()));
-			c4.remember(person, actor);
+			String description = blankToNull(actor.getText());
+			if (actor.getKind() == ActorKind.SYSTEM) {
+				// #611: someone else's system, drawn as an external solution element is.
+				SoftwareSystem system = model.addSoftwareSystem(name, description);
+				system.addTags(EXTERNAL);
+				c4.remember(system, actor);
+			} else {
+				c4.remember(model.addPerson(name, description), actor);
+			}
 		}
 		for (ModelRelationship r : relationships) {
 			c4.addRelationship(r);

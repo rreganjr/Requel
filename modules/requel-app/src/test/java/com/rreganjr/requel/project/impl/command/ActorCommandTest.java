@@ -25,8 +25,10 @@ import com.rreganjr.platform.exception.EntityException;
 import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorKind;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.command.DeleteActorCommand;
+import com.rreganjr.requel.project.command.CopyActorCommand;
 import com.rreganjr.requel.project.command.EditActorCommand;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.user.User;
@@ -107,6 +109,43 @@ public class ActorCommandTest extends AbstractIntegrationTestCase {
 		assertEquals("Project User", updated.getName(), "name should be unchanged");
 		assertEquals("Creates requirements and participates in project discussions.",
 				updated.getText(), "text should have been updated");
+	}
+
+	/** #611: a person until a kind is chosen; an edit without one keeps it, and a copy carries it. */
+	@Test
+	public void actorKindIsKeptUntilChanged() throws Exception {
+		Project project = createProject("Actor-kind");
+		User admin = getUserRepository().findUserByUsername("admin");
+
+		EditActorCommand create = getProjectCommandFactory().newEditActorCommand();
+		create.setEditedBy(admin);
+		create.setActorContainer(project);
+		create.setName("Payment Provider");
+		create.setText("Takes the payments.");
+		Actor actor = getCommandHandler().execute(create).getActor();
+		assertEquals(ActorKind.PERSON, actor.getKind(), "a person until someone says otherwise");
+		assertNull(actor.getChosenKind(), "and nobody has");
+
+		EditActorCommand system = getProjectCommandFactory().newEditActorCommand();
+		system.setEditedBy(admin);
+		system.setActor(actor);
+		system.setKind(ActorKind.SYSTEM);
+		actor = getCommandHandler().execute(system).getActor();
+		assertEquals(ActorKind.SYSTEM, actor.getKind());
+		assertEquals("Payment Provider", actor.getName());
+
+		EditActorCommand reword = getProjectCommandFactory().newEditActorCommand();
+		reword.setEditedBy(admin);
+		reword.setActor(actor);
+		reword.setText("The company that takes the payments.");
+		actor = getCommandHandler().execute(reword).getActor();
+		assertEquals(ActorKind.SYSTEM, actor.getKind(), "an edit without a kind keeps it");
+
+		CopyActorCommand copy = getProjectCommandFactory().newCopyActorCommand();
+		copy.setEditedBy(admin);
+		copy.setOriginalActor(actor);
+		copy.setNewActorName("Bank");
+		assertEquals(ActorKind.SYSTEM, getCommandHandler().execute(copy).getNewActor().getKind());
 	}
 
 	@Test

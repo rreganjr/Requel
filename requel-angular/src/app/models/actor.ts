@@ -21,6 +21,11 @@
 import { ReviewDto } from './review';
 import { EntityReferenceDto } from './entity-reference';
 
+/** #611: a person, or another system or organization the solution works with. */
+export type ActorKind = 'PERSON' | 'SYSTEM';
+
+export const ACTOR_KIND_LABELS: Record<ActorKind, string> = { PERSON: 'Person', SYSTEM: 'System' };
+
 export interface ActorDto {
   id: number;
   version: number;
@@ -34,4 +39,6 @@ export interface ActorDto {
   review?: ReviewDto | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
   entityKey?: string | null;
+  /** #611: absent where a DTO is built without it; a person then. */
+  kind?: ActorKind | null;
 }

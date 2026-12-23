@@ -95,9 +95,10 @@ public record ProjectModelDto(
             List<GoalRelationModel> relations) {
     }
 
+    /** #611: {@code kind} is given only when SYSTEM; an actor without one is a person. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     public record ActorModel(Long id, String key, String name, String text, List<String> tags,
-            List<Ref> goals) {
+            List<Ref> goals, String kind) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_EMPTY)

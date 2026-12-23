@@ -63,6 +63,15 @@ describe('ActorListComponent', () => {
     expect(comp.canEdit()).toBe(true);
   });
 
+  it('shows each kind, Person for an actor with none (#611)', async () => {
+    actorServiceMock.listActors.mockResolvedValue([{ ...MOCK_ACTORS[0], kind: 'SYSTEM' }, MOCK_ACTORS[1]]);
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr.dt-row')];
+    expect(rows.map(r => r.querySelectorAll('td')[2].textContent?.trim())).toEqual(['System', 'Person']);
+  });
+
   it('onRowSelect navigates to actor editor', async () => {
     fixture.detectChanges();
     await flush();
