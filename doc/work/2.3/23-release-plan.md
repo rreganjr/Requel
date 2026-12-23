@@ -126,6 +126,88 @@ None are open. Every ticket's decisions were settled at review on December 21, 2
 | #637 | Split into four tickets: #644, #645, #646, and #647 |
 | #643, #619, #628 | 5, 13, and 13 points |
 
+## Parallel work
+
+Added December 23, 2026. #606, #611, #613, #615, #617, #632, #643, and #648 are merged, so the
+table leaves them out. #610 is in progress. Check GitHub for the current state before starting a
+ticket. How chats and sub-agents share the work is in `CLAUDE.md`, "Parallel work".
+
+### What each remaining ticket waits for
+
+A ticket is ready when everything in its second column is merged.
+
+| Ticket | Waits for | Then unblocks |
+|---|---|---|
+| #610 Restore a baseline over its project | Nothing. In progress | #649, #635 |
+| #619 New project wizard and import | Nothing | #644 |
+| #621 Model page | Nothing | |
+| #622 Open Issues | Nothing | #639, #647 |
+| #634 Dictionary | Nothing | |
+| #636 Reports | Nothing | |
+| #638 Assistants and AI definitions | Nothing | #639, #641 |
+| #640 References | Nothing | |
+| #642 Sign-in and password change | Nothing | |
+| #645 Domain bundle item types | Nothing | #646 |
+| #659 Edits fail while the assistants save | Nothing | #625 |
+| #660 Stakeholder page doesn't update | Nothing | #631 |
+| #649 Baseline history archive | #610 | #635 |
+| #625 Use Case page | #659 | #626, #628 |
+| #626 Story page | #625 | #627, #630, #631, #633 |
+| #628 Scenarios and Steps | #625 | |
+| #627 Goal page | #626 | #639 |
+| #630 Actors | #626 | |
+| #631 Stakeholders | #626, #660 | #647 |
+| #633 Glossary | #626 | |
+| #635 Baseline History | #610, #649 | |
+| #641 Admin and My account | #638 | |
+| #644 Domains catalog and preview | #619 | #646 |
+| #639 Consistency review | #622, #627, #638 | |
+| #646 Domain authoring | #644, #645 | #647 |
+| #647 Open-text domain questions | #622, #631, #646 | |
+| #655 Consistent headings and text | Every redesign | #653 |
+| #653 Coverage back over the floor | Everything else | `2.3.0-rc1` |
+
+This differs from the ticket plans in three places, and this table is the later one:
+
+- **#631 and #633 wait for #626.** Both use the tabs from #625 and the landing by permission from
+  #626. Their plans list neither under "Lands after".
+- **#645 does not wait for #631.** It is server only and uses none of that page's labels.
+- **#649 waits for #610.** It doesn't need #610's code, but both change the baseline list,
+  `BaselineDto`, and the `baselines-500` spec.
+
+### Lanes
+
+Each lane is one chat that takes its tickets in order. Tickets in different lanes can be built at
+the same time.
+
+| Lane | Tickets, in order | Points left |
+|---|---|---:|
+| Domains and import | #619, #644, #646, #647 | 42 |
+| Item pages | #659, #625, #626, #627 | 18, plus #659 |
+| Assistants and admin | #638, #641, #639 | 29 |
+| Baselines | #610, #649, #635 | 18 |
+| Any time | #645, #622, #621, #640, #636, #634, #642 | 34 |
+| After #625 | #628 | 13 |
+| After #626 | #660, #631, #633, #630 | 21, plus #660 |
+| Last | #655, #653 | |
+
+- **Start with #619 and #659.** #619 begins the longest chain, 42 points. #659 clears the way for
+  #625, which eight other tickets wait for, directly or through another ticket.
+- **Take #645 and #622 first from the "any time" lane.** #646 and #647 wait for them.
+- **Three lanes at a time is a sensible limit.** Each ticket still gets its own verify run, CI run,
+  and merge, one after another.
+
+### Files that tickets in different lanes both change
+
+These don't set an order. Whichever ticket merges second refreshes its patch first.
+
+| File | Tickets |
+|---|---|
+| `project-workspace.ts`, the Project tools list and the brief's links | #619, #622, #638, #639, #640, #644 |
+| `propose-model-587` Playwright spec | #619, #621 |
+| `ProjectCommandRegistrar` and the gateway classes | Any ticket that adds a command or a read |
+| `db/migration/` | #646, #647, and #649, and #619 if its review finds it needs one. `V63` is the next number |
+
 ## Conventions the redesigns share
 
 - **Component library:** Optimus UI from #643. Plans name its theme tokens, not PrimeNG's.

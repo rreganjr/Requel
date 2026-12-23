@@ -28,6 +28,9 @@ a stale reuse (e.g. last ticket's `pr.md`) is an easy and embarrassing mistake. 
 changed source files — never `git add commit.md`/`pr.md`, and never `git add -A` (it would sweep
 them in).
 
+When more than one ticket is open, use `tmp/<n>-commit.md` and `tmp/<n>-pr.md` in their place
+(see "Parallel work").
+
 Never commit unless explicitly told to commit
 
 Never push changes to the github repo
@@ -185,6 +188,45 @@ Recovery — work accidentally committed onto `release/<x.y>`:
 - **Already pushed to `origin/release/<x.y>`:** do **not** rewrite the shared branch. The work is
   integrated; just close the issue with a comment linking the commit
   (`gh issue close <n> --comment "Done in <sha> on release/<x.y>: ..."`).
+
+### Parallel work
+
+Several tickets are often open at once. Do independent work in parallel. This is a standing request
+to use sub-agents in this repository, so don't ask each time.
+
+**Different tickets go in different chats.** Each chat has its own copy of the repository and its own
+CPU and memory, so two chats can build at once. Don't run two tickets as sub-agents of one chat: they
+would share one small workspace, where a single `mvn clean verify` already takes over half an hour.
+Before starting a ticket:
+
+1. Read "Parallel work" in `doc/work/<release>/`'s release plan, if it has that section, and check on
+   GitHub that everything the ticket waits for is merged. If something isn't, say so and name a
+   ticket that is ready. A chat may build its next ticket on top of its own unmerged one.
+2. Check the open PRs, and ask which tickets other chats are working on if it isn't clear. If one of
+   them changes the same files, say which files before starting.
+
+**Parts of one ticket go to sub-agents** when they don't edit the same files:
+
+- **Good splits:** the backend and the Angular side, once the DTOs and endpoints are written down;
+  Playwright specs and page objects; reading code for a review or a plan; and a last review of the
+  finished diff against the plan's acceptance table, by a sub-agent that didn't write the code.
+- **Skip it** when the ticket is small or its parts keep changing the same files.
+- **The main agent** writes the shared contract first. It then gives each sub-agent the plan's path,
+  the files it may edit, and the tests to run.
+- **Sub-agents run only the tests for their part,** and only one of them uses Maven at a time, because
+  builds share `target/`. The main agent reads the combined diff and runs the full gates in step 5
+  once, on the whole change.
+- **Sub-agents follow every rule in this file.** They don't change Git or GitHub state, and only the
+  main agent writes to the developer's checkout.
+
+**Handing over while other tickets are open:**
+
+- Name every hand-over file for its ticket: `tmp/<n>.patch`, `tmp/<n>-files.txt`,
+  `tmp/<n>-verify.sh`, `tmp/<n>-commit.md` and `tmp/<n>-pr.md`. The last two replace the root
+  `commit.md` and `pr.md`, which another chat could overwrite.
+- Just before handing over, bring the patch up to date with `origin/release/<x.y>` and check it with
+  `git apply --check`. If a merge since the last full run changed the same files, run the gates again.
+- Take the next free Flyway number at that point, not when the ticket starts.
 
 ## Build Commands
 
