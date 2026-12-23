@@ -390,7 +390,9 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
     /* Collapsed issue (#226): the row is one line and the text ellipsizes. */
     .issue-item.collapsed .annotation-row { flex-wrap: nowrap; }
     .issue-item.collapsed .annotation-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .annotation-creator { font-size: 0.75rem; color: var(--p-text-secondary-color); white-space: nowrap; }
+    /* An assistant's credit can be wider than a phone, so it wraps; not in a collapsed row. */
+    .annotation-creator { min-width: 0; font-size: 0.75rem; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .issue-item.collapsed .annotation-creator { white-space: nowrap; }
     .empty-text { color: var(--p-text-secondary-color); font-style: italic; }
   `]
 })
@@ -726,6 +728,7 @@ export class AnnotationsSectionComponent implements OnChanges {
       case 'ChangeSpellingPosition': return 'Fix Spelling';
       case 'RewriteNamePosition': return 'Rewrite';
       case 'MergeStepsPosition': return 'Merge';
+      case 'MergeAllStepsPosition': return 'Merge all'; // #613
       // #468
       case 'SetStepActorPosition': return 'Set Actor';
       case 'AddActorToUseCasePosition': return 'Add to Use Case';

@@ -44,13 +44,16 @@ import com.rreganjr.requel.annotation.Annotatable;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.Issue;
 import com.rreganjr.requel.annotation.Note;
+import com.rreganjr.requel.annotation.command.DeleteIssueCommand;
 import com.rreganjr.requel.annotation.command.EditIssueCommand;
 import com.rreganjr.requel.annotation.command.EditNoteCommand;
 import com.rreganjr.requel.project.command.AddScenarioToUseCaseCommand;
 import com.rreganjr.requel.project.command.DeleteGoalCommand;
+import com.rreganjr.requel.project.command.DeleteProjectCommand;
 import com.rreganjr.requel.project.command.DeleteScenarioCommand;
 import com.rreganjr.requel.project.command.DeleteUseCaseCommand;
 import com.rreganjr.requel.project.command.EditGoalCommand;
+import com.rreganjr.requel.project.command.EditMergeAllStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.EditScenarioCommand;
 import com.rreganjr.requel.project.command.EditScenarioStepCommand;
@@ -211,6 +214,54 @@ public class DeleteCascadeIT extends AbstractIntegrationTestCase {
                 "SELECT COUNT(*) FROM annotation_annotatable WHERE annotatable_type = 'Goal'"
                         + " AND annotatable_id = ?",
                 Integer.class, goalId);
+    }
+
+    /**
+     * #613: a Merge all position's merges are rows of their own under {@code positions}, so they
+     * have to go with it when its issue, or the whole project, is deleted.
+     */
+    @Test
+    void aMergeAllPositionsMergesGoWithItsIssueAndWithItsProject() throws Exception {
+        User admin = getUserRepository().findUserByUsername("admin");
+        long ts = System.currentTimeMillis();
+        Project project = createProject(admin, "merge-all-" + ts);
+        Goal goal = createGoal(admin, project, "merge-all-goal-" + ts);
+        Issue first = addIssue(admin, project, goal, "first " + ts);
+        Issue second = addIssue(admin, project, goal, "second " + ts);
+        Long firstPosition = addMergeAll(admin, first, "Merge all first " + ts);
+        Long secondPosition = addMergeAll(admin, second, "Merge all second " + ts);
+        assertEquals(List.of("A and B", "A and B and C"), mergedNames(firstPosition));
+
+        DeleteIssueCommand deleteIssue = getAnnotationCommandFactory().newDeleteIssueCommand();
+        deleteIssue.setEditedBy(admin);
+        deleteIssue.setIssue(first);
+        getCommandHandler().execute(deleteIssue);
+
+        assertEquals(List.of(), mergedNames(firstPosition));
+        assertEquals(2, mergedNames(secondPosition).size(), "the other issue's are left");
+
+        DeleteProjectCommand deleteProject = getProjectCommandFactory().newDeleteProjectCommand();
+        deleteProject.setEditedBy(admin);
+        deleteProject.setProject(getProjectRepository().findProjectByName(project.getName()));
+        getCommandHandler().execute(deleteProject);
+
+        assertEquals(List.of(), mergedNames(secondPosition));
+    }
+
+    protected Long addMergeAll(User actor, Issue issue, String text) throws Exception {
+        EditMergeAllStepsPositionCommand cmd = getProjectCommandFactory()
+                .newEditMergeAllStepsPositionCommand();
+        cmd.setEditedBy(actor);
+        cmd.setIssue(issue);
+        cmd.setText(text);
+        cmd.setMerges(List.of(new StepMerge("A and B", "A", "B"),
+                new StepMerge("A and B and C", "A and B", "C")));
+        return getCommandHandler().execute(cmd).getPosition().getId();
+    }
+
+    protected List<String> mergedNames(Long positionId) {
+        return jdbcTemplate.queryForList("SELECT proposed_name FROM position_step_merges"
+                + " WHERE position_id = ? ORDER BY ordinal", String.class, positionId);
     }
 
     private Project createProject(User owner, String name) throws Exception {

@@ -535,6 +535,7 @@ describe('AnnotationsSectionComponent (method coverage)', () => {
     expect(comp.resolveLabel('ChangeSpellingPosition')).toBe('Fix Spelling');
     expect(comp.resolveLabel('RewriteNamePosition')).toBe('Rewrite');
     expect(comp.resolveLabel('MergeStepsPosition')).toBe('Merge');
+    expect(comp.resolveLabel('MergeAllStepsPosition')).toBe('Merge all'); // #613
     expect(comp.resolveLabel('SetStepActorPosition')).toBe('Set Actor');
     expect(comp.resolveLabel('AddActorToUseCasePosition')).toBe('Add to Use Case');
     expect(comp.resolveLabel('ApplyDomainOptionPosition')).toBe('Choose');

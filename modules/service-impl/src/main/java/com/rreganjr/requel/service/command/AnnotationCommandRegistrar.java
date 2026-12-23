@@ -459,8 +459,18 @@ public class AnnotationCommandRegistrar {
                 position.getText(),
                 position.getCreatedBy() != null ? position.getCreatedBy().getDisplayName() : null,
                 positionType,
-                arguments
+                arguments,
+                mergesOf(position)
         );
+    }
+
+    /** #613: what a Merge all position does, in order; empty for any other. */
+    private static List<PositionDto.StepMergeDto> mergesOf(Position position) {
+        return org.hibernate.Hibernate.unproxy(position)
+                instanceof com.rreganjr.requel.project.impl.MergeAllStepsPosition mergeAll
+                ? mergeAll.getMerges().stream().map(merge -> new PositionDto.StepMergeDto(
+                        merge.expectedName(), merge.expectedSecondName(), merge.proposedName())).toList()
+                : List.of();
     }
 
     public static ArgumentDto toArgumentDto(Argument argument) {

@@ -247,6 +247,8 @@ class StepSequenceAssistantTest {
 				"The system emails the clerk");
 
 		assertThat(positions(actions)).containsExactly(
+				"Merge all: \"Member fills in the form and submits it\"; \"The system records the"
+						+ " request and emails the clerk\".",
 				"Merge into \"Member fills in the form and submits it\".",
 				"Merge into \"The system records the request and emails the clerk\".",
 				"Leave the steps as they are.");
@@ -373,6 +375,96 @@ class StepSequenceAssistantTest {
 
 		assertThat(positions(analyze("The system shows the form", "Member fills in the form")))
 				.containsExactly("Leave the steps as they are.");
+	}
+
+	// ---- #613: merging every pair at once -------------------------------------------------------
+
+	@Test
+	void twoPairsOfferMergeAllFirst() {
+		actorStep("Member fills in the form", "Member");
+		actorStep("The member submits it", "The member");
+		systemStep("The system records the request");
+		systemStep("The system prints a slip");
+
+		List<AnnotationAction> actions = analyze("Member fills in the form", "The member submits it",
+				"The system records the request", "The system prints a slip");
+
+		assertThat(positions(actions)).containsExactly(
+				"Merge all: \"Member fills in the form and submits it\";"
+						+ " \"The system records the request and prints a slip\".",
+				"Merge into \"Member fills in the form and submits it\".",
+				"Merge into \"The system records the request and prints a slip\".",
+				"Leave the steps as they are.");
+		AnnotationAction all = actions.get(1);
+		assertThat(all.actionKey()).isEqualTo(actions.get(0).actionKey() + ":merge-all");
+		assertThat(all.parentActionKey()).isEqualTo(actions.get(0).actionKey());
+		assertThat(all.metadata()).containsEntry("kind", "MERGE_ALL_STEPS").containsEntry("merges",
+				List.of(merge("Member fills in the form and submits it", "Member fills in the form",
+						"The member submits it"),
+						merge("The system records the request and prints a slip",
+								"The system records the request", "The system prints a slip")));
+	}
+
+	@Test
+	void threeStepsInARowBecomeOneInMergeAllEachMergeBuildingOnTheLast() {
+		actorStep("Member fills in the form.", "Member");
+		actorStep("The member signs it", "The member");
+		actorStep("The member submits it", "The member");
+
+		List<AnnotationAction> actions = analyze("Member fills in the form.", "The member signs it",
+				"The member submits it");
+
+		assertThat(positions(actions).get(0))
+				.isEqualTo("Merge all: \"Member fills in the form and signs it and submits it\".");
+		assertThat(actions.get(1).metadata()).containsEntry("merges",
+				List.of(merge("Member fills in the form and signs it", "Member fills in the form.",
+						"The member signs it"),
+						merge("Member fills in the form and signs it and submits it",
+								"Member fills in the form and signs it", "The member submits it")));
+	}
+
+	/** #468: the merged step keeps the first one's role, so its name is the action alone. */
+	@Test
+	void mergeAllReadsWithTheActorRoleFilledIn() {
+		inUseCase(member);
+
+		List<AnnotationAction> actions = assistant.analyze(context(), scenario(List.of(
+				roleStep("fills in the form", ActorRole.PRIMARY_ACTOR, null),
+				roleStep("signs it", ActorRole.PRIMARY_ACTOR, null),
+				roleStep("submits it", ActorRole.PRIMARY_ACTOR, null)))).annotationActions();
+
+		assertThat(positions(actions).get(0))
+				.isEqualTo("Merge all: \"Member fills in the form and signs it and submits it\".");
+		assertThat(actions.get(1).metadata().get("merges").toString())
+				.contains("proposedName=fills in the form and signs it and submits it");
+	}
+
+	@Test
+	void onePairOffersNoMergeAll() {
+		actorStep("Member fills in the form", "Member");
+		actorStep("The member submits it", "The member");
+
+		assertThat(positions(analyze("Member fills in the form", "The member submits it")))
+				.containsExactly("Merge into \"Member fills in the form and submits it\".",
+						"Leave the steps as they are.");
+	}
+
+	/** Each pair fits a name but all three steps together don't: the single merges stay. */
+	@Test
+	void noMergeAllWhenARunOfStepsMakesTooLongAName() {
+		String signs = "The member signs the " + "very ".repeat(20) + "long form";
+		String files = "The member files the " + "very ".repeat(20) + "long copy";
+		actorStep("Member fills in the form", "Member");
+		actorStep(signs, "The member");
+		actorStep(files, "The member");
+
+		assertThat(positions(analyze("Member fills in the form", signs, files)))
+				.hasSize(3).noneMatch(text -> text.startsWith("Merge all"));
+	}
+
+	private static Map<String, String> merge(String proposed, String expected, String second) {
+		return Map.of("proposedName", proposed, "expectedName", expected, "expectedSecondName",
+				second);
 	}
 
 	/** #472: the same breaks keep their key; different ones get another. */

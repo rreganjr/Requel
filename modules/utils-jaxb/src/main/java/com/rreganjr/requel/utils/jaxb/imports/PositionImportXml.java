@@ -56,6 +56,10 @@ public class PositionImportXml {
     @XmlAttribute(name = "expectedSecondName")
     private String expectedSecondName;
 
+    /** #613: mergeAllStepsPosition's merges, in order. */
+    @XmlElement(name = "merge", namespace = "http://www.rreganjr.com/requel")
+    private List<MergeImportXml> merges = new ArrayList<>();
+
     /** #468: setStepActorPosition and addActorToUseCasePosition. */
     @XmlAttribute(name = "actorRole")
     private String actorRole;
@@ -91,6 +95,7 @@ public class PositionImportXml {
     public String getProposedName() { return proposedName; }
     public String getExpectedName() { return expectedName; }
     public String getExpectedSecondName() { return expectedSecondName; }
+    public List<MergeImportXml> getMerges() { return merges; }
     public String getDomainKey() { return domainKey; }
     public Integer getDomainVersion() { return domainVersion; }
     public String getOptionRef() { return optionRef; }
@@ -99,6 +104,19 @@ public class PositionImportXml {
     public String getActorName() { return actorName; }
     public String getUseCaseName() { return useCaseName; }
     public List<ArgumentImportXml> getArguments() { return arguments; }
+
+    @XmlAccessorType(XmlAccessType.FIELD)
+    public static class MergeImportXml {
+        @XmlAttribute(name = "proposedName")
+        private String proposedName;
+        @XmlAttribute(name = "expectedName")
+        private String expectedName;
+        @XmlAttribute(name = "expectedSecondName")
+        private String expectedSecondName;
+        public String getProposedName() { return proposedName; }
+        public String getExpectedName() { return expectedName; }
+        public String getExpectedSecondName() { return expectedSecondName; }
+    }
 
     @XmlAccessorType(XmlAccessType.FIELD)
     public static class ArgumentImportXml {

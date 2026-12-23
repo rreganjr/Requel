@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,6 +68,8 @@ import com.rreganjr.requel.project.command.AnalysisRequestSource;
  * <p>
  * #472: each same-actor or two-system pair that can be merged into one step gets a position that
  * does it ("Merge into ..."), before "Leave the steps as they are." (#486).
+ * <p>
+ * #613: with two or more such pairs, one more position does them all ("Merge all: ..."), first.
  *
  * <p>
  * A separate assistant from {@link StepStructureAssistant}: stale findings are reconciled per
@@ -103,6 +106,9 @@ public class StepSequenceAssistant implements RequelAssistant<Scenario> {
 	/** #472: a position that merges a pair into one step. */
 	static final String MERGE_MSG = "Merge into \"{0}\".";
 	static final String MERGE_KIND = "MERGE_STEPS";
+	/** #613: a position that makes every merge the issue offers. */
+	static final String MERGE_ALL_MSG = "Merge all: {0}.";
+	static final String MERGE_ALL_KIND = "MERGE_ALL_STEPS";
 
 	private final Function<String, StepReading> reader;
 
@@ -178,8 +184,22 @@ public class StepSequenceAssistant implements RequelAssistant<Scenario> {
 		}
 	}
 
-	/** #472: two steps in a row that can be merged into one named {@code merged}. */
-	private record Merge(Step first, Step second, String merged, String reads) {
+	/**
+	 * #472: two steps in a row that can be merged into one.
+	 *
+	 * @param rest what the merged name adds to the first step's, from the second step's
+	 * @param merged the merged step's name
+	 * @param actor who the merged step reads as being by, when its name doesn't say (#468)
+	 */
+	private record Merge(Step first, Step second, String rest, String merged, String actor) {
+
+		String reads() {
+			return reads(merged);
+		}
+
+		String reads(String name) {
+			return actor == null ? name : actor + " " + name;
+		}
 	}
 
 	private void findBreaks(Scenario scenario, List<String> breaks, List<String> names,
@@ -257,18 +277,66 @@ public class StepSequenceAssistant implements RequelAssistant<Scenario> {
 		if (rest == null) {
 			return null;
 		}
-		String head = first.getName().trim();
-		while (head.endsWith(".")) {
-			head = head.substring(0, head.length() - 1).trim();
-		}
-		String merged = head + " and " + rest;
-		if (merged.length() > StepStructureAssistant.MAX_NAME_LENGTH) {
+		String merged = mergedName(first.getName(), rest);
+		if (merged == null) {
 			return null;
 		}
 		// #468: how the merged step reads, with the first step's role filled in.
 		String actor = StepNames.actorLabel(first.getActorRole(), first.getActor(),
 				StepNames.singlePrimaryActor(StepNames.useCasesOfScenario(scenario)));
-		return new Merge(first, second, merged, actor == null ? merged : actor + " " + merged);
+		return new Merge(first, second, rest, merged, actor);
+	}
+
+	/** The first step's name with what the second does added, or null when it is too long. */
+	private static String mergedName(String first, String rest) {
+		String head = first.trim();
+		while (head.endsWith(".")) {
+			head = head.substring(0, head.length() - 1).trim();
+		}
+		String merged = head + " and " + rest;
+		return merged.length() > StepStructureAssistant.MAX_NAME_LENGTH ? null : merged;
+	}
+
+	/**
+	 * #613: every merge the issue offers, in step order. A pair that starts with the step the pair
+	 * before it ends with (three steps in a row by the same actor) adds to that pair's merged step
+	 * instead, so its merge expects the name the one before gives.
+	 *
+	 * @param merges what to do, as the position stores it
+	 * @param results how each merged step ends up reading
+	 */
+	private record MergeAll(List<Map<String, String>> merges, List<String> results) {
+
+		/** Null when there is only one merge, or a run of steps makes a name that is too long. */
+		static MergeAll of(List<Merge> offered) {
+			if (offered.size() < 2) {
+				return null;
+			}
+			List<Map<String, String>> merges = new ArrayList<>();
+			List<String> results = new ArrayList<>();
+			Merge previous = null;
+			Merge start = null;
+			String name = null;
+			for (Merge merge : offered) {
+				boolean continues = previous != null && previous.second().equals(merge.first());
+				String expected = continues ? name : merge.first().getName();
+				if (continues) {
+					name = mergedName(name, merge.rest());
+					if (name == null) {
+						return null;
+					}
+					results.remove(results.size() - 1);
+				} else {
+					start = merge;
+					name = merge.merged();
+				}
+				results.add(start.reads(name));
+				merges.add(Map.of("proposedName", name, "expectedName", expected,
+						"expectedSecondName", merge.second().getName()));
+				previous = merge;
+			}
+			return new MergeAll(merges, results);
+		}
 	}
 
 	/** A scenario used as a step; asked of the entity, since a step may be a lazy proxy. */
@@ -385,6 +453,14 @@ public class StepSequenceAssistant implements RequelAssistant<Scenario> {
 		builder.annotationAction(new AnnotationAction(key,
 				AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE, targetRef, null, text, "LOW",
 				null, evidence, Map.of("mustResolve", Boolean.FALSE, "findingType", FINDING_TYPE)));
+		MergeAll all = MergeAll.of(merges);
+		if (all != null) {
+			builder.annotationAction(new AnnotationAction(key + ":merge-all",
+					AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, null, key,
+					MessageFormat.format(MERGE_ALL_MSG, all.results().stream()
+							.map(result -> "\"" + result + "\"").collect(Collectors.joining("; "))),
+					null, null, evidence, Map.of("kind", MERGE_ALL_KIND, "merges", all.merges())));
+		}
 		for (Merge merge : merges) {
 			builder.annotationAction(new AnnotationAction(
 					key + ":merge:" + merge.first().getId() + ":" + merge.second().getId(),

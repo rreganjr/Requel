@@ -33,6 +33,8 @@ public class PositionImportDraft {
     private final String proposedName;
     private final String expectedName;
     private final String expectedSecondName;
+    /** #613: a mergeAllStepsPosition's merges, in order. */
+    private final java.util.List<MergeDraft> merges;
     /** #468: setStepActorPosition's role, and its or addActorToUseCasePosition's actor. */
     private final String actorRole;
     private final String actorName;
@@ -56,6 +58,7 @@ public class PositionImportDraft {
         this.proposedName = builder.proposedName;
         this.expectedName = builder.expectedName;
         this.expectedSecondName = builder.expectedSecondName;
+        this.merges = java.util.List.copyOf(builder.merges);
         this.actorRole = builder.actorRole;
         this.actorName = builder.actorName;
         this.useCaseName = builder.useCaseName;
@@ -107,6 +110,10 @@ public class PositionImportDraft {
         return expectedSecondName;
     }
 
+    public java.util.List<MergeDraft> getMerges() {
+        return merges;
+    }
+
     public String getActorRole() {
         return actorRole;
     }
@@ -154,6 +161,7 @@ public class PositionImportDraft {
         private String proposedName;
         private String expectedName;
         private String expectedSecondName;
+        private java.util.List<MergeDraft> merges = java.util.List.of();
         private String actorRole;
         private String actorName;
         private String useCaseName;
@@ -187,6 +195,9 @@ public class PositionImportDraft {
         }
         public Builder expectedSecondName(String expectedSecondName) {
             this.expectedSecondName = expectedSecondName; return this;
+        }
+        public Builder merges(java.util.List<MergeDraft> merges) {
+            this.merges = merges; return this;
         }
         public Builder actorRole(String actorRole) {
             this.actorRole = actorRole; return this;
@@ -230,6 +241,10 @@ public class PositionImportDraft {
         public PositionImportDraft build() {
             return new PositionImportDraft(this);
         }
+    }
+
+    /** #613: one merge of two steps, by name. */
+    public record MergeDraft(String proposedName, String expectedName, String expectedSecondName) {
     }
 
     public static class ArgumentDraft {

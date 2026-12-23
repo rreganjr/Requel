@@ -67,6 +67,7 @@ public class PositionStaxImporter {
                             || "ignorePosition".equals(local)
                             || "rewriteNamePosition".equals(local)
                             || "mergeStepsPosition".equals(local)
+                            || "mergeAllStepsPosition".equals(local)
                             || "setStepActorPosition".equals(local)
                             || "addActorToUseCasePosition".equals(local)
                             || "applyDomainOptionPosition".equals(local)

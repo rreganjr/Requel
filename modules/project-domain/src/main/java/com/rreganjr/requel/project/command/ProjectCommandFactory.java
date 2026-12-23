@@ -271,6 +271,11 @@ public interface ProjectCommandFactory extends CommandFactory {
 	public EditMergeStepsPositionCommand newEditMergeStepsPositionCommand();
 
 	/**
+	 * #613: a position that makes every merge a step-sequence issue offers; assistant-internal.
+	 */
+	public EditMergeAllStepsPositionCommand newEditMergeAllStepsPositionCommand();
+
+	/**
 	 * #468: a position that gives a step or scenario an actor role; assistant-internal.
 	 */
 	public EditSetStepActorPositionCommand newEditSetStepActorPositionCommand();
