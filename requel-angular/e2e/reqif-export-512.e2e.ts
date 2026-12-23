@@ -60,7 +60,7 @@ test.describe('ReqIF export (#512)', () => {
     expect(reqif, reqif.slice(0, 400)).toContain('<REQ-IF ');
     expect(reqif, reqif.slice(0, 600)).toContain(`<TITLE>${PROJECT_NAME}</TITLE>`);
     await expect(page.getByTestId('report-run-dialog')).not.toBeVisible();
-    await expect(page.getByTestId('report-list-error')).not.toBeVisible();
+    await expect(page.getByTestId('report-list-run-error')).not.toBeVisible();
 
     await page.close();
   });

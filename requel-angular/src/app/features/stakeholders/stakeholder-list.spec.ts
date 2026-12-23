@@ -38,7 +38,7 @@ describe('StakeholderListComponent', () => {
       imports: [StakeholderListComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
         { provide: StakeholderService, useValue: stakeholderServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
       ]
@@ -76,7 +76,8 @@ describe('StakeholderListComponent', () => {
     fixture.detectChanges();
     await flush();
     comp.onRowSelect({ data: MOCK_STAKEHOLDERS[0] });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stakeholders', 50]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stakeholders', 50],
+      { state: { listUrl: '/projects/proj1/stakeholders' } });
   });
 
   it('errorMessage set when listStakeholders throws', async () => {
@@ -94,7 +95,7 @@ describe('StakeholderListComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     // AC #2 - the name cell is a real link to the detail route
-    const link = el.querySelector('tbody tr.dt-row a.dt-link') as HTMLAnchorElement;
+    const link = el.querySelector('tbody tr.dt-row a.rq-item-link') as HTMLAnchorElement;
     expect(link).not.toBeNull();
     expect(link.textContent?.trim()).toBe('Alice');
     expect(link.getAttribute('href')).toBe('/projects/proj1/stakeholders/50');
@@ -102,6 +103,7 @@ describe('StakeholderListComponent', () => {
     // AC #3 - whole-row click still navigates to the same target (kept as a convenience)
     const row = el.querySelector('tbody tr.dt-row') as HTMLElement;
     row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stakeholders', 50]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stakeholders', 50],
+      { state: { listUrl: '/projects/proj1/stakeholders' } });
   });
 });

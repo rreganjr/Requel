@@ -21,8 +21,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, model } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { SelectButtonModule } from '@openng/optimus-ui/selectbutton';
+import { QueryStateService } from '../core/query-state.service';
 
 /** One way a list page can show its rows: a table, a diagram, a graph. */
 export interface ListViewOption {
@@ -51,11 +52,15 @@ export interface ListViewOption {
       </ng-template>
     </p-selectbutton>
   `,
-  styles: [`i { margin-right: 0.375rem; }`],
+  styles: [`
+    /* The default grey is under AA on the toggle's own background. */
+    :host { --p-togglebutton-color: var(--p-text-secondary-color); }
+    i { margin-right: 0.375rem; }
+  `],
 })
 export class ListViewToggleComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly queryState = inject(QueryStateService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly options = input.required<ListViewOption[]>();
@@ -73,11 +78,6 @@ export class ListViewToggleComponent implements OnInit {
   }
 
   choose(view: string): void {
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { view: view === this.options()[0]?.value ? null : view },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    void this.queryState.update(this.route, { view: view === this.options()[0]?.value ? null : view });
   }
 }

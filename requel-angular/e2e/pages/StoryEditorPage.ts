@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { BaseListPage } from './BaseListPage';
+import { BaseListPage, listUrl } from './BaseListPage';
 import { FormWizardPage } from './FormWizardPage';
 
 export class StoryListPage extends BaseListPage {
@@ -16,11 +16,11 @@ export class StoryListPage extends BaseListPage {
   }
 
   async searchFor(name: string): Promise<void> {
-    await this.searchWithPlaceholder('Search stories...', name);
+    await this.searchWithPlaceholder('Filter stories', name);
   }
 
   async clickNewStory(): Promise<void> {
-    await this.clickNewButton('New Story', '**/stories/new');
+    await this.clickNewButton('New story', '**/stories/new');
   }
 
   async clickStory(name: string): Promise<void> {
@@ -223,7 +223,7 @@ export class StoryEditorPage {
 
   async navigateBack(projectName: string): Promise<void> {
     await this.page.getByTestId('story-back').click();
-    await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/stories`);
+    await this.page.waitForURL(listUrl(projectName, 'stories'));
   }
 
   async expectNameValue(name: string): Promise<void> {

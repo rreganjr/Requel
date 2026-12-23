@@ -40,6 +40,7 @@ import { GlossaryTermDto, ReplaceTermTextResultDto, SynonymUseDto } from '../../
 import { EntityReferenceDto } from '../../models/entity-reference';
 import { entityRoute, ItemRef, itemRef } from '../../shared/entity-routes';
 import { TermService } from '../../core/term.service';
+import { returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { AiReviewButtonComponent } from '../../shared/ai-review-button';
@@ -654,7 +655,7 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         const result = await this.termService.deleteTerm(this.projectName, this.termId()!);
         if (result.success) {
           this.messageService.add({ severity: 'success', summary: 'Term deleted', life: 3000 });
-          this.router.navigate(['/projects', this.projectName, 'terms']);
+          returnToList(this.router, this.projectName, 'terms');
         } else {
           this.errorMessage.set(refusalMessage(result, 'Delete failed.'));
         }
@@ -727,6 +728,6 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   }
 
   onBack(): void {
-    this.router.navigate(['/projects', this.projectName, 'terms']);
+    returnToList(this.router, this.projectName, 'terms');
   }
 }

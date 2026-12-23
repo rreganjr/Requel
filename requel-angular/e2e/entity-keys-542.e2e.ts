@@ -69,7 +69,7 @@ test.describe('Entity keys (#542)', () => {
     ]);
     const first = page.getByTestId('search-result').first();
     await expect(first.getByTestId('search-result-key')).toHaveText(key);
-    await expect(first.getByTestId('search-result-snippet')).toContainText('Key:');
+    await expect(first.getByTestId('search-result-key').locator('mark')).toHaveText(key);
     await first.getByTestId('search-result-link').click();
     await page.waitForURL(new RegExp(`/projects/${enc}/goals/${key}$`));
     await expect(page.getByTestId('goal-editor-key-value')).toHaveText(key);

@@ -115,7 +115,7 @@ test.describe('Story acceptance criteria (#578)', () => {
     await page.goto(`/projects/${enc}/scenarios`);
     await expect(page.getByTestId('data-table-search')).toBeVisible();
     await page.getByTestId('data-table-search').fill(DECLINED);
-    await expect(page.getByText(DECLINED, { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: DECLINED, exact: true })).toBeVisible();
     await page.close();
   });
 });

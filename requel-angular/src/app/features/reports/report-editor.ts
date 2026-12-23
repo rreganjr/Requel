@@ -33,6 +33,7 @@ import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ReportGeneratorDto } from '../../models/report';
 import { ReportRunError, ReportService } from '../../core/report.service';
 import { isNotFound } from '../../core/http-errors';
+import { returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { FileUploadButtonComponent } from '../../shared/file-upload-button';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
@@ -395,7 +396,7 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
         const result = await this.reportService.deleteReport(this.projectName, this.reportId()!);
         if (result.success) {
           this.messageService.add({ severity: 'success', summary: 'Document deleted', life: 3000 });
-          this.router.navigate(['/projects', this.projectName, 'reports']);
+          returnToList(this.router, this.projectName, 'reports');
         } else {
           this.errorMessage.set(refusalMessage(result, 'Delete failed.'));
         }
@@ -437,7 +438,7 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
   }
 
   onBack(): void {
-    this.router.navigate(['/projects', this.projectName, 'reports']);
+    returnToList(this.router, this.projectName, 'reports');
   }
 }
 

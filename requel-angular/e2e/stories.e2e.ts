@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/auth';
+import { listUrl } from './pages/BaseListPage';
 import {
   createProject,
   deleteProject,
@@ -139,7 +140,7 @@ test.describe('Story management', () => {
     await editorPage.delete();
     storiesToCleanup = storiesToCleanup.filter(item => item.id !== story.id);
 
-    await page.waitForURL(/\/stories$/);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'stories'));
     await listPage.expectStoryNotInTable(storyName);
 
     await page.close();

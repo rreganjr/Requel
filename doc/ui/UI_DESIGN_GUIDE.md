@@ -249,7 +249,7 @@ Used for: Users, Projects, Stakeholders, Goals, Stories, Actors, Use Cases, Glos
   - Row hover highlight
   - Row click navigates to editor
   - Pagination (20 rows default)
-- **Action buttons**: Contextual (e.g., "New Goal" for goals within a project)
+- **Action buttons**: Contextual (e.g., "New goal" for goals within a project)
 
 #### 4.2 Editor/Detail View
 Used for: User editor, Project editor, Goal editor, Story editor, etc.

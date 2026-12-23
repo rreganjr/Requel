@@ -2,6 +2,15 @@ import { Locator, Page, Response, expect } from '@playwright/test';
 
 type ResponseMatcher = string | ((response: Response) => boolean);
 
+/**
+ * One of a project's lists, with or without its state: an item's page goes back to the list with the
+ * filter, sort and page it was opened from (#632).
+ */
+export function listUrl(projectName: string, section: string): RegExp {
+  const path = `/projects/${encodeURIComponent(projectName)}/${section}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`${path}(\\?.*)?$`);
+}
+
 export abstract class BaseListPage {
   protected constructor(protected readonly page: Page) {}
 

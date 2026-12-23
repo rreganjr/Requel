@@ -69,21 +69,23 @@ describe('ActorListComponent', () => {
     await flush();
     fixture.detectChanges();
     const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr.dt-row')];
-    expect(rows.map(r => r.querySelectorAll('td')[2].textContent?.trim())).toEqual(['System', 'Person']);
+    expect(rows.map(r => r.querySelectorAll('td')[2].textContent?.trim())).toEqual(['Person', 'System']);
   });
 
   it('onRowSelect navigates to actor editor', async () => {
     fixture.detectChanges();
     await flush();
     comp.onRowSelect({ data: MOCK_ACTORS[0] });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors', 1]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors', 1],
+      { state: { listUrl: '/projects/proj1/actors' } });
   });
 
   it('onNewActor navigates to new actor', async () => {
     fixture.detectChanges();
     await flush();
     comp.onNewActor();
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors', 'new']);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors', 'new'],
+      { state: { listUrl: '/projects/proj1/actors' } });
   });
 
   it('errorMessage set when listActors throws', async () => {
@@ -101,14 +103,15 @@ describe('ActorListComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     // AC #2 - the name cell is a real link to the detail route
-    const link = el.querySelector('tbody tr.dt-row a.dt-link') as HTMLAnchorElement;
+    const link = el.querySelector('tbody tr.dt-row a.rq-item-link') as HTMLAnchorElement;
     expect(link).not.toBeNull();
-    expect(link.textContent?.trim()).toBe('Customer');
-    expect(link.getAttribute('href')).toBe('/projects/proj1/actors/1');
+    expect(link.textContent?.trim()).toBe('Admin');
+    expect(link.getAttribute('href')).toBe('/projects/proj1/actors/2');
 
     // AC #3 - whole-row click still navigates to the same target (kept as a convenience)
     const row = el.querySelector('tbody tr.dt-row') as HTMLElement;
     row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors', 1]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors', 2],
+      { state: { listUrl: '/projects/proj1/actors' } });
   });
 });

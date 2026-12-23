@@ -19,13 +19,14 @@
  *
  */
 import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from '@openng/optimus-ui/select';
 import { CheckboxModule } from '@openng/optimus-ui/checkbox';
 import { ListPageComponent } from '../../shared/list-page';
+import { ENTITY_ICONS } from '../../shared/entity-routes';
+import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { AppTagComponent } from '../../shared/app-tag';
 import { issueSeverityIcon, issueSeverityTone } from '../../shared/severity';
 import { PRIMARY_ACTOR_LABEL } from '../../shared/actor-role';
@@ -33,31 +34,24 @@ import { severityLabel } from '../../models/annotation';
 import { StepSummaryDto } from '../../models/scenario';
 import { ScenarioService } from '../../core/scenario.service';
 
-/** The navigation state a step page reads to send Back to this list (#505). */
-export const FROM_STEP_LIST_STATE = { fromStepList: true } as const;
-
 /**
  * A project's plain steps (#505): usage, open issues and who does each, filtered by name, type,
- * open issues and shared. The filters live in the query string, so Back from a step returns to
- * the same view.
+ * open issues and shared.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-step-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, SubmitErrorComponent, AppTagComponent, FormsModule,
+  imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, FormsModule,
     SelectModule, CheckboxModule],
   template: `
-    <app-list-page title="Steps" [fill]="true" [showSearch]="false">
-      <app-submit-error [message]="errorMessage()" testid="step-list-error" />
-
-      <app-data-table scrollHeight="flex" [value]="visible()" [columns]="columns" [loading]="loading()"
-                      [rowActions]="rowActions" searchPlaceholder="Search steps..."
+    <app-list-page title="Steps" layout="open" [fill]="true" [showSearch]="false">
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['step', 'steps']"
+                      [value]="visible()" [totalRows]="steps().length" [columns]="columns" [loading]="loading()"
+                      [loadError]="errorMessage()" (retry)="load()" [rowActions]="rowActions"
                       [globalFilterFields]="['name', 'displayName', 'actorName', 'entityKey']"
-                      [searchText]="query()" (searchChange)="setQuery($event)"
                       testid="step-list" rowTestid="step-row" (rowClick)="open($event)"
-                      [emptyTitle]="steps().length ? 'No steps match' : 'No steps yet'"
-                      [emptyMessage]="steps().length ? 'Clear a filter to see more steps.' : 'Steps are added in a scenario.'"
+                      emptyTitle="No steps yet" emptyMessage="Steps are added in a scenario."
                       emptyIcon="pi-step-forward">
         <div toolbarActions class="step-filters">
           <p-select [options]="typeOptions()" [ngModel]="type()" (ngModelChange)="setType($event)"
@@ -102,29 +96,26 @@ export const FROM_STEP_LIST_STATE = { fromStepList: true } as const;
 })
 export class StepListComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly scenarioService = inject(ScenarioService);
 
   readonly steps = signal<StepSummaryDto[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
-  readonly query = signal('');
-  readonly type = signal<string | null>(null);
-  readonly withIssues = signal(false);
-  readonly shared = signal(false);
+  /** #505, #632: the filter text, the filters below, the sort and the page, kept in the URL. */
+  readonly list = listState('steps', { sort: 'name', filters: ['type', 'issues', 'shared'] });
+  readonly type = computed(() => this.list.param('type') || null);
+  readonly withIssues = computed(() => this.list.param('issues') === '1');
+  readonly shared = computed(() => this.list.param('shared') === '1');
 
   /** The types the project's steps have, for the type filter. */
   readonly typeOptions = computed(() =>
     [...new Set(this.steps().map(s => s.scenarioType).filter((t): t is string => !!t))].sort());
 
-  readonly visible = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    return this.steps().filter(s =>
-      (!q || [s.name, s.displayName, s.actorName].some(v => v?.toLowerCase().includes(q)))
-      && (!this.type() || s.scenarioType === this.type())
-      && (!this.withIssues() || s.openIssues > 0)
-      && (!this.shared() || s.usedIn > 1));
-  });
+  /** The steps the type, open issues and shared filters leave; the table applies the text. */
+  readonly visible = computed(() => this.steps().filter(s =>
+    (!this.type() || s.scenarioType === this.type())
+    && (!this.withIssues() || s.openIssues > 0)
+    && (!this.shared() || s.usedIn > 1)));
 
   @ViewChild('whoCell', { static: true }) whoCell!: TemplateRef<{ $implicit: StepSummaryDto }>;
   @ViewChild('issuesCell', { static: true }) issuesCell!: TemplateRef<{ $implicit: StepSummaryDto }>;
@@ -137,20 +128,20 @@ export class StepListComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.projectName = this.route.snapshot.paramMap.get('name') ?? '';
-    const params = this.route.snapshot.queryParamMap;
-    this.query.set(params.get('q') ?? '');
-    this.type.set(params.get('type') || null);
-    this.withIssues.set(params.get('issues') === '1');
-    this.shared.set(params.get('shared') === '1');
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true, linkState: { ...FROM_STEP_LIST_STATE },
-        link: step => ['/projects', this.projectName, 'steps', step.entityKey ?? step.id] },
+      { field: 'name', header: 'Step', sortable: true, icon: ENTITY_ICONS['Step'], link: step => this.linkTo(step) },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'actorName', header: 'Who', cellTemplate: this.whoCell },
       { field: 'scenarioType', header: 'Type', sortable: true },
       { field: 'usedIn', header: 'Used in', sortable: true },
       { field: 'openIssues', header: 'Open issues', sortable: true, cellTemplate: this.issuesCell },
     ];
+    await this.load();
+  }
+
+  async load(): Promise<void> {
+    this.loading.set(true);
+    this.errorMessage.set(null);
     try {
       this.steps.set(await this.scenarioService.listSteps(this.projectName));
     } catch {
@@ -161,8 +152,11 @@ export class StepListComponent implements OnInit {
   }
 
   open(step: StepSummaryDto): void {
-    void this.router.navigate(['/projects', this.projectName, 'steps', step.entityKey ?? step.id],
-      { state: { ...FROM_STEP_LIST_STATE } });
+    this.list.open(this.linkTo(step), step.id);
+  }
+
+  private linkTo(step: StepSummaryDto): unknown[] {
+    return ['/projects', this.projectName, 'steps', step.entityKey ?? step.id];
   }
 
   /** Who does the step: the primary actor, the system, the named actor, or nobody said. */
@@ -179,22 +173,7 @@ export class StepListComponent implements OnInit {
   icon = issueSeverityIcon;
   label = severityLabel;
 
-  setQuery(value: string): void { this.query.set(value); this.syncUrl(); }
-  setType(value: string | null): void { this.type.set(value || null); this.syncUrl(); }
-  setWithIssues(value: boolean): void { this.withIssues.set(value); this.syncUrl(); }
-  setShared(value: boolean): void { this.shared.set(value); this.syncUrl(); }
-
-  /** Keeps the filters in the query string, replacing the entry so filtering adds no history. */
-  private syncUrl(): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      replaceUrl: true,
-      queryParams: {
-        q: this.query().trim() || null,
-        type: this.type(),
-        issues: this.withIssues() ? '1' : null,
-        shared: this.shared() ? '1' : null,
-      },
-    });
-  }
+  setType(value: string | null): void { this.list.set({ type: value || null }); }
+  setWithIssues(value: boolean): void { this.list.set({ issues: value ? '1' : null }); }
+  setShared(value: boolean): void { this.list.set({ shared: value ? '1' : null }); }
 }

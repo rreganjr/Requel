@@ -46,6 +46,7 @@ import { actorRoleChoices, actorRoleFieldsOf, fromActorRoleChoice, readsAs, toAc
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { AutoGrowDirective } from '../../shared/auto-grow';
 import { ItemRef, itemRef } from '../../shared/entity-routes';
+import { openedFromList, returnToList } from '../../shared/list-return';
 
 const STEP_TYPE_OPTIONS = [
   { label: 'Primary', value: 'Primary' },
@@ -392,8 +393,8 @@ export class StepEditorComponent implements OnInit, DirtyCheckable {
    * (#505), else the only scenario using the step, else history.
    */
   onBack(): void {
-    if ((history.state as { fromStepList?: boolean } | null)?.fromStepList) {
-      history.back();
+    if (openedFromList(this.router, this.projectName, 'steps')) {
+      returnToList(this.router, this.projectName, 'steps');
       return;
     }
     const used = this.usedIn();

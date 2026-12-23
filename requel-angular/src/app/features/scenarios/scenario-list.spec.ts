@@ -67,14 +67,16 @@ describe('ScenarioListComponent', () => {
     fixture.detectChanges();
     await flush();
     comp.onSelect({ data: MOCK_SCENARIOS[0] });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 5]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 5],
+      { state: { listUrl: '/projects/proj1/scenarios' } });
   });
 
   it('onNew navigates to new scenario', async () => {
     fixture.detectChanges();
     await flush();
     comp.onNew();
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 'new']);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 'new'],
+      { state: { listUrl: '/projects/proj1/scenarios' } });
   });
 
   it('errorMessage set when listScenarios throws', async () => {
@@ -92,7 +94,7 @@ describe('ScenarioListComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     // AC #2 - the name cell is a real link to the detail route
-    const link = el.querySelector('tbody tr.dt-row a.dt-link') as HTMLAnchorElement;
+    const link = el.querySelector('tbody tr.dt-row a.rq-item-link') as HTMLAnchorElement;
     expect(link).not.toBeNull();
     expect(link.textContent?.trim()).toBe('Login Flow');
     expect(link.getAttribute('href')).toBe('/projects/proj1/scenarios/5');
@@ -100,6 +102,7 @@ describe('ScenarioListComponent', () => {
     // AC #3 - whole-row click still navigates to the same target (kept as a convenience)
     const row = el.querySelector('tbody tr.dt-row') as HTMLElement;
     row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 5]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 5],
+      { state: { listUrl: '/projects/proj1/scenarios' } });
   });
 });

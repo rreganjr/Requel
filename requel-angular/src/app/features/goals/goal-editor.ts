@@ -42,6 +42,7 @@ import { EntityReferenceDto } from '../../models/entity-reference';
 import { GoalService } from '../../core/goal.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
+import { returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
@@ -822,7 +823,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
           this.projectService.notifyTreeChanged();
           // Nothing left to guard against — don't let the dirty check block the exit.
           this.detailsForm.markAsPristine();
-          this.router.navigate(['/projects', this.projectName, 'goals']);
+          returnToList(this.router, this.projectName, 'goals');
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }
@@ -931,6 +932,6 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   }
 
   onBack(): void {
-    this.router.navigate(['/projects', this.projectName, 'goals']);
+    returnToList(this.router, this.projectName, 'goals');
   }
 }

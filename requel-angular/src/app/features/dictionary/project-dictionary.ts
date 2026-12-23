@@ -27,6 +27,7 @@ import { DictionaryWordDto, IgnoredFindingDto } from '../../models/dictionary';
 import { DictionaryService } from '../../core/dictionary.service';
 import { PermissionService } from '../../core/permission.service';
 import { ProjectService } from '../../core/project.service';
+import { AppCardComponent } from '../../shared/app-card';
 import { ListPageComponent } from '../../shared/list-page';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { DictionaryWordListComponent } from '../../shared/dictionary-word-list';
@@ -43,35 +44,32 @@ import { IgnoredFindingListComponent } from '../../shared/ignored-finding-list';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-dictionary',
   standalone: true,
-  imports: [ListPageComponent, SubmitErrorComponent, DictionaryWordListComponent,
+  imports: [ListPageComponent, AppCardComponent, SubmitErrorComponent, DictionaryWordListComponent,
             IgnoredFindingListComponent],
   template: `
-    <app-list-page title="Dictionary" [showSearch]="false">
-      <p class="intro" data-testid="project-dictionary-intro">
-        Words the spell checker accepts in this project only, in addition to the standard
-        dictionaries.
-      </p>
+    <app-list-page title="Dictionary" layout="open" [showSearch]="false"
+                   description="Words the spell checker accepts in this project only, in addition to the standard dictionaries.">
       <app-submit-error [message]="errorMessage()" testid="project-dictionary-error"
                         [retryable]="loadFailed()" (retry)="load()" />
-      <app-dictionary-word-list #list [words]="words()" [loading]="loading()"
+      <app-card><app-dictionary-word-list #list [words]="words()" [loading]="loading()"
                                 [canAdd]="canEdit()" [canRemove]="canEdit()" [adding]="adding()"
                                 testid="project-dictionary"
                                 emptyMessage="Words added here, or by resolving an 'Add to Dictionary' issue, appear in this list."
-                                (add)="addWord($event)" (remove)="removeWord($event)" />
+                                (add)="addWord($event)" (remove)="removeWord($event)" /></app-card>
 
-      <h2 class="section-title" data-testid="ignored-findings-title">Ignored findings</h2>
+      <h2 class="rq-heading section-title" data-testid="ignored-findings-title">Ignored findings</h2>
       <p class="intro" data-testid="ignored-findings-intro">
         Assistant findings resolved with Ignore. They aren't raised again on that item and
         property. Stop ignoring one to have it raised again.
       </p>
-      <app-ignored-finding-list [findings]="ignoredFindings()" [loading]="loading()"
+      <app-card><app-ignored-finding-list [findings]="ignoredFindings()" [loading]="loading()"
                                 [canRemove]="canEdit()" [projectName]="projectName"
-                                (remove)="removeIgnoredFinding($event)" />
+                                (remove)="removeIgnoredFinding($event)" /></app-card>
     </app-list-page>
   `,
   styles: [`
     .intro { margin: 0 0 1rem; color: var(--p-text-muted-color); }
-    .section-title { margin: 2rem 0 0.5rem; font-size: 1.1rem; }
+    .section-title { margin: 2rem 0 0.5rem; }
   `]
 })
 export class ProjectDictionaryComponent implements OnInit {

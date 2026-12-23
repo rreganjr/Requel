@@ -343,11 +343,32 @@ html, body {
   &:hover { text-decoration: underline; }
   .pi { font-size: 0.85em; }
 }
+// A link drawn as a button.
+a.p-button { gap: var(--rq-space-2); text-decoration: none; }
 // An entity's key, such as GO-7Q2K9M, beside or under its name (#542).
 .rq-key {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--rq-font-size-xs);
   color: var(--p-text-secondary-color);
+}
+// #632: an item's icon on a tinted tile, and the link that names it.
+.rq-icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: var(--rq-radius-md);
+  background: var(--rq-tint-bg);
+  color: var(--p-primary-color);
+}
+.rq-item-link {
+  font-weight: var(--rq-font-weight-semibold);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  color: var(--p-primary-color);
+  &:hover { text-decoration: underline; }
 }
 // A bordered panel, and a tinted one with no border.
 .rq-panel {
@@ -440,6 +461,32 @@ html, body {
 // Account menu trigger in the header brand bar inherits the header foreground.
 .account-trigger .p-button {
   color: var(--rq-header-fg);
+}
+
+// Icon buttons in the header brand bar.
+.app-header .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--rq-header-fg);
+  border-radius: var(--rq-radius-sm);
+  cursor: pointer;
+}
+.app-header .icon-btn:hover:not(:disabled) {
+  background: var(--rq-header-hover-bg);
+}
+.app-header .icon-btn:focus-visible {
+  outline: 2px solid var(--rq-header-fg);
+  outline-offset: 2px;
+}
+.app-header .icon-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 // Sidebar project tree: denser label text and a chrome-free container so the

@@ -20,40 +20,39 @@
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, TemplateRef, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ScenarioDto } from '../../models/scenario';
 import { ScenarioService } from '../../core/scenario.service';
 import { PermissionService } from '../../core/permission.service';
 import { ReviewCellComponent } from '../../shared/review-cell';
 import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
+import { ENTITY_ICONS } from '../../shared/entity-routes';
+import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-scenario-list',
   standalone: true,
-  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule],
   template: `
-    <app-list-page title="Scenarios" [fill]="true" [showSearch]="false">
-      <app-submit-error [message]="errorMessage()" testid="scenario-list-error" />
+    <app-list-page title="Scenarios" layout="open" [fill]="true" [showSearch]="false">
+      @if (canEdit()) {
+        <p-button actions label="New scenario" icon="pi pi-plus" data-testid="scenario-list-new" (onClick)="onNew()" />
+      }
 
-      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
-                      [rowActions]="rowActions" [rows]="15" searchPlaceholder="Search scenarios..."
-                      [globalFilterFields]="['displayName', 'name', 'scenarioType', 'createdBy', 'entityKey']"
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['scenario', 'scenarios']"
+                      [value]="reviewFiltered()" [totalRows]="scenarios().length" [columns]="columns" [loading]="loading()"
+                      [loadError]="errorMessage()" (retry)="loadScenarios()" [rowActions]="rowActions" [rows]="15"
+                      [globalFilterFields]="['displayName', 'name', 'text', 'scenarioType', 'createdBy', 'entityKey']"
                       testid="scenario-list" (rowClick)="onSelect({ data: $event })"
                       emptyTitle="No scenarios yet"
                       emptyMessage="Describe the flows this project needs to support."
-                      emptyIcon="pi-sitemap" emptyActionLabel="New Scenario"
+                      emptyIcon="pi-list-check" emptyActionLabel="New scenario"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNew()">
-        <div toolbarActions>
-          <app-review-filter [(value)]="reviewFilter" />
-          @if (canEdit()) {
-            <p-button label="New Scenario" icon="pi pi-plus" (onClick)="onNew()" />
-          }
-        </div>
+        <app-review-filter toolbarActions [(value)]="reviewFilter" />
       </app-data-table>
     </app-list-page>
     <ng-template #reviewCell let-s><app-review-cell [review]="s.review" /></ng-template>
@@ -65,6 +64,8 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
   `]
 })
 export class ScenarioListComponent implements OnInit {
+  /** #632: the filter text, sort and page, kept in the URL. */
+  readonly list = listState('scenarios', { sort: 'displayName', filters: ['review'] });
   scenarios = signal<ScenarioDto[]>([]);
   loading = signal(false);
   errorMessage = signal<string | null>(null);
@@ -77,10 +78,11 @@ export class ScenarioListComponent implements OnInit {
 
   columns: DataTableColumn<ScenarioDto>[] = [
     // #468: a scenario's name reads with its actor role filled in.
-    { field: 'displayName', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'scenarios', s.entityKey ?? s.id] },
+    { field: 'displayName', header: 'Scenario', sortable: true, icon: ENTITY_ICONS['Scenario'], description: s => s.text,
+      link: s => this.linkTo(s) },
     { field: 'entityKey', header: 'Key', sortable: true }, // #542
     { field: 'scenarioType', header: 'Type', sortable: true },
-    { field: 'createdBy', header: 'Created By', sortable: true }
+    { field: 'createdBy', header: 'Created by', sortable: true }
   ];
   rowActions: RowAction<ScenarioDto>[] = [
     { label: 'Open', icon: 'pi pi-eye', command: s => this.onSelect({ data: s }) }
@@ -91,14 +93,13 @@ export class ScenarioListComponent implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private router: Router,
     private scenarioService: ScenarioService,
     private permissionService: PermissionService
   ) {}
 
   ngOnInit(): void {
     // #501: the Status column's template exists only once the view is built.
-    this.columns.splice(2, 0, { field: 'review', header: 'Status', cellTemplate: this.reviewCell });
+    this.columns.splice(3, 0, { field: 'review', header: 'Review status', cellTemplate: this.reviewCell });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
       await this.permissionService.loadForProject(this.projectName);
@@ -106,8 +107,9 @@ export class ScenarioListComponent implements OnInit {
     });
   }
 
-  private async loadScenarios(): Promise<void> {
+  async loadScenarios(): Promise<void> {
     this.loading.set(true);
+    this.errorMessage.set(null);
     try {
       // #468: every row has the name as it reads (the stored name when the server sends none).
       this.scenarios.set((await this.scenarioService.listScenarios(this.projectName))
@@ -120,11 +122,15 @@ export class ScenarioListComponent implements OnInit {
   }
 
   onNew(): void {
-    this.router.navigate(['/projects', this.projectName, 'scenarios', 'new']);
+    this.list.open(['/projects', this.projectName, 'scenarios', 'new']);
   }
 
   onSelect(event: { data?: ScenarioDto | ScenarioDto[] }): void {
     const s = Array.isArray(event.data) ? event.data[0] : event.data;
-    if (s) this.router.navigate(['/projects', this.projectName, 'scenarios', s.entityKey ?? s.id]);
+    if (s) this.list.open(this.linkTo(s), s.id);
+  }
+
+  private linkTo(s: ScenarioDto): unknown[] {
+    return ['/projects', this.projectName, 'scenarios', s.entityKey ?? s.id];
   }
 }

@@ -22,6 +22,7 @@ import { Component, computed, DestroyRef, effect, inject, OnInit, signal, Change
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Location } from '@angular/common';
 import { NavigationEnd, Router, RouterOutlet, RouterLink } from '@angular/router';
+import { listReturn, projectNameOf } from '../../shared/list-return';
 import { filter, map } from 'rxjs';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { MenuModule } from '@openng/optimus-ui/menu';
@@ -123,6 +124,15 @@ function persistSidebarCollapsed(collapsed: boolean): void {
         </div>
 
         <div class="header-right">
+          @if (projectSearch(); as search) {
+            <!-- #632: on every page of a project; from one of its lists it brings a way back. -->
+            <a class="header-search" [routerLink]="search.link" [queryParams]="search.queryParams"
+               [class.active]="search.active" [attr.aria-current]="search.active ? 'page' : null"
+               aria-label="Search project" title="Search project" data-testid="header-search">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <span class="header-search-label">Search project</span>
+            </a>
+          }
           <app-appearance-menu />
           <p-button [text]="true" icon="pi pi-bars"
                     [label]="'Menu'" class="account-trigger"
@@ -229,32 +239,29 @@ function persistSidebarCollapsed(collapsed: boolean): void {
       letter-spacing: 0.05em;
     }
 
-    /* Inline icon buttons in the header brand bar. Colors read the header
-       foreground token so the bar stays token-driven (no literals). */
-    .icon-btn {
+    .header-search {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      width: 32px;
+      gap: var(--rq-space-2);
       height: 32px;
-      padding: 0;
-      border: none;
-      background: transparent;
-      color: var(--rq-header-fg);
-      border-radius: var(--rq-radius-sm);
-      cursor: pointer;
-    }
-    .icon-btn:hover:not(:disabled) {
+      padding: 0 var(--rq-space-3);
+      border: 1px solid color-mix(in srgb, var(--rq-header-fg) 45%, transparent);
+      border-radius: var(--rq-radius-md);
       background: var(--rq-header-hover-bg);
+      color: var(--rq-header-fg);
+      font-weight: var(--rq-font-weight-semibold);
+      text-decoration: none;
+      white-space: nowrap;
     }
-    .icon-btn:focus-visible {
-      outline: 2px solid var(--rq-header-fg);
-      outline-offset: 2px;
+    .header-search:hover { border-color: var(--rq-header-fg); }
+    .header-search.active { background: var(--rq-header-fg); color: var(--rq-header-bg); }
+    .header-search:focus-visible { outline: 2px solid var(--rq-header-fg); outline-offset: 2px; }
+    @media (max-width: 767.98px) {
+      .header-search { width: 32px; padding: 0; justify-content: center; }
+      .header-search-label { display: none; }
     }
-    .icon-btn:disabled {
-      opacity: 0.5;
-      cursor: default;
-    }
+
+    /* .icon-btn, the bar's icon buttons, is in global styles.scss: the appearance menu has one too. */
 
     /* .account-trigger .p-button color lives in global styles.scss (#126). */
 
@@ -314,6 +321,20 @@ export class LayoutComponent implements OnInit {
   /** Current URL, tracked so the back button hides at the shell root. */
   private readonly currentUrl;
   readonly showBack;
+
+  /** #632: the search link of the project this page is in, or null outside one. */
+  readonly projectSearch = computed(() => {
+    const url = this.currentUrl();
+    const projectName = projectNameOf(this.router, url);
+    if (projectName == null) return null;
+    const link = ['/projects', projectName, 'search'];
+    const tree = this.router.parseUrl(url);
+    const active = this.router.serializeUrl(this.router.createUrlTree(link)) === url.split(/[?#]/)[0];
+    return {
+      link, active,
+      queryParams: active ? tree.queryParams : listReturn(this.router, url, projectName) ? { from: url } : {},
+    };
+  });
 
   readonly accountMenuItems = computed<MenuItem[]>(() => {
     const user = this.authService.user();

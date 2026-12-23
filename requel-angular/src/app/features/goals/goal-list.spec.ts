@@ -88,9 +88,9 @@ describe('GoalListComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const headers = Array.from(el.querySelectorAll('th')).map(th => th.textContent?.trim());
-    expect(headers).toContain('Status');
+    expect(headers).toContain('Review status');
     const cells = Array.from(el.querySelectorAll('[data-testid="review-cell"]')).map(c => c.textContent?.trim());
-    expect(cells).toEqual(['Approved', 'Draft']);
+    expect(cells).toEqual(['Draft', 'Approved']); // by name
     expect(el.querySelectorAll('[data-testid="review-cell-changed"]').length).toBe(1);
     expect(el.querySelector('[data-testid="review-filter"]')).not.toBeNull();
 
@@ -112,10 +112,40 @@ describe('GoalListComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const headers = Array.from(el.querySelectorAll('th')).map(th => th.textContent?.trim());
-    expect(headers.slice(0, 2)).toEqual(['Name', 'Key']);
+    expect(headers.slice(0, 2)).toEqual(['Goal', 'Key']);
     const text = el.textContent ?? '';
     expect(text).toContain('GO-7Q2K9M');
     expect(text).toContain('GO-4HX0TA');
+  });
+
+  describe('tag filter in the URL (#632)', () => {
+    beforeEach(() => {
+      tagServiceMock.getTagsForProject.mockResolvedValue([{ id: 7, name: 'Fares' }, { id: 8, name: 'Access' }]);
+      tagServiceMock.getEntitiesWithTag.mockImplementation((id: number) =>
+        Promise.resolve(id === 7 ? [{ entityType: 'Goal', entityId: 2 }] : []));
+    });
+
+    it('waits for the goals\' tags, then shows the ones with the tag', async () => {
+      queryParams$.next(convertToParamMap({ tag: '7' }));
+      let answer: (tags: unknown[]) => void = () => undefined;
+      tagServiceMock.getTagsForProject.mockImplementation(() => new Promise(resolve => answer = resolve));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[data-testid="goal-list-no-match"]')).toBeNull();
+      answer([{ id: 7, name: 'Fares' }]);
+      await flush();
+      fixture.detectChanges();
+      expect(comp.displayedGoals().map(g => g.id)).toEqual([2]);
+      expect(comp.waitingForTags()).toBe(false);
+    });
+
+    it('a choice goes in the URL and back to the first page', () => {
+      comp.chooseTag(7);
+      expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { tag: '7', page: null } }));
+      comp.chooseTag(null);
+      expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { tag: null, page: null } }));
+    });
   });
 
   it('canEdit() reflects permissionService.canEdit("Goal")', async () => {
@@ -129,14 +159,16 @@ describe('GoalListComponent', () => {
     fixture.detectChanges();
     await flush();
     comp.openGoal(MOCK_GOALS[0]);
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'goals', 1]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'goals', 1],
+      { state: { listUrl: '/projects/proj1/goals' } });
   });
 
   it('onNewGoal navigates to new goal', async () => {
     fixture.detectChanges();
     await flush();
     comp.onNewGoal();
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'goals', 'new']);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'goals', 'new'],
+      { state: { listUrl: '/projects/proj1/goals' } });
   });
 
   it('errorMessage set when listGoals throws', async () => {
@@ -154,15 +186,16 @@ describe('GoalListComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     // AC #2 - the name cell is a real link pointing at the goal editor route
-    const link = el.querySelector('tbody tr.dt-row a.dt-link') as HTMLAnchorElement;
+    const link = el.querySelector('tbody tr.dt-row a.rq-item-link') as HTMLAnchorElement;
     expect(link).not.toBeNull();
-    expect(link.textContent?.trim()).toBe('Improve login');
-    expect(link.getAttribute('href')).toBe('/projects/proj1/goals/1');
+    expect(link.textContent?.trim()).toBe('Add reporting');
+    expect(link.getAttribute('href')).toBe('/projects/proj1/goals/2');
 
     // AC #3 - whole-row click still navigates to the same target (kept as a convenience)
     const row = el.querySelector('tbody tr.dt-row') as HTMLElement;
     row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'goals', 1]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'goals', 2],
+      { state: { listUrl: '/projects/proj1/goals' } });
   });
 
   /**

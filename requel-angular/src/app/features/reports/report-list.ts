@@ -20,7 +20,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DialogModule } from '@openng/optimus-ui/dialog';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
@@ -28,7 +28,9 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ReportGeneratorDto } from '../../models/report';
 import { ReportRunError, ReportService } from '../../core/report.service';
 import { PermissionService } from '../../core/permission.service';
+import { ENTITY_ICONS } from '../../shared/entity-routes';
 import { ListPageComponent } from '../../shared/list-page';
+import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
 
 @Component({
@@ -38,22 +40,21 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
   imports: [ListPageComponent, AppDataTableComponent, ButtonModule, DialogModule, InputTextModule,
             SubmitErrorComponent],
   template: `
-    <app-list-page title="Documents" [fill]="true" [showSearch]="false">
-      <app-submit-error [message]="errorMessage()" testid="report-list-error" />
+    <app-list-page title="Documents" layout="open" [fill]="true" [showSearch]="false">
+      @if (canEdit()) {
+        <p-button actions label="New document" icon="pi pi-plus" data-testid="report-list-new" (onClick)="onNew()" />
+      }
+      <app-submit-error [message]="errorMessage()" testid="report-list-run-error" />
 
-      <app-data-table scrollHeight="flex" [value]="reports()" [columns]="columns" [loading]="loading()"
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['document', 'documents']"
+                      [value]="reports()" [columns]="columns" [loading]="loading()"
+                      [loadError]="loadError()" (retry)="loadReports()"
                       [rowClickable]="false" rowTestid="report-list-row"
-                      searchPlaceholder="Search documents..."
                       [globalFilterFields]="['name', 'createdBy', 'entityKey']" testid="report-list"
                       emptyTitle="No documents yet"
                       emptyMessage="Create a document generator to produce reports from this project."
-                      emptyIcon="pi-file" emptyActionLabel="New Document"
+                      emptyIcon="pi-file" emptyActionLabel="New document"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNew()">
-        <div toolbarActions>
-          @if (canEdit()) {
-            <p-button label="New Document" icon="pi pi-plus" data-testid="report-list-new" (onClick)="onNew()" />
-          }
-        </div>
         <ng-template #rowActions let-r>
           <div class="action-cell">
             <p-button label="Edit" icon="pi pi-pencil" size="small" [text]="true"
@@ -108,8 +109,12 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
   `]
 })
 export class ReportListComponent implements OnInit {
+  /** #632: the filter text, sort and page, kept in the URL. */
+  readonly list = listState('reports', { sort: 'name' });
   reports = signal<ReportGeneratorDto[]>([]);
   loading = signal(true);
+  loadError = signal<string | null>(null);
+  /** Why the last run failed. */
   errorMessage = signal<string | null>(null);
   runningId = signal<number | null>(null);
   /** #496: the generator whose parameters are being asked for, and the values typed so far. */
@@ -119,9 +124,9 @@ export class ReportListComponent implements OnInit {
   canEdit = computed(() => this.permissionService.canEdit('ReportGenerator'));
 
   columns: DataTableColumn<ReportGeneratorDto>[] = [
-    { field: 'name', header: 'Name', sortable: true, link: r => ['/projects', this.projectName, 'reports', r.entityKey ?? r.id] },
+    { field: 'name', header: 'Document', sortable: true, icon: ENTITY_ICONS['ReportGenerator'], link: r => this.linkTo(r) },
     { field: 'entityKey', header: 'Key', sortable: true }, // #648
-    { field: 'createdBy', header: 'Created By', sortable: true }
+    { field: 'createdBy', header: 'Created by', sortable: true }
   ];
 
   private projectName = '';
@@ -129,7 +134,6 @@ export class ReportListComponent implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private router: Router,
     private reportService: ReportService,
     private permissionService: PermissionService
   ) {}
@@ -147,17 +151,22 @@ export class ReportListComponent implements OnInit {
 
   async loadReports(): Promise<void> {
     this.loading.set(true);
+    this.loadError.set(null);
     try {
       this.reports.set(await this.reportService.listReports(this.projectName));
     } catch {
-      this.errorMessage.set('Failed to load documents.');
+      this.loadError.set('Failed to load documents.');
     } finally {
       this.loading.set(false);
     }
   }
 
   onEdit(r: ReportGeneratorDto): void {
-    this.router.navigate(['/projects', this.projectName, 'reports', r.entityKey ?? r.id]);
+    this.list.open(this.linkTo(r), r.id);
+  }
+
+  private linkTo(r: ReportGeneratorDto): unknown[] {
+    return ['/projects', this.projectName, 'reports', r.entityKey ?? r.id];
   }
 
   /** #496: a generator with parameters asks for them first; one without runs at once. */
@@ -220,6 +229,6 @@ export class ReportListComponent implements OnInit {
   }
 
   onNew(): void {
-    this.router.navigate(['/projects', this.projectName, 'reports', 'new']);
+    this.list.open(['/projects', this.projectName, 'reports', 'new']);
   }
 }

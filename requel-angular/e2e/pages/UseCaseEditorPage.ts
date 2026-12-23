@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { BaseListPage } from './BaseListPage';
+import { BaseListPage, listUrl } from './BaseListPage';
 import { completeCreateWizard } from './wizard';
 
 export class UseCaseListPage extends BaseListPage {
@@ -12,7 +12,7 @@ export class UseCaseListPage extends BaseListPage {
   }
 
   async clickNewUseCase(): Promise<void> {
-    await this.clickNewButton('New Use Case', '**/use-cases/new');
+    await this.clickNewButton('New use case', '**/use-cases/new');
   }
 
   async clickUseCase(name: string): Promise<void> {
@@ -103,7 +103,7 @@ export class UseCaseEditorPage {
 
   async navigateBack(projectName: string): Promise<void> {
     await this.page.getByTestId('use-case-back').click();
-    await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/use-cases`);
+    await this.page.waitForURL(listUrl(projectName, 'use-cases'));
   }
 
   async expectNameValue(name: string): Promise<void> {

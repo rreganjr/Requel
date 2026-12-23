@@ -19,7 +19,10 @@
  *
  */
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ContentChild, EventEmitter, Input, Output, TemplateRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, ContentChild, ElementRef, EventEmitter, Injector, Input, Output, TemplateRef,
+  ViewChild, afterNextRender, computed, effect, inject, signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { MenuItem } from '@openng/optimus-ui/api';
@@ -28,8 +31,13 @@ import { InputText } from '@openng/optimus-ui/inputtext';
 import { IconField } from '@openng/optimus-ui/iconfield';
 import { InputIcon } from '@openng/optimus-ui/inputicon';
 import { Menu, MenuModule } from '@openng/optimus-ui/menu';
+import { PaginatorModule } from '@openng/optimus-ui/paginator';
 import { Table, TableModule } from '@openng/optimus-ui/table';
 import { EmptyStateComponent } from './empty-state';
+import { ErrorStateComponent } from './error-state';
+import { ListNoMatchComponent } from './list-no-match';
+import { ListSort, ListState } from './list-state';
+import { LoadingStateComponent } from './loading-state';
 
 /**
  * Column descriptor for {@link AppDataTableComponent}. A column renders
@@ -54,8 +62,11 @@ export interface DataTableColumn<T = unknown> {
    * -able link); when it returns null/undefined it falls back to plain text.
    */
   link?: (row: T) => unknown[] | null | undefined;
-  /** Navigation state the link carries (#505: the steps list tells the step page where Back goes). */
+  /** Navigation state the link carries. A `[list]` table's links carry the list's address instead. */
   linkState?: Record<string, unknown>;
+  /** #632: an icon beside the value and a line beneath it, for the column that names the item. */
+  icon?: string;
+  description?: (row: T) => string | null | undefined;
 }
 
 /**
@@ -90,18 +101,39 @@ export interface RowAction<T = unknown> {
  *
  * States (#131): empty rows fall through to `app-empty-state` (configurable via
  * the `empty*` inputs) unless an `[empty]` template is projected.
+ *
+ * Project lists (#632): `[list]` gives the table the list's URL state and the layout the project
+ * lists share: one "Filter goals" box on the left with the page's own filters beside it, the rows in
+ * a panel with the count under them, and separate empty, no-match and load-error states. The table
+ * then filters, sorts and pages by that state instead of its own. Without `[list]` nothing changes.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-data-table',
   standalone: true,
-  host: { '[class.dt-fill]': '!!scrollHeight' },
+  host: { '[class.dt-fill]': '!!scrollHeight', '[class.dt-list]': '!!list' },
   imports: [
-    TableModule, MenuModule, ButtonModule, InputText, IconField, InputIcon, FormsModule,
-    NgTemplateOutlet, RouterLink, EmptyStateComponent
+    TableModule, MenuModule, ButtonModule, InputText, IconField, InputIcon, FormsModule, PaginatorModule,
+    NgTemplateOutlet, RouterLink, EmptyStateComponent, ErrorStateComponent, ListNoMatchComponent, LoadingStateComponent
   ],
   template: `
-    @if (showToolbar) {
+    @if (list; as state) {
+      <div class="dt-filters">
+        <p-iconfield class="dt-filter">
+          <p-inputicon styleClass="pi pi-search" />
+          <input #filterBox pInputText type="text" [value]="state.query()" [placeholder]="filterLabel"
+                 [attr.aria-label]="filterLabel" autocomplete="off" data-testid="data-table-search"
+                 (input)="state.setQuery($any($event.target).value)" />
+          @if (state.query()) {
+            <button type="button" class="dt-filter-clear" aria-label="Clear the filter"
+                    data-testid="list-filter-clear" (click)="clearQuery()">
+              <i class="pi pi-times" aria-hidden="true"></i>
+            </button>
+          }
+        </p-iconfield>
+        <ng-container [ngTemplateOutlet]="controls" />
+      </div>
+    } @else if (showToolbar) {
       <div class="dt-toolbar">
         @if (title) { <h2 class="rq-section-title dt-title">{{ title }}</h2> }
         <div class="dt-toolbar-right">
@@ -113,15 +145,35 @@ export interface RowAction<T = unknown> {
                    data-testid="data-table-search"
                    (input)="onSearch($any($event.target).value)" />
           </p-iconfield>
-          <ng-content select="[toolbarActions]" />
+          <ng-container [ngTemplateOutlet]="controls" />
         </div>
       </div>
     }
+    <!-- One slot, so it can only be projected in one place. -->
+    <ng-template #controls><ng-content select="[toolbarActions]" /></ng-template>
 
-    <p-table #dt [value]="value" [loading]="loading" [rowHover]="true"
-             [paginator]="paginator && value.length > rows" [rows]="rows"
+    @if (list && loadError) {
+      <app-error-state [message]="loadError" [testid]="testid + '-error'" (retry)="retry.emit()" />
+    } @else if (list && !loading && matches().length === 0) {
+      <div class="rq-panel">
+        @if (total() > 0) {
+          <app-list-no-match [query]="list.query()" [noun]="noun" [projectName]="list.projectName()" [from]="list.url()"
+                             [filtered]="list.filtered()" [testid]="testid + '-no-match'"
+                             (clearText)="clearQuery()" (clearFilters)="clearFilters()" />
+        } @else {
+          <ng-container [ngTemplateOutlet]="emptyState" />
+        }
+      </div>
+    } @else if (list && loading && value.length === 0) {
+      <div class="rq-panel dt-loading"><app-loading-state [label]="'Loading ' + noun[1] + '…'" /></div>
+    } @else {
+    <div class="dt-body" [class.rq-panel]="!!list">
+    <p-table #dt [value]="list ? pageRows() : value" [loading]="loading" [rowHover]="true"
+             [paginator]="!list && paginator && value.length > rows" [rows]="rows"
+             [customSort]="!!list" (onSort)="onSort()"
              [scrollable]="!!scrollHeight" [scrollHeight]="scrollHeight || undefined"
-             [dataKey]="dataKey" [sortField]="sortField" [sortOrder]="sortOrder"
+             [dataKey]="dataKey" [sortField]="list ? sort()?.field : sortField"
+             [sortOrder]="list ? sort()?.order ?? 1 : sortOrder"
              [selectionMode]="null"
              [(selection)]="selection" (selectionChange)="onSelectionChange($event)"
              [selectionPageOnly]="selectionPageOnly"
@@ -158,10 +210,26 @@ export interface RowAction<T = unknown> {
             </td>
           }
           @for (col of columns; track col.field) {
-            <td [class]="col.class ?? ''">
+            <td [class]="col.class ?? ''" [class.dt-key]="col.field === 'entityKey'">
               @if (col.cellTemplate) {
                 <ng-container [ngTemplateOutlet]="col.cellTemplate"
                               [ngTemplateOutletContext]="{ $implicit: row }" />
+              } @else if (col.icon) {
+                <div class="dt-item">
+                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="col.icon"></i></span>
+                  <div class="dt-item-text">
+                    @if (col.link && col.link(row); as link) {
+                      <a class="rq-item-link" [routerLink]="link" [state]="list ? list.linkState() : col.linkState"
+                         [attr.data-row]="rowKey(row)" (click)="$event.stopPropagation(); list?.remember(rowKey(row))">{{
+                           getValue(row, col.field) }}</a>
+                    } @else {
+                      <span class="dt-item-name">{{ getValue(row, col.field) }}</span>
+                    }
+                    @if (describe(row, col); as description) {
+                      <p class="dt-item-description">{{ description }}</p>
+                    }
+                  </div>
+                </div>
               } @else if (col.link && col.link(row); as link) {
                 <a class="dt-link" [routerLink]="link" [state]="col.linkState"
                    (click)="$event.stopPropagation()">{{ getValue(row, col.field) }}</a>
@@ -176,9 +244,9 @@ export interface RowAction<T = unknown> {
                 <ng-container [ngTemplateOutlet]="rowActionsTemplate"
                               [ngTemplateOutletContext]="{ $implicit: row }" />
               } @else {
-                <p-button icon="pi pi-ellipsis-v" [text]="true" [rounded]="true"
+                <p-button [icon]="list ? 'pi pi-ellipsis-h' : 'pi pi-ellipsis-v'" [text]="true" [rounded]="true"
                           severity="secondary" size="small"
-                          [ariaLabel]="actionsAriaLabel"
+                          [ariaLabel]="actionsLabel(row)"
                           data-testid="data-table-row-actions"
                           (onClick)="openRowMenu(row, $event, rowMenu)" />
               }
@@ -189,19 +257,32 @@ export interface RowAction<T = unknown> {
 
       <ng-template #emptymessage>
         <tr>
-          <td [attr.colspan]="totalColumns">
-            @if (emptyTemplate) {
-              <ng-container [ngTemplateOutlet]="emptyTemplate" />
-            } @else {
-              <app-empty-state [title]="emptyTitle" [message]="emptyMessage"
-                               [icon]="emptyIcon" [actionLabel]="emptyActionLabel"
-                               [actionIcon]="emptyActionIcon" [showAction]="showEmptyAction"
-                               [testid]="testid + '-empty'" (action)="emptyAction.emit()" />
-            }
-          </td>
+          <td [attr.colspan]="totalColumns"><ng-container [ngTemplateOutlet]="emptyState" /></td>
         </tr>
       </ng-template>
     </p-table>
+    @if (list; as state) {
+      <div class="dt-footer">
+        <span role="status" [attr.data-testid]="testid + '-count'">{{ countText() }}</span>
+        @if (matches().length > rows) {
+          <p-paginator [first]="(page() - 1) * rows" [rows]="rows" [totalRecords]="matches().length"
+                       (onPageChange)="goToPage(($event.page ?? 0) + 1)" />
+        }
+      </div>
+    }
+    </div>
+    }
+
+    <ng-template #emptyState>
+      @if (emptyTemplate) {
+        <ng-container [ngTemplateOutlet]="emptyTemplate" />
+      } @else {
+        <app-empty-state [title]="emptyTitle" [message]="emptyMessage"
+                         [icon]="emptyIcon" [actionLabel]="emptyActionLabel"
+                         [actionIcon]="emptyActionIcon" [showAction]="showEmptyAction"
+                         [testid]="testid + '-empty'" (action)="emptyAction.emit()" />
+      }
+    </ng-template>
 
     <p-menu #rowMenu [popup]="true" [model]="menuModel" appendTo="body" />
   `,
@@ -224,20 +305,69 @@ export interface RowAction<T = unknown> {
     :host.dt-fill { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
     :host.dt-fill ::ng-deep .p-datatable { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
     :host.dt-fill ::ng-deep .p-datatable-table-container { flex: 1 1 auto; min-height: 0; }
+    /* Outside a project list the wrapper isn't a box, so the fill chain above is unbroken. */
+    .dt-body { display: contents; }
+    /* #632: a project list. The panel is as tall as its rows, and scrolls them once the page is full. */
+    :host.dt-list { min-height: 22rem; }
+    :host.dt-list .dt-body { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+    .dt-key { white-space: nowrap; }
+    :host.dt-list ::ng-deep .p-datatable, :host.dt-list ::ng-deep .p-datatable-table-container { flex: 0 1 auto; }
+    :host.dt-list ::ng-deep .p-datatable-thead > tr > th { background: var(--rq-tint-bg); white-space: nowrap; }
+    :host.dt-list ::ng-deep .p-datatable-tbody > tr:last-child > td { border-bottom: 0; }
+    .dt-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: var(--rq-space-3); margin-bottom: var(--rq-space-4); }
+    .dt-filter { position: relative; flex: 0 1 23rem; min-width: 14rem; }
+    .dt-filter input { width: 100%; padding-right: 2.5rem; }
+    .dt-filter-clear { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 2.5rem;
+      height: 100%; border: 0; background: none; color: var(--p-text-secondary-color); cursor: pointer; }
+    .dt-item { display: flex; align-items: center; gap: var(--rq-space-3); min-width: 14rem; }
+    .dt-item-text { min-width: 0; }
+    .dt-item-name { font-weight: var(--rq-font-weight-semibold); }
+    .dt-item-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+      max-width: 60ch; margin: 2px 0 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .dt-loading { padding: var(--rq-space-4); }
+    .dt-footer { display: flex; flex-wrap: wrap; flex: none; align-items: center; justify-content: space-between;
+      gap: var(--rq-space-2); min-height: 2.75rem; padding: 0 var(--rq-space-4);
+      border-top: 1px solid var(--rq-card-border); color: var(--p-text-secondary-color); }
   `]
 })
 export class AppDataTableComponent<T = Record<string, unknown>> {
+  // Kept in signals behind their inputs, for the rows a project list works out from them (#632).
+  private readonly valueInput = signal<T[]>([]);
+  private readonly columnsInput = signal<DataTableColumn<T>[]>([]);
+  private readonly loadingInput = signal(false);
+  private readonly rowsInput = signal(20);
+  private readonly totalInput = signal<number | null>(null);
+  private readonly filterFieldsInput = signal<string[] | undefined>(undefined);
+  private readonly listInput = signal<ListState | null>(null);
+
   /** Rows to render (loaded client-side; search/sort/paginate are client-side). */
-  @Input() value: T[] = [];
+  @Input() set value(rows: T[]) { this.valueInput.set(rows); }
+  get value(): T[] { return this.valueInput(); }
   /** Column configuration. */
-  @Input() columns: DataTableColumn<T>[] = [];
+  @Input() set columns(columns: DataTableColumn<T>[]) { this.columnsInput.set(columns); }
+  get columns(): DataTableColumn<T>[] { return this.columnsInput(); }
   /** Drives the Optimus UI loading overlay. */
-  @Input() loading = false;
+  @Input() set loading(loading: boolean) { this.loadingInput.set(loading); }
+  get loading(): boolean { return this.loadingInput(); }
+
+  /** #632: the project list's URL state; it turns on the lists' shared layout (see above). */
+  @Input() set list(list: ListState | null) { this.listInput.set(list); }
+  get list(): ListState | null { return this.listInput(); }
+  /** #632: with `[list]`, how many items there are before any filter; defaults to `value`'s. */
+  @Input() set totalRows(total: number | null) { this.totalInput.set(total); }
+  /** #632: one item and several, as in "Filter goals" and "1 goal". */
+  @Input() noun: readonly [string, string] = ['item', 'items'];
+  /** #632: why the rows could not be loaded, shown in place of the table with a Retry. */
+  @Input() loadError: string | null = null;
+  @Output() retry = new EventEmitter<void>();
+
   /** Show the built-in paginator. It stays hidden while every row fits on one page (#519:
    *  an empty or one-page list showed page arrows with nothing to page through). */
   @Input() paginator = true;
   /** Page size. */
-  @Input() rows = 20;
+  @Input() set rows(rows: number) { this.rowsInput.set(rows); }
+  get rows(): number { return this.rowsInput(); }
   /**
    * Opt-in scroll height for the table body. When set (e.g. "flex"), the table
    * becomes `scrollable` so the header row and paginator stay put and only the
@@ -258,6 +388,8 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   @Input() selectAllLabel = 'Select all rows on this page';
   /** #507: a row checkbox's accessible name; defaults to the row's position-free "Select row". */
   @Input() rowSelectLabel: ((row: T) => string) | null = null;
+  /** #632: a row's name, for its actions; defaults to the first column's value. */
+  @Input() rowLabel: ((row: T) => string) | null = null;
   /** Whether whole-row click opens (emits rowClick) and shows a pointer cursor. */
   @Input() rowClickable = true;
   /** Row identity key, required for stable selection. */
@@ -272,7 +404,8 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
    * Set a specific value (e.g. "Search goals") when a table enables its toolbar (#138). */
   @Input() searchAriaLabel = '';
   /** Fields the search box filters on; defaults to every column's field. */
-  @Input() globalFilterFields?: string[];
+  @Input() set globalFilterFields(fields: string[] | undefined) { this.filterFieldsInput.set(fields); }
+  get globalFilterFields(): string[] | undefined { return this.filterFieldsInput(); }
   /** Accessible name for each row's `⋯` trigger. */
   @Input() actionsAriaLabel = 'Row actions';
   /** data-testid stem for the wrapper/empty state. */
@@ -322,6 +455,53 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
 
   /** The Optimus UI table instance, used to drive the global filter. */
   @ViewChild('dt') private dt?: Table;
+  @ViewChild('filterBox') private filterBox?: ElementRef<HTMLInputElement>;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** #632: the rows that match the filter text, sorted. */
+  readonly matches = computed<T[]>(() => {
+    const query = foldText(this.listInput()?.query().trim() ?? '');
+    const rows = query
+      ? this.valueInput().filter(row => this.filterFields.some(f => foldText(this.getValue(row, f)).includes(query)))
+      : [...this.valueInput()];
+    const sort = this.sort();
+    return sort ? rows.sort((a, b) =>
+      sort.order * compareValues(this.getValue(a, sort.field), this.getValue(b, sort.field))) : rows;
+  });
+  readonly total = computed(() => this.totalInput() ?? this.valueInput().length);
+  /** The URL's page, or the last one when there are fewer now. */
+  readonly page = computed(() =>
+    Math.min(this.listInput()?.page() ?? 1, Math.max(1, Math.ceil(this.matches().length / this.rowsInput()))));
+  readonly pageRows = computed(() =>
+    this.matches().slice((this.page() - 1) * this.rowsInput(), this.page() * this.rowsInput()));
+  /** The URL's sort when its column can be sorted by, else the list's own. */
+  readonly sort = computed<ListSort | null>(() => {
+    const sort = this.listInput()?.sort() ?? null;
+    return sort && this.columnsInput().some(c => c.sortable && c.field === sort.field)
+      ? sort : this.listInput()?.defaultSort ?? null;
+  });
+  readonly countText = computed(() => {
+    const [shown, total] = [this.matches().length, this.total()];
+    const noun = this.noun[total === 1 ? 0 : 1];
+    return shown === total ? `${total} ${noun}` : `${shown} of ${total} ${noun}`;
+  });
+
+  constructor() {
+    // Back on the list (#632): the focus goes to the item it was left by, once the rows are there.
+    effect(() => {
+      if (!this.listInput() || this.loadingInput() || this.total() === 0) return;
+      this.pageRows();
+      const focus = this.listInput()!.takeFocus();
+      if (focus) {
+        afterNextRender(() => this.focusRow(focus.row), { injector: this.injector });
+      }
+    });
+  }
+
+  get filterLabel(): string {
+    return `Filter ${this.noun[1]}`;
+  }
 
   /** Fields used for the global filter (explicit list or every column field). */
   get filterFields(): string[] {
@@ -344,6 +524,59 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
       (acc, key) => (acc == null ? acc : (acc as Record<string, unknown>)[key]),
       row
     );
+  }
+
+  rowKey(row: T): unknown {
+    return this.getValue(row, this.dataKey);
+  }
+
+  /** The start of a row's description on one line, or null without one. */
+  describe(row: T, col: DataTableColumn<T>): string | null {
+    const text = col.description?.(row)?.replace(/\s+/g, ' ').trim();
+    return text ? (text.length > 200 ? `${text.slice(0, 200).trimEnd()}…` : text) : null;
+  }
+
+  /** The `⋯` trigger's accessible name; in a project list it says whose actions they are. */
+  actionsLabel(row: T): string {
+    return this.list ? `${this.actionsAriaLabel} for ${this.rowName(row)}` : this.actionsAriaLabel;
+  }
+
+  /** #632: a sort chosen in the table's header goes to the URL. */
+  onSort(): void {
+    // The table also reports a sort while it takes in a new field and direction, one at a time;
+    // by the microtask it has both, and only a choice made in the header still differs.
+    queueMicrotask(() => {
+      const [list, current, field, order] = [this.list, this.sort(), this.dt?.sortField, this.dt?.sortOrder];
+      if (list && field && (field !== current?.field || order !== current.order)) {
+        list.setSort({ field, order: order === -1 ? -1 : 1 });
+      }
+    });
+  }
+
+  goToPage(page: number): void {
+    this.list?.setPage(page);
+    this.dt?.resetScrollTop();
+  }
+
+  clearQuery(): void {
+    this.list?.setQuery('');
+    this.filterBox?.nativeElement.focus();
+  }
+
+  clearFilters(): void {
+    this.list?.clearFilters();
+    this.filterBox?.nativeElement.focus();
+  }
+
+  /** The row's link, or the filter box when the row isn't on the page (or none was opened). */
+  private focusRow(row: unknown): void {
+    const links = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('a[data-row]'));
+    const link = row == null ? undefined : links.find(a => a.dataset['row'] === String(row));
+    (link ?? this.filterBox?.nativeElement)?.focus();
+  }
+
+  private rowName(row: T): string {
+    return this.rowLabel ? this.rowLabel(row) : String(this.getValue(row, this.columns[0]?.field ?? '') ?? '');
   }
 
   onSearch(value: string): void {
@@ -394,4 +627,17 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
     }
     return items;
   }
+}
+
+/** Text to compare with a filter: lower case, without accents. */
+function foldText(value: unknown): string {
+  return value == null ? '' : String(value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** Blank first, then numbers by value and everything else as text. */
+function compareValues(a: unknown, b: unknown): number {
+  if (a == null || b == null) return a == null ? (b == null ? 0 : -1) : 1;
+  return typeof a === 'number' && typeof b === 'number' ? a - b : COLLATOR.compare(String(a), String(b));
 }

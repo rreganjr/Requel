@@ -20,47 +20,42 @@
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, TemplateRef, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { SlicePipe } from '@angular/common';
 import { GlossaryTermDto } from '../../models/term';
 import { TermService } from '../../core/term.service';
 import { PermissionService } from '../../core/permission.service';
 import { ReviewCellComponent } from '../../shared/review-cell';
 import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
+import { ENTITY_ICONS } from '../../shared/entity-routes';
+import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-term-list',
   standalone: true,
-  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SlicePipe],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule],
   template: `
-    <app-list-page title="Terms" [fill]="true" [showSearch]="false">
-      <app-submit-error [message]="errorMessage()" testid="term-list-error" [retryable]="true" (retry)="loadTerms()" />
+    <app-list-page title="Terms" layout="open" [fill]="true" [showSearch]="false">
+      @if (canEdit()) {
+        <p-button actions label="New term" icon="pi pi-plus" data-testid="term-list-new" (onClick)="onNewTerm()" />
+      }
 
-      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
-                      [rowActions]="rowActions" searchPlaceholder="Search terms..."
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['term', 'terms']"
+                      [value]="reviewFiltered()" [totalRows]="terms().length" [columns]="columns" [loading]="loading()"
+                      [loadError]="errorMessage()" (retry)="loadTerms()" [rowActions]="rowActions"
                       [globalFilterFields]="['name', 'text', 'canonicalTermName', 'createdBy', 'entityKey']"
                       testid="term-list" (rowClick)="onRowSelect({ data: $event })"
                       emptyTitle="No glossary terms yet"
                       emptyMessage="Define the shared vocabulary this project relies on."
-                      emptyIcon="pi-book" emptyActionLabel="New Term"
+                      emptyIcon="pi-list" emptyActionLabel="New term"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNewTerm()">
-        <div toolbarActions>
-          <app-review-filter [(value)]="reviewFilter" />
-          @if (canEdit()) {
-            <p-button label="New Term" icon="pi pi-plus" (onClick)="onNewTerm()" />
-          }
-        </div>
+        <app-review-filter toolbarActions [(value)]="reviewFilter" />
       </app-data-table>
     </app-list-page>
 
-    <ng-template #textCell let-t>
-      <span class="text-preview">{{ t.text | slice:0:80 }}{{ (t.text?.length ?? 0) > 80 ? '...' : '' }}</span>
-    </ng-template>
     <ng-template #canonicalCell let-t>{{ t.canonicalTermName ?? '—' }}</ng-template>
     <ng-template #reviewCell let-t><app-review-cell [review]="t.review" /></ng-template>
   `,
@@ -68,11 +63,11 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
     /* Fill mode (#221): claim main-content's height so the data-table body
        scrolls between a pinned header and the paginator. */
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .text-preview { display: inline-block; max-width: 350px; overflow: hidden;
-      text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   `]
 })
 export class TermListComponent implements OnInit {
+  /** #632: the filter text, sort and page, kept in the URL. */
+  readonly list = listState('terms', { sort: 'name', filters: ['review'] });
   terms = signal<GlossaryTermDto[]>([]);
   loading = signal(true);
   errorMessage = signal<string | null>(null);
@@ -83,7 +78,6 @@ export class TermListComponent implements OnInit {
   reviewFiltered = computed(() => this.terms().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
   @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: GlossaryTermDto }>;
 
-  @ViewChild('textCell', { static: true }) textCell!: TemplateRef<{ $implicit: GlossaryTermDto }>;
   @ViewChild('canonicalCell', { static: true }) canonicalCell!: TemplateRef<{ $implicit: GlossaryTermDto }>;
   columns: DataTableColumn<GlossaryTermDto>[] = [];
   rowActions: RowAction<GlossaryTermDto>[] = [
@@ -95,19 +89,18 @@ export class TermListComponent implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private router: Router,
     private termService: TermService,
     private permissionService: PermissionService
   ) {}
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Term', sortable: true, link: t => ['/projects', this.projectName, 'terms', t.entityKey ?? t.id] },
+      { field: 'name', header: 'Term', sortable: true, icon: ENTITY_ICONS['GlossaryTerm'], description: t => t.text,
+        link: t => this.linkTo(t) },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
-      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
-      { field: 'text', header: 'Definition', cellTemplate: this.textCell },
-      { field: 'canonicalTermName', header: 'Canonical Term', sortable: true, cellTemplate: this.canonicalCell },
-      { field: 'createdBy', header: 'Created By', sortable: true }
+      { field: 'canonicalTermName', header: 'Canonical term', sortable: true, cellTemplate: this.canonicalCell },
+      { field: 'review', header: 'Review status', cellTemplate: this.reviewCell }, // #501
+      { field: 'createdBy', header: 'Created by', sortable: true }
     ];
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       const name = params.get('name') ?? '';
@@ -121,6 +114,7 @@ export class TermListComponent implements OnInit {
 
   async loadTerms(): Promise<void> {
     this.loading.set(true);
+    this.errorMessage.set(null);
     try {
       this.terms.set(await this.termService.listTerms(this.projectName));
     } catch {
@@ -133,10 +127,14 @@ export class TermListComponent implements OnInit {
   onRowSelect(event: { data?: GlossaryTermDto | GlossaryTermDto[] }): void {
     const t = Array.isArray(event.data) ? event.data[0] : event.data;
     if (!t) return;
-    this.router.navigate(['/projects', this.projectName, 'terms', t.entityKey ?? t.id]);
+    this.list.open(this.linkTo(t), t.id);
   }
 
   onNewTerm(): void {
-    this.router.navigate(['/projects', this.projectName, 'terms', 'new']);
+    this.list.open(['/projects', this.projectName, 'terms', 'new']);
+  }
+
+  private linkTo(t: GlossaryTermDto): unknown[] {
+    return ['/projects', this.projectName, 'terms', t.entityKey ?? t.id];
   }
 }
