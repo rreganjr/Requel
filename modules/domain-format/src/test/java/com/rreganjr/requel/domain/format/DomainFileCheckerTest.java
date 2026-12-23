@@ -110,6 +110,20 @@ class DomainFileCheckerTest {
 		assertThat(problems(primary)).isEmpty();
 	}
 
+	/** #611 */
+	@Test
+	void anActorsKindIsPersonOrSystem() throws IOException {
+		String actor = "<actor id=\"a-provider\" revision=\"1\" kind=\"SYSTEM\">";
+		assertThat(example()).contains(actor);
+		assertThat(problems(example().replace(actor, actor.replace("SYSTEM", "PERSON")))).isEmpty();
+		String robot = actor.replace("SYSTEM", "ROBOT");
+		String xml = example().replace(actor, robot);
+		assertThat(problems(xml)).isNotEmpty().allSatisfy(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, robot));
+			assertThat(problem.message()).isNotBlank();
+		});
+	}
+
 	@Test
 	void anEmptyQuestionIsReportedAtTheQuestion() throws IOException {
 		String xml = example().replace("""

@@ -11,8 +11,10 @@
   realizes; scenarios alternate between an actor and the system; a fourth quality goal, Easy to
   use, for the goals about finding things and working on any device; and a use case for the Site
   Administrator. doc/work/2.2/609-rc2-findings-plan.md.
+  Version 4 (#611): the Identity Provider and Payment Provider are other systems, so the C4 views
+  draw them as external software systems. doc/work/2.3/611-system-actors-plan.md.
 -->
-<domain xmlns="http://www.rreganjr.com/requel" key="web-application" version="3">
+<domain xmlns="http://www.rreganjr.com/requel" key="web-application" version="4">
     <name>Web Application</name>
     <description>A starter for a website or web app: who builds it, where it runs, sign-in, payments, traffic, content, privacy, accessibility and search.</description>
 
@@ -301,11 +303,11 @@
             <text>Someone with an account on the site.</text>
             <name>Registered User</name>
         </actor>
-        <actor id="a-idp" revision="1">
+        <actor id="a-idp" revision="1" kind="SYSTEM">
             <text>The service that checks who someone is and tells the site.</text>
             <name>Identity Provider</name>
         </actor>
-        <actor id="a-payments" revision="1">
+        <actor id="a-payments" revision="1" kind="SYSTEM">
             <text>The company that takes the payments.</text>
             <name>Payment Provider</name>
         </actor>

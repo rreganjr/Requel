@@ -457,9 +457,20 @@
           <xs:element name="name" type="tns:artifactName" form="qualified" minOccurs="0"/>
         </xs:sequence>
         <xs:attribute name="id" type="xs:ID"/>
+        <xs:attribute name="kind" type="tns:actorKind"/>
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>
+
+  <!-- #611: whether an actor is a person or another system or organization the solution works with,
+       which the C4 views draw as an external software system. Absent when nobody has said, and in
+       exports from before 2.3: a person. -->
+  <xs:simpleType name="actorKind">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="PERSON"/>
+      <xs:enumeration value="SYSTEM"/>
+    </xs:restriction>
+  </xs:simpleType>
 
   <!-- #582: a part of the solution. A SYSTEM holds CONTAINERs, a CONTAINER holds COMPONENTs, a
        COMPONENT or MODULE holds MODULEs; the nesting is the tree. external is true only on a

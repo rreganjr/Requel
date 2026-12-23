@@ -33,10 +33,11 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 import { InputText } from '@openng/optimus-ui/inputtext';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { TableModule } from '@openng/optimus-ui/table';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { AnnouncerService } from '../../core/announcer.service';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
-import { ActorDto } from '../../models/actor';
+import { ACTOR_KIND_LABELS, ActorDto, ActorKind } from '../../models/actor';
 import { EntityReferenceDto } from '../../models/entity-reference';
 import { ActorService } from '../../core/actor.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
@@ -73,7 +74,7 @@ const STALE_VERSION_MESSAGE =
   selector: 'app-actor-editor',
   standalone: true,
   imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
-            ButtonModule, InputText, TextareaModule, TableModule, RelationshipSectionComponent,
+            ButtonModule, InputText, TextareaModule, TableModule, SelectModule, RelationshipSectionComponent,
             ConfirmDialogModule, EntitySelectorDialogComponent,
             AppFieldComponent, AppFieldControlDirective,
             AppFormWizardComponent, AppWizardStepComponent],
@@ -211,6 +212,14 @@ const STALE_VERSION_MESSAGE =
         <input appFieldControl pInputText [formControl]="detailsForm.controls.name" id="name"
                [attr.maxlength]="nameMaxLength"
                placeholder="Actor name" data-testid="actor-name" />
+      </app-field>
+
+      <app-field label="Kind" controlId="actorKindInput"
+                 helper="Person, or another system such as a payment provider."
+                 [control]="detailsForm.controls.kind" [submitted]="submitted()">
+        <p-select appFieldControl inputId="actorKindInput" data-testid="actor-kind"
+                  [formControl]="detailsForm.controls.kind" [options]="kindOptions"
+                  optionLabel="label" optionValue="value" />
       </app-field>
 
       <app-field label="Description" controlId="text" [control]="detailsForm.controls.text" [divider]="false"
@@ -356,8 +365,12 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       validators: [Validators.required, Validators.maxLength(ARTIFACT_NAME_MAX_LENGTH)],
       nonNullable: true,
     }),
+    kind: new FormControl<ActorKind>('PERSON', { nonNullable: true }), // #611
     text: new FormControl('', { nonNullable: true }),
   });
+
+  readonly kindOptions = (Object.keys(ACTOR_KIND_LABELS) as ActorKind[])
+    .map(value => ({ value, label: ACTOR_KIND_LABELS[value] }));
 
   readonly nameErrors = { required: 'An actor needs a name.' };
 
@@ -399,7 +412,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         this.review.set(null);
         this.wizardStep = 'details';
         this.submitted.set(false);
-        this.detailsForm.reset({ name: '', text: '' });
+        this.detailsForm.reset({ name: '', kind: 'PERSON', text: '' });
         this.goals.set([]);
         // Nothing to load, so resolve the gate synchronously (#185) - otherwise the create wizard
         // would sit behind the skeleton forever. Same reason the reset above is synchronous.
@@ -503,7 +516,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       this.referencedByStories.set(a.referencedByStories ?? []);
       if (!this.hasUnsavedChanges()) {
         this.actorName.set(a.name);
-        this.detailsForm.reset({ name: a.name, text: a.text ?? '' });
+        this.detailsForm.reset({ name: a.name, kind: a.kind ?? 'PERSON', text: a.text ?? '' });
       }
     } catch (e) {
       if (skeleton && isNotFound(e)) {
@@ -628,6 +641,9 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         // '' clears; null would leave the description as it is (#316).
         description: text,
       };
+      // #611: sent only when the user picked one, so a kind nobody chose stays open for a domain
+      // update to fill in.
+      if (this.detailsForm.controls.kind.dirty) input['kind'] = this.detailsForm.controls.kind.value;
       if (this.version != null) input['version'] = this.version;
 
       const result = await this.commandService.execute('EditActor', input);

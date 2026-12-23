@@ -26,6 +26,7 @@ import com.rreganjr.requel.imports.AggregateAssembler;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.imports.project.ActorImportDraft;
+import com.rreganjr.requel.project.ActorKind;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.impl.ActorImpl;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
@@ -67,6 +68,13 @@ public class ActorAssembler implements AggregateAssembler<ActorImportDraft, Acto
 
         User createdBy = resolveCreatedBy(draft, unitOfWork);
         ActorImpl actor = new ActorImpl(project, createdBy, draft.getName(), draft.getDescription());
+        if (StringUtils.hasText(draft.getKind())) { // #611: absent in older files, which reads as a person
+            try {
+                actor.setChosenKind(ActorKind.parse(draft.getKind()));
+            } catch (IllegalArgumentException e) {
+                throw new ImportException("actor " + draft.getName() + ": " + e.getMessage(), e);
+            }
+        }
 
         // Resolve goal references lazily via the unit-of-work cache.
         draft.getGoalExternalIds().forEach(goalId -> {

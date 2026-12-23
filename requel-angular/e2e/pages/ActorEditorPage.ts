@@ -56,6 +56,16 @@ export class ActorEditorPage {
   }
 
   /** New actors show "Create"; existing actors show "Save" */
+  /** #611 */
+  async selectKind(label: 'Person' | 'System'): Promise<void> {
+    await this.page.getByTestId('actor-kind').click();
+    await this.page.getByRole('option', { name: label, exact: true }).click();
+  }
+
+  async expectKind(label: 'Person' | 'System'): Promise<void> {
+    await expect(this.page.getByTestId('actor-kind')).toContainText(label);
+  }
+
   async save(): Promise<void> {
     // Create is a wizard since #173; edit still has a Save button.
     if (await completeCreateWizard(this.page, /\/api\/commands\/EditActor/)) {

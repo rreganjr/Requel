@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Set;
 
 import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorKind;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Keyed;
@@ -66,6 +67,9 @@ public final class RequirementsDigest {
 		}
 		for (Actor actor : actors) {
 			md.append("- ").append(key(actor)).append(actor.getName());
+			if (actor.getKind() == ActorKind.SYSTEM) {
+				md.append(" (system)"); // #611
+			}
 			appendText(md, actor.getText());
 			md.append('\n');
 		}

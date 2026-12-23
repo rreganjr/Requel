@@ -342,7 +342,8 @@ public final class QueryDescriptions {
             + " containers, components and modules in tree order, each with its kind, parent (key"
             + " and name), technology and external (true only). relationships lists each arrow"
             + " from an actor or element to another, both ends and the cited use cases by key and"
-            + " name, with its technology. No annotations, versions or stakeholders: read those with"
+            + " name, with its technology. An actor has kind SYSTEM when it is another system or"
+            + " organization; without a kind it is a person. No annotations, versions or stakeholders: read those with"
             + " getProjectContent, getAnnotations or getOpenIssues. A project over the configured"
             + " character cap is refused with each section's size; narrow it with entityTypes.";
 

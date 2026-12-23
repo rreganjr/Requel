@@ -35,7 +35,7 @@
             <text>Someone who buys from the shop.</text>
             <name>Customer</name>
         </actor>
-        <actor id="a-provider" revision="1">
+        <actor id="a-provider" revision="1" kind="SYSTEM">
             <text>The company that takes the card payments.</text>
             <name>Payment Provider</name>
         </actor>

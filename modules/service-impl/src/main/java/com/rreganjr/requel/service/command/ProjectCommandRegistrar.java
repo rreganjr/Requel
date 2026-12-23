@@ -514,6 +514,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     EditActorCommand c = (EditActorCommand) cmd;
                     EditActorInput i = (EditActorInput) input;
+                    if (i.kind() != null) c.setKind(com.rreganjr.requel.project.ActorKind.parse(i.kind()));
                     Project project = projectRepository.findProjectByName(i.projectName());
                     if (i.actorId() != null) {
                         c.setActor(findActorById(project, i.actorId()));

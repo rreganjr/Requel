@@ -71,7 +71,7 @@ By type:
 |---|---|
 | `<term>` | A glossary term. `canonicalTerm="ID"` makes it a synonym of another term. |
 | `<goal>` | A goal. Tag it `constraint` to make it a constraint. `<goalRelations>` (after `<name>`) holds a `<goalRelation relationType="Refines" toGoal="ID"/>` for each relation from it (`Supports`, `Conflicts`, `Refines` and the rest, as in a project file). A relation reaches a project once it has both goals, whichever arrived first. |
-| `<actor>` | An actor. |
+| `<actor>` | An actor. `kind="SYSTEM"` makes it another system or organization, such as a payment provider, which the C4 views draw as an external software system; `kind="PERSON"` or no `kind` is a person. (#611) |
 | `<story>` | `storyType="Success"` or `"Exception"`. `<actors><actorRef>ID</actorRef></actors>` lists its actors (before `<name>`). |
 | `<step>` | A step, in `<scenarios>`, with `scenarioType="Primary"` (or `PreCondition`, `Optional`, `Alternative`, `Exception`). It is only used through a scenario. |
 | `<scenario>` | A scenario: `<name>`, then `<steps>` with a `<stepRef>ID</stepRef>` per step, in order. |
@@ -152,7 +152,7 @@ scenario.
             <text>Someone who buys from the shop.</text>
             <name>Customer</name>
         </actor>
-        <actor id="a-provider" revision="1">
+        <actor id="a-provider" revision="1" kind="SYSTEM">
             <text>The company that takes the card payments.</text>
             <name>Payment Provider</name>
         </actor>
@@ -279,10 +279,10 @@ Choosing an option resolves the issue and:
 1. **Copies the option's bundle into the project.** This includes what each entity needs: a use
    case's primary actor and scenario, a scenario's steps, and a story's primary actor.
 2. **Matches by name.** An entity whose name the project already has (of the same type) is linked,
-   not copied, and its gaps are filled. Filling only adds: a blank description, the actors, goals
-   and stories it lacks, goal relations between goals the project has, the domain's steps for a
-   scenario that has none, and the domain entity's tags. Nothing is overwritten, reordered or
-   removed, and a use case's primary actor never changes.
+   not copied, and its gaps are filled. Filling only adds: a blank description, an actor's kind when
+   nobody has set one, the actors, goals and stories it lacks, goal relations between goals the
+   project has, the domain's steps for a scenario that has none, and the domain entity's tags.
+   Nothing is overwritten, reordered or removed, and a use case's primary actor never changes.
    A scenario that already has other steps keeps them (other means a different name, role or
    named actor, or a different order). Instead the project gets an issue on that scenario: "The
    <domain> domain's version N has different steps for this scenario.", with the answers **Use
@@ -321,7 +321,9 @@ loaded, adding it again applies that version (`UPDATED`): its base set is copied
 questions are raised, and the recorded version moves. Every scenario the project has with the name
 of one of the domain's is checked too, since the answers the project chose aren't copied again:
 one whose steps changed gets the "different steps" issue above. That is how a project on the Web
-Application domain's version 1 gets version 2's steps with actor roles. It needs `Edit` on annotations and on each
+Application domain's version 1 gets version 2's steps with actor roles. In the same way, every actor
+the project has with the name of one of the domain's gets the domain's kind if nobody has set one, so
+version 4 makes an existing Payment Provider a system (#611). It needs `Edit` on annotations and on each
 kind of entity the base set adds.
 
 The project's domains are part of its XML export (`<appliedDomains>`). A project imported into a

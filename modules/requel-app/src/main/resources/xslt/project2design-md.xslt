@@ -11,7 +11,8 @@
     itself.
   - A container realizes a use case when it, or an element inside it, is an end of a relationship
     citing that use case. tasks.md uses the same rule.
-  - The external systems, then the goals tagged constraint.
+  - The external systems, with the actors that are other systems (#611), then the goals tagged
+    constraint.
 
   Views follow C4Workspace (service-impl):
   - context view: the system, and the people and systems one relationship away, each end folded to
@@ -90,7 +91,10 @@
 			<xsl:call-template name="system"><xsl:with-param name="pairs" select="$pairs" /></xsl:call-template>
 		</xsl:for-each>
 
-		<xsl:variable name="external" select="rp:solutionElements/rp:solutionElement[@external = 'true']" />
+		<!-- #611: with the actors that are other systems, where the views draw them. -->
+		<xsl:variable name="external" select="rp:solutionElements/rp:solutionElement[@external = 'true']
+				| rp:actors/rp:actor[@kind = 'SYSTEM'][@id = /rp:project/rp:relationships/rp:relationship/@from
+						or @id = /rp:project/rp:relationships/rp:relationship/@to]" />
 		<xsl:if test="$external">
 			<xsl:value-of select="$nl" />
 			<xsl:text>## External systems</xsl:text>
@@ -410,7 +414,7 @@
 				or contains($tech, 'mongodb') or contains($tech, 'redis') or contains($tech, 'database'))" />
 		<xsl:value-of select="$indent" /><xsl:call-template name="node-id" />
 		<xsl:choose>
-			<xsl:when test="local-name() = 'actor'"><xsl:text>(["</xsl:text></xsl:when>
+			<xsl:when test="local-name() = 'actor' and not(@kind = 'SYSTEM')"><xsl:text>(["</xsl:text></xsl:when>
 			<xsl:when test="$database"><xsl:text>[("</xsl:text></xsl:when>
 			<xsl:otherwise><xsl:text>["</xsl:text></xsl:otherwise>
 		</xsl:choose>
@@ -418,7 +422,7 @@
 		<xsl:call-template name="label-text"><xsl:with-param name="text" select="rp:name" /></xsl:call-template>
 		<xsl:text>&lt;/b&gt;&lt;br/&gt;[</xsl:text>
 		<xsl:choose>
-			<xsl:when test="local-name() = 'actor'">Person</xsl:when>
+			<xsl:when test="local-name() = 'actor' and not(@kind = 'SYSTEM')">Person</xsl:when>
 			<xsl:when test="@kind = 'CONTAINER'">
 				<xsl:text>Container</xsl:text>
 				<xsl:if test="string-length($tech) > 0">
@@ -437,11 +441,12 @@
 			<xsl:call-template name="label-text"><xsl:with-param name="text" select="$sentence" /></xsl:call-template>
 		</xsl:if>
 		<xsl:choose>
-			<xsl:when test="local-name() = 'actor'"><xsl:text>"])</xsl:text></xsl:when>
+			<xsl:when test="local-name() = 'actor' and not(@kind = 'SYSTEM')"><xsl:text>"])</xsl:text></xsl:when>
 			<xsl:when test="$database"><xsl:text>")]</xsl:text></xsl:when>
 			<xsl:otherwise><xsl:text>"]</xsl:text></xsl:otherwise>
 		</xsl:choose>
-		<xsl:if test="@external = 'true'"><xsl:text>:::external</xsl:text></xsl:if>
+		<!-- #611: an actor that is another system is drawn as an external system is. -->
+		<xsl:if test="@external = 'true' or (local-name() = 'actor' and @kind = 'SYSTEM')"><xsl:text>:::external</xsl:text></xsl:if>
 		<xsl:value-of select="$nl" />
 	</xsl:template>
 

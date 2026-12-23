@@ -163,6 +163,8 @@
 			<xsl:value-of select="@key" /><xsl:text> </xsl:text>
 		</xsl:if>
 		<xsl:value-of select="normalize-space(rp:name)" />
+		<!-- #611: an actor that is another system, not a person. -->
+		<xsl:if test="local-name() = 'actor' and @kind = 'SYSTEM'"><xsl:text> (system)</xsl:text></xsl:if>
 		<xsl:if test="string-length(normalize-space(rp:text)) > 0">
 			<xsl:text>: </xsl:text>
 			<xsl:call-template name="first-sentence">

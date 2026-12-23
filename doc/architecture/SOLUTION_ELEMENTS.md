@@ -137,8 +137,8 @@ Structurizr workspace from the project in the server, as follows:
   and a component a component.
 - A module folds into the component it sits in, so a relationship at a module is drawn at that
   component.
-- The people are the actors that have a relationship. One named like a system gets " (actor)"
-  added to its name.
+- An actor that has a relationship is a person, or, when its kind is System (#611), a software
+  system tagged `External`. One named like a system gets " (actor)" added to its name.
 - Every element and relationship carries its key as the property `requel.key`.
 - A relationship's description is its own, or else the names of the use cases it realizes.
 - A container whose technology mentions a database (MySQL, PostgreSQL, Oracle, SQL Server,

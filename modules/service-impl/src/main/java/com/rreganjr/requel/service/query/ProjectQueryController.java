@@ -1265,7 +1265,12 @@ public class ProjectQueryController {
                 actor.getId(), actor.getVersion(), actor.getName(), actor.getText(),
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
                 null, null, null,
-                reviewOf(actor, false), keyOf(actor));
+                reviewOf(actor, false), keyOf(actor), kindOf(actor));
+    }
+
+    /** #611: PERSON or SYSTEM. */
+    static String kindOf(Actor actor) {
+        return actor.getKind() == null ? null : actor.getKind().name();
     }
 
     /** #582: an element with its parent and children as references, in tree order. */
@@ -1306,7 +1311,7 @@ public class ProjectQueryController {
                 actor.getId(), actor.getVersion(), actor.getName(), actor.getText(),
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
                 goals, referencedByUseCases, referencedByStories,
-                reviewOf(actor, true), keyOf(actor));
+                reviewOf(actor, true), keyOf(actor), kindOf(actor));
     }
 
     static ScenarioDto toScenarioSummaryDto(Scenario scenario) {
@@ -1396,7 +1401,7 @@ public class ProjectQueryController {
         List<ActorDto> actors = uc.getActors().stream()
                 .map(a -> new ActorDto(a.getId(), a.getVersion(), a.getName(), a.getText(),
                         a.getCreatedBy() != null ? a.getCreatedBy().getDisplayName() : null,
-                        null, null, null, null, keyOf(a)))
+                        null, null, null, null, keyOf(a), kindOf(a)))
                 .sorted(Comparator.comparing(ActorDto::name))
                 .toList();
         List<StoryDto> stories = uc.getStories().stream()

@@ -33,6 +33,8 @@ public class ActorImportDraft {
     private final ReviewImportState review;
     /** #542: the key the export recorded, or null for an older export. */
     private final String entityKey;
+    /** #611: PERSON or SYSTEM as written, or null when the file doesn't say. */
+    private final String kind;
     private final String externalId;
     private final String createdByExternalId;
     private final String name;
@@ -44,6 +46,7 @@ public class ActorImportDraft {
     private ActorImportDraft(Builder builder) {
         this.review = builder.review;
         this.entityKey = builder.entityKey;
+        this.kind = builder.kind;
         this.externalId = builder.externalId;
         this.createdByExternalId = builder.createdByExternalId;
         this.name = builder.name;
@@ -93,6 +96,11 @@ public class ActorImportDraft {
         return entityKey;
     }
 
+    /** #611: null when the file didn't say. */
+    public String getKind() {
+        return kind;
+    }
+
     public static Builder builder() {
         return new Builder();
     }
@@ -111,6 +119,14 @@ public class ActorImportDraft {
         /** #542 */
         public Builder entityKey(String entityKey) {
             this.entityKey = entityKey;
+            return this;
+        }
+
+        private String kind;
+
+        /** #611 */
+        public Builder kind(String kind) {
+            this.kind = kind;
             return this;
         }
 
