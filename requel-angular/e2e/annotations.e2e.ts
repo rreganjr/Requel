@@ -13,9 +13,10 @@ import { GoalListPage } from './pages/GoalEditorPage';
 // be scoped by the specific text the test creates — never rely on being the only annotation.
 const PROJECT_NAME = `e2e-annotations-${Date.now()}`;
 let goalFixture: GoalFixture | null = null;
+let projectId = 0;
 
 test.beforeAll(async ({ request }) => {
-  await createProject(request, PROJECT_NAME, 'Annotations E2E project');
+  projectId = (await createProject(request, PROJECT_NAME, 'Annotations E2E project')).id;
 });
 
 test.afterAll(async ({ request }) => {
@@ -30,6 +31,20 @@ test.afterEach(async ({ request }) => {
 });
 
 test.describe('Annotations (IBIS)', () => {
+
+  // #615: the overview keeps the project's own annotations behind an entry of Project tools.
+  test('an issue on the project links from Open issues to its place on the overview', async ({ adminContext, request }) => {
+    const text = `e2e project issue ${Date.now()}`;
+    await addIssue(request, PROJECT_NAME, 'Project', projectId, text, true);
+    const page = await adminContext.newPage();
+    await page.goto(`/projects/${encodeURIComponent(PROJECT_NAME)}/open-issues`);
+    await page.getByRole('row').filter({ hasText: text }).getByTestId('open-issue-entity-link').click();
+    await page.waitForURL(/#annotations$/);
+    await expect(page.getByTestId('workspace-tool-annotations')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('workspace-project-annotations')
+      .getByTestId('annotation-issue').filter({ hasText: text })).toBeInViewport();
+    await page.close();
+  });
 
   test('add issue to goal → appears in annotations section', async ({ adminContext, request }) => {
     const issueText = 'This is a test issue';

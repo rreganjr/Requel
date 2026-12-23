@@ -54,6 +54,16 @@ export interface TraceabilityDto {
   modeled?: boolean;
 }
 
+/** #615: how much of one entity type traces; an entity with several gaps counts once. */
+export interface TraceabilityCoverageDto {
+  /** An entity type such as `Goal` or `SolutionElement`. */
+  entityType: string;
+  /** How many entities of the type the checks look at. */
+  eligibleCount: number;
+  /** How many of those have at least one gap. */
+  withGapsCount: number;
+}
+
 /** The gap kinds in the order they are listed, with their headings. */
 export const TRACE_GAP_KINDS = [
   { kind: 'GOAL_NOT_REALIZED', label: 'Goals no story or use case realizes' },

@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs';
 import * as path from 'path';
 import { test, expect } from './fixtures/auth';
+import { ProjectsPage } from './pages/ProjectsPage';
 import { addDomain, createProject, deleteProject, loadDomain } from './fixtures/api-helper';
 
 // #515 (from #565's coverage review): a domain question is an issue on the project with a Choose
@@ -46,6 +47,7 @@ test.describe('Answering a domain question (#515)', () => {
       await page.goto(`/projects/${encodeURIComponent(name)}`);
       await expect(page.getByTestId('count-goals')).toContainText('1');
 
+      await new ProjectsPage(page).openTool('annotations');
       const issue = page.getByTestId('workspace-project-annotations')
         .getByTestId('annotation-issue').filter({ hasText: QUESTION });
       const answer = issue.getByTestId('annotation-position').filter({ hasText: 'Self-hosted' });
@@ -58,6 +60,7 @@ test.describe('Answering a domain question (#515)', () => {
 
       await page.reload();
       await expect(page.getByTestId('count-goals')).toContainText('2');
+      await new ProjectsPage(page).openTool('annotations');
       const annotations = page.getByTestId('workspace-project-annotations');
       await expect(annotations.locator('[data-testid="annotation-issue"][data-resolved="true"]',
         { hasText: QUESTION })).toBeVisible();

@@ -256,7 +256,7 @@ test.describe('Project management', () => {
     await page.close();
   });
 
-  test('clicking Export button sends an authenticated GET to the project export endpoint', async ({ adminContext, request }) => {
+  test('Export project XML on the overview sends an authenticated GET to the project export endpoint', async ({ adminContext, request }) => {
     // UI smoke test for the Layer 1 production bug fix — onExport() must call
     // the export endpoint via Angular's HttpClient so the AuthInterceptor
     // attaches the JWT bearer. The previous implementation used
@@ -271,11 +271,9 @@ test.describe('Project management', () => {
 
     const page = await adminContext.newPage();
     const projectsPage = new ProjectsPage(page);
-    const editorPage = new ProjectEditorPage(page);
 
     await projectsPage.goto();
-    await projectsPage.openEditor(sourceName);
-    await editorPage.waitForLoad(sourceName);
+    await projectsPage.clickProject(sourceName);
 
     const exportUrlRegex = new RegExp(
       `/api/projects/${encodeURIComponent(sourceName)}/export(?:\\?|$)`
@@ -289,6 +287,12 @@ test.describe('Project management', () => {
       response.request().headers()['authorization'],
       'click sends Authorization: Bearer header (proves AuthInterceptor ran)'
     ).toMatch(/^Bearer /);
+    await expect(page.getByTestId('project-export-error')).toHaveCount(0);
+
+    // #615: it moved there from the editor.
+    await page.getByTestId('workspace-edit').click();
+    await new ProjectEditorPage(page).waitForLoad(sourceName);
+    await expect(page.getByTestId('project-export')).toHaveCount(0);
 
     await page.close();
   });

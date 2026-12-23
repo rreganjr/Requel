@@ -54,6 +54,16 @@ export class ProjectsPage extends BaseListPage {
     await this.page.waitForURL(`**/projects/${encodeURIComponent(name)}/edit`);
   }
 
+  /** #615: open one of the overview's in-page tools, such as `domains` or `annotations`, if it's closed. */
+  async openTool(tool: 'assistants' | 'domains' | 'corpus' | 'references' | 'annotations'): Promise<void> {
+    const entry = this.page.getByTestId(`workspace-tool-${tool}`);
+    await expect(entry).toBeVisible();
+    if (await entry.getAttribute('aria-expanded') !== 'true') {
+      await entry.click();
+    }
+    await expect(entry).toHaveAttribute('aria-expanded', 'true');
+  }
+
   async expectCreateActionsVisible(): Promise<void> {
     await expect(this.page.getByTestId('project-list-new-project')).toBeVisible();
     await expect(this.page.getByTestId('project-list-import-button')).toBeVisible();
@@ -175,18 +185,6 @@ export class ProjectEditorPage {
 
   async cancel(): Promise<void> {
     await this.page.getByTestId('project-cancel').click();
-  }
-
-  /**
-   * Click the Export button and return the resulting browser download.
-   * The Angular UI calls window.open(exportUrl, '_blank'), and the export
-   * endpoint sends Content-Disposition: attachment, so the browser fires a
-   * download event we can capture.
-   */
-  async clickExportAndCaptureDownload(): Promise<Download> {
-    const downloadPromise = this.page.waitForEvent('download');
-    await this.page.getByTestId('project-export').click();
-    return await downloadPromise;
   }
 
   async expectHeaderContains(text: string): Promise<void> {

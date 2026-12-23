@@ -21,6 +21,7 @@
 import { readFileSync } from 'node:fs';
 import * as path from 'path';
 import { test, expect } from './fixtures/auth';
+import { ProjectsPage } from './pages/ProjectsPage';
 import { deleteProject, loadDomain } from './fixtures/api-helper';
 
 // #516: a new project starts from a domain checked in the wizard; its base set and first question
@@ -64,10 +65,13 @@ test.describe('Domains in a project (#516)', () => {
       }
       await expect(page).toHaveURL(/\/projects\/[^/]+$/);
 
+      const overview = new ProjectsPage(page);
+      await overview.openTool('domains');
       await expect(page.getByTestId(`workspace-domain-${KEY}`)).toContainText('version 1');
       // the domain's first question is an issue on the project itself; the assistants may add
       // more issues to the base set's entities, so count at least one rather than exactly one
       await expect(page.getByTestId('workspace-open-issues')).toContainText(/\d+ open/);
+      await overview.openTool('annotations');
       await expect(page.getByTestId('workspace-project-annotations').getByTestId('annotation-issue'))
         .toContainText('Is this self-hosted, or built on a site builder?');
       await expect(page.getByTestId('count-goals')).toContainText('1');

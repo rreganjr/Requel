@@ -44,9 +44,10 @@ describe('ProjectReferencesComponent (#273)', () => {
     expect(getProjectSources).toHaveBeenCalledWith('Acme');
   });
 
-  it('is hidden when the project has no sources', async () => {
+  it('says so when the project has no sources (#615)', async () => {
     const { el } = await render(Promise.resolve({ sources: [], authority: [] }));
     expect(el.querySelector('[data-testid="workspace-references"]')).toBeNull();
+    expect(el.querySelector('[data-testid="references-empty"]')).not.toBeNull();
   });
 
   it('lists every source by title, falling back to its external id', async () => {
@@ -81,5 +82,6 @@ describe('ProjectReferencesComponent (#273)', () => {
     const { el } = await render(Promise.reject(new Error('boom')));
     expect(el.querySelector('[data-testid="workspace-references"]')).toBeNull();
     expect(el.querySelector('[data-testid="references-load-error"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="references-empty"]')).toBeNull();
   });
 });

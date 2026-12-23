@@ -25,6 +25,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 import { CheckboxModule } from '@openng/optimus-ui/checkbox';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ProjectService } from '../../core/project.service';
+import { saveProjectXml } from '../../core/download';
 import { CommandService, refusalMessage } from '../../core/command.service';
 
 /** The minimal project identity the delete flow needs: a name to target and a version to lock on. */
@@ -177,7 +178,7 @@ export class DeleteProjectDialogComponent {
     this.errorMessage.set(null);
     try {
       const blob = await this.projectService.downloadProjectXml(this.project.name);
-      this.saveBlob(blob, `${this.project.name}.xml`);
+      saveProjectXml(blob, this.project.name);
       this.exported.set(true);
     } catch (err: unknown) {
       this.errorMessage.set(err instanceof Error ? err.message : 'Could not download the backup.');
@@ -233,20 +234,5 @@ export class DeleteProjectDialogComponent {
     this.exported.set(false);
     this.deleting.set(false);
     this.errorMessage.set(null);
-  }
-
-  private saveBlob(blob: Blob, filename: string): void {
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    anchor.rel = 'noopener';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    // Revoke on a delay, never synchronously: a same-tick revoke can cancel the
-    // in-flight blob download in Chromium (and Playwright then never sees the
-    // download start), so give the browser time to consume the object URL first.
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
 }

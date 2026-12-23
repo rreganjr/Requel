@@ -48,6 +48,7 @@ import com.rreganjr.requel.project.UseCase;
 import com.rreganjr.requel.service.api.dto.EntityReferenceDto;
 import com.rreganjr.requel.service.api.dto.GoalTraceDto;
 import com.rreganjr.requel.service.api.dto.TraceGapDto;
+import com.rreganjr.requel.service.api.dto.TraceabilityCoverageDto;
 import com.rreganjr.requel.service.api.dto.TraceabilityDto;
 
 /**
@@ -82,10 +83,7 @@ public class TraceabilityService {
 	public TraceabilityDto traceability(Project project, java.util.Collection<String> kinds) {
 		List<GoalTraceDto> goals = new ArrayList<>();
 		Map<UseCase, List<ModelRelationship>> citing = relationshipsByUseCase(project);
-		Map<String, List<EntityReferenceDto>> gaps = new HashMap<>();
-		KINDS.forEach(kind -> gaps.put(kind, new ArrayList<>()));
-
-		Set<Long> constraints = constraintGoalIds(project);
+		Map<Long, String> statuses = goalStatuses(project);
 		for (Goal goal : byId(project.getGoals(), Goal::getId)) {
 			List<EntityReferenceDto> stakeholders = new ArrayList<>();
 			List<EntityReferenceDto> actors = new ArrayList<>();
@@ -126,13 +124,87 @@ public class TraceabilityService {
 			elements.sort(BY_NAME);
 			relationships.sort(BY_NAME);
 			boolean realized = !stories.isEmpty() || !useCases.isEmpty();
-			String status = realized ? GoalTraceDto.REALIZED
+			goals.add(new GoalTraceDto(goal.getId(), goal.getName(), realized, stakeholders, actors,
+					stories, useCases, ProjectQueryController.keyOf(goal), elements, relationships,
+					statuses.get(goal.getId())));
+		}
+
+		Map<String, List<EntityReferenceDto>> gaps = gaps(project, statuses, citing.keySet());
+		List<TraceGapDto> flat = new ArrayList<>();
+		for (String kind : KINDS) {
+			if (kinds.contains(kind)) {
+				gaps.get(kind).forEach(entity -> flat.add(new TraceGapDto(kind, entity)));
+			}
+		}
+		return new TraceabilityDto(goals, flat, modeled(project));
+	}
+
+	/**
+	 * #615: how many entities of each type the checks look at and how many of them have a gap, from
+	 * the same checks as {@link #traceability} and without building the goal matrix. An entity with
+	 * two kinds of gap counts once. Always one entry per type, in this order; a project with no
+	 * solution model has 0 solution elements.
+	 */
+	public List<TraceabilityCoverageDto> summary(Project project) {
+		Map<String, Set<Long>> withGaps = new HashMap<>();
+		gaps(project, goalStatuses(project), relationshipsByUseCase(project).keySet()).values()
+				.forEach(entities -> entities.forEach(entity -> withGaps
+						.computeIfAbsent(entity.entityType(), type -> new HashSet<>()).add(entity.id())));
+		Map<String, Integer> eligible = new java.util.LinkedHashMap<>();
+		eligible.put("Goal", project.getGoals().size());
+		eligible.put("UseCase", project.getUseCases().size());
+		eligible.put("SolutionElement", project.getSolutionElements().size());
+		eligible.put("Stakeholder", checkedStakeholders(project).size());
+		eligible.put("Actor", project.getActors().size());
+		eligible.put("Scenario", project.getScenarios().size());
+		eligible.put("Story", project.getStories().size());
+		return eligible.entrySet().stream().map(e -> new TraceabilityCoverageDto(e.getKey(), e.getValue(),
+				withGaps.getOrDefault(e.getKey(), Set.of()).size())).toList();
+	}
+
+	/** Each goal's {@link GoalTraceDto#status()}, by the goal's id. */
+	private Map<Long, String> goalStatuses(Project project) {
+		Set<Long> constraints = constraintGoalIds(project);
+		Map<Long, String> statuses = new HashMap<>();
+		for (Goal goal : project.getGoals()) {
+			statuses.put(goal.getId(), realizedDirectly(goal) ? GoalTraceDto.REALIZED
 					: constraints.contains(goal.getId()) ? GoalTraceDto.CONSTRAINT
 					: realizedThroughRefiningGoals(goal) ? GoalTraceDto.THROUGH_REFINING_GOALS
-					: GoalTraceDto.NOT_REALIZED;
-			goals.add(new GoalTraceDto(goal.getId(), goal.getName(), realized, stakeholders, actors,
-					stories, useCases, ProjectQueryController.keyOf(goal), elements, relationships, status));
-			if (GoalTraceDto.NOT_REALIZED.equals(status)) {
+					: GoalTraceDto.NOT_REALIZED);
+		}
+		return statuses;
+	}
+
+	private static boolean realizedDirectly(Goal goal) {
+		return goal.getReferers().stream().anyMatch(r -> r instanceof Story || r instanceof UseCase);
+	}
+
+	/** #609: an assistant is a stakeholder so it can annotate; it never owns goals, so isn't checked. */
+	private static List<Stakeholder> checkedStakeholders(Project project) {
+		return byId(project.getStakeholders(), Stakeholder::getId).stream()
+				.filter(s -> !(s instanceof com.rreganjr.requel.project.UserStakeholder us
+						&& com.rreganjr.platform.identity.User.isAssistant(us.getUser())))
+				.toList();
+	}
+
+	private static boolean modeled(Project project) {
+		return !project.getSolutionElements().isEmpty();
+	}
+
+	/**
+	 * Every gap in the project, by kind, each kind's in creation order. The one place the checks are
+	 * made: the detail and the summary (#615) both read it.
+	 *
+	 * @param statuses each goal's status, by id
+	 * @param cited    the use cases a model relationship cites
+	 */
+	private static Map<String, List<EntityReferenceDto>> gaps(Project project, Map<Long, String> statuses,
+			Set<UseCase> cited) {
+		Map<String, List<EntityReferenceDto>> gaps = new HashMap<>();
+		KINDS.forEach(kind -> gaps.put(kind, new ArrayList<>()));
+
+		for (Goal goal : byId(project.getGoals(), Goal::getId)) {
+			if (GoalTraceDto.NOT_REALIZED.equals(statuses.get(goal.getId()))) {
 				gaps.get(GOAL_NOT_REALIZED).add(ref("Goal", goal.getId(), goal.getName(), goal));
 			}
 		}
@@ -166,22 +238,16 @@ public class TraceabilityService {
 			}
 		}
 
-		for (Stakeholder stakeholder : byId(project.getStakeholders(), Stakeholder::getId)) {
-			// #609: an assistant is a stakeholder so it can annotate; it never owns goals.
-			if (stakeholder instanceof com.rreganjr.requel.project.UserStakeholder us
-					&& com.rreganjr.platform.identity.User.isAssistant(us.getUser())) {
-				continue;
-			}
+		for (Stakeholder stakeholder : checkedStakeholders(project)) {
 			if (stakeholder.getGoals().isEmpty()) {
 				gaps.get(STAKEHOLDER_WITHOUT_GOAL).add(
 						ref("Stakeholder", stakeholder.getId(), stakeholder.getDisplayName(), stakeholder));
 			}
 		}
 
-		boolean modeled = !project.getSolutionElements().isEmpty();
-		if (modeled) {
+		if (modeled(project)) {
 			for (UseCase useCase : byId(project.getUseCases(), UseCase::getId)) {
-				if (!citing.containsKey(useCase)) {
+				if (!cited.contains(useCase)) {
 					gaps.get(USE_CASE_NOT_REALIZED).add(ref("UseCase", useCase.getId(), useCase.getName(), useCase));
 				}
 			}
@@ -194,13 +260,7 @@ public class TraceabilityService {
 			}
 		}
 
-		List<TraceGapDto> flat = new ArrayList<>();
-		for (String kind : KINDS) {
-			if (kinds.contains(kind)) {
-				gaps.get(kind).forEach(entity -> flat.add(new TraceGapDto(kind, entity)));
-			}
-		}
-		return new TraceabilityDto(goals, flat, modeled);
+		return gaps;
 	}
 
 	/**
@@ -222,7 +282,7 @@ public class TraceabilityService {
 				if (refining == null || !seen.add(refining)) {
 					continue;
 				}
-				if (refining.getReferers().stream().anyMatch(r -> r instanceof Story || r instanceof UseCase)) {
+				if (realizedDirectly(refining)) {
 					return true;
 				}
 				todo.add(refining);
