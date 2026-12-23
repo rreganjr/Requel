@@ -56,6 +56,12 @@
   --rq-text-section-title-weight: var(--rq-font-weight-semibold);
   --rq-text-section-title-line: 1.3;
 
+  // #617: the redesigned pages' larger scale, from the approved 2.3 mockups. Display is the page's own
+  // title; heading is a main section of the page; subheading is a section inside a panel or strip.
+  --rq-text-display-size: clamp(2rem, 4.5vw, 3.7rem);
+  --rq-text-heading-size: 1.55rem;
+  --rq-text-subheading-size: 1.2rem;
+
   --rq-text-body-size: var(--rq-font-size-md);              // 1rem / 14px
   --rq-text-body-weight: var(--rq-font-weight-normal);
   --rq-text-body-line: 1.5;
@@ -161,6 +167,8 @@
   --rq-tag-warning-fg: var(--p-amber-800, #92400e);
   --rq-tag-danger-bg: var(--p-red-100, #fee2e2);
   --rq-tag-danger-fg: var(--p-red-700, #b91c1c);
+  // #617: a panel's quiet accent tint, for strips, table heads and hovered rows.
+  --rq-tint-bg: color-mix(in srgb, var(--p-primary-color) 7%, var(--rq-card-bg));
   // #615: coverage bars. Fixed, not the accent: an amber accent would match the gap colour.
   --rq-coverage-ok: #4a74b4;
   --rq-coverage-gap: #b96a16;
@@ -290,6 +298,68 @@ html, body {
   font-weight: var(--rq-text-section-title-weight);
   line-height: var(--rq-text-section-title-line);
   color: var(--rq-text-heading-color);
+}
+// #617: the redesigned pages. `.rq-display` goes around app-page-header, which reads the title tokens;
+// `.rq-display-text` is the line under it.
+.rq-display {
+  --rq-text-page-title-size: var(--rq-text-display-size);
+  --rq-text-page-title-line: 1.1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.04em;
+}
+.rq-display-text {
+  max-width: 70ch;
+  margin: var(--rq-space-2) 0 0;
+  letter-spacing: normal;
+  color: var(--p-text-secondary-color);
+  font-size: var(--rq-text-body-size);
+  line-height: var(--rq-text-body-line);
+}
+.rq-heading,
+.rq-subheading {
+  margin: 0;
+  font-size: var(--rq-text-heading-size);
+  font-weight: var(--rq-font-weight-bold);
+  line-height: var(--rq-text-section-title-line);
+  letter-spacing: -0.02em;
+  color: var(--rq-text-heading-color);
+}
+.rq-subheading { font-size: var(--rq-text-subheading-size); }
+// A link or button that leads somewhere, such as "View open issues →".
+.rq-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rq-space-2);
+  min-height: var(--rq-target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: var(--rq-font-weight-semibold);
+  text-decoration: none;
+  color: var(--p-primary-color);
+  cursor: pointer;
+  &:hover { text-decoration: underline; }
+  .pi { font-size: 0.85em; }
+}
+// An entity's key, such as GO-7Q2K9M, beside or under its name (#542).
+.rq-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--rq-font-size-xs);
+  color: var(--p-text-secondary-color);
+}
+// A bordered panel, and a tinted one with no border.
+.rq-panel {
+  background: var(--rq-card-bg);
+  border: 1px solid var(--rq-card-border);
+  border-radius: var(--rq-radius-lg);
+  overflow: hidden;
+}
+.rq-strip {
+  padding: var(--rq-space-3) var(--rq-space-4);
+  border-radius: var(--rq-radius-lg);
+  background: var(--rq-tint-bg);
 }
 .rq-eyebrow {
   font-size: var(--rq-text-caption-size);

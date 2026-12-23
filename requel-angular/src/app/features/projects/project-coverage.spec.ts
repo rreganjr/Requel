@@ -34,7 +34,7 @@ describe('ProjectCoverageComponent (#615)', () => {
     const el = fixture.nativeElement as HTMLElement;
     const at = (id: string) => el.querySelector<HTMLElement>(`[data-testid="workspace-coverage${id}"]`);
     const text = (id: string) => textOf(at(id));
-    const bar = (id: string) => Array.from(at(id)!.querySelectorAll<HTMLElement>('.bar > span'))
+    const bar = (id: string) => Array.from(at(id)!.querySelectorAll<HTMLElement>('app-coverage-bar span'))
       .map(s => `${s.className} ${s.style.flexGrow}`);
     return { fixture, el, at, text, bar };
   }
@@ -55,7 +55,7 @@ describe('ProjectCoverageComponent (#615)', () => {
     getCoverage = vi.fn().mockResolvedValue(COVERAGE.map(x => x.entityType === 'SolutionElement' ? c('SolutionElement', 0, 0) : x));
     const { at, text, bar } = await render();
     expect(text('-Actor')).toBe('Actors None to check');
-    expect(at('-Actor')!.querySelector('.bar')).toBeNull();
+    expect(at('-Actor')!.querySelector('app-coverage-bar')).toBeNull();
     expect(at('-SolutionElement')).toBeNull();
     expect(bar('-Goal')).toEqual(['seg-ok 10', 'seg-gap 2']);
   });

@@ -35,9 +35,9 @@ import { ReviewSummaryDto } from '../../models/review';
   imports: [RouterLink],
   template: `
     @if (rows().length > 0) {
-      <section class="ws-strip" aria-labelledby="review-title" data-testid="workspace-review">
+      <section class="ws-strip rq-strip" aria-labelledby="review-title" data-testid="workspace-review">
         <div class="strip-head">
-          <h2 id="review-title" class="ws-title">Review status</h2>
+          <h2 id="review-title" class="rq-subheading">Review status</h2>
           <p class="strip-counts" data-testid="workspace-review-totals">
             <span><strong>{{ totals().approved }}</strong> approved</span>
             <span><strong>{{ totals().inReview }}</strong> in review</span>
@@ -60,7 +60,7 @@ import { ReviewSummaryDto } from '../../models/review';
               <span class="seg-draft" [style.flex-grow]="totals().draft"></span>
             }
           </span>
-          <button type="button" class="ws-link" [attr.aria-expanded]="open()"
+          <button type="button" class="rq-action-link" [attr.aria-expanded]="open()"
                   aria-controls="review-details" data-testid="workspace-review-details"
                   (click)="open.set(!open())">
             Review details
@@ -87,17 +87,7 @@ import { ReviewSummaryDto } from '../../models/review';
     :host { display: block; }
     ul { list-style: none; margin: 0; padding: 0; }
     p { margin: 0; }
-    .ws-strip { margin-bottom: var(--rq-space-4); padding: var(--rq-space-3) var(--rq-space-4);
-      border-radius: var(--rq-radius-lg);
-      background: color-mix(in srgb, var(--p-primary-color) 7%, var(--rq-card-bg)); }
-    .ws-title { margin: 0; font-size: var(--rq-text-section-title-size);
-      font-weight: var(--rq-text-section-title-weight); line-height: var(--rq-text-section-title-line);
-      color: var(--rq-text-heading-color); }
-    .ws-link { display: inline-flex; align-items: center; gap: var(--rq-space-2); padding: 0; border: 0;
-      background: none; font: inherit; font-weight: var(--rq-font-weight-semibold); text-decoration: none;
-      min-height: var(--rq-target-min); color: var(--p-primary-color); cursor: pointer; }
-    .ws-link:hover { text-decoration: underline; }
-    .ws-link .pi { font-size: 0.85em; }
+    .ws-strip { margin-bottom: var(--rq-space-4); }
     .strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-4); }
     .strip-counts { display: flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-4);
       color: var(--p-text-secondary-color); }

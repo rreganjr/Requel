@@ -117,10 +117,10 @@ const PROJECT_TOOLS: ProjectTool[] = [
   template: `
     <div class="project-workspace" data-testid="project-workspace">
       <header class="ws-header">
-        <div class="ws-heading">
+        <div class="ws-heading rq-display">
           <app-page-header [title]="projectName" />
           @if (project()?.description; as description) {
-            <p class="ws-description" data-testid="workspace-description">{{ description }}</p>
+            <p class="ws-description rq-display-text" data-testid="workspace-description">{{ description }}</p>
           }
         </div>
         <div class="ws-header-side">
@@ -149,9 +149,9 @@ const PROJECT_TOOLS: ProjectTool[] = [
         <p class="ws-loading" data-testid="workspace-loading">Loading project…</p>
       } @else if (project()) {
         <section class="ws-section" aria-labelledby="attention-title" data-testid="workspace-attention">
-          <h2 id="attention-title" class="ws-title">Needs attention</h2>
+          <h2 id="attention-title" class="rq-heading">Needs attention</h2>
           @if (attention().length > 0) {
-            <ul class="ws-card attention-list">
+            <ul class="rq-panel attention-list">
               @for (row of attention(); track row.key) {
                 <li class="attention-row" [attr.data-testid]="row.testid">
                   <span class="attention-icon" [class]="'tone-' + row.tone" aria-hidden="true">
@@ -161,7 +161,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
                     <p class="attention-title">{{ row.title }}</p>
                     <p class="attention-detail">{{ row.detail }}</p>
                   </div>
-                  <a class="ws-link" [routerLink]="row.link" [attr.data-testid]="row.testid + '-link'"
+                  <a class="rq-action-link" [routerLink]="row.link" [attr.data-testid]="row.testid + '-link'"
                      [attr.aria-label]="row.linkAbout ? row.linkLabel + ': ' + row.linkAbout : null">
                     {{ row.linkLabel }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
                   </a>
@@ -178,8 +178,8 @@ const PROJECT_TOOLS: ProjectTool[] = [
         <app-project-coverage [projectName]="projectName" />
 
         <section class="ws-section" aria-labelledby="artifacts-title">
-          <h2 id="artifacts-title" class="ws-title">Artifacts</h2>
-          <ul class="ws-card cell-grid artifact-grid" data-testid="workspace-artifacts">
+          <h2 id="artifacts-title" class="rq-heading">Artifacts</h2>
+          <ul class="rq-panel cell-grid artifact-grid" data-testid="workspace-artifacts">
             @for (c of counts(); track c.segment) {
               <li>
                 <a class="cell artifact-link" [routerLink]="['/projects', projectName, c.segment]"
@@ -195,10 +195,10 @@ const PROJECT_TOOLS: ProjectTool[] = [
         </section>
 
         <section class="ws-section" aria-labelledby="tools-title">
-          <h2 id="tools-title" class="ws-title">Project tools</h2>
+          <h2 id="tools-title" class="rq-heading">Project tools</h2>
           <app-submit-error [message]="exportError()" testid="project-export-error"
                             [retryable]="true" (retry)="onExport()" />
-          <ul class="ws-card cell-grid tool-grid" data-testid="workspace-tools">
+          <ul class="rq-panel cell-grid tool-grid" data-testid="workspace-tools">
             @for (t of tools; track t.testid) {
               <li>
                 @if (t.segment) {
@@ -284,10 +284,8 @@ const PROJECT_TOOLS: ProjectTool[] = [
       display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
       gap: var(--rq-space-3) var(--rq-space-6); margin-bottom: var(--rq-space-6);
     }
-    /* The page's title is the project's name, so it is larger here than on the pages inside it. */
-    .ws-heading { --rq-text-page-title-size: 2rem; flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
-    .ws-description { max-width: 70ch; margin-top: var(--rq-space-2); white-space: pre-line;
-      color: var(--p-text-secondary-color); font-size: var(--rq-font-size-md); line-height: 1.5; }
+    .ws-heading { flex: 1 1 16rem; }
+    .ws-description { margin-top: var(--rq-space-2); white-space: pre-line; }
     .ws-header-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--rq-space-2);
       margin-left: auto; }
     .ws-header-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
@@ -296,18 +294,8 @@ const PROJECT_TOOLS: ProjectTool[] = [
     .ws-header-actions a.p-button { text-decoration: none; gap: var(--rq-space-2); }
 
     .ws-section { margin-bottom: var(--rq-space-6); }
-    .ws-title { margin: 0; font-size: var(--rq-text-section-title-size);
-      font-weight: var(--rq-text-section-title-weight); line-height: var(--rq-text-section-title-line);
-      color: var(--rq-text-heading-color); }
-    .ws-section > .ws-title { margin-bottom: var(--rq-space-3); font-size: 1.25rem; }
+    .ws-section > .rq-heading { margin-bottom: var(--rq-space-3); }
     .ws-loading, .ws-quiet { color: var(--p-text-secondary-color); }
-    .ws-card { background: var(--rq-card-bg); border: 1px solid var(--rq-card-border);
-      border-radius: var(--rq-radius-lg); overflow: hidden; }
-    .ws-link { display: inline-flex; align-items: center; gap: var(--rq-space-2); padding: 0; border: 0;
-      background: none; font: inherit; font-weight: var(--rq-font-weight-semibold); text-decoration: none;
-      min-height: var(--rq-target-min); color: var(--p-primary-color); cursor: pointer; }
-    .ws-link:hover { text-decoration: underline; }
-    .ws-link .pi { font-size: 0.85em; }
 
     .attention-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3);
       padding: var(--rq-space-3) var(--rq-space-4); }
@@ -317,7 +305,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
     .tone-warning { background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg); }
     .tone-info { background: var(--rq-tag-info-bg); color: var(--rq-tag-info-fg); }
     .attention-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-    .attention-title { font-weight: var(--rq-font-weight-semibold); }
+    .attention-title { font-size: 1.07rem; font-weight: var(--rq-font-weight-bold); }
     .attention-detail { color: var(--p-text-secondary-color); }
 
     /* Cells share their borders: each draws its right and bottom one, and the card cuts off the outermost. */
@@ -331,14 +319,14 @@ const PROJECT_TOOLS: ProjectTool[] = [
       width: 100%; height: 100%; min-height: 2.75rem; padding: var(--rq-space-2) var(--rq-space-4); border: 0;
       background: none; font: inherit; text-align: left; text-decoration: none; color: var(--p-text-color);
       cursor: pointer; }
-    .cell:hover { background: color-mix(in srgb, var(--p-primary-color) 7%, var(--rq-card-bg)); }
+    .cell:hover { background: var(--rq-tint-bg); }
     .cell:focus-visible { outline-offset: -2px; }
     .cell-icon { flex: none; color: var(--p-text-secondary-color); }
     .cell-label { flex: 1 1 auto; min-width: 0; }
     .cell-chevron { flex: none; font-size: 0.75rem; color: var(--p-text-secondary-color); }
     .artifact-count { font-weight: var(--rq-font-weight-semibold); }
     .tool-name, .tool-hint { display: block; }
-    .tool-name { font-weight: var(--rq-font-weight-semibold); }
+    .tool-name { font-weight: var(--rq-font-weight-bold); }
     .tool-hint { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     /* An open panel takes the whole row under its entry; dense flow keeps the entry beside it in place. */
     .cell-grid > .tool-panel { grid-column: 1 / -1; padding: var(--rq-space-4); background: var(--rq-canvas-bg); }

@@ -75,6 +75,8 @@ import { ButtonModule } from '@openng/optimus-ui/button';
       border-radius: var(--rq-radius-md);
       background: var(--rq-tag-danger-bg);
       color: var(--rq-tag-danger-fg);
+      /* Retry takes the state's colour too: the secondary grey is under AA on either tint. */
+      --p-button-text-secondary-color: currentColor;
     }
     .error-state--warn {
       background: var(--rq-tag-warning-bg);
