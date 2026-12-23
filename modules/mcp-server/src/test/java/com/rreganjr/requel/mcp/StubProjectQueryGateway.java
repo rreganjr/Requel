@@ -99,7 +99,7 @@ class StubProjectQueryGateway implements QueryGateway {
 			return List.of();
 		}
 		return List.of(new OpenIssueDto(5L, "What is the SLA?", true, "MEDIUM", "Goal", 10L,
-				"Improve login", null, false));
+				"Improve login", null, false, "GO-7Q2K9M"));
 	}
 
 	@Override
@@ -196,7 +196,8 @@ class StubProjectQueryGateway implements QueryGateway {
 						new java.util.Date(0)),
 				null,
 				List.of(new com.rreganjr.requel.service.api.dto.BaselineDiffDto.EntityChangeDto("Goal", 10L,
-						"Improve login", "ADDED", List.of(), List.of(), List.of(), List.of(), null, null)),
+						"Improve login", "ADDED", List.of(), List.of(), List.of(), List.of(), null, null,
+						"GO-7Q2K9M")),
 				List.of());
 	}
 

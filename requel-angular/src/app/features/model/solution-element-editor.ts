@@ -58,7 +58,7 @@ import {
 import { allowedParents } from './model-rules';
 import { C4ViewsComponent } from './c4-views';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 const KINDS: readonly SolutionElementKind[] = ['SYSTEM', 'CONTAINER', 'COMPONENT', 'MODULE'];
 
@@ -114,7 +114,7 @@ const STALE_VERSION_MESSAGE =
                 <dd>
                   @if (parent(); as p) {
                     <a class="entity-link" data-testid="element-parent"
-                       [routerLink]="['/projects', projectName, 'model', 'elements', p.id]">{{ p.name }}</a>
+                       [routerLink]="['/projects', projectName, 'model', 'elements', p.entityKey ?? p.id]">{{ p.name }}</a>
                   } @else {
                     <span class="muted" data-testid="element-parent">-</span>
                   }
@@ -180,7 +180,7 @@ const STALE_VERSION_MESSAGE =
                 <ul class="plain-list">
                   @for (c of children(); track c.id) {
                     <li><a class="entity-link" data-testid="element-child-link"
-                           [routerLink]="['/projects', projectName, 'model', 'elements', c.id]">{{ c.name }}</a></li>
+                           [routerLink]="['/projects', projectName, 'model', 'elements', c.entityKey ?? c.id]">{{ c.name }}</a></li>
                   }
                 </ul>
               } @else {
@@ -202,7 +202,7 @@ const STALE_VERSION_MESSAGE =
                 <ul class="plain-list">
                   @for (r of relationships(); track r.id) {
                     <li data-testid="element-relationship-row">
-                      <a class="entity-link" [routerLink]="['/projects', projectName, 'model', 'relationships', r.id]">{{ r.from.name }} → {{ r.to.name }}</a>
+                      <a class="entity-link" [routerLink]="['/projects', projectName, 'model', 'relationships', r.entityKey ?? r.id]">{{ r.from.name }} → {{ r.to.name }}</a>
                       @if (r.technology) { <span class="muted"> · {{ r.technology }}</span> }
                     </li>
                   }
@@ -262,7 +262,7 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
   readonly isNew = signal(false);
   readonly kind = signal<SolutionElementKind>('SYSTEM');
   /** The parent: the loaded element's, or for a new one the element named by ?parentId. */
-  readonly parent = signal<{ id: number; name: string } | null>(null);
+  readonly parent = signal<{ id: number; name: string; entityKey?: string | null } | null>(null);
   readonly allElements = signal<SolutionElementDto[]>([]);
   readonly relationships = signal<ModelRelationshipDto[]>([]);
   readonly review = signal<ReviewDto | null>(null);
@@ -312,6 +312,8 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
   });
 
   elementId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   version: number | null = null;
   projectName = '';
   private sseBound = false;
@@ -358,18 +360,18 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
         if (this.kind() !== 'SYSTEM' && Number.isFinite(parentId) && parentId > 0) {
           await this.loadElements();
           const p = this.allElements().find(e => e.id === parentId);
-          if (p) this.parent.set({ id: p.id, name: p.name });
+          if (p) this.parent.set({ id: p.id, name: p.name, entityKey: p.entityKey });
         }
         return;
       }
       this.isNew.set(false);
-      const parsedId = routeId(idParam);
-      if (parsedId == null) {
+      this.pageRef = itemRef(idParam);
+      if (this.pageRef == null) {
         this.loading.set(false);
         this.notFound.set(true);
         return;
       }
-      this.elementId = parsedId;
+      this.elementId = typeof this.pageRef === 'number' ? this.pageRef : null;
       await this.permissionService.loadForProject(this.projectName);
       await this.loadElement();
     });
@@ -434,14 +436,15 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
     }
     try {
       const [e, all, relationships] = await Promise.all([
-        this.elementService.getElement(this.projectName, this.elementId!),
+        this.elementService.getElement(this.projectName, this.elementId ?? this.pageRef!),
         this.elementService.listElements(this.projectName).catch(() => [] as SolutionElementDto[]),
         this.relationshipService.listRelationships(this.projectName).catch(() => [] as ModelRelationshipDto[]),
       ]);
+      this.elementId = e.id;
       this.element.set(e);
       this.version = e.version;
       this.kind.set(e.kind);
-      this.parent.set(e.parent?.id != null ? { id: e.parent.id, name: e.parent.name } : null);
+      this.parent.set(e.parent?.id != null ? { id: e.parent.id, name: e.parent.name, entityKey: e.parent.entityKey } : null);
       this.takeReview(e);
       this.allElements.set(all);
       this.viewsRefresh.update(n => n + 1);
@@ -531,7 +534,7 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
       if (this.isNew()) {
         this.projectService.notifyTreeChanged();
         if (saved) {
-          this.router.navigate(['/projects', this.projectName, 'model', 'elements', saved.id], { replaceUrl: true });
+          this.router.navigate(['/projects', this.projectName, 'model', 'elements', saved.entityKey ?? saved.id], { replaceUrl: true });
         }
         return;
       }

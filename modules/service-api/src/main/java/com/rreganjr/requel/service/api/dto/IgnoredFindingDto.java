@@ -44,6 +44,8 @@ public record IgnoredFindingDto(
         String entityName,
         String propertyName,
         String createdBy,
-        Date dateCreated
+        Date dateCreated,
+        /** #648: the entity's key, for the link to it; null when the entity is gone. */
+        String entityKey
 ) {
 }

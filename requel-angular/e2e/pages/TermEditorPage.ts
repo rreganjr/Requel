@@ -20,7 +20,7 @@ export class TermListPage extends BaseListPage {
 
   async clickTerm(name: string): Promise<void> {
     await this.searchFor(name);
-    await this.clickTableRow(name, /\/terms\/\d+/);
+    await this.clickTableRow(name, /\/terms\/[A-Z]{2}-\w{6}/);
   }
 
   async expectTermInTable(name: string): Promise<void> {
@@ -56,7 +56,7 @@ export class TermEditorPage {
     // Angular navigates with replaceUrl:true (history.replaceState) — no load event fires.
     // waitUntil:'commit' gates only on the URL changing, not on a subsequent load.
     await this.page.getByTestId('term-save').click();
-    await this.page.waitForURL(/\/terms\/\d+/, { waitUntil: 'commit', timeout: 10000 });
+    await this.page.waitForURL(/\/terms\/[A-Z]{2}-\w{6}/, { waitUntil: 'commit', timeout: 10000 });
   }
 
   async save(): Promise<void> {
@@ -146,7 +146,7 @@ export class TermEditorPage {
       .filter({ hasText: name })
       .first()
       .click();
-    await this.page.waitForURL(/\/terms\/\d+/);
+    await this.page.waitForURL(/\/terms\/[A-Z]{2}-\w{6}/);
   }
 
   /** #348: the "Still uses an old name" panel lists this referer under the synonym. */

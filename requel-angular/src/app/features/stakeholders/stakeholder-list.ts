@@ -40,7 +40,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
 
       <app-data-table scrollHeight="flex" [value]="stakeholders()" [columns]="columns" [loading]="loading()"
                       [rowActions]="rowActions" searchPlaceholder="Search stakeholders..."
-                      [globalFilterFields]="['name', 'type', 'userDetails.emailAddress', 'userDetails.teamName']"
+                      [globalFilterFields]="['name', 'type', 'userDetails.emailAddress', 'userDetails.teamName', 'entityKey']"
                       testid="stakeholder-list" (rowClick)="onRowSelect({ data: $event })"
                       emptyTitle="No stakeholders yet"
                       emptyMessage="Add the people and groups with a stake in this project to capture their perspectives."
@@ -90,7 +90,8 @@ export class StakeholderListComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'stakeholders', s.id] },
+      { field: 'name', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'stakeholders', s.entityKey ?? s.id] },
+      { field: 'entityKey', header: 'Key', sortable: true }, // #648
       { field: 'type', header: 'Type', sortable: true, cellTemplate: this.typeCell },
       { field: 'userDetails.teamName', header: 'Team' },
       { field: 'userDetails.emailAddress', header: 'Email' },
@@ -122,7 +123,7 @@ export class StakeholderListComponent implements OnInit {
   onRowSelect(event: { data?: StakeholderDto | StakeholderDto[] }): void {
     const s = Array.isArray(event.data) ? event.data[0] : event.data;
     if (!s) return;
-    this.router.navigate(['/projects', this.projectName, 'stakeholders', s.id]);
+    this.router.navigate(['/projects', this.projectName, 'stakeholders', s.entityKey ?? s.id]);
   }
 
   onNewUserStakeholder(): void {

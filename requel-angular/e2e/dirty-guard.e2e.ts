@@ -39,7 +39,7 @@ test.describe('Dirty guard', () => {
     await page.getByTestId('goal-back').click();
 
     // Guard returned false — navigation cancelled; still on goal editor
-    await expect(page).toHaveURL(/\/goals\/\d+$/);
+    await expect(page).toHaveURL(/\/goals\/[A-Z]{2}-\w{6}$/);
 
     await page.close();
   });

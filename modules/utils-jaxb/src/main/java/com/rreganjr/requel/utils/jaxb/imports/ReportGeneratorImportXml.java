@@ -39,6 +39,10 @@ public class ReportGeneratorImportXml {
     @XmlAttribute(name = "createdBy")
     private String createdBy;
 
+    /** #648: the entity's key; absent in exports from before 2.3. */
+    @XmlAttribute(name = "key")
+    private String entityKey;
+
     /** Issue #275: the bundled generator this one renders, if any. */
     @XmlAttribute(name = "builtin")
     private String builtin;
@@ -55,6 +59,7 @@ public class ReportGeneratorImportXml {
 
     public String getId() { return id; }
     public String getCreatedBy() { return createdBy; }
+    public String getEntityKey() { return entityKey; }
     public String getBuiltin() { return builtin; }
     public String getName() { return name; }
     public String getText() { return text; }

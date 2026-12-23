@@ -58,7 +58,7 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 /** Wording for the stale-version recovery path, so the 409 case reads as recoverable. */
 const STALE_VERSION_MESSAGE =
@@ -268,7 +268,7 @@ const STALE_VERSION_MESSAGE =
           [removeAriaLabel]="goalRemoveAria" [trackBy]="refTrackBy"
           (add)="showGoalSelector = true" (remove)="onRemoveGoal($event)">
           <ng-template #row let-g>
-            <td><a class="entity-link" data-testid="story-goal-link" [routerLink]="['/projects', projectName, 'goals', g.id]">{{ g.name }}</a></td>
+            <td><a class="entity-link" data-testid="story-goal-link" [routerLink]="['/projects', projectName, 'goals', g.entityKey ?? g.id]">{{ g.name }}</a></td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
@@ -285,7 +285,7 @@ const STALE_VERSION_MESSAGE =
           [removeAriaLabel]="actorRemoveAria" [trackBy]="refTrackBy"
           (add)="showActorSelector = true" (remove)="onRemoveActor($event)">
           <ng-template #row let-a>
-            <td><a class="entity-link" data-testid="story-additional-actor-link" [routerLink]="['/projects', projectName, 'actors', a.id]">{{ a.name }}</a></td>
+            <td><a class="entity-link" data-testid="story-additional-actor-link" [routerLink]="['/projects', projectName, 'actors', a.entityKey ?? a.id]">{{ a.name }}</a></td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
@@ -306,7 +306,7 @@ const STALE_VERSION_MESSAGE =
           [removeAriaLabel]="scenarioRemoveAria" [trackBy]="refTrackBy"
           (add)="showScenarioSelector = true" (remove)="onRemoveScenario($event)">
           <ng-template #row let-sc>
-            <td><a class="entity-link" data-testid="story-scenario-link" [routerLink]="['/projects', projectName, 'scenarios', sc.id]">{{ sc.name }}</a></td>
+            <td><a class="entity-link" data-testid="story-scenario-link" [routerLink]="['/projects', projectName, 'scenarios', sc.entityKey ?? sc.id]">{{ sc.name }}</a></td>
           </ng-template>
         </app-relationship-section>
         @if (canEdit() && storyId != null) {
@@ -447,6 +447,8 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
   projectName = '';
   storyId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
@@ -498,13 +500,13 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
       if (!newIsNew) {
         this.isNew.set(false);
-        const parsedId = routeId(idParam);
-        if (parsedId == null) {
+        this.pageRef = itemRef(idParam);
+        if (this.pageRef == null) {
           this.loading.set(false);
           this.notFound.set(true);
           return;
         }
-        this.storyId = parsedId;
+        this.storyId = typeof this.pageRef === 'number' ? this.pageRef : null;
         this.loadStory();
       }
     });
@@ -584,7 +586,8 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       this.notFound.set(false);
     }
     try {
-      const s = await this.storyService.getStory(this.projectName, this.storyId!);
+      const s = await this.storyService.getStory(this.projectName, this.storyId ?? this.pageRef!);
+      this.storyId = s.id;
       // Always take the version. The entity moved on, and holding the stale one guarantees a
       // 409 on the next save.
       this.story.set(s);
@@ -708,7 +711,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   /** Done on the last step: the story is already saved, so just go to it. */
   onWizardFinished(): void {
     if (this.storyId != null) {
-      this.router.navigate(['/projects', this.projectName, 'stories', this.storyId]);
+      this.router.navigate(['/projects', this.projectName, 'stories', this.entityKey() ?? this.storyId]);
     } else {
       this.onBack();
     }
@@ -822,7 +825,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         if (result.success && result.entity) {
           this.projectService.notifyTreeChanged();
           const copy = result.entity as StoryDto;
-          this.router.navigate(['/projects', this.projectName, 'stories', copy.id]);
+          this.router.navigate(['/projects', this.projectName, 'stories', copy.entityKey ?? copy.id]);
         } else {
           this.showError(result.error ?? 'Copy failed.');
         }
@@ -921,7 +924,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       Stakeholder: 'stakeholders', UserStakeholder: 'stakeholders', NonUserStakeholder: 'stakeholders',
     };
     const path = r.entityType ? seg[r.entityType] : undefined;
-    return path && r.id != null ? ['/projects', this.projectName, path, r.id] : null;
+    return path && r.id != null ? ['/projects', this.projectName, path, r.entityKey ?? r.id] : null;
   }
 
   async onGoalSelected(ref: EntityReferenceDto): Promise<void> {

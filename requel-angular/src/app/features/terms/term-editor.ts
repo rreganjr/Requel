@@ -38,7 +38,7 @@ import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { GlossaryTermDto, ReplaceTermTextResultDto, SynonymUseDto } from '../../models/term';
 import { EntityReferenceDto } from '../../models/entity-reference';
-import { entityRoute, routeId } from '../../shared/entity-routes';
+import { entityRoute, ItemRef, itemRef } from '../../shared/entity-routes';
 import { TermService } from '../../core/term.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
@@ -189,7 +189,7 @@ const SEPARATOR = '; ';
                 </ng-template>
                 <ng-template #body let-a>
                   <tr class="clickable-row" data-testid="term-alternate-row"
-                      (click)="navigateToTerm(a.id)">
+                      (click)="navigateToTerm(a)">
                     <td>{{ a.name }}</td>
                   </tr>
                 </ng-template>
@@ -345,7 +345,7 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   protected version: number | null = null;
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
-  private lastTermId: number | null = null;
+  private lastTermRef: ItemRef | null = null;
   canonicalOptions = signal<{ label: string; value: number }[]>([]);
 
   /**
@@ -423,17 +423,17 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
       await this.permissionService.loadForProject(this.projectName);
 
-      const parsedId = routeId(idParam);
-      if (!newIsNew && parsedId == null) {
+      const ref = itemRef(idParam);
+      if (!newIsNew && ref == null) {
         this.loading.set(false);
         this.notFound.set(true);
         return;
       }
       // Load all terms for canonical selector (before loading detail)
-      await this.loadCanonicalOptions(newIsNew ? null : parsedId);
+      await this.loadCanonicalOptions(newIsNew ? null : ref);
 
       if (!newIsNew) {
-        await this.loadTerm(parsedId!);
+        await this.loadTerm(ref!);
       }
     });
   }
@@ -446,8 +446,8 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   async reloadFromExternalChange(): Promise<void> {
     this.updateAvailable.set(false);
     this.form.markAsPristine();
-    if (this.lastTermId != null) {
-      await this.loadTerm(this.lastTermId, false);
+    if (this.lastTermRef != null) {
+      await this.loadTerm(this.lastTermRef, false);
     }
     this.announcer.announce('Term reloaded.');
   }
@@ -479,12 +479,12 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
     }
   }
 
-  private async loadCanonicalOptions(excludeId: number | null): Promise<void> {
+  private async loadCanonicalOptions(exclude: ItemRef | null): Promise<void> {
     try {
       const all = await this.termService.listTerms(this.projectName);
       this.canonicalOptions.set(
         all
-          .filter(t => t.id !== excludeId)
+          .filter(t => exclude == null || (t.id !== exclude && t.entityKey !== exclude))
           .map(t => ({ label: t.name, value: t.id }))
       );
     } catch {
@@ -513,8 +513,8 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
    */
   /** Re-run the last attempted load; wired to the error state's (retry) output. */
   retryLoad(): void {
-    if (this.lastTermId != null) {
-      void this.loadTerm(this.lastTermId);
+    if (this.lastTermRef != null) {
+      void this.loadTerm(this.lastTermRef);
     }
   }
 
@@ -523,15 +523,15 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
    *                 post-save refetch and the SSE refresh, where blanking the form the user is
    *                 looking at would be worse than a stale moment. Mirrors `scenario-editor`.
    */
-  private async loadTerm(id: number, skeleton = true): Promise<void> {
-    this.lastTermId = id;
+  private async loadTerm(ref: ItemRef, skeleton = true): Promise<void> {
+    this.lastTermRef = ref;
     if (skeleton) {
       this.loading.set(true);
       this.loadError.set(null);
       this.notFound.set(false);
     }
     try {
-      const t = await this.termService.getTerm(this.projectName, id);
+      const t = await this.termService.getTerm(this.projectName, ref);
       this.term.set(t);
       this.termId.set(t.id);
       this.version = t.version;
@@ -559,6 +559,7 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         this.loading.set(false);
       }
     }
+    const id = this.termId();
     if (id && !this.sseBound) {
       void this.eventStreamService.addSubscription('GlossaryTerm', id);
       this.sseBound = true;
@@ -620,7 +621,7 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       if (this.isNew() && saved?.id) {
         this.form.patchValue({ name: trimmedName });
         this.form.markAsPristine();
-        this.router.navigate(['/projects', this.projectName, 'terms', saved.id], { replaceUrl: true });
+        this.router.navigate(['/projects', this.projectName, 'terms', saved.entityKey ?? saved.id], { replaceUrl: true });
       } else {
         // Mark pristine BEFORE the refetch. The load method only adopts server state into the
         // form when the form has nothing unsaved (#185), and what was "unsaved" a moment ago is
@@ -670,7 +671,7 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   }
 
   refererLink(r: EntityReferenceDto): string[] | null {
-    return entityRoute(this.projectName, r.entityType, r.id);
+    return entityRoute(this.projectName, r.entityType, r.id, r.entityKey);
   }
 
   /**
@@ -721,8 +722,8 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
     return parts.join(' ');
   }
 
-  navigateToTerm(termId: number): void {
-    this.router.navigate(['/projects', this.projectName, 'terms', termId]);
+  navigateToTerm(term: EntityReferenceDto): void {
+    void this.router.navigate(['/projects', this.projectName, 'terms', term.entityKey ?? term.id]);
   }
 
   onBack(): void {

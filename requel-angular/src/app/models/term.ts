@@ -29,6 +29,8 @@ export interface GlossaryTermDto {
   createdBy: string | null;
   canonicalTermId: number | null;
   canonicalTermName: string | null;
+  /** #648: the preferred term's key, for the link to it. */
+  canonicalTermKey?: string | null;
   alternateTerms: EntityReferenceDto[] | null;
   referers: EntityReferenceDto[] | null;
   /**

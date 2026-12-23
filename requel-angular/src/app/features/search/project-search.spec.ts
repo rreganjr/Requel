@@ -143,6 +143,17 @@ describe('ProjectSearchComponent (#504)', () => {
       .toEqual(['/projects', 'Acme']);
   });
 
+  it('#648: links by key, an issue by the key of what it is on, and shows every type the server finds', async () => {
+    const element: ProjectSearchResult = { ...GOAL, entityType: 'SolutionElement', id: 5, entityKey: 'SE-7Q2K9M' };
+    const relationship: ProjectSearchResult = { ...GOAL, entityType: 'ModelRelationship', id: 6, entityKey: 'RL-7Q2K9M' };
+    const report: ProjectSearchResult = { ...GOAL, entityType: 'ReportGenerator', id: 7, entityKey: 'RP-7Q2K9M' };
+    search.mockResolvedValue(page([element, relationship, report, { ...ISSUE, onEntityKey: 'GO-7Q2K9M' }]));
+    const fixture = await open({ q: 'login' });
+    expect(all(fixture, 'search-result-link').map(a => a.getAttribute('href'))).toEqual([
+      '/projects/Acme/model/elements/SE-7Q2K9M', '/projects/Acme/model/relationships/RL-7Q2K9M',
+      '/projects/Acme/reports/RP-7Q2K9M', '/projects/Acme/goals/GO-7Q2K9M']);
+  });
+
   it('filters to a type and keeps every type counted', async () => {
     search.mockImplementation((_name: string, _q: string, options: { type?: string }) =>
       Promise.resolve(options.type ? page([GOAL], 1, { Goal: 1 }) : page([GOAL, STORY])));

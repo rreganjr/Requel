@@ -60,7 +60,7 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 /** Wording for the stale-version recovery path, so the 409 case reads as recoverable. */
 const STALE_VERSION_MESSAGE =
@@ -281,7 +281,7 @@ const STALE_VERSION_MESSAGE =
           [removeAriaLabel]="relationRemoveAria" [trackBy]="relationTrackBy"
           (add)="showRelationSelector = true" (remove)="onDeleteRelation($event)">
           <ng-template #row let-r>
-            <td><a class="entity-link" [routerLink]="['/projects', projectName, 'goals', r.goalId]">{{ r.goalName }}</a></td>
+            <td><a class="entity-link" [routerLink]="['/projects', projectName, 'goals', r.goalKey ?? r.goalId]">{{ r.goalName }}</a></td>
             <td data-testid="goal-relation-type">{{ relationLabel(r) }}</td>
           </ng-template>
         </app-relationship-section>
@@ -295,7 +295,7 @@ const STALE_VERSION_MESSAGE =
           emptyText="No goals relate to this one."
           [trackBy]="relationTrackBy">
           <ng-template #row let-r>
-            <td><a class="entity-link" [routerLink]="['/projects', projectName, 'goals', r.goalId]">{{ r.goalName }}</a></td>
+            <td><a class="entity-link" [routerLink]="['/projects', projectName, 'goals', r.goalKey ?? r.goalId]">{{ r.goalName }}</a></td>
             <td data-testid="goal-related-to-type">{{ relationInverseLabel(r) }}</td>
           </ng-template>
         </app-relationship-section>
@@ -398,7 +398,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       Stakeholder: 'stakeholders', UserStakeholder: 'stakeholders', NonUserStakeholder: 'stakeholders',
     };
     const path = r.entityType ? seg[r.entityType] : undefined;
-    return path && r.id != null ? ['/projects', this.projectName, path, r.id] : null;
+    return path && r.id != null ? ['/projects', this.projectName, path, r.entityKey ?? r.id] : null;
   }
   /** Accessible name for each relation's remove button. */
   relationRemoveAria = (r: GoalRelationDto): string => 'Remove relation to ' + r.goalName;
@@ -438,6 +438,8 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
   projectName = '';
   goalId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
@@ -485,13 +487,13 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
       if (!newIsNew) {
         this.isNew.set(false);
-        const parsedId = routeId(idParam);
-        if (parsedId == null) {
+        this.pageRef = itemRef(idParam);
+        if (this.pageRef == null) {
           this.loading.set(false);
           this.notFound.set(true);
           return;
         }
-        this.goalId = parsedId;
+        this.goalId = typeof this.pageRef === 'number' ? this.pageRef : null;
         this.loadGoal();
       }
     });
@@ -598,7 +600,8 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       this.notFound.set(false);
     }
     try {
-      const g = await this.goalService.getGoal(this.projectName, this.goalId!);
+      const g = await this.goalService.getGoal(this.projectName, this.goalId ?? this.pageRef!);
+      this.goalId = g.id;
       // Always take the version. The entity moved on, and holding the stale one guarantees a
       // 409 on the user's next save.
       this.goal.set(g);
@@ -691,7 +694,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   /** Done on the last step: the goal is already saved, so just go to it. */
   onWizardFinished(): void {
     if (this.goalId != null) {
-      this.router.navigate(['/projects', this.projectName, 'goals', this.goalId]);
+      this.router.navigate(['/projects', this.projectName, 'goals', this.entityKey() ?? this.goalId]);
     } else {
       this.onBack();
     }
@@ -798,7 +801,7 @@ export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         if (result.success && result.entity) {
           this.projectService.notifyTreeChanged();
           const copy = result.entity as GoalDto;
-          this.router.navigate(['/projects', this.projectName, 'goals', copy.id]);
+          this.router.navigate(['/projects', this.projectName, 'goals', copy.entityKey ?? copy.id]);
         } else {
           this.showError(result.error ?? 'Copy failed.');
         }

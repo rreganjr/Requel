@@ -25,6 +25,7 @@ import { ReportGeneratorDto } from '../models/report';
 import { CommandService } from './command.service';
 import { AuthService } from './auth.service';
 import { projectApiUrl } from './api-url';
+import { ItemRef } from '../shared/entity-routes';
 
 /**
  * #275: a report run that failed. {@link serverMessage} is the server's reason when it gave one
@@ -50,7 +51,7 @@ export class ReportService {
     return firstValueFrom(this.http.get<ReportGeneratorDto[]>(projectApiUrl(projectName, 'reports')));
   }
 
-  getReport(projectName: string, reportId: number): Promise<ReportGeneratorDto> {
+  getReport(projectName: string, reportId: ItemRef): Promise<ReportGeneratorDto> {
     return firstValueFrom(this.http.get<ReportGeneratorDto>(projectApiUrl(projectName, 'reports', reportId)));
   }
 

@@ -145,6 +145,7 @@ As of #146 the app has **no** remaining hand-rolled instances of these — keep 
 |------------------|-----|
 | A page title + actions row | `app-page-header` |
 | An entity editor's header, banners, load states and Annotations/Sources sections | `app-entity-editor` |
+| A link to an item's page | `entityRoute(projectName, entityType, id, entityKey)` in `shared/entity-routes.ts`, or `item.entityKey ?? item.id` as the last segment of a `routerLink`. The key keeps the link working after an import or a restore; a link by id still opens the item, then the address changes to its key. |
 | A Save/Cancel button row | `app-editor-actions` |
 | A list/table screen frame | `app-list-page` |
 | A data table (sort/search/paginate/row actions/name links) | `app-data-table` |

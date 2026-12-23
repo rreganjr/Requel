@@ -1281,6 +1281,62 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(byName.get("Buyer" + suffix).getChosenKind()).isNull();
 	}
 
+	/**
+	 * #648 (AC): a user stakeholder's, a non-user stakeholder's and a report's keys are exported,
+	 * match the schema and come back on import; a file without them imports and gets new ones.
+	 */
+	@Test
+	@Transactional
+	void stakeholderAndReportKeysRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		com.rreganjr.requel.project.command.EditReportGeneratorCommand report = projectCommandFactory
+				.newEditReportGeneratorCommand();
+		report.setEditedBy(projectUser);
+		report.setProjectOrDomain(originalProject);
+		report.setName("Summary " + UUID.randomUUID());
+		report.setText("<xsl:stylesheet version=\"1.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"/>");
+		// the command leaves the open transaction's copy of the project's reports as it was
+		com.rreganjr.requel.project.ReportGenerator summary = commandHandler.execute(report).getReportGenerator();
+		entityManager.find(com.rreganjr.requel.project.impl.ProjectImpl.class, originalProject.getId())
+				.getReportGenerators().add(entityManager.find(
+						com.rreganjr.requel.project.impl.ReportGeneratorImpl.class, summary.getId()));
+		entityManager.flush();
+		Set<String> stakeholderKeys = keysOf(originalProject.getStakeholders());
+		Set<String> reportKeys = keysOf(originalProject.getReportGenerators());
+		assertThat(stakeholderKeys).hasSizeGreaterThanOrEqualTo(2).allMatch(k -> k.startsWith("SH-"));
+		assertThat(reportKeys).isNotEmpty().allMatch(k -> k.startsWith("RP-"));
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported XML").containsPattern("<(\\w+:)?user-stakeholder [^>]*key=\"SH-")
+				.containsPattern("<(\\w+:)?nonuser-stakeholder [^>]*key=\"SH-")
+				.containsPattern("<(\\w+:)?report [^>]*key=\"RP-");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Keys " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		assertThat(keysOf(reimported.getStakeholders())).containsAll(stakeholderKeys);
+		assertThat(keysOf(reimported.getReportGenerators())).containsAll(reportKeys);
+
+		byte[] older = xml.replaceAll(" key=\"(SH|RP)-[0-9A-Z]{6}\"", "").getBytes(StandardCharsets.UTF_8);
+		assertXmlMatchesProjectSchema(older);
+		Project fromOlder = importProject(older, projectUser,
+				originalProject.getName() + " Older " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		assertThat(keysOf(fromOlder.getStakeholders())).hasSameSizeAs(fromOlder.getStakeholders())
+				.allMatch(k -> k.startsWith("SH-")).doesNotContainAnyElementsOf(stakeholderKeys);
+		assertThat(keysOf(fromOlder.getReportGenerators())).hasSameSizeAs(fromOlder.getReportGenerators())
+				.allMatch(k -> k.startsWith("RP-")).doesNotContainAnyElementsOf(reportKeys);
+	}
+
+	private static Set<String> keysOf(java.util.Collection<? extends com.rreganjr.requel.project.Keyed> entities) {
+		return entities.stream().map(com.rreganjr.requel.project.Keyed::getEntityKey)
+				.collect(java.util.stream.Collectors.toSet());
+	}
+
 	private void setKind(Actor actor, com.rreganjr.requel.project.ActorKind kind, User user) throws Exception {
 		com.rreganjr.requel.project.command.EditActorCommand command = projectCommandFactory
 				.newEditActorCommand();

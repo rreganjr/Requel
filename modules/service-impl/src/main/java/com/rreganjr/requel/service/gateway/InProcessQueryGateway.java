@@ -118,15 +118,16 @@ public class InProcessQueryGateway implements QueryGateway {
 
 	@Override
 	public Object getEntity(String projectName, String entityType, long entityId) {
+		String id = String.valueOf(entityId);
 		ResponseEntity<?> response = switch (entityType) {
-			case "Goal" -> projectQueryController.getGoal(projectName, entityId);
-			case "Story" -> projectQueryController.getStory(projectName, entityId);
-			case "Actor" -> projectQueryController.getActor(projectName, entityId);
-			case "UseCase" -> projectQueryController.getUseCase(projectName, entityId);
-			case "Scenario" -> projectQueryController.getScenario(projectName, entityId);
-			case "GlossaryTerm" -> projectQueryController.getTerm(projectName, entityId);
-			case "SolutionElement" -> projectQueryController.getSolutionElement(projectName, entityId); // #582
-			case "ModelRelationship" -> projectQueryController.getModelRelationship(projectName, entityId); // #583
+			case "Goal" -> projectQueryController.getGoal(projectName, id);
+			case "Story" -> projectQueryController.getStory(projectName, id);
+			case "Actor" -> projectQueryController.getActor(projectName, id);
+			case "UseCase" -> projectQueryController.getUseCase(projectName, id);
+			case "Scenario" -> projectQueryController.getScenario(projectName, id);
+			case "GlossaryTerm" -> projectQueryController.getTerm(projectName, id);
+			case "SolutionElement" -> projectQueryController.getSolutionElement(projectName, id); // #582
+			case "ModelRelationship" -> projectQueryController.getModelRelationship(projectName, id); // #583
 			default -> throw new IllegalArgumentException("Unsupported entity type: " + entityType);
 		};
 		return unwrap(response);
@@ -155,7 +156,7 @@ public class InProcessQueryGateway implements QueryGateway {
 			List<EntityReferenceDto> scenarios = new ArrayList<>();
 			if (useCase.scenarioId() != null) {
 				scenarios.add(new EntityReferenceDto("Scenario", useCase.scenarioId(),
-						useCase.scenarioName()));
+						useCase.scenarioName(), useCase.scenarioKey()));
 			}
 			scenarios.addAll(refs("Scenario", useCase.additionalScenarios(), ScenarioDto::id,
 					ScenarioDto::name, ScenarioDto::entityKey));
@@ -165,7 +166,8 @@ public class InProcessQueryGateway implements QueryGateway {
 		} else if (entity instanceof GlossaryTermDto term) {
 			if (term.canonicalTermId() != null) {
 				neighbors.put("canonicalTerm", List.of(new EntityReferenceDto("GlossaryTerm",
-						term.canonicalTermId(), term.canonicalTermName())));
+						term.canonicalTermId(), term.canonicalTermName(),
+						term.canonicalTermKey())));
 			}
 			neighbors.put("alternateTerms", nullToEmpty(term.alternateTerms()));
 			neighbors.put("referers", nullToEmpty(term.referers()));
@@ -223,7 +225,8 @@ public class InProcessQueryGateway implements QueryGateway {
 		}
 		List<EntityReferenceDto> refs = new ArrayList<>(relations.size());
 		for (GoalRelationDto relation : relations) {
-			refs.add(new EntityReferenceDto("Goal", relation.goalId(), relation.goalName()));
+			refs.add(new EntityReferenceDto("Goal", relation.goalId(), relation.goalName(),
+					relation.goalKey()));
 		}
 		return refs;
 	}
@@ -314,7 +317,7 @@ public class InProcessQueryGateway implements QueryGateway {
 					"A " + type + " diagram needs a use case: its id or key.");
 		}
 		return diagram(projectQueryController.getUseCaseScenarioDiagram(projectName,
-				useCaseId(projectName, useCase.trim()), type, format, scenarioId));
+				String.valueOf(useCaseId(projectName, useCase.trim())), type, format, scenarioId));
 	}
 
 	/** #575: a 400 keeps its message (unknown type or format), so the caller can fix the call. */
@@ -336,8 +339,9 @@ public class InProcessQueryGateway implements QueryGateway {
 	 */
 	private Long entityId(String projectName, String idOrKey, String entityType, String what,
 			String argument, String keyPrefix) {
-		if (idOrKey.chars().allMatch(Character::isDigit)) {
-			return Long.valueOf(idOrKey);
+		java.util.Optional<Long> id = com.rreganjr.requel.project.EntityKeys.idOf(idOrKey);
+		if (id.isPresent()) {
+			return id.get();
 		}
 		EntityReferenceDto entity;
 		try {

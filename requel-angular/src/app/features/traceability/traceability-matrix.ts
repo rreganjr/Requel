@@ -55,7 +55,7 @@ import { goalsParams, traceRoute } from './trace-links';
         @if (goal.entityKey) {
           <code class="rq-key" data-testid="trace-goal-key">{{ goal.entityKey }}</code>
         }
-        <a [routerLink]="linkFor({ entityType: 'Goal', id: goal.id, name: goal.name })"
+        <a [routerLink]="linkFor({ entityType: 'Goal', id: goal.id, name: goal.name, entityKey: goal.entityKey })"
            data-testid="trace-goal-link">{{ goal.name }}</a>
         @if (goal.status === 'CONSTRAINT') {
           <app-tag tone="neutral" icon="pi pi-lock" label="Constraint" data-testid="trace-constraint"
@@ -139,6 +139,6 @@ export class TraceabilityMatrixComponent implements OnInit {
   }
 
   linkFor(ref: EntityReferenceDto): string[] | null {
-    return entityRoute(this.projectName(), ref.entityType, ref.id ?? null);
+    return entityRoute(this.projectName(), ref.entityType, ref.id ?? null, ref.entityKey);
   }
 }

@@ -23,7 +23,7 @@ export class GoalListPage extends BaseListPage {
     await this.searchFor(name);
     // BaseListPage's readySelector defaults to '#name', which the goal editor no longer
     // has — since #158 its form is app-field rows with generated ids.
-    await this.clickTableRow(name, /\/goals\/\d+/, '[data-testid="goal-name"]');
+    await this.clickTableRow(name, /\/goals\/[A-Z]{2}-\w{6}/, '[data-testid="goal-name"]');
   }
 
   async expectGoalInTable(name: string): Promise<void> {
@@ -91,7 +91,7 @@ export class GoalEditorPage {
     if (await this.wizard.isPresent()) {
       await this.commitDetails();
       await this.wizard.skipToStep('relations');
-      await this.wizard.finish(/\/goals\/\d+/);
+      await this.wizard.finish(/\/goals\/[A-Z]{2}-\w{6}/);
       return;
     }
     const [response] = await Promise.all([

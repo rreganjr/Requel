@@ -158,7 +158,7 @@ describe('SolutionElementEditorComponent (#584)', () => {
       projectName: 'proj1', solutionElementId: null, name: 'API', description: '',
       kind: 'CONTAINER', parentId: 1, technology: 'Spring Boot',
     });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'elements', 12], { replaceUrl: true });
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'elements', 'SE-7Q2K9M'], { replaceUrl: true });
   });
 
   it('creates a system with no parent, and external when ticked', async () => {
@@ -223,6 +223,16 @@ describe('SolutionElementEditorComponent (#584)', () => {
     expect(commands.execute).toHaveBeenCalledWith('DeleteSolutionElement',
       { projectName: 'proj1', solutionElementId: 2, version: 3 });
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model']);
+  });
+
+  it('#648: opens by key, and reads by the id after that', async () => {
+    paramMap$.next(convertToParamMap({ name: 'proj1', elementId: 'SE-7Q2K9M' }));
+    await render();
+    expect(elements.getElement).toHaveBeenLastCalledWith('proj1', 'SE-7Q2K9M');
+    expect(comp.elementId).toBe(2);
+    comp.onIssueResolved();
+    await flush();
+    expect(elements.getElement).toHaveBeenLastCalledWith('proj1', 2);
   });
 
   it('says so when the element is gone', async () => {

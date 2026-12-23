@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures/auth';
 import {
   createProject, deleteProject, createScenario, setScenarioSteps, useExistingSteps, addIssue,
+  itemKey,
 } from './fixtures/api-helper';
 
 // #505: the overview's Steps card opens the steps list; "Has open issues" and "Shared" filter it;
@@ -50,7 +51,7 @@ test.describe('Steps list (#505)', () => {
     await expect(rows.first()).toContainText(`Clerk enters the order ${ts}`);
 
     await rows.first().click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${sharedId}$`));
+    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${await itemKey(request, PROJECT_NAME, 'steps', sharedId)}$`));
     await expect(page.getByTestId('step-used-in-row')).toHaveCount(2);
 
     await page.getByTestId('step-back').click();

@@ -45,7 +45,7 @@ import { ActorService } from '../../core/actor.service';
 import { actorRoleChoices, actorRoleFieldsOf, fromActorRoleChoice, readsAs, toActorRoleChoice } from '../../shared/actor-role';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 const STEP_TYPE_OPTIONS = [
   { label: 'Primary', value: 'Primary' },
@@ -137,7 +137,7 @@ const STEP_TYPE_OPTIONS = [
               @for (s of usedIn(); track s.id) {
                 <li data-testid="step-used-in-row">
                   <a class="entity-link" data-testid="step-used-in-link"
-                     [routerLink]="['/projects', projectName, 'scenarios', s.id]">{{ s.name }}</a>
+                     [routerLink]="['/projects', projectName, 'scenarios', s.entityKey ?? s.id]">{{ s.name }}</a>
                 </li>
               } @empty {
                 <li class="empty">Not used by any scenario.</li>
@@ -229,6 +229,8 @@ export class StepEditorComponent implements OnInit, DirtyCheckable {
   });
 
   projectName = '';
+  /** #648: the id or key of the last load, for a retry. */
+  private pageRef: ItemRef | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
 
@@ -248,17 +250,17 @@ export class StepEditorComponent implements OnInit, DirtyCheckable {
       .subscribe(() => this.formValue.set(this.form.getRawValue()));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
-      const id = routeId(params.get('stepId'));
+      const ref = itemRef(params.get('stepId'));
       void this.actorService.listActors(this.projectName)
         .then(actors => this.actorNames.set(actors.map(a => a.name)))
         .catch(() => this.actorNames.set([]));
       await this.permissionService.loadForProject(this.projectName);
-      if (id == null) {
+      if (ref == null) {
         this.loading.set(false);
         this.notFound.set(true);
         return;
       }
-      await this.loadStep(id);
+      await this.loadStep(ref);
       this.bindEvents();
     });
   }
@@ -268,22 +270,24 @@ export class StepEditorComponent implements OnInit, DirtyCheckable {
   }
 
   retryLoad(): void {
-    const id = this.stepId();
-    if (id != null) {
-      void this.loadStep(id);
+    if (this.pageRef != null) {
+      void this.loadStep(this.pageRef);
     }
   }
 
   /** Adopts the server state into the form only when nothing is unsaved, as the other editors do. */
-  private async loadStep(id: number, skeleton = true): Promise<void> {
-    this.stepId.set(id);
+  private async loadStep(ref: ItemRef, skeleton = true): Promise<void> {
+    this.pageRef = ref;
+    // #648: a key names the step until the read says which id it has.
+    this.stepId.set(typeof ref === 'number' ? ref : null);
     if (skeleton) {
       this.loading.set(true);
       this.loadError.set(null);
       this.notFound.set(false);
     }
     try {
-      const step = await this.scenarioService.getStep(this.projectName, id);
+      const step = await this.scenarioService.getStep(this.projectName, ref);
+      this.stepId.set(step.id);
       this.step.set(step);
       if (!this.hasUnsavedChanges()) {
         this.stepName.set(step.displayName ?? step.name);
@@ -394,7 +398,7 @@ export class StepEditorComponent implements OnInit, DirtyCheckable {
     }
     const used = this.usedIn();
     if (used.length === 1) {
-      this.router.navigate(['/projects', this.projectName, 'scenarios', used[0].id]);
+      this.router.navigate(['/projects', this.projectName, 'scenarios', used[0].entityKey ?? used[0].id]);
     } else {
       history.back();
     }

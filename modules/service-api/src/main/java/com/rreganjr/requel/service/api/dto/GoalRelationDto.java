@@ -37,6 +37,8 @@ public record GoalRelationDto(
         int version,
         Long goalId,
         String goalName,
-        String relationType
+        String relationType,
+        /** #648: the key of the goal at the other end, for the link to it. */
+        String goalKey
 ) {
 }

@@ -113,7 +113,7 @@ export class EntityEditorBodyDirective {
         <app-card>
           <div class="not-found" [attr.data-testid]="testid() + '-not-found'">
             <p class="not-found__message">
-              There is no {{ noun() }} with this id. It may have been deleted, or the link may be out of date.
+              There is no {{ noun() }} at this address. It may have been deleted, or the link may be out of date.
             </p>
             @if (listLink(); as link) {
               <a [routerLink]="link" [attr.data-testid]="testid() + '-not-found-list'">{{ listLabel() }}</a>

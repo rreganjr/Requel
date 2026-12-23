@@ -2,6 +2,7 @@ import { test, expect } from './fixtures/auth';
 import {
   createProject, deleteProject, createActor, createGoal, createUseCase, addGoalToUseCase,
   createSolutionElement, createModelRelationship,
+  itemKey,
 } from './fixtures/api-helper';
 
 // #586: the solution side of traceability. A goal's row shows the elements and relationships
@@ -67,7 +68,7 @@ test.describe('Traceability: the solution model (#586)', () => {
 
     // The gap's link opens the element.
     await page.getByTestId('trace-gap-ELEMENT_WITHOUT_USE_CASE').getByRole('link', { name: ledger.name }).click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/model/elements/${ledger.id}$`));
+    await page.waitForURL(new RegExp(`/projects/${enc}/model/elements/${await itemKey(request, PROJECT_NAME, 'solution-elements', ledger.id)}$`));
 
     await page.close();
   });

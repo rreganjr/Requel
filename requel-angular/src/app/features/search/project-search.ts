@@ -290,8 +290,9 @@ export class ProjectSearchComponent implements OnInit {
   }
 
   routeFor(r: ProjectSearchResult): (string | number)[] | null {
-    const [type, id] = r.entityType === 'Issue' ? [r.onEntityType, r.onEntityId] : [r.entityType, r.id];
-    return type ? entityRoute(this.projectName(), type, id ?? null) : null;
+    const [type, id, key] = r.entityType === 'Issue' ? [r.onEntityType, r.onEntityId, r.onEntityKey]
+      : [r.entityType, r.id, r.entityKey];
+    return type ? entityRoute(this.projectName(), type, id ?? null, key) : null;
   }
 
   /** #609: an issue on the project opens the overview at its notes and issues. */

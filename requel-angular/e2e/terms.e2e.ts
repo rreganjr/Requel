@@ -1,6 +1,8 @@
 import { test, expect } from './fixtures/auth';
 import {
-  createProject, deleteProject, createTerm, deleteTerm, getTermDetail, TermFixture
+  createProject, deleteProject, createTerm, deleteTerm, getTermDetail, TermFixture,
+  itemIdFromUrl,
+  itemKey,
 } from './fixtures/api-helper';
 import { TermListPage, TermEditorPage } from './pages/TermEditorPage';
 import { reloadAndWaitForGet, gotoAndWaitForGet } from './helpers/navigation';
@@ -25,7 +27,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Glossary term management', () => {
 
-  test('create term → appears in term list', async ({ adminContext }) => {
+  test('create term → appears in term list', async ({ adminContext, request }) => {
     const termName = `e2e-term-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const listPage = new TermListPage(page);
@@ -40,11 +42,7 @@ test.describe('Glossary term management', () => {
     // race with waitForResponse (waitForResponse is reserved for edit-in-place saves)
     await editorPage.saveNew();
 
-    const url = page.url();
-    const idMatch = url.match(/\/terms\/(\d+)/);
-    if (idMatch) {
-      termToCleanup = { id: parseInt(idMatch[1], 10), version: 0, name: termName, projectName: PROJECT_NAME };
-    }
+    termToCleanup = { id: await itemIdFromUrl(request, page.url()), version: 0, name: termName, projectName: PROJECT_NAME };
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectTermInTable(termName);
@@ -68,7 +66,7 @@ test.describe('Glossary term management', () => {
     await editorPage.fillText(newText);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/terms\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/terms\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectTextValue(newText);
 
     await page.close();
@@ -194,8 +192,8 @@ test.describe('Glossary term management', () => {
     await editorPage.expectAlternateTermInTable(alternateName);
     await editorPage.clickAlternateTerm(alternateName);
 
-    // Now on the alternate's editor — the URL has switched to /terms/<alternate.id>.
-    await expect(page).toHaveURL(new RegExp(`/terms/${alternate.id}$`));
+    // Now on the alternate's editor — the URL has switched to the alternate's key (#648).
+    await expect(page).toHaveURL(new RegExp(`/terms/${await itemKey(request, PROJECT_NAME, 'terms', alternate.id)}$`));
     await editorPage.expectNameValue(alternateName);
 
     // Manual cleanup of the alternate (it would block deleting canonical otherwise
@@ -229,7 +227,7 @@ test.describe('Glossary term management', () => {
     await editorPage.selectCanonicalTerm(aName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/terms\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/terms\/[A-Z]{2}-\w{6}$/.test(r.url()));
 
     // Confirm the relation persisted at the API layer first — gives a clear
     // diagnostic if the UI assertion later fails (so we know whether the bug
@@ -299,7 +297,7 @@ test.describe('Clearing the definition (#316)', () => {
     await editorPage.fillText('');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/terms\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/terms\/[A-Z]{2}-\w{6}$/.test(r.url()));
     // The name check waits for the form to populate, so the empty check can't pass early.
     await editorPage.expectNameValue(termName);
     await editorPage.expectTextValue('');
@@ -323,7 +321,7 @@ test.describe('Renaming a term (#348)', () => {
     await editorPage.save();
     await editorPage.expectAlternateTermInTable('Dry-run event');
 
-    await reloadAndWaitForGet(page, r => /\/terms\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/terms\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectNameValue('Dry-run webinar');
     await editorPage.expectAlternateTermInTable('Dry-run event');
 
@@ -349,7 +347,8 @@ test.describe('Renaming a term (#348)', () => {
     let replaced = false;
     let sent: unknown = null;
     const page = await adminContext.newPage();
-    await page.route(`**/api/projects/${encodeURIComponent(PROJECT_NAME)}/terms/${term.id}`, async route => {
+    // The page reads the term by its key first and by its id after that (#648).
+    await page.route(`**/api/projects/${encodeURIComponent(PROJECT_NAME)}/terms/*`, async route => {
       const response = await route.fetch();
       const detail = await response.json();
       await route.fulfill({ response, json: { ...detail,

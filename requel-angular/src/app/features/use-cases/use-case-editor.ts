@@ -68,7 +68,7 @@ import { readsAs } from '../../shared/actor-role';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { UseCaseDiagramsComponent } from './use-case-diagrams';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 
 /** Joins page-level violations that resolved to no control. */
@@ -200,7 +200,7 @@ const STALE_VERSION_MESSAGE =
                     <li data-testid="use-case-realized-by-row">
                       <!-- #584: each row opens the relationship's editor. -->
                       <a class="entity-link" data-testid="use-case-realized-by-link"
-                         [routerLink]="['/projects', projectName, 'model', 'relationships', r.id]">{{ r.from.name }} &rarr; {{ r.to.name }}</a>
+                         [routerLink]="['/projects', projectName, 'model', 'relationships', r.entityKey ?? r.id]">{{ r.from.name }} &rarr; {{ r.to.name }}</a>
                       @if (r.technology) {
                         <span class="technology"> &middot; {{ r.technology }}</span>
                       }
@@ -324,14 +324,14 @@ const STALE_VERSION_MESSAGE =
             <div class="primary-scenario-card" data-testid="use-case-primary-scenario-card">
               <div class="primary-scenario-name" data-testid="use-case-primary-scenario-name">
                 <a class="entity-link" data-testid="use-case-primary-scenario-link"
-                   [routerLink]="['/projects', projectName, 'scenarios', useCase()!.scenarioId!]">
+                   [routerLink]="['/projects', projectName, 'scenarios', useCase()!.scenarioKey ?? useCase()!.scenarioId!]">
                   {{ useCase()!.scenarioName ?? 'Primary Scenario' }}
                 </a>
                 <span class="step-count">({{ useCase()!.scenarioStepCount ?? 0 }} steps)</span>
                 <p-button label="Open in Editor" icon="pi pi-arrow-right" size="small"
                           data-testid="use-case-open-primary-scenario"
                           severity="secondary" [outlined]="true"
-                          (onClick)="navigateTo('scenarios', useCase()!.scenarioId!)" />
+                          (onClick)="navigateTo('scenarios', useCase()!.scenarioKey ?? useCase()!.scenarioId!)" />
               </div>
               @if (primaryScenario()?.steps?.length) {
                 <p-table [value]="primaryScenario()!.steps!" styleClass="p-datatable-sm" [rowHover]="false">
@@ -365,7 +365,7 @@ const STALE_VERSION_MESSAGE =
             (add)="showScenarioSelector = true" (remove)="removeScenario($event)">
             <ng-template #row let-s>
               <td><a class="entity-link" data-testid="use-case-scenario-link"
-                     [routerLink]="['/projects', projectName, 'scenarios', s.id]">{{ s.displayName ?? s.name }}</a></td>
+                     [routerLink]="['/projects', projectName, 'scenarios', s.entityKey ?? s.id]">{{ s.displayName ?? s.name }}</a></td>
               <td>{{ s.scenarioType }}</td>
             </ng-template>
           </app-relationship-section>
@@ -386,7 +386,7 @@ const STALE_VERSION_MESSAGE =
           <ng-template #row let-goal>
             <td>
               <a class="entity-link" data-testid="use-case-goal-link"
-                 [routerLink]="['/projects', projectName, 'goals', goal.id]">{{ goal.name }}</a>
+                 [routerLink]="['/projects', projectName, 'goals', goal.entityKey ?? goal.id]">{{ goal.name }}</a>
             </td>
           </ng-template>
         </app-relationship-section>
@@ -406,7 +406,7 @@ const STALE_VERSION_MESSAGE =
           <ng-template #row let-story>
             <td>
               <a class="entity-link" data-testid="use-case-story-link"
-                 [routerLink]="['/projects', projectName, 'stories', story.id]">{{ story.name }}</a>
+                 [routerLink]="['/projects', projectName, 'stories', story.entityKey ?? story.id]">{{ story.name }}</a>
             </td>
             <td>{{ story.storyType }}</td>
           </ng-template>
@@ -427,7 +427,7 @@ const STALE_VERSION_MESSAGE =
           <ng-template #row let-actor>
             <td>
               <a class="entity-link" data-testid="use-case-actor-link"
-                 [routerLink]="['/projects', projectName, 'actors', actor.id]">{{ actor.name }}</a>
+                 [routerLink]="['/projects', projectName, 'actors', actor.entityKey ?? actor.id]">{{ actor.name }}</a>
             </td>
           </ng-template>
         </app-relationship-section>
@@ -566,6 +566,8 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
 
   projectName = '';
   useCaseId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
@@ -615,13 +617,13 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         this.loadError.set(null);
       } else {
         this.isNew.set(false);
-        const parsedId = routeId(idParam);
-        if (parsedId == null) {
+        this.pageRef = itemRef(idParam);
+        if (this.pageRef == null) {
           this.loading.set(false);
           this.notFound.set(true);
           return;
         }
-        this.useCaseId = parsedId;
+        this.useCaseId = typeof this.pageRef === 'number' ? this.pageRef : null;
         await this.loadUseCase();
       }
     });
@@ -705,7 +707,8 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       this.notFound.set(false);
     }
     try {
-      const uc = await this.useCaseService.getUseCase(this.projectName, this.useCaseId!);
+      const uc = await this.useCaseService.getUseCase(this.projectName, this.useCaseId ?? this.pageRef!);
+      this.useCaseId = uc.id;
       // Always take the version. The entity moved on, and holding the stale one guarantees a
       // 409 on the user's next save.
       this.useCase.set(uc);
@@ -791,7 +794,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
   /** Done on the last step: the use case is already saved, so just go to it. */
   onWizardFinished(): void {
     if (this.useCaseId != null) {
-      this.router.navigate(['/projects', this.projectName, 'use-cases', this.useCaseId]);
+      this.router.navigate(['/projects', this.projectName, 'use-cases', this.entityKey() ?? this.useCaseId]);
     } else {
       this.onBack();
     }
@@ -1047,7 +1050,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         const saved = result.entity as UseCaseDto;
         await this.refreshCollections();
         if (saved.scenarioId) {
-          this.router.navigate(['/projects', this.projectName, 'scenarios', saved.scenarioId]);
+          this.router.navigate(['/projects', this.projectName, 'scenarios', saved.scenarioKey ?? saved.scenarioId]);
         }
       } else {
         this.showError(result.error ?? 'Failed to create primary scenario.');
@@ -1095,8 +1098,8 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
     } else this.showError(result.error ?? 'Failed to remove scenario.');
   }
 
-  navigateTo(type: string, id: number): void {
-    this.router.navigate(['/projects', this.projectName, type, id]);
+  navigateTo(type: string, ref: ItemRef): void {
+    this.router.navigate(['/projects', this.projectName, type, ref]);
   }
 
   onCopy(): void {
@@ -1109,7 +1112,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         if (result.success && result.entity) {
           this.projectService.notifyTreeChanged();
           const copy = result.entity as UseCaseDto;
-          this.router.navigate(['/projects', this.projectName, 'use-cases', copy.id]);
+          this.router.navigate(['/projects', this.projectName, 'use-cases', copy.entityKey ?? copy.id]);
         } else {
           this.showError(result.error ?? 'Copy failed.');
         }

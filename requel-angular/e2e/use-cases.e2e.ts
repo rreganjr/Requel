@@ -9,6 +9,7 @@ import {
   addActorToUseCase, addGoalToUseCase, addStoryToUseCase,
   addScenarioToUseCase, setPrimaryScenarioOnUseCase,
   addStepsToUseCaseScenario, getScenarioStepCount,
+  itemIdFromUrl,
 } from './fixtures/api-helper';
 import { UseCaseListPage, UseCaseEditorPage } from './pages/UseCaseEditorPage';
 import { GoalEditorPage } from './pages/GoalEditorPage';
@@ -71,7 +72,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Use Case management', () => {
 
-  test('create use case → appears in use case list', async ({ adminContext }) => {
+  test('create use case → appears in use case list', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const listPage = new UseCaseListPage(page);
@@ -86,13 +87,9 @@ test.describe('Use Case management', () => {
     await editorPage.fillDescription('Use case created by E2E test');
     await editorPage.save();
 
-    await page.waitForURL(/\/use-cases\/\d+/);
+    await page.waitForURL(/\/use-cases\/[A-Z]{2}-\w{6}/);
 
-    const url = page.url();
-    const idMatch = url.match(/\/use-cases\/(\d+)/);
-    if (idMatch) {
-      ucToCleanup = { id: parseInt(idMatch[1], 10), version: 0, name: ucName, projectName: PROJECT_NAME };
-    }
+    ucToCleanup = { id: await itemIdFromUrl(request, page.url()), version: 0, name: ucName, projectName: PROJECT_NAME };
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectUseCaseInTable(ucName);
@@ -116,7 +113,7 @@ test.describe('Use Case management', () => {
     await editorPage.fillName(newName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/use-cases\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/use-cases\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectNameValue(newName);
 
     await page.close();
@@ -158,10 +155,11 @@ test.describe('Use Case management', () => {
     await listPage.clickUseCase(ucName);
 
     try {
+      const originalUrl = page.url();
       await editorPage.copy();
 
       // After copy, the router navigates to the NEW use case — wait for a URL that differs from the original
-      await page.waitForURL(url => url.href.includes('/use-cases/') && !url.href.endsWith(`/use-cases/${uc.id}`));
+      await page.waitForURL(url => /\/use-cases\/UC-\w{6}$/.test(url.pathname) && url.href !== originalUrl);
 
       await listPage.goto(copyProjectName);
       await expect.poll(() => listPage.countUseCaseRows(ucName)).toBe(2);
@@ -239,7 +237,7 @@ test.describe('Use Case sub-tables', () => {
     await editorPage.expectInTable(goalName);
     await editorPage.clickGoal(goalName);
 
-    await page.waitForURL(/\/goals\/\d+$/);
+    await page.waitForURL(/\/goals\/[A-Z]{2}-\w{6}$/);
     await goalEditorPage.expectNameValue(goalName);
 
     await page.close();
@@ -403,7 +401,7 @@ test.describe('Use Case primary scenario', () => {
     await editorPage.expectPrimaryScenarioName(ucName);
     await editorPage.openPrimaryScenarioInEditor();
 
-    await expect(page).toHaveURL(/\/scenarios\/\d+/);
+    await expect(page).toHaveURL(/\/scenarios\/[A-Z]{2}-\w{6}/);
 
     await page.close();
   });
@@ -456,7 +454,7 @@ test.describe('Clearing the description (#316)', () => {
       editorPage.save(),
     ]);
 
-    await reloadAndWaitForGet(page, r => /\/use-cases\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/use-cases\/[A-Z]{2}-\w{6}$/.test(r.url()));
     // The name check waits for the form to populate, so the empty check can't pass early.
     await editorPage.expectNameValue(ucName);
     await expect(page.locator('#text')).toHaveValue('');

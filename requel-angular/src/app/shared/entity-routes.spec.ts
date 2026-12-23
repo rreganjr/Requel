@@ -18,16 +18,37 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ENTITY_ROUTES, entityFragment, entityRoute, routeId } from './entity-routes';
+import { ENTITY_ROUTES, entityFragment, entityRoute, itemRef, keyType } from './entity-routes';
 
-describe('routeId (#609)', () => {
-  it('reads a positive whole number', () => {
-    expect(routeId('7')).toBe(7);
-    expect(routeId('999999')).toBe(999999);
+describe('itemRef (#609, #648)', () => {
+  it('reads digits as an id', () => {
+    expect(itemRef('7')).toBe(7);
+    expect(itemRef('999999')).toBe(999999);
   });
 
-  it.each(['abc', '999999.', '-1', '0', '07', '1e3', ' 7', '', null, undefined])('refuses %s', value => {
-    expect(routeId(value as string | null | undefined)).toBeNull();
+  it('reads anything with a known prefix and a hyphen as a key, in any case', () => {
+    expect(itemRef('GO-7Q2K9M')).toBe('GO-7Q2K9M');
+    expect(itemRef('sh-7q2k9m')).toBe('sh-7q2k9m');
+    expect(itemRef('RP-123456')).toBe('RP-123456');
+  });
+
+  it.each(['abc', '999999.', '-1', '0', '07', '1e3', ' 7', 'new', 'new-user', 'XX-7Q2K9M', 'GO-7Q2K9',
+    'GO7Q2K9M', '', null, undefined])('refuses %s', value => {
+    expect(itemRef(value as string | null | undefined)).toBeNull();
+  });
+});
+
+describe('keyType (#648)', () => {
+  it.each([['GO', 'Goal'], ['ST', 'Story'], ['AC', 'Actor'], ['UC', 'UseCase'], ['SC', 'Scenario'],
+    ['SP', 'Step'], ['GT', 'GlossaryTerm'], ['SE', 'SolutionElement'], ['RL', 'ModelRelationship'],
+    ['SH', 'Stakeholder'], ['RP', 'ReportGenerator']])('reads %s as a %s, which has a page', (prefix, type) => {
+    expect(keyType(`${prefix}-7Q2K9M`)).toBe(type);
+    expect(ENTITY_ROUTES[type]).toBeDefined();
+  });
+
+  it('is null for text that is not a key', () => {
+    expect(keyType('XX-7Q2K9M')).toBeNull();
+    expect(keyType('123')).toBeNull();
   });
 });
 
@@ -35,6 +56,12 @@ describe('entityRoute (#609)', () => {
   it.each(Object.entries(ENTITY_ROUTES))('links a %s to its page', (type, segment) => {
     expect(entityRoute('P', type, 7)).toEqual(['/projects', 'P', ...segment.split('/'), '7']);
     expect(entityFragment(type)).toBeUndefined();
+  });
+
+  it('#648: links by the key when there is one, else by the id', () => {
+    expect(entityRoute('P', 'Goal', 7, 'GO-7Q2K9M')).toEqual(['/projects', 'P', 'goals', 'GO-7Q2K9M']);
+    expect(entityRoute('P', 'Goal', 7, null)).toEqual(['/projects', 'P', 'goals', '7']);
+    expect(entityRoute('P', 'Goal', null, 'GO-7Q2K9M')).toEqual(['/projects', 'P', 'goals', 'GO-7Q2K9M']);
   });
 
   it('links the project to its overview, at its notes and issues', () => {

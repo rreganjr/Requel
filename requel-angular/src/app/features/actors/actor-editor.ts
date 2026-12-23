@@ -59,7 +59,7 @@ import { TermsUsedComponent } from '../../shared/terms-used';
 import { CommandResult } from '../../models/command';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 
 /** Joins page-level violations that resolved to no control. */
@@ -244,7 +244,7 @@ const STALE_VERSION_MESSAGE =
         <ng-template #row let-g>
           <td>
             <a class="entity-link" data-testid="actor-goal-link"
-               [routerLink]="['/projects', projectName, 'goals', g.id]">{{ g.name }}</a>
+               [routerLink]="['/projects', projectName, 'goals', g.entityKey ?? g.id]">{{ g.name }}</a>
           </td>
         </ng-template>
       </app-relationship-section>
@@ -337,7 +337,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       Stakeholder: 'stakeholders', UserStakeholder: 'stakeholders', NonUserStakeholder: 'stakeholders',
     };
     const path = r.entityType ? seg[r.entityType] : undefined;
-    return path && r.id != null ? ['/projects', this.projectName, path, r.id] : null;
+    return path && r.id != null ? ['/projects', this.projectName, path, r.entityKey ?? r.id] : null;
   }
   /** Accessible name for each goal's remove button. */
   goalRemoveAria = (g: EntityReferenceDto): string => 'Remove goal ' + g.name;
@@ -378,6 +378,8 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   wizardStep = 'details';
 
   actorId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
 
@@ -424,13 +426,13 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
       if (!newIsNew) {
         this.isNew.set(false);
-        const parsedId = routeId(idParam);
-        if (parsedId == null) {
+        this.pageRef = itemRef(idParam);
+        if (this.pageRef == null) {
           this.loading.set(false);
           this.notFound.set(true);
           return;
         }
-        this.actorId = parsedId;
+        this.actorId = typeof this.pageRef === 'number' ? this.pageRef : null;
         this.loadActor();
       }
     });
@@ -505,7 +507,8 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       this.notFound.set(false);
     }
     try {
-      const a = await this.actorService.getActor(this.projectName, this.actorId!);
+      const a = await this.actorService.getActor(this.projectName, this.actorId ?? this.pageRef!);
+      this.actorId = a.id;
       // Always take the version. The entity moved on, and holding the stale one guarantees a
       // 409 on the user's next save.
       this.actor.set(a);
@@ -614,7 +617,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   /** Done on the last step: the actor is already saved, so just go to it. */
   onWizardFinished(): void {
     if (this.actorId != null) {
-      this.router.navigate(['/projects', this.projectName, 'actors', this.actorId]);
+      this.router.navigate(['/projects', this.projectName, 'actors', this.entityKey() ?? this.actorId]);
     } else {
       this.onBack();
     }
@@ -732,7 +735,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         if (result.success && result.entity) {
           this.projectService.notifyTreeChanged();
           const copy = result.entity as ActorDto;
-          this.router.navigate(['/projects', this.projectName, 'actors', copy.id]);
+          this.router.navigate(['/projects', this.projectName, 'actors', copy.entityKey ?? copy.id]);
         } else {
           this.showError(result.error ?? 'Copy failed.');
         }

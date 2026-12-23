@@ -44,7 +44,7 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
       <app-data-table scrollHeight="flex" [value]="reports()" [columns]="columns" [loading]="loading()"
                       [rowClickable]="false" rowTestid="report-list-row"
                       searchPlaceholder="Search documents..."
-                      [globalFilterFields]="['name', 'createdBy']" testid="report-list"
+                      [globalFilterFields]="['name', 'createdBy', 'entityKey']" testid="report-list"
                       emptyTitle="No documents yet"
                       emptyMessage="Create a document generator to produce reports from this project."
                       emptyIcon="pi-file" emptyActionLabel="New Document"
@@ -119,7 +119,8 @@ export class ReportListComponent implements OnInit {
   canEdit = computed(() => this.permissionService.canEdit('ReportGenerator'));
 
   columns: DataTableColumn<ReportGeneratorDto>[] = [
-    { field: 'name', header: 'Name', sortable: true, link: r => ['/projects', this.projectName, 'reports', r.id] },
+    { field: 'name', header: 'Name', sortable: true, link: r => ['/projects', this.projectName, 'reports', r.entityKey ?? r.id] },
+    { field: 'entityKey', header: 'Key', sortable: true }, // #648
     { field: 'createdBy', header: 'Created By', sortable: true }
   ];
 
@@ -156,7 +157,7 @@ export class ReportListComponent implements OnInit {
   }
 
   onEdit(r: ReportGeneratorDto): void {
-    this.router.navigate(['/projects', this.projectName, 'reports', r.id]);
+    this.router.navigate(['/projects', this.projectName, 'reports', r.entityKey ?? r.id]);
   }
 
   /** #496: a generator with parameters asks for them first; one without runs at once. */

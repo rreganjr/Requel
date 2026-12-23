@@ -6,6 +6,7 @@ import {
   createStory, deleteStory, getStoryVersion, StoryFixture,
   createActor, deleteActor, getActorVersion, ActorFixture,
   addIssue,
+  itemKey,
 } from './fixtures/api-helper';
 
 const PROJECT_NAME = `e2e-open-issues-${Date.now()}`;
@@ -211,7 +212,7 @@ test.describe('Open Issues', () => {
 
     const actorRow = page.getByRole('row', { name: new RegExp(actorIssueText) });
     await actorRow.getByTestId('open-issue-entity-link').click();
-    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/actors/${actorToCleanup.id}$`));
+    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/actors/${await itemKey(request, PROJECT_NAME, 'actors', actorToCleanup.id)}$`));
     await expect(page.locator('#name')).not.toHaveValue('');
 
     await Promise.all([
@@ -222,7 +223,7 @@ test.describe('Open Issues', () => {
 
     const storyRow = page.getByRole('row', { name: new RegExp(storyIssueText) });
     await storyRow.getByTestId('open-issue-entity-link').click();
-    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/stories/${storyToCleanup.id}$`));
+    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/stories/${await itemKey(request, PROJECT_NAME, 'stories', storyToCleanup.id)}$`));
     // Since #158 the story form is app-field rows with generated ids — locate by testid.
     await expect(page.getByTestId('story-name')).not.toHaveValue('');
 

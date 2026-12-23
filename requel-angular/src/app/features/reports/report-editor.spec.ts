@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
@@ -77,6 +78,48 @@ describe('ReportEditorComponent', () => {
     expect(comp.reportName()).toBe('Requirements Doc');
     expect(comp.reportId()).toBe(7);
     expect(comp.form.controls.name.value).toBe('Requirements Doc');
+  });
+
+  it('#648: opens by key, shows it, and saves to the id', async () => {
+    reportServiceMock.getReport.mockResolvedValue({ ...MOCK_REPORT, entityKey: 'RP-7Q2K9M' });
+    paramMap$.next(convertToParamMap({ name: 'proj1', reportId: 'RP-7Q2K9M' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect(reportServiceMock.getReport).toHaveBeenLastCalledWith('proj1', 'RP-7Q2K9M');
+    expect(comp.reportId()).toBe(7);
+    expect(fixture.nativeElement.querySelector('[data-testid="report-editor-key-value"]').textContent)
+      .toContain('RP-7Q2K9M');
+    fill('Renamed');
+    await comp.onSave();
+    expect(reportServiceMock.saveReport).toHaveBeenCalledWith('proj1', 7, 'Renamed', '');
+    expect(reportServiceMock.getReport).toHaveBeenLastCalledWith('proj1', 7);
+  });
+
+  it('#648: a new document goes to its key once saved', async () => {
+    reportServiceMock.saveReport.mockResolvedValue({ success: true, entity: { ...MOCK_REPORT, entityKey: 'RP-7Q2K9M' } });
+    fixture.detectChanges();
+    await flush();
+    fill('My Template');
+    await comp.onSave();
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'reports', 'RP-7Q2K9M'], { replaceUrl: true });
+  });
+
+  it('#648: shows the not-found state for a 404 and for an address that names nothing', async () => {
+    reportServiceMock.getReport.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
+    const el = fixture.nativeElement as HTMLElement;
+    for (const reportId of ['RP-000000', 'abc']) {
+      reportServiceMock.getReport.mockClear();
+      paramMap$.next(convertToParamMap({ name: 'proj1', reportId }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(el.querySelector('h1')!.textContent).toContain('Document not found');
+      expect(el.querySelector('[data-testid="report-editor-not-found-list"]')!.getAttribute('href'))
+        .toBe('/projects/proj1/reports');
+      expect(el.querySelector('[data-testid="report-run"]')).toBeNull();
+    }
+    expect(reportServiceMock.getReport).not.toHaveBeenCalled();
   });
 
   it('onSave calls reportService.saveReport with name and text', async () => {

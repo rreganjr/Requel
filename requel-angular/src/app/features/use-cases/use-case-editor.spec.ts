@@ -246,7 +246,7 @@ describe('UseCaseEditorComponent', () => {
     const rows = fixture.nativeElement.querySelectorAll('[data-testid="use-case-realized-by-row"]');
     expect(rows.length).toBe(2);
     expect(rows[0].textContent.replace(/\s+/g, ' ').trim()).toBe('Customer → Web App · HTTPS');
-    expect(rows[0].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/7');
+    expect(rows[0].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/RL-7Q2K9M');
     expect(rows[1].textContent.replace(/\s+/g, ' ').trim()).toBe('Web App → API');
     expect(rows[1].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/8');
   });
@@ -553,6 +553,21 @@ describe('UseCaseEditorComponent', () => {
 
       expect(el().querySelector('[data-testid="use-case-editor-load-error"]')).toBeNull();
       expect(el().querySelector('[data-testid="use-case-name"]')).not.toBeNull();
+    });
+
+    it('#648: opens by key, reads by the id after that, and goes on to the key', async () => {
+      useCaseServiceMock.getUseCase.mockResolvedValue({ ...MOCK_USE_CASE, entityKey: 'UC-7Q2K9M' });
+      paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: 'UC-7Q2K9M' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(useCaseServiceMock.getUseCase).toHaveBeenLastCalledWith('proj1', 'UC-7Q2K9M');
+      expect(comp.useCaseId).toBe(30);
+
+      await comp.reloadFromExternalChange();
+      expect(useCaseServiceMock.getUseCase).toHaveBeenLastCalledWith('proj1', 30);
+      comp.onWizardFinished();
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'use-cases', 'UC-7Q2K9M']);
     });
 
     it('shows the not-found state, with no actions or sections, when the use case read answers 404 (#525)', async () => {

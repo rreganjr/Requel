@@ -131,7 +131,7 @@ export class UseCaseListComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true, link: uc => ['/projects', this.projectName, 'use-cases', uc.id] },
+      { field: 'name', header: 'Name', sortable: true, link: uc => ['/projects', this.projectName, 'use-cases', uc.entityKey ?? uc.id] },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'primaryActorName', header: 'Primary Actor', cellTemplate: this.primaryActorCell },
@@ -150,7 +150,7 @@ export class UseCaseListComponent implements OnInit {
 
   onSelect(event: { data?: UseCaseDto | UseCaseDto[] }): void {
     const uc = Array.isArray(event.data) ? event.data[0] : event.data;
-    if (uc) this.router.navigate(['/projects', this.projectName, 'use-cases', uc.id]);
+    if (uc) this.router.navigate(['/projects', this.projectName, 'use-cases', uc.entityKey ?? uc.id]);
   }
 
   async loadDiagram(): Promise<void> {

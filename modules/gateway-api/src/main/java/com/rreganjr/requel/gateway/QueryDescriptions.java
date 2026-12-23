@@ -126,12 +126,13 @@ public final class QueryDescriptions {
 
     /** #542. */
     public static final String GET_ENTITY_BY_KEY = "Finds the goal, story, actor, use case, scenario,"
-            + " step or glossary term with a key, such as GO-7Q2K9M. A key is a two-letter type"
+            + " step, glossary term, solution element, relationship, stakeholder or report with a key,"
+            + " such as GO-7Q2K9M. A key is a two-letter type"
             + " prefix (GO goal, ST story, AC actor, UC use case, SC scenario, SP step, GT glossary"
-            + " term), a hyphen and six characters; it never changes, so it is the way to cite an"
+            + " term, SE solution element, RL relationship, SH stakeholder, RP report), a hyphen and six characters; it never changes, so it is the way to cite an"
             + " entity in a commit, test or task. Case doesn't matter, and O, I and L read as 0, 1"
             + " and 1. Returns the entity's type, id, name and key; pass the type and id to"
-            + " getEntity for the rest.";
+            + " getEntity for the rest, for the types it reads.";
 
     public static final String ENTITY_KEY = "The entity's key, such as GO-7Q2K9M.";
 
@@ -187,9 +188,9 @@ public final class QueryDescriptions {
             + " case per container, in dependency order, citing keys), ticket-markdown"
             + " (the project as a Markdown ticket to hand to a coding agent) and project-html (the"
             + " HTML specification). A"
-            + " generator is named by its id, built-in key or name. Running one changes nothing.";
+            + " generator is named by its id, key (RP-...), built-in key or name. Running one changes nothing.";
 
-    public static final String REPORT_GENERATOR = "The report generator: its id, built-in key"
+    public static final String REPORT_GENERATOR = "The report generator: its id, key (RP-...), built-in key"
             + " (gherkin, reqif, requirements-ears, agents-md, structurizr-dsl, design-md, tasks-md,"
             + " ticket-markdown, project-html) or name.";
 

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/auth';
-import { createProject, deleteProject, createScenario, deleteScenario, getScenarioVersion, ScenarioFixture } from './fixtures/api-helper';
+import { createProject, deleteProject, createScenario, deleteScenario, getScenarioVersion, ScenarioFixture, itemIdFromUrl } from './fixtures/api-helper';
 import { ScenarioListPage, ScenarioEditorPage } from './pages/ScenarioEditorPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
 
@@ -28,7 +28,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Scenario management', () => {
 
-  test('create scenario → appears in scenario list', async ({ adminContext }) => {
+  test('create scenario → appears in scenario list', async ({ adminContext, request }) => {
     const scenarioName = `e2e-scenario-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const listPage = new ScenarioListPage(page);
@@ -41,13 +41,9 @@ test.describe('Scenario management', () => {
     await editorPage.selectType('Primary');
     await editorPage.save();
 
-    await page.waitForURL(/\/scenarios\/\d+/);
+    await page.waitForURL(/\/scenarios\/[A-Z]{2}-\w{6}/);
 
-    const url = page.url();
-    const idMatch = url.match(/\/scenarios\/(\d+)/);
-    if (idMatch) {
-      scenarioToCleanup = { id: parseInt(idMatch[1], 10), version: 0, name: scenarioName, projectName: PROJECT_NAME };
-    }
+    scenarioToCleanup = { id: await itemIdFromUrl(request, page.url()), version: 0, name: scenarioName, projectName: PROJECT_NAME };
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectScenarioInTable(scenarioName);
@@ -71,7 +67,7 @@ test.describe('Scenario management', () => {
     await editorPage.fillName(newName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectNameValue(newName);
 
     await page.close();
@@ -92,7 +88,7 @@ test.describe('Scenario management', () => {
     await editorPage.selectType('Alternative');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectTypeValue('Alternative');
 
     await page.close();
@@ -139,7 +135,7 @@ test.describe('Scenario steps', () => {
     await editorPage.fillStepName(0, 'The user opens the application');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(1);
     await editorPage.expectStepName(0, 'The user opens the application');
 
@@ -170,7 +166,7 @@ test.describe('Scenario steps', () => {
     await editorPage.applyStepEdit();
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(1);
     await editorPage.expectStepName(0, 'Updated step name');
 
@@ -200,7 +196,7 @@ test.describe('Scenario steps', () => {
     await editorPage.removeStep(0);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(0);
 
     await page.close();
@@ -238,7 +234,7 @@ test.describe('Scenario steps', () => {
     await editorPage.expectSubScenarioStepLink(0, subName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(1);
     await editorPage.expectSubScenarioStepLink(0, subName);
 
@@ -282,7 +278,7 @@ test.describe('Scenario steps', () => {
 
     // Save the parent so the step persists, then reload to assert.
     await editorPage.save();
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(1);
     await editorPage.expectSubScenarioStepLink(0, inlineName);
 
@@ -342,7 +338,7 @@ test.describe('Scenario steps', () => {
     // Either call can reset stepNodes back to [Alpha, Beta] mid-sequence, producing
     // an empty-name step that fails server validation. A full reload starts the
     // component fresh with no in-flight reloads in progress.
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepName(0, 'Step Alpha');
     await editorPage.expectStepName(1, 'Step Beta');
 
@@ -357,7 +353,7 @@ test.describe('Scenario steps', () => {
     await editorPage.fillStepName(1, 'Step Gamma');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepName(0, 'Step Beta');
     await editorPage.expectStepName(1, 'Step Gamma');
 
@@ -388,7 +384,7 @@ test.describe('Clearing the description (#316)', () => {
     await ta.clear();
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     // The name check waits for the form to populate, so the empty check can't pass early.
     await editorPage.expectNameValue(scenarioName);
     await expect(page.locator('#text')).toHaveValue('');

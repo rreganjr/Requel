@@ -16,7 +16,7 @@ export class UseCaseListPage extends BaseListPage {
   }
 
   async clickUseCase(name: string): Promise<void> {
-    await this.clickTableRow(name, /\/use-cases\/\d+/);
+    await this.clickTableRow(name, /\/use-cases\/[A-Z]{2}-\w{6}/);
   }
 
   async expectUseCaseInTable(name: string): Promise<void> {
@@ -198,7 +198,7 @@ export class UseCaseEditorPage {
 
   async openPrimaryScenarioInEditor(): Promise<void> {
     await this.page.getByTestId('use-case-open-primary-scenario').click();
-    await this.page.waitForURL(/\/scenarios\/\d+/);
+    await this.page.waitForURL(/\/scenarios\/[A-Z]{2}-\w{6}/);
   }
 
   async expectPrimaryScenarioName(name: string): Promise<void> {

@@ -50,6 +50,9 @@ public final class EntityKeys {
 	private static final Pattern SHAPE = Pattern
 			.compile("^([A-Za-z]{2})-([0-9A-Za-z]{" + RANDOM_LENGTH + "})$");
 
+	/** Digits only, and few enough of them to always fit a long. */
+	private static final Pattern ID = Pattern.compile("^[0-9]{1,18}$");
+
 	private static final SecureRandom RANDOM = new SecureRandom();
 
 	/** Prefix to the entity type name the gateway uses. Order matters: Scenario before Step. */
@@ -64,6 +67,8 @@ public final class EntityKeys {
 		TYPES.put("GT", "GlossaryTerm");
 		TYPES.put("SE", "SolutionElement"); // #582
 		TYPES.put("RL", "ModelRelationship"); // #583
+		TYPES.put("SH", "Stakeholder"); // #648
+		TYPES.put("RP", "ReportGenerator"); // #648
 	}
 
 	private static final Deque<String> forced = new ArrayDeque<>();
@@ -95,8 +100,8 @@ public final class EntityKeys {
 
 	/**
 	 * @param entity
-	 *            a keyed entity (Goal, Story, Actor, UseCase, Scenario, Step, GlossaryTerm, SolutionElement or
-	 *            ModelRelationship)
+	 *            a keyed entity (Goal, Story, Actor, UseCase, Scenario, Step, GlossaryTerm, SolutionElement,
+	 *            ModelRelationship, Stakeholder or ReportGenerator)
 	 * @return the prefix for its type
 	 */
 	public static String prefixFor(Object entity) {
@@ -118,6 +123,10 @@ public final class EntityKeys {
 			return "RL"; // #583
 		} else if (entity instanceof SolutionElement) {
 			return "SE";
+		} else if (entity instanceof Stakeholder) {
+			return "SH"; // #648
+		} else if (entity instanceof ReportGenerator) {
+			return "RP"; // #648
 		}
 		throw new IllegalArgumentException("not a keyed entity: " + entity);
 	}
@@ -156,10 +165,25 @@ public final class EntityKeys {
 	}
 
 	/**
+	 * #648: what tells an id from a key wherever either is accepted. A key has a prefix and a
+	 * hyphen, so digits alone are always an id.
+	 *
+	 * @param idOrKey
+	 *            an id or a key, as a caller gave it
+	 * @return the id, or empty if the text isn't digits only or is too long to be an id
+	 */
+	public static Optional<Long> idOf(String idOrKey) {
+		if (idOrKey == null || !ID.matcher(idOrKey.trim()).matches()) {
+			return Optional.empty();
+		}
+		return Optional.of(Long.valueOf(idOrKey.trim()));
+	}
+
+	/**
 	 * @param key
 	 *            a key in canonical form
 	 * @return the gateway entity type its prefix names (Goal, Story, Actor, UseCase, Scenario,
-	 *         Step, GlossaryTerm)
+	 *         Step, GlossaryTerm, SolutionElement, ModelRelationship, Stakeholder, ReportGenerator)
 	 */
 	public static String typeOf(String key) {
 		String type = key == null || key.length() < 2 ? null : TYPES.get(key.substring(0, 2));

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/auth';
-import { createProject, deleteProject, createGoal } from './fixtures/api-helper';
+import { createProject, deleteProject, createGoal, itemKey } from './fixtures/api-helper';
 
 // #497, #617: the overview's traceability link opens Coverage; a goal nothing realizes is counted there,
 // listed under its gap, and marked in Goal links and the matrix.
@@ -50,7 +50,7 @@ test.describe('Traceability (#497)', () => {
     // The gap's link opens the goal, and Back restores the filtered gaps.
     await page.goto(`/projects/${enc}/traceability?kinds=GOAL_NOT_REALIZED`);
     await gap.getByRole('link', { name: goal.name }).click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/goals/${goal.id}$`));
+    await page.waitForURL(new RegExp(`/projects/${enc}/goals/${await itemKey(request, PROJECT_NAME, 'goals', goal.id)}$`));
     await page.goBack();
     await expect(gap).toContainText(goal.name);
     await expect(page.getByTestId('trace-type-Goal')).toHaveAttribute('aria-current', 'true');

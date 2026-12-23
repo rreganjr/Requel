@@ -16,7 +16,7 @@ export class ScenarioListPage extends BaseListPage {
   }
 
   async clickScenario(name: string): Promise<void> {
-    await this.clickTableRow(name, /\/scenarios\/\d+/);
+    await this.clickTableRow(name, /\/scenarios\/[A-Z]{2}-\w{6}/);
   }
 
   async expectScenarioInTable(name: string): Promise<void> {
@@ -45,7 +45,7 @@ export class ScenarioEditorPage {
         return false;
       }
       const pathname = new URL(response.url()).pathname;
-      return /\/api\/projects\/[^/]+\/scenarios\/\d+$/.test(pathname);
+      return /\/api\/projects\/[^/]+\/scenarios\/[A-Z]{2}-\w{6}$/.test(pathname);
     }, { timeout: 5000 }).catch(() => null);
   }
 

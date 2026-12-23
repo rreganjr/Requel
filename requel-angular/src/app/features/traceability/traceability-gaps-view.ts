@@ -255,6 +255,6 @@ export class TraceabilityGapsViewComponent {
   }
 
   linkFor(ref: EntityReferenceDto): string[] | null {
-    return entityRoute(this.projectName(), ref.entityType, ref.id ?? null);
+    return entityRoute(this.projectName(), ref.entityType, ref.id ?? null, ref.entityKey);
   }
 }

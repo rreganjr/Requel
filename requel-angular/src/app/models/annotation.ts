@@ -55,6 +55,8 @@ export interface AnnotationSubjectDto {
   type: string;
   id: number;
   name: string | null;
+  /** #648: the entity's key, for the link to it. */
+  entityKey?: string | null;
 }
 
 /** Issue severity (#271). The server orders every issue list by it, HIGH first. */

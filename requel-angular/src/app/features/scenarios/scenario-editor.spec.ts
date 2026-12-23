@@ -352,6 +352,21 @@ describe('ScenarioEditorComponent', () => {
     expect(comp.detailsForm.controls.name.value).toBe('Login Flow');
   });
 
+  it('#648: opens by key, reads by the id after that, and goes on to the key', async () => {
+    scenarioServiceMock.getScenario.mockResolvedValue({ ...MOCK_SCENARIO, entityKey: 'SC-7Q2K9M' });
+    paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: 'SC-7Q2K9M' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect(scenarioServiceMock.getScenario).toHaveBeenLastCalledWith('proj1', 'SC-7Q2K9M');
+    expect(comp.scenarioId).toBe(15);
+
+    await comp.reloadFromExternalChange();
+    expect(scenarioServiceMock.getScenario).toHaveBeenLastCalledWith('proj1', 15);
+    comp.onWizardFinished();
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 'SC-7Q2K9M']);
+  });
+
   it('shows the not-found state, with no actions or sections, when the scenario read answers 404 (#525)', async () => {
     scenarioServiceMock.getScenario.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
     paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: '999' }));

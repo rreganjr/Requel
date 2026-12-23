@@ -57,7 +57,7 @@ import { CommandResult } from '../../models/command';
 import { DEFINITION_RISK } from '../../models/assistant-definition';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 
 /** Joins page-level violations that resolved to no control. */
@@ -93,7 +93,7 @@ export function userLabel(stakeholderName: string, username: string): string {
   providers: [ConfirmationService],
   template: `
     <div class="stakeholder-editor">
-      <app-entity-editor [title]="isNew() ? (isUserType() ? 'Add User Stakeholder' : 'Add Non-User Stakeholder') : stakeholderName()" entityLabel="Stakeholder"
+      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? (isUserType() ? 'Add User Stakeholder' : 'Add Non-User Stakeholder') : stakeholderName()" entityLabel="Stakeholder"
                          [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'stakeholders']"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="stakeholder-error"
                          [updateAvailable]="updateAvailable()" updateTestid="stakeholder-update-banner"
@@ -293,7 +293,7 @@ export function userLabel(stakeholderName: string, username: string): string {
           [removeAriaLabel]="goalRemoveAria" [trackBy]="goalTrackBy"
           (add)="showGoalSelector = true" (remove)="onRemoveGoal($event)">
           <ng-template #row let-g>
-            <td><a class="entity-link" [routerLink]="['/projects', projectName, 'goals', g.id]">{{ g.name }}</a></td>
+            <td><a class="entity-link" [routerLink]="['/projects', projectName, 'goals', g.entityKey ?? g.id]">{{ g.name }}</a></td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
@@ -545,6 +545,8 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
 
   projectName = '';
   stakeholderId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   private version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
@@ -579,13 +581,13 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
         this.resetForCreate(false);
       } else {
         this.isNew.set(false);
-        const parsedId = routeId(idParam);
-        if (parsedId == null) {
+        this.pageRef = itemRef(idParam);
+        if (this.pageRef == null) {
           this.loading.set(false);
           this.notFound.set(true);
           return;
         }
-        this.stakeholderId = parsedId;
+        this.stakeholderId = typeof this.pageRef === 'number' ? this.pageRef : null;
         this.loadStakeholder();
       }
     });
@@ -614,6 +616,8 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
    */
   /** A cross-session update arrived while the form was dirty (#140): show the reload banner. */
   updateAvailable = signal(false);
+  /** #648: the key the stakeholder is cited and linked by; shown under the title. */
+  readonly entityKey = signal<string | null>(null);
 
   /** Discard local edits and re-apply the latest server state (from the update banner, #140). */
   async reloadFromExternalChange(): Promise<void> {
@@ -719,9 +723,11 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
       this.notFound.set(false);
     }
     try {
-      const s = await this.stakeholderService.getStakeholder(this.projectName, this.stakeholderId!);
+      const s = await this.stakeholderService.getStakeholder(this.projectName, this.stakeholderId ?? this.pageRef!);
+      this.stakeholderId = s.id;
       // Server state, always.
       this.version = s.version;
+      this.entityKey.set(s.entityKey ?? null);
       const isUser = s.type === 'user';
       this.isUserType.set(isUser);
       this.applyMode(isUser);
@@ -856,7 +862,7 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
   }
 
   onGoalClick(goal: EntityReferenceDto): void {
-    this.router.navigate(['/projects', this.projectName, 'goals', goal.id]);
+    this.router.navigate(['/projects', this.projectName, 'goals', goal.entityKey ?? goal.id]);
   }
 
   private async loadPermissions(selectedKeys: string[]): Promise<void> {
@@ -942,7 +948,7 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
   /** Done on the last step: the stakeholder is already saved, so just go to it. */
   onWizardFinished(): void {
     if (this.stakeholderId != null) {
-      this.router.navigate(['..', this.stakeholderId], { relativeTo: this.route });
+      this.router.navigate(['..', this.entityKey() ?? this.stakeholderId], { relativeTo: this.route });
     } else {
       this.onBack();
     }
@@ -1002,6 +1008,7 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
       if (saved) {
         this.stakeholderId = saved.id;
         this.version = saved.version;
+        this.entityKey.set(saved.entityKey ?? null);
         this.stakeholderName.set(saved.name);
       }
       this.detailsForm.markAsPristine();

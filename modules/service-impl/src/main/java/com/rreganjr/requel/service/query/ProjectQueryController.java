@@ -36,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,6 +61,7 @@ import com.rreganjr.requel.project.command.GenerateReportCommand;
 import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.EntityKeys;
 import com.rreganjr.requel.project.Keyed;
 import com.rreganjr.requel.project.GoalContainer;
 import com.rreganjr.requel.project.GoalRelation;
@@ -507,22 +509,9 @@ public class ProjectQueryController {
      * GET /api/projects/{name}/stakeholders/{id} — single stakeholder detail.
      */
     @GetMapping("/{name}/stakeholders/{stakeholderId}")
-    public ResponseEntity<?> getStakeholder(@PathVariable String name,
-                                            @PathVariable Long stakeholderId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (Stakeholder s : project.getStakeholders()) {
-                if (s.getId().equals(stakeholderId)) {
-                    return ResponseEntity.ok(toStakeholderDetailDto(s));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getStakeholder(@PathVariable String name, @PathVariable String stakeholderId) {
+        return readItem(name, stakeholderId, "Stakeholder", Project::getStakeholders,
+                ProjectQueryController::toStakeholderDetailDto);
     }
 
     // ── Goals ──────────────────────────────────────────────────────────
@@ -551,21 +540,9 @@ public class ProjectQueryController {
      * GET /api/projects/{name}/goals/{goalId} — single goal with relations and referencedBy.
      */
     @GetMapping("/{name}/goals/{goalId}")
-    public ResponseEntity<?> getGoal(@PathVariable String name, @PathVariable Long goalId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (Goal g : project.getGoals()) {
-                if (g.getId().equals(goalId)) {
-                    return ResponseEntity.ok(toGoalDetailDto(g));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getGoal(@PathVariable String name, @PathVariable String goalId) {
+        return readItem(name, goalId, "Goal", Project::getGoals,
+                ProjectQueryController::toGoalDetailDto);
     }
 
     // ── Stories ────────────────────────────────────────────────────────
@@ -594,21 +571,9 @@ public class ProjectQueryController {
      * GET /api/projects/{name}/stories/{storyId} — single story with goals and actors.
      */
     @GetMapping("/{name}/stories/{storyId}")
-    public ResponseEntity<?> getStory(@PathVariable String name, @PathVariable Long storyId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (Story s : project.getStories()) {
-                if (s.getId().equals(storyId)) {
-                    return ResponseEntity.ok(toStoryDetailDto(s));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getStory(@PathVariable String name, @PathVariable String storyId) {
+        return readItem(name, storyId, "Story", Project::getStories,
+                ProjectQueryController::toStoryDetailDto);
     }
 
     // ── Actors ─────────────────────────────────────────────────────────
@@ -634,21 +599,9 @@ public class ProjectQueryController {
 
     /** GET /api/projects/{name}/relationships/{id} — one relationship, with its blocking issues. */
     @GetMapping("/{name}/relationships/{relationshipId}")
-    public ResponseEntity<?> getModelRelationship(@PathVariable String name, @PathVariable Long relationshipId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (com.rreganjr.requel.project.ModelRelationship r : project.getModelRelationships()) {
-                if (r.getId().equals(relationshipId)) {
-                    return ResponseEntity.ok(toModelRelationshipDto(r, true));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getModelRelationship(@PathVariable String name, @PathVariable String relationshipId) {
+        return readItem(name, relationshipId, "ModelRelationship", Project::getModelRelationships,
+                r -> toModelRelationshipDto(r, true));
     }
 
     // ── #582 Solution elements ──────────────────────────────────────────
@@ -675,21 +628,9 @@ public class ProjectQueryController {
 
     /** GET /api/projects/{name}/solution-elements/{id} — one element, with its blocking issues. */
     @GetMapping("/{name}/solution-elements/{elementId}")
-    public ResponseEntity<?> getSolutionElement(@PathVariable String name, @PathVariable Long elementId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (com.rreganjr.requel.project.SolutionElement e : project.getSolutionElements()) {
-                if (e.getId().equals(elementId)) {
-                    return ResponseEntity.ok(toSolutionElementDto(e, true));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getSolutionElement(@PathVariable String name, @PathVariable String elementId) {
+        return readItem(name, elementId, "SolutionElement", Project::getSolutionElements,
+                e -> toSolutionElementDto(e, true));
     }
 
     /**
@@ -716,21 +657,9 @@ public class ProjectQueryController {
      * GET /api/projects/{name}/actors/{actorId} — single actor with goals.
      */
     @GetMapping("/{name}/actors/{actorId}")
-    public ResponseEntity<?> getActor(@PathVariable String name, @PathVariable Long actorId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (Actor a : project.getActors()) {
-                if (a.getId().equals(actorId)) {
-                    return ResponseEntity.ok(toActorDetailDto(a));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getActor(@PathVariable String name, @PathVariable String actorId) {
+        return readItem(name, actorId, "Actor", Project::getActors,
+                ProjectQueryController::toActorDetailDto);
     }
 
     /**
@@ -757,21 +686,9 @@ public class ProjectQueryController {
      * GET /api/projects/{name}/scenarios/{scenarioId} — single scenario with step list.
      */
     @GetMapping("/{name}/scenarios/{scenarioId}")
-    public ResponseEntity<?> getScenario(@PathVariable String name, @PathVariable Long scenarioId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (Scenario s : project.getScenarios()) {
-                if (s.getId().equals(scenarioId)) {
-                    return ResponseEntity.ok(toScenarioDetailDto(s));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getScenario(@PathVariable String name, @PathVariable String scenarioId) {
+        return readItem(name, scenarioId, "Scenario", Project::getScenarios,
+                ProjectQueryController::toScenarioDetailDto);
     }
 
     /**
@@ -864,18 +781,16 @@ public class ProjectQueryController {
      * (#476). 404 for a scenario, which has its own read, and for a step not in this project.
      */
     @GetMapping("/{name}/steps/{stepId}")
-    public ResponseEntity<?> getStep(@PathVariable String name, @PathVariable Long stepId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            Step step = findPlainStep(project, stepId);
-            return step == null ? ResponseEntity.notFound().build()
-                    : ResponseEntity.ok(toStepDetailDto(step));
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getStep(@PathVariable String name, @PathVariable String stepId) {
+        return readItem(name, stepId, "Step", ProjectQueryController::plainSteps,
+                ProjectQueryController::toStepDetailDto);
+    }
+
+    /** #476: the project's plain steps (not scenarios), each once. */
+    private static List<Step> plainSteps(Project project) {
+        return project.getScenarios().stream().flatMap(s -> s.getSteps().stream())
+                .filter(s -> !Scenario.class.equals(s.getProjectOrDomainEntityInterface()))
+                .distinct().toList();
     }
 
     /** #476: a plain step (not a scenario) used by one of the project's scenarios, or null. */
@@ -929,16 +844,31 @@ public class ProjectQueryController {
      * GET /api/projects/{name}/use-cases/{useCaseId} — single use case with sub-tables.
      */
     @GetMapping("/{name}/use-cases/{useCaseId}")
-    public ResponseEntity<?> getUseCase(@PathVariable String name, @PathVariable Long useCaseId) {
+    public ResponseEntity<?> getUseCase(@PathVariable String name, @PathVariable String useCaseId) {
+        return readItem(name, useCaseId, "UseCase", Project::getUseCases,
+                ProjectQueryController::toUseCaseDetailDto);
+    }
+
+    // ── Private helpers ───────────────────────────────────────────────
+
+    /**
+     * #648: one item of a project, by id or by key (any case, with Crockford's look-alikes).
+     *
+     * @param type  the item's gateway type, such as {@code Goal}
+     * @param items the project's items of that type
+     * @param toDto the item as the read returns it
+     * @return 200 with the item; 404 for no such project or item, where a key gets a message that
+     *         says so and, for a key of another type, names that type; 403 without read access
+     */
+    private <T extends ProjectOrDomainEntity> ResponseEntity<?> readItem(String name, String idOrKey,
+            String type, Function<Project, ? extends Collection<? extends T>> items,
+            Function<? super T, ?> toDto) {
         try {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
-            for (UseCase uc : project.getUseCases()) {
-                if (uc.getId().equals(useCaseId)) {
-                    return ResponseEntity.ok(toUseCaseDetailDto(uc));
-                }
-            }
-            return ResponseEntity.notFound().build();
+            T item = itemOf(items.apply(project), idOrKey);
+            return item != null ? ResponseEntity.ok(toDto.apply(item))
+                    : itemNotFound(project, idOrKey, type);
         } catch (NoSuchProjectException e) {
             return ResponseEntity.notFound().build();
         } catch (AuthorizationException e) {
@@ -946,7 +876,47 @@ public class ProjectQueryController {
         }
     }
 
-    // ── Private helpers ───────────────────────────────────────────────
+    /** #648: the item with that id, or else that key, or null. */
+    private static <T extends ProjectOrDomainEntity> T itemOf(Collection<? extends T> items, String idOrKey) {
+        Long id = EntityKeys.idOf(idOrKey).orElse(null);
+        String key = id != null ? null : EntityKeys.normalize(idOrKey).orElse(null);
+        if (id == null && key == null) {
+            return null;
+        }
+        for (T item : items) {
+            if (id != null ? id.equals(item.getId()) : key.equals(keyOf(item))) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    /** #648: a 404 for an id is empty, as it always was; one for a key says what the key is. */
+    private ResponseEntity<?> itemNotFound(Project project, String idOrKey, String type) {
+        if (EntityKeys.idOf(idOrKey).isPresent()) {
+            return ResponseEntity.notFound().build();
+        }
+        EntityReferenceDto other = projectSearchService.findByKey(project, idOrKey).orElse(null);
+        if (other != null && !type.equals(other.entityType())) {
+            return notFound(other.entityKey() + " is " + withArticle(typeLabel(other.entityType()))
+                    + ", not " + withArticle(typeLabel(type)) + ".");
+        }
+        return notFound("No " + typeLabel(type) + " in the project '" + project.getName()
+                + "' has the id or key '" + idOrKey + "'.");
+    }
+
+    private static String withArticle(String noun) {
+        return ("actor".equals(noun) ? "an " : "a ") + noun;
+    }
+
+    /** #648: a gateway entity type as it reads in a sentence. */
+    private static String typeLabel(String type) {
+        return switch (type) {
+            case "ReportGenerator" -> "report";
+            case "ModelRelationship" -> "relationship";
+            default -> type.replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(java.util.Locale.ROOT);
+        };
+    }
 
     /**
      * Verify the current user is an admin or a stakeholder on the project.
@@ -1059,7 +1029,8 @@ public class ProjectQueryController {
                 stakeholder.getCreatedBy() != null ? stakeholder.getCreatedBy().getDisplayName() : null,
                 userDetails,
                 nonUserDetails,
-                null
+                null,
+                keyOf(stakeholder)
         );
     }
 
@@ -1072,7 +1043,7 @@ public class ProjectQueryController {
         return new StakeholderDto(
                 summary.id(), summary.version(), summary.name(), summary.type(),
                 summary.createdBy(), summary.userDetails(), summary.nonUserDetails(),
-                goals
+                goals, summary.entityKey()
         );
     }
 
@@ -1193,14 +1164,14 @@ public class ProjectQueryController {
         List<GoalRelationDto> fromRelations = goal.getRelationsFromThisGoal().stream()
                 .map(r -> new GoalRelationDto(r.getId(), r.getVersion(),
                         r.getToGoal().getId(), r.getToGoal().getName(),
-                        r.getRelationType().name()))
+                        r.getRelationType().name(), keyOf(r.getToGoal())))
                 .sorted(Comparator.comparing(GoalRelationDto::goalName))
                 .toList();
 
         List<GoalRelationDto> toRelations = goal.getRelationsToThisGoal().stream()
                 .map(r -> new GoalRelationDto(r.getId(), r.getVersion(),
                         r.getFromGoal().getId(), r.getFromGoal().getName(),
-                        r.getRelationType().name()))
+                        r.getRelationType().name(), keyOf(r.getFromGoal())))
                 .sorted(Comparator.comparing(GoalRelationDto::goalName))
                 .toList();
 
@@ -1388,7 +1359,7 @@ public class ProjectQueryController {
                 uc.getScenario() != null ? StepNames.render(uc.getScenario(), uc.getPrimaryActor()) : null,
                 uc.getScenario() != null ? uc.getScenario().getSteps().size() : null,
                 null, null, null, null,
-                reviewOf(uc, false), keyOf(uc));
+                reviewOf(uc, false), keyOf(uc), null, keyOf(uc.getScenario()));
     }
 
     public static UseCaseDto toUseCaseDetailDto(UseCase uc) {
@@ -1429,7 +1400,7 @@ public class ProjectQueryController {
                 uc.getScenario() != null ? StepNames.render(uc.getScenario(), uc.getPrimaryActor()) : null,
                 uc.getScenario() != null ? uc.getScenario().getSteps().size() : null,
                 goals, actors, stories, additionalScenarios,
-                reviewOf(uc, true), keyOf(uc), relationshipsCiting(uc));
+                reviewOf(uc, true), keyOf(uc), relationshipsCiting(uc), keyOf(uc.getScenario()));
     }
 
     /** #583: the relationships that cite {@code uc}, by their ends; null when there are none. */
@@ -1526,11 +1497,15 @@ public class ProjectQueryController {
             }
             List<com.rreganjr.requel.service.api.dto.IgnoredFindingDto> dtos = ignoredFindingStore
                     .list(project.getId()).stream()
-                    .map(f -> new com.rreganjr.requel.service.api.dto.IgnoredFindingDto(f.getId(),
-                            f.getSubject(), f.getFindingType(), f.getTargetType(), f.getTargetId(),
-                            entityName(f.getTargetType(), f.getTargetId()), f.getPropertyName(),
-                            f.getCreatedBy() == null ? null : f.getCreatedBy().getUsername(),
-                            f.getDateCreated()))
+                    .map(f -> {
+                        com.rreganjr.requel.project.TextEntity entity = entityOf(f.getTargetType(),
+                                f.getTargetId());
+                        return new com.rreganjr.requel.service.api.dto.IgnoredFindingDto(f.getId(),
+                                f.getSubject(), f.getFindingType(), f.getTargetType(), f.getTargetId(),
+                                entity == null ? null : entity.getName(), f.getPropertyName(),
+                                f.getCreatedBy() == null ? null : f.getCreatedBy().getUsername(),
+                                f.getDateCreated(), keyOf(entity));
+                    })
                     .toList();
             return ResponseEntity.ok(dtos);
         } catch (NoSuchProjectException e) {
@@ -1638,15 +1613,14 @@ public class ProjectQueryController {
         }
     }
 
-    private String entityName(String entityType, Long entityId) {
+    private com.rreganjr.requel.project.TextEntity entityOf(String entityType, Long entityId) {
         Class<?> type = com.rreganjr.requel.project.impl.IgnorableEntityTypes.BY_NAME.get(entityType);
         if (type == null || entityId == null) {
             return null;
         }
         try {
             Object entity = projectRepository.findById(type, entityId);
-            return (entity instanceof com.rreganjr.requel.project.TextEntity text) ? text.getName()
-                    : null;
+            return entity instanceof com.rreganjr.requel.project.TextEntity text ? text : null;
         } catch (Exception e) {
             return null;
         }
@@ -1656,21 +1630,9 @@ public class ProjectQueryController {
      * GET /api/projects/{name}/terms/{termId} — single term with alternates and referers.
      */
     @GetMapping("/{name}/terms/{termId}")
-    public ResponseEntity<?> getTerm(@PathVariable String name, @PathVariable Long termId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (GlossaryTerm t : project.getGlossaryTerms()) {
-                if (t.getId().equals(termId)) {
-                    return ResponseEntity.ok(toGlossaryTermDetailDto(t));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getTerm(@PathVariable String name, @PathVariable String termId) {
+        return readItem(name, termId, "GlossaryTerm", Project::getGlossaryTerms,
+                ProjectQueryController::toGlossaryTermDetailDto);
     }
 
     public static GlossaryTermDto toGlossaryTermSummaryDto(GlossaryTerm t) {
@@ -1680,7 +1642,7 @@ public class ProjectQueryController {
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getId() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getName() : null,
                 null, null, null,
-                reviewOf(t, false), keyOf(t));
+                reviewOf(t, false), keyOf(t), keyOf(t.getCanonicalTerm()));
     }
 
     public static GlossaryTermDto toGlossaryTermDetailDto(GlossaryTerm t) {
@@ -1699,7 +1661,7 @@ public class ProjectQueryController {
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getId() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getName() : null,
                 alternates, referers, synonymUses(t),
-                reviewOf(t, true), keyOf(t));
+                reviewOf(t, true), keyOf(t), keyOf(t.getCanonicalTerm()));
     }
 
     /**
@@ -1763,21 +1725,9 @@ public class ProjectQueryController {
      * GET /api/projects/{name}/reports/{reportId} — single report generator with XSLT text.
      */
     @GetMapping("/{name}/reports/{reportId}")
-    public ResponseEntity<?> getReport(@PathVariable String name, @PathVariable Long reportId) {
-        try {
-            Project project = projectRepository.findProjectByName(name);
-            requireProjectAccess(project);
-            for (ReportGenerator r : project.getReportGenerators()) {
-                if (r.getId().equals(reportId)) {
-                    return ResponseEntity.ok(toReportGeneratorDetailDto(r));
-                }
-            }
-            return ResponseEntity.notFound().build();
-        } catch (NoSuchProjectException e) {
-            return ResponseEntity.notFound().build();
-        } catch (AuthorizationException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
+    public ResponseEntity<?> getReport(@PathVariable String name, @PathVariable String reportId) {
+        return readItem(name, reportId, "ReportGenerator", Project::getReportGenerators,
+                ProjectQueryController::toReportGeneratorDetailDto);
     }
 
     private ProjectFingerprint projectFingerprint;
@@ -1807,21 +1757,15 @@ public class ProjectQueryController {
      * value over 200 characters is a 400 naming it.
      */
     @GetMapping("/{name}/reports/{reportId}/run")
-    public ResponseEntity<?> runReport(@PathVariable String name, @PathVariable Long reportId,
+    public ResponseEntity<?> runReport(@PathVariable String name, @PathVariable String reportId,
             @org.springframework.web.bind.annotation.RequestParam(required = false)
             org.springframework.util.MultiValueMap<String, String> params) {
         try {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
-            ReportGenerator rg = null;
-            for (ReportGenerator r : project.getReportGenerators()) {
-                if (r.getId().equals(reportId)) {
-                    rg = r;
-                    break;
-                }
-            }
+            ReportGenerator rg = itemOf(project.getReportGenerators(), reportId);
             if (rg == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
+                return itemNotFound(project, reportId, "ReportGenerator");
             }
             ReportRun run = run(project, rg, params);
             String filename = rg.getName().replaceAll("[^a-zA-Z0-9._-]", "_") + run.extension();
@@ -1894,16 +1838,15 @@ public class ProjectQueryController {
         }
     }
 
-    /** #496: by id, then built-in key, then name (any case). */
+    /** #496: by id or (#648) entity key, then built-in key, then name (any case). */
     private static ReportGenerator findReportGenerator(Project project, String generator) {
         if (generator == null || generator.isBlank()) {
             return null;
         }
         String wanted = generator.trim();
-        for (ReportGenerator r : project.getReportGenerators()) {
-            if (r.getId() != null && r.getId().toString().equals(wanted)) {
-                return r;
-            }
+        ReportGenerator cited = itemOf(project.getReportGenerators(), wanted);
+        if (cited != null) {
+            return cited;
         }
         for (ReportGenerator r : project.getReportGenerators()) {
             if (wanted.equals(r.getBuiltinKey())) {
@@ -1958,14 +1901,14 @@ public class ProjectQueryController {
         return new ReportGeneratorDto(
                 r.getId(), r.getVersion(), r.getName(), null,
                 r.getCreatedBy() != null ? r.getCreatedBy().getDisplayName() : null,
-                r.getBuiltinKey(), ReportParameters.declared(r));
+                r.getBuiltinKey(), ReportParameters.declared(r), keyOf(r));
     }
 
     public static ReportGeneratorDto toReportGeneratorDetailDto(ReportGenerator r) {
         return new ReportGeneratorDto(
                 r.getId(), r.getVersion(), r.getName(), r.getText(),
                 r.getCreatedBy() != null ? r.getCreatedBy().getDisplayName() : null,
-                r.getBuiltinKey(), ReportParameters.declared(r));
+                r.getBuiltinKey(), ReportParameters.declared(r), keyOf(r));
     }
 
     /**
@@ -2004,7 +1947,7 @@ public class ProjectQueryController {
 
     /**
      * #542: GET /api/projects/{name}/entities/by-key/{key} — the goal, story, actor, use case,
-     * scenario, step or glossary term with that key (any case, with Crockford's look-alikes), as
+     * scenario, step, glossary term, solution element, relationship, stakeholder or report with that key (any case, with Crockford's look-alikes), as
      * a reference with its type, id, name and key. 404 for no such project or key; 403 without
      * read access.
      */
@@ -2127,14 +2070,13 @@ public class ProjectQueryController {
      */
     @GetMapping("/{name}/use-cases/{useCaseId}/diagrams/{type}")
     public ResponseEntity<?> getUseCaseScenarioDiagram(@PathVariable String name,
-            @PathVariable Long useCaseId, @PathVariable String type,
+            @PathVariable String useCaseId, @PathVariable String type,
             @RequestParam(required = false) String format,
             @RequestParam(required = false) Long scenarioId) {
         try {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
-            UseCase useCase = project.getUseCases().stream()
-                    .filter(u -> u.getId().equals(useCaseId)).findFirst().orElse(null);
+            UseCase useCase = itemOf(project.getUseCases(), useCaseId);
             if (useCase == null) {
                 return notFound("The use case " + useCaseId + " isn't in the project '" + name
                         + "'. useCase takes the id or key (UC-...) of one of its use cases.");
@@ -2172,7 +2114,7 @@ public class ProjectQueryController {
         try {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
-            com.rreganjr.requel.project.SolutionElement element = solutionElementByIdOrKey(project, system);
+            com.rreganjr.requel.project.SolutionElement element = itemOf(project.getSolutionElements(), system);
             // #614: say what wasn't found and what system takes, so an MCP or CLI caller can fix the call.
             if (element == null) {
                 return notFound("No system \"" + system + "\" in project \"" + name
@@ -2227,19 +2169,6 @@ public class ProjectQueryController {
         }
     }
 
-    /** #585: a solution element by id, or by its key (any case). */
-    private static com.rreganjr.requel.project.SolutionElement solutionElementByIdOrKey(Project project,
-            String idOrKey) {
-        String wanted = idOrKey == null ? "" : idOrKey.trim();
-        for (com.rreganjr.requel.project.SolutionElement e : project.getSolutionElements()) {
-            if (wanted.equals(String.valueOf(e.getId()))
-                    || (e.getEntityKey() != null && e.getEntityKey().equalsIgnoreCase(wanted))) {
-                return e;
-            }
-        }
-        return null;
-    }
-
     @GetMapping("/{name}/open-issues")
     public ResponseEntity<?> getOpenIssues(@PathVariable String name,
             @RequestParam(required = false) String minSeverity) {
@@ -2273,7 +2202,8 @@ public class ProjectQueryController {
                                 entity.getId(),
                                 entity.getName(),
                                 issue.getSource(),
-                                stale.isStale(entity, issue)));
+                                stale.isStale(entity, issue),
+                                keyOf(entity)));
                     }
                 }
             }
@@ -2283,7 +2213,7 @@ public class ProjectQueryController {
                         && IssueSeverity.atLeast(issue.getSeverity(), minSeverity)) {
                     issues.add(new OpenIssueDto(issue.getId(), issue.getText(),
                             issue.isMustBeResolved(), issue.getSeverity().name(), "Project",
-                            project.getId(), project.getName(), issue.getSource(), false));
+                            project.getId(), project.getName(), issue.getSource(), false, null));
                 }
             }
             // #271: highest severity first; #270: then fresh before stale; within those, the

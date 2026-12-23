@@ -27,6 +27,8 @@ export interface TermUsed {
   name: string;
   /** The term to open and to define it by: the canonical for an alternate, else the term. */
   targetId: number;
+  /** #648: that term's key, for the link to it. */
+  targetKey: string | null;
   /** Set when the found term is an alternate: the preferred term's name. */
   canonicalName: string | null;
   definition: string;
@@ -78,6 +80,7 @@ export function findTermsUsed(terms: readonly GlossaryTermDto[], name: string | 
         id: term.id,
         name: term.name,
         targetId: canonical?.id ?? term.id,
+        targetKey: (canonical ?? term).entityKey ?? null,
         canonicalName: canonical ? canonical.name : (term.canonicalTermName ?? null),
         definition: (canonical ?? term).text?.trim() || 'No definition yet.',
       };

@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures/auth';
 import {
   createProject, deleteProject, createScenario, setScenarioSteps, addIssue, addPosition,
+  itemKey,
 } from './fixtures/api-helper';
 
 // #476 (rc1): a saved step's pencil opens the step's own page, where its issues can be seen and
@@ -45,7 +46,7 @@ test.describe('Step page (#476)', () => {
     await expect(rows.nth(0).getByTestId('scenario-step-edit')).toHaveCount(0);
 
     await icon.locator('button').click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${stepId}$`));
+    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${await itemKey(request, PROJECT_NAME, 'steps', stepId)}$`));
     await expect(page.getByTestId('step-name')).toHaveValue(`Member fills in the form ${ts}`);
     await expect(page.getByTestId('step-used-in-row')).toHaveCount(1);
 
@@ -66,7 +67,7 @@ test.describe('Step page (#476)', () => {
     ]);
 
     await Promise.all([
-      page.waitForResponse(r => /\/scenarios\/\d+$/.test(r.url()) && r.status() === 200),
+      page.waitForResponse(r => /\/scenarios\/SC-\w{6}$/.test(r.url()) && r.status() === 200),
       page.getByTestId('step-used-in-link').first().click(),
     ]);
     await expect(rows.nth(0).getByTestId('scenario-step-name')).toHaveValue(`Member completes the form ${ts}`);
@@ -114,7 +115,7 @@ test.describe('Step page (#476)', () => {
     ]);
     const row = page.getByRole('row', { name: new RegExp(issueText) });
     await row.getByTestId('open-issue-entity-link').click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${stepId}$`));
+    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${await itemKey(request, PROJECT_NAME, 'steps', stepId)}$`));
     await expect(page.getByTestId('step-name')).toHaveValue(`Member pays the fine ${ts}`);
 
     await page.close();

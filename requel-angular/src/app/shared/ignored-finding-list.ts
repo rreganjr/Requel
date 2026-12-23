@@ -105,7 +105,7 @@ export class IgnoredFindingListComponent implements OnInit {
 
   /** The entity's page, or null for a type without one (a scenario step). */
   entityLink(f: IgnoredFindingDto): string[] | null {
-    return entityRoute(this.projectName, f.entityType, f.entityId);
+    return entityRoute(this.projectName, f.entityType, f.entityId, f.entityKey);
   }
 
   confirmRemove(f: IgnoredFindingDto): void {

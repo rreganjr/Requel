@@ -210,6 +210,26 @@ describe('TermEditorComponent', () => {
       expect(comp.form.controls.name.value).toBe('Goal');
     });
 
+    it('#648: opens by key, reads by the id after that, and never offers itself as the preferred term', async () => {
+      termServiceMock.getTerm.mockResolvedValue({ ...MOCK_TERM, entityKey: 'GT-7Q2K9M' });
+      termServiceMock.listTerms.mockResolvedValue([{ ...MOCK_TERM, entityKey: 'GT-7Q2K9M' },
+        { ...MOCK_TERM, id: 77, name: 'Other', entityKey: 'GT-000001' }]);
+      paramMap$.next(convertToParamMap({ name: 'proj1', termId: 'GT-7Q2K9M' }));
+      fixture.detectChanges();
+      await flush();
+      await flush();
+      expect(termServiceMock.getTerm).toHaveBeenLastCalledWith('proj1', 'GT-7Q2K9M');
+      expect(comp.termId()).toBe(MOCK_TERM.id);
+      expect(comp.canonicalOptions().map(o => o.value)).toEqual([77]);
+
+      comp.onIssueResolved();
+      await flush();
+      expect(termServiceMock.getTerm).toHaveBeenLastCalledWith('proj1', MOCK_TERM.id);
+
+      comp.navigateToTerm({ entityType: 'GlossaryTerm', id: 77, name: 'Other', entityKey: 'GT-000001' });
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'terms', 'GT-000001']);
+    });
+
     it('shows the not-found state, with no actions or sections, when the term read answers 404 (#525)', async () => {
       termServiceMock.getTerm.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
 

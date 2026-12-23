@@ -23,7 +23,7 @@ export class ReportListPage extends BaseListPage {
     await this.searchFor(name);
     const row = this.page.getByTestId('report-list-row').filter({ hasText: name }).first();
     await row.getByTestId('report-list-edit').click();
-    await this.page.waitForURL(/\/reports\/\d+/);
+    await this.page.waitForURL(/\/reports\/[A-Z]{2}-\w{6}/);
     await expect(this.page.locator('#name')).not.toHaveValue('');
   }
 
@@ -79,7 +79,7 @@ export class ReportEditorPage {
   // fires after history.replaceState(), so waitUntil:'commit' is required.
   async saveNew(): Promise<void> {
     await this.page.getByTestId('report-save').click();
-    await this.page.waitForURL(/\/reports\/\d+/, { waitUntil: 'commit', timeout: 10000 });
+    await this.page.waitForURL(/\/reports\/[A-Z]{2}-\w{6}/, { waitUntil: 'commit', timeout: 10000 });
   }
 
   async save(): Promise<void> {

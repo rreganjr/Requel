@@ -679,6 +679,23 @@ describe('StakeholderEditorComponent', () => {
       expect(el().querySelector('[data-testid="stakeholder-name"]')).not.toBeNull();
     });
 
+    it('#648: opens by key, reads by the id after that, and goes on to the key', async () => {
+      stakeholderServiceMock.getStakeholder.mockResolvedValue({ ...MOCK_STAKEHOLDER_NONUSER, entityKey: 'SH-7Q2K9M' });
+      paramMap$.next(convertToParamMap({ name: 'proj1', stakeholderId: 'SH-7Q2K9M' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(stakeholderServiceMock.getStakeholder).toHaveBeenLastCalledWith('proj1', 'SH-7Q2K9M');
+      expect(comp.stakeholderId).toBe(51);
+
+      await comp.reloadFromExternalChange();
+      expect(stakeholderServiceMock.getStakeholder).toHaveBeenLastCalledWith('proj1', 51);
+      comp.onWizardFinished();
+      expect(router.navigate).toHaveBeenCalledWith(['..', 'SH-7Q2K9M'], expect.anything());
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="stakeholder-editor-key-value"]')!.textContent)
+        .toContain('SH-7Q2K9M');
+    });
+
     it('shows the not-found state, with no actions or sections, when the stakeholder read answers 404 (#525)', async () => {
       stakeholderServiceMock.getStakeholder.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
 

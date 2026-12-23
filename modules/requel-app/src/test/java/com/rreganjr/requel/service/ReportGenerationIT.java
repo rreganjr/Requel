@@ -574,7 +574,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 	private ResponseEntity<?> run(ReportGenerator generator) {
 		return new TransactionTemplate(transactionManager).execute(status -> {
 			status.setRollbackOnly();
-			return projectQueryController.runReport(project.getName(), generator.getId(), null);
+			return projectQueryController.runReport(project.getName(), generator.getId().toString(), null);
 		});
 	}
 
@@ -587,7 +587,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		}
 		return new TransactionTemplate(transactionManager).execute(status -> {
 			status.setRollbackOnly();
-			return projectQueryController.runReport(project.getName(), generator.getId(), params);
+			return projectQueryController.runReport(project.getName(), generator.getId().toString(), params);
 		});
 	}
 

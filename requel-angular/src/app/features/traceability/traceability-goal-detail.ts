@@ -106,7 +106,7 @@ export class TraceabilityGoalDetailComponent {
   readonly modeled = input(false);
 
   readonly status = computed(() => goalStatus(this.goal()));
-  readonly goalLink = computed(() => entityRoute(this.projectName(), 'Goal', this.goal().id));
+  readonly goalLink = computed(() => entityRoute(this.projectName(), 'Goal', this.goal().id, this.goal().entityKey));
   readonly sections = computed(() => {
     const g = this.goal();
     return [
@@ -124,6 +124,6 @@ export class TraceabilityGoalDetailComponent {
   }
 
   linkFor(ref: EntityReferenceDto): string[] | null {
-    return entityRoute(this.projectName(), ref.entityType, ref.id ?? null);
+    return entityRoute(this.projectName(), ref.entityType, ref.id ?? null, ref.entityKey);
   }
 }

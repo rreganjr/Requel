@@ -59,6 +59,7 @@ import com.rreganjr.requel.service.api.dto.IssueDto;
 import com.rreganjr.requel.service.api.dto.NoteDto;
 import com.rreganjr.requel.service.api.dto.PositionDto;
 import com.rreganjr.requel.service.api.dto.ResolveIssueInput;
+import com.rreganjr.requel.service.query.ProjectQueryController;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
@@ -434,7 +435,7 @@ public class AnnotationCommandRegistrar {
             if (annotatable instanceof ProjectOrDomainEntity entity && entity.getId() != null) {
                 subjects.add(new AnnotationSubjectDto(
                         entity.getProjectOrDomainEntityInterface().getSimpleName(), entity.getId(),
-                        entity.getName()));
+                        entity.getName(), ProjectQueryController.keyOf(entity)));
             }
         }
         subjects.sort(Comparator.comparing(AnnotationSubjectDto::type)

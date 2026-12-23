@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/auth';
-import { createProject, deleteProject, createGoal, createStory, addIssue } from './fixtures/api-helper';
+import { createProject, deleteProject, createGoal, createStory, addIssue, itemKey } from './fixtures/api-helper';
 
 // #504: search a project from the workspace header, filter by type, and open a result.
 // The matches are created through the API under a word unique to the run.
@@ -56,7 +56,7 @@ test.describe('Project search (#504)', () => {
     await expect(page.getByTestId('search-filter-Goal')).toContainText('1');
 
     await results.first().getByTestId('search-result-link').click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/stories/${story.id}$`));
+    await page.waitForURL(new RegExp(`/projects/${enc}/stories/${await itemKey(request, PROJECT_NAME, 'stories', story.id)}$`));
 
     await page.close();
   });

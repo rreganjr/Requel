@@ -21,7 +21,7 @@ export class ActorListPage extends BaseListPage {
 
   async clickActor(name: string): Promise<void> {
     await this.searchFor(name);
-    await this.clickTableRow(name, /\/actors\/\d+/);
+    await this.clickTableRow(name, /\/actors\/[A-Z]{2}-\w{6}/);
   }
 
   async expectActorInTable(name: string): Promise<void> {

@@ -180,6 +180,6 @@ export class C4ViewsComponent {
 
   findingLink(f: C4FindingDto): unknown[] | null {
     const s = f.subject;
-    return s ? entityRoute(this.projectName(), s.entityType, s.id) : null;
+    return s ? entityRoute(this.projectName(), s.entityType, s.id, s.entityKey) : null;
   }
 }
