@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/auth';
+import { listUrl } from './pages/BaseListPage';
 import { createProject, deleteProject, createGoal, deleteGoal, createGoalRelation, GoalFixture, itemIdFromUrl } from './fixtures/api-helper';
 import { GoalListPage, GoalEditorPage } from './pages/GoalEditorPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
@@ -100,7 +101,7 @@ test.describe('Goal management', () => {
     await editorPage.delete();
 
     // Should navigate back to goal list
-    await page.waitForURL(/\/goals$/);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'goals'));
     await listPage.expectGoalNotInTable(goalName);
 
     await page.close();
@@ -119,7 +120,7 @@ test.describe('Goal management', () => {
     await listPage.clickGoal(goalName);
     await editorPage.navigateBack(PROJECT_NAME);
 
-    await expect(page).toHaveURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/goals$`));
+    await expect(page).toHaveURL(listUrl(PROJECT_NAME, 'goals'));
 
     await page.close();
   });

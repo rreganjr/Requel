@@ -49,6 +49,7 @@ import { ActorService } from '../../core/actor.service';
 import { ScenarioService } from '../../core/scenario.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
+import { returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
@@ -1129,7 +1130,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         });
         if (result.success) {
           this.projectService.notifyTreeChanged();
-          this.router.navigate(['/projects', this.projectName, 'use-cases']);
+          returnToList(this.router, this.projectName, 'use-cases');
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }

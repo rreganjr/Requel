@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { BaseListPage } from './BaseListPage';
+import { BaseListPage, listUrl } from './BaseListPage';
 
 export class TermListPage extends BaseListPage {
   constructor(page: Page) {
@@ -11,11 +11,11 @@ export class TermListPage extends BaseListPage {
   }
 
   async searchFor(name: string): Promise<void> {
-    await this.searchWithPlaceholder('Search terms...', name);
+    await this.searchWithPlaceholder('Filter terms', name);
   }
 
   async clickNewTerm(): Promise<void> {
-    await this.clickNewButton('New Term', '**/terms/new');
+    await this.clickNewButton('New term', '**/terms/new');
   }
 
   async clickTerm(name: string): Promise<void> {
@@ -69,12 +69,12 @@ export class TermEditorPage {
   async delete(): Promise<void> {
     await this.page.getByTestId('term-delete').click();
     await this.page.getByRole('button', { name: 'Yes' }).click();
-    await this.page.waitForURL(/\/terms$/);
+    await this.page.waitForURL(/\/terms(\?.*)?$/);
   }
 
   async navigateBack(projectName: string): Promise<void> {
     await this.page.getByTestId('term-back').click();
-    await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/terms`);
+    await this.page.waitForURL(listUrl(projectName, 'terms'));
   }
 
   async expectNameValue(name: string): Promise<void> {

@@ -41,7 +41,7 @@ test.describe('Project search (#504)', () => {
     ]);
     await page.waitForURL(new RegExp(`/projects/${enc}/search\\?q=${word}$`));
 
-    await expect(page.getByTestId('search-summary')).toContainText('Showing 3 of 3 matches');
+    await expect(page.getByTestId('search-summary')).toHaveText(`3 matches in ${PROJECT_NAME}`);
     const results = page.getByTestId('search-result');
     await expect(results).toHaveCount(3);
     await expect(results.first().getByTestId('search-result-link')).toHaveText(`Speed up ${word}`);

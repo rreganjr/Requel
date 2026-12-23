@@ -21,8 +21,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, model } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { SelectModule } from '@openng/optimus-ui/select';
+import { QueryStateService } from '../core/query-state.service';
 import { ReviewDto } from '../models/review';
 
 /** #501: a list's review filter: a status, or approved entities changed since their approval. */
@@ -48,7 +49,7 @@ export function matchesReviewFilter(review: ReviewDto | null | undefined, filter
   imports: [SelectModule, FormsModule],
   template: `
     <p-select [options]="options" [ngModel]="value()" (ngModelChange)="choose($event)"
-              optionLabel="label" optionValue="value" placeholder="Any review status"
+              optionLabel="label" optionValue="value" placeholder="All review statuses"
               [showClear]="true" ariaLabel="Filter by review status"
               data-testid="review-filter" class="review-filter" />
   `,
@@ -56,7 +57,7 @@ export function matchesReviewFilter(review: ReviewDto | null | undefined, filter
 })
 export class ReviewFilterComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
+  private readonly queryState = inject(QueryStateService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly value = model<ReviewFilter | null>(null);
@@ -78,11 +79,7 @@ export class ReviewFilterComponent implements OnInit {
 
   choose(filter: ReviewFilter | null): void {
     this.value.set(filter ?? null);
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { review: filter ?? null },
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    // #632: other rows, so back to the first page.
+    void this.queryState.update(this.route, { review: filter ?? null, page: null });
   }
 }

@@ -48,6 +48,7 @@ import { ScenarioDto, StepDto, EditStepInput, StepSummaryDto } from '../../model
 import { ScenarioService } from '../../core/scenario.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
+import { returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { ScenarioSelectorDialogComponent, ScenarioRef } from '../../shared/scenario-selector-dialog';
@@ -1519,7 +1520,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
           // Nothing left to guard against - don't let the dirty check block the exit.
           this.detailsForm.markAsPristine();
           this.stepsForm.markAsPristine();
-          this.router.navigate(['/projects', this.projectName, 'scenarios']);
+          returnToList(this.router, this.projectName, 'scenarios');
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }

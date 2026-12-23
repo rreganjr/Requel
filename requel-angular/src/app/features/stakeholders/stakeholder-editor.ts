@@ -40,6 +40,7 @@ import { EntityReferenceDto } from '../../models/entity-reference';
 import { StakeholderService } from '../../core/stakeholder.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
+import { returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
@@ -1090,7 +1091,7 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
       });
       if (result.success) {
         this.projectService.notifyTreeChanged();
-        this.router.navigate(['..'], { relativeTo: this.route });
+        returnToList(this.router, this.projectName, 'stakeholders');
       } else {
         this.showError(refusalMessage(result, 'Delete failed.'));
       }
@@ -1100,6 +1101,6 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
   }
 
   onBack(): void {
-    this.router.navigate(['..'], { relativeTo: this.route });
+    returnToList(this.router, this.projectName, 'stakeholders');
   }
 }

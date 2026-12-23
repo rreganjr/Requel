@@ -20,58 +20,53 @@
  */
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, TemplateRef, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { SlicePipe } from '@angular/common';
 import { StoryDto } from '../../models/story';
 import { StoryService } from '../../core/story.service';
 import { PermissionService } from '../../core/permission.service';
 import { ReviewCellComponent } from '../../shared/review-cell';
 import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
+import { ENTITY_ICONS } from '../../shared/entity-routes';
+import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-story-list',
   standalone: true,
-  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SlicePipe],
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule],
   template: `
-    <app-list-page title="Stories" [eyebrow]="projectContext()" [fill]="true" [showSearch]="false">
-      <app-submit-error [message]="errorMessage()" testid="story-list-error" [retryable]="true" (retry)="loadStories()" />
+    <app-list-page title="Stories" layout="open" [fill]="true" [showSearch]="false">
+      @if (canEdit()) {
+        <p-button actions label="New story" icon="pi pi-plus" data-testid="story-list-new" (onClick)="onNewStory()" />
+      }
 
-      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
-                      [rowActions]="rowActions" searchPlaceholder="Search stories..."
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['story', 'stories']"
+                      [value]="reviewFiltered()" [totalRows]="stories().length" [columns]="columns" [loading]="loading()"
+                      [loadError]="errorMessage()" (retry)="loadStories()" [rowActions]="rowActions"
                       [globalFilterFields]="['name', 'text', 'storyType', 'createdBy', 'entityKey']"
                       testid="story-list" (rowClick)="onRowSelect({ data: $event })"
                       emptyTitle="No stories yet"
                       emptyMessage="Capture the user stories this project needs to deliver."
-                      emptyIcon="pi-book" emptyActionLabel="New Story"
+                      emptyIcon="pi-book" emptyActionLabel="New story"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNewStory()">
-        <div toolbarActions>
-          <app-review-filter [(value)]="reviewFilter" />
-          @if (canEdit()) {
-            <p-button label="New Story" icon="pi pi-plus" (onClick)="onNewStory()" />
-          }
-        </div>
+        <app-review-filter toolbarActions [(value)]="reviewFilter" />
       </app-data-table>
     </app-list-page>
 
-    <ng-template #textCell let-s>
-      <span class="text-preview">{{ s.text | slice:0:80 }}{{ s.text?.length > 80 ? '...' : '' }}</span>
-    </ng-template>
     <ng-template #reviewCell let-s><app-review-cell [review]="s.review" /></ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
        scrolls between a pinned header and the paginator. */
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .text-preview { display: inline-block; max-width: 400px; overflow: hidden;
-      text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
   `]
 })
 export class StoryListComponent implements OnInit {
+  /** #632: the filter text, sort and page, kept in the URL. */
+  readonly list = listState('stories', { sort: 'name', filters: ['review'] });
   stories = signal<StoryDto[]>([]);
   loading = signal(true);
   errorMessage = signal<string | null>(null);
@@ -81,10 +76,7 @@ export class StoryListComponent implements OnInit {
   reviewFilter = signal<ReviewFilter | null>(null);
   reviewFiltered = computed(() => this.stories().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
   @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: StoryDto }>;
-  /** Project-name context shown as the page eyebrow (issue #127). */
-  projectContext = signal('');
 
-  @ViewChild('textCell', { static: true }) textCell!: TemplateRef<{ $implicit: StoryDto }>;
   columns: DataTableColumn<StoryDto>[] = [];
   rowActions: RowAction<StoryDto>[] = [
     { label: 'Open', icon: 'pi pi-eye', command: s => this.onRowSelect({ data: s }) }
@@ -95,25 +87,23 @@ export class StoryListComponent implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private router: Router,
     private storyService: StoryService,
     private permissionService: PermissionService
   ) {}
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'stories', s.entityKey ?? s.id] },
+      { field: 'name', header: 'Story', sortable: true, icon: ENTITY_ICONS['Story'], description: s => s.text,
+        link: s => this.linkTo(s) },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
-      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'storyType', header: 'Type', sortable: true },
-      { field: 'text', header: 'Text', cellTemplate: this.textCell },
-      { field: 'createdBy', header: 'Created By', sortable: true }
+      { field: 'review', header: 'Review status', cellTemplate: this.reviewCell }, // #501
+      { field: 'createdBy', header: 'Created by', sortable: true }
     ];
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       const name = params.get('name') ?? '';
       if (name !== this.projectName) {
         this.projectName = name;
-        this.projectContext.set(name);
         await this.permissionService.loadForProject(name);
         this.loadStories();
       }
@@ -122,6 +112,7 @@ export class StoryListComponent implements OnInit {
 
   async loadStories(): Promise<void> {
     this.loading.set(true);
+    this.errorMessage.set(null);
     try {
       this.stories.set(await this.storyService.listStories(this.projectName));
     } catch {
@@ -134,10 +125,14 @@ export class StoryListComponent implements OnInit {
   onRowSelect(event: { data?: StoryDto | StoryDto[] }): void {
     const s = Array.isArray(event.data) ? event.data[0] : event.data;
     if (!s) return;
-    this.router.navigate(['/projects', this.projectName, 'stories', s.entityKey ?? s.id]);
+    this.list.open(this.linkTo(s), s.id);
   }
 
   onNewStory(): void {
-    this.router.navigate(['/projects', this.projectName, 'stories', 'new']);
+    this.list.open(['/projects', this.projectName, 'stories', 'new']);
+  }
+
+  private linkTo(s: StoryDto): unknown[] {
+    return ['/projects', this.projectName, 'stories', s.entityKey ?? s.id];
   }
 }

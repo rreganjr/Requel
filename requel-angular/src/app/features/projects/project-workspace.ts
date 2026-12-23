@@ -291,7 +291,6 @@ const PROJECT_TOOLS: ProjectTool[] = [
     .ws-header-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
     /* #519: a link styled as a button; without this it kept the link underline, unlike the
        Delete button beside it. */
-    .ws-header-actions a.p-button { text-decoration: none; gap: var(--rq-space-2); }
 
     .ws-section { margin-bottom: var(--rq-space-6); }
     .ws-section > .rq-heading { margin-bottom: var(--rq-space-3); }

@@ -47,10 +47,10 @@ describe('ReviewFilterComponent (#501)', () => {
     fixture.componentInstance.choose('Approved');
     expect(fixture.componentInstance.value()).toBe('Approved');
     expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
-      queryParams: { review: 'Approved' }, queryParamsHandling: 'merge', replaceUrl: true }));
+      queryParams: { review: 'Approved', page: null }, queryParamsHandling: 'merge', replaceUrl: true }));
     fixture.componentInstance.choose(null);
     expect(fixture.componentInstance.value()).toBeNull();
-    expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { review: null } }));
+    expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({ queryParams: { review: null, page: null } }));
   });
 
   it('has no axe-core violations', async () => {

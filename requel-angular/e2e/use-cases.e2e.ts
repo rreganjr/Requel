@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/auth';
+import { listUrl } from './pages/BaseListPage';
 import {
   createProject, deleteProject,
   createActor, deleteActor, getActorVersion, ActorFixture,
@@ -133,7 +134,7 @@ test.describe('Use Case management', () => {
 
     await editorPage.delete();
 
-    await page.waitForURL(/\/use-cases$/);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'use-cases'));
     await listPage.goto(PROJECT_NAME);
     await listPage.expectUseCaseNotInTable(ucName);
 

@@ -40,6 +40,23 @@ export const ENTITY_ROUTES: Readonly<Record<string, string>> = {
   ModelRelationship: 'model/relationships',
 };
 
+/** The icon for each entity type, the ones the sidebar and the project overview use (#632). */
+export const ENTITY_ICONS: Readonly<Record<string, string>> = {
+  Goal: 'pi pi-flag',
+  Story: 'pi pi-book',
+  Actor: 'pi pi-user',
+  Scenario: 'pi pi-list-check',
+  Step: 'pi pi-step-forward',
+  UseCase: 'pi pi-sitemap',
+  Stakeholder: 'pi pi-users',
+  GlossaryTerm: 'pi pi-list',
+  ReportGenerator: 'pi pi-file',
+  SolutionElement: 'pi pi-share-alt',
+  ModelRelationship: 'pi pi-share-alt',
+  Issue: 'pi pi-comments',
+  Baseline: 'pi pi-camera',
+};
+
 /**
  * The router link for an entity's page, or null when its type has none. #648: by its key when it
  * has one, since a key survives an import or a restore and an id doesn't. #609: the project itself

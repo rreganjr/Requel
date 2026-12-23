@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/auth';
+import { listUrl } from './pages/BaseListPage';
 import {
   createProject, deleteProject,
   createActor, deleteActor, getActorVersion, ActorFixture,
@@ -153,7 +154,7 @@ test.describe('Actor management', () => {
 
     await editorPage.delete();
 
-    await page.waitForURL(/\/actors$/);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'actors'));
     await listPage.expectActorNotInTable(actorName);
 
     await page.close();
@@ -197,7 +198,7 @@ test.describe('Actor management', () => {
 
     await editorPage.navigateBack(PROJECT_NAME);
     // navigateBack already waits for the URL — re-asserting keeps the test self-documenting.
-    expect(page.url()).toMatch(/\/actors$/);
+    expect(page.url()).toMatch(listUrl(PROJECT_NAME, 'actors'));
 
     await page.close();
   });

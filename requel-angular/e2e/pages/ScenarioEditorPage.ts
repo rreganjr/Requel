@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { BaseListPage } from './BaseListPage';
+import { BaseListPage, listUrl } from './BaseListPage';
 import { completeCreateWizard } from './wizard';
 
 export class ScenarioListPage extends BaseListPage {
@@ -12,7 +12,7 @@ export class ScenarioListPage extends BaseListPage {
   }
 
   async clickNewScenario(): Promise<void> {
-    await this.clickNewButton('New Scenario', '**/scenarios/new');
+    await this.clickNewButton('New scenario', '**/scenarios/new');
   }
 
   async clickScenario(name: string): Promise<void> {
@@ -110,7 +110,7 @@ export class ScenarioEditorPage {
 
   async navigateBack(projectName: string): Promise<void> {
     await this.page.getByTestId('scenario-back').click();
-    await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/scenarios`);
+    await this.page.waitForURL(listUrl(projectName, 'scenarios'));
   }
 
   async expectNameValue(name: string): Promise<void> {

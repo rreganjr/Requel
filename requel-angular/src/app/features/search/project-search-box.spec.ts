@@ -103,6 +103,34 @@ describe('ProjectSearchBoxComponent (#504)', () => {
       { queryParams: { q: 'report', type: 'Goal' } });
   });
 
+  it('#632: Enter right after typing searches, though the button is not enabled yet', () => {
+    const fixture = create();
+    const el = fixture.nativeElement as HTMLElement;
+    type(el, 'login');
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    el.querySelector('[data-testid="project-search-input"]')!.dispatchEvent(enter);
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'Acme', 'search'], { queryParams: { q: 'login' } });
+    expect(enter.defaultPrevented).toBe(true);
+  });
+
+  it('#632: carries the way back, and the large box clears its text', () => {
+    const fixture = create({ query: 'report', from: '/projects/Acme/goals?q=report', large: true });
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.componentInstance.submit();
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'Acme', 'search'],
+      { queryParams: { q: 'report', from: '/projects/Acme/goals?q=report' } });
+    expect(submitButton(el).textContent).toContain('Search');
+
+    document.body.append(el);
+    (el.querySelector('[data-testid="project-search-clear"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const input = el.querySelector('[data-testid="project-search-input"]') as HTMLInputElement;
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(el.querySelector('[data-testid="project-search-clear"]')).toBeNull();
+  });
+
   it('has no axe violations', async () => {
     const fixture = create();
     type(fixture.nativeElement, 'a');

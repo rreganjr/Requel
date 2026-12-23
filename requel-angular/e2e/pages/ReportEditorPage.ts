@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { BaseListPage } from './BaseListPage';
+import { BaseListPage, listUrl } from './BaseListPage';
 
 export class ReportListPage extends BaseListPage {
   constructor(page: Page) {
@@ -11,7 +11,7 @@ export class ReportListPage extends BaseListPage {
   }
 
   async searchFor(name: string): Promise<void> {
-    await this.searchWithPlaceholder('Search documents...', name);
+    await this.searchWithPlaceholder('Filter documents', name);
   }
 
   async clickNewReport(): Promise<void> {
@@ -51,7 +51,12 @@ export class ReportListPage extends BaseListPage {
     await expect(this.page.getByTestId('report-list-new')).toHaveCount(0);
   }
 
+  /** Why a run failed. */
   async expectError(message: string): Promise<void> {
+    await expect(this.page.getByTestId('report-list-run-error')).toContainText(message);
+  }
+
+  async expectLoadError(message: string): Promise<void> {
     await expect(this.page.getByTestId('report-list-error')).toContainText(message);
   }
 
@@ -99,12 +104,12 @@ export class ReportEditorPage {
   async delete(): Promise<void> {
     await this.page.getByTestId('report-delete').click();
     await this.page.getByRole('button', { name: 'Yes' }).click();
-    await this.page.waitForURL(/\/reports$/);
+    await this.page.waitForURL(/\/reports(\?.*)?$/);
   }
 
   async navigateBack(projectName: string): Promise<void> {
     await this.page.getByTestId('report-back').click();
-    await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/reports`);
+    await this.page.waitForURL(listUrl(projectName, 'reports'));
   }
 
   async expectNameValue(name: string): Promise<void> {

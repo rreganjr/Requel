@@ -24,6 +24,7 @@ import { AuthService } from '../../core/auth.service';
 import { RouterLink } from '@angular/router';
 import { DomainService } from '../../core/domain.service';
 import { DomainSummaryDto } from '../../models/domain';
+import { AppCardComponent } from '../../shared/app-card';
 import { ListPageComponent } from '../../shared/list-page';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 
@@ -35,18 +36,18 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-domain-list',
   standalone: true,
-  imports: [ListPageComponent, SubmitErrorComponent, RouterLink, ButtonModule],
+  imports: [ListPageComponent, AppCardComponent, SubmitErrorComponent, RouterLink, ButtonModule],
   template: `
-    <app-list-page title="Domains" [showSearch]="false" data-testid="domains">
-      <p class="intro">A domain is a starter for a project: goals, actors, stories, use cases and
-        glossary terms, and questions whose answers each add more of them.</p>
+    <app-list-page title="Domains" layout="open" [showSearch]="false" data-testid="domains"
+                   description="A domain is a starter for a project: goals, actors, stories, use cases and glossary terms, and questions whose answers each add more of them.">
       <app-submit-error [message]="errorMessage()" testid="domains-error"
                         [retryable]="errorMessage() != null" (retry)="load()" />
       @if (!loading() && domains().length === 0 && errorMessage() == null) {
         <p class="ws-empty" data-testid="domains-empty">No domains are loaded. A system
           administrator loads one from a domain file.</p>
       }
-      <ul class="domain-list">
+      @if (domains().length) {
+      <app-card><ul class="domain-list">
         @for (d of domains(); track d.key) {
           <li [attr.data-testid]="'domain-' + d.key">
             <a [routerLink]="['/domains', d.key]" class="name"
@@ -70,11 +71,11 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
             }
           </li>
         }
-      </ul>
+      </ul></app-card>
+      }
     </app-list-page>
   `,
   styles: [`
-    .intro { margin: 0 0 1rem; color: var(--p-text-muted-color); }
     .ws-empty { color: var(--p-text-secondary-color); }
     .domain-list { list-style: none; margin: 0; padding: 0; display: flex;
       flex-direction: column; gap: 1rem; }

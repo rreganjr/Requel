@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { BaseListPage } from './BaseListPage';
+import { BaseListPage, listUrl } from './BaseListPage';
 import { completeCreateWizard } from './wizard';
 
 export class ActorListPage extends BaseListPage {
@@ -12,11 +12,11 @@ export class ActorListPage extends BaseListPage {
   }
 
   async searchFor(name: string): Promise<void> {
-    await this.searchWithPlaceholder('Search actors...', name);
+    await this.searchWithPlaceholder('Filter actors', name);
   }
 
   async clickNewActor(): Promise<void> {
-    await this.clickNewButton('New Actor', '**/actors/new');
+    await this.clickNewButton('New actor', '**/actors/new');
   }
 
   async clickActor(name: string): Promise<void> {
@@ -102,7 +102,7 @@ export class ActorEditorPage {
 
   async navigateBack(projectName: string): Promise<void> {
     await this.page.getByTestId('actor-back').click();
-    await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/actors`);
+    await this.page.waitForURL(listUrl(projectName, 'actors'));
   }
 
   async expectNameValue(name: string): Promise<void> {

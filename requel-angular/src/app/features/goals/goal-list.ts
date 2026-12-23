@@ -20,12 +20,10 @@
  */
 import { Component, OnInit, TemplateRef, ViewChild, computed, signal, ChangeDetectionStrategy, inject, DestroyRef, effect, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { SelectModule } from '@openng/optimus-ui/select';
-import { SlicePipe } from '@angular/common';
 import { GoalDto } from '../../models/goal';
 import { TagDto, tagLabel } from '../../models/tag';
 import { GoalService } from '../../core/goal.service';
@@ -34,8 +32,9 @@ import { PermissionService } from '../../core/permission.service';
 import { ReviewCellComponent } from '../../shared/review-cell';
 import { ReviewFilter, ReviewFilterComponent, matchesReviewFilter } from '../../shared/review-filter';
 import { ListPageComponent } from '../../shared/list-page';
+import { ENTITY_ICONS } from '../../shared/entity-routes';
+import { listState } from '../../shared/list-state';
 import { AppChipComponent } from '../../shared/app-chip';
-import { EmptyStateComponent } from '../../shared/empty-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 import { DiagramComponent } from '../../shared/app-diagram';
 import { ListViewOption, ListViewToggleComponent } from '../../shared/list-view-toggle';
@@ -46,56 +45,45 @@ import { DiagramDto } from '../../models/diagram';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-goal-list',
   standalone: true,
-  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SubmitErrorComponent, SelectModule, FormsModule, SlicePipe, AppChipComponent, EmptyStateComponent,
+  imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SelectModule, FormsModule, AppChipComponent,
             ListViewToggleComponent, DiagramComponent],
   template: `
-    <app-list-page title="Goals" [eyebrow]="projectContext()" [fill]="true" [showSearch]="false">
+    <app-list-page title="Goals" layout="open" [fill]="true" [showSearch]="false">
       <app-list-view-toggle actions [options]="viewOptions" [(value)]="view"
                             ariaLabel="Show goals as" testid="goal-list-view" />
-      <app-submit-error [message]="errorMessage()" testid="goal-list-error" [retryable]="true" (retry)="loadGoals()" />
+      @if (canEdit()) {
+        <p-button actions label="New goal" icon="pi pi-plus" data-testid="goal-list-new" (onClick)="onNewGoal()" />
+      }
 
       @if (view() === 'graph') {
         <!-- #577: every goal and its relations; a refining goal sits beneath the goal it refines. -->
-        <div class="goal-list-graph">
+        <div class="rq-panel goal-list-graph">
           <app-diagram [text]="graph()?.text ?? null" [title]="graph()?.title ?? 'Goal graph'"
                        [loading]="graphLoading()" [error]="graphError()"
                        downloadLabel="Download PlantUML" (download)="downloadPlantUml()"
                        testid="goal-list-graph" />
         </div>
       } @else {
-      <app-data-table scrollHeight="flex" [value]="reviewFiltered()" [columns]="columns" [loading]="loading()"
-                      [rowActions]="rowActions" searchPlaceholder="Search goals..."
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['goal', 'goals']"
+                      [value]="reviewFiltered()" [totalRows]="goals().length" [columns]="columns"
+                      [loading]="loading() || waitingForTags()"
+                      [loadError]="errorMessage()" (retry)="loadGoals()" [rowActions]="rowActions"
                       [globalFilterFields]="['name', 'text', 'createdBy', 'entityKey']" testid="goal-list"
-                      (rowClick)="openGoal($event)">
+                      (rowClick)="openGoal($event)"
+                      emptyTitle="No goals yet" emptyMessage="Capture the objectives this project needs to meet."
+                      emptyIcon="pi-flag" emptyActionLabel="New goal" [showEmptyAction]="canEdit()"
+                      (emptyAction)="onNewGoal()">
         <div toolbarActions class="goal-toolbar-actions">
           <app-review-filter [(value)]="reviewFilter" />
           <p-select [options]="tagFilterOptions()" [ngModel]="selectedTagId()"
-                    (ngModelChange)="selectedTagId.set($event)"
-                    optionLabel="label" optionValue="value" placeholder="Filter by tag"
+                    (ngModelChange)="chooseTag($event)"
+                    optionLabel="label" optionValue="value" placeholder="All tags" ariaLabel="Filter by tag"
                     data-testid="goal-tag-filter" [showClear]="true" class="tag-filter" />
-          @if (canEdit()) {
-            <p-button label="New Goal" icon="pi pi-plus" (onClick)="onNewGoal()" />
-          }
         </div>
-        <ng-template #empty>
-          @if (selectedTagId() != null) {
-            <app-empty-state title="No goals match this tag"
-                             message="Try clearing the tag filter to see all goals."
-                             icon="pi-filter-slash" testid="goal-list-empty" />
-          } @else {
-            <app-empty-state title="No goals yet"
-                             message="Capture the objectives this project needs to meet."
-                             icon="pi-flag" actionLabel="New Goal" [showAction]="canEdit()"
-                             testid="goal-list-empty" (action)="onNewGoal()" />
-          }
-        </ng-template>
       </app-data-table>
       }
     </app-list-page>
 
-    <ng-template #textCell let-g>
-      <span class="text-preview">{{ g.text | slice:0:80 }}{{ g.text?.length > 80 ? '...' : '' }}</span>
-    </ng-template>
     <ng-template #tagsCell let-g>
       <span class="chips" data-testid="goal-row-tags">
         @for (t of tagsForGoal(g.id); track t.id) {
@@ -109,15 +97,15 @@ import { DiagramDto } from '../../models/diagram';
     /* Fill mode (#221): claim main-content's height so the data-table body
        scrolls between a pinned header and the paginator. */
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .goal-toolbar-actions { display: flex; align-items: center; gap: var(--rq-space-2); }
-    .text-preview { display: inline-block; max-width: 400px; overflow: hidden;
-      text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-    .tag-filter { min-width: 200px; }
+    .goal-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
+    .tag-filter { min-width: 10rem; }
     .chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
-    .goal-list-graph { flex: 1 1 auto; min-height: 0; overflow: auto; }
+    .goal-list-graph { flex: 1 1 auto; min-height: 0; padding: var(--rq-space-4); overflow: auto; }
   `]
 })
 export class GoalListComponent implements OnInit {
+  /** #632: the filter text, tag, sort and page, kept in the URL. */
+  readonly list = listState('goals', { sort: 'name', filters: ['review', 'tag'] });
   goals = signal<GoalDto[]>([]);
   loading = signal(true);
   errorMessage = signal<string | null>(null);
@@ -127,14 +115,14 @@ export class GoalListComponent implements OnInit {
   reviewFilter = signal<ReviewFilter | null>(null);
   reviewFiltered = computed(() => this.displayedGoals().filter(r => matchesReviewFilter(r.review, this.reviewFilter())));
   @ViewChild('reviewCell', { static: true }) reviewCell!: TemplateRef<{ $implicit: GoalDto }>;
-  /** Project-name context shown as the page eyebrow (issue #127). */
-  projectContext = signal('');
-
   /** goalId -> tags assigned to it (built from the project's tags). */
   tagsByGoal = signal<Map<number, TagDto[]>>(new Map());
   /** Options for the tag filter dropdown. */
   tagFilterOptions = signal<{ label: string; value: number | null }[]>([]);
-  selectedTagId = signal<number | null>(null);
+  selectedTagId = computed(() => Number(this.list.param('tag')) || null);
+  private readonly tagsLoaded = signal(false);
+  /** A tag from the URL can't be matched until the goals' tags are here. */
+  waitingForTags = computed(() => this.selectedTagId() != null && !this.tagsLoaded());
 
   /** Goals narrowed to the selected tag filter (or all when none selected). */
   displayedGoals = computed(() => {
@@ -147,7 +135,6 @@ export class GoalListComponent implements OnInit {
   });
 
   /** Custom cell renderers (static — declared at the top level of the view). */
-  @ViewChild('textCell', { static: true }) textCell!: TemplateRef<{ $implicit: GoalDto }>;
   @ViewChild('tagsCell', { static: true }) tagsCell!: TemplateRef<{ $implicit: GoalDto }>;
 
   /** #577: table or graph, kept in the `view` query parameter by the toggle. */
@@ -180,7 +167,6 @@ export class GoalListComponent implements OnInit {
 
   constructor(
     private route: ActivatedRoute,
-    private router: Router,
     private goalService: GoalService,
     private tagService: TagService,
     private permissionService: PermissionService
@@ -193,18 +179,17 @@ export class GoalListComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true, link: g => ['/projects', this.projectName, 'goals', g.entityKey ?? g.id] },
+      { field: 'name', header: 'Goal', sortable: true, icon: ENTITY_ICONS['Goal'], description: g => g.text,
+        link: g => this.linkTo(g) },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
-      { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
-      { field: 'text', header: 'Text', cellTemplate: this.textCell, class: 'text-col' },
       { field: 'tags', header: 'Tags', cellTemplate: this.tagsCell },
-      { field: 'createdBy', header: 'Created By', sortable: true }
+      { field: 'review', header: 'Review status', cellTemplate: this.reviewCell }, // #501
+      { field: 'createdBy', header: 'Created by', sortable: true }
     ];
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       const name = params.get('name') ?? '';
       if (name !== this.projectName) {
         this.projectName = name;
-        this.projectContext.set(name);
         if (this.view() === 'graph') this.loadGraphIfNeeded();
         await this.permissionService.loadForProject(name);
         await this.loadGoals();
@@ -246,6 +231,7 @@ export class GoalListComponent implements OnInit {
 
   async loadGoals(): Promise<void> {
     this.loading.set(true);
+    this.errorMessage.set(null);
     try {
       this.goals.set(await this.goalService.listGoals(this.projectName));
     } catch {
@@ -279,6 +265,8 @@ export class GoalListComponent implements OnInit {
       this.tagsByGoal.set(map);
     } catch {
       // Tags are supplemental — leave the map empty on failure.
+    } finally {
+      this.tagsLoaded.set(true);
     }
   }
 
@@ -291,10 +279,18 @@ export class GoalListComponent implements OnInit {
   }
 
   openGoal(g: GoalDto): void {
-    this.router.navigate(['/projects', this.projectName, 'goals', g.entityKey ?? g.id]);
+    this.list.open(this.linkTo(g), g.id);
+  }
+
+  chooseTag(tagId: number | null): void {
+    this.list.set({ tag: tagId ? String(tagId) : null });
+  }
+
+  private linkTo(g: GoalDto): unknown[] {
+    return ['/projects', this.projectName, 'goals', g.entityKey ?? g.id];
   }
 
   onNewGoal(): void {
-    this.router.navigate(['/projects', this.projectName, 'goals', 'new']);
+    this.list.open(['/projects', this.projectName, 'goals', 'new']);
   }
 }

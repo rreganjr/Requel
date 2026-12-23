@@ -20,6 +20,7 @@
  */
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { BaselineListComponent } from './baseline-list';
 import { BaselineService } from '../../core/baseline.service';
 import { PermissionService } from '../../core/permission.service';
@@ -70,7 +71,8 @@ describe('BaselineListComponent (#500)', () => {
       imports: [BaselineListComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) },
+          paramMap: of(convertToParamMap({ name: 'proj1' })), queryParamMap: of(convertToParamMap({})) } },
         { provide: BaselineService, useValue: service },
         { provide: PermissionService, useValue: permissions },
       ],

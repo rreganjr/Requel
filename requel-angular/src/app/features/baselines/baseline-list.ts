@@ -27,14 +27,18 @@ import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { DialogModule } from '@openng/optimus-ui/dialog';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
 import { ConfirmationService } from '@openng/optimus-ui/api';
+import { ENTITY_ICONS } from '../../shared/entity-routes';
 import { ListPageComponent } from '../../shared/list-page';
+import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { LoadingStateComponent } from '../../shared/loading-state';
 import { AppTagComponent } from '../../shared/app-tag';
 import { BaselineService } from '../../core/baseline.service';
 import { PermissionService } from '../../core/permission.service';
 import { BASELINE_TRIGGER_LABELS, BaselineDto } from '../../models/baseline';
+
+/** A baseline with how it was taken in words, which the table shows and filters by. */
+type BaselineRow = BaselineDto & { takenAs: string };
 
 /** What the name dialog is for. */
 type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } | { mode: 'restore'; baseline: BaselineDto };
@@ -47,37 +51,31 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-baseline-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, SubmitErrorComponent, LoadingStateComponent, AppTagComponent,
+  imports: [ListPageComponent, AppDataTableComponent, SubmitErrorComponent, AppTagComponent,
     ButtonModule, DialogModule, InputTextModule, ConfirmDialogModule, FormsModule, DatePipe],
   providers: [ConfirmationService],
   template: `
-    <app-list-page title="Baselines" [eyebrow]="projectName" [showSearch]="false">
-      <div actions class="actions">
-        <p-button label="Compare" icon="pi pi-arrows-h" [outlined]="true" data-testid="baseline-compare"
-                  [disabled]="selected().length !== 2" (onClick)="compareSelected()"
-                  [attr.title]="selected().length !== 2 ? 'Select two baselines to compare' : null" />
-        @if (canEdit()) {
-          <p-button label="Take baseline" icon="pi pi-camera" data-testid="baseline-take"
-                    (onClick)="openDialog({ mode: 'take' })" />
-        }
-      </div>
-
-      <p class="hint">
-        A baseline is a stored copy of the project. Named ones are kept until deleted; daily and
-        before-import ones are kept for a while, then pruned.
-      </p>
-      <app-submit-error [message]="errorMessage()" testid="baseline-error" [retryable]="loadFailed()" (retry)="load()" />
-
-      @if (loading()) {
-        <app-loading-state testid="baseline-loading" />
-      } @else {
-        <app-data-table [value]="baselines()" [columns]="columns" [showToolbar]="false" [paginator]="true"
-                        [selectable]="true" (selectionChange)="selected.set($event)"
-                        [rowSelectLabel]="rowLabel" [rowClickable]="false" [rowActions]="rowActions"
-                        actionsAriaLabel="Baseline actions" testid="baseline-table" rowTestid="baseline-row"
-                        emptyIcon="pi pi-camera" emptyTitle="No baselines yet"
-                        [emptyMessage]="canEdit() ? 'Take one to keep this version of the project.' : 'None have been taken.'" />
+    <app-list-page title="Baselines" layout="open" [fill]="true" [showSearch]="false"
+                   description="A baseline is a stored copy of the project. Named ones are kept until deleted; daily and before-import ones are kept for a while, then pruned.">
+      <p-button actions label="Compare" icon="pi pi-arrows-h" severity="secondary" [outlined]="true"
+                data-testid="baseline-compare"
+                [disabled]="selected().length !== 2" (onClick)="compareSelected()"
+                [attr.title]="selected().length !== 2 ? 'Select two baselines to compare' : null" />
+      @if (canEdit()) {
+        <p-button actions label="Take baseline" icon="pi pi-camera" data-testid="baseline-take"
+                  (onClick)="openDialog({ mode: 'take' })" />
       }
+      <app-submit-error [message]="errorMessage()" testid="baseline-action-error" />
+
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['baseline', 'baselines']"
+                      [value]="baselines()" [columns]="columns" [loading]="loading()"
+                      [loadError]="loadError()" (retry)="load()"
+                      [globalFilterFields]="['name', 'takenAs', 'createdBy']"
+                      [selectable]="true" (selectionChange)="selected.set($event)"
+                      [rowSelectLabel]="rowLabel" [rowLabel]="rowName" [rowClickable]="false" [rowActions]="rowActions"
+                      actionsAriaLabel="Baseline actions" testid="baseline" rowTestid="baseline-row"
+                      emptyIcon="pi-camera" emptyTitle="No baselines yet"
+                      [emptyMessage]="canEdit() ? 'Take one to keep this version of the project.' : 'None have been taken.'" />
     </app-list-page>
 
     @if (dialog(); as d) {
@@ -106,20 +104,21 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
     }
 
     <ng-template #nameCell let-b>
+      <div class="name-cell"><span class="rq-icon-tile" aria-hidden="true"><i [class]="icon"></i></span>
       @if (b.name) {
         <span data-testid="baseline-name-cell">{{ b.name }}</span>
       } @else {
         <app-tag tone="neutral" label="Automatic" data-testid="baseline-automatic" />
       }
+      </div>
     </ng-template>
-    <ng-template #triggerCell let-b>{{ triggerLabel(b) }}</ng-template>
     <ng-template #byCell let-b>{{ b.createdBy ?? 'Requel' }}</ng-template>
     <ng-template #whenCell let-b>{{ b.createdAt | date:'medium' }}</ng-template>
     <ng-template #sizeCell let-b>{{ size(b.sizeBytes) }}</ng-template>
   `,
   styles: [`
-    :host { display: block; }
-    .actions { display: flex; gap: var(--rq-space-2); flex-wrap: wrap; }
+    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .name-cell { display: flex; align-items: center; gap: var(--rq-space-3); }
     .hint { color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-3); }
     .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-3); }
     .field label { font-weight: 600; }
@@ -133,11 +132,15 @@ export class BaselineListComponent implements OnInit {
   private readonly permissionService = inject(PermissionService);
   private readonly confirmationService = inject(ConfirmationService);
 
+  /** #632: the filter text and page, kept in the URL. They stay in the server's order, newest first. */
+  readonly list = listState('baselines');
+  readonly icon = ENTITY_ICONS['Baseline'];
   projectName = '';
-  readonly baselines = signal<BaselineDto[]>([]);
+  readonly baselines = signal<BaselineRow[]>([]);
   readonly selected = signal<BaselineDto[]>([]);
   readonly loading = signal(true);
-  readonly loadFailed = signal(false);
+  readonly loadError = signal<string | null>(null);
+  /** Why the last download or delete failed. */
   readonly errorMessage = signal<string | null>(null);
   readonly dialog = signal<NameDialog | null>(null);
   readonly dialogError = signal<string | null>(null);
@@ -147,12 +150,11 @@ export class BaselineListComponent implements OnInit {
 
   readonly canEdit = computed(() => this.permissionService.canEdit('Project'));
 
-  @ViewChild('nameCell', { static: true }) nameCell!: TemplateRef<{ $implicit: BaselineDto }>;
-  @ViewChild('triggerCell', { static: true }) triggerCell!: TemplateRef<{ $implicit: BaselineDto }>;
-  @ViewChild('byCell', { static: true }) byCell!: TemplateRef<{ $implicit: BaselineDto }>;
-  @ViewChild('whenCell', { static: true }) whenCell!: TemplateRef<{ $implicit: BaselineDto }>;
-  @ViewChild('sizeCell', { static: true }) sizeCell!: TemplateRef<{ $implicit: BaselineDto }>;
-  columns: DataTableColumn<BaselineDto>[] = [];
+  @ViewChild('nameCell', { static: true }) nameCell!: TemplateRef<{ $implicit: BaselineRow }>;
+  @ViewChild('byCell', { static: true }) byCell!: TemplateRef<{ $implicit: BaselineRow }>;
+  @ViewChild('whenCell', { static: true }) whenCell!: TemplateRef<{ $implicit: BaselineRow }>;
+  @ViewChild('sizeCell', { static: true }) sizeCell!: TemplateRef<{ $implicit: BaselineRow }>;
+  columns: DataTableColumn<BaselineRow>[] = [];
 
   readonly rowActions: RowAction<BaselineDto>[] = [
     { label: 'Compare with now', icon: 'pi pi-arrows-h', command: b => this.compareWithNow(b) },
@@ -166,12 +168,13 @@ export class BaselineListComponent implements OnInit {
   ];
 
   readonly rowLabel = (b: BaselineDto): string => `Select baseline ${this.label(b)}`;
+  readonly rowName = (b: BaselineDto): string => this.label(b);
 
   ngOnInit(): void {
     this.projectName = this.route.snapshot.paramMap.get('name') ?? '';
     this.columns = [
-      { field: 'name', header: 'Name', cellTemplate: this.nameCell },
-      { field: 'trigger', header: 'Taken', cellTemplate: this.triggerCell },
+      { field: 'name', header: 'Baseline', cellTemplate: this.nameCell },
+      { field: 'takenAs', header: 'Taken' },
       { field: 'createdBy', header: 'By', cellTemplate: this.byCell },
       { field: 'createdAt', header: 'When', cellTemplate: this.whenCell },
       { field: 'sizeBytes', header: 'Size', cellTemplate: this.sizeCell },
@@ -182,21 +185,17 @@ export class BaselineListComponent implements OnInit {
 
   async load(): Promise<void> {
     this.loading.set(true);
-    this.loadFailed.set(false);
+    this.loadError.set(null);
     this.errorMessage.set(null);
     try {
-      this.baselines.set(await this.service.list(this.projectName));
+      this.baselines.set((await this.service.list(this.projectName))
+        .map(b => ({ ...b, takenAs: BASELINE_TRIGGER_LABELS[b.trigger] ?? b.trigger })));
       this.selected.set([]);
     } catch {
-      this.loadFailed.set(true);
-      this.errorMessage.set('Failed to load baselines.');
+      this.loadError.set('Failed to load baselines.');
     } finally {
       this.loading.set(false);
     }
-  }
-
-  triggerLabel(b: BaselineDto): string {
-    return BASELINE_TRIGGER_LABELS[b.trigger] ?? b.trigger;
   }
 
   size(bytes: number): string {

@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
 import { InputText } from '@openng/optimus-ui/inputtext';
 import { IconField } from '@openng/optimus-ui/iconfield';
@@ -29,12 +30,16 @@ import { AppCardComponent } from './app-card';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-list-page',
   standalone: true,
-  host: { '[class.lp-fill]': 'fill' },
-  imports: [PageHeaderComponent, InputText, IconField, InputIcon, AppCardComponent],
+  host: { '[class.lp-fill]': 'fill', '[class.lp-open]': "layout === 'open'" },
+  imports: [NgTemplateOutlet, PageHeaderComponent, InputText, IconField, InputIcon, AppCardComponent],
   template: `
     <div class="list-page-wrap">
+      <ng-content select="[before]" />
       <div class="page-header">
-        <app-page-header [title]="title" [eyebrow]="eyebrow" />
+        <div [class.rq-display]="layout === 'open'">
+          <app-page-header [title]="title" [eyebrow]="eyebrow" />
+          @if (description) { <p class="rq-display-text">{{ description }}</p> }
+        </div>
         <div class="page-actions">
           <ng-content select="[actions]" />
         </div>
@@ -49,7 +54,12 @@ import { AppCardComponent } from './app-card';
           </p-iconfield>
         </div>
       }
-      <app-card [fill]="fill"><ng-content /></app-card>
+      @if (layout === 'open') {
+        <ng-container [ngTemplateOutlet]="body" />
+      } @else {
+        <app-card [fill]="fill"><ng-container [ngTemplateOutlet]="body" /></app-card>
+      }
+      <ng-template #body><ng-content /></ng-template>
     </div>
   `,
   // Compact, consistent list-page toolbar (issue #127): the title/actions row
@@ -65,6 +75,9 @@ import { AppCardComponent } from './app-card';
       display: flex; align-items: center; gap: var(--rq-space-2);
       margin-bottom: var(--rq-space-4);
     }
+    /* #632: the project pages' layout, with a large title and the content on the page itself. */
+    :host.lp-open .page-header { flex-wrap: wrap; margin-bottom: var(--rq-space-6); }
+    :host.lp-open .page-actions { flex-wrap: wrap; }
     /* Fill mode (#221): page + wrap flex-column so the card can claim height. */
     :host.lp-fill { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
     :host.lp-fill .list-page-wrap { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
@@ -74,6 +87,14 @@ export class ListPageComponent {
   @Input() title = '';
   /** Optional context line (project name / artifact type) shown above the title. */
   @Input() eyebrow = '';
+  /** A line or two under the title (#632). */
+  @Input() description = '';
+  /**
+   * #632: `open` is the layout the project lists and project search share: a large title with the
+   * view switch and the main action beside it, and the content straight on the page rather than in
+   * one card. A `[before]` slot takes a link above the title.
+   */
+  @Input() layout: 'card' | 'open' = 'card';
   @Input() showSearch = true;
   /**
    * Opt-in fill mode (#221): make the page a bounded-height flex column so the

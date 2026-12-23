@@ -65,7 +65,7 @@ test.describe('Gherkin export (#496)', () => {
     const feature = readFileSync(await download.path(), 'utf-8');
     expect(feature, JSON.stringify(feature)).toContain('@smoke-test\nFeature: ');
     await expect(dialog).not.toBeVisible();
-    await expect(page.getByTestId('report-list-error')).not.toBeVisible();
+    await expect(page.getByTestId('report-list-run-error')).not.toBeVisible();
 
     await page.close();
   });

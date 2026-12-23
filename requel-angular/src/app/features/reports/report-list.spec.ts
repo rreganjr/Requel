@@ -37,7 +37,7 @@ describe('ReportListComponent', () => {
       imports: [ReportListComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
         { provide: ReportService, useValue: reportServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock }
       ]
@@ -68,21 +68,23 @@ describe('ReportListComponent', () => {
     fixture.detectChanges();
     await flush();
     comp.onEdit(MOCK_REPORTS[0]);
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'reports', 40]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'reports', 40],
+      { state: { listUrl: '/projects/proj1/reports' } });
   });
 
   it('onNew navigates to new report', async () => {
     fixture.detectChanges();
     await flush();
     comp.onNew();
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'reports', 'new']);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'reports', 'new'],
+      { state: { listUrl: '/projects/proj1/reports' } });
   });
 
   it('errorMessage set when listReports throws', async () => {
     reportServiceMock.listReports.mockRejectedValue(new Error('Network error'));
     fixture.detectChanges();
     await flush();
-    expect(comp.errorMessage()).toBe('Failed to load documents.');
+    expect(comp.loadError()).toBe('Failed to load documents.');
     expect(comp.loading()).toBe(false);
   });
 
@@ -93,10 +95,10 @@ describe('ReportListComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     // AC #2 - the document name cell is a real link to the report editor route
-    const link = el.querySelector('tbody tr.dt-row a.dt-link') as HTMLAnchorElement;
+    const link = el.querySelector('tbody tr.dt-row a.rq-item-link') as HTMLAnchorElement;
     expect(link).not.toBeNull();
-    expect(link.textContent?.trim()).toBe('Requirements Spec');
-    expect(link.getAttribute('href')).toBe('/projects/proj1/reports/40');
+    expect(link.textContent?.trim()).toBe('Actor Catalog');
+    expect(link.getAttribute('href')).toBe('/projects/proj1/reports/41');
 
     // AC #3 - this page opts out of whole-row click ([rowClickable]="false");
     // the name link and the row Edit/Run actions are the only nav paths.

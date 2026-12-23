@@ -89,7 +89,7 @@ test.describe('Report generator management', () => {
     });
 
     await listPage.goto(PROJECT_NAME);
-    await listPage.expectError('Failed to load documents.');
+    await listPage.expectLoadError('Failed to load documents.');
 
     await page.close();
   });

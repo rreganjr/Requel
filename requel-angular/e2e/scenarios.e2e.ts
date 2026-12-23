@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/auth';
+import { listUrl } from './pages/BaseListPage';
 import { createProject, deleteProject, createScenario, deleteScenario, getScenarioVersion, ScenarioFixture, itemIdFromUrl } from './fixtures/api-helper';
 import { ScenarioListPage, ScenarioEditorPage } from './pages/ScenarioEditorPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
@@ -108,7 +109,7 @@ test.describe('Scenario management', () => {
 
     await editorPage.delete();
 
-    await page.waitForURL(/\/scenarios$/);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'scenarios'));
     await listPage.goto(PROJECT_NAME);
     await listPage.expectScenarioNotInTable(scenarioName);
 

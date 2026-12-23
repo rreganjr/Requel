@@ -59,12 +59,14 @@ introduced it.
 
 | Component | Selector | When to use | Origin |
 |-----------|----------|-------------|--------|
-| `ListPageComponent` | `app-list-page` | The frame for any list screen: title, optional search slot, projected table/content. Pair with `app-data-table`. | app shell #154/#128 |
+| `ListPageComponent` | `app-list-page` | The frame for any list screen: title, optional search slot, projected table/content. Pair with `app-data-table`. `layout="open"` is the project pages' layout (#632): a large title with the view switch and the main action beside it, the content straight on the page, an optional `description` under the title and a `[before]` slot above it. | app shell #154/#128, #632 |
 | `PageHeaderComponent` | `app-page-header` | The title row for an editor/detail page (title + projected actions). | app shell #154/#128 |
 | `EntityEditorComponent` | `app-entity-editor` | The frame of every entity editor: header and `[actions]` slot, save-error and changed-elsewhere banners, loading / load-error / not-found / ready states, the body (an `ng-template rqEditorBody`, built only when ready), then Annotations and Sources. Dialogs go in the always-rendered `[after]` slot. | #525 |
 | `ReviewStatusComponent` | `app-review-status` | An editor's review status (Draft, In review, Approved), who approved it and when, the changed-since-approval tag, and the Submit for review / Back to draft / Approve / Revoke actions by permission; Approve disabled with the blocking must-resolve issues listed. Projected into the editor shell's `[status]` slot; emits the command's entity so the editor takes the new version. | #501 |
 | `ReviewCellComponent` | `app-review-cell` | A list row's review status tag, with a warning icon when changed since approval. | #501 |
 | `ReviewFilterComponent` | `app-review-filter` | A list toolbar's review-status filter (a status, or changed since approval), kept in the `review` query parameter; pair with `matchesReviewFilter`. | #501 |
+| `ListState` / `listState()` | — | A project list's filter text, own filters, sort and page, held in the URL. See "Project lists" below. | #632 |
+| `list-return` (util) | — | The way back to a list: `returnToList` for an item's page, `listReturn` to check a list address that came from outside. | #632 |
 | `EditorActionsComponent` | `app-editor-actions` | The standard Save/Cancel (and friends) action row for editors. | app shell #154/#128 |
 | `BreadcrumbComponent` | `app-breadcrumb` | The top-bar breadcrumb trail resolved from the route. | app shell #154/#128 |
 | `SidebarNavComponent` | `app-sidebar-nav` | The grouped, collapsible project/entity navigation tree. | app shell #154/#128 |
@@ -83,12 +85,36 @@ introduced it.
 
 | Component | Selector | When to use | Origin |
 |-----------|----------|-------------|--------|
-| `AppDataTableComponent` | `app-data-table` | Any list/table surface: sortable columns, client search, paginator, row actions, empty state, and real name links (`link` column). Used by all list pages. | #157 (N4), links #129 |
+| `AppDataTableComponent` | `app-data-table` | Any list/table surface: sortable columns, client search, paginator, row actions, empty state, and real name links (`link` column). Used by all list pages. With `[list]` it takes on the project lists' layout and URL state (see below). | #157 (N4), links #129, #632 |
+| `ListNoMatchComponent` | `app-list-no-match` | What a project list shows when its filters match nothing: clear them, or search the project for the text. Rendered by `app-data-table`. | #632 |
 | `RelationshipSectionComponent` | `app-relationship-section` | An add/list/remove block for linked entities in an editor (header + Add + row list + remove). Owns focus return + status announce. | #130 (2.3) |
 | `AppCardComponent` | `app-card` | The content-surface/card wrapper for a panel or form section. | #156 (N3) |
 | `AppTagComponent` / `AppChipComponent` | `app-tag` / `app-chip` | Status tags and value chips with the shared severity system. | #155 (N2) |
 | `severity` (util) | — | Maps a domain status/tone to a tag/chip severity. | #155 (N2) |
 | `CoverageBarComponent` / `CoverageLegendComponent` | `app-coverage-bar` / `app-coverage-legend` | A two-part traceability coverage bar and its key. The bar is hidden from assistive technology, so always show the count in words beside it. | #617 |
+
+### Project lists
+
+The project lists (Goals, Use cases, Stories, ...) share one layout and one way to hold their state (#632).
+A list page adds:
+
+- `readonly list = listState('goals', { sort: 'name', filters: ['review', 'tag'] })`: the list's URL
+  segment, its default sort, and the names of the query parameters it filters by itself. The filter text is
+  `q`, the sort `sort=name` or `sort=-name`, the page `page`.
+- `<app-list-page layout="open" [fill]="true" [showSearch]="false">` with the view switch and the main
+  button as `actions`.
+- `<app-data-table [list]="list" [noun]="['goal', 'goals']" [totalRows]="goals().length" [loadError]="…"
+  (retry)="…">`, with the page's own filters in the `toolbarActions` slot. `value` is the rows those filters
+  leave; the table applies the text, the sort and the page. Give the first column an `icon`, a `link` and,
+  when there is one, a `description`.
+
+Read and write the page's own filters with `list.param('tag')` and `list.set({ tag: '7' })`, which also goes
+back to the first page. Open items with `list.open(commands, id)`: the item's page then returns to the list as
+it was through `returnToList(router, projectName, 'goals')`. Add a new list to `LIST_LABELS` in
+`shared/list-return.ts`.
+
+Write query parameters through `ListState` or `QueryStateService`, not `router.navigate`: two writes close
+together would otherwise lose the first.
 
 ### Shared page styles
 
@@ -104,6 +130,8 @@ layout; use these for what should look the same on every page.
 | `rq-action-link` | A link or button that leads somewhere, such as "View gaps →". |
 | `rq-panel` / `rq-strip` | A bordered panel / a tinted one. |
 | `rq-key` | An entity's key, such as `GO-7Q2K9M`. |
+| `rq-icon-tile` | An item's icon on a tinted tile (#632). Take the icon from `ENTITY_ICONS`. |
+| `rq-item-link` | The link that names an item in a list (#632). |
 
 ### Feedback & state
 
@@ -147,7 +175,7 @@ As of #146 the app has **no** remaining hand-rolled instances of these — keep 
 | An entity editor's header, banners, load states and Annotations/Sources sections | `app-entity-editor` |
 | A link to an item's page | `entityRoute(projectName, entityType, id, entityKey)` in `shared/entity-routes.ts`, or `item.entityKey ?? item.id` as the last segment of a `routerLink`. The key keeps the link working after an import or a restore; a link by id still opens the item, then the address changes to its key. |
 | A Save/Cancel button row | `app-editor-actions` |
-| A list/table screen frame | `app-list-page` |
+| A list/table screen frame | `app-list-page`; a project list also takes a `ListState` (§3, "Project lists") |
 | A data table (sort/search/paginate/row actions/name links) | `app-data-table` |
 | A labelled form field | `app-field` (+ `appFieldControl`); rows via `app-field-group` |
 | A multi-step "create" flow | `app-form-wizard` / `app-wizard-step` |
@@ -184,7 +212,7 @@ Two canonical, fully-composed pages. Read these to see "how a screen is built no
 
 **`features/goals/goal-list.ts` — a list page.** Frames with `app-list-page`, renders rows with
 `app-data-table` (sortable columns, a real `link` name column per #129, an empty state via
-`app-empty-state`, and a `⋯` row-action menu). The component owns no table markup of its own.
+`app-empty-state`, and a `⋯` row-action menu), and keeps its state in the URL with a `ListState` (#632). The component owns no table markup of its own.
 
 **`features/goals/goal-editor.ts` — an editor.** The frame is `app-entity-editor` (#525): it owns
 the `app-page-header` title, the actions row, the banners, the loading / load-error / not-found
