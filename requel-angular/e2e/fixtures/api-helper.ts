@@ -222,6 +222,21 @@ export async function exportProjectXml(
   return res.text();
 }
 
+/** #648: import an exported project under a new name (ImportProject, as a file upload). */
+export async function importProjectXml(api: APIRequestContext, xml: string, name: string): Promise<void> {
+  const token = await getAdminToken(api);
+  const res = await api.post(`${BASE_URL}/api/commands/ImportProject`, {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: {
+      input: { name: 'input.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ name })) },
+      file: { name: 'project.xml', mimeType: 'application/xml', buffer: Buffer.from(xml, 'utf-8') },
+    },
+  });
+  if (!res.ok()) {
+    throw new Error(`Importing '${name}' failed: ${res.status()} ${await res.text()}`);
+  }
+}
+
 export async function createGoal(
   api: APIRequestContext,
   projectName: string,
@@ -236,6 +251,29 @@ export async function createGoal(
   });
   const entity = result['entity'] as { id: number; version: number; name: string };
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
+}
+
+/**
+ * #648: the id of the item whose page is open. The address holds the item's key, and the commands
+ * that clean up after a test take its id.
+ */
+export async function itemIdFromUrl(api: APIRequestContext, url: string): Promise<number> {
+  const match = /\/projects\/([^/]+)\/.*\/([A-Z]{2}-\w{6})(?:[?#]|$)/.exec(url);
+  if (!match) {
+    throw new Error(`No item key in URL: ${url}`);
+  }
+  const token = await getAdminToken(api);
+  const res = await api.get(`${BASE_URL}/api/projects/${match[1]}/entities/by-key/${match[2]}`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  return ((await res.json()) as { id: number }).id;
+}
+
+/** #648: an item's key, which its page's address ends with. `path` is its read, such as 'goals'. */
+export async function itemKey(api: APIRequestContext, projectName: string, path: string, id: number): Promise<string> {
+  const token = await getAdminToken(api);
+  const res = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(projectName)}/${path}/${id}`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  return ((await res.json()) as { entityKey: string }).entityKey;
 }
 
 export async function deleteGoal(
@@ -1000,6 +1038,16 @@ export async function deleteReport(
     projectName: report.projectName,
     reportId: report.id,
   });
+}
+
+export async function createNonUserStakeholder(
+  api: APIRequestContext,
+  projectName: string,
+  name: string
+): Promise<{ id: number }> {
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditNonUserStakeholder', { projectName, name, text: '' });
+  return { id: (result['entity'] as { id: number }).id };
 }
 
 /**

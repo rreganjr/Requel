@@ -117,6 +117,18 @@ describe('ModelRelationshipEditorComponent (#584)', () => {
     queryParamMap = convertToParamMap(query);
   }
 
+  it('#648: opens by key, reads by the id after that, and links its ends by their keys', async () => {
+    relationships.getRelationship.mockResolvedValue({ ...REL, from: { ...WEB_REF, entityKey: 'SE-000001' } });
+    paramMap$.next(convertToParamMap({ name: 'proj1', relationshipId: 'RL-7Q2K9M' }));
+    const el = await render();
+    expect(relationships.getRelationship).toHaveBeenLastCalledWith('proj1', 'RL-7Q2K9M');
+    expect(comp.relationshipId).toBe(9);
+    expect(q(el, 'relationship-from')?.getAttribute('href')).toBe('/projects/proj1/model/elements/SE-000001');
+    comp.onIssueResolved();
+    await flush();
+    expect(relationships.getRelationship).toHaveBeenLastCalledWith('proj1', 9);
+  });
+
   it('loads a relationship with its ends as links, each with Change for an editor (#609)', async () => {
     const el = await render();
     expect(comp.title()).toBe('Web App → API');
@@ -162,7 +174,7 @@ describe('ModelRelationshipEditorComponent (#584)', () => {
       projectName: 'proj1', relationshipId: null, description: '', technology: 'HTTPS',
       fromType: 'Actor', fromId: 1, toType: 'SolutionElement', toId: 2, useCaseIds: [],
     });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'relationships', 15], { replaceUrl: true });
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'relationships', 'RL-7Q2K9M'], { replaceUrl: true });
   });
 
   it('#609: cites the use cases chosen before Create', async () => {

@@ -102,7 +102,7 @@ export class ActorListComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true, link: a => ['/projects', this.projectName, 'actors', a.id] },
+      { field: 'name', header: 'Name', sortable: true, link: a => ['/projects', this.projectName, 'actors', a.entityKey ?? a.id] },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'kind', header: 'Kind', sortable: true, cellTemplate: this.kindCell }, // #611
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
@@ -133,7 +133,7 @@ export class ActorListComponent implements OnInit {
   onRowSelect(event: { data?: ActorDto | ActorDto[] }): void {
     const a = Array.isArray(event.data) ? event.data[0] : event.data;
     if (!a) return;
-    this.router.navigate(['/projects', this.projectName, 'actors', a.id]);
+    this.router.navigate(['/projects', this.projectName, 'actors', a.entityKey ?? a.id]);
   }
 
   kindLabel(actor: ActorDto): string {

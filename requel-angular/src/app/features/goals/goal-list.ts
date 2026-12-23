@@ -193,7 +193,7 @@ export class GoalListComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true, link: g => ['/projects', this.projectName, 'goals', g.id] },
+      { field: 'name', header: 'Name', sortable: true, link: g => ['/projects', this.projectName, 'goals', g.entityKey ?? g.id] },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Text', cellTemplate: this.textCell, class: 'text-col' },
@@ -291,7 +291,7 @@ export class GoalListComponent implements OnInit {
   }
 
   openGoal(g: GoalDto): void {
-    this.router.navigate(['/projects', this.projectName, 'goals', g.id]);
+    this.router.navigate(['/projects', this.projectName, 'goals', g.entityKey ?? g.id]);
   }
 
   onNewGoal(): void {

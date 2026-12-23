@@ -102,7 +102,7 @@ public final class BaselineDiff {
 	}
 
 	private record Entity(String xmlId, String type, Long id, String name, String text,
-			String reviewStatus, Map<String, Link> links, Set<String> annotationIds) {
+			String reviewStatus, Map<String, Link> links, Set<String> annotationIds, String key) {
 	}
 
 	private record Issue(String xmlId, Long id, String text, boolean resolved) {
@@ -131,10 +131,10 @@ public final class BaselineDiff {
 			Entity after = newer.entities().get(xmlId);
 			if (before == null) {
 				changes.add(new EntityChangeDto(after.type(), after.id(), after.name(), ADDED,
-						List.of(), List.of(), List.of(), List.of(), null, null));
+						List.of(), List.of(), List.of(), List.of(), null, null, after.key()));
 			} else if (after == null) {
 				changes.add(new EntityChangeDto(before.type(), before.id(), before.name(), REMOVED,
-						List.of(), List.of(), List.of(), List.of(), null, null));
+						List.of(), List.of(), List.of(), List.of(), null, null, before.key()));
 			} else {
 				EntityChangeDto changed = changed(before, after, older, newer);
 				if (changed != null) {
@@ -175,7 +175,7 @@ public final class BaselineDiff {
 				: List.of();
 		return new EntityChangeDto(after.type(), after.id(), after.name(), CHANGED, nameDiff,
 				textDiff, added, removed, reviewChanged ? before.reviewStatus() : null,
-				reviewChanged ? after.reviewStatus() : null);
+				reviewChanged ? after.reviewStatus() : null, after.key());
 	}
 
 	/** The link's target, named from the side that has it. */
@@ -191,7 +191,7 @@ public final class BaselineDiff {
 			name = link.label() + " " + name;
 		}
 		return new EntityReferenceDto(type, target != null ? target.id() : numericId(link.targetId()),
-				name);
+				name, target != null ? target.key() : null);
 	}
 
 	// ---- issues -----------------------------------------------------------------------------
@@ -227,7 +227,7 @@ public final class BaselineDiff {
 		List<EntityReferenceDto> on = new ArrayList<>();
 		for (Entity entity : export.entities().values()) {
 			if (entity.annotationIds().contains(issueXmlId)) {
-				on.add(new EntityReferenceDto(entity.type(), entity.id(), entity.name()));
+				on.add(new EntityReferenceDto(entity.type(), entity.id(), entity.name(), entity.key()));
 			}
 		}
 		return on;
@@ -291,7 +291,8 @@ public final class BaselineDiff {
 				parsed.links().put("to:" + to, new Link("to:" + to, to, "to"));
 				String name = endName(entities, from) + " \u2192 " + endName(entities, to);
 				entities.put(xmlId, new Entity(parsed.xmlId(), parsed.type(), parsed.id(), name,
-						parsed.text(), parsed.reviewStatus(), parsed.links(), parsed.annotationIds()));
+						parsed.text(), parsed.reviewStatus(), parsed.links(), parsed.annotationIds(),
+						parsed.key()));
 			}
 		}
 		return new Export(entities, issues);
@@ -350,7 +351,7 @@ public final class BaselineDiff {
 			}
 		}
 		return new Entity(xmlId, type, numericId(xmlId), name, childText(element, "text"), review,
-				links, annotationIds);
+				links, annotationIds, element.hasAttribute("key") ? element.getAttribute("key") : null);
 	}
 
 	private static void collectLinks(Element parent, Map<String, Link> links) {

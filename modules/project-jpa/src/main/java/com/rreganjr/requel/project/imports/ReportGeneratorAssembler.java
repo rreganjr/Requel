@@ -73,6 +73,7 @@ public class ReportGeneratorAssembler implements AggregateAssembler<ReportGenera
                         + "\"; its own text will render");
             }
         }
+        EntityKeyImports.apply(report, draft.getEntityKey(), unitOfWork); // #648
         project.getReportGenerators().add(report);
         unitOfWork.register(ReportGeneratorImpl.class, draft.getExternalId(), report);
         unitOfWork.register(com.rreganjr.requel.project.ReportGenerator.class, draft.getExternalId(), report);

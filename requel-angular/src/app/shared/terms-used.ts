@@ -49,7 +49,7 @@ let nextId = 0;
         <ul class="term-chips">
           @for (t of found(); track t.id) {
             <li>
-              <a class="term-chip" [routerLink]="['/projects', projectName(), 'terms', t.targetId]"
+              <a class="term-chip" [routerLink]="['/projects', projectName(), 'terms', t.targetKey ?? t.targetId]"
                  [pTooltip]="t.definition" tooltipEvent="both" tooltipPosition="top"
                  [attr.aria-describedby]="labelId + '-' + t.id" data-testid="term-chip">
                 {{ t.name }}

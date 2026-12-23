@@ -144,7 +144,7 @@ export class StepListComponent implements OnInit {
     this.shared.set(params.get('shared') === '1');
     this.columns = [
       { field: 'name', header: 'Name', sortable: true, linkState: { ...FROM_STEP_LIST_STATE },
-        link: step => ['/projects', this.projectName, 'steps', step.id] },
+        link: step => ['/projects', this.projectName, 'steps', step.entityKey ?? step.id] },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'actorName', header: 'Who', cellTemplate: this.whoCell },
       { field: 'scenarioType', header: 'Type', sortable: true },
@@ -161,7 +161,7 @@ export class StepListComponent implements OnInit {
   }
 
   open(step: StepSummaryDto): void {
-    void this.router.navigate(['/projects', this.projectName, 'steps', step.id],
+    void this.router.navigate(['/projects', this.projectName, 'steps', step.entityKey ?? step.id],
       { state: { ...FROM_STEP_LIST_STATE } });
   }
 

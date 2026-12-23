@@ -233,4 +233,23 @@ describe('StepEditorComponent (#476)', () => {
     const link = el.querySelector('[data-testid="step-editor-not-found-list"]')!;
     expect(link.getAttribute('href')).toBe('/projects/proj1/steps');
   });
+
+  it('#648: opens by key and reads by the id after that; a retry uses the key', async () => {
+    setUp();
+    TestBed.inject(ActivatedRoute);
+    (TestBed.inject(ActivatedRoute).paramMap as BehaviorSubject<unknown>)
+      .next(convertToParamMap({ name: 'proj1', stepId: 'SP-7Q2K9M' }));
+    scenarioService.getStep.mockRejectedValueOnce(new Error('boom'));
+    await load();
+    expect(scenarioService.getStep).toHaveBeenLastCalledWith('proj1', 'SP-7Q2K9M');
+    expect(comp.stepId()).toBeNull();
+
+    comp.retryLoad();
+    await flush();
+    expect(scenarioService.getStep).toHaveBeenLastCalledWith('proj1', 'SP-7Q2K9M');
+    expect(comp.stepId()).toBe(9);
+    comp.onIssueResolved();
+    await flush();
+    expect(scenarioService.getStep).toHaveBeenLastCalledWith('proj1', 9);
+  });
 });

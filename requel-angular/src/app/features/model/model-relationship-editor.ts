@@ -55,7 +55,7 @@ import { ModelRelationshipDto } from '../../models/model-relationship';
 import { SolutionElementDto } from '../../models/solution-element';
 import { forbiddenEnds } from './model-rules';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 const STALE_VERSION_MESSAGE =
   'This relationship was changed elsewhere. Your copy has been refreshed - review the values and continue.';
@@ -157,7 +157,7 @@ const STALE_VERSION_MESSAGE =
             (add)="showUseCaseSelector = true" (remove)="onRemoveUseCase($event)">
             <ng-template #row let-u>
               <td><a class="entity-link" data-testid="relationship-use-case-link"
-                     [routerLink]="['/projects', projectName, 'use-cases', u.id]">{{ u.name }}</a></td>
+                     [routerLink]="['/projects', projectName, 'use-cases', u.entityKey ?? u.id]">{{ u.name }}</a></td>
             </ng-template>
           </app-relationship-section>
         </ng-template>
@@ -254,6 +254,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
   });
 
   relationshipId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   version: number | null = null;
   projectName = '';
   private sseBound = false;
@@ -303,13 +305,13 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
         return;
       }
       this.isNew.set(false);
-      const parsedId = routeId(idParam);
-      if (parsedId == null) {
+      this.pageRef = itemRef(idParam);
+      if (this.pageRef == null) {
         this.loading.set(false);
         this.notFound.set(true);
         return;
       }
-      this.relationshipId = parsedId;
+      this.relationshipId = typeof this.pageRef === 'number' ? this.pageRef : null;
       await this.permissionService.loadForProject(this.projectName);
       await this.loadRelationship();
       // #609: Change and Swap on a saved relationship check the same end rules.
@@ -337,8 +339,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
   endLink(end: EntityReferenceDto): unknown[] | null {
     if (end.id == null) return null;
     return end.entityType === 'Actor'
-      ? ['/projects', this.projectName, 'actors', end.id]
-      : ['/projects', this.projectName, 'model', 'elements', end.id];
+      ? ['/projects', this.projectName, 'actors', end.entityKey ?? end.id]
+      : ['/projects', this.projectName, 'model', 'elements', end.entityKey ?? end.id];
   }
 
   /** The actors, elements and relationships the pickers' rules need. */
@@ -418,7 +420,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
       this.notFound.set(false);
     }
     try {
-      const r = await this.relationshipService.getRelationship(this.projectName, this.relationshipId!);
+      const r = await this.relationshipService.getRelationship(this.projectName, this.relationshipId ?? this.pageRef!);
+      this.relationshipId = r.id;
       this.apply(r, !this.hasUnsavedChanges());
     } catch (err) {
       if (skeleton && isNotFound(err)) {
@@ -587,7 +590,7 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
       if (this.isNew()) {
         this.projectService.notifyTreeChanged();
         if (saved) {
-          this.router.navigate(['/projects', this.projectName, 'model', 'relationships', saved.id], { replaceUrl: true });
+          this.router.navigate(['/projects', this.projectName, 'model', 'relationships', saved.entityKey ?? saved.id], { replaceUrl: true });
         }
         return;
       }

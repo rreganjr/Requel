@@ -57,6 +57,8 @@ export interface EntityChangeDto {
   type: string;
   id: number;
   name: string | null;
+  /** #648: the entity's key, for the link to it. */
+  entityKey?: string | null;
   change: EntityChange;
   nameDiff: TextSegmentDto[];
   textDiff: TextSegmentDto[];

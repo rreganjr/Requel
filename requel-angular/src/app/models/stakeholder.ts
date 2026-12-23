@@ -29,6 +29,8 @@ export interface StakeholderDto {
   userDetails: UserStakeholderDetails | null;
   nonUserDetails: NonUserStakeholderDetails | null;
   goals?: EntityReferenceDto[];
+  /** #648: the key the stakeholder is cited and linked by, such as SH-7Q2K9M. */
+  entityKey?: string | null;
 }
 
 /** #390: a user who could be added as a user stakeholder (GET /projects/{name}/stakeholder-candidates). */

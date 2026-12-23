@@ -38,6 +38,8 @@ export interface IgnoredFindingDto {
   entityType: string;
   entityId: number;
   entityName: string | null;
+  /** #648: the entity's key, for the link to it. */
+  entityKey?: string | null;
   /** Name, Text, or null for glossary terms. */
   propertyName: string | null;
   createdBy: string | null;

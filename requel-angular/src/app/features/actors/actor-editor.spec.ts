@@ -725,6 +725,21 @@ describe('ActorEditorComponent', () => {
       expect(el().querySelector('[data-testid="actor-name"]')).not.toBeNull();
     });
 
+    it('#648: opens by key, reads by the id after that, and goes on to the key', async () => {
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, entityKey: 'AC-7Q2K9M' });
+      paramMap$.next(convertToParamMap({ name: 'proj1', actorId: 'AC-7Q2K9M' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(actorServiceMock.getActor).toHaveBeenLastCalledWith('proj1', 'AC-7Q2K9M');
+      expect(comp.actorId).toBe(5);
+
+      await comp.reloadFromExternalChange();
+      expect(actorServiceMock.getActor).toHaveBeenLastCalledWith('proj1', 5);
+      comp.onWizardFinished();
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors', 'AC-7Q2K9M']);
+    });
+
     it('shows the not-found state, with no actions or sections, when the actor read answers 404 (#525)', async () => {
       actorServiceMock.getActor.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
 

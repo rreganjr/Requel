@@ -62,8 +62,8 @@ import com.rreganjr.requel.project.DomainLoader;
 import com.rreganjr.requel.project.DomainRepository;
 import com.rreganjr.requel.project.InvalidDomainFileException;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
-import com.rreganjr.requel.project.impl.AbstractKeyedEntity;
 import com.rreganjr.requel.project.impl.AbstractReviewableEntity;
+import com.rreganjr.requel.project.impl.KeyHolder;
 import com.rreganjr.requel.project.impl.ActorImpl;
 import com.rreganjr.requel.project.impl.DomainImpl;
 import com.rreganjr.requel.project.impl.DomainOptionImpl;
@@ -218,7 +218,7 @@ public class DomainLoaderImpl implements DomainLoader {
 		}
 		// #514: a domain's entities draw their own keys and start as drafts, whatever the file says
 		for (ProjectOrDomainEntity entity : domain.getProjectEntities()) {
-			if (entity instanceof AbstractKeyedEntity keyed) {
+			if (entity instanceof KeyHolder keyed) {
 				keyed.setEntityKey(null);
 			}
 			if (entity instanceof AbstractReviewableEntity reviewable) {

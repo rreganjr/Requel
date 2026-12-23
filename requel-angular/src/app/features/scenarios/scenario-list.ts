@@ -77,7 +77,7 @@ export class ScenarioListComponent implements OnInit {
 
   columns: DataTableColumn<ScenarioDto>[] = [
     // #468: a scenario's name reads with its actor role filled in.
-    { field: 'displayName', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'scenarios', s.id] },
+    { field: 'displayName', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'scenarios', s.entityKey ?? s.id] },
     { field: 'entityKey', header: 'Key', sortable: true }, // #542
     { field: 'scenarioType', header: 'Type', sortable: true },
     { field: 'createdBy', header: 'Created By', sortable: true }
@@ -125,6 +125,6 @@ export class ScenarioListComponent implements OnInit {
 
   onSelect(event: { data?: ScenarioDto | ScenarioDto[] }): void {
     const s = Array.isArray(event.data) ? event.data[0] : event.data;
-    if (s) this.router.navigate(['/projects', this.projectName, 'scenarios', s.id]);
+    if (s) this.router.navigate(['/projects', this.projectName, 'scenarios', s.entityKey ?? s.id]);
   }
 }

@@ -90,7 +90,7 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
                 <li class="change" data-testid="compare-change" [attr.data-change]="c.change">
                   <div class="change-head">
                     <app-tag [tone]="changeTag(c).tone" [label]="changeTag(c).label" />
-                    @if (c.change !== 'REMOVED' && link(c.type, c.id); as l) {
+                    @if (c.change !== 'REMOVED' && link(c.type, c.id, c.entityKey); as l) {
                       <a [routerLink]="l" data-testid="compare-entity-link">{{ c.name }}</a>
                     } @else {
                       <span>{{ c.name }}</span>
@@ -156,7 +156,7 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
                   @if (i.on.length) {
                     <p class="links"><span class="what">On:</span>
                       @for (r of i.on; track r.entityType + r.id; let last = $last) {
-                        @if (link(r.entityType, r.id); as l) {
+                        @if (link(r.entityType, r.id, r.entityKey); as l) {
                           <a [routerLink]="l">{{ r.name }}</a>
                         } @else {
                           {{ r.name }}
@@ -251,7 +251,7 @@ export class BaselineCompareComponent implements OnInit {
     return `${type} ${r.name ?? ''}`.trim();
   }
 
-  link(type: string, id: number | null): string[] | null {
-    return entityRoute(this.projectName, type, id);
+  link(type: string, id: number | null, entityKey?: string | null): string[] | null {
+    return entityRoute(this.projectName, type, id, entityKey);
   }
 }

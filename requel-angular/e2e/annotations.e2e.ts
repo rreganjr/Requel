@@ -4,6 +4,7 @@ import {
   createGoal, deleteGoal,
   addNote, addIssue, addPosition, addArgument,
   GoalFixture,
+  itemKey,
 } from './fixtures/api-helper';
 import { GoalListPage } from './pages/GoalEditorPage';
 
@@ -290,7 +291,7 @@ test.describe('Annotations (IBIS)', () => {
     await expect(issueRow).toBeVisible();
     await issueRow.getByTestId('open-issue-entity-link').click();
 
-    await page.waitForURL(new RegExp(`/goals/${goalFixture.id}$`));
+    await page.waitForURL(new RegExp(`/goals/${await itemKey(request, PROJECT_NAME, 'goals', goalFixture.id)}$`));
     // Since #158 the goal form is app-field rows with generated ids — locate by testid.
     await expect(page.getByTestId('goal-name')).not.toHaveValue('');
 

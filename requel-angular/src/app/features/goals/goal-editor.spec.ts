@@ -622,6 +622,21 @@ describe('GoalEditorComponent', () => {
       expect(el().querySelector('[data-testid="goal-name"]')).not.toBeNull();
     });
 
+    it('#648: opens by key, reads by the id after that, and goes on to the key', async () => {
+      goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, entityKey: 'GO-7Q2K9M' });
+      paramMap$.next(convertToParamMap({ name: 'proj1', goalId: 'GO-7Q2K9M' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(goalServiceMock.getGoal).toHaveBeenLastCalledWith('proj1', 'GO-7Q2K9M');
+      expect(comp.goalId).toBe(10);
+
+      await comp.reloadFromExternalChange();
+      expect(goalServiceMock.getGoal).toHaveBeenLastCalledWith('proj1', 10);
+      comp.onWizardFinished();
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'goals', 'GO-7Q2K9M']);
+    });
+
     it('shows the not-found state, with no actions or sections, when the goal read answers 404 (#525)', async () => {
       goalServiceMock.getGoal.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
 

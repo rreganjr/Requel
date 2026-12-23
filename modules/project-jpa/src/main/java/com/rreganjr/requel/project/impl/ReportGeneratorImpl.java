@@ -22,6 +22,7 @@ package com.rreganjr.requel.project.impl;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.UniqueConstraint;
@@ -33,6 +34,7 @@ import jakarta.xml.bind.annotation.XmlType;
 
 import jakarta.validation.constraints.NotEmpty;
 
+import com.rreganjr.requel.project.EntityKeys;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ReportGenerator;
 import com.rreganjr.platform.identity.User;
@@ -46,11 +48,13 @@ import jakarta.validation.constraints.Size;
  * @author ron
  */
 @Entity
-@Table(name = "reports", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name" }) })
+@Table(name = "reports", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name" }),
+		@UniqueConstraint(name = "uk_reports_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @XmlRootElement(name = "report", namespace = "http://www.rreganjr.com/requel")
 @XmlType(name = "report", namespace = "http://www.rreganjr.com/requel")
-public class ReportGeneratorImpl extends AbstractTextEntity implements ReportGenerator {
+public class ReportGeneratorImpl extends AbstractTextEntity implements ReportGenerator, KeyHolder {
 	static final long serialVersionUID = 0L;
 
 	/**
@@ -65,6 +69,25 @@ public class ReportGeneratorImpl extends AbstractTextEntity implements ReportGen
 	}
 
 	private String builtinKey;
+	private String entityKey;
+
+	/** #648: the key the report is cited and linked by, as {@link AbstractKeyedEntity} has. */
+	@Override
+	@Column(name = "entity_key", length = EntityKeys.MAX_LENGTH, updatable = false)
+	@XmlAttribute(name = "key")
+	public String getEntityKey() {
+		return entityKey;
+	}
+
+	@Override
+	public void setEntityKey(String entityKey) {
+		this.entityKey = entityKey;
+	}
+
+	@PrePersist
+	protected void assignEntityKey() {
+		KeyHolder.assignKey(this);
+	}
 
 	/**
 	 * Issue #275: see {@link ReportGenerator#getBuiltinKey()}. Exported as the {@code builtin}

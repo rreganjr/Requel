@@ -36,13 +36,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * @param parameters the parameters a caller may set on a run (issue #496): the template's
  *                   top-level {@code xsl:param} names, except the ones Requel sets
  *                   ({@code projectVersion}, {@code generatedAt})
+ * @param entityKey  #648: the key it is cited and linked by, such as RP-7Q2K9M
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ReportGeneratorDto(Long id, int version, String name, String text, String createdBy,
-        String builtinKey, java.util.List<String> parameters) {
+        String builtinKey, java.util.List<String> parameters, String entityKey) {
 
     public ReportGeneratorDto(Long id, int version, String name, String text, String createdBy,
             String builtinKey) {
-        this(id, version, name, text, createdBy, builtinKey, null);
+        this(id, version, name, text, createdBy, builtinKey, null, null);
     }
 }

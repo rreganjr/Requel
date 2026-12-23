@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/auth';
-import { createProject, deleteProject, createGoal, createTerm } from './fixtures/api-helper';
+import { createProject, deleteProject, createGoal, createTerm, itemKey } from './fixtures/api-helper';
 
 // #506: a goal editor lists the glossary terms its text uses, live as it is typed, with each
 // term's definition on focus; a chip opens its term.
@@ -39,7 +39,7 @@ test.describe('Terms used (#506)', () => {
     // The edit is unsaved, so leaving asks first (dirtyCheckGuard's confirm); accept to open the term.
     page.once('dialog', dialog => void dialog.accept());
     await chips.first().click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/terms/${host.id}$`));
+    await page.waitForURL(new RegExp(`/projects/${enc}/terms/${await itemKey(request, PROJECT_NAME, 'terms', host.id)}$`));
 
     await page.close();
   });

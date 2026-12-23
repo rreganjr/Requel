@@ -48,6 +48,8 @@ interface OpenIssueDto {
   entityType: string;
   entityId: number;
   entityName: string;
+  /** #648: the entity's key, for the link to it. */
+  entityKey?: string | null;
   /** `ASSISTANT:<id>` when an assistant raised it, otherwise null (#270). */
   source?: string | null;
   /** An assistant raised it against text that has since changed: it may no longer apply (#270). */
@@ -386,7 +388,7 @@ export class OpenIssuesComponent implements OnInit {
 
   /** Router link array for the issue's entity, or null when the type has no route. */
   routeFor(issue: OpenIssueDto): (string | number)[] | null {
-    return entityRoute(this.projectName, issue.entityType, issue.entityId);
+    return entityRoute(this.projectName, issue.entityType, issue.entityId, issue.entityKey);
   }
 
   /** #609: a project's issue opens the overview at its notes and issues. */

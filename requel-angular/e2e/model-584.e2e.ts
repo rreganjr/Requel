@@ -21,7 +21,7 @@ async function createElement(page: Page, name: string, technology?: string): Pro
   await page.locator('#name').fill(name);
   if (technology) await page.locator('#technology').fill(technology);
   await Promise.all([
-    page.waitForURL(/\/model\/elements\/\d+$/),
+    page.waitForURL(/\/model\/elements\/[A-Z]{2}-\w{6}$/),
     page.getByTestId('element-save').click(),
   ]);
   await expect(page.getByTestId('element-name')).toHaveValue(name);
@@ -73,7 +73,7 @@ test.describe('Edit the solution model in the app (#584)', () => {
     await expect(page.getByTestId('relationship-to')).toHaveText(`API ${ts}`);
     await page.locator('#technology').fill('HTTPS');
     await Promise.all([
-      page.waitForURL(/\/model\/relationships\/\d+$/),
+      page.waitForURL(/\/model\/relationships\/[A-Z]{2}-\w{6}$/),
       page.getByTestId('relationship-save').click(),
     ]);
 

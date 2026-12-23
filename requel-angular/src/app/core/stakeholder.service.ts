@@ -25,6 +25,7 @@ import { environment } from '../../environments/environment';
 import {
   StakeholderCandidate, StakeholderDto, StakeholderPermissionDto, StakeholderPermissionRules
 } from '../models/stakeholder';
+import { ItemRef } from '../shared/entity-routes';
 
 /**
  * Service for stakeholder query endpoints.
@@ -42,7 +43,7 @@ export class StakeholderService {
     );
   }
 
-  async getStakeholder(projectName: string, stakeholderId: number): Promise<StakeholderDto> {
+  async getStakeholder(projectName: string, stakeholderId: ItemRef): Promise<StakeholderDto> {
     return firstValueFrom(
       this.http.get<StakeholderDto>(
         `${environment.apiBaseUrl}/projects/${encodeURIComponent(projectName)}/stakeholders/${stakeholderId}`

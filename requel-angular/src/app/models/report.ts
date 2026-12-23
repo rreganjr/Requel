@@ -35,4 +35,6 @@ export interface ReportGeneratorDto {
    * ["tag"] for the Gherkin generator. Empty or absent for none.
    */
   parameters?: string[] | null;
+  /** #648: the key the report is cited and linked by, such as RP-7Q2K9M. */
+  entityKey?: string | null;
 }

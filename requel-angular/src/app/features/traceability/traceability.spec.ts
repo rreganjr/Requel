@@ -220,7 +220,7 @@ describe('TraceabilityComponent (#497, #617)', () => {
       expect(actor.textContent).toContain('Actors that nothing uses');
       expect(actor.querySelector('[data-testid="trace-gap-key"]')!.textContent).toBe('AC-4HX0TA');
       const link = actor.querySelector('a')!;
-      expect(link.getAttribute('href')).toBe('/projects/proj1/actors/8');
+      expect(link.getAttribute('href')).toBe('/projects/proj1/actors/AC-4HX0TA');
       expect(link.getAttribute('aria-label')).toBe('Open actor: Auditor');
       expect(at('trace-gap-STORY_WITHOUT_GOAL').textContent).toContain('Stray story');
       expect(at('trace-gap-STORY_NOT_IN_USE_CASE').textContent).toContain('Stray story');
@@ -327,11 +327,11 @@ describe('TraceabilityComponent (#497, #617)', () => {
       expect(url()).toBe('?view=goals&goal=GO-7Q2K9M');
       expect(at('trace-goal-item').getAttribute('aria-current')).toBe('true');
       expect(text('trace-goal-title')).toBe('Fast checkout');
-      expect(at('trace-open-goal').getAttribute('href')).toBe('/projects/proj1/goals/1');
+      expect(at('trace-open-goal').getAttribute('href')).toBe('/projects/proj1/goals/GO-7Q2K9M');
       const links = (id: string) => Array.from(at(id).querySelectorAll('a')).map(a => a.getAttribute('href'));
-      expect(links('trace-detail-use-cases')).toEqual(['/projects/proj1/use-cases/7']);
+      expect(links('trace-detail-use-cases')).toEqual(['/projects/proj1/use-cases/UC-XAPEF2']);
       expect(links('trace-detail-other')).toEqual(['/projects/proj1/stories/6', '/projects/proj1/stakeholders/20',
-        '/projects/proj1/actors/5']);
+        '/projects/proj1/actors/AC-2M8RXQ']);
       expect(at('trace-detail-model')).toBeUndefined();
       await follow('trace-goal-item', 1);
       expect(url()).toBe('?view=goals&goal=2'); // no key, so the id
@@ -400,8 +400,8 @@ describe('TraceabilityComponent (#497, #617)', () => {
       const rows = all('trace-goal-row');
       expect(rows).toHaveLength(2);
       const links = Array.from(rows[0].querySelectorAll('a')).map(a => a.getAttribute('href'));
-      expect(links).toEqual(['/projects/proj1/goals/1', '/projects/proj1/stakeholders/20',
-        '/projects/proj1/actors/5', '/projects/proj1/stories/6', '/projects/proj1/use-cases/7']);
+      expect(links).toEqual(['/projects/proj1/goals/GO-7Q2K9M', '/projects/proj1/stakeholders/20',
+        '/projects/proj1/actors/AC-2M8RXQ', '/projects/proj1/stories/6', '/projects/proj1/use-cases/UC-XAPEF2']);
       expect(at('trace-goal-key').textContent).toBe('GO-7Q2K9M');
       expect(all('trace-ref-key').map(k => k.textContent)).toEqual(['AC-2M8RXQ', 'UC-XAPEF2']);
       expect(rows[0].querySelector('[data-testid="trace-not-realized"]')).toBeNull();

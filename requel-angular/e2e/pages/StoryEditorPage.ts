@@ -27,7 +27,7 @@ export class StoryListPage extends BaseListPage {
     await this.searchFor(name);
     // BaseListPage's readySelector defaults to '#name', which the story editor no longer
     // has — since #158 its form is app-field rows with generated ids.
-    await this.clickTableRow(name, /\/stories\/\d+/, '[data-testid="story-name"]');
+    await this.clickTableRow(name, /\/stories\/[A-Z]{2}-\w{6}/, '[data-testid="story-name"]');
   }
 
   async expectStoryInTable(name: string): Promise<void> {
@@ -127,7 +127,7 @@ export class StoryEditorPage {
     if (await this.wizard.isPresent()) {
       await this.commitDetails();
       await this.wizard.skipToStep('actors');
-      await this.wizard.finish(/\/stories\/\d+/);
+      await this.wizard.finish(/\/stories\/[A-Z]{2}-\w{6}/);
       return;
     }
     const [response] = await Promise.all([

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, RouterStateSnapshot, convertToParamMap } from '@angular/router';
+import { ActivatedRouteSnapshot, RedirectCommand, RouterStateSnapshot, convertToParamMap } from '@angular/router';
 import { artifactNameResolver } from './artifact-name.resolver';
 import { GoalService } from '../goal.service';
 import { ScenarioService } from '../scenario.service';
@@ -79,7 +79,7 @@ describe('artifactNameResolver (#154)', () => {
     expect(result).toBeNull();
   });
 
-  it('returns null for a non-numeric id without calling any service', async () => {
+  it('returns null for text that is neither an id nor a key without calling any service', async () => {
     const getGoal = vi.fn();
     const result = await run(
       routeSnapshot({ artifactType: 'goal' }, { name: 'Acme', goalId: 'not-a-number' }),
@@ -103,5 +103,40 @@ describe('artifactNameResolver (#154)', () => {
       [{ provide: GoalService, useValue: { getGoal: vi.fn() } }],
     );
     expect(result).toBeNull();
+  });
+
+  describe('#648: the address becomes the item\'s permanent one', () => {
+    const goalAt = (goalId: string, getGoal: ReturnType<typeof vi.fn>) => TestBed.resetTestingModule() && run(
+      { ...routeSnapshot({ artifactType: 'goal' }, { name: 'Acme Co', goalId }),
+        queryParams: { from: 'search' }, fragment: 'annotations' } as unknown as ActivatedRouteSnapshot,
+      [{ provide: GoalService, useValue: { getGoal } }]);
+    const urlOf = (result: unknown): string => {
+      expect(result).toBeInstanceOf(RedirectCommand);
+      return (result as RedirectCommand).redirectTo.toString();
+    };
+
+    it('an id goes to the key, keeping the query and fragment', async () => {
+      const getGoal = vi.fn().mockResolvedValue({ id: 12, name: 'Login flow', entityKey: 'GO-7Q2K9M' });
+      expect(urlOf(await goalAt('12', getGoal)))
+        .toBe('/projects/Acme%20Co/goals/GO-7Q2K9M?from=search#annotations');
+    });
+
+    it('a key opens the item, and one in another case goes to its canonical form', async () => {
+      const getGoal = vi.fn().mockResolvedValue({ id: 12, name: 'Login flow', entityKey: 'GO-7Q2K9M' });
+      expect(await goalAt('GO-7Q2K9M', getGoal)).toBe('Login flow');
+      expect(getGoal).toHaveBeenCalledWith('Acme Co', 'GO-7Q2K9M');
+      expect(urlOf(await goalAt('go-7q2k9m', getGoal))).toContain('/goals/GO-7Q2K9M');
+    });
+
+    it('an item without a key stays at its id', async () => {
+      expect(await goalAt('12', vi.fn().mockResolvedValue({ id: 12, name: 'Login flow' }))).toBe('Login flow');
+    });
+
+    it('a key of another type goes to that type\'s page, without asking the server', async () => {
+      const getGoal = vi.fn();
+      expect(urlOf(await goalAt('st-7q2k9m', getGoal))).toContain('/projects/Acme%20Co/stories/ST-7Q2K9M');
+      expect(urlOf(await goalAt('SE-7Q2K9M', getGoal))).toContain('/projects/Acme%20Co/model/elements/SE-7Q2K9M');
+      expect(getGoal).not.toHaveBeenCalled();
+    });
   });
 });

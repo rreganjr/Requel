@@ -81,8 +81,9 @@ as Gherkin (starting with `Feature:`, `Rule:`, `Background:`, `Scenario:`, `Scen
 ## Running it
 
 - **UI:** the project's Documents page; **Run** on Gherkin Features asks for the tag.
-- **REST:** `GET /api/projects/{name}/reports/{id}/run?tag=smoke`.
-- **Gateway, MCP and CLI:** the `runReport` read, by id, built-in key or name:
+- **REST:** `GET /api/projects/{name}/reports/{id}/run?tag=smoke`, with the report's id or key
+  (`RP-...`).
+- **Gateway, MCP and CLI:** the `runReport` read, by id, key (`RP-...`), built-in key or name:
   `GET /api/gateway/query/projects/{name}/reports/gherkin/run?tag=smoke`, the MCP `runReport`
   tool, or `requel report <project> gherkin --tag smoke -o project.feature`. The read returns the
   document; it changes nothing. (The `GenerateReport` command stays off the gateway: it

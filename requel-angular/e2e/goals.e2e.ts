@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/auth';
-import { createProject, deleteProject, createGoal, deleteGoal, createGoalRelation, GoalFixture } from './fixtures/api-helper';
+import { createProject, deleteProject, createGoal, deleteGoal, createGoalRelation, GoalFixture, itemIdFromUrl } from './fixtures/api-helper';
 import { GoalListPage, GoalEditorPage } from './pages/GoalEditorPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
 
@@ -50,15 +50,11 @@ test.describe('Goal management', () => {
     await editorPage.fillDescription('Goal created by E2E test');
     await editorPage.save();
 
-    // After save the URL changes to /goals/<id>
-    await page.waitForURL(/\/goals\/\d+/);
+    // After save the URL changes to /goals/<key> (#648)
+    await page.waitForURL(/\/goals\/[A-Z]{2}-\w{6}/);
 
     // Track id from URL for cleanup
-    const url = page.url();
-    const idMatch = url.match(/\/goals\/(\d+)/);
-    if (idMatch) {
-      goalToCleanup = { id: parseInt(idMatch[1], 10), version: 0, name: goalName, projectName: PROJECT_NAME };
-    }
+    goalToCleanup = { id: await itemIdFromUrl(request, page.url()), version: 0, name: goalName, projectName: PROJECT_NAME };
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectGoalInTable(goalName);
@@ -83,7 +79,7 @@ test.describe('Goal management', () => {
     await editorPage.save();
 
     // Reload and confirm name persisted
-    await reloadAndWaitForGet(page, r => /\/goals\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/goals\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectNameValue(newName);
 
     await page.close();
@@ -151,7 +147,7 @@ test.describe('Goal relations', () => {
     await editorPage.expectRelationInTable(goalBName);
 
     // Reload to confirm the relation persisted
-    await reloadAndWaitForGet(page, r => /\/goals\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/goals\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectRelationInTable(goalBName);
 
     await page.close();

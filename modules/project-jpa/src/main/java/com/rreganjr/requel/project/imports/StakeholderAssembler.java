@@ -97,6 +97,8 @@ public class StakeholderAssembler implements AggregateAssembler<StakeholderImpor
             stakeholder = new NonUserStakeholderImpl(project, createdBy, draft.getName());
             ((NonUserStakeholderImpl) stakeholder).setText(draft.getText());
         }
+        EntityKeyImports.apply((com.rreganjr.requel.project.impl.KeyHolder) stakeholder,
+                draft.getEntityKey(), unitOfWork); // #648
         Class<?> registrationType = (stakeholder instanceof UserStakeholderImpl)
                 ? UserStakeholderImpl.class
                 : NonUserStakeholderImpl.class;

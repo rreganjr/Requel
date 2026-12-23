@@ -720,6 +720,21 @@ describe('StoryEditorComponent', () => {
       expect(el().querySelector('[data-testid="story-name"]')).not.toBeNull();
     });
 
+    it('#648: opens by key, reads by the id after that, and goes on to the key', async () => {
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, entityKey: 'ST-7Q2K9M' });
+      paramMap$.next(convertToParamMap({ name: 'proj1', storyId: 'ST-7Q2K9M' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      expect(storyServiceMock.getStory).toHaveBeenLastCalledWith('proj1', 'ST-7Q2K9M');
+      expect(comp.storyId).toBe(20);
+
+      await comp.reloadFromExternalChange();
+      expect(storyServiceMock.getStory).toHaveBeenLastCalledWith('proj1', 20);
+      comp.onWizardFinished();
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stories', 'ST-7Q2K9M']);
+    });
+
     it('shows the not-found state, with no actions or sections, when the story read answers 404 (#525)', async () => {
       storyServiceMock.getStory.mockRejectedValueOnce(new HttpErrorResponse({ status: 404 }));
 

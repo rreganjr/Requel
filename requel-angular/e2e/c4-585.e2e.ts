@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures/auth';
 import {
   createProject, deleteProject, createActor, createSolutionElement, createModelRelationship,
+  itemKey,
 } from './fixtures/api-helper';
 import { ActorEditorPage } from './pages/ActorEditorPage';
 
@@ -59,7 +60,7 @@ test.describe('C4 views (#585)', () => {
       .filter({ hasText: 'technology' }).first();
     await expect(finding).toBeVisible();
     await finding.getByRole('link').click();
-    await expect(page).toHaveURL(new RegExp(`/model/elements/${api.id}$`));
+    await expect(page).toHaveURL(new RegExp(`/model/elements/${await itemKey(request, PROJECT_NAME, 'solution-elements', api.id)}$`));
     await page.close();
   });
 

@@ -75,7 +75,7 @@ test.describe('Scenario steps — reorder & unsaved guard (#143)', () => {
       .toHaveValue('Step B');
     await editor.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editor.expectStepName(0, 'Step B');
     await editor.expectStepName(1, 'Step A');
 
@@ -108,7 +108,7 @@ test.describe('Scenario steps — reorder & unsaved guard (#143)', () => {
     await page.waitForTimeout(250);
 
     expect(dialogMessage).toContain('unsaved changes');
-    await expect(page).toHaveURL(/\/scenarios\/\d+/);
+    await expect(page).toHaveURL(/\/scenarios\/[A-Z]{2}-\w{6}/);
     await editor.expectStepName(0, 'Edited but not saved');
 
     await page.close();

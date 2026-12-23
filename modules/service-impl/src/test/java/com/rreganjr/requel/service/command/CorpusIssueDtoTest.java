@@ -118,16 +118,18 @@ class CorpusIssueDtoTest {
 	void anIssueOnSeveralEntitiesNamesThemAllInTypeAndIdOrder() {
 		catalog(new SwitchableAssistant("corpus-finder", "Find overlaps",
 				SwitchableAssistantCatalog.CORPUS));
+		Goal trackLoans = entity(Goal.class, 9L, "Track loans");
+		when(trackLoans.getEntityKey()).thenReturn("GO-7Q2K9M"); // #648
 		Issue shared = issue("ASSISTANT:corpus-finder", entity(Story.class, 3L, "Borrowing"),
-				entity(Goal.class, 9L, "Track loans"), entity(Goal.class, 2L, "Lend books"),
+				trackLoans, entity(Goal.class, 2L, "Lend books"),
 				entity(Goal.class, null, "unsaved"), mock(Annotatable.class));
 
 		IssueDto dto = AnnotationCommandRegistrar.toIssueDto(shared, false);
 
 		assertThat(dto.sourceKind()).isEqualTo("CORPUS");
-		assertThat(dto.subjects()).containsExactly(new AnnotationSubjectDto("Goal", 2L, "Lend books"),
-				new AnnotationSubjectDto("Goal", 9L, "Track loans"),
-				new AnnotationSubjectDto("Story", 3L, "Borrowing"));
+		assertThat(dto.subjects()).containsExactly(new AnnotationSubjectDto("Goal", 2L, "Lend books", null),
+				new AnnotationSubjectDto("Goal", 9L, "Track loans", "GO-7Q2K9M"),
+				new AnnotationSubjectDto("Story", 3L, "Borrowing", null));
 	}
 
 	/** #264: an issue a project's own definition raised is labelled from that project. */

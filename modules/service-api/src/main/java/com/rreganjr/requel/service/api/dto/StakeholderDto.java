@@ -37,6 +37,7 @@ import java.util.List;
  * @param userDetails         non-null for user stakeholders; null for non-user
  * @param nonUserDetails      non-null for non-user stakeholders; null for user
  * @param goals               goals this stakeholder is concerned with (null on list endpoints)
+ * @param entityKey           #648: the key it is cited and linked by, such as SH-7Q2K9M
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record StakeholderDto(
@@ -47,6 +48,7 @@ public record StakeholderDto(
         String createdBy,
         UserStakeholderDetails userDetails,
         NonUserStakeholderDetails nonUserDetails,
-        List<EntityReferenceDto> goals
+        List<EntityReferenceDto> goals,
+        String entityKey
 ) {
 }

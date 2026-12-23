@@ -109,8 +109,8 @@ describe('C4ViewsComponent (#585)', () => {
     const items = el.querySelectorAll('[data-testid="c4-finding"]');
     expect(items.length).toBe(2);
     expect(items[0].textContent).toContain('Error');
-    expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/model/elements/2');
-    expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/model/relationships/9');
+    expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/model/elements/SE-2');
+    expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/model/relationships/RL-9');
   });
 
   it('says so when there is nothing to fix', async () => {

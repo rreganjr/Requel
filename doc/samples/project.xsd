@@ -531,11 +531,11 @@
   </xs:simpleType>
 
   <!-- #542: an entity's key, a two-letter type prefix (GO goal, ST story, AC actor, UC use case,
-       SC scenario, SP step, GT glossary term, SE solution element (#582), RL relationship (#583)),
-       a hyphen and six Crockford base32 characters. -->
+       SC scenario, SP step, GT glossary term, SE solution element (#582), RL relationship (#583),
+       SH stakeholder and RP report (#648)), a hyphen and six Crockford base32 characters. -->
   <xs:simpleType name="entityKey">
     <xs:restriction base="xs:string">
-      <xs:pattern value="(GO|ST|AC|UC|SC|SP|GT|SE|RL)-[0-9A-HJKMNP-TV-Z]{6}"/>
+      <xs:pattern value="(GO|ST|AC|UC|SC|SP|GT|SE|RL|SH|RP)-[0-9A-HJKMNP-TV-Z]{6}"/>
     </xs:restriction>
   </xs:simpleType>
 
@@ -704,6 +704,8 @@
             </xs:complexType>
           </xs:element>
         </xs:sequence>
+        <!-- #648: the key links use; absent in exports from before 2.3. -->
+        <xs:attribute name="key" type="tns:entityKey"/>
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>

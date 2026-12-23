@@ -41,6 +41,8 @@ export interface GoalRelationDto {
   version: number;
   goalId: number;
   goalName: string;
+  /** #648: the related goal's key, for the link to it. */
+  goalKey?: string | null;
   /** A GoalRelationType name; its labels come from {@link GoalRelationTypeDto} (#257). */
   relationType: string;
 }

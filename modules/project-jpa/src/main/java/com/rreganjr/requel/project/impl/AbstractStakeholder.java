@@ -37,14 +37,17 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlElement;
 import jakarta.xml.bind.annotation.XmlElementWrapper;
 import jakarta.xml.bind.annotation.XmlIDREF;
 import jakarta.xml.bind.annotation.XmlType;
 
+import com.rreganjr.requel.project.EntityKeys;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.Stakeholder;
@@ -54,17 +57,20 @@ import com.rreganjr.requel.user.impl.UserImpl;
  * @author ron
  */
 @Entity
-@Table(name = "stakeholders", uniqueConstraints = { @UniqueConstraint(columnNames = {
-		"projectordomain_id", "name", "user_id" }) })
+@Table(name = "stakeholders", uniqueConstraints = {
+		@UniqueConstraint(columnNames = { "projectordomain_id", "name", "user_id" }),
+		@UniqueConstraint(name = "uk_stakeholders_entity_key", columnNames = { "projectordomain_id",
+				"entity_key" }) })
 @Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @DiscriminatorColumn(name = "stakeholder_type", discriminatorType = DiscriminatorType.STRING, length = 255)
 @XmlType(namespace = "http://www.rreganjr.com/requel")
 public abstract class AbstractStakeholder extends AbstractProjectOrDomainEntity implements
-		Stakeholder {
+		Stakeholder, KeyHolder {
 	static final long serialVersionUID = 0L;
 
 	private User user;
 	private String type;
+	private String entityKey;
 	private Set<Goal> goals = new TreeSet<Goal>();
 
 	/**
@@ -82,6 +88,24 @@ public abstract class AbstractStakeholder extends AbstractProjectOrDomainEntity 
 
 	protected AbstractStakeholder() {
 		// for hibernate
+	}
+
+	/** #648: the key the stakeholder is cited and linked by, as {@link AbstractKeyedEntity} has. */
+	@Override
+	@Column(name = "entity_key", length = EntityKeys.MAX_LENGTH, updatable = false)
+	@XmlAttribute(name = "key")
+	public String getEntityKey() {
+		return entityKey;
+	}
+
+	@Override
+	public void setEntityKey(String entityKey) {
+		this.entityKey = entityKey;
+	}
+
+	@PrePersist
+	protected void assignEntityKey() {
+		KeyHolder.assignKey(this);
 	}
 
 	@Column(name = "stakeholder_type", insertable = false, updatable = false)

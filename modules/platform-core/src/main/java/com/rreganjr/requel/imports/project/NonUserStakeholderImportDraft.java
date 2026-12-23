@@ -30,9 +30,17 @@ public class NonUserStakeholderImportDraft {
     private final String name;
     private final String text;
     private final Set<String> annotationExternalIds;
+    private final String entityKey;
 
     public NonUserStakeholderImportDraft(String externalId, String createdByExternalId,
                                          String name, String text, Set<String> annotationExternalIds) {
+        this(externalId, createdByExternalId, name, text, annotationExternalIds, null);
+    }
+
+    /** @param entityKey #648: the key the export carried, or null to draw a new one */
+    public NonUserStakeholderImportDraft(String externalId, String createdByExternalId,
+                                         String name, String text, Set<String> annotationExternalIds,
+                                         String entityKey) {
         this.externalId = externalId;
         this.createdByExternalId = createdByExternalId;
         this.name = name;
@@ -40,11 +48,13 @@ public class NonUserStakeholderImportDraft {
         this.annotationExternalIds = annotationExternalIds != null
                 ? Collections.unmodifiableSet(new HashSet<>(annotationExternalIds))
                 : Collections.emptySet();
+        this.entityKey = entityKey;
     }
 
     public String getExternalId() { return externalId; }
     public String getCreatedByExternalId() { return createdByExternalId; }
     public String getName() { return name; }
     public String getText() { return text; }
+    public String getEntityKey() { return entityKey; }
     public Set<String> getAnnotationExternalIds() { return annotationExternalIds; }
 }

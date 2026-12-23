@@ -413,7 +413,7 @@ export class AnnotationsSectionComponent implements OnChanges {
   /** #266: the editor route of a subject; null for a step, which has no page. */
   subjectLink(subject: AnnotationSubjectDto): unknown[] | null {
     const segment = SUBJECT_ROUTES[subject.type];
-    return segment ? ['/projects', this.projectName, segment, subject.id] : null;
+    return segment ? ['/projects', this.projectName, segment, subject.entityKey ?? subject.id] : null;
   }
 
   subjectLabel(subject: AnnotationSubjectDto): string {

@@ -14,6 +14,8 @@ import {
   StoryFixture,
   ActorFixture,
   GoalFixture,
+  itemIdFromUrl,
+  itemKey,
 } from './fixtures/api-helper';
 import { StoryListPage, StoryEditorPage } from './pages/StoryEditorPage';
 import { GoalEditorPage } from './pages/GoalEditorPage';
@@ -36,14 +38,6 @@ function queueActorCleanup(actor: ActorFixture): void {
 
 function queueGoalCleanup(goal: GoalFixture): void {
   goalsToCleanup.push(goal);
-}
-
-function currentStoryIdFromUrl(url: string): number {
-  const idMatch = url.match(/\/stories\/(\d+)/);
-  if (!idMatch) {
-    throw new Error(`Could not parse story id from URL: ${url}`);
-  }
-  return parseInt(idMatch[1], 10);
 }
 
 test.beforeAll(async ({ request }) => {
@@ -88,7 +82,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Story management', () => {
 
-  test('create story → appears in story list', async ({ adminContext }) => {
+  test('create story → appears in story list', async ({ adminContext, request }) => {
     const storyName = `e2e-story-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const listPage = new StoryListPage(page);
@@ -101,8 +95,8 @@ test.describe('Story management', () => {
     await editorPage.fillText('Story created by E2E test');
     await editorPage.save();
 
-    await page.waitForURL(/\/stories\/\d+/);
-    queueStoryCleanup({ id: currentStoryIdFromUrl(page.url()), version: 0, name: storyName, projectName: PROJECT_NAME });
+    await page.waitForURL(/\/stories\/[A-Z]{2}-\w{6}/);
+    queueStoryCleanup({ id: await itemIdFromUrl(request, page.url()), version: 0, name: storyName, projectName: PROJECT_NAME });
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectStoryInTable(storyName);
@@ -125,7 +119,7 @@ test.describe('Story management', () => {
     await editorPage.selectStoryType('Exception');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/stories\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/stories\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStoryTypeValue('Exception');
 
     await page.close();
@@ -166,7 +160,7 @@ test.describe('Story management', () => {
     await editorPage.selectPrimaryActor(ACTOR_NAME);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/stories\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/stories\/[A-Z]{2}-\w{6}$/.test(r.url()));
 
     await editorPage.expectPrimaryActorValue(ACTOR_NAME);
 
@@ -191,7 +185,7 @@ test.describe('Story management', () => {
     await editorPage.clearPrimaryActor();
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/stories\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/stories\/[A-Z]{2}-\w{6}$/.test(r.url()));
 
     await editorPage.expectNoPrimaryActor();
 
@@ -214,7 +208,7 @@ test.describe('Story management', () => {
     await editorPage.fillName(newName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/stories\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/stories\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectNameValue(newName);
 
     await page.close();
@@ -232,9 +226,9 @@ test.describe('Story management', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickStory(storyName);
 
-    const originalId = currentStoryIdFromUrl(page.url());
+    const originalId = await itemIdFromUrl(request, page.url());
     const copiedId = await editorPage.copy();
-    await page.waitForURL(`**/projects/${encodeURIComponent(PROJECT_NAME)}/stories/${copiedId}`);
+    await page.waitForURL(`**/projects/${encodeURIComponent(PROJECT_NAME)}/stories/${await itemKey(request, PROJECT_NAME, 'stories', copiedId)}`);
     expect(copiedId).not.toBe(originalId);
     queueStoryCleanup({ id: copiedId, version: 0, name: storyName, projectName: PROJECT_NAME });
 
@@ -283,7 +277,7 @@ test.describe('Story goals', () => {
     await editorPage.addGoal(goalName);
     await editorPage.expectGoalInTable(goalName);
 
-    await reloadAndWaitForGet(page, r => /\/stories\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/stories\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectGoalInTable(goalName);
 
     await page.close();
@@ -306,11 +300,11 @@ test.describe('Story goals', () => {
 
     await editorPage.addGoal(goalName);
     await editorPage.expectGoalInTable(goalName);
-    await reloadAndWaitForGet(page, r => /\/stories\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/stories\/[A-Z]{2}-\w{6}$/.test(r.url()));
 
     await editorPage.removeGoal(goalName);
     await editorPage.expectGoalNotInTable(goalName);
-    await reloadAndWaitForGet(page, r => /\/stories\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/stories\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectGoalNotInTable(goalName);
 
     await page.close();
@@ -336,7 +330,7 @@ test.describe('Story goals', () => {
     await storyEditorPage.expectGoalInTable(goalName);
     await storyEditorPage.clickGoal(goalName);
 
-    await page.waitForURL(/\/goals\/\d+$/);
+    await page.waitForURL(/\/goals\/[A-Z]{2}-\w{6}$/);
     await goalEditorPage.expectNameValue(goalName);
 
     await page.close();
@@ -364,7 +358,7 @@ test.describe('Story additional actors', () => {
     await editorPage.expectAdditionalActorInTable(actorName);
 
     // Reload to confirm the actor persisted
-    await reloadAndWaitForGet(page, r => /\/stories\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/stories\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectAdditionalActorInTable(actorName);
 
     await page.close();
@@ -413,7 +407,7 @@ test.describe('Story additional actors', () => {
     await storyEditorPage.expectAdditionalActorInTable(actorName);
     await storyEditorPage.clickAdditionalActor(actorName);
 
-    await page.waitForURL(/\/actors\/\d+$/);
+    await page.waitForURL(/\/actors\/[A-Z]{2}-\w{6}$/);
     await actorEditorPage.expectNameValue(actorName);
 
     await page.close();

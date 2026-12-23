@@ -34,6 +34,8 @@ export interface UseCaseDto {
   createdBy: string | null;
   scenarioId: number | null;
   scenarioName: string | null;
+  /** #648: the primary scenario's key, for the link to it. */
+  scenarioKey?: string | null;
   scenarioStepCount: number | null;
   goals: GoalDto[] | null;
   actors: ActorDto[] | null;

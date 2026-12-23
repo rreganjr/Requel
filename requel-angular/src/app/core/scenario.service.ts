@@ -23,6 +23,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ScenarioDto, StepDetailDto, StepSummaryDto } from '../models/scenario';
 import { environment } from '../../environments/environment';
+import { ItemRef } from '../shared/entity-routes';
 
 @Injectable({ providedIn: 'root' })
 export class ScenarioService {
@@ -36,7 +37,7 @@ export class ScenarioService {
     );
   }
 
-  getScenario(projectName: string, scenarioId: number): Promise<ScenarioDto> {
+  getScenario(projectName: string, scenarioId: ItemRef): Promise<ScenarioDto> {
     return firstValueFrom(
       this.http.get<ScenarioDto>(`${this.base}/projects/${encodeURIComponent(projectName)}/scenarios/${scenarioId}`)
     );
@@ -49,7 +50,7 @@ export class ScenarioService {
       `${this.base}/projects/${encodeURIComponent(projectName)}/steps`));
   }
 
-  getStep(projectName: string, stepId: number): Promise<StepDetailDto> {
+  getStep(projectName: string, stepId: ItemRef): Promise<StepDetailDto> {
     return firstValueFrom(
       this.http.get<StepDetailDto>(`${this.base}/projects/${encodeURIComponent(projectName)}/steps/${stepId}`)
     );

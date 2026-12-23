@@ -238,9 +238,9 @@ class QueryCommandsTest {
         QueryGateway gw = mock(QueryGateway.class);
         when(gw.getOpenIssues("Demo", null)).thenReturn(List.of(
                 new OpenIssueDto(5L, "Ambiguous wording", true, "HIGH", "Goal", 3L, "Login goal",
-                        null, false),
+                        null, false, null),
                 new OpenIssueDto(6L, "Untestable", false, "MEDIUM", "Goal", 3L, "Login goal",
-                        "ASSISTANT:requirements-review", true)));
+                        "ASSISTANT:requirements-review", true, null)));
         OpenIssuesCommand cmd = new OpenIssuesCommand();
         cmd.parent = parent(OutputFormat.TEXT);
         cmd.queryOverride = gw;
@@ -259,7 +259,7 @@ class QueryCommandsTest {
         QueryGateway gw = mock(QueryGateway.class);
         when(gw.getOpenIssues("Demo", IssueSeverity.MEDIUM)).thenReturn(List.of(
                 new OpenIssueDto(5L, "Ambiguous wording", true, "HIGH", "Goal", 3L, "Login goal",
-                        null, false)));
+                        null, false, null)));
         OpenIssuesCommand cmd = new OpenIssuesCommand();
         cmd.parent = parent(OutputFormat.TEXT);
         cmd.queryOverride = gw;
@@ -454,7 +454,7 @@ class QueryCommandsTest {
                                 List.of(seg.apply("EQUAL", "Cut by"), seg.apply("REMOVED", "ten"),
                                         seg.apply("ADDED", "twenty"), seg.apply("EQUAL", "percent")),
                                 List.of(new EntityReferenceDto("Story", 6L, "Gift returns")), List.of(),
-                                "Draft", "Approved")),
+                                "Draft", "Approved", null)),
                 List.of(new com.rreganjr.requel.service.api.dto.BaselineDiffDto.IssueChangeDto(9L, "Of what?",
                         "RESOLVED", List.of(new EntityReferenceDto("Goal", 1L, "Fewer returns"))))));
         BaselineDiffCommand cmd = new BaselineDiffCommand();

@@ -72,7 +72,7 @@ import {
   actorRoleChoices, actorRoleFieldsOf, fromActorRoleChoice, readsAs, toActorRoleChoice,
 } from '../../shared/actor-role';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 
 const SCENARIO_TYPE_OPTIONS = [
   { label: 'Primary', value: 'Primary' },
@@ -387,7 +387,7 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
                   <i class="pi pi-sitemap step-icon"></i>
                   <a class="entity-link step-name"
                      data-testid="scenario-step-link"
-                     [routerLink]="['/projects', projectName, 'scenarios', group.controls.stepId.value!]">{{ rowReadsAs(group) }}</a>
+                     [routerLink]="['/projects', projectName, 'scenarios', stepKeyOf(group) ?? group.controls.stepId.value!]">{{ rowReadsAs(group) }}</a>
                   <span class="step-type-badge">{{ group.controls.scenarioType.value }}</span>
                   <ng-container [ngTemplateOutlet]="stepIssuesIcon" [ngTemplateOutletContext]="{ $implicit: group }" />
                   @if (canEdit()) {
@@ -762,6 +762,8 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
 
   projectName = '';
   scenarioId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
@@ -823,13 +825,13 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
 
       if (!newIsNew) {
         this.isNew.set(false);
-        const parsedId = routeId(idParam);
-        if (parsedId == null) {
+        this.pageRef = itemRef(idParam);
+        if (this.pageRef == null) {
           this.loading.set(false);
           this.notFound.set(true);
           return;
         }
-        this.scenarioId = parsedId;
+        this.scenarioId = typeof this.pageRef === 'number' ? this.pageRef : null;
         this.loadScenario();
       }
     });
@@ -918,7 +920,8 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
       this.notFound.set(false);
     }
     try {
-      const s = await this.scenarioService.getScenario(this.projectName, this.scenarioId!);
+      const s = await this.scenarioService.getScenario(this.projectName, this.scenarioId ?? this.pageRef!);
+      this.scenarioId = s.id;
       // Always take the version. The entity moved on, and holding the stale one guarantees a
       // 409 on the user's next save.
       this.version = s.version;
@@ -1249,7 +1252,8 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   /** #476: the page of a row's step, or of the scenario used as that step. */
   stepPageLink(group: StepGroup): (string | number)[] {
     return ['/projects', this.projectName,
-      group.controls.isScenario.value ? 'scenarios' : 'steps', group.controls.stepId.value!];
+      group.controls.isScenario.value ? 'scenarios' : 'steps',
+      this.stepKeyOf(group) ?? group.controls.stepId.value!];
   }
 
   /** #476: the step page saves on its own, so it can't open over unsaved scenario changes. */
@@ -1362,7 +1366,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   /** Done on the last step: the scenario is already saved, so just go to it. */
   onWizardFinished(): void {
     if (this.scenarioId != null) {
-      this.router.navigate(['/projects', this.projectName, 'scenarios', this.scenarioId]);
+      this.router.navigate(['/projects', this.projectName, 'scenarios', this.entityKey() ?? this.scenarioId]);
     } else {
       this.onBack();
     }
@@ -1493,7 +1497,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
         if (result.success && result.entity) {
           this.projectService.notifyTreeChanged();
           const copy = result.entity as ScenarioDto;
-          this.router.navigate(['/projects', this.projectName, 'scenarios', copy.id]);
+          this.router.navigate(['/projects', this.projectName, 'scenarios', copy.entityKey ?? copy.id]);
         } else {
           this.showError(result.error ?? 'Copy failed.');
         }
@@ -1572,7 +1576,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
       Stakeholder: 'stakeholders', UserStakeholder: 'stakeholders', NonUserStakeholder: 'stakeholders',
     };
     const path = r.entityType ? seg[r.entityType] : undefined;
-    return path && r.id != null ? ['/projects', this.projectName, path, r.id] : null;
+    return path && r.id != null ? ['/projects', this.projectName, path, r.entityKey ?? r.id] : null;
   }
 
   /** The use cases already using this scenario, left out of the Add to Use Case picker. */

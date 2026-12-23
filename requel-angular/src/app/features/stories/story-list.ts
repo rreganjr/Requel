@@ -102,7 +102,7 @@ export class StoryListComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'stories', s.id] },
+      { field: 'name', header: 'Name', sortable: true, link: s => ['/projects', this.projectName, 'stories', s.entityKey ?? s.id] },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'storyType', header: 'Type', sortable: true },
@@ -134,7 +134,7 @@ export class StoryListComponent implements OnInit {
   onRowSelect(event: { data?: StoryDto | StoryDto[] }): void {
     const s = Array.isArray(event.data) ? event.data[0] : event.data;
     if (!s) return;
-    this.router.navigate(['/projects', this.projectName, 'stories', s.id]);
+    this.router.navigate(['/projects', this.projectName, 'stories', s.entityKey ?? s.id]);
   }
 
   onNewStory(): void {

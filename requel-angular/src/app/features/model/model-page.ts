@@ -109,7 +109,7 @@ interface TreeDropEvent {
                 <span class="tree-node" data-testid="model-tree-node" [attr.data-element-id]="node.data.id">
                   <i [class]="kindIcon(node.data)" aria-hidden="true"></i>
                   <a class="entity-link" data-testid="model-element-link"
-                     [routerLink]="['/projects', projectName, 'model', 'elements', node.data.id]">{{ node.data.name }}</a>
+                     [routerLink]="['/projects', projectName, 'model', 'elements', node.data.entityKey ?? node.data.id]">{{ node.data.name }}</a>
                   <span class="kind">{{ kindLabel(node.data) }}</span>
                   @if (node.data.technology) {
                     <span class="technology">· {{ node.data.technology }}</span>
@@ -142,7 +142,7 @@ interface TreeDropEvent {
               <ng-template #body let-r>
                 <tr data-testid="model-relationship-row">
                   <td><a class="entity-link" data-testid="model-relationship-link"
-                         [routerLink]="['/projects', projectName, 'model', 'relationships', r.id]">{{ r.from.name }} → {{ r.to.name }}</a></td>
+                         [routerLink]="['/projects', projectName, 'model', 'relationships', r.entityKey ?? r.id]">{{ r.from.name }} → {{ r.to.name }}</a></td>
                   <td>{{ r.technology ?? '' }}</td>
                   <td>{{ r.useCases?.length ?? 0 }}</td>
                   <td><app-review-cell [review]="r.review" /></td>

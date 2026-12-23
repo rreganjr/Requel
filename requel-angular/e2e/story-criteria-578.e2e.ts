@@ -66,7 +66,7 @@ test.describe('Story acceptance criteria (#578)', () => {
     const linked = page.waitForResponse(r => r.url().includes('/api/commands/AddScenarioToStory'));
     await completeCreateWizard(page, /\/api\/commands\/EditScenario/);
     expect((await linked).ok()).toBe(true);
-    await expect(page).toHaveURL(/\/scenarios\/\d+$/);
+    await expect(page).toHaveURL(/\/scenarios\/[A-Z]{2}-\w{6}$/);
     const storyRow = page.getByTestId('scenario-referrer-row').filter({ hasText: STORY });
     await expect(storyRow.getByTestId('scenario-referrer-type')).toHaveText('Story');
 

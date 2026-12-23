@@ -102,7 +102,7 @@ export class TermListComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Term', sortable: true, link: t => ['/projects', this.projectName, 'terms', t.id] },
+      { field: 'name', header: 'Term', sortable: true, link: t => ['/projects', this.projectName, 'terms', t.entityKey ?? t.id] },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'review', header: 'Status', cellTemplate: this.reviewCell }, // #501
       { field: 'text', header: 'Definition', cellTemplate: this.textCell },
@@ -133,7 +133,7 @@ export class TermListComponent implements OnInit {
   onRowSelect(event: { data?: GlossaryTermDto | GlossaryTermDto[] }): void {
     const t = Array.isArray(event.data) ? event.data[0] : event.data;
     if (!t) return;
-    this.router.navigate(['/projects', this.projectName, 'terms', t.id]);
+    this.router.navigate(['/projects', this.projectName, 'terms', t.entityKey ?? t.id]);
   }
 
   onNewTerm(): void {

@@ -38,8 +38,9 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 
 /**
- * #542: gives a key to every goal, story, actor, use case, scenario, step and glossary term saved
- * before keys existed. V48 adds the nullable {@code entity_key} column; random keys are drawn
+ * #542: gives a key to every goal, story, actor, use case, scenario, step and glossary term (and,
+ * #648, stakeholder and report) saved before keys existed. V48 and V61 add the nullable
+ * {@code entity_key} column; random keys are drawn
  * here, not in SQL, so a clash just means drawing again instead of failing a migration. Each
  * table's existing keys are read first, per project, and a new key is drawn until it is free.
  * After the first run each startup costs one query per table. Idempotent.
@@ -50,7 +51,8 @@ public class EntityKeyBackfillInitializer extends AbstractSystemInitializer {
 
 	/** Table to its prefix; scenarios is resolved per row (SC or SP) from the discriminator. */
 	private static final Map<String, String> TABLES = Map.of("goals", "GO", "stories", "ST",
-			"actors", "AC", "usecases", "UC", "scenarios", "", "terms", "GT");
+			"actors", "AC", "usecases", "UC", "scenarios", "", "terms", "GT", "stakeholders", "SH",
+			"reports", "RP");
 
 	private static final String SCENARIO_TYPE = "com.rreganjr.requel.project.Scenario";
 

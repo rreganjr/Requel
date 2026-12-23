@@ -63,6 +63,7 @@ public record BaselineDiffDto(
      * @param linksRemoved     references removed
      * @param reviewStatusFrom the review status before (#501), when it changed
      * @param reviewStatusTo   the review status after, when it changed
+     * @param entityKey        #648: the entity's key, for the link to it; null when the export has none
      */
     public record EntityChangeDto(
             String type,
@@ -74,7 +75,8 @@ public record BaselineDiffDto(
             List<EntityReferenceDto> linksAdded,
             List<EntityReferenceDto> linksRemoved,
             String reviewStatusFrom,
-            String reviewStatusTo
+            String reviewStatusTo,
+            String entityKey
     ) {
     }
 

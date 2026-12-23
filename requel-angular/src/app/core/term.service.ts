@@ -25,6 +25,7 @@ import { EntityReferenceDto } from '../models/entity-reference';
 import { GlossaryTermDto, ReplaceTermTextResultDto } from '../models/term';
 import { CommandService } from './command.service';
 import { projectApiUrl } from './api-url';
+import { ItemRef } from '../shared/entity-routes';
 
 @Injectable({ providedIn: 'root' })
 export class TermService {
@@ -34,7 +35,7 @@ export class TermService {
     return firstValueFrom(this.http.get<GlossaryTermDto[]>(projectApiUrl(projectName, 'terms')));
   }
 
-  getTerm(projectName: string, termId: number): Promise<GlossaryTermDto> {
+  getTerm(projectName: string, termId: ItemRef): Promise<GlossaryTermDto> {
     return firstValueFrom(this.http.get<GlossaryTermDto>(projectApiUrl(projectName, 'terms', termId)));
   }
 

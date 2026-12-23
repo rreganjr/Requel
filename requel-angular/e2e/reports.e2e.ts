@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/auth';
-import { createProject, deleteProject, createReport, deleteReport, ReportFixture } from './fixtures/api-helper';
+import { createProject, deleteProject, createReport, deleteReport, ReportFixture, itemIdFromUrl } from './fixtures/api-helper';
 import { ReportListPage, ReportEditorPage } from './pages/ReportEditorPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
 
@@ -142,7 +142,7 @@ test.describe('Report generator management', () => {
     await page.close();
   });
 
-  test('create report → appears in report list', async ({ adminContext }) => {
+  test('create report → appears in report list', async ({ adminContext, request }) => {
     const reportName = `e2e-report-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const listPage = new ReportListPage(page);
@@ -156,11 +156,7 @@ test.describe('Report generator management', () => {
     // saveNew() uses waitUntil:'commit' — report-editor uses replaceUrl:true on create
     await editorPage.saveNew();
 
-    const url = page.url();
-    const idMatch = url.match(/\/reports\/(\d+)/);
-    if (idMatch) {
-      reportToCleanup = { id: parseInt(idMatch[1], 10), version: 0, name: reportName, projectName: PROJECT_NAME };
-    }
+    reportToCleanup = { id: await itemIdFromUrl(request, page.url()), version: 0, name: reportName, projectName: PROJECT_NAME };
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectReportInTable(reportName);
@@ -184,7 +180,7 @@ test.describe('Report generator management', () => {
     await editorPage.fillName(newName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/reports\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/reports\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectNameValue(newName);
 
     await page.close();
@@ -253,7 +249,7 @@ test.describe('Clearing the template (#316)', () => {
     await editorPage.fillText('');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/reports\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/reports\/[A-Z]{2}-\w{6}$/.test(r.url()));
     // The name check waits for the form to populate, so the empty check can't pass early.
     await editorPage.expectNameValue(reportName);
     await expect(page.locator('#text')).toHaveValue('');

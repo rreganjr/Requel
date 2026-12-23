@@ -35,6 +35,8 @@ export interface ProjectSearchResult {
   onEntityType?: string;
   onEntityId?: number;
   onEntityName?: string;
+  /** #648: the key of the entity an issue is on, for the link to it. */
+  onEntityKey?: string | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
   entityKey?: string | null;
 }
@@ -63,6 +65,10 @@ export const SEARCH_TYPES: readonly { type: string; label: string }[] = [
   { type: 'Scenario', label: 'Scenarios' },
   { type: 'Step', label: 'Steps' },
   { type: 'GlossaryTerm', label: 'Glossary terms' },
+  { type: 'SolutionElement', label: 'Solution elements' },
+  { type: 'ModelRelationship', label: 'Relationships' },
   { type: 'Stakeholder', label: 'Stakeholders' },
+  // #648: a document is found only by its key.
+  { type: 'ReportGenerator', label: 'Documents' },
   { type: 'Issue', label: 'Issues' },
 ];
