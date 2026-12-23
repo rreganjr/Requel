@@ -2047,6 +2047,24 @@ public class ProjectQueryController {
     }
 
     /**
+     * #615: per entity type, how many the traceability checks look at and how many have a gap, for the
+     * project overview and the Traceability page. The gaps themselves are in the read above. 403
+     * without read access; 404 for no such project.
+     */
+    @GetMapping("/{name}/traceability/summary")
+    public ResponseEntity<?> getTraceabilitySummary(@PathVariable String name) {
+        try {
+            Project project = projectRepository.findProjectByName(name);
+            requireProjectAccess(project);
+            return ResponseEntity.ok(traceabilityService.summary(project));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
      * #575: GET /api/projects/{name}/diagrams/usecases?format=mermaid|plantuml — the project's use
      * case diagram (format defaults to mermaid). 400 for an unknown format; 403 without read
      * access; 404 for no such project.

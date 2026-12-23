@@ -698,8 +698,8 @@ sends nothing unless the request says the project allows it; a request without t
 too. A refused review fails with "Project … does not allow sending its text to an external AI
 provider", and no request is made.
 
-**Per-project settings.** Under *AI data handling* in the project overview's Assistants panel, or
-via the `EditProjectDataHandlingSetting` command (`Project[Edit]`). Every setting is on until
+**Per-project settings.** Under *AI data handling* in *Assistants*, one of the *Project tools* on
+the project overview, or via the `EditProjectDataHandlingSetting` command (`Project[Edit]`). Every setting is on until
 switched off:
 
 | Key | On means |
@@ -740,7 +740,7 @@ applies one rule across types; an empty `scope` means every reviewable type.
   applies to the entity, the policy pass. Every applicable policy goes into **one** provider call.
   Each finding names the policy that raised it, and the UI tags it "Policy: <name>".
 - **Read it** with `GET /api/ai/reviews?entityType=&entityId=&taskType=POLICY_REVIEW`.
-- **Switch a policy off** per project under *Policies* in the overview's Assistants panel.
+- **Switch a policy off** per project under *Policies* in *Assistants* on the overview.
 - **A ceiling.** `requel.ai.policies.max-composed` (default 8) caps how many policies one pass may
   carry. Over it, the run fails with a message naming the limit; no rule is silently dropped.
 - **Bundled:** `ai-policy-terminology` flags an alternate glossary name used where the glossary has
@@ -753,7 +753,7 @@ Reviews and policies look at one entity. A *corpus analysis* looks across a set 
 problems between them: two requirements that can't both hold, a word used two ways, two names for
 one role, a parent no child can satisfy, a duplicate at a different level, an unstated ordering.
 
-- **Run it by hand.** The project overview's *Corpus analysis* panel, or
+- **Run it by hand.** *Corpus analysis* under *Project tools* on the project overview, or
   `POST /api/ai/corpus?projectId=&set=&rootId=&mode=`. It never runs after an edit.
   - `set`: `PROJECT` (default), `GOAL` (a goal, the goals its relations reach, and the stories
     and use cases linked to them, with `rootId`) or `USE_CASE` (a use case, its scenarios and
@@ -803,7 +803,7 @@ customize them and add its own.
   - A project's creator gets it.
   - On upgrade, everyone who holds `Project[Edit]` is given it.
   - An administrator is not exempt: grant it on the project.
-- **Where.** The project overview's Assistants panel links to *Manage AI definitions*
+- **Where.** *Assistants* on the project overview links to *Manage AI definitions*
   (`/projects/<name>/definitions`). It lists every definition in effect, grouped as on the panel,
   with:
   - where it came from (bundled, customized or the project's own);
@@ -886,7 +886,7 @@ An *import* reads a document and extracts candidate requirements from it: goals,
 use cases with the steps of their main scenario, and glossary terms. The user reviews them, and
 only the accepted ones are created (#503).
 
-- **Start it.** *Import* on the project overview (upload a `.md`, `.txt`, `.docx` or `.pdf`
+- **Start it.** *Import requirements* on the project overview (upload a `.md`, `.txt`, `.docx` or `.pdf`
   file, or paste the text with a title); the `StartDocumentImport` command or MCP tool (pasted
   text, or a `.docx` or PDF as `contentBase64`); or
   `requel import start --project P --file spec.docx [--title T] [--wait]`. A file is also

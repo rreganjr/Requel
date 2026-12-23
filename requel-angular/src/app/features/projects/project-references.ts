@@ -81,6 +81,9 @@ import { ProjectSourceDto, SourceRefDto } from '../../models/provenance';
         }
       </section>
     }
+    @if (loaded() && sources().length === 0) {
+      <p class="ws-hint" data-testid="references-empty">No source documents are recorded for this project.</p>
+    }
     @if (loadFailed()) {
       <p class="ws-hint" role="status" data-testid="references-load-error">Couldn't load the references.</p>
     }
@@ -112,6 +115,8 @@ export class ProjectReferencesComponent implements OnChanges {
   private readonly provenanceService = inject(ProvenanceService);
   readonly sources = signal<ProjectSourceDto[]>([]);
   readonly loadFailed = signal(false);
+  /** #615: the sources are in, so an empty list means there are none. */
+  readonly loaded = signal(false);
   readonly hasAuthority = computed(() =>
     this.sources().some(s => s.defersTo.length > 0 || s.outranks.length > 0));
 
@@ -125,10 +130,12 @@ export class ProjectReferencesComponent implements OnChanges {
       const result = await this.provenanceService.getProjectSources(this.projectName());
       this.sources.set(result?.sources ?? []);
       this.loadFailed.set(false);
+      this.loaded.set(true);
     } catch {
       // Supplemental: never block the overview, but say so.
       this.sources.set([]);
       this.loadFailed.set(true);
+      this.loaded.set(false);
     }
   }
 
