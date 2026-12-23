@@ -21,27 +21,11 @@
 import { ChangeDetectionStrategy, Component, OnChanges, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { TraceabilityService } from '../../core/traceability.service';
-import { TraceabilityCoverageDto } from '../../models/traceability';
+import { CoverageBarComponent, CoverageLegendComponent } from '../../shared/coverage-bar';
+import { TraceabilityCoverageDto, coverageRows } from '../../models/traceability';
 
-/** One type's coverage: counted, none of the type yet, or missing from the response. */
-interface CoverageRow {
-  entityType: string;
-  label: string;
-  state: 'counted' | 'none' | 'unknown';
-  eligible: number;
-  gaps: number;
-}
-
-/** #615: the types coverage is shown for, in the page's order; the response's order doesn't matter. */
-const COVERAGE_TYPES = [
-  { entityType: 'Goal', label: 'Goals' },
-  { entityType: 'Story', label: 'Stories' },
-  { entityType: 'UseCase', label: 'Use cases' },
-  { entityType: 'Actor', label: 'Actors' },
-  { entityType: 'Scenario', label: 'Scenarios' },
-  { entityType: 'Stakeholder', label: 'Stakeholders' },
-  { entityType: 'SolutionElement', label: 'Solution elements' },
-];
+/** #615: the overview's own order for the types. */
+const ORDER = ['Goal', 'Story', 'UseCase', 'Actor', 'Scenario', 'Stakeholder', 'SolutionElement'];
 
 /**
  * Traceability coverage on the project overview (#615): per type, how many entities have a gap. It
@@ -51,18 +35,15 @@ const COVERAGE_TYPES = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-coverage',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, CoverageBarComponent, CoverageLegendComponent],
   template: `
-    <section class="ws-strip" aria-labelledby="coverage-title" data-testid="workspace-coverage">
+    <section class="ws-strip rq-strip" aria-labelledby="coverage-title" data-testid="workspace-coverage">
       <div class="strip-head">
-        <h2 id="coverage-title" class="ws-title">Traceability coverage</h2>
+        <h2 id="coverage-title" class="rq-subheading">Traceability coverage</h2>
         @if (counted()) {
-          <p class="coverage-legend">
-            <span><i class="swatch seg-ok" aria-hidden="true"></i> No reported gaps</span>
-            <span><i class="swatch seg-gap" aria-hidden="true"></i> With gaps</span>
-          </p>
+          <app-coverage-legend />
         }
-        <a class="ws-link view-link" [routerLink]="['/projects', projectName(), 'traceability']"
+        <a class="rq-action-link view-link" [routerLink]="['/projects', projectName(), 'traceability']"
            data-testid="workspace-traceability">
           View traceability <i class="pi pi-arrow-right" aria-hidden="true"></i>
         </a>
@@ -75,7 +56,7 @@ const COVERAGE_TYPES = [
           @case ('failed') {
             <p class="ws-quiet" data-testid="workspace-coverage-failed">
               Coverage isn't available right now.
-              <button type="button" class="ws-link" data-testid="workspace-coverage-retry"
+              <button type="button" class="rq-action-link" data-testid="workspace-coverage-retry"
                       (click)="load()">Try again</button>
             </p>
           }
@@ -83,19 +64,12 @@ const COVERAGE_TYPES = [
       </div>
       @if (state() === 'ready') {
         <ul class="coverage-grid">
-          @for (c of rows(); track c.entityType) {
-            <li [attr.data-testid]="'workspace-coverage-' + c.entityType">
-              <h3 class="coverage-label">{{ c.label }}</h3>
+          @for (c of rows(); track c.type.entityType) {
+            <li [attr.data-testid]="'workspace-coverage-' + c.type.entityType">
+              <h3 class="coverage-label">{{ c.type.label }}</h3>
               @switch (c.state) {
                 @case ('counted') {
-                  <span class="bar" aria-hidden="true">
-                    @if (c.eligible > c.gaps) {
-                      <span class="seg-ok" [style.flex-grow]="c.eligible - c.gaps"></span>
-                    }
-                    @if (c.gaps > 0) {
-                      <span class="seg-gap" [style.flex-grow]="c.gaps"></span>
-                    }
-                  </span>
+                  <app-coverage-bar [eligible]="c.eligible" [gaps]="c.gaps" />
                   <p class="coverage-count"><strong>{{ c.gaps }}</strong> of {{ c.eligible }} with gaps</p>
                 }
                 @case ('none') { <p class="coverage-count">None to check</p> }
@@ -111,28 +85,11 @@ const COVERAGE_TYPES = [
     :host { display: block; }
     ul { list-style: none; margin: 0; padding: 0; }
     p { margin: 0; }
-    .ws-strip { margin-bottom: var(--rq-space-6); padding: var(--rq-space-3) var(--rq-space-4);
-      border-radius: var(--rq-radius-lg);
-      background: color-mix(in srgb, var(--p-primary-color) 7%, var(--rq-card-bg)); }
+    .ws-strip { margin-bottom: var(--rq-space-6); }
     .strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-4); }
-    .ws-title { margin: 0; font-size: var(--rq-text-section-title-size);
-      font-weight: var(--rq-text-section-title-weight); line-height: var(--rq-text-section-title-line);
-      color: var(--rq-text-heading-color); }
     .ws-quiet { color: var(--p-text-secondary-color); }
-    .ws-link { display: inline-flex; align-items: center; gap: var(--rq-space-2); padding: 0; border: 0;
-      background: none; font: inherit; font-weight: var(--rq-font-weight-semibold); text-decoration: none;
-      min-height: var(--rq-target-min); color: var(--p-primary-color); cursor: pointer; }
-    .ws-link:hover { text-decoration: underline; }
-    .ws-link .pi { font-size: 0.85em; }
     .view-link { margin-left: auto; }
     strong { font-weight: var(--rq-font-weight-semibold); color: var(--p-text-color); }
-    .bar { display: flex; gap: 2px; height: 6px; }
-    .bar > span { flex: 1 1 0; min-width: 4px; border-radius: 2px; }
-    .seg-ok { background: var(--rq-coverage-ok); }
-    .seg-gap { background: var(--rq-coverage-gap); }
-    .coverage-legend { display: flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-3);
-      color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
-    .swatch { display: inline-block; width: 0.65em; height: 0.65em; border-radius: 2px; }
     /* Seven across when there is room, fewer as it narrows. */
     .coverage-grid { margin-top: var(--rq-space-2); display: grid; gap: var(--rq-space-3) var(--rq-space-4);
       grid-template-columns: repeat(auto-fill, minmax(max(7.5rem, (100% - 6 * var(--rq-space-4)) / 7), 1fr)); }
@@ -152,17 +109,9 @@ export class ProjectCoverageComponent implements OnChanges {
   /** #615: what the coverage read answered; null while loading or when it failed. */
   readonly coverage = signal<TraceabilityCoverageDto[] | null>(null);
   readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
-  /** Each type in the page's order. Solution elements only when the project has a solution model. */
-  readonly rows = computed<CoverageRow[]>(() => {
-    const byType = new Map((this.coverage() ?? []).map(c => [c.entityType, c]));
-    return COVERAGE_TYPES
-      .map(({ entityType, label }): CoverageRow => {
-        const c = byType.get(entityType);
-        return { entityType, label, eligible: c?.eligibleCount ?? 0, gaps: c?.withGapsCount ?? 0,
-          state: !c ? 'unknown' : c.eligibleCount > 0 ? 'counted' : 'none' };
-      })
-      .filter(r => !(r.entityType === 'SolutionElement' && r.state === 'none'));
-  });
+  /** Each type in this page's order. */
+  readonly rows = computed(() => coverageRows(this.coverage() ?? [])
+    .sort((a, b) => ORDER.indexOf(a.type.entityType) - ORDER.indexOf(b.type.entityType)));
   readonly counted = computed(() => this.state() === 'ready'
     && this.rows().some(r => r.state === 'counted'));
 

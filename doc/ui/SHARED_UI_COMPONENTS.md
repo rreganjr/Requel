@@ -88,6 +88,22 @@ introduced it.
 | `AppCardComponent` | `app-card` | The content-surface/card wrapper for a panel or form section. | #156 (N3) |
 | `AppTagComponent` / `AppChipComponent` | `app-tag` / `app-chip` | Status tags and value chips with the shared severity system. | #155 (N2) |
 | `severity` (util) | — | Maps a domain status/tone to a tag/chip severity. | #155 (N2) |
+| `CoverageBarComponent` / `CoverageLegendComponent` | `app-coverage-bar` / `app-coverage-legend` | A two-part traceability coverage bar and its key. The bar is hidden from assistive technology, so always show the count in words beside it. | #617 |
+
+### Shared page styles
+
+Classes in `src/styles.scss` for the pages redesigned in 2.3 (#617). A component's own styles are for its
+layout; use these for what should look the same on every page.
+
+| Class | Use |
+|-------|-----|
+| `rq-display` | Around `app-page-header`, for the large page title. |
+| `rq-display-text` | The line of text under it. |
+| `rq-heading` | A main section of the page. |
+| `rq-subheading` | A section inside a panel or strip. |
+| `rq-action-link` | A link or button that leads somewhere, such as "View gaps →". |
+| `rq-panel` / `rq-strip` | A bordered panel / a tinted one. |
+| `rq-key` | An entity's key, such as `GO-7Q2K9M`. |
 
 ### Feedback & state
 

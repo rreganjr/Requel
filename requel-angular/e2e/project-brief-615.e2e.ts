@@ -34,6 +34,8 @@ test.describe('Project brief (#615)', () => {
 
     await page.getByTestId('workspace-traceability').click();
     await page.waitForURL(new RegExp(`/projects/${enc}/traceability$`));
+    await expect(page.getByTestId('trace-coverage-Story')).toContainText('1 of 1 with gaps');
+    await page.getByTestId('trace-coverage-Story').getByTestId('trace-view-gaps').click();
     await expect(page.getByTestId('trace-gap-STORY_WITHOUT_GOAL')).toContainText('e2e-brief-story');
     await expect(page.getByTestId('trace-gap-STORY_NOT_IN_USE_CASE')).toContainText('e2e-brief-story');
     await page.close();

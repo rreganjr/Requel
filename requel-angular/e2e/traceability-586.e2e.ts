@@ -37,13 +37,14 @@ test.describe('Traceability: the solution model (#586)', () => {
       { type: 'SolutionElement', id: ledger.id }, 'Posts sales');
 
     const page = await adminContext.newPage();
-    await page.goto(`/projects/${enc}/traceability`);
+    await page.goto(`/projects/${enc}/traceability?view=goals&matrix=1`);
 
     // The goal's row names the element and the relationship that realize its use case.
     const row = page.getByTestId('trace-goal-row').filter({ hasText: goal.name });
     await expect(row).toContainText(till.name);
     await expect(row).toContainText(`${clerk.name} → ${till.name}`);
 
+    await page.getByTestId('trace-view-gaps').click();
     // Till covers Shop; Ledger is reached only by an uncited relationship. Refund is cited by none.
     const elementGaps = page.getByTestId('trace-gap-ELEMENT_WITHOUT_USE_CASE');
     await expect(elementGaps).toContainText(ledger.name);
@@ -54,13 +55,11 @@ test.describe('Traceability: the solution model (#586)', () => {
     await expect(useCaseGaps).not.toContainText(checkOut.name);
 
     // Filter to the element gaps; the choice is in the URL and survives a reload.
-    await page.getByTestId('trace-kind-filter').click();
-    await page.getByRole('option', { name: /Solution elements that realize no use case/ }).click();
-    await page.keyboard.press('Escape');
+    await page.getByTestId('trace-type-SolutionElement').click();
     await page.waitForURL(/kinds=ELEMENT_WITHOUT_USE_CASE/);
     await expect(elementGaps).toBeVisible();
     await expect(useCaseGaps).toHaveCount(0);
-    await expect(page.getByTestId('trace-gaps-count')).toHaveText(/^1 of \d+$/);
+    await expect(page.getByTestId('trace-gaps-count')).toHaveText(/^\s*Showing 1 of \d+ findings\s*$/);
 
     await page.reload();
     await expect(page.getByTestId('trace-gap-ELEMENT_WITHOUT_USE_CASE')).toContainText(ledger.name);
