@@ -873,6 +873,65 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(imported.getExpectedSecondName()).isEqualTo("Host starts " + ts);
 	}
 
+	/** #613: a MergeAllStepsPosition round-trips with its merges in order. */
+	@Test
+	@Transactional
+	void mergeAllStepsPositionRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Goal goal = originalProject.getGoals().iterator().next();
+		String ts = Long.toString(System.nanoTime());
+		// Not in the names' order, so an order lost on the way shows.
+		java.util.List<com.rreganjr.requel.project.StepMerge> merges = java.util.List.of(
+				new com.rreganjr.requel.project.StepMerge("Zoe signs in and starts", "Zoe signs in", "Zoe starts"),
+				new com.rreganjr.requel.project.StepMerge("Zoe signs in and starts and ends",
+						"Zoe signs in and starts", "Zoe ends"),
+				new com.rreganjr.requel.project.StepMerge("Abe saves and sends", "Abe saves", "Abe sends"));
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(goal);
+		issueCommand.setText("Merge all of me " + ts);
+		issueCommand.setMustBeResolved(false);
+		com.rreganjr.requel.annotation.Issue issue = commandHandler.execute(issueCommand).getIssue();
+		com.rreganjr.requel.project.command.EditMergeAllStepsPositionCommand mergeAll =
+				projectCommandFactory.newEditMergeAllStepsPositionCommand();
+		mergeAll.setEditedBy(projectUser);
+		mergeAll.setIssue(issue);
+		mergeAll.setText("Merge all " + ts);
+		mergeAll.setMerges(merges);
+		commandHandler.execute(mergeAll);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<mergeAllStepsPosition ").contains("<merge ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " MergeAll " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		entityManager.clear();
+
+		com.rreganjr.requel.project.impl.MergeAllStepsPosition imported = projectRepository
+				.findProjectByName(reimported.getName()).getGoals().stream()
+				.filter(candidate -> candidate.getName().equals(goal.getName()))
+				.flatMap(candidate -> candidate.getAnnotations().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Merge all of me " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.project.impl.MergeAllStepsPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.MergeAllStepsPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no MergeAllStepsPosition imported"));
+		assertThat(imported.getMerges()).isEqualTo(merges);
+	}
+
 	/**
 	 * #516: the project's applied domains round-trip, one this server doesn't have included: its
 	 * record is kept, by name, so the overview shows it as not loaded.

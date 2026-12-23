@@ -58,6 +58,7 @@ import com.rreganjr.requel.project.command.DeleteStoryCommand;
 import com.rreganjr.requel.project.command.DeleteUseCaseCommand;
 import com.rreganjr.requel.project.command.EditActorCommand;
 import com.rreganjr.requel.project.command.EditAddActorToProjectPositionCommand;
+import com.rreganjr.requel.project.command.EditMergeAllStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditMergeStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditSetStepActorPositionCommand;
 import com.rreganjr.requel.project.command.EditAddActorToUseCasePositionCommand;
@@ -352,6 +353,12 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	public EditMergeStepsPositionCommand newEditMergeStepsPositionCommand() {
 		return (EditMergeStepsPositionCommand) getCreationStrategy().newInstance(
 				EditMergeStepsPositionCommandImpl.class);
+	}
+
+	@Override
+	public EditMergeAllStepsPositionCommand newEditMergeAllStepsPositionCommand() {
+		return (EditMergeAllStepsPositionCommand) getCreationStrategy().newInstance(
+				EditMergeAllStepsPositionCommandImpl.class);
 	}
 
 	@Override

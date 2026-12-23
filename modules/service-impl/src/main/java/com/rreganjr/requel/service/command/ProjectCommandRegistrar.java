@@ -1211,6 +1211,7 @@ public class ProjectCommandRegistrar {
         registry.register("EditAddWordToGlossaryPosition", factory::newEditAddWordToGlossaryPositionCommand);
         registry.register("EditAddActorToProjectPosition", factory::newEditAddActorToProjectPositionCommand);
         registry.register("EditMergeStepsPosition", factory::newEditMergeStepsPositionCommand); // #472
+        registry.register("EditMergeAllStepsPosition", factory::newEditMergeAllStepsPositionCommand); // #613
         registry.register("EditSetStepActorPosition", factory::newEditSetStepActorPositionCommand); // #468
         registry.register("EditAddActorToUseCasePosition", factory::newEditAddActorToUseCasePositionCommand); // #468
         registry.register("ReplaceGlossaryTerm", factory::newReplaceGlossaryTermCommand);

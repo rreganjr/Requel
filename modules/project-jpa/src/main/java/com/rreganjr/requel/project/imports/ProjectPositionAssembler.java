@@ -62,6 +62,13 @@ public class ProjectPositionAssembler extends PositionAssembler {
 				return new com.rreganjr.requel.project.impl.MergeStepsPosition(draft.getText(),
 						createdBy, draft.getProposedName(), draft.getExpectedName(),
 						draft.getExpectedSecondName());
+			case "mergeAllStepsPosition": // #613
+				return new com.rreganjr.requel.project.impl.MergeAllStepsPosition(draft.getText(),
+						createdBy, draft.getMerges().stream()
+								.map(merge -> new com.rreganjr.requel.project.StepMerge(
+										merge.proposedName(), merge.expectedName(),
+										merge.expectedSecondName()))
+								.toList());
 			case "setStepActorPosition": // #468
 				return new com.rreganjr.requel.project.impl.SetStepActorPosition(draft.getText(),
 						createdBy, draft.getProposedName(), draft.getExpectedName(),

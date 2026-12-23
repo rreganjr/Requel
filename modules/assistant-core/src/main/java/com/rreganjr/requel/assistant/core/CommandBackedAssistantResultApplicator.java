@@ -86,8 +86,10 @@ import com.rreganjr.requel.assistant.core.persistence.AssistantRunRepository;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
+import com.rreganjr.requel.project.StepMerge;
 import com.rreganjr.requel.project.command.AddGlossaryTermRefererCommand;
 import com.rreganjr.requel.project.command.EditAddActorToProjectPositionCommand;
+import com.rreganjr.requel.project.command.EditMergeAllStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditMergeStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditSetStepActorPositionCommand;
 import com.rreganjr.requel.project.command.EditAddActorToUseCasePositionCommand;
@@ -894,6 +896,10 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 			return applyMergeStepsPosition(action, issue, text, editedBy, createdByActionKey);
 		}
 
+		if ("MERGE_ALL_STEPS".equalsIgnoreCase(kind)) {
+			return applyMergeAllStepsPosition(action, issue, text, editedBy, createdByActionKey);
+		}
+
 		if ("SET_STEP_ACTOR".equalsIgnoreCase(kind)) {
 			return applySetStepActorPosition(action, issue, text, editedBy, createdByActionKey);
 		}
@@ -972,6 +978,33 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		command.setProposedName(stringMeta(action, "proposedName"));
 		command.setExpectedName(stringMeta(action, "expectedName"));
 		command.setExpectedSecondName(stringMeta(action, "expectedSecondName"));
+		command.setEditedBy(editedBy);
+		command = commandHandler.execute(command);
+		Position position = command.getPosition();
+		createdByActionKey.put(action.actionKey(), position);
+		return new AppliedAction(position.getId());
+	}
+
+	/**
+	 * #613: a position that makes every merge its issue offers, listed in order in the action's
+	 * {@code merges}. The command finds the one on the issue, so a re-run updates it in place.
+	 */
+	private AppliedAction applyMergeAllStepsPosition(AnnotationAction action, Issue issue,
+			String text, User editedBy, Map<String, Object> createdByActionKey) throws Exception {
+		List<StepMerge> merges = new ArrayList<>();
+		if (action.metadata().get("merges") instanceof List<?> listed) {
+			for (Object each : listed) {
+				Map<?, ?> merge = (Map<?, ?>) each;
+				merges.add(new StepMerge((String) merge.get("proposedName"),
+						(String) merge.get("expectedName"),
+						(String) merge.get("expectedSecondName")));
+			}
+		}
+		EditMergeAllStepsPositionCommand command = projectCommandFactory
+				.newEditMergeAllStepsPositionCommand();
+		command.setIssue(issue);
+		command.setText(text);
+		command.setMerges(merges);
 		command.setEditedBy(editedBy);
 		command = commandHandler.execute(command);
 		Position position = command.getPosition();

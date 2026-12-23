@@ -50,6 +50,10 @@ public class PositionImportXmlMapper {
                 .proposedName(xml.getProposedName())
                 .expectedName(xml.getExpectedName())
                 .expectedSecondName(xml.getExpectedSecondName())
+                .merges(xml.getMerges().stream()
+                        .map(merge -> new PositionImportDraft.MergeDraft(merge.getProposedName(),
+                                merge.getExpectedName(), merge.getExpectedSecondName()))
+                        .toList())
                 .actorRole(xml.getActorRole())
                 .actorName(xml.getActorName())
                 .useCaseName(xml.getUseCaseName())

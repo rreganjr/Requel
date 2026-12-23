@@ -33,6 +33,8 @@ export interface PositionDto {
   createdBy: string | null;
   positionType: string;
   arguments: ArgumentDto[];
+  /** #613: what a MergeAllStepsPosition does, in order; empty for every other type. */
+  merges?: { firstName: string; secondName: string; mergedName: string }[];
 }
 
 export interface NoteDto {
