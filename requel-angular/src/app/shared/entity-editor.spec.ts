@@ -1,7 +1,10 @@
-import { Component, EventEmitter, Input, Output, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnInit, Output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from './entity-editor';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import {
+  EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState, EntityEditorTab, EntityEditorTabDirective,
+} from './entity-editor';
 import { AnnotationsSectionComponent } from './annotations-section';
 import { SourcesSectionComponent } from './sources-section';
 import { expectNoAxeViolations } from './testing/a11y';
@@ -198,5 +201,119 @@ describe('EntityEditorComponent (#525)', () => {
         await expectNoAxeViolations(el);
       });
     }
+  });
+});
+
+const builds: string[] = [];
+@Component({ selector: 'rq-test-tab', standalone: true, template: '<input [attr.aria-label]="name" [attr.data-testid]="\'input-\' + name" />' })
+class TestTabComponent implements OnInit {
+  @Input() name = '';
+  ngOnInit(): void { builds.push(this.name); }
+}
+
+@Component({
+  standalone: true,
+  imports: [EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, TestBodyComponent, TestTabComponent],
+  template: `
+    <app-entity-editor title="Tap in" entityLabel="Use case" state="ready" projectName="Acme" entityType="UseCase"
+                       [entityId]="7" [tabs]="tabs()" [showAnnotations]="notes()" [showSources]="notes()" testid="uc">
+      <p lead data-testid="lead">Use cases</p>
+      <p summary data-testid="summary">Primary actor</p>
+      <ng-template rqEditorBody><rq-test-body /></ng-template>
+      <ng-template rqEditorTab="one"><rq-test-tab name="one" /></ng-template>
+      <ng-template rqEditorTab="two"><rq-test-tab name="two" /></ng-template>
+    </app-entity-editor>
+  `,
+})
+class TabsHostComponent {
+  tabs = signal<EntityEditorTab[]>([{ key: 'one', label: 'One', count: 3 }, { key: 'two', label: 'Two' }]);
+  notes = signal(true);
+}
+
+describe('EntityEditorComponent tabs (#625)', () => {
+  let harness: RouterTestingHarness;
+  let router: Router;
+
+  async function open(url = '/item') {
+    builds.length = 0;
+    bodyBuilds = 0;
+    TestBed.configureTestingModule({
+      imports: [TabsHostComponent], providers: [provideRouter([{ path: 'item', component: TabsHostComponent }])],
+    });
+    TestBed.overrideComponent(EntityEditorComponent, {
+      remove: { imports: [AnnotationsSectionComponent, SourcesSectionComponent] },
+      add: { imports: [StubAnnotationsComponent, StubSourcesComponent] },
+    });
+    harness = await RouterTestingHarness.create();
+    router = TestBed.inject(Router);
+    const host = await harness.navigateByUrl(url, TabsHostComponent);
+    harness.detectChanges();
+    return host;
+  }
+  const el = () => harness.routeNativeElement!;
+  const q = (id: string) => el().querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const current = () => el().querySelector('.rq-tabs [aria-current="page"]')?.textContent?.replace(/\s+/g, ' ').trim();
+  async function click(tab: string) {
+    q('uc-tab-' + tab)!.click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+  }
+
+  it('shows the first tab, with the item\'s notes as the last one', async () => {
+    await open();
+    expect([...el().querySelectorAll('.rq-tabs a')].map(a => a.textContent!.replace(/\s+/g, ' ').trim()))
+      .toEqual(['One 3', 'Two', 'Notes & issues']);
+    expect(current()).toBe('One 3');
+    expect(q('body')).toBeNull();
+    expect(el().querySelector('app-annotations-section')).toBeNull();
+    expect(q('lead')!.compareDocumentPosition(el().querySelector('h1')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(el().querySelector('h1')!.compareDocumentPosition(q('summary')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('puts the tab in the address, and leaves the first one off it', async () => {
+    await open('/item?scenario=SC-1');
+    await click('two');
+    expect(router.url).toBe('/item?scenario=SC-1&tab=two');
+    expect(current()).toBe('Two');
+    await click('one');
+    expect(router.url).toBe('/item?scenario=SC-1');
+  });
+
+  it('opens at the tab in the address, and at the first for one it does not have', async () => {
+    await open('/item?tab=notes');
+    expect(current()).toBe('Notes & issues');
+    expect(el().querySelector('app-annotations-section')).toBeTruthy();
+    expect(el().querySelector('app-sources-section')).toBeTruthy();
+    await harness.navigateByUrl('/item?tab=nonsense');
+    harness.detectChanges();
+    expect(current()).toBe('One 3');
+  });
+
+  it('builds a tab when it is first opened, and keeps what was typed in it', async () => {
+    await open();
+    expect(builds).toEqual(['one']);
+    (q('input-one') as HTMLInputElement).value = 'typed';
+    await click('two');
+    expect(builds).toEqual(['one', 'two']);
+    expect(q('uc-panel-one')!.hidden).toBe(true);
+    await click('one');
+    expect(builds).toEqual(['one', 'two']);
+    expect((q('input-one') as HTMLInputElement).value).toBe('typed');
+    expect(q('uc-panel-two')!.hidden).toBe(true);
+  });
+
+  it('shows the body, without tabs, while there are none', async () => {
+    const host = await open();
+    host.tabs.set([]);
+    host.notes.set(false);
+    harness.detectChanges();
+    expect(q('uc-tabs')).toBeNull();
+    expect(q('body')).toBeTruthy();
+    expect(el().querySelector('app-annotations-section')).toBeNull();
+  });
+
+  it('has no axe-core violations', async () => {
+    await open('/item?tab=two');
+    await expectNoAxeViolations(el());
   });
 });

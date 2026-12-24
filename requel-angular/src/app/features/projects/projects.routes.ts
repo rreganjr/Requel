@@ -19,7 +19,7 @@
  *
  */
 import { Routes } from '@angular/router';
-import { dirtyCheckGuard } from '../../core/dirty-check.guard';
+import { dirtyCheckGuard, whenLeavingTheForm } from '../../core/dirty-check.guard';
 import { routeData } from '../../core/route-data';
 import { artifactNameResolver } from '../../core/resolvers/artifact-name.resolver';
 
@@ -149,6 +149,8 @@ export const projectRoutes: Routes = [
     resolve: { entityName: artifactNameResolver },
     loadComponent: () => import('../use-cases/use-case-editor').then(m => m.UseCaseEditorComponent),
     canDeactivate: [dirtyCheckGuard],
+    // #625: the form is a query parameter of the page, and leaving it asks about unsaved changes too.
+    runGuardsAndResolvers: whenLeavingTheForm,
   },
 
   // #584: the solution model, one page with its two editors under it.

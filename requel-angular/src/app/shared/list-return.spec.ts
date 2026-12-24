@@ -20,7 +20,7 @@
  */
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { listReturn, projectNameOf } from './list-return';
+import { LIST_URL_STATE, carriedListState, listReturn, projectNameOf } from './list-return';
 
 describe('The way back to a list (#632)', () => {
   let router: Router;
@@ -50,6 +50,18 @@ describe('The way back to a list (#632)', () => {
     expect(projectNameOf(router, '/projects/P/goals/GO-1?x=1#y')).toBe('P');
     for (const url of ['/', '/projects', '/projects/new', '/users/1', '/projects/%E0%A4%A']) {
       expect(projectNameOf(router, url)).toBeNull();
+    }
+  });
+
+  it('#625: is kept on the entries a page adds to the history, and nothing else is', () => {
+    const before = history.state;
+    try {
+      history.replaceState({ [LIST_URL_STATE]: '/projects/P/goals?q=x', navigationId: 4 }, '');
+      expect(carriedListState()).toEqual({ [LIST_URL_STATE]: '/projects/P/goals?q=x' });
+      history.replaceState({ navigationId: 5 }, '');
+      expect(carriedListState()).toBeUndefined();
+    } finally {
+      history.replaceState(before, '');
     }
   });
 });

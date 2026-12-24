@@ -18,9 +18,13 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, ContentChild, Directive, TemplateRef, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, ContentChild, DestroyRef, Directive, OnInit, TemplateRef, computed, contentChildren,
+  inject, input, linkedSignal, output, signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EntityKeyComponent } from './entity-key';
 import { PageHeaderComponent } from './page-header';
 import { SubmitErrorComponent } from './app-submit-error';
@@ -30,6 +34,7 @@ import { LoadingStateComponent } from './loading-state';
 import { ErrorStateComponent } from './error-state';
 import { AnnotationsSectionComponent } from './annotations-section';
 import { SourcesSectionComponent } from './sources-section';
+import { carriedListState } from './list-return';
 
 /** "story" → "stories", "goal" → "goals"; enough for the entity nouns. */
 function plural(noun: string): string {
@@ -52,6 +57,28 @@ export class EntityEditorBodyDirective {
   readonly template = inject(TemplateRef);
 }
 
+/** #625: a tab of an item's page. The first one is the default and leaves `tab` off the URL. */
+export interface EntityEditorTab {
+  /** The `tab` query parameter's value, and the `rqEditorTab` template it shows. */
+  key: string;
+  label: string;
+  /** Shown beside the label; left out when null. */
+  count?: number | null;
+}
+
+/** #625: the tab the shell adds last, with the item's annotations and sources. */
+export const NOTES_TAB = 'notes';
+
+/**
+ * #625: one tab's content: `<ng-template rqEditorTab="actors"> ... </ng-template>`. A template for
+ * the reason `rqEditorBody` is one: nothing in a tab is built, or loads, until it is first opened.
+ */
+@Directive({ selector: 'ng-template[rqEditorTab]', standalone: true })
+export class EntityEditorTabDirective {
+  readonly key = input.required<string>({ alias: 'rqEditorTab' });
+  readonly template = inject(TemplateRef);
+}
+
 /**
  * #525: the frame every entity editor shares, so header, states and section order live in one
  * place:
@@ -62,6 +89,14 @@ export class EntityEditorBodyDirective {
  * - loading, load-error, not-found and ready states;
  * - in the ready state the `[status]` slot (#501's review status), the body (`rqEditorBody`
  *   template), then Annotations and Sources.
+ *
+ * #625: an item's page can have tabs instead of one long body. The host passes {@link tabs} and an
+ * `rqEditorTab` template for each, and the shell adds Notes & issues. The tab is in the `tab` query
+ * parameter, so a reload, Back and a copied link agree; an unknown one shows the first tab. A tab
+ * that has been opened stays built while another is shown, so what was typed in it is kept. While
+ * {@link tabs} is empty the shell shows `rqEditorBody`, which is how a page switches to its form.
+ *
+ * Two more slots go with it: `[lead]` above the title, for the way back, and `[summary]` under it.
  *
  * Anything that must outlive a state change (dialogs, `p-confirmDialog`) goes in the `[after]`
  * slot, which is always rendered.
@@ -79,7 +114,8 @@ export class EntityEditorBodyDirective {
     LoadingStateComponent, ErrorStateComponent, AnnotationsSectionComponent, SourcesSectionComponent,
   ],
   template: `
-    <div class="entity-editor-header">
+    <ng-content select="[lead]" />
+    <div class="entity-editor-header" [class.rq-display]="display()">
       <app-page-header [eyebrow]="eyebrow()" [title]="headerTitle()" />
       @if (state() !== 'not-found') {
         <div class="page-actions"><ng-content select="[actions]" /></div>
@@ -123,19 +159,50 @@ export class EntityEditorBodyDirective {
       }
       @case ('ready') {
         <ng-content select="[status]" />
-        @if (body) {
-          <ng-container [ngTemplateOutlet]="body.template" />
-        }
-        @if (showAnnotations()) {
-          <app-annotations-section (resolved)="issueResolved.emit()" [projectName]="projectName()"
-                                   [entityType]="entityType()" [entityId]="entityId()" />
-        }
-        @if (showSources()) {
-          <app-sources-section [projectName]="projectName()" [entityType]="entityType()"
-                               [entityId]="entityId()" />
+        <ng-content select="[summary]" />
+        @if (tabs().length) {
+          <nav class="rq-tabs" [attr.aria-label]="entityLabel() + ' views'" [attr.data-testid]="testid() + '-tabs'">
+            @for (t of allTabs(); track t.key; let first = $first) {
+              <a [routerLink]="[]" [queryParams]="{ tab: first ? null : t.key }" queryParamsHandling="merge"
+                 [state]="listState" [attr.aria-current]="activeTab() === t.key ? 'page' : null"
+                 [attr.data-testid]="testid() + '-tab-' + t.key">
+                {{ t.label }}
+                @if (t.count != null) {
+                  <span class="rq-tab-count" [attr.data-testid]="testid() + '-count-' + t.key">{{ t.count }}</span>
+                }
+              </a>
+            }
+          </nav>
+          @for (t of allTabs(); track t.key) {
+            @if (opened().has(t.key)) {
+              <div [hidden]="activeTab() !== t.key" [attr.data-testid]="testid() + '-panel-' + t.key">
+                @if (t.key === notesTab) {
+                  <ng-container [ngTemplateOutlet]="notes" />
+                } @else if (templateFor(t.key); as template) {
+                  <ng-container [ngTemplateOutlet]="template" />
+                }
+              </div>
+            }
+          }
+        } @else {
+          @if (body) {
+            <ng-container [ngTemplateOutlet]="body.template" />
+          }
+          <ng-container [ngTemplateOutlet]="notes" />
         }
       }
     }
+
+    <ng-template #notes>
+      @if (showAnnotations()) {
+        <app-annotations-section (resolved)="issueResolved.emit()" [projectName]="projectName()"
+                                 [entityType]="entityType()" [entityId]="entityId()" />
+      }
+      @if (showSources()) {
+        <app-sources-section [projectName]="projectName()" [entityType]="entityType()"
+                             [entityId]="entityId()" />
+      }
+    </ng-template>
 
     <ng-content select="[after]" />
   `,
@@ -153,7 +220,11 @@ export class EntityEditorBodyDirective {
     .not-found__message { margin: 0; }
   `],
 })
-export class EntityEditorComponent {
+export class EntityEditorComponent implements OnInit {
+  // Optional: a spec that renders an editor without tabs has no query parameters to offer.
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+
   /** The entity's name, or "New Goal" and so on. */
   readonly title = input('');
   /** Optional context line above the title (the step editor's "Step"). */
@@ -183,6 +254,10 @@ export class EntityEditorComponent {
   readonly entityId = input<number | null>(null);
   /** #542: the entity's key, shown under the title with a copy button; null for a new one. */
   readonly entityKey = input<string | null>(null);
+  /** #625: the item's tabs; the shell adds Notes & issues after them. None shows `rqEditorBody`. */
+  readonly tabs = input<EntityEditorTab[]>([]);
+  /** #625: the large title of the redesigned pages. */
+  readonly display = input(false);
   readonly showAnnotations = input(true);
   readonly showSources = input(true);
 
@@ -196,6 +271,33 @@ export class EntityEditorComponent {
   readonly issueResolved = output<void>();
 
   @ContentChild(EntityEditorBodyDirective) body?: EntityEditorBodyDirective;
+
+  protected readonly notesTab = NOTES_TAB;
+  /** The list this page was opened from, kept on the history entries the tabs make (#632). */
+  protected readonly listState = carriedListState();
+  private readonly tabTemplates = contentChildren(EntityEditorTabDirective);
+  private readonly tabParam = signal<string | null>(null);
+  readonly allTabs = computed<EntityEditorTab[]>(() =>
+    this.tabs().length && (this.showAnnotations() || this.showSources())
+      ? [...this.tabs(), { key: NOTES_TAB, label: 'Notes & issues' }] : this.tabs());
+  readonly activeTab = computed(() => {
+    const tabs = this.allTabs();
+    return (tabs.find(t => t.key === this.tabParam()) ?? tabs[0])?.key ?? null;
+  });
+  /** The tabs built so far: each when it is first shown, and kept after that. */
+  protected readonly opened = linkedSignal<string | null, ReadonlySet<string>>({
+    source: this.activeTab,
+    computation: (tab, previous) => tab ? new Set([...(previous?.value ?? []), tab]) : previous?.value ?? new Set(),
+  });
+
+  ngOnInit(): void {
+    this.route?.queryParamMap?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => this.tabParam.set(params.get('tab')));
+  }
+
+  protected templateFor(key: string): TemplateRef<unknown> | null {
+    return this.tabTemplates().find(t => t.key() === key)?.template ?? null;
+  }
 
   readonly noun = computed(() => this.nounInput() ?? this.entityLabel().toLowerCase());
   readonly headerTitle = computed(() =>

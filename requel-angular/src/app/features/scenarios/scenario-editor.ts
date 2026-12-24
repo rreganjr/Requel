@@ -18,7 +18,10 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, ViewChild, effect } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, ViewChild,
+  effect, afterNextRender, ElementRef, Injector,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ReviewStatusComponent } from '../../shared/review-status';
@@ -48,7 +51,7 @@ import { ScenarioDto, StepDto, EditStepInput, StepSummaryDto } from '../../model
 import { ScenarioService } from '../../core/scenario.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
-import { returnToList } from '../../shared/list-return';
+import { carriedListState, returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { ScenarioSelectorDialogComponent, ScenarioRef } from '../../shared/scenario-selector-dialog';
@@ -74,6 +77,9 @@ import {
 } from '../../shared/actor-role';
 import { AutoGrowDirective } from '../../shared/auto-grow';
 import { ItemRef, itemRef } from '../../shared/entity-routes';
+import {
+  SCENARIO_SAVED_STATE, UseCaseReturn, readUseCaseReturn, returnUseCase, useCaseReturnLink,
+} from '../../shared/use-case-return';
 
 const SCENARIO_TYPE_OPTIONS = [
   { label: 'Primary', value: 'Primary' },
@@ -134,9 +140,20 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
                          [projectName]="projectName" entityType="Scenario" [entityId]="scenarioId" testid="scenario-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
+        <!-- #625: opened from a use case, it goes back there. -->
+        <ng-container ngProjectAs="[lead]">
+          @if (returnLink(); as link) {
+            <a class="rq-action-link back-link" [routerLink]="link.commands" [queryParams]="link.queryParams"
+               [state]="listState" data-testid="scenario-back-to-use-case">
+              <i class="pi pi-arrow-left" aria-hidden="true"></i> Back to {{ returnTo()!.name }}
+            </a>
+          }
+        </ng-container>
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Scenarios" icon="pi pi-list" severity="secondary" data-testid="scenario-back"
-                    [outlined]="true" (onClick)="onBack()" />
+          @if (!returnLink()) {
+            <p-button label="Scenarios" icon="pi pi-list" severity="secondary" data-testid="scenario-back"
+                      [outlined]="true" (onClick)="onBack()" />
+          }
           @if (!isNew()) {
             @if (canEdit()) {
               <p-button label="Copy" icon="pi pi-copy" severity="secondary" data-testid="scenario-copy"
@@ -145,6 +162,12 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
             @if (canDelete()) {
               <p-button label="Delete" icon="pi pi-trash" severity="danger" data-testid="scenario-delete"
                         [outlined]="true" (onClick)="onDelete()" />
+            }
+            @if (returnLink() && canEdit()) {
+              <p-button label="Save" severity="secondary" [outlined]="true" data-testid="scenario-save"
+                        [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
+              <p-button label="Save & return" icon="pi pi-check" data-testid="scenario-save-return"
+                        [disabled]="!canSave()" [loading]="saving()" (onClick)="onSaveAndReturn()" />
             }
           }
         </ng-container>
@@ -193,8 +216,10 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
               <ng-container [ngTemplateOutlet]="detailsFields" />
 
               <div class="form-actions">
-                <p-button label="Save" icon="pi pi-check" data-testid="scenario-save"
-                          [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
+                @if (!returnLink()) {
+                  <p-button label="Save" icon="pi pi-check" data-testid="scenario-save"
+                            [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
+                }
                 <!-- #387: beside Save; disabled while there are unsaved changes. -->
                 <app-ai-review-button entityType="Scenario" [entityId]="scenarioId"
                                       [dirty]="hasUnsavedChanges()" />
@@ -374,6 +399,7 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
             }
             @for (group of stepsForm.controls; track group; let stepIndex = $index) {
               <div cdkDrag class="step-row" data-testid="scenario-step-row"
+                   [class.step-opened]="openedStep() !== null && stepKeyOf(group) === openedStep()"
                    [attr.data-step-index]="stepIndex">
                 @if (canEdit()) {
                   <span cdkDragHandle class="drag-handle" data-testid="scenario-step-drag-handle"
@@ -533,6 +559,9 @@ type ReferrerRow = EntityReferenceDto & { primary?: boolean };
     /* #468: the step's actor role, compact before its name. */
     .step-who { flex: 0 1 12rem; width: 12rem; min-width: 8rem; }
     .step-row:last-child { border-bottom: none; }
+    /* #625: the step a use case's page opened the editor at. */
+    .step-row.step-opened { background: var(--rq-tint-bg); box-shadow: inset 3px 0 0 var(--p-primary-color); }
+    .back-link { margin-bottom: var(--rq-space-3); }
     /* #542 */
     .step-key {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -763,6 +792,68 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
 
   projectName = '';
   scenarioId: number | null = null;
+  /**
+   * #625: the use case the editor was opened from, once the scenario is known to be one of its own.
+   * Null from the Scenarios list, and for an address that names a use case it isn't in.
+   */
+  private readonly returnFrom = signal<UseCaseReturn | null>(null);
+  readonly returnTo = computed(() => this.isNew() ? null : returnUseCase(this.returnFrom(), this.scenario()));
+  readonly returnLink = computed(() => {
+    const from = this.returnFrom();
+    const useCase = this.returnTo();
+    const s = this.scenario();
+    return from && useCase && s
+      ? useCaseReturnLink(this.projectName, from, useCase, s.entityKey ?? s.id) : null;
+  });
+  protected readonly listState = carriedListState();
+  /** The step it was opened at, by key. */
+  readonly openedStep = computed(() => this.returnTo() ? this.returnFrom()?.step ?? null : null);
+  private openedStepFocused = false;
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly openedStepFocus = effect(() => {
+    if (this.openedStepFocused || !this.openedStep() || this.editorState() !== 'ready') return;
+    this.openedStepFocused = true;
+    afterNextRender(() => this.focusOpenedStep(), { injector: this.injector });
+  });
+
+  /** The step's text, or the scenario's title when the step isn't in it any more. */
+  private focusOpenedStep(): void {
+    const root = this.host.nativeElement;
+    const field = root.querySelector<HTMLElement>('.step-opened input.step-name-input');
+    if (field) {
+      field.focus();
+      field.scrollIntoView?.({ block: 'center' });
+      return;
+    }
+    const title = root.querySelector<HTMLElement>('h1');
+    title?.setAttribute('tabindex', '-1');
+    title?.focus();
+  }
+
+  /** Saves as Save does; only a save that worked goes back, so a refused one keeps what was typed. */
+  async onSaveAndReturn(): Promise<void> {
+    const changed = this.changedStepIndex();
+    if (!await this.onSave()) return;
+    const link = this.returnLink();
+    if (link) {
+      // By its place, since a new step has its key only now.
+      const step = this.scenario()?.steps?.[changed]?.entityKey ?? null;
+      await this.router.navigate(link.commands, {
+        queryParams: link.queryParams, state: { ...this.listState, [SCENARIO_SAVED_STATE]: { step } },
+      });
+    }
+  }
+
+  /** The step to show as saved: the opened one if it was changed, else the first that was, else the opened one. */
+  private changedStepIndex(): number {
+    const steps = this.stepsForm.controls;
+    const opened = this.openedStep() ? steps.findIndex(s => this.stepKeyOf(s) === this.openedStep()) : -1;
+    if (steps[opened]?.dirty) return opened;
+    const changed = steps.findIndex(s => s.dirty);
+    return changed >= 0 ? changed : opened;
+  }
+
   /** #648: what the address names the item by; the id is known once a key has loaded. */
   private pageRef: ItemRef | null = null;
   protected version: number | null = null;
@@ -784,6 +875,8 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
   ) {}
 
   ngOnInit(): void {
+    this.route.queryParamMap?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => this.returnFrom.set(readUseCaseReturn(params)));
     this.detailsForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       const { who, name } = this.detailsForm.getRawValue();
       this.detailsValue.set({ who, name });
@@ -1293,7 +1386,7 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     }
     const { who, name, scenarioType, text } = this.editForm.getRawValue();
     group.patchValue({ who, name, scenarioType, text: text || null });
-    this.markStepsDirty();
+    group.markAsDirty();
     this.editingStep.set(null);
   }
 
@@ -1466,25 +1559,26 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
     return true;
   }
 
-  /** Edit-mode Save. */
-  async onSave(): Promise<void> {
+  /** Edit-mode Save. True when the scenario was saved. */
+  async onSave(): Promise<boolean> {
     this.submitted.set(true);
     if (this.detailsForm.invalid || this.stepsForm.invalid) {
       this.detailsForm.markAllAsTouched();
       this.stepsForm.markAllAsTouched();
-      return;
+      return false;
     }
 
     const result = await this.saveDetails();
     if (result.success) {
-      return;
+      return true;
     }
     if (await this.recoverFromStaleVersion(result)) {
       this.showError(STALE_VERSION_MESSAGE);
-      return;
+      return false;
     }
     this.showError(await this.refusalMessage(result, 'Save failed.'));
     this.retryable.set(isNetworkError(result));
+    return false;
   }
 
   onCopy(): void {
@@ -1520,7 +1614,14 @@ export class ScenarioEditorComponent implements OnInit, OnDestroy, DirtyCheckabl
           // Nothing left to guard against - don't let the dirty check block the exit.
           this.detailsForm.markAsPristine();
           this.stepsForm.markAsPristine();
-          returnToList(this.router, this.projectName, 'scenarios');
+          const link = this.returnLink();
+          if (link) {
+            // #625: back to the use case, which shows its first scenario now.
+            void this.router.navigate(link.commands, {
+              queryParams: { view: link.queryParams['view'] }, state: this.listState });
+          } else {
+            returnToList(this.router, this.projectName, 'scenarios');
+          }
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }

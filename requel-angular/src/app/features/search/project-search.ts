@@ -22,7 +22,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, afterNextRender
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ListPageComponent } from '../../shared/list-page';
@@ -30,7 +30,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { EmptyStateComponent } from '../../shared/empty-state';
 import { LoadingStateComponent } from '../../shared/loading-state';
 import { AppTagComponent } from '../../shared/app-tag';
-import { ENTITY_ICONS, entityFragment, entityRoute } from '../../shared/entity-routes';
+import { ENTITY_ICONS, entityFragment, entityNotesParams, entityRoute } from '../../shared/entity-routes';
 import { listReturn } from '../../shared/list-return';
 import { AnnouncerService } from '../../core/announcer.service';
 import { ProjectSearchService } from '../../core/project-search.service';
@@ -111,7 +111,7 @@ interface SnippetParts { before: string; match: string; after: string }
                     <div class="result-text">
                       <div class="result-head">
                         @if (routeFor(r); as link) {
-                          <a class="rq-item-link" [routerLink]="link" [fragment]="fragmentFor(r)"
+                          <a class="rq-item-link" [routerLink]="link" [fragment]="fragmentFor(r)" [queryParams]="notesParamsFor(r)"
                              data-testid="search-result-link"><ng-container [ngTemplateOutlet]="nameOf"
                                [ngTemplateOutletContext]="{ $implicit: r }" /></a>
                         } @else {
@@ -142,7 +142,7 @@ interface SnippetParts { before: string; match: string; after: string }
                     </div>
                     @if (routeFor(r); as link) {
                       <!-- The name is the same link, so this one is left out for the keyboard and screen readers. -->
-                      <a class="rq-action-link result-open" [routerLink]="link" [fragment]="fragmentFor(r)"
+                      <a class="rq-action-link result-open" [routerLink]="link" [fragment]="fragmentFor(r)" [queryParams]="notesParamsFor(r)"
                          tabindex="-1" aria-hidden="true">
                         Open {{ openName(r) }} <i class="pi pi-arrow-right"></i>
                       </a>
@@ -371,6 +371,11 @@ export class ProjectSearchComponent implements OnInit {
   /** #609: an issue on the project opens the overview at its notes and issues. */
   fragmentFor(r: ProjectSearchResult): string | undefined {
     return r.entityType === 'Issue' && r.onEntityType ? entityFragment(r.onEntityType) : undefined;
+  }
+
+  /** #625: an issue on a use case opens its Notes & issues tab. */
+  notesParamsFor(r: ProjectSearchResult): Params | undefined {
+    return r.entityType === 'Issue' && r.onEntityType ? entityNotesParams(r.onEntityType) : undefined;
   }
 }
 

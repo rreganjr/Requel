@@ -80,6 +80,14 @@ export function entityFragment(entityType: string): string | undefined {
   return entityType === 'Project' ? PROJECT_ANNOTATIONS_FRAGMENT : undefined;
 }
 
+/** #625: the types whose page has tabs, with their annotations on the last one. */
+const TABBED_TYPES: ReadonlySet<string> = new Set(['UseCase']);
+
+/** #625: the query parameters that open an entity's page at its annotations; none for a page without tabs. */
+export function entityNotesParams(entityType: string): { tab: string } | undefined {
+  return TABBED_TYPES.has(entityType) ? { tab: 'notes' } : undefined;
+}
+
 /** #542: the entity type each key prefix stands for, as the server's EntityKeys has them. */
 const KEY_TYPES: Readonly<Record<string, string>> = {
   GO: 'Goal',

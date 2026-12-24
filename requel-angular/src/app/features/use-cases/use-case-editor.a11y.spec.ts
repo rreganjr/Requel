@@ -26,18 +26,20 @@ const CREATED = {
 // problems live.
 describe('UseCaseEditorComponent - create wizard accessibility', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: UseCaseEditorComponent;
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', useCaseId: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
 
     TestBed.configureTestingModule({
       imports: [UseCaseEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: Location, useValue: { back: vi.fn() } },
         { provide: UseCaseService, useValue: { getUseCase: vi.fn().mockResolvedValue(CREATED) } },
         { provide: ActorService, useValue: { listActors: vi.fn().mockResolvedValue([]) } },
@@ -178,4 +180,17 @@ describe('UseCaseEditorComponent - create wizard accessibility', () => {
     }
   });
 
+  // #625: the saved use case's page, a tab at a time, and its form.
+  it.each([{}, { tab: 'traceability' }, { tab: 'actors' }, { tab: 'notes' }, { edit: 'details' }])(
+    'has no axe-core violations on the saved page at %o', async query => {
+      queryParamMap$.next(convertToParamMap(query));
+      paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+      fixture.detectChanges();
+      await flush();
+      await settle();
+      await flush();
+      await settle();
+      expect(fixture.nativeElement.querySelector('h1').textContent).toContain(CREATED.name);
+      await expectNoAxeViolations(fixture.nativeElement);
+    });
 });

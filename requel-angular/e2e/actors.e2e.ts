@@ -300,7 +300,7 @@ test.describe('Actor sub-tables', () => {
     await editorPage.clickReferencedByUseCase(ucName);
 
     await page.waitForURL(/\/use-cases\/[A-Z]{2}-\w{6}$/);
-    await ucEditorPage.expectNameValue(ucName);
+    await ucEditorPage.expectName(ucName);
 
     await page.close();
   });

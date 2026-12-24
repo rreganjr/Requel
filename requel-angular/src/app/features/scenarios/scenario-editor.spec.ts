@@ -30,6 +30,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('ScenarioEditorComponent', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let scenarioServiceMock: { getScenario: ReturnType<typeof vi.fn>; listSteps: ReturnType<typeof vi.fn>;
     listScenarios: ReturnType<typeof vi.fn> };
   let commandServiceMock: { execute: ReturnType<typeof vi.fn> };
@@ -48,6 +49,7 @@ describe('ScenarioEditorComponent', () => {
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', scenarioId: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
 
     scenarioServiceMock = { getScenario: vi.fn().mockResolvedValue(MOCK_SCENARIO),
       listSteps: vi.fn().mockResolvedValue([]), listScenarios: vi.fn().mockResolvedValue([]) };
@@ -69,7 +71,7 @@ describe('ScenarioEditorComponent', () => {
       imports: [ScenarioEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: Location, useValue: { back: vi.fn() } },
         { provide: ScenarioService, useValue: scenarioServiceMock },
         { provide: CommandService, useValue: commandServiceMock },
@@ -1102,6 +1104,130 @@ describe('ScenarioEditorComponent', () => {
       comp.detailsForm.controls.name.setValue('Renamed');
       comp.detailsForm.controls.name.markAsDirty();
       expect(comp.stepPencilDisabled(stepAt(0))).toBe(true);
+    });
+  });
+
+  describe('opened from a use case (#625)', () => {
+    const SHARED = {
+      ...MOCK_SCENARIO, entityKey: 'SC-LOGIN1', scenarioType: 'Exception',
+      steps: [{ ...MOCK_STEPS[0], entityKey: 'SP-STEP01' }, { ...MOCK_STEPS[1], entityKey: 'SP-STEP02' }],
+      primaryOf: [{ id: 30, name: 'Sign in', entityType: 'UseCase', entityKey: 'UC-SIGNIN' }],
+      referencedBy: [{ id: 31, name: 'Sign out', entityType: 'UseCase', entityKey: 'UC-SIGNOU' }],
+    };
+    const q = (id: string) => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+    async function open(query: Record<string, string>) {
+      scenarioServiceMock.getScenario.mockResolvedValue(SHARED);
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...SHARED, version: 1 } });
+      queryParamMap$.next(convertToParamMap(query));
+      paramMap$.next(convertToParamMap({ name: 'proj1', scenarioId: 'SC-LOGIN1' }));
+      for (let i = 0; i < 3; i++) {
+        fixture.detectChanges();
+        await flush();
+      }
+      fixture.detectChanges();
+    }
+
+    it('names the use case it goes back to, on the same scenario and view', async () => {
+      await open({ useCase: 'UC-SIGNOU', view: 'diagram' });
+      expect(q('scenario-back-to-use-case')!.textContent!.trim()).toBe('Back to Sign out');
+      expect(q('scenario-back-to-use-case')!.getAttribute('href'))
+        .toBe('/projects/proj1/use-cases/UC-SIGNOU?scenario=SC-LOGIN1&view=diagram');
+      expect(q('scenario-back')).toBeNull();
+      expect(q('scenario-save-return')).not.toBeNull();
+    });
+
+    it.each([{}, { useCase: 'UC-OTHER1' }, { useCase: 'nonsense' }])(
+      'is the editor as it was from the list, and for a use case the scenario is not in: %o', async query => {
+        await open(query as Record<string, string>);
+        expect(q('scenario-back-to-use-case')).toBeNull();
+        expect(q('scenario-save-return')).toBeNull();
+        expect(q('scenario-back')).not.toBeNull();
+        expect(q('scenario-save')).not.toBeNull();
+      });
+
+    it('starts on the step it was opened at', async () => {
+      await open({ useCase: 'UC-SIGNIN', step: 'SP-STEP02' });
+      const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="scenario-step-row"]')];
+      expect(rows.map(r => r.classList.contains('step-opened'))).toEqual([false, true]);
+      expect(rows[1].contains(document.activeElement)).toBe(true);
+      expect((document.activeElement as HTMLInputElement).value).toBe('User submits credentials');
+    });
+
+    it('starts on the scenario when that step is gone', async () => {
+      await open({ useCase: 'UC-SIGNIN', step: 'SP-GONE99' });
+      expect(document.activeElement?.tagName).toBe('H1');
+    });
+
+    it('Save & return saves, then goes back and says what was saved', async () => {
+      await open({ useCase: 'UC-SIGNIN', step: 'SP-STEP02' });
+      setStepName(1, 'User sends credentials');
+      stepAt(1).controls.name.markAsDirty();
+      await comp.onSaveAndReturn();
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('EditScenario', expect.anything());
+      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/projects', 'proj1', 'use-cases', 'UC-SIGNIN'], {
+        queryParams: { scenario: 'SC-LOGIN1', view: null }, state: { scenarioSaved: { step: 'SP-STEP02' } },
+      });
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('says which step was changed, when it is not the one that was opened', async () => {
+      await open({ useCase: 'UC-SIGNIN', step: 'SP-STEP02' });
+      setStepName(0, 'User opens the page');
+      stepAt(0).controls.name.markAsDirty();
+      await comp.onSaveAndReturn();
+      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(expect.anything(),
+        expect.objectContaining({ state: { scenarioSaved: { step: 'SP-STEP01' } } }));
+    });
+
+    it('says which step was changed in its dialog', async () => {
+      await open({ useCase: 'UC-SIGNIN' });
+      comp.openStepEdit(stepAt(1));
+      comp.editForm.controls.text.setValue('More about it');
+      comp.applyStepEdit();
+      await comp.onSaveAndReturn();
+      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(expect.anything(),
+        expect.objectContaining({ state: { scenarioSaved: { step: 'SP-STEP02' } } }));
+    });
+
+    it('goes back to the use case when the scenario is deleted', async () => {
+      await open({ useCase: 'UC-SIGNOU', view: 'diagram' });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm').mockImplementation((c: any) => c.accept());
+      comp.onDelete();
+      await flush();
+      expect(router.navigate).toHaveBeenCalledExactlyOnceWith(['/projects', 'proj1', 'use-cases', 'UC-SIGNOU'],
+        { queryParams: { view: 'diagram' }, state: undefined });
+    });
+
+    it('stays, with what was typed, when the save is refused', async () => {
+      await open({ useCase: 'UC-SIGNIN', step: 'SP-STEP02' });
+      commandServiceMock.execute.mockResolvedValue({ success: false, error: 'This item is being updated. Try again in a moment.' });
+      setStepName(1, 'User sends credentials');
+      comp.stepsForm.markAsDirty();
+      await comp.onSaveAndReturn();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(stepValues()[1].name).toBe('User sends credentials');
+      expect(comp.hasUnsavedChanges()).toBe(true);
+      expect(comp.errorMessage()).toBe('This item is being updated. Try again in a moment.');
+    });
+
+    it('Save stays in the editor, still able to go back', async () => {
+      await open({ useCase: 'UC-SIGNIN' });
+      setStepName(0, 'User opens the page');
+      comp.stepsForm.markAsDirty();
+      expect(await comp.onSave()).toBe(true);
+      fixture.detectChanges();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(q('scenario-back-to-use-case')).not.toBeNull();
+    });
+
+    it('offers the way back, and no save, to someone who cannot edit', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      await open({ useCase: 'UC-SIGNIN' });
+      expect(q('scenario-back-to-use-case')).not.toBeNull();
+      expect(q('scenario-save-return')).toBeNull();
+      expect(q('scenario-save')).toBeNull();
     });
   });
 });

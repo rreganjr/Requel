@@ -115,6 +115,16 @@ describe('OpenIssuesComponent', () => {
     expect(a.getAttribute('href')).toBe('/projects/proj1#annotations');
   });
 
+  it('#625: links an issue on a use case to its Notes & issues tab', async () => {
+    fixture.detectChanges();
+    httpTesting.expectOne(r => r.url.includes('open-issues'))
+      .flush([{ ...MOCK_ISSUES[0], entityType: 'UseCase', entityId: 30, entityName: 'Tap in' }]);
+    await flush();
+    fixture.detectChanges();
+    const a = fixture.nativeElement.querySelector('[data-testid="open-issue-entity-link"]');
+    expect(a.getAttribute('href')).toBe('/projects/proj1/use-cases/30?tab=notes');
+  });
+
   // Issue #141 (WCAG 1.4.1 Use of Color): the "Required" column must convey
   // required vs optional with text, not color alone. Required renders "Yes",
   // optional renders "No" (previously a bare em-dash, which is not a label).

@@ -46,6 +46,14 @@ export abstract class BaseListPage {
     return this.page.getByRole('row').filter({ hasText: text });
   }
 
+  /** Click a row and wait for its page's address. */
+  protected async openTableRow(text: string, targetUrl: string | RegExp): Promise<void> {
+    const row = this.tableRowsWithText(text).first();
+    await expect(row).toBeVisible();
+    await row.click();
+    await this.page.waitForURL(targetUrl);
+  }
+
   /**
    * Click a row and wait for the target editor to be populated.
    *
@@ -55,10 +63,7 @@ export abstract class BaseListPage {
    * `'[data-testid="goal-name"]'`. #132 will move the rest over the same way.
    */
   protected async clickTableRow(text: string, targetUrl: string | RegExp, readySelector = '#name'): Promise<void> {
-    const row = this.tableRowsWithText(text).first();
-    await expect(row).toBeVisible();
-    await row.click();
-    await this.page.waitForURL(targetUrl);
+    await this.openTableRow(text, targetUrl);
     await expect(this.page.locator(readySelector)).not.toHaveValue('');
   }
 

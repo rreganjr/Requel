@@ -23,6 +23,7 @@ import {
   ChangeDetectionStrategy, Component, ContentChild, ElementRef, EventEmitter,
   Input, Output, TemplateRef, ViewChild, signal
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
@@ -43,14 +44,18 @@ import { ButtonModule } from '@openng/optimus-ui/button';
  * {@link announceAdded} / {@link announceRemoved}, which announce politely and
  * return focus to the Add button — generalising the focus handling that
  * previously lived only in goal-editor.
+ *
+ * #625: `layout="rows"` is the look of the redesigned pages: a panel with the heading in it and a
+ * row per item, each one link with the item's icon, its name and "Open". The host then gives
+ * {@link rowText}, {@link rowLink} and {@link rowIcon} instead of a `#row` template.
  */
 @Component({
   selector: 'app-relationship-section',
   standalone: true,
-  imports: [ButtonModule, NgTemplateOutlet],
+  imports: [ButtonModule, NgTemplateOutlet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="rq-rel-section" [attr.data-testid]="testid">
+    <div class="rq-rel-section" [class.rq-panel]="layout === 'rows'" [attr.data-testid]="testid">
       <div class="rq-rel-header">
         @if (showHeading) {
           <div class="rq-rel-titles">
@@ -66,14 +71,43 @@ import { ButtonModule } from '@openng/optimus-ui/button';
         }
         @if (canAdd) {
           <p-button #addButton [label]="addLabel" icon="pi pi-plus" size="small"
+                    [severity]="layout === 'rows' ? 'secondary' : undefined" [outlined]="layout === 'rows'"
                     [attr.data-testid]="addTestid" (onClick)="add.emit()" />
         }
+        <ng-content select="[headerAction]" />
       </div>
 
       @if (!canAdd && unsavedHint) {
         <p class="rq-rel-hint" [attr.data-testid]="testid + '-hint'">{{ unsavedHint }}</p>
       } @else if (!items.length) {
         <p class="rq-rel-empty" [attr.data-testid]="testid + '-empty'">{{ emptyText }}</p>
+      } @else if (layout === 'rows') {
+        <ul class="rq-rel-rows">
+          @for (item of items; track trackBy(item)) {
+            <li [attr.data-testid]="rowTestid">
+              @if (rowLink(item); as link) {
+                <a class="rq-rel-row" [routerLink]="link" [attr.data-testid]="linkTestid">
+                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="rowIcon"></i></span>
+                  <span class="rq-rel-row-text">
+                    <span class="rq-rel-row-name">{{ rowText(item) }}</span>&ngsp;
+                    @if (rowMeta(item); as meta) { <span class="rq-rel-row-meta">{{ meta }}</span> }
+                  </span>&ngsp;
+                  <span class="rq-rel-row-open" aria-hidden="true">Open <i class="pi pi-arrow-right"></i></span>
+                </a>
+              } @else {
+                <span class="rq-rel-row">
+                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="rowIcon"></i></span>
+                  <span class="rq-rel-row-text"><span class="rq-rel-row-name">{{ rowText(item) }}</span></span>
+                </span>
+              }
+              @if (canRemove && canRemoveRow(item)) {
+                <p-button icon="pi pi-trash" [text]="true" [rounded]="true" severity="danger" size="small"
+                          [attr.data-testid]="removeTestid" [ariaLabel]="removeAriaLabel(item)"
+                          (onClick)="remove.emit(item)" />
+              }
+            </li>
+          }
+        </ul>
       } @else {
         <table class="rq-rel-table" [class.rq-rel-fixed]="!!colWidths?.length">
           @if (colWidths?.length) {
@@ -143,6 +177,27 @@ import { ButtonModule } from '@openng/optimus-ui/button';
     .rq-rel-actions-col ::ng-deep .p-button {
       width: 1.5rem !important; height: 1.5rem !important; padding: 0 !important;
     }
+    .rq-panel .rq-rel-header { margin: 0; padding: var(--rq-space-4); }
+    .rq-panel .rq-section-title { font-size: var(--rq-text-subheading-size); font-weight: var(--rq-font-weight-bold); }
+    .rq-panel .rq-rel-hint, .rq-panel .rq-rel-empty { margin: 0; padding: 0 var(--rq-space-4) var(--rq-space-4); }
+    .rq-rel-rows { margin: 0; padding: 0; list-style: none; }
+    .rq-rel-rows li {
+      display: flex; align-items: center; gap: var(--rq-space-2); padding-right: var(--rq-space-2);
+      border-top: 1px solid var(--rq-card-border);
+    }
+    .rq-rel-row {
+      flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--rq-space-3);
+      padding: var(--rq-space-3) var(--rq-space-4); text-decoration: none; color: inherit;
+    }
+    a.rq-rel-row:hover { background: var(--rq-tint-bg); }
+    a.rq-rel-row:focus-visible { outline: 2px solid var(--p-focus-ring-color); outline-offset: -2px; }
+    .rq-rel-row-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--rq-space-2); }
+    .rq-rel-row-name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
+    .rq-rel-row-meta { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
+    .rq-rel-row-open {
+      flex: none; display: inline-flex; align-items: center; gap: var(--rq-space-2);
+      font-weight: var(--rq-font-weight-semibold); color: var(--p-primary-color);
+    }
     .rq-rel-hint, .rq-rel-empty { color: var(--p-text-muted-color); margin: 0.5rem 0; }
     .rq-visually-hidden {
       position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -151,6 +206,15 @@ import { ButtonModule } from '@openng/optimus-ui/button';
   `]
 })
 export class RelationshipSectionComponent<T = unknown> {
+  /** `rows` for the panel of links on the redesigned pages (#625); `table` everywhere else. */
+  @Input() layout: 'table' | 'rows' = 'table';
+  /** `rows`: an item's name, its page (null for no link), a muted note after the name, and the icon. */
+  @Input() rowText: (row: T) => string = () => '';
+  @Input() rowLink: (row: T) => unknown[] | null = () => null;
+  @Input() rowMeta: (row: T) => string | null = () => null;
+  @Input() rowIcon = '';
+  /** `rows`: data-testid for each row's link. */
+  @Input() linkTestid?: string;
   /** Section title (rendered as an rq-section-title when {@link showHeading}). */
   @Input() title = '';
   /** Show the heading. Wizard steps pass false (the panel supplies its own h2). */
