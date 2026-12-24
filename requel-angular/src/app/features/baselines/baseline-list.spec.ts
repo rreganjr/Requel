@@ -19,8 +19,9 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { ActivatedRoute, Params, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, map, of } from 'rxjs';
 import { BaselineListComponent } from './baseline-list';
 import { BaselineService } from '../../core/baseline.service';
 import { PermissionService } from '../../core/permission.service';
@@ -45,22 +46,43 @@ describe('BaselineListComponent (#500)', () => {
   let permissions: { canEdit: ReturnType<typeof vi.fn>; canCreateProjects: boolean; loadForProject: ReturnType<typeof vi.fn> };
   let projects: { getProject: ReturnType<typeof vi.fn>; notifyTreeChanged: ReturnType<typeof vi.fn> };
   let router: Router;
+  /** The page's query parameters, which the page's own navigations change. */
+  let query: BehaviorSubject<Params>;
 
-  async function open() {
-    const fixture = TestBed.createComponent(BaselineListComponent);
+  async function open(params: Params = {}) {
+    query.next(params);
     router = TestBed.inject(Router);
-    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    vi.spyOn(router, 'navigate').mockImplementation(async (commands, extras) => {
+      if (!commands.length) {
+        const next = { ...query.value, ...extras?.queryParams };
+        query.next(Object.fromEntries(Object.entries(next).filter(([, v]) => v != null)));
+      }
+      return true;
+    });
+    const fixture = TestBed.createComponent(BaselineListComponent);
     fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
+    await settle(fixture);
     return fixture;
+  }
+
+  async function settle(fixture: { detectChanges(): void }) {
+    for (let i = 0; i < 3; i++) {
+      await flush();
+      fixture.detectChanges();
+    }
   }
 
   const el = (fixture: { nativeElement: HTMLElement }) => fixture.nativeElement as HTMLElement;
   const all = (fixture: { nativeElement: HTMLElement }, testid: string) =>
     Array.from(el(fixture).querySelectorAll(`[data-testid="${testid}"]`)) as HTMLElement[];
 
+  /** The text of each row, with the spaces between its parts made single. */
+  const rowTexts = (fixture: { nativeElement: HTMLElement }) =>
+    all(fixture, 'baseline-row').map(r => r.textContent!.replace(/\s+/g, ' ').trim());
+  const count = (fixture: { nativeElement: HTMLElement }) => all(fixture, 'baseline-count')[0]?.textContent?.trim();
+
   beforeEach(() => {
+    query = new BehaviorSubject<Params>({});
     service = {
       list: vi.fn().mockResolvedValue(BASELINES),
       take: vi.fn().mockResolvedValue({ success: true, entity: BASELINES[1] }),
@@ -81,7 +103,7 @@ describe('BaselineListComponent (#500)', () => {
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) },
-          paramMap: of(convertToParamMap({ name: 'proj1' })), queryParamMap: of(convertToParamMap({})) } },
+          paramMap: of(convertToParamMap({ name: 'proj1' })), queryParamMap: query.pipe(map(q => convertToParamMap(q))) } },
         { provide: BaselineService, useValue: service },
         { provide: PermissionService, useValue: permissions },
         { provide: ProjectService, useValue: projects },
@@ -89,40 +111,316 @@ describe('BaselineListComponent (#500)', () => {
     });
   });
 
-  it('lists the baselines newest first, an unnamed one as Automatic', async () => {
+  it('shows when each was taken, what it is, why and by whom', async () => {
     const fixture = await open();
     expect(service['list']).toHaveBeenCalledWith('proj1');
+    expect(el(fixture).querySelector('h1')!.textContent).toContain('Baseline history');
+    expect(el(fixture).textContent).toContain('Saved versions of proj1.');
     const rows = all(fixture, 'baseline-row');
     expect(rows).toHaveLength(2);
-    expect(rows[0].querySelector('[data-testid="baseline-automatic"]')!.textContent).toContain('Automatic');
-    expect(rows[0].textContent).toContain('Daily');
+    expect(rows[0].querySelector('time')!.textContent!.replace(/\s+/g, ' ')).toMatch(/Nov 2[78].*\d:17/);
+    expect(rows[0].querySelector('[data-testid="baseline-unnamed"]')!.textContent).toBe('Daily snapshot');
+    expect(rows[0].querySelector('[data-testid="baseline-reason"]')!.textContent).toBe('Daily');
+    expect(rows[0].textContent).toContain('(unnamed)');
     expect(rows[0].textContent).toContain('Requel');
-    expect(rows[0].textContent).toContain('4 KB');
-    expect(rows[1].textContent).toContain('Signed off');
+    expect(rows[1].querySelector('[data-testid="baseline-name-cell"]')!.textContent).toBe('Signed off');
+    expect(rows[1].querySelector('[data-testid="baseline-reason"]')!.textContent).toBe('Manual');
     expect(rows[1].textContent).toContain('Ron');
-    expect(rows[1].textContent).toContain('900 B');
+    expect(count(fixture)).toBe('2 baselines');
+    expect(all(fixture, 'baseline-retention')[0].textContent).toContain('Named baselines are kept until deleted.');
+    expect(all(fixture, 'baseline-back')[0].getAttribute('href')).toBe('/projects/proj1');
   });
 
-  it('takes a named baseline from the dialog and reloads', async () => {
+  it('describes each unnamed one, and keeps the reason of an automatic one that was named', async () => {
+    const at = (id: number, trigger: BaselineDto['trigger'], name: string | null) =>
+      ({ ...BASELINES[0], id, trigger, name, createdAt: `2026-11-0${id}T10:00:00Z` });
+    service['list'].mockResolvedValue([at(5, 'DAILY', 'Pilot'), at(4, 'PRE_RESTORE', null), at(3, 'PRE_IMPORT', null),
+      at(2, 'DAILY', null), at(1, 'MANUAL', null)]);
     const fixture = await open();
-    all(fixture, 'baseline-take')[0].querySelector('button')!.click();
-    fixture.detectChanges();
-    const comp = fixture.componentInstance;
-    comp.dialogName = '  Before review ';
-    await comp.submitDialog({ mode: 'take' });
-    expect(service['take']).toHaveBeenCalledWith('proj1', 'Before review');
-    expect(service['list']).toHaveBeenCalledTimes(2);
-    expect(comp.dialog()).toBeNull();
+    const parts = all(fixture, 'baseline-row').map(r => [r.querySelector('.title-line strong')!.textContent,
+      r.querySelector('[data-testid="baseline-reason"]')!.textContent]);
+    expect(parts).toEqual([['Pilot', 'Daily'], ['Before restoring a baseline', 'Before restore'],
+      ['Before requirements import', 'Before import'], ['Daily snapshot', 'Daily'], ['Unnamed baseline', 'Manual']]);
   });
 
-  it('refuses an empty name without calling the server', async () => {
-    const fixture = await open();
-    const comp = fixture.componentInstance;
-    comp.openDialog({ mode: 'take' });
-    comp.dialogName = '   ';
-    await comp.submitDialog({ mode: 'take' });
-    expect(service['take']).not.toHaveBeenCalled();
-    expect(comp.dialogError()).toBe('Name is required.');
+  describe('by month (#635)', () => {
+    /** A baseline taken at a time given in this machine's own time zone, as the page shows it. */
+    const local = (id: number, ...time: [number, number, number, number, number, number]): BaselineDto =>
+      ({ ...BASELINES[1], id, name: `b${id}`, createdAt: new Date(...time).toISOString() });
+    const lines = (fixture: { nativeElement: HTMLElement }) =>
+      Array.from(el(fixture).querySelectorAll('[data-testid="baseline-group"], [data-testid="baseline-row"] .title-line strong'))
+        .map(e => e.textContent!.trim());
+
+    it('groups by the month of the time shown, newest first, the later id first when the times match', async () => {
+      service['list'].mockResolvedValue([
+        local(1, 2025, 11, 31, 23, 59, 59), local(2, 2026, 0, 1, 0, 0, 0), local(4, 2026, 0, 31, 23, 59, 59),
+        local(3, 2026, 0, 31, 23, 59, 59), local(5, 2026, 1, 1, 0, 0, 0)]);
+      expect(lines(await open())).toEqual(['February 2026', 'b5', 'January 2026', 'b4', 'b3', 'b2', 'December 2025', 'b1']);
+    });
+
+    it('orders by time, not by the text of the timestamp', async () => {
+      service['list'].mockResolvedValue([{ ...BASELINES[1], id: 1, name: 'second', createdAt: '2026-11-20T10:00:00.500Z' },
+        { ...BASELINES[1], id: 2, name: 'first', createdAt: '2026-11-20T10:00:00Z' }]);
+      expect(lines(await open()).slice(1)).toEqual(['second', 'first']);
+    });
+
+    it('shows the month again at the top of the next page', async () => {
+      service['list'].mockResolvedValue(Array.from({ length: 23 }, (_, i) => local(i + 1, 2026, 4, i + 1, 12, 0, 0)));
+      const fixture = await open();
+      expect(lines(fixture)).toHaveLength(21);
+      const second = await open({ page: '2' });
+      expect(lines(second)).toEqual(['May 2026', 'b3', 'b2', 'b1']);
+    });
+
+    it('says the times are newest first', async () => {
+      const headers = Array.from(el(await open()).querySelectorAll('th'));
+      expect(headers.map(h => h.textContent!.trim())).toEqual(['Taken', 'Baseline', 'Taken by', 'Compare', 'Actions']);
+      expect(headers[0].getAttribute('aria-sort')).toBe('descending');
+    });
+  });
+
+  it('keeps the newest answer when an older one arrives later (#635)', async () => {
+    const fixture = await open({ compare: 'two', from: '3' });
+    let late!: (list: BaselineDto[]) => void;
+    service['list'].mockReturnValueOnce(new Promise(resolve => (late = resolve)));
+    const first = fixture.componentInstance.load();
+    await fixture.componentInstance.load();
+    late([]);
+    await first;
+    await settle(fixture);
+    expect(rowTexts(fixture)).toHaveLength(2);
+    expect(query.value).toEqual({ compare: 'two', from: '3' });
+    expect(fixture.componentInstance.loading()).toBe(false);
+  });
+
+  describe('filters (#635)', () => {
+    it('finds a time copied from a row, whatever kind of space it has', async () => {
+      const fixture = await open();
+      const [day, time] = Array.from(all(fixture, 'baseline-row')[1].querySelector('time')!.children).map(e => e.textContent!.trim());
+      for (const text of [day, time]) {
+        fixture.componentInstance.list.setQuery(text);
+        await settle(fixture);
+        expect(rowTexts(fixture), text).toHaveLength(1);
+      }
+    });
+
+    it('filters by name, reason, person and date, and counts what is left', async () => {
+      const fixture = await open();
+      for (const [text, row] of [['signed', 1], ['manual', 1], ['ron', 1], ['daily', 0], ['requel', 0], ['Nov 20', 1]] as const) {
+        fixture.componentInstance.list.setQuery(text);
+        await settle(fixture);
+        expect(rowTexts(fixture), text).toHaveLength(1);
+        expect(rowTexts(fixture)[0], text).toContain(row ? 'Signed off' : 'Daily snapshot');
+        expect(count(fixture)).toBe('1 of 2 baselines');
+      }
+      fixture.componentInstance.list.setQuery('November');
+      await settle(fixture);
+      expect(rowTexts(fixture)).toHaveLength(2);
+    });
+
+    it('shows all, the named or the unnamed ones, from the URL', async () => {
+      const fixture = await open({ show: 'named' });
+      expect(rowTexts(fixture)).toHaveLength(1);
+      expect(rowTexts(fixture)[0]).toContain('Signed off');
+      expect(count(fixture)).toBe('1 of 2 baselines');
+      fixture.componentInstance.showView('unnamed');
+      await settle(fixture);
+      expect(rowTexts(fixture)[0]).toContain('Daily snapshot');
+      expect(query.value).toEqual({ show: 'unnamed' });
+      fixture.componentInstance.showView('all');
+      await settle(fixture);
+      expect(rowTexts(fixture)).toHaveLength(2);
+      expect(query.value).toEqual({});
+    });
+
+    it('tells an empty history, one the filters hide and one that failed to load apart', async () => {
+      const filtered = await open({ q: 'nothing like it' });
+      expect(all(filtered, 'baseline-no-match')).toHaveLength(1);
+      expect(all(filtered, 'baseline-empty')).toHaveLength(0);
+      service['list'].mockResolvedValue([]);
+      const empty = await open();
+      expect(all(empty, 'baseline-empty')[0].textContent).toContain('No baselines yet');
+      expect(all(empty, 'baseline-no-match')).toHaveLength(0);
+      service['list'].mockRejectedValue(new Error('boom'));
+      const failed = await open();
+      expect(all(failed, 'baseline-empty')).toHaveLength(0);
+      const error = all(failed, 'baseline-error')[0];
+      expect(error.textContent).toContain('Failed to load the baseline history.');
+      service['list'].mockResolvedValue(BASELINES);
+      error.querySelector('button')!.click();
+      await settle(failed);
+      expect(rowTexts(failed)).toHaveLength(2);
+    });
+  });
+
+  describe('taking and naming (#635)', () => {
+    const TAKEN: BaselineDto = { ...BASELINES[1], id: 4, name: 'Before review', createdAt: '2026-11-29T10:00:00Z' };
+    const dialog = () => document.querySelector('[role="dialog"]') as HTMLElement | null;
+    const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    /** Opens the take dialog with its button, types a name and submits the form. */
+    async function take(fixture: Awaited<ReturnType<typeof open>>, name: string) {
+      all(fixture, 'baseline-take')[0].querySelector('button')!.click();
+      await settle(fixture);
+      const input = dialog()!.querySelector('input')!;
+      input.value = name;
+      input.dispatchEvent(new Event('input'));
+      dialog()!.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle(fixture);
+    }
+
+    beforeEach(() => {
+      service['take'].mockImplementation(async () => {
+        service['list'].mockResolvedValue([TAKEN, ...BASELINES]);
+        return { success: true, entity: TAKEN };
+      });
+    });
+
+    it('explains the name, takes the baseline and marks it in the history', async () => {
+      const fixture = await open({ page: '2' });
+      all(fixture, 'baseline-take')[0].querySelector('button')!.click();
+      await settle(fixture);
+      expect(dialog()!.textContent!.replace(/\s+/g, ' ')).toContain(
+        "This saves the current version of proj1. A named baseline is kept until it's deleted.");
+      await expectNoAxeViolations(dialog()!);
+      fixture.componentInstance.closeDialog();
+      await settle(fixture);
+      expect(dialog()).toBeNull();
+      expect(service['take']).not.toHaveBeenCalled();
+      await take(fixture, '  Before review ');
+      expect(service['take']).toHaveBeenCalledWith('proj1', 'Before review');
+      expect(dialog()).toBeNull();
+      expect(all(fixture, 'baseline-saved')[0].textContent).toContain('Took the baseline Before review');
+      expect(all(fixture, 'baseline-saved-hidden')).toHaveLength(0);
+      expect(all(fixture, 'baseline-new')).toHaveLength(1);
+      expect(all(fixture, 'baseline-row')[0].querySelector('[data-testid="baseline-new"]')).not.toBeNull();
+      expect(query.value).toEqual({});
+    });
+
+    it('says when the filter hides it, and shows every baseline on request', async () => {
+      const fixture = await open({ show: 'unnamed', q: 'daily' });
+      await take(fixture, 'Before review');
+      expect(all(fixture, 'baseline-saved-hidden')).toHaveLength(1);
+      expect(all(fixture, 'baseline-new')).toHaveLength(0);
+      all(fixture, 'baseline-show-all')[0].click();
+      await settle(fixture);
+      expect(query.value).toEqual({});
+      expect(all(fixture, 'baseline-saved-hidden')).toHaveLength(0);
+      expect(all(fixture, 'baseline-new')).toHaveLength(1);
+    });
+
+    it('refuses a blank name without calling the server', async () => {
+      const fixture = await open();
+      await take(fixture, '   ');
+      expect(service['take']).not.toHaveBeenCalled();
+      expect(dialog()!.textContent).toContain('Enter a name for the baseline.');
+      fixture.componentInstance.closeDialog();
+      await settle(fixture);
+    });
+
+    it('keeps the name and shows why when it fails', async () => {
+      service['take'].mockResolvedValue({ success: false, error: 'The database is full' });
+      const fixture = await open();
+      await take(fixture, 'Before review');
+      expect(dialog()!.textContent).toContain('The database is full');
+      expect(dialog()!.querySelector('input')!.value).toBe('Before review');
+      expect(service['list']).toHaveBeenCalledTimes(1);
+      expect(all(fixture, 'baseline-saved')).toHaveLength(0);
+      fixture.componentInstance.closeDialog();
+      await settle(fixture);
+    });
+
+    it('sends it once, and stays open until the answer', async () => {
+      let answer!: (result: unknown) => void;
+      service['take'].mockReturnValue(new Promise(resolve => (answer = resolve)));
+      const fixture = await open();
+      await take(fixture, 'Before review');
+      dialog()!.querySelector('form')!.dispatchEvent(new Event('submit'));
+      fixture.componentInstance.closeDialog();
+      await settle(fixture);
+      expect(dialog()).not.toBeNull();
+      expect(service['take']).toHaveBeenCalledTimes(1);
+      answer({ success: true, entity: TAKEN });
+      await settle(fixture);
+      expect(dialog()).toBeNull();
+    });
+
+    it('keeps the dialog and the name when Escape is pressed during a save that then fails', async () => {
+      let answer!: (result: unknown) => void;
+      service['take'].mockReturnValue(new Promise(resolve => (answer = resolve)));
+      const fixture = await open();
+      await take(fixture, 'Before review');
+      escape();
+      await settle(fixture);
+      answer({ success: false, error: 'The database is full' });
+      await settle(fixture);
+      expect(dialog()!.textContent).toContain('The database is full');
+      expect(dialog()!.querySelector('input')!.value).toBe('Before review');
+      escape();
+      await settle(fixture);
+      expect(dialog()).toBeNull();
+    });
+
+    it('gives the focus back to what opened the dialog', async () => {
+      const fixture = await open();
+      document.body.appendChild(el(fixture));
+      const button = all(fixture, 'baseline-take')[0].querySelector('button')!;
+      button.click();
+      await settle(fixture);
+      escape();
+      await settle(fixture);
+      expect(document.activeElement).toBe(button);
+      await take(fixture, 'Before review');
+      expect(document.activeElement).toBe(button);
+      const comp = fixture.componentInstance;
+      comp.openDialog({ mode: 'rename', baseline: BASELINES[1] });
+      await settle(fixture);
+      escape();
+      await settle(fixture);
+      expect((document.activeElement as HTMLElement).dataset['row']).toBe('2');
+      comp.showView('unnamed');
+      comp.showAll();
+      await settle(fixture);
+      expect((document.activeElement as HTMLElement).dataset['row']).toBe('4');
+      comp.openRestoreOver(BASELINES[0]);
+      await settle(fixture);
+      escape();
+      await settle(fixture);
+      expect(document.querySelector('[data-testid="restore-over-dialog"]')).toBeNull();
+      expect((document.activeElement as HTMLElement).dataset['row']).toBe('3');
+      el(fixture).remove();
+    });
+
+    it('offers Name for an unnamed one and Rename for a named one', async () => {
+      const fixture = await open();
+      const offered = (b: BaselineDto) => fixture.componentInstance.rowActions
+        .filter(a => !a.visible || a.visible(b as never)).map(a => a.label);
+      expect(offered(BASELINES[0])).toEqual(['Download XML', 'Name', 'Restore as a new project', 'Restore over this project', 'Delete']);
+      expect(offered(BASELINES[1])).toEqual(['Download XML', 'Rename', 'Restore as a new project', 'Restore over this project', 'Delete']);
+    });
+
+    it('names an automatic one, which leaves the unnamed view', async () => {
+      const named = { ...BASELINES[0], name: 'Release 1' };
+      service['rename'].mockImplementation(async () => {
+        service['list'].mockResolvedValue([named, BASELINES[1]]);
+        return { success: true, entity: named };
+      });
+      const fixture = await open({ show: 'unnamed' });
+      const comp = fixture.componentInstance;
+      comp.openDialog({ mode: 'rename', baseline: BASELINES[0] });
+      expect(comp.dialogName).toBe('');
+      expect(comp.dialogTitle(comp.dialog()!)).toBe('Name baseline');
+      comp.dialogName = 'Release 1';
+      await comp.submitDialog(comp.dialog()!);
+      await settle(fixture);
+      expect(service['rename']).toHaveBeenCalledWith('proj1', 3, 'Release 1');
+      expect(all(fixture, 'baseline-saved')[0].textContent).toContain('Saved the name Release 1');
+      expect(all(fixture, 'baseline-saved-hidden')).toHaveLength(1);
+      comp.showAll();
+      await settle(fixture);
+      expect(all(fixture, 'baseline-row')[0].querySelector('[data-testid="baseline-reason"]')!.textContent).toBe('Daily');
+      expect(all(fixture, 'baseline-new')).toHaveLength(0);
+    });
   });
 
   it('shows the server error in the dialog', async () => {
@@ -144,21 +442,114 @@ describe('BaselineListComponent (#500)', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1 (Signed off)']);
   });
 
-  it('compares the two selected baselines, older first', async () => {
-    const fixture = await open();
-    const comp = fixture.componentInstance;
-    comp.selected.set([BASELINES[0], BASELINES[1]]);
-    fixture.detectChanges();
-    comp.compareSelected();
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'baselines', 'compare'],
-      { queryParams: { from: 2, to: 3 } });
-  });
+  describe('comparing (#635)', () => {
+    const COMPARE = ['/projects', 'proj1', 'baselines', 'compare'];
+    const note = (fixture: { nativeElement: HTMLElement }) => all(fixture, 'baseline-compare-note')[0].textContent!.trim();
+    const submit = (fixture: { nativeElement: HTMLElement }) =>
+      all(fixture, 'baseline-compare-submit')[0].querySelector('button')!;
 
-  it('compares one baseline with now', async () => {
-    const fixture = await open();
-    fixture.componentInstance.compareWithNow(BASELINES[1]);
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'baselines', 'compare'],
-      { queryParams: { from: 2, to: 'now' } });
+    it('links each row to its comparison with the project now, and comes back to it', async () => {
+      const fixture = await open({ q: 'signed' });
+      const links = all(fixture, 'baseline-compare-current');
+      expect(links).toHaveLength(1);
+      expect(links[0].getAttribute('href')).toBe('/projects/proj1/baselines/compare?from=2&to=now');
+      expect(links[0].getAttribute('data-row')).toBe('2');
+      expect(links[0].textContent!.trim()).toBe('Compare with current');
+      expect(links[0].getAttribute('aria-label')).toMatch(/^Compare with current: Signed off, Nov 20, 2026, /);
+      expect(fixture.componentInstance.list.linkState()).toEqual({ listUrl: '/projects/proj1/baselines?q=signed' });
+    });
+
+    it('chooses From and To, marks their rows and compares them in that order', async () => {
+      const fixture = await open();
+      expect(all(fixture, 'baseline-compare-panel')).toHaveLength(0);
+      all(fixture, 'baseline-compare')[0].querySelector('button')!.click();
+      await settle(fixture);
+      expect(all(fixture, 'baseline-compare')[0].textContent).toContain('Close comparison setup');
+      expect(submit(fixture).disabled).toBe(true);
+      const comp = fixture.componentInstance;
+      comp.choose('from', 3);
+      await settle(fixture);
+      expect(submit(fixture).disabled).toBe(true);
+      comp.choose('to', 3);
+      await settle(fixture);
+      expect(submit(fixture).disabled).toBe(true);
+      expect(note(fixture)).toBe('Choose two different baselines.');
+      comp.choose('to', 2);
+      await settle(fixture);
+      expect(note(fixture)).toBe('');
+      const rows = all(fixture, 'baseline-row');
+      expect(rows[0].querySelector('[data-testid="baseline-from-tag"]')).not.toBeNull();
+      expect(rows[1].querySelector('[data-testid="baseline-to-tag"]')).not.toBeNull();
+      expect(rows.every(row => row.classList.contains('baseline-chosen'))).toBe(true);
+      await expectNoAxeViolations(el(fixture));
+      submit(fixture).click();
+      expect(router.navigate).toHaveBeenLastCalledWith(COMPARE, { queryParams: { from: 3, to: 2 },
+        state: { listUrl: '/projects/proj1/baselines?compare=two&from=3&to=2' } });
+    });
+
+    it('takes each choice from its own picker', async () => {
+      const fixture = await open({ compare: 'two' });
+      for (const [side, id] of [['from', 3], ['to', 2]] as const) {
+        fixture.debugElement.query(By.css(`[data-testid="baseline-compare-${side}"]`)).triggerEventHandler('ngModelChange', id);
+        await settle(fixture);
+      }
+      expect(query.value).toEqual({ compare: 'two', from: '3', to: '2' });
+      expect(all(fixture, 'baseline-compare-from')[0].textContent).toContain('Daily snapshot');
+      expect(all(fixture, 'baseline-compare-to')[0].textContent).toContain('Signed off');
+    });
+
+    it('keeps the choices when the filter hides them, and restores them from the URL', async () => {
+      const fixture = await open({ compare: 'two', from: '2', to: '3', show: 'named', page: '1' });
+      expect(all(fixture, 'baseline-row')).toHaveLength(1);
+      expect(all(fixture, 'baseline-compare-to')[0].textContent).toContain('Daily snapshot');
+      expect(submit(fixture).disabled).toBe(false);
+      all(fixture, 'baseline-compare')[0].querySelector('button')!.click();
+      await settle(fixture);
+      expect(query.value).toEqual({ show: 'named', page: '1' });
+      expect(all(fixture, 'baseline-row')[0].classList).not.toContain('baseline-chosen');
+    });
+
+    it('clears a chosen baseline that has gone, and says which', async () => {
+      const fixture = await open({ compare: 'two', from: '9', to: '3' });
+      expect(query.value).toEqual({ compare: 'two', to: '3' });
+      expect(note(fixture)).toBe("The From baseline isn't in the history any more. Choose another.");
+      fixture.componentInstance.choose('from', 2);
+      await settle(fixture);
+      expect(note(fixture)).toBe('');
+      service['list'].mockResolvedValue([BASELINES[1]]);
+      await fixture.componentInstance.load();
+      await settle(fixture);
+      expect(query.value).toEqual({ compare: 'two', from: '2' });
+      expect(note(fixture)).toContain('The To baseline');
+      service['list'].mockResolvedValue([]);
+      fixture.componentInstance.choose('to', 3);
+      await fixture.componentInstance.load();
+      await settle(fixture);
+      expect(query.value).toEqual({ compare: 'two' });
+      expect(note(fixture)).toBe('Neither baseline is in the history any more. Choose two others.');
+    });
+
+    it('leaves the choices alone when the history fails to load', async () => {
+      service['list'].mockRejectedValue(new Error('boom'));
+      const fixture = await open({ compare: 'two', from: '2', to: '3' });
+      expect(query.value).toEqual({ compare: 'two', from: '2', to: '3' });
+      expect(submit(fixture).disabled).toBe(true);
+    });
+
+    it('tells baselines with the same name apart by when they were taken', async () => {
+      const at = (id: number, createdAt: string) => ({ ...BASELINES[1], id, createdAt });
+      service['list'].mockResolvedValue([at(1, '2026-11-20T10:00:05Z'), at(2, '2026-11-20T10:00:40Z'), at(3, '2026-11-21T10:00:00Z')]);
+      const texts = (await open()).componentInstance.choices().map(c => c.text);
+      expect(new Set(texts).size).toBe(3);
+      expect(texts[0]).toMatch(/^Signed off, Nov 21, 2026, \d+:00 [AP]M$/);
+      expect(texts[1]).toMatch(/:00:40/);
+      expect(texts[2]).toMatch(/:00:05/);
+    });
+
+    it('needs two baselines to compare two', async () => {
+      service['list'].mockResolvedValue([BASELINES[0]]);
+      expect(all(await open(), 'baseline-compare')[0].querySelector('button')!.disabled).toBe(true);
+    });
   });
 
   it('hides Take, Rename and Delete without Project[Edit], and each Restore without its permission', async () => {
@@ -168,8 +559,10 @@ describe('BaselineListComponent (#500)', () => {
     const fixture = await open();
     expect(all(fixture, 'baseline-take')).toHaveLength(0);
     const labels = fixture.componentInstance.rowActions
-      .filter(a => !a.visible || a.visible(BASELINES[1])).map(a => a.label);
-    expect(labels).toEqual(['Compare with now', 'Download XML']);
+      .filter(a => !a.visible || a.visible(BASELINES[1] as never)).map(a => a.label);
+    expect(labels).toEqual(['Download XML']);
+    expect(all(fixture, 'baseline-compare-current')).toHaveLength(2);
+    expect(all(fixture, 'baseline-compare')[0].querySelector('button')!.disabled).toBe(false);
   });
 
   it('deletes a baseline once the confirmation is accepted', async () => {
@@ -193,8 +586,8 @@ describe('BaselineListComponent (#500)', () => {
     permissions.canEdit.mockReturnValue(false);
     const fixture = await open();
     const action = fixture.componentInstance.rowActions.find(a => a.label === 'Restore over this project')!;
-    expect(action.visible!(BASELINES[1])).toBe(true);
-    action.command(BASELINES[1]);
+    expect(action.visible!(BASELINES[1] as never)).toBe(true);
+    action.command(BASELINES[1] as never);
     fixture.detectChanges();
     expect(document.querySelector('[data-testid="restore-over-dialog"]')).not.toBeNull();
     fixture.componentInstance.restoringOver.set(null);
@@ -236,12 +629,6 @@ describe('BaselineListComponent (#500)', () => {
     expect(fixture.componentInstance.canRestoreOver()).toBe(false);
   });
 
-  it('shows a retryable error when the list fails', async () => {
-    service['list'].mockRejectedValue(new Error('boom'));
-    const fixture = await open();
-    expect(el(fixture).textContent).toContain('Failed to load baselines.');
-  });
-
   it('has no axe violations', async () => {
     const fixture = await open();
     await expectNoAxeViolations(el(fixture));
@@ -256,13 +643,6 @@ describe('BaselineListComponent (#500)', () => {
       Object.defineProperty(input, 'files', { value: [ARCHIVE], configurable: true });
       input.dispatchEvent(new Event('change'));
       await settle(fixture);
-    }
-
-    async function settle(fixture: Awaited<ReturnType<typeof open>>) {
-      for (let i = 0; i < 3; i++) {
-        await flush();
-        fixture.detectChanges();
-      }
     }
 
     it('shows who took a baseline as text when they have no account here', async () => {

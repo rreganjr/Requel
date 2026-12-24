@@ -92,7 +92,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
     icon: 'pi pi-box', testid: 'workspace-tool-domains', panel: 'domains' },
   { label: 'Export project XML', hint: 'Download the whole project.',
     icon: 'pi pi-download', testid: 'project-export' },
-  { label: 'Baselines', hint: 'View and compare project snapshots.',
+  { label: 'Baseline history', hint: 'View and compare saved versions.',
     icon: 'pi pi-history', testid: 'workspace-baselines', segment: 'baselines' },
   { label: 'Assistants', hint: 'Manage checks, AI definitions, and data handling.',
     icon: 'pi pi-sparkles', testid: 'workspace-tool-assistants', panel: 'assistants' },

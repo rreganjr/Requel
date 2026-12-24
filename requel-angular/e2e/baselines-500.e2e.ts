@@ -19,10 +19,13 @@
  *
  */
 import { test, expect } from './fixtures/auth';
-import { createProject, deleteProject, createGoal, updateGoal, listProjectNames } from './fixtures/api-helper';
+import {
+  addUserStakeholder, createBaseline, createProject, deleteProject, createGoal, updateGoal, listProjectNames,
+} from './fixtures/api-helper';
 
 // #500: take a baseline in the UI, change a goal, compare the baseline with now and see the words
-// removed and added, restore the baseline as a new project, then delete the baseline.
+// removed and added, restore the baseline as a new project, then delete the baseline. #635: the
+// history by month, comparing two baselines, and coming back to the history as it was.
 
 const PROJECT_NAME = `e2e-baselines-${Date.now()}`;
 const enc = encodeURIComponent(PROJECT_NAME);
@@ -50,19 +53,29 @@ test.describe('Baselines (#500)', () => {
     await page.goto(`/projects/${enc}`);
     await page.getByTestId('workspace-baselines').click();
     await expect(page).toHaveURL(new RegExp(`/projects/${enc}/baselines$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Baseline history' })).toBeVisible();
+    await expect(page.getByTestId('baseline-empty')).toBeVisible();
 
-    // Take a named baseline.
-    await page.getByTestId('baseline-take').click();
-    await page.getByTestId('baseline-name').fill('Before the change');
-    await page.getByTestId('baseline-dialog-submit').click();
+    // Take a named baseline with the keyboard alone; a blank name is refused.
+    await page.getByTestId('baseline-take').getByRole('button').focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Take baseline' });
+    await dialog.getByLabel('Baseline name').focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toContainText('Enter a name for the baseline.');
+    await page.keyboard.type('Before the change');
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId('baseline-saved')).toContainText('Took the baseline Before the change');
+    await expect(page.getByTestId('baseline-group')).toHaveCount(1);
     const row = page.getByTestId('baseline-row').filter({ hasText: 'Before the change' });
     await expect(row).toHaveCount(1);
     await expect(row).toContainText('Manual');
+    await expect(row.getByTestId('baseline-new')).toBeVisible();
 
     // Change the goal, then compare the baseline with now.
     await updateGoal(request, goal, goalName, 'Ship within five days.');
-    await row.getByTestId('data-table-row-actions').click();
-    await page.getByRole('menuitem', { name: 'Compare with now' }).click();
+    await row.getByRole('link', { name: 'Compare with current' }).click();
     await expect(page).toHaveURL(/\/baselines\/compare\?from=\d+&to=now$/);
     const change = page.getByTestId('compare-change').filter({ hasText: goalName });
     await expect(change).toHaveAttribute('data-change', 'CHANGED');
@@ -72,7 +85,7 @@ test.describe('Baselines (#500)', () => {
     // Restore it as a new project; the new project opens, with the goal as it was.
     await page.getByTestId('compare-back').click();
     await row.getByTestId('data-table-row-actions').click();
-    await page.getByRole('menuitem', { name: 'Restore as new project' }).click();
+    await page.getByRole('menuitem', { name: 'Restore as a new project' }).click();
     await page.getByTestId('baseline-dialog-submit').click();
     const restoredName = `${PROJECT_NAME} (Before the change)`;
     await expect(page.getByTestId('project-workspace')).toBeVisible();
@@ -118,8 +131,7 @@ test.describe('Baselines (#500)', () => {
     await expect(dialog).toHaveCount(0);
 
     // Comparing the baseline with now finds nothing, though every item is a new row.
-    await row.getByTestId('data-table-row-actions').click();
-    await page.getByRole('menuitem', { name: 'Compare with now' }).click();
+    await row.getByTestId('baseline-compare-current').click();
     await expect(page.getByTestId('compare-no-changes')).toBeVisible();
     await page.goto(`/projects/${enc}/goals`);
     await expect(page.getByRole('row').filter({ hasText: kept })).toBeVisible();
@@ -172,10 +184,127 @@ test.describe('Baselines (#500)', () => {
     // An imported one is marked, and compares like any other.
     const moved = page.getByTestId('baseline-row').filter({ hasText: 'To be moved' });
     await expect(moved.getByTestId('baseline-imported-tag')).toBeVisible();
-    await moved.getByTestId('data-table-row-actions').click();
-    await page.getByRole('menuitem', { name: 'Compare with now' }).click();
+    await moved.getByTestId('baseline-compare-current').click();
     await expect(page.getByTestId('baseline-row')).toHaveCount(0);
     await expect(page).toHaveURL(/\/baselines\/compare\?from=\d+&to=now$/);
     await page.close();
+  });
+
+  // #635: From and To in the order chosen, whatever the list is filtered to, and Back to the same page.
+  test('compare two baselines and come back to the history as it was', async ({ adminContext, request }) => {
+    const project = `${PROJECT_NAME}-history`;
+    await createProject(request, project, 'Baseline history #635 e2e project');
+    const goal = await createGoal(request, project, 'Response time', 'Answer within ten days.');
+    const first = await createBaseline(request, project, 'First review');
+    await updateGoal(request, goal, 'Response time', 'Answer within five days.');
+    const second = await createBaseline(request, project, 'Second review');
+    const history = `/projects/${encodeURIComponent(project)}/baselines`;
+    const page = await adminContext.newPage();
+    await page.goto(history);
+    await expect(page.getByTestId('baseline-row')).toHaveText([/Second review/, /First review/]);
+
+    await page.getByTestId('baseline-compare').click();
+    const compare = page.getByTestId('baseline-compare-submit').getByRole('button');
+    await expect(compare).toBeDisabled();
+    // From the newer to the older: the order is the user's, and the keyboard can choose.
+    await page.getByRole('combobox', { name: 'From' }).click();
+    await page.getByRole('option', { name: 'Second review' }).click();
+    await page.getByRole('combobox', { name: 'To' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('option', { name: 'First review' })).toBeVisible();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('baseline-row').first().getByTestId('baseline-from-tag')).toBeVisible();
+    await expect(page.getByTestId('baseline-row').last().getByTestId('baseline-to-tag')).toBeVisible();
+    await page.getByTestId('data-table-search').fill('second');
+    await expect(page.getByTestId('baseline-row')).toHaveCount(1);
+    await expect(page.getByTestId('baseline-count')).toHaveText('1 of 2 baselines');
+
+    await compare.click();
+    await expect(page).toHaveURL(new RegExp(`/baselines/compare\\?from=${second}&to=${first}$`));
+    await expect(page.getByTestId('compare-sides')).toContainText(/From Second review .* to First review/);
+    await expect(page.getByTestId('diff-removed')).toContainText('five');
+    await expect(page.getByTestId('diff-added')).toContainText('ten');
+
+    // Back keeps the filter and the two choices, and so does the link on the page.
+    const asItWas = async () => {
+      await expect(page.getByTestId('data-table-search')).toHaveValue('second');
+      await expect(page.getByTestId('baseline-compare-from')).toContainText('Second review');
+      await expect(page.getByTestId('baseline-compare-to')).toContainText('First review');
+    };
+    await page.goBack();
+    await asItWas();
+    await compare.click();
+    await page.getByTestId('compare-back').click();
+    await asItWas();
+
+    // One of the two is gone by the time the link is opened: the other stays chosen.
+    await page.goto(`${history}/compare?from=${second + 100000}&to=${first}`);
+    await expect(page.getByTestId('compare-gone')).toBeVisible();
+    await page.getByTestId('compare-choose').click();
+    await expect(page.getByTestId('baseline-compare-note')).toContainText('The From baseline');
+    await expect(page.getByTestId('baseline-compare-to')).toContainText('First review');
+
+    // A new baseline that the filter hides is said to be hidden.
+    await page.goto(`${history}?show=unnamed`);
+    await expect(page.getByTestId('baseline-no-match')).toBeVisible();
+    await page.getByTestId('baseline-take').click();
+    await page.getByTestId('baseline-name').fill('Third review');
+    await page.getByTestId('baseline-dialog-submit').click();
+    await expect(page.getByTestId('baseline-saved-hidden')).toBeVisible();
+    await page.getByTestId('baseline-show-all').click();
+    await expect(page.getByTestId('baseline-row').first().getByTestId('baseline-new')).toBeVisible();
+    await page.close();
+  });
+
+  test('a project member without Project[Edit] compares and downloads', async ({ projectContext, request }) => {
+    const project = `${PROJECT_NAME}-reader`;
+    await createProject(request, project, 'Baseline history #635 e2e project');
+    await addUserStakeholder(request, project, 'project', ['com.rreganjr.requel.project.Goal[Edit]']);
+    await createBaseline(request, project, 'Signed off');
+    const page = await projectContext.newPage();
+    await page.goto(`/projects/${encodeURIComponent(project)}/baselines`);
+    const row = page.getByTestId('baseline-row').filter({ hasText: 'Signed off' });
+    await expect(row).toHaveCount(1);
+    await expect(page.getByTestId('baseline-export')).toBeVisible();
+    await expect(page.getByTestId('baseline-take')).toHaveCount(0);
+    await expect(page.getByTestId('baseline-import')).toHaveCount(0);
+    await row.getByTestId('data-table-row-actions').click();
+    for (const name of ['Rename', 'Delete', 'Restore over this project']) {
+      await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
+    }
+    const download = page.waitForEvent('download');
+    await page.getByRole('menuitem', { name: 'Download XML' }).click();
+    expect((await download).suggestedFilename()).toContain('Signed_off.xml');
+    await row.getByTestId('baseline-compare-current').click();
+    await expect(page.getByTestId('compare-no-changes')).toBeVisible();
+    await page.close();
+  });
+
+  // The month is the one in the reader's time zone, as the row's own time is. Dates can't be chosen when
+  // a baseline is taken, so the list is made up here.
+  test('months follow the reader\'s time zone, and the page fits a phone', async ({ browser, adminContext }) => {
+    const baseline = (id: number, name: string | null, createdAt: string) => ({ id, name, trigger: name ? 'MANUAL' : 'DAILY',
+      createdBy: name ? 'Ana Reyes' : null, createdAt, contentFingerprint: null, sizeBytes: 1 });
+    const list = [baseline(3, 'New year', '2027-01-01T06:30:00Z'), baseline(2, null, '2027-01-01T03:30:00Z'),
+      baseline(1, 'A name of a baseline that is far too long to fit on one line of a phone', '2026-12-09T16:00:00Z')];
+    const storageState = await adminContext.storageState();
+    for (const [timezoneId, december] of [['America/New_York', 2], ['UTC', 1]] as const) {
+      const context = await browser.newContext({ storageState, timezoneId, viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await page.route(`**/api/projects/${enc}/baselines`, route => route.fulfill({ json: list }));
+      await page.goto(`/projects/${enc}/baselines?compare=two`);
+      await expect(page.getByTestId('baseline-row')).toHaveCount(3);
+      await expect(page.getByTestId('baseline-group')).toHaveText(['January 2027', 'December 2026']);
+      const underDecember = page.getByTestId('baseline-group').last().locator('xpath=following-sibling::tr');
+      await expect(underDecember).toHaveCount(december);
+      // Who took it moves under the name, and nothing is wider than the screen.
+      await expect(page.getByRole('columnheader', { name: 'Taken by' })).toBeHidden();
+      await expect(page.getByTestId('baseline-row').first()).toContainText('Manual, Ana Reyes');
+      await expect(page.getByRole('link', { name: /^Compare with current: New year/ })).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await page.locator('.p-datatable-table-container').evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true);
+      await context.close();
+    }
   });
 });

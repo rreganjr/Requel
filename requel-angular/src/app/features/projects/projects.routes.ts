@@ -247,8 +247,8 @@ export const projectRoutes: Routes = [
   {
     // #500: baselines, and comparing two of them (or one with now).
     path: 'projects/:name/baselines',
-    title: 'Baselines',
-    data: routeData({ section: 'project', breadcrumb: 'Baselines' }),
+    title: 'Baseline history',
+    data: routeData({ section: 'project', breadcrumb: 'Baseline history' }),
     loadComponent: () => import('../baselines/baseline-list').then(m => m.BaselineListComponent),
   },
   {

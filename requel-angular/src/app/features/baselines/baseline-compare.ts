@@ -20,13 +20,15 @@
  */
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { ListPageComponent } from '../../shared/list-page';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { EmptyStateComponent } from '../../shared/empty-state';
 import { LoadingStateComponent } from '../../shared/loading-state';
 import { AppTagComponent } from '../../shared/app-tag';
 import { entityRoute } from '../../shared/entity-routes';
+import { openedFromList } from '../../shared/list-return';
 import { BaselineService } from '../../core/baseline.service';
 import { EntityReferenceDto } from '../../models/entity-reference';
 import {
@@ -61,10 +63,19 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
   template: `
     <app-list-page title="Compare baselines" [eyebrow]="projectName" [showSearch]="false">
       <a actions class="p-button p-button-outlined" [routerLink]="['/projects', projectName, 'baselines']"
-         data-testid="compare-back">
-        <i class="pi pi-arrow-left" aria-hidden="true"></i> Baselines
+         [queryParams]="historyParams" [state]="{ returning: true }" data-testid="compare-back">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i> Baseline history
       </a>
       <app-submit-error [message]="errorMessage()" testid="compare-error" [retryable]="true" (retry)="load()" />
+      <div role="status">
+      @if (gone()) {
+        <app-empty-state icon="pi-history" title="A baseline isn't in the history any more" testid="compare-gone"
+                         message="It was deleted, or it expired as newer ones were saved." />
+        <p class="gone-link"><a class="rq-action-link" [routerLink]="['/projects', projectName, 'baselines']"
+          [queryParams]="chooseParams" [state]="{ returning: true }" data-testid="compare-choose">Choose another baseline
+          <i class="pi pi-arrow-right" aria-hidden="true"></i></a></p>
+      }
+      </div>
 
       @if (loading()) {
         <app-loading-state testid="compare-loading" />
@@ -175,6 +186,7 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
   styles: [`
     :host { display: block; }
     .sides { margin: 0 0 var(--rq-space-4); }
+    .gone-link { margin: 0; text-align: center; }
     .group + .group { margin-top: var(--rq-space-5, 1.5rem); }
     .group-title { font-size: var(--rq-font-size-lg); margin: 0 0 var(--rq-space-2); }
     .count { color: var(--p-text-secondary-color); font-weight: normal; }
@@ -189,12 +201,19 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
 })
 export class BaselineCompareComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly service = inject(BaselineService);
 
   projectName = '';
   readonly diff = signal<BaselineDiffDto | null>(null);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  /** #635: a baseline being compared was deleted or has expired. */
+  readonly gone = signal(false);
+  /** The history as it was when the comparison was opened from it. */
+  historyParams: Params = {};
+  /** The same, ready to choose another baseline for a comparison of two. */
+  chooseParams: Params = {};
 
   /** The entity changes by type, in the server's type order, empty types left out. */
   readonly groups = computed(() => {
@@ -206,6 +225,7 @@ export class BaselineCompareComponent implements OnInit {
 
   ngOnInit(): void {
     this.projectName = this.route.snapshot.paramMap.get('name') ?? '';
+    this.historyParams = openedFromList(this.router, this.projectName, 'baselines')?.queryParams ?? {};
     void this.load();
   }
 
@@ -216,14 +236,21 @@ export class BaselineCompareComponent implements OnInit {
     const to: number | 'now' = toParam && toParam !== 'now' ? Number(toParam) : 'now';
     this.loading.set(true);
     this.errorMessage.set(null);
+    this.gone.set(false);
+    // The history clears whichever of the two it doesn't have.
+    this.chooseParams = to === 'now' ? this.historyParams : { ...this.historyParams, compare: 'two', from, to };
     if (!Number.isFinite(from) || from <= 0 || (to !== 'now' && !Number.isFinite(to))) {
-      this.errorMessage.set('Pick a baseline to compare from the baselines list.');
+      this.errorMessage.set('Choose a baseline to compare from the baseline history.');
       this.loading.set(false);
       return;
     }
     try {
       this.diff.set(await this.service.diff(this.projectName, from, to));
-    } catch {
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 404) {
+        this.gone.set(true);
+        return;
+      }
       this.errorMessage.set('Failed to compare the baselines.');
     } finally {
       this.loading.set(false);
@@ -231,7 +258,7 @@ export class BaselineCompareComponent implements OnInit {
   }
 
   sideLabel(side: BaselineRefDto): string {
-    return side.name ?? 'an automatic baseline';
+    return side.name ?? 'an unnamed snapshot';
   }
 
   changeTag(c: EntityChangeDto): { label: string; tone: Tone } {

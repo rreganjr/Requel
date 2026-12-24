@@ -110,6 +110,19 @@ export const BASELINE_TRIGGER_LABELS: Readonly<Record<BaselineTrigger, string>> 
   PRE_RESTORE: 'Before restore',
 };
 
+/** #635: what a baseline without a name is called. */
+const UNNAMED_BASELINE_LABELS: Readonly<Record<BaselineTrigger, string>> = {
+  MANUAL: 'Unnamed baseline',
+  DAILY: 'Daily snapshot',
+  PRE_IMPORT: 'Before requirements import',
+  PRE_RESTORE: 'Before restoring a baseline',
+};
+
+/** #635: the baseline's name, or what it is when nobody has named it. */
+export function baselineTitle(b: Pick<BaselineDto, 'name' | 'trigger'>): string {
+  return b.name ?? UNNAMED_BASELINE_LABELS[b.trigger] ?? 'Unnamed baseline';
+}
+
 /** How a review status reads (#501's statuses). */
 export const REVIEW_STATUS_LABELS: Readonly<Record<string, string>> = {
   Draft: 'Draft',

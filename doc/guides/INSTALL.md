@@ -145,13 +145,13 @@ reset endpoints.
 
 ## Back up or move a project's baselines
 
-A project's XML export holds the project as it is now, not its baselines. **Baselines → Export
-history** saves every baseline, with its name, reason, date and who took it, in one zip file. To
-move a project to another server:
+A project's XML export holds the project as it is now, not its baselines. **Baseline history →
+Export history** saves every baseline, with its name, reason, date and who took it, in one zip file.
+To move a project to another server:
 
 1. Export the project, and export its baseline history.
 2. On the other server, import the project's XML.
-3. Open the new project's **Baselines** page and choose **Import history**.
+3. Open the new project's **Baseline history** page and choose **Import history**.
 
 Importing the same file again adds nothing: a baseline the project already has is skipped. The
 project itself never changes. A few things to know:

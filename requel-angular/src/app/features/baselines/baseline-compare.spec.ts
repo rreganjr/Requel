@@ -19,10 +19,15 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, NavigationStart, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { BaselineCompareComponent } from './baseline-compare';
+import { BaselineListComponent } from './baseline-list';
 import { BaselineService } from '../../core/baseline.service';
-import { BaselineDiffDto } from '../../models/baseline';
+import { PermissionService } from '../../core/permission.service';
+import { ProjectService } from '../../core/project.service';
+import { BaselineDiffDto, BaselineDto } from '../../models/baseline';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
 const DIFF: BaselineDiffDto = {
@@ -128,11 +133,115 @@ describe('BaselineCompareComponent (#500)', () => {
     query = {};
     const fixture = await open();
     expect(diff).not.toHaveBeenCalled();
-    expect(el(fixture).textContent).toContain('Pick a baseline to compare');
+    expect(el(fixture).textContent).toContain('Choose a baseline to compare');
   });
 
   it('has no axe violations', async () => {
     const fixture = await open();
     await expectNoAxeViolations(el(fixture));
+  });
+});
+
+/** #635: the history and the comparison together, with their real addresses. */
+describe('Going to a comparison and back (#635)', () => {
+  const HISTORY = '/projects/Harbor%20Transit/baselines';
+  const baseline = (id: number, name: string | null): BaselineDto => ({ id, name, trigger: name ? 'MANUAL' : 'DAILY',
+    createdBy: null, createdAt: `2026-12-0${id}T10:00:00Z`, contentFingerprint: null, sizeBytes: 1 });
+  let harness: RouterTestingHarness;
+  let router: Router;
+  let list: ReturnType<typeof vi.fn>;
+  let diff: ReturnType<typeof vi.fn>;
+
+  const el = () => harness.routeNativeElement as HTMLElement;
+  const find = (testid: string) => el().querySelector(`[data-testid="${testid}"]`) as HTMLElement | null;
+
+  async function settle() {
+    for (let i = 0; i < 4; i++) {
+      await flush();
+      harness.detectChanges();
+    }
+  }
+
+  async function click(element: Element) {
+    (element as HTMLElement).click();
+    await settle();
+  }
+
+  beforeEach(async () => {
+    list = vi.fn().mockResolvedValue([baseline(3, 'Pilot'), baseline(2, null), baseline(1, 'Review')]);
+    diff = vi.fn().mockResolvedValue(DIFF);
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'projects/:name/baselines', component: BaselineListComponent },
+          { path: 'projects/:name/baselines/compare', component: BaselineCompareComponent },
+        ]),
+        { provide: BaselineService, useValue: { list, diff } },
+        { provide: PermissionService, useValue: { canEdit: () => false, canCreateProjects: false, loadForProject: async () => undefined } },
+        { provide: ProjectService, useValue: { getProject: async () => ({ canDelete: false }) } },
+      ],
+    });
+    router = TestBed.inject(Router);
+    // The test router doesn't touch the browser's history entry, which holds the state a link carries.
+    router.events.subscribe(e => {
+      if (e instanceof NavigationStart) history.replaceState(router.currentNavigation()?.extras.state ?? null, '');
+    });
+    harness = await RouterTestingHarness.create();
+    document.body.appendChild(harness.fixture.nativeElement);
+  });
+
+  afterEach(() => history.replaceState(null, ''));
+
+  it('compares one with the project now, and comes back to the same history and row', async () => {
+    await harness.navigateByUrl(`${HISTORY}?q=pilot&show=named`);
+    await settle();
+    await click(find('baseline-compare-current')!);
+    expect(router.url).toBe(`${HISTORY}/compare?from=3&to=now`);
+    expect(diff).toHaveBeenCalledWith('Harbor Transit', 3, 'now');
+    await click(find('compare-back')!);
+    expect(router.url).toBe(`${HISTORY}?q=pilot&show=named`);
+    expect(document.activeElement).toBe(find('baseline-compare-current'));
+  });
+
+  it('compares two in the order chosen, and comes back to the choices', async () => {
+    await harness.navigateByUrl(`${HISTORY}?compare=two&from=3&to=1`);
+    await settle();
+    await click(find('baseline-compare-submit')!.querySelector('button')!);
+    expect(router.url).toBe(`${HISTORY}/compare?from=3&to=1`);
+    expect(diff).toHaveBeenCalledWith('Harbor Transit', 3, 1);
+    await click(find('compare-back')!);
+    expect(router.url).toBe(`${HISTORY}?compare=two&from=3&to=1`);
+    expect(find('baseline-compare-from')!.textContent).toContain('Pilot');
+    expect(find('baseline-compare-to')!.textContent).toContain('Review');
+  });
+
+  it('offers another choice when one of the two has gone, also from a direct link', async () => {
+    diff.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+    await harness.navigateByUrl(`${HISTORY}/compare?from=9&to=1`);
+    await settle();
+    expect(find('compare-gone')!.textContent).toContain("A baseline isn't in the history any more");
+    expect(find('compare-gone')!.closest('[role="status"]')).not.toBeNull();
+    expect(find('compare-error')).toBeNull();
+    await expectNoAxeViolations(el());
+    await click(find('compare-choose')!);
+    expect(router.url).toBe(`${HISTORY}?compare=two&to=1`);
+    expect(find('baseline-compare-note')!.textContent).toContain('The From baseline');
+    expect(find('baseline-compare-to')!.textContent).toContain('Review');
+  });
+
+  it('goes back to the plain history when the one compared with now has gone', async () => {
+    diff.mockRejectedValue(new HttpErrorResponse({ status: 404 }));
+    await harness.navigateByUrl(`${HISTORY}/compare?from=9&to=now`);
+    await settle();
+    await click(find('compare-choose')!);
+    expect(router.url).toBe(HISTORY);
+  });
+
+  it('keeps the retry for any other failure', async () => {
+    diff.mockRejectedValue(new HttpErrorResponse({ status: 500 }));
+    await harness.navigateByUrl(`${HISTORY}/compare?from=3&to=1`);
+    await settle();
+    expect(find('compare-gone')).toBeNull();
+    expect(find('compare-error')!.textContent).toContain('Failed to compare the baselines.');
   });
 });

@@ -281,3 +281,69 @@ describe('A project list (#632)', () => {
     await expectNoAxeViolations(el());
   });
 });
+
+/** A list with its rows under headings, in an order that can't be changed (#635). */
+@Component({
+  standalone: true,
+  imports: [AppDataTableComponent],
+  template: `
+    <app-data-table [list]="list" [noun]="['goal', 'goals']" [value]="rows" [columns]="columns" [rows]="2" testid="goals"
+                    [rowGroup]="group" [rowClass]="rowClass" [defaultActions]="false" rowTestid="goal-row">
+      <p filterPanel data-testid="panel">Panel</p>
+      <p tableNote data-testid="note">Note</p>
+    </app-data-table>
+  `,
+})
+class GroupedPage {
+  readonly list = listState('goals');
+  readonly rows: Row[] = [{ id: 1, name: 'A1', text: null, size: 1 }, { id: 2, name: 'A2', text: null, size: 2 },
+    { id: 3, name: 'A3', text: null, size: 3 }, { id: 4, name: 'B1', text: null, size: 4 }];
+  readonly group = (r: Row) => `Group ${r.name[0]}`;
+  readonly rowClass = (r: Row) => r.id === 2 ? 'chosen' : '';
+  readonly columns: DataTableColumn<Row>[] = [
+    { field: 'name', header: 'Goal', ordered: 'ascending' },
+    { field: 'size', header: 'Size', headerHidden: true },
+  ];
+}
+
+describe('A project list under headings (#635)', () => {
+  let harness: RouterTestingHarness;
+  const el = () => harness.routeNativeElement as HTMLElement;
+  const lines = () => Array.from(el().querySelectorAll('tbody tr')).map(r => r.textContent!.replace(/\s+/g, ' ').trim());
+
+  async function open(url: string) {
+    await harness.navigateByUrl(url, GroupedPage);
+    await new Promise(r => setTimeout(r, 0));
+    harness.detectChanges();
+  }
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideRouter([{ path: 'projects/:name/goals', component: GroupedPage }])],
+    });
+    harness = await RouterTestingHarness.create();
+  });
+
+  it('shows a heading above the first row of each group, and at the top of every page', async () => {
+    await open('/projects/Harbor%20Transit/goals');
+    expect(lines()).toEqual(['Group A', 'A1 1', 'A2 2']);
+    await open('/projects/Harbor%20Transit/goals?page=2');
+    expect(lines()).toEqual(['Group A', 'A3 3', 'Group B', 'B1 4']);
+    const heading = el().querySelector('[data-testid="goals-group"] td')!;
+    expect(heading.getAttribute('colspan')).toBe('2');
+    expect(heading.querySelector('h2')!.textContent).toBe('Group A');
+  });
+
+  it('marks rows, says how a fixed column is ordered, and fills the slots around the rows', async () => {
+    await open('/projects/Harbor%20Transit/goals');
+    expect(Array.from(el().querySelectorAll('[data-testid="goal-row"]')).map(r => r.classList.contains('chosen'))).toEqual([false, true]);
+    const [goal, size] = Array.from(el().querySelectorAll('th'));
+    expect(goal.getAttribute('aria-sort')).toBe('ascending');
+    expect(goal.querySelector('.pi-arrow-up')).not.toBeNull();
+    expect(size.hasAttribute('aria-sort')).toBe(false);
+    expect(size.querySelector('.rq-visually-hidden')!.textContent).toBe('Size');
+    const order = Array.from(el().querySelectorAll('[data-testid="data-table-search"], [data-testid="panel"], table, [data-testid="note"]'));
+    expect(order.map(e => (e as HTMLElement).dataset['testid'] ?? 'table')).toEqual(['data-table-search', 'panel', 'table', 'note']);
+    await expectNoAxeViolations(el());
+  });
+});

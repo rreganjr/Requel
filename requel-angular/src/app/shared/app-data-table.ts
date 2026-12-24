@@ -67,6 +67,10 @@ export interface DataTableColumn<T = unknown> {
   /** #632: an icon beside the value and a line beneath it, for the column that names the item. */
   icon?: string;
   description?: (row: T) => string | null | undefined;
+  /** #635: keeps the header for assistive tech only, for a column that shows what it is, as a button does. */
+  headerHidden?: boolean;
+  /** #635: the rows always come in this column's order, which its header shows; it can't be changed. */
+  ordered?: 'ascending' | 'descending';
 }
 
 /**
@@ -106,6 +110,8 @@ export interface RowAction<T = unknown> {
  * lists share: one "Filter goals" box on the left with the page's own filters beside it, the rows in
  * a panel with the count under them, and separate empty, no-match and load-error states. The table
  * then filters, sorts and pages by that state instead of its own. Without `[list]` nothing changes.
+ * A list can also put its rows under headings with `[rowGroup]`, a panel between the filters and the
+ * rows in the `[filterPanel]` slot, and a line below the rows in the `[tableNote]` slot (#635).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -133,6 +139,7 @@ export interface RowAction<T = unknown> {
         </p-iconfield>
         <ng-container [ngTemplateOutlet]="controls" />
       </div>
+      <ng-content select="[filterPanel]" />
     } @else if (showToolbar) {
       <div class="dt-toolbar">
         @if (title) { <h2 class="rq-section-title dt-title">{{ title }}</h2> }
@@ -192,7 +199,13 @@ export interface RowAction<T = unknown> {
                 {{ col.header }} <p-sortIcon [field]="col.field" />
               </th>
             } @else {
-              <th [class]="col.class ?? ''">{{ col.header }}</th>
+              <th [class]="col.class ?? ''" [attr.aria-sort]="col.ordered">
+                <span [class.rq-visually-hidden]="col.headerHidden">{{ col.header }}</span>
+                @if (col.ordered; as order) {
+                  <i class="dt-ordered pi" [class.pi-arrow-down]="order === 'descending'"
+                     [class.pi-arrow-up]="order === 'ascending'" aria-hidden="true"></i>
+                }
+              </th>
             }
           }
           @if (hasRowActions) {
@@ -201,8 +214,13 @@ export interface RowAction<T = unknown> {
         </tr>
       </ng-template>
 
-      <ng-template #body let-row>
-        <tr class="dt-row" [class.dt-row--clickable]="rowClickable"
+      <ng-template #body let-row let-index="rowIndex">
+        @if (headings()[index]; as heading) {
+          <tr class="dt-group" [attr.data-testid]="testid + '-group'">
+            <td [attr.colspan]="totalColumns"><h2 class="dt-group-heading">{{ heading }}</h2></td>
+          </tr>
+        }
+        <tr class="dt-row" [class]="rowClass?.(row) ?? ''" [class.dt-row--clickable]="rowClickable"
             [attr.data-testid]="rowTestid" (click)="rowClickable && rowClick.emit(row)">
           @if (selectable) {
             <td class="dt-select-col" (click)="$event.stopPropagation()">
@@ -272,6 +290,7 @@ export interface RowAction<T = unknown> {
     }
     </div>
     }
+    @if (list) { <ng-content select="[tableNote]" /> }
 
     <ng-template #emptyState>
       @if (emptyTemplate) {
@@ -326,6 +345,11 @@ export interface RowAction<T = unknown> {
     .dt-item-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
       max-width: 60ch; margin: 2px 0 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
     .dt-loading { padding: var(--rq-space-4); }
+    .dt-ordered { margin-left: var(--rq-space-1); font-size: 0.75em; }
+    :host ::ng-deep .p-datatable-tbody > tr.dt-group, :host ::ng-deep .p-datatable-tbody > tr.dt-group:hover {
+      background: color-mix(in srgb, var(--p-primary-color) 3%, var(--rq-card-bg)); }
+    .dt-group-heading { margin: 0; font-size: var(--rq-text-body-size); font-weight: var(--rq-font-weight-semibold);
+      line-height: var(--rq-text-body-line); color: var(--p-text-secondary-color); }
     .dt-footer { display: flex; flex-wrap: wrap; flex: none; align-items: center; justify-content: space-between;
       gap: var(--rq-space-2); min-height: 2.75rem; padding: 0 var(--rq-space-4);
       border-top: 1px solid var(--rq-card-border); color: var(--p-text-secondary-color); }
@@ -340,6 +364,7 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   private readonly totalInput = signal<number | null>(null);
   private readonly filterFieldsInput = signal<string[] | undefined>(undefined);
   private readonly listInput = signal<ListState | null>(null);
+  private readonly rowGroupInput = signal<((row: T) => string) | null>(null);
 
   /** Rows to render (loaded client-side; search/sort/paginate are client-side). */
   @Input() set value(rows: T[]) { this.valueInput.set(rows); }
@@ -390,6 +415,13 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   @Input() rowSelectLabel: ((row: T) => string) | null = null;
   /** #632: a row's name, for its actions; defaults to the first column's value. */
   @Input() rowLabel: ((row: T) => string) | null = null;
+  /**
+   * #635: with `[list]`, the heading a row comes under. Rows that share one must be next to each other;
+   * the heading is shown above the first of them, and again at the top of each page.
+   */
+  @Input() set rowGroup(group: ((row: T) => string) | null) { this.rowGroupInput.set(group); }
+  /** #635: a class for a row, such as one that marks it as chosen. */
+  @Input() rowClass: ((row: T) => string) | null = null;
   /** Whether whole-row click opens (emits rowClick) and shows a pointer cursor. */
   @Input() rowClickable = true;
   /** Row identity key, required for stable selection. */
@@ -475,6 +507,13 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
     Math.min(this.listInput()?.page() ?? 1, Math.max(1, Math.ceil(this.matches().length / this.rowsInput()))));
   readonly pageRows = computed(() =>
     this.matches().slice((this.page() - 1) * this.rowsInput(), this.page() * this.rowsInput()));
+  /** #635: the heading above each row on the page, or null when it comes under the one before it. */
+  readonly headings = computed<(string | null)[]>(() => {
+    const group = this.rowGroupInput();
+    if (!group || !this.listInput()) return [];
+    const headings = this.pageRows().map(group);
+    return headings.map((heading, i) => heading === headings[i - 1] ? null : heading);
+  });
   /** The URL's sort when its column can be sorted by, else the list's own. */
   readonly sort = computed<ListSort | null>(() => {
     const sort = this.listInput()?.sort() ?? null;
@@ -569,7 +608,7 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   }
 
   /** The row's link, or the filter box when the row isn't on the page (or none was opened). */
-  private focusRow(row: unknown): void {
+  focusRow(row: unknown): void {
     const links = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('a[data-row]'));
     const link = row == null ? undefined : links.find(a => a.dataset['row'] === String(row));
     (link ?? this.filterBox?.nativeElement)?.focus();
@@ -629,9 +668,9 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   }
 }
 
-/** Text to compare with a filter: lower case, without accents. */
+/** Text to compare with a filter: lower case, without accents, and with a plain space for any other (#635). */
 function foldText(value: unknown): string {
-  return value == null ? '' : String(value).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  return value == null ? '' : String(value).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
 const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
