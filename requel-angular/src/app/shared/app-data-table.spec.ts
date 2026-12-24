@@ -57,6 +57,20 @@ describe('AppDataTableComponent (issue #157)', () => {
     expect(seen).toEqual([[ROWS[0]], []]);
   });
 
+  it('marks the link of the row the page has selected, and none without one (#621)', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const { fixture, comp } = make();
+    comp.columns = COLUMNS.map((c, i) => i ? c : { ...c, icon: 'pi pi-flag', link: () => ['/x'] });
+    fixture.detectChanges();
+    const current = () => fixture.nativeElement.querySelectorAll('[aria-current="true"]') as NodeListOf<HTMLElement>;
+    expect(current()).toHaveLength(0);
+    fixture.componentRef.setInput('currentRow', ROWS[1].id);
+    fixture.detectChanges();
+    expect(current()).toHaveLength(1);
+    expect(current()[0].tagName).toBe('A');
+    expect(current()[0].closest('tr')!.textContent).toContain(ROWS[1].name);
+  });
+
   it('renders a header per column and default text cells (incl. dotted paths)', () => {
     const { fixture } = make();
     fixture.detectChanges();

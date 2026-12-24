@@ -2107,10 +2107,14 @@ public class ProjectQueryController {
      * — one C4 view of a system, by the system's id or key (SE-...). 400 for an unknown view or
      * format; 404 for no such project or system, or a view the system doesn't have (an external
      * system, or a container view of one with no containers); 403 without read access.
+     *
+     * <p>#621: with {@code interactive=true} the answer also has the drawing the Model page selects
+     * in and its {@code nodes}; Mermaid only, so any other format is a 400.
      */
     @GetMapping("/{name}/diagrams/c4")
     public ResponseEntity<?> getC4View(@PathVariable String name, @RequestParam String system,
-            @RequestParam(required = false) String view, @RequestParam(required = false) String format) {
+            @RequestParam(required = false) String view, @RequestParam(required = false) String format,
+            @RequestParam(defaultValue = "false") boolean interactive) {
         try {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
@@ -2124,9 +2128,18 @@ public class ProjectQueryController {
                 return notFound(element.getName() + " is a " + element.getKind().name().toLowerCase()
                         + ", not a system: system takes the id or key (SE-...) of one of its systems.");
             }
-            return ResponseEntity.ok(c4DiagramService.view(project, element,
-                    view == null || view.isBlank() ? com.rreganjr.requel.service.api.dto.DiagramDto.CONTEXT : view,
-                    format));
+            String type = view == null || view.isBlank()
+                    ? com.rreganjr.requel.service.api.dto.DiagramDto.CONTEXT : view;
+            if (!interactive) {
+                return ResponseEntity.ok(c4DiagramService.view(project, element, type, format));
+            }
+            if (format != null && !format.isBlank()
+                    && !com.rreganjr.requel.service.api.dto.DiagramDto.MERMAID.equalsIgnoreCase(format)) {
+                return ResponseEntity.badRequest().body(Map.of("error",
+                        "An interactive view is Mermaid: leave format out, or use "
+                                + com.rreganjr.requel.service.api.dto.DiagramDto.MERMAID + "."));
+            }
+            return ResponseEntity.ok(c4DiagramService.drawing(project, element, type));
         } catch (com.rreganjr.requel.service.query.diagram.C4DiagramService.NoSuchViewException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
         } catch (IllegalArgumentException e) {
@@ -2136,6 +2149,11 @@ public class ProjectQueryController {
         } catch (AuthorizationException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+    }
+
+    /** One C4 view as the gateway gives it: the diagram's text, with nothing to select in. */
+    public ResponseEntity<?> getC4View(String name, String system, String view, String format) {
+        return getC4View(name, system, view, format, false);
     }
 
     /** #585: GET /api/projects/{name}/diagrams/c4/views — the C4 views there are. */

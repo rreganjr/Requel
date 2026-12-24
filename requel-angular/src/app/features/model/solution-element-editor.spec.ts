@@ -20,9 +20,11 @@
  */
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { MoveElementDialogComponent } from './move-element-dialog';
 import { SolutionElementEditorComponent } from './solution-element-editor';
 import { SolutionElementService } from '../../core/solution-element.service';
 import { ModelRelationshipService } from '../../core/model-relationship.service';
@@ -181,12 +183,14 @@ describe('SolutionElementEditorComponent (#584)', () => {
     expect(comp.canSave()).toBe(false);
   });
 
-  it('offers only the parents the rules allow, and moves there', async () => {
-    await render();
-    expect(comp.moveOptions()).toEqual([{ label: 'Mail (System)', value: 4 }]);
-    comp.openMove();
-    comp.moveTarget.set(4);
-    await comp.onMove();
+  it('offers only the parents the rules allow, moves there and reads the element again', async () => {
+    const el = await render();
+    (q(el, 'element-move')!.querySelector('button') as HTMLButtonElement).click();
+    const dialog = fixture.debugElement.query(By.directive(MoveElementDialogComponent)).componentInstance as MoveElementDialogComponent;
+    expect(dialog.visible()).toBe(true);
+    expect(dialog.options()).toEqual([{ label: 'Mail (System)', value: 4 }]);
+    dialog.target.set(4);
+    await dialog.move();
     expect(commands.execute).toHaveBeenCalledWith('MoveSolutionElement',
       { projectName: 'proj1', solutionElementId: 2, parentId: 4 });
     expect(elements.getElement).toHaveBeenCalledTimes(2);
@@ -223,6 +227,25 @@ describe('SolutionElementEditorComponent (#584)', () => {
     expect(commands.execute).toHaveBeenCalledWith('DeleteSolutionElement',
       { projectName: 'proj1', solutionElementId: 2, version: 3 });
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model']);
+  });
+
+  it('#621: goes back to the Model page as it was left, and passes that on to a child', async () => {
+    const state = { listUrl: '/projects/proj1/model?tab=elements&item=SE-7Q2K9M' };
+    history.replaceState(state, '');
+    try {
+      fixture.destroy();
+      fixture = TestBed.createComponent(SolutionElementEditorComponent);
+      comp = fixture.componentInstance;
+      await render();
+      comp.onAddChild();
+      expect(router.navigate).toHaveBeenLastCalledWith(['/projects', 'proj1', 'model', 'elements', 'new'],
+        { queryParams: { kind: 'COMPONENT', parentId: 2 }, state });
+      comp.onBack();
+      expect(router.navigate).toHaveBeenLastCalledWith(['/projects', 'proj1', 'model'],
+        { queryParams: { tab: 'elements', item: 'SE-7Q2K9M' }, state: { returning: true } });
+    } finally {
+      history.replaceState(null, '');
+    }
   });
 
   it('#648: opens by key, and reads by the id after that', async () => {

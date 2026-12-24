@@ -37,6 +37,14 @@ describe('The way back to a list (#632)', () => {
     });
   });
 
+  it('#621: is the Model page too, where it was left', () => {
+    expect(listReturn(router, '/projects/P/model?tab=findings&item=SE-7Q2K9M', 'P')).toEqual({
+      section: 'model', label: 'Model', commands: ['/projects', 'P', 'model'],
+      queryParams: { tab: 'findings', item: 'SE-7Q2K9M' },
+    });
+    expect(listReturn(router, '/projects/P/model/elements/SE-7Q2K9M', 'P')).toBeNull();
+  });
+
   it.each([
     null, undefined, 7, '', 'goals', 'https://evil.example/projects/P/goals', '//evil.example', 'javascript:alert(1)',
     '//evil.example/projects/P/goals', '/\\evil.example', '/projects/Other/goals', '/projects/P', '/projects/P/goals/1',

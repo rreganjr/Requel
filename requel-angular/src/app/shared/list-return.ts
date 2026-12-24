@@ -22,6 +22,8 @@ import { Params, Router } from '@angular/router';
 
 /** The project lists a user can return to, by URL segment, with the name a return link uses. */
 const LIST_LABELS: ReadonlyMap<string, string> = new Map([
+  // #621: not a list, but its items' editors go back to it in the same way.
+  ['model', 'Model'],
   ['goals', 'Goals'],
   ['use-cases', 'Use cases'],
   ['stories', 'Stories'],

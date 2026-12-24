@@ -56,6 +56,7 @@ import { SolutionElementDto } from '../../models/solution-element';
 import { forbiddenEnds } from './model-rules';
 import { AutoGrowDirective } from '../../shared/auto-grow';
 import { ItemRef, itemRef } from '../../shared/entity-routes';
+import { carriedListState, returnToList } from '../../shared/list-return';
 
 const STALE_VERSION_MESSAGE =
   'This relationship was changed elsewhere. Your copy has been refreshed - review the values and continue.';
@@ -179,7 +180,7 @@ const STALE_VERSION_MESSAGE =
     <ng-template #endView let-end let-which="which">
       @if (end) {
         @if (endLink(end); as link) {
-          <a class="entity-link" [attr.data-testid]="'relationship-' + which" [routerLink]="link">{{ end.name }}</a>
+          <a class="entity-link" [attr.data-testid]="'relationship-' + which" [state]="modelState" [routerLink]="link">{{ end.name }}</a>
         } @else {
           <span [attr.data-testid]="'relationship-' + which">{{ end.name }}</span>
         }
@@ -258,6 +259,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
   private pageRef: ItemRef | null = null;
   version: number | null = null;
   projectName = '';
+  /** #621: where on the Model page this was opened from, kept while moving between its editors. */
+  protected readonly modelState = carriedListState();
   private sseBound = false;
   useCaseRemoveAria = (u: EntityReferenceDto): string => 'Remove use case ' + u.name;
   trackById = (r: EntityReferenceDto) => r.id;
@@ -590,7 +593,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
       if (this.isNew()) {
         this.projectService.notifyTreeChanged();
         if (saved) {
-          this.router.navigate(['/projects', this.projectName, 'model', 'relationships', saved.entityKey ?? saved.id], { replaceUrl: true });
+          this.router.navigate(['/projects', this.projectName, 'model', 'relationships', saved.entityKey ?? saved.id],
+            { replaceUrl: true, state: this.modelState });
         }
         return;
       }
@@ -656,7 +660,7 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
         if (result.success) {
           this.projectService.notifyTreeChanged();
           this.form.markAsPristine();
-          this.router.navigate(['/projects', this.projectName, 'model']);
+          returnToList(this.router, this.projectName, 'model');
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }
@@ -665,6 +669,6 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
   }
 
   onBack(): void {
-    this.router.navigate(['/projects', this.projectName, 'model']);
+    returnToList(this.router, this.projectName, 'model');
   }
 }

@@ -88,7 +88,7 @@ introduced it.
 
 | Component | Selector | When to use | Origin |
 |-----------|----------|-------------|--------|
-| `AppDataTableComponent` | `app-data-table` | Any list/table surface: sortable columns, client search, paginator, row actions, empty state, and real name links (`link` column). Used by all list pages. With `[list]` it takes on the project lists' layout and URL state (see below). | #157 (N4), links #129, #632 |
+| `AppDataTableComponent` | `app-data-table` | Any list/table surface: sortable columns, client search, paginator, row actions, empty state, and real name links (`link` column). Used by all list pages. With `[list]` it takes on the project lists' layout and URL state (see below). `[currentRow]` marks the link of the row the page has selected. | #157 (N4), links #129, #632, #621 |
 | `ListNoMatchComponent` | `app-list-no-match` | What a project list shows when its filters match nothing: clear them, or search the project for the text. Rendered by `app-data-table`. | #632 |
 | `RelationshipSectionComponent` | `app-relationship-section` | An add/list/remove block for linked entities in an editor (header + Add + row list + remove). Owns focus return + status announce. `layout="rows"` is the look of the redesigned item pages: a panel with one link per item, from `rowText`, `rowLink`, `rowMeta` and `rowIcon` instead of a `#row` template, and a `headerAction` slot. | #130 (2.3), #625 |
 | `AppCardComponent` | `app-card` | The content-surface/card wrapper for a panel or form section. | #156 (N3) |

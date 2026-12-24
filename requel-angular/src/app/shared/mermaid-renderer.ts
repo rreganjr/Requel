@@ -19,10 +19,12 @@
  *
  */
 import { InjectionToken } from '@angular/core';
+import type { MermaidConfig } from 'mermaid';
 
 /** #576: draws Mermaid text as an SVG string. */
 export interface MermaidRenderer {
-  render(text: string, dark: boolean): Promise<string>;
+  /** #621: `look` is a drawing's own theme and spacing, over the app's light or dark one. */
+  render(text: string, dark: boolean, look?: MermaidConfig): Promise<string>;
 }
 
 type MermaidApi = typeof import('mermaid').default;
@@ -37,12 +39,14 @@ let nextId = 0;
 export class LazyMermaidRenderer implements MermaidRenderer {
   private lib: Promise<MermaidApi> | null = null;
 
-  async render(text: string, dark: boolean): Promise<string> {
+  async render(text: string, dark: boolean, look: MermaidConfig = {}): Promise<string> {
     const mermaid = await this.load();
+    // Every render sets the whole configuration: Mermaid starts from its defaults each time.
     mermaid.initialize({
+      theme: dark ? 'dark' : 'default',
+      ...look,
       startOnLoad: false,
       securityLevel: 'strict',
-      theme: dark ? 'dark' : 'default',
     });
     const id = `rq-mermaid-${++nextId}`;
     try {

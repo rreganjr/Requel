@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.service.api.dto;
 
+import java.util.List;
+
 /**
  * #585: a C4 view there is: a system context view of a system the project builds, or the
  * container view of one that has containers.
@@ -27,6 +29,8 @@ package com.rreganjr.requel.service.api.dto;
  * @param system the system the view is about
  * @param type   {@link DiagramDto#CONTEXT} or {@link DiagramDto#CONTAINER}
  * @param title  "System context: Shop", "Containers: Shop"
+ * @param items  #621: the elements, actors and relationships the view shows, so the app knows which
+ *               view to open for one. A relationship is here only when a line stands for it alone
  */
-public record C4ViewDto(EntityReferenceDto system, String type, String title) {
+public record C4ViewDto(EntityReferenceDto system, String type, String title, List<EntityReferenceDto> items) {
 }

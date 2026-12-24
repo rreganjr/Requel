@@ -572,6 +572,18 @@ describe('ActorEditorComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors']);
   });
 
+  it('#621: goes back to the Model page when it was opened from there', () => {
+    history.replaceState({ listUrl: '/projects/proj1/model?view=container&item=AC-7Q2K9M' }, '');
+    try {
+      comp.projectName = 'proj1';
+      comp.onBack();
+      expect(router.navigate).toHaveBeenLastCalledWith(['/projects', 'proj1', 'model'],
+        { queryParams: { view: 'container', item: 'AC-7Q2K9M' }, state: { returning: true } });
+    } finally {
+      history.replaceState(null, '');
+    }
+  });
+
   it('hasUnsavedChanges() reflects the form dirty state', () => {
     expect(comp.hasUnsavedChanges()).toBe(false);
     comp.detailsForm.markAsDirty();

@@ -24,10 +24,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.ActorKind;
@@ -93,6 +95,10 @@ public final class C4Workspace {
 	private final Map<String, ProjectOrDomainEntity> requelByElementId = new HashMap<>();
 	private final Map<String, ModelRelationship> requelByRelationshipId = new HashMap<>();
 	private final Map<Long, Element> byElementId = new HashMap<>();
+	private final Map<Long, Element> byActorId = new HashMap<>();
+	private final List<ModelRelationship> relationships = new ArrayList<>();
+	/** #621: a relationship whose line Structurizr had already implied, by that line's id. */
+	private final Map<String, ModelRelationship> takenOverByRelationshipId = new HashMap<>();
 	private final List<View> views = new ArrayList<>();
 
 	private C4Workspace(Workspace workspace) {
@@ -116,6 +122,46 @@ public final class C4Workspace {
 	/** The relationship a Structurizr relationship was built from, or null for an implied one. */
 	public ModelRelationship requelRelationship(Relationship relationship) {
 		return requelByRelationshipId.get(relationship.getId());
+	}
+
+	/**
+	 * #621: the relationships a line in a view stands for. A line built from a relationship stands for
+	 * that one, and so does one implied before the relationship between the same two was added, with the
+	 * same text. Any other line Structurizr implied stands for every relationship between the two elements, or
+	 * things inside them, that has no line of its own between the two.
+	 */
+	public List<ModelRelationship> relationshipsOn(Relationship line) {
+		ModelRelationship own = ownLine(line);
+		if (own != null) {
+			return List.of(own);
+		}
+		Set<Long> withTheirOwnLine = new HashSet<>();
+		for (Relationship r : workspace.getModel().getRelationships()) {
+			ModelRelationship drawn = ownLine(r);
+			if (drawn != null && r.getSource().equals(line.getSource())
+					&& r.getDestination().equals(line.getDestination())) {
+				withTheirOwnLine.add(drawn.getId());
+			}
+		}
+		return relationships.stream().filter(r -> !withTheirOwnLine.contains(r.getId())
+				&& isIn(elementFor(r.getFrom()), line.getSource())
+				&& isIn(elementFor(r.getTo()), line.getDestination())).toList();
+	}
+
+	/** The relationship that is drawn as this line, or null for a line that only follows from others. */
+	private ModelRelationship ownLine(Relationship line) {
+		ModelRelationship built = requelRelationship(line);
+		return built != null ? built : takenOverByRelationshipId.get(line.getId());
+	}
+
+	/** Whether an element is this one or somewhere inside it. */
+	private static boolean isIn(Element element, Element outer) {
+		for (Element e = element; e != null; e = e.getParent()) {
+			if (e.equals(outer)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** The view of this kind about this system, or null when there is none. */
@@ -158,13 +204,17 @@ public final class C4Workspace {
 				SoftwareSystem system = model.addSoftwareSystem(name, description);
 				system.addTags(EXTERNAL);
 				c4.remember(system, actor);
+				c4.byActorId.put(actor.getId(), system);
 			} else {
-				c4.remember(model.addPerson(name, description), actor);
+				Person person = model.addPerson(name, description);
+				c4.remember(person, actor);
+				c4.byActorId.put(actor.getId(), person);
 			}
 		}
 		for (ModelRelationship r : relationships) {
 			c4.addRelationship(r);
 		}
+		c4.relationships.addAll(relationships);
 		c4.addViews(project);
 		return c4;
 	}
@@ -208,9 +258,7 @@ public final class C4Workspace {
 		if (end instanceof SolutionElement e) {
 			return byElementId.get(e.getId());
 		}
-		return requelByElementId.entrySet().stream()
-				.filter(entry -> entry.getValue() instanceof Actor a && a.getId().equals(end.getId()))
-				.map(entry -> workspace.getModel().getElement(entry.getKey())).findFirst().orElse(null);
+		return byActorId.get(end.getId());
 	}
 
 	private void addRelationship(ModelRelationship r) {
@@ -227,6 +275,13 @@ public final class C4Workspace {
 			requelByRelationshipId.put(added.getId(), r);
 			if (r.getEntityKey() != null) {
 				added.addProperty(KEY_PROPERTY, r.getEntityKey());
+			}
+		} else {
+			// Structurizr won't add a second line with the same text between the same two. When the
+			// first was implied by something inside them, this relationship is what the line says.
+			Relationship there = from.getEfferentRelationshipWith(to, description);
+			if (there != null && requelRelationship(there) == null) {
+				takenOverByRelationshipId.putIfAbsent(there.getId(), r);
 			}
 		}
 	}
