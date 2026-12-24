@@ -20,9 +20,14 @@
  */
 package com.rreganjr.requel.project;
 
-/** #503: what the reviewer decided about an import candidate. */
+/**
+ * #503: what the reviewer decided about an import candidate, and #619 whether an apply that kept
+ * the rest of the session finished with it.
+ */
 public enum ImportCandidateDecision {
 	PENDING,
 	ACCEPTED,
-	REJECTED
+	REJECTED,
+	/** #619: applied. Set by the apply, never by a reviewer, and final. */
+	APPLIED
 }

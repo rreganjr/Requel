@@ -40,6 +40,11 @@ export class FormWizardPage {
     return this.page.getByTestId('wizard-cancel').locator('button');
   }
 
+  /** #619: Back, in the New project wizard, whose steps are in a row above the panel. */
+  backButton() {
+    return this.page.getByTestId('wizard-back').locator('button');
+  }
+
   error() {
     return this.page.getByTestId('wizard-error');
   }
@@ -70,8 +75,8 @@ export class FormWizardPage {
     await expect(this.continueButton()).toBeDisabled();
   }
 
-  /** The Continue button reads "Done" on the last step. */
-  async expectContinueLabel(label: 'Continue' | 'Done'): Promise<void> {
+  /** The Continue button reads "Done" on the last step, unless the step names what it does. */
+  async expectContinueLabel(label: string): Promise<void> {
     await expect(this.continueButton()).toContainText(label);
   }
 

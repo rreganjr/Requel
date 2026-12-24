@@ -76,6 +76,15 @@ export class AppWizardStepComponent {
   /** Skippable step: Continue is never blocked and no completion is required. */
   @Input() optional = false;
 
+  /** #619: the panel's heading; the step's label when empty. */
+  @Input() heading = '';
+
+  /** #619: a line under the panel's heading. */
+  @Input() description = '';
+
+  /** #619: what Continue says on this step; "Continue", or "Done" on the last, when empty. */
+  @Input() continueLabel = '';
+
   /** The step's body, supplied as the child `<ng-template>`. */
   @ContentChild(TemplateRef) content?: TemplateRef<unknown>;
 }
@@ -141,7 +150,7 @@ export interface WizardCommitRequest {
   imports: [ButtonModule, NgTemplateOutlet, AppCardComponent],
   template: `
     <app-card>
-      <div class="app-wizard">
+      <div class="app-wizard" [class.is-top]="layout === 'top'">
         <nav class="app-wizard-nav" [attr.aria-label]="navLabel">
           <ol class="app-wizard-steps">
             @for (step of stepList(); track step.key; let i = $index) {
@@ -193,8 +202,11 @@ export interface WizardCommitRequest {
               tabindex="-1"
               [attr.data-testid]="'wizard-panel-' + step.key"
             >
-              {{ step.label }}
+              {{ step.heading || step.label }}
             </h2>
+            @if (step.description) {
+              <p class="app-wizard-panel-description">{{ step.description }}</p>
+            }
 
             @if (errorMessage()) {
               <p class="app-wizard-error" role="alert" data-testid="wizard-error">
@@ -205,16 +217,29 @@ export interface WizardCommitRequest {
             <ng-container [ngTemplateOutlet]="step.content ?? null" />
 
             <div class="app-wizard-footer">
+              @if (layout === 'top' && activeIndex() > 0) {
+                <p-button
+                  label="Back"
+                  icon="pi pi-chevron-left"
+                  severity="secondary"
+                  [text]="true"
+                  [disabled]="busy()"
+                  data-testid="wizard-back"
+                  (onClick)="onBack()"
+                />
+              } @else {
+                <p-button
+                  label="Cancel"
+                  severity="secondary"
+                  [text]="true"
+                  [disabled]="busy()"
+                  data-testid="wizard-cancel"
+                  (onClick)="onCancel()"
+                />
+              }
               <p-button
-                label="Cancel"
-                severity="secondary"
-                [text]="true"
-                [disabled]="busy()"
-                data-testid="wizard-cancel"
-                (onClick)="onCancel()"
-              />
-              <p-button
-                [label]="isLastStep(activeIndex()) ? 'Done' : 'Continue'"
+                [label]="step.continueLabel || (isLastStep(activeIndex()) ? 'Done' : 'Continue')"
+                [icon]="layout === 'top' ? 'pi pi-arrow-right' : ''"
                 [disabled]="!canContinue(step)"
                 [loading]="busy()"
                 data-testid="wizard-continue"
@@ -299,6 +324,26 @@ export interface WizardCommitRequest {
       margin-top: var(--rq-space-6);
     }
 
+    .app-wizard-panel-description { margin: calc(-1 * var(--rq-space-3)) 0 var(--rq-space-4);
+      color: var(--p-text-secondary-color); }
+
+    /* #619: the steps in a row above the panel, each with a bar under it. */
+    .is-top { grid-template-columns: 1fr; }
+    .is-top .app-wizard-steps { display: flex; flex-wrap: wrap; gap: var(--rq-space-2) var(--rq-space-4); }
+    .is-top .app-wizard-step { flex: 1 1 9rem; margin: 0; }
+    .is-top .app-wizard-step-button { align-items: center; height: 100%; border-radius: 0;
+      border-bottom: 2px solid var(--rq-card-border); }
+    .is-top .app-wizard-step-button.is-complete { border-bottom-color: var(--rq-tag-success-fg); }
+    .is-top .app-wizard-step-button.is-active { background: none; border-bottom-color: var(--p-primary-color);
+      color: var(--p-primary-color); }
+    .is-top .is-active .app-wizard-step-marker { background: var(--p-primary-color);
+      color: var(--p-primary-contrast-color); }
+    .is-top .app-wizard-step-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--rq-space-2); }
+    .is-top .app-wizard-panel-title { font-size: var(--rq-text-heading-size); font-weight: var(--rq-font-weight-bold);
+      letter-spacing: -0.02em; }
+    .is-top .app-wizard-footer { justify-content: space-between; padding-top: var(--rq-space-4);
+      border-top: 1px solid var(--rq-card-border); }
+
     @container (max-width: 40rem) {
       .app-wizard { grid-template-columns: 1fr; }
     }
@@ -320,6 +365,9 @@ export class AppFormWizardComponent implements AfterContentInit {
 
   /** Accessible name for the step nav. */
   @Input() navLabel = 'Steps';
+
+  /** #619: the steps beside the panel, or in a row above it with Back in place of Cancel after the first. */
+  @Input() layout: 'side' | 'top' = 'side';
 
   /** Fires on Continue. See {@link WizardCommitRequest}. */
   @Output() stepCommit = new EventEmitter<WizardCommitRequest>();
@@ -473,6 +521,24 @@ export class AppFormWizardComponent implements AfterContentInit {
       return;
     }
     this.cancelled.emit();
+  }
+
+  /** #619: to the step before. Nothing entered is lost: the host holds it. */
+  onBack(): void {
+    const previous = this.stepList()[this.activeIndex() - 1];
+    if (previous && !this.busy()) {
+      this.goTo(previous.key);
+    }
+  }
+
+  /**
+   * #619: open a step to fix what a later step's commit was refused for, and say why there. Ends
+   * the commit in flight, as {@link WizardCommitRequest.fail} does.
+   */
+  returnTo(key: string, message: string): void {
+    this.busy.set(false);
+    this.goTo(key);
+    this.errorMessage.set(message);
   }
 
   /** Step-nav activation (click, Enter, Space). Locked steps are inert. */

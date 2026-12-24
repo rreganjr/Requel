@@ -59,15 +59,22 @@ describe('importAttention (#609)', () => {
     expect(text({ mode: 'MODEL', pending: 1 })).toBe('Proposed model ready to review | Brief · 1 candidate pending | Review import');
   });
 
-  it('says accepted candidates still have to be applied', () => {
-    expect(text({ accepted: 4 })).toBe('Import not applied yet | Brief · 4 accepted candidates to apply | Apply import');
-    expect(text({ accepted: 1 })).toBe('Import not applied yet | Brief · 1 accepted candidate to apply | Apply import');
+  it('says included candidates still have to be applied', () => {
+    expect(text({ accepted: 4 })).toBe('Import not applied yet | Brief · 4 included candidates to apply | Apply import');
+    expect(text({ accepted: 1 })).toBe('Import not applied yet | Brief · 1 included candidate to apply | Apply import');
+  });
+
+  it('#619: says when all that is left is what an apply could not finish', () => {
+    expect(text({ status: 'APPLIED', pending: 0, accepted: 2, unresolved: 2 }))
+      .toBe('Import partly applied | Brief · 2 candidates to resolve | Resolve import');
+    expect(text({ pending: 3, accepted: 1, unresolved: 1 })).toContain('3 candidates pending');
+    expect(text({ pending: 3, accepted: 3, unresolved: 1 })).toContain('2 included candidates to apply');
   });
 
   it('#614: counts only the candidates that would change something', () => {
     expect(text({ pending: 5, unchangedPending: 3 })).toContain('2 candidates pending');
     expect(text({ pending: 5, accepted: 3, unchangedPending: 5, unchangedAccepted: 1 }))
-      .toContain('2 accepted candidates to apply');
+      .toContain('2 included candidates to apply');
     expect(text({ pending: 5, accepted: 2, unchangedPending: 1, unchangedAccepted: 2 })).toContain('4 candidates pending');
   });
 });
@@ -223,14 +230,18 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     httpGet = answer({ '/imports': [
       { id: 7, sourceTitle: 'Acme', status: 'READY', pending: 17, accepted: 0, mode: 'PROPOSE' },
       { id: 8, sourceTitle: 'Old', status: 'EXTRACTING', pending: 0, accepted: 0, mode: 'EXTRACT' },
-      { id: 9, sourceTitle: 'Spec.pdf', status: 'READY', pending: 0, accepted: 2, mode: 'EXTRACT' }] });
+      { id: 9, sourceTitle: 'Spec.pdf', status: 'READY', pending: 0, accepted: 2, mode: 'EXTRACT' },
+      { id: 10, sourceTitle: 'Rules', status: 'APPLIED', pending: 0, accepted: 1, unresolved: 1, mode: 'EXTRACT' },
+      { id: 11, sourceTitle: 'Done', status: 'APPLIED', pending: 0, accepted: 0, applied: 3, mode: 'EXTRACT' }] });
     const { el } = await shown();
     const rows = Array.from(el.querySelectorAll('[data-testid="workspace-import-row"]'));
     expect(rows.map(r => r.querySelector('.attention-title')!.textContent)).toEqual(
-      ['Draft from your idea ready to review', 'Import not applied yet']);
+      ['Draft from your idea ready to review', 'Import not applied yet', 'Import partly applied']);
     const links = rows.map(r => r.querySelector('a')!);
-    expect(links.map(a => a.getAttribute('href'))).toEqual(['/projects/Acme/imports/7', '/projects/Acme/imports/9']);
-    expect(links.map(a => a.getAttribute('aria-label'))).toEqual(['Review import: Acme', 'Apply import: Spec.pdf']);
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/projects/Acme/imports/7', '/projects/Acme/imports/9',
+      '/projects/Acme/imports/10']);
+    expect(links.map(a => a.getAttribute('aria-label'))).toEqual(['Review import: Acme', 'Apply import: Spec.pdf',
+      'Resolve import: Rules']);
   });
 
   it('lists all 11 artifact types in order with their counts, zeros included (#615)', async () => {
@@ -251,12 +262,14 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(at('workspace-traceability')!.getAttribute('href')).toBe('/projects/Acme/traceability');
   });
 
-  it('starts Project tools with import and export, then the other tools in order (#615)', async () => {
+  it('starts Project tools with the three ways to add content, then the other tools in order (#615, #619)', async () => {
     const { el, at } = await shown();
-    expect(Array.from(el.querySelectorAll('.tool-name')).map(n => n.textContent)).toEqual(['Import requirements',
-      'Export project XML', 'Baselines', 'Assistants', 'Domains', 'Corpus analysis', 'References',
-      'Project notes & issues']);
+    expect(Array.from(el.querySelectorAll('.tool-name')).map(n => n.textContent)).toEqual(['Import from a document',
+      'Expand from an idea', 'Add a domain', 'Export project XML', 'Baselines', 'Assistants', 'Corpus analysis',
+      'References', 'Project notes & issues']);
     expect(at('workspace-import')!.getAttribute('href')).toBe('/projects/Acme/imports');
+    expect(at('workspace-import-idea')!.getAttribute('href')).toBe('/projects/Acme/imports?mode=idea');
+    expect(at('workspace-tool-domains')!.textContent).toContain('Add a domain');
     expect(at('workspace-baselines')!.getAttribute('href')).toBe('/projects/Acme/baselines');
   });
 

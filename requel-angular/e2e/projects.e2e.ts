@@ -9,6 +9,7 @@ import {
   exportProjectXml,
 } from './fixtures/api-helper';
 import { LoginPage } from './pages/LoginPage';
+import { NewProjectPage } from './pages/NewProjectPage';
 import { ProjectsPage, ProjectEditorPage } from './pages/ProjectsPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
 import * as fs from 'fs';
@@ -332,16 +333,19 @@ test.describe('Project management', () => {
     const projectName = `e2e-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const projectsPage = new ProjectsPage(page);
-    const editorPage = new ProjectEditorPage(page);
+    const newProject = new NewProjectPage(page);
 
     await projectsPage.goto();
     await projectsPage.clickNewProject();
 
-    await editorPage.fillName(projectName);
-    await editorPage.fillDescription('Created by E2E test');
-    await editorPage.save();
+    await newProject.wizard.expectActiveStep('start');
+    await newProject.continueTo('details');
+    await newProject.fillName(projectName);
+    await page.locator('#description').fill('Created by E2E test');
+    await newProject.continueTo('tags');
+    await newProject.create();
 
-    // After save on a new project, navigates to /projects/<name>
+    // The last button creates the project and opens /projects/<name>
     await page.waitForURL(`**/projects/${encodeURIComponent(projectName)}`);
 
     await projectsPage.goto();

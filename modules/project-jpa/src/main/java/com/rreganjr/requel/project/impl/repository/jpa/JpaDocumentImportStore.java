@@ -160,6 +160,16 @@ public class JpaDocumentImportStore implements DocumentImportStore {
 	}
 
 	@Override
+	public void markApplied(Long candidateId) {
+		DocumentImportCandidateImpl candidate = candidateId == null ? null
+				: entityManager.find(DocumentImportCandidateImpl.class, candidateId);
+		if (candidate != null) {
+			candidate.setDecision(ImportCandidateDecision.APPLIED);
+			candidate.getSession().touch();
+		}
+	}
+
+	@Override
 	public void setStatus(Long sessionId, DocumentImportStatus status) {
 		findImpl(sessionId).ifPresent(s -> s.changeStatus(status));
 	}
