@@ -27,9 +27,12 @@ public class EntityLockException extends EntityException {
 	static final long serialVersionUID = 0;
 
 	protected static String MSG_STALE_ENTITY = "The %s is out of date.";
-	protected static String MSG_LOCK_ENTITY = "failed to aquire lock.";
+	protected static String MSG_CONCURRENT_UPDATE = "This item is being updated. Try again in a moment.";
 
 	/**
+	 * The caller's version of the entity is old: refused, and never retried (#345). For a race with
+	 * another transaction use {@link #concurrentUpdate}.
+	 *
 	 * @param entityType
 	 * @param entity
 	 * @param actionType
@@ -39,19 +42,25 @@ public class EntityLockException extends EntityException {
 			EntityExceptionActionType actionType) {
 		return new StaleVersionException(entityType, entity, actionType,
 				MSG_STALE_ENTITY,
-				(entityType == null ? "Unknown Type" : entityType.getSimpleName()));
+				(entityType == null ? "item" : entityType.getSimpleName()));
 	}
 
 	/**
-	 * @param entityType
-	 * @param entity
+	 * #659: another transaction got in the way while this one was running: a deadlock, a lock wait,
+	 * or a row it changed first. The caller's version may still be current, so
+	 * {@code RetryOnLockFailuresCommandHandler} runs the command again. The message is what the user
+	 * sees when that doesn't help.
+	 *
+	 * @param cause the database's or Hibernate's own exception, for the log
+	 * @param entityType may be null
+	 * @param entity may be null
 	 * @param actionType
 	 * @return
 	 */
-	public static EntityLockException deadlock(Class<?> entityType, Object entity,
-			EntityExceptionActionType actionType) {
-		return new EntityLockException(entityType, entity, null, null, actionType, MSG_LOCK_ENTITY,
-				entityType.getSimpleName());
+	public static EntityLockException concurrentUpdate(Throwable cause, Class<?> entityType,
+			Object entity, EntityExceptionActionType actionType) {
+		return new EntityLockException(cause, entityType, entity, null, null, actionType,
+				MSG_CONCURRENT_UPDATE);
 	}
 
 	/**

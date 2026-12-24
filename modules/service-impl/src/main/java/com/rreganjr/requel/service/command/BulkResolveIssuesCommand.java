@@ -22,6 +22,7 @@ package com.rreganjr.requel.service.command;
 
 import com.rreganjr.command.CommandMetadata;
 import com.rreganjr.command.CommandMetadataAware;
+import com.rreganjr.command.RunsOnce;
 import com.rreganjr.platform.command.AuthorizableCommand;
 import com.rreganjr.platform.command.AuthorizationRequirement;
 import com.rreganjr.platform.command.AuthorizationRequirement.RequiresStakeholderPermission;
@@ -37,7 +38,8 @@ import com.rreganjr.platform.identity.User;
  * then goes through its own command (ResolveIssue or EditIssue) and that command's permission
  * checks, in its own transaction, via {@link BulkIssueResolver}.
  */
-public class BulkResolveIssuesCommand implements AuthorizableCommand, ProjectScopedCommand, CommandMetadataAware {
+public class BulkResolveIssuesCommand implements AuthorizableCommand, ProjectScopedCommand, CommandMetadataAware,
+        RunsOnce {
 
 	private final BulkIssueResolver resolver;
 	private final BulkResolveIssuesInput input;

@@ -24,6 +24,7 @@ import java.util.function.Function;
 
 import com.rreganjr.command.CommandMetadata;
 import com.rreganjr.command.CommandMetadataAware;
+import com.rreganjr.command.RunsOnce;
 import com.rreganjr.platform.command.AuthorizableCommand;
 import com.rreganjr.platform.command.AuthorizationRequirement;
 import com.rreganjr.platform.command.AuthorizationRequirement.RequiresStakeholderPermission;
@@ -35,10 +36,10 @@ import com.rreganjr.requel.project.ProjectScopedCommand;
  * #503: the document import commands (StartDocumentImport, DecideImportCandidates,
  * ApplyDocumentImport, DiscardDocumentImport): each runs one {@link DocumentImportService}
  * operation on the project, after the handler chain has checked Edit on the project. Applying
- * also authorizes each candidate's own edit.
+ * also authorizes each candidate's own edit, and saves each in its own transaction.
  */
 public class DocumentImportCommand implements AuthorizableCommand, ProjectScopedCommand,
-		CommandMetadataAware {
+		CommandMetadataAware, RunsOnce {
 
 	private final Project project;
 	private final Function<DocumentImportCommand, Object> action;
