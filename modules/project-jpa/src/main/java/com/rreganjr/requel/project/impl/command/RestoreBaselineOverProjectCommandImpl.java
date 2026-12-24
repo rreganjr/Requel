@@ -211,7 +211,8 @@ public class RestoreBaselineOverProjectCommandImpl extends AbstractBaselineComma
 					EntityExceptionActionType.Updating);
 		}
 		Long projectId = project.getId();
-		requireBaseline(baselineId, EntityExceptionActionType.Updating);
+		Baseline baseline = requireBaseline(baselineId, EntityExceptionActionType.Updating);
+		boolean imported = baseline.getDateImported() != null;
 		// Read before the new baseline is taken: pruning may drop this one if it is an old automatic.
 		byte[] xmlGz = getBaselineStore().readXmlGz(projectId, baselineId).orElseThrow();
 		preRestoreBaseline = baselineRecorder.take(project, BaselineTrigger.PRE_RESTORE, null, editedBy);
@@ -226,10 +227,10 @@ public class RestoreBaselineOverProjectCommandImpl extends AbstractBaselineComma
 		getProjectRepository().flushAndClear();
 
 		project = getProjectRepository().get(getProject());
-		setProject(importBaseline(project, xmlGz));
+		setProject(importBaseline(project, xmlGz, imported));
 		getProjectRepository().flush();
 		if (parts.contains(RestorePart.AI_DEFINITIONS)) {
-			switchOffReturningDefinitions(projectId, definitionKeys, editedBy);
+			switchOffReturningDefinitions(projectId, imported ? Set.of() : definitionKeys, editedBy);
 		}
 		recordIgnoredFindings(ignored);
 		restoredCounts = count(getProject());
@@ -282,12 +283,14 @@ public class RestoreBaselineOverProjectCommandImpl extends AbstractBaselineComma
 		}
 	}
 
-	private Project importBaseline(Project project, byte[] xmlGz) throws Exception {
+	private Project importBaseline(Project project, byte[] xmlGz, boolean imported)
+			throws Exception {
 		ImportProjectCommand importCommand = CascadeAuthorizable.cascade(this,
 				getProjectCommandFactory().newImportProjectCommand());
 		importCommand.setEditedBy(getEditedBy());
 		importCommand.setProject(project);
 		importCommand.setRestoreParts(parts);
+		importCommand.setRestoringImportedBaseline(imported);
 		importCommand.setAnalysisEnabled(false); // this command asks for it, once it has committed
 		try (InputStream xml = new GZIPInputStream(new ByteArrayInputStream(xmlGz))) {
 			importCommand.setInputStream(xml);
@@ -393,7 +396,8 @@ public class RestoreBaselineOverProjectCommandImpl extends AbstractBaselineComma
 
 	/**
 	 * Which checks are on isn't in a baseline, so each keeps its switch. A definition the project
-	 * no longer had starts switched off, as an imported one does.
+	 * no longer had starts switched off, as an imported one does; so does every one from an
+	 * imported baseline (#649), whose instructions nobody here has read yet.
 	 */
 	private void switchOffReturningDefinitions(Long projectId, Set<String> before, User editedBy) {
 		if (getAssistantDefinitions() == null || getAssistantSettingsStore() == null) {

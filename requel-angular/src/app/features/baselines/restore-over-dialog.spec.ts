@@ -75,6 +75,22 @@ describe('RestoreOverDialogComponent (#610)', () => {
     fixture.destroy();
   });
 
+  it('says when the baseline came from a file, and that its AI definitions start switched off (#649)', async () => {
+    const local = await open();
+    local.componentInstance.choose('AI_DEFINITIONS', true);
+    local.detectChanges();
+    expect(get('restore-over-imported')).toBeNull();
+    expect(get('restore-ai-imported')).toBeNull();
+    local.destroy();
+    const fixture = await open({ ...BASELINE, importedAt: '2026-12-23T10:00:00Z' });
+    expect(get('restore-over-imported')!.textContent).toContain('imported from a file');
+    expect(get('restore-ai-imported')).toBeNull();
+    fixture.componentInstance.choose('AI_DEFINITIONS', true);
+    fixture.detectChanges();
+    expect(get('restore-ai-imported')!.textContent).toContain('switched off');
+    fixture.destroy();
+  });
+
   it('says when an unnamed baseline was taken', async () => {
     const fixture = await open({ ...BASELINE, name: null });
     expect(get('restore-over-dialog')!.textContent).toContain('the baseline taken');

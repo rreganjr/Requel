@@ -64,8 +64,10 @@ public class GatewayPolicyConfig {
             // #500: baselines. Restore creates a project, gated like import by createProjects.
             "CreateBaseline", "EditBaseline", "DeleteBaseline", "RestoreBaseline",
             // #610: Project[Delete], like DeleteProject; input-guarded, so it can't restore
-            // stakeholders, which would change who has access
+            // stakeholders, which would change who has access, or the assistants' definitions
             "RestoreBaselineOverProject",
+            // #649: Project[Edit], like taking a baseline
+            "ImportBaselineHistory",
             // #503: document import
             "StartDocumentImport", "DecideImportCandidates", "ApplyDocumentImport",
             "DiscardDocumentImport",
@@ -165,9 +167,10 @@ public class GatewayPolicyConfig {
             "EditAddWordToDictionaryPosition", "RemoveAnnotationFromAnnotatable");
 
     @Bean
-    public CommandPolicy gatewayCommandPolicy(ProjectRepository projectRepository) {
+    public CommandPolicy gatewayCommandPolicy(ProjectRepository projectRepository,
+            com.rreganjr.requel.project.BaselineStore baselineStore) {
         CommandPolicy base = new DefaultCommandPolicy(ALLOWED, DENIED);
-        return new RestoreStakeholdersPolicy(
-                new NonUserStakeholderDeletePolicy(base, projectRepository));
+        return new BaselineRestorePolicy(new NonUserStakeholderDeletePolicy(base, projectRepository),
+                projectRepository, baselineStore);
     }
 }

@@ -162,7 +162,7 @@ class StubProjectQueryGateway implements QueryGateway {
 	@Override
 	public List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(String projectName) {
 		return List.of(new com.rreganjr.requel.service.api.dto.BaselineDto(3L, "Signed off", "MANUAL",
-				"Ron", new java.util.Date(0), "abc123abc123", 900L));
+				"Ron", new java.util.Date(0), "abc123abc123", 900L, "ron", null));
 	}
 
 	@Override

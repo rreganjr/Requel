@@ -145,6 +145,12 @@ public class CommandController {
         } catch (StaleVersionException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ErrorResponse.of(STALE_VERSION, e.getMessage()));
+        } catch (com.rreganjr.requel.service.baseline.OtherProjectArchiveException e) {
+            // #649: its own code, so the Baselines page can ask and send it again confirmed.
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of(
+                            com.rreganjr.requel.service.baseline.OtherProjectArchiveException.CODE,
+                            e.getMessage()));
         } catch (EntityValidationException e) {
             // Entity-flush violations carry JPA entity property names; translate them to the input
             // DTO's field names so the Angular form can route them to the right control (#176).

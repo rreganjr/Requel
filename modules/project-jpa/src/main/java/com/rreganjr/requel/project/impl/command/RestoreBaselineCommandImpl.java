@@ -107,6 +107,7 @@ public class RestoreBaselineCommandImpl extends AbstractBaselineCommand
 				getProjectCommandFactory().newImportProjectCommand());
 		importCommand.setEditedBy(getEditedBy());
 		importCommand.setName(restoredName(baseline));
+		importCommand.setPasswordsIgnored(true);
 		try (InputStream xml = new GZIPInputStream(new ByteArrayInputStream(xmlGz))) {
 			importCommand.setInputStream(xml);
 			getCommandHandler().execute(importCommand);

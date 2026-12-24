@@ -46,6 +46,7 @@ import com.rreganjr.requel.Application;
 @SpringBootTest(classes = Application.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestPropertySource(locations = "classpath:db.properties", properties = {
 		"db.name=requel_fallback_security_test",
+		"spring.servlet.multipart.max-file-size=200KB",
 		"db.driverUrl=jdbc:h2:mem:requel_fallback_security_test;MODE=MYSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false"
 })
 @ActiveProfiles("test")
@@ -95,6 +96,52 @@ class FallbackSecurityIT {
 				new HttpEntity<>("{not json", jsonHeaders()), String.class);
 		assertThat(response.getStatusCode().value()).isEqualTo(400);
 		assertThat(response.getBody()).contains("\"status\":400");
+	}
+
+	/**
+	 * #649: an upload is taken only where commands are sent, and there only after sign-in. The
+	 * server would store it for anyone otherwise: reading a parameter is enough.
+	 */
+	@Test
+	void uploadsAreRefusedBeforeTheyAreRead() {
+		for (String path : new String[] { "/oauth2/login", "/oauth2/token", "/api/auth/login",
+				"/not-an-api-route", "/api/commands/../auth/login" }) {
+			assertThat(upload(path, null, 10).getStatusCode().value()).as(path).isIn(400, 403, 415);
+		}
+		assertThat(upload("/oauth2/login", null, 10).getStatusCode().value()).isEqualTo(415);
+		assertThat(upload("/api/commands/ImportProject", null, 10).getStatusCode().value()).isEqualTo(401);
+	}
+
+	/** #649: over spring.servlet.multipart.max-file-size, set low for this class. */
+	@Test
+	void anUploadOverTheServersLimitSaysSo() {
+		String token = (String) http.postForObject("/api/auth/login", java.util.Map.of("username", "admin",
+				"password", "admin"), java.util.Map.class).get("token");
+		for (String path : new String[] { "/api/commands/ImportBaselineHistory",
+				"/api/gateway/commands/ImportBaselineHistory" }) {
+			ResponseEntity<String> refused = upload(path, token, 300_000);
+			assertThat(refused.getStatusCode().value()).as(path).isEqualTo(413);
+			assertThat(refused.getBody()).contains("TOO_LARGE").contains("larger than this server accepts");
+		}
+		// within it, the upload gets as far as the command
+		assertThat(upload("/api/commands/ImportProject", token, 1000).getStatusCode().value()).isEqualTo(400);
+	}
+
+	private ResponseEntity<String> upload(String path, String token, int bytes) {
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+		if (token != null) {
+			headers.setBearerAuth(token);
+		}
+		var parts = new org.springframework.util.LinkedMultiValueMap<String, Object>();
+		parts.add("input", new HttpEntity<>("{\"projectName\":\"none\"}", jsonHeaders()));
+		parts.add("file", new org.springframework.core.io.ByteArrayResource(new byte[bytes]) {
+			@Override
+			public String getFilename() {
+				return "upload.bin";
+			}
+		});
+		return http.exchange(path, HttpMethod.POST, new HttpEntity<>(parts, headers), String.class);
 	}
 
 	private static HttpHeaders jsonHeaders() {

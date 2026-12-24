@@ -143,6 +143,46 @@ reset endpoints.
      their old logins, which only an administrator's import restores. Create any other accounts
      again.
 
+## Back up or move a project's baselines
+
+A project's XML export holds the project as it is now, not its baselines. **Baselines → Export
+history** saves every baseline, with its name, reason, date and who took it, in one zip file. To
+move a project to another server:
+
+1. Export the project, and export its baseline history.
+2. On the other server, import the project's XML.
+3. Open the new project's **Baselines** page and choose **Import history**.
+
+Importing the same file again adds nothing: a baseline the project already has is skipped. The
+project itself never changes. A few things to know:
+
+- A file exported from a project with another name is imported only after you confirm it.
+- Who took a baseline is kept as a username. No accounts are created.
+- An imported baseline is marked **Imported**, because its content came from a file and not from this
+  server. Import files only from people you trust to change the project.
+- Imported automatic baselines count toward the number a project keeps
+  (`requel.baselines.auto.keep`, 30), so the next automatic baseline removes the oldest beyond it.
+  Give a baseline a name to keep it.
+- When you restore an imported baseline over its project, each item keeps its creator only if that
+  user is one of the stakeholders in the baseline, and any AI definitions you restore start switched
+  off.
+- An import takes a file of up to 100 MB, and an export has no limit. If a project's history grows
+  past that, raise the settings listed under `REQUEL_BASELINES_IMPORT_MAX_BYTES`
+  [below](#configuration-reference).
+- Restoring an imported baseline as a new project is only possible in the app, not through the CLI or
+  an MCP client.
+
+`requel-cli` does both, so a scheduled job can keep a copy outside the database:
+
+```bash
+java -jar requel-cli-2.3.0.jar baselines export "My Project" my-project-baselines.zip
+java -jar requel-cli-2.3.0.jar baselines import "My Project" my-project-baselines.zip
+```
+
+The export replaces the file only when all of it has arrived. The import needs edit access to the
+project, and the write gateway, which is on unless `REQUEL_GATEWAY_WRITE_ENABLED=false`.
+`--other-project` confirms a file from a project with another name.
+
 ## Connect the CLI or an AI client
 
 Three ways in, simplest first. All of them act as a Requel user, with that user's permissions.
@@ -234,6 +274,8 @@ Set these as environment variables (shown) or as `--property=value` arguments.
 | `REQUEL_OAUTH_DCR_ENABLED` / `_REGISTRAR_CLIENT_SECRET` | `false` / none | Gated OAuth client registration for MCP clients; see [Connect the CLI or an AI client](#connect-the-cli-or-an-ai-client) |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | none | Set to `native` behind a reverse proxy, so Requel sees each client's address; see [Sign-in limits](#sign-in-limits) |
 | `REQUEL_LOGIN_THROTTLE_*` | see below | The sign-in limits |
+| `REQUEL_BASELINES_IMPORT_MAX_BYTES` | 100 MB | The largest baseline history file an import takes. To go higher, raise `SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE` and `_MAX_REQUEST_SIZE` too |
+| `REQUEL_PROJECTS_IMPORT_MAX_BYTES` | 10 MB | The largest project XML file an import takes. If you raised `SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE` for this before 2.3, set this too |
 | `REQUEL_IMPORT_*` | see the guide | Document import limits and retention; see [Document import](AI_ASSISTANT_SETUP.md#11d-document-import-requirements-from-a-document) |
 
 ### Sign-in limits

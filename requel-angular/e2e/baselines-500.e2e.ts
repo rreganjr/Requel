@@ -136,4 +136,46 @@ test.describe('Baselines (#500)', () => {
     await expect(page.getByRole('row').filter({ hasText: mistake })).toBeVisible();
     await page.close();
   });
+
+  // #649: the history out to a file, then into another project, which has to be confirmed.
+  test('export the history and import it into another project', async ({ adminContext, request }) => {
+    const other = `${PROJECT_NAME}-copy`;
+    await createProject(request, other, 'Baselines #649 e2e project');
+    const page = await adminContext.newPage();
+    await page.goto(`/projects/${enc}/baselines`);
+    await page.getByTestId('baseline-take').click();
+    await page.getByTestId('baseline-name').fill('To be moved');
+    await page.getByTestId('baseline-dialog-submit').click();
+    await expect(page.getByTestId('baseline-row').filter({ hasText: 'To be moved' })).toHaveCount(1);
+    const count = await page.getByTestId('baseline-row').count();
+
+    const download = page.waitForEvent('download');
+    await page.getByTestId('baseline-export').click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe(`${PROJECT_NAME}-baselines.zip`);
+    const archive = await file.path();
+
+    // The project already has every one of them.
+    await page.getByTestId('baseline-import-file').setInputFiles(archive);
+    await expect(page.getByTestId('baseline-imported')).toContainText('already here');
+    await expect(page.getByTestId('baseline-row')).toHaveCount(count);
+
+    await page.goto(`/projects/${encodeURIComponent(other)}/baselines`);
+    await page.getByTestId('baseline-import-file').setInputFiles(archive);
+    const question = page.getByRole('alertdialog');
+    await expect(question).toContainText(`the baseline history of "${PROJECT_NAME}"`);
+    await expect(page.getByTestId('baseline-row')).toHaveCount(0);
+    await question.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(page.getByTestId('baseline-imported')).toContainText(`Imported ${count} baseline`);
+    await expect(page.getByTestId('baseline-row')).toHaveCount(count);
+
+    // An imported one is marked, and compares like any other.
+    const moved = page.getByTestId('baseline-row').filter({ hasText: 'To be moved' });
+    await expect(moved.getByTestId('baseline-imported-tag')).toBeVisible();
+    await moved.getByTestId('data-table-row-actions').click();
+    await page.getByRole('menuitem', { name: 'Compare with now' }).click();
+    await expect(page.getByTestId('baseline-row')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/baselines\/compare\?from=\d+&to=now$/);
+    await page.close();
+  });
 });

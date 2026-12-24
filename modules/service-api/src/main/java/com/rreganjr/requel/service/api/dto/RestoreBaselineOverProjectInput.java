@@ -40,6 +40,7 @@ import jakarta.validation.constraints.NotNull;
         + " that one undoes it. The project keeps its name and baselines. restore lists the"
         + " settings to replace too, each otherwise kept as it is: STAKEHOLDERS (stakeholders,"
         + " teams and project access), ORGANIZATION, AI_DEFINITIONS, DICTIONARY, IGNORED_FINDINGS."
+        + " STAKEHOLDERS and AI_DEFINITIONS can only be restored in the Requel app."
         + " Open document import reviews are discarded. To restore into a new project instead, use"
         + " RestoreBaseline.",
         authorization = "Project[Delete], or a system administrator")

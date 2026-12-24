@@ -89,7 +89,7 @@ public class BaselineService implements BaselineRecorder {
 	}
 
 	/** How many automatic baselines are kept per project. */
-	int getAutoKeep() {
+	public int getAutoKeep() {
 		return autoKeep;
 	}
 
@@ -110,7 +110,7 @@ public class BaselineService implements BaselineRecorder {
 		Baseline baseline = baselineStore.save(project.getId(), name, trigger, createdBy,
 				projectFingerprint.of(project), exportSha256, gzip(xml));
 		if (trigger != BaselineTrigger.MANUAL) {
-			baselineStore.pruneAutomatic(project.getId(), autoKeep);
+			baselineStore.pruneAutomatic(project.getId(), autoKeep, baseline.getId());
 		}
 		return baseline;
 	}

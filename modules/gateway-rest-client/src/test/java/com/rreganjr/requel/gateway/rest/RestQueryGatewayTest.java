@@ -27,6 +27,8 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
 import com.rreganjr.requel.annotation.IssueSeverity;
@@ -38,6 +40,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -50,6 +53,26 @@ class RestQueryGatewayTest {
         RestClient.Builder builder = RestClient.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         return new Fixture(new RestQueryGateway(builder.build()), server);
+    }
+
+    /** #649: which side failed decides what the CLI says, so the two aren't mixed up. */
+    @Test
+    void aHistoryExportTellsALostServerFromAFullDisk() {
+        RestQueryGateway nobody = new RestQueryGateway("http://127.0.0.1:1", () -> "token");
+        assertThatThrownBy(() -> nobody.exportBaselineHistory("Demo", OutputStream.nullOutputStream()))
+                .isInstanceOf(ResourceAccessException.class);
+
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/query/projects/Demo/baselines/archive"))
+                .andRespond(withSuccess("PK", MediaType.parseMediaType("application/zip")));
+        OutputStream full = new OutputStream() {
+            @Override
+            public void write(int b) throws IOException {
+                throw new IOException("No space left on device");
+            }
+        };
+        assertThatThrownBy(() -> f.gateway().exportBaselineHistory("Demo", full))
+                .isExactlyInstanceOf(IOException.class).hasMessage("No space left on device");
     }
 
     @Test

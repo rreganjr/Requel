@@ -29,8 +29,12 @@ export interface BaselineDto {
   /** Null for an automatic baseline nobody has named. */
   name: string | null;
   trigger: BaselineTrigger;
-  /** Who took it; null for the daily job. */
+  /** Who took it; null for the daily job, and for someone with no account here. */
   createdBy: string | null;
+  /** #649: who took it, as a username; null for the daily job. */
+  createdByName?: string | null;
+  /** #649: when it was imported from a history archive; null when it was taken here. */
+  importedAt?: string | null;
   createdAt: string;
   /** The Emit fingerprint (#275) of the project when it was taken. */
   contentFingerprint: string | null;
@@ -150,4 +154,23 @@ export interface RestoreBaselineResultDto {
   restoredParts: RestorePart[];
   skippedStakeholders: string[];
   droppedStakeholderLinks: { stakeholder: string; goals: string[] }[];
+}
+
+/** #649: a baseline in the archive that wasn't imported, and why. */
+export interface RefusedBaselineDto {
+  /** Its name, or when it was taken. */
+  baseline: string;
+  reason: string;
+}
+
+/** #649: what importing a baseline history did. */
+export interface BaselineHistoryImportDto {
+  projectName: string;
+  archiveProjectName: string;
+  imported: number;
+  alreadyThere: number;
+  refused: RefusedBaselineDto[];
+  /** How many of the oldest automatic baselines the next one removes, when there are over `automaticKept`. */
+  toBePruned: number;
+  automaticKept: number;
 }

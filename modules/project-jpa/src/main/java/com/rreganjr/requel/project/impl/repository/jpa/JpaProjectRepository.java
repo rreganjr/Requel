@@ -251,6 +251,12 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 		}
 	}
 
+	@Override
+	public boolean lockProject(Long projectId) {
+		return !getEntityManager().createNativeQuery("SELECT id FROM pods WHERE id = :id FOR UPDATE")
+				.setParameter("id", projectId).getResultList().isEmpty();
+	}
+
 	/** How many ids go in one statement. */
 	private static final int ID_BATCH = 500;
 

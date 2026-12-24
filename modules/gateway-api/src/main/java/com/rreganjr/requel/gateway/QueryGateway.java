@@ -247,6 +247,16 @@ public interface QueryGateway {
         throw new UnsupportedOperationException("diffBaselines is not supported by this gateway");
     }
 
+    /**
+     * #649: write the project's baseline history, every baseline and its metadata, to {@code out} as
+     * one zip, which ImportBaselineHistory reads. Not an MCP tool: it is a file, not an answer.
+     */
+    default void exportBaselineHistory(String projectName, java.io.OutputStream out)
+            throws java.io.IOException {
+        throw new UnsupportedOperationException(
+                "exportBaselineHistory is not supported by this gateway");
+    }
+
     /** #503: the project's document import sessions, newest first, without candidates. */
     default java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
             String projectName) {

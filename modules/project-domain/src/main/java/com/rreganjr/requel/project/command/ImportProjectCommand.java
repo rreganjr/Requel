@@ -68,6 +68,19 @@ public interface ImportProjectCommand extends AnalyzableEditCommand {
 	 */
 	public void setRestoreParts(java.util.Set<com.rreganjr.requel.project.RestorePart> parts);
 
+	/**
+	 * #649: ignore the password hashes in the file, which an administrator's import otherwise gives
+	 * to the accounts it creates. A baseline has none (#444), unless someone wrote it by hand and
+	 * imported it, and then they know the passwords.
+	 */
+	public void setPasswordsIgnored(boolean ignored);
+
+	/**
+	 * #649: whether the baseline being restored was imported from an archive. The user ids in its
+	 * file may then be another server's, so a creator it gives only by id isn't looked up here.
+	 */
+	public void setRestoringImportedBaseline(boolean imported);
+
 	/** #610: see {@link RestoreBaselineOverProjectCommand#getSkippedStakeholders()}. */
 	public java.util.List<String> getSkippedStakeholders();
 

@@ -20,6 +20,7 @@
  */
 package com.rreganjr.requel.project;
 
+import java.util.Date;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,6 +36,20 @@ public interface BaselineStore {
 	/** Store a baseline and its gzipped export. */
 	Baseline save(Long projectId, String name, BaselineTrigger trigger, User createdBy,
 			String contentFingerprint, String exportSha256, byte[] xmlGz);
+
+	/**
+	 * #649: a baseline from an archive.
+	 *
+	 * @param createdBy     the account here with {@code createdByName}, or null
+	 * @param dateCreated   when it was taken, on whichever server that was
+	 */
+	record ImportedBaseline(String name, BaselineTrigger trigger, User createdBy,
+			String createdByName, Date dateCreated, String contentFingerprint, String exportSha256,
+			byte[] xmlGz) {
+	}
+
+	/** #649: store a baseline from an archive as it was taken. Only the history import uses this. */
+	Baseline importBaseline(Long projectId, ImportedBaseline baseline);
 
 	Optional<Baseline> find(Long projectId, Long id);
 
@@ -58,11 +73,13 @@ public interface BaselineStore {
 	boolean delete(Long projectId, Long id);
 
 	/**
-	 * Delete the project's automatic (unnamed) baselines beyond the newest {@code keep}.
+	 * Delete the project's automatic (unnamed) baselines beyond the newest {@code keep}, but never
+	 * {@code justTaken}: with some imported (#649), it may not be among the newest by date, and it
+	 * may be what a restore is undone with.
 	 *
 	 * @return how many were deleted
 	 */
-	int pruneAutomatic(Long projectId, int keep);
+	int pruneAutomatic(Long projectId, int keep, Long justTaken);
 
 	/** Delete every baseline of a project, when the project is deleted. */
 	int deleteForProject(Long projectId);

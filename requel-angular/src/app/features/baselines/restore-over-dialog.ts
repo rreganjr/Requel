@@ -53,6 +53,10 @@ const LISTED_PERMISSIONS = 6;
           @if (baseline().name) { <strong>{{ baseline().name }}</strong>, taken }
           @else { the baseline taken }
           {{ baseline().createdAt | date:'medium' }}. Anything added since then is removed.</p>
+        @if (baseline().importedAt; as imported) {
+          <p data-testid="restore-over-imported">This baseline was imported from a file on
+            {{ imported | date:'mediumDate' }}, not taken on this server.</p>
+        }
         <p>A baseline of the project as it is now is taken first, so you can undo this. Open document
           import reviews are discarded.</p>
 
@@ -66,6 +70,11 @@ const LISTED_PERMISSIONS = 6;
                           [disabled]="working()" [attr.data-testid]="'restore-' + option.part" />
               <label [for]="'restore-' + option.part">{{ option.label }}</label>
             </div>
+            @if (option.part === 'AI_DEFINITIONS' && baseline().importedAt && chosen().has('AI_DEFINITIONS')) {
+              <p class="hint note" data-testid="restore-ai-imported">They come from an imported file, so each starts
+                switched off. Read them before you switch them on. Undoing the restore brings back your own, but leaves
+                them switched off too.</p>
+            }
             @if (option.part === 'STAKEHOLDERS' && chosen().has('STAKEHOLDERS')) {
               <div class="access" role="status" data-testid="restore-access">
                 @if (access(); as a) {
@@ -110,6 +119,7 @@ const LISTED_PERMISSIONS = 6;
     fieldset { border: 0; margin: 0 0 var(--rq-space-3); padding: 0; min-width: 0; }
     legend { font-weight: 600; padding: 0; margin-bottom: var(--rq-space-1); }
     .hint { color: var(--p-text-secondary-color); }
+    .note { margin: 0 0 var(--rq-space-3) var(--rq-space-6); }
     .option { display: flex; align-items: center; gap: var(--rq-space-2); margin-bottom: var(--rq-space-2); }
     .access {
       margin: 0 0 var(--rq-space-3) var(--rq-space-6); padding-left: var(--rq-space-3);

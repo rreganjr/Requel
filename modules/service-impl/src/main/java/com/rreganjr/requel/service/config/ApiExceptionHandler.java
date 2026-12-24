@@ -27,6 +27,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
  * Global exception handler for the API layer. Maps domain exceptions
@@ -67,6 +68,14 @@ public class ApiExceptionHandler {
             com.rreganjr.requel.service.query.ProjectQueryController.NoSuchReportGeneratorException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(ErrorResponse.of("NOT_FOUND", e.getMessage()));
+    }
+
+    /** #649: an upload over spring.servlet.multipart.max-file-size. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleUploadTooLarge(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(ErrorResponse.of("TOO_LARGE",
+                "The file is larger than this server accepts"
+                        + " (spring.servlet.multipart.max-file-size)."));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -107,6 +107,36 @@ public class BaselineMigrationMySqlIT {
 		}
 	}
 
+	/** #649: V63 gives the baselines already there their taker's username. */
+	@Test
+	void v63KeepsTheUsernamesOfExistingBaselines() throws Exception {
+		Flyway.configure().dataSource(url(), MYSQL.getUsername(), MYSQL.getPassword())
+				.locations("classpath:db/migration").cleanDisabled(false).load().clean();
+		Flyway.configure().dataSource(url(), MYSQL.getUsername(), MYSQL.getPassword())
+				.locations("classpath:db/migration").target("62").load().migrate();
+		try (Connection c = connect(); Statement s = c.createStatement()) {
+			s.execute("SET FOREIGN_KEY_CHECKS = 0"); // for the user's organization
+			s.execute("INSERT INTO users (id, editable, email_address, hashed_password, username,"
+					+ " version, organization_id) VALUES (900, 1, 'ana@example.com', 'x', 'ana', 0, 1)");
+			for (String by : new String[] { "900", "NULL" }) {
+				s.execute("INSERT INTO project_baselines (project_id, name, trigger_type,"
+						+ " created_by_id, date_created, export_sha256, size_bytes) VALUES (42, NULL,"
+						+ " 'DAILY', " + by + ", NOW(6), '" + "0".repeat(64) + "', 1)");
+			}
+		}
+		Flyway.configure().dataSource(url(), MYSQL.getUsername(), MYSQL.getPassword())
+				.locations("classpath:db/migration").load().migrate();
+		try (Connection c = connect(); Statement s = c.createStatement();
+				ResultSet rs = s.executeQuery("SELECT created_by_name, date_imported"
+						+ " FROM project_baselines ORDER BY id")) {
+			rs.next();
+			assertEquals("ana", rs.getString(1));
+			assertEquals(null, rs.getTimestamp(2));
+			rs.next();
+			assertEquals(null, rs.getString(1));
+		}
+	}
+
 	private static Connection connect() throws Exception {
 		return DriverManager.getConnection(url(), MYSQL.getUsername(), MYSQL.getPassword());
 	}

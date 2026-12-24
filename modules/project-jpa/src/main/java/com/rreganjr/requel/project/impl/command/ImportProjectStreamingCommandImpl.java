@@ -210,7 +210,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         ReportGeneratorAssembler reportAssembler = new ReportGeneratorAssembler(targetProject, createdBy);
         // #444: only a system admin's import restores the file's password hashes and global roles.
         UserAssembler userAssembler = new UserAssembler(getUserRepository(),
-                createdBy.hasRole(com.rreganjr.requel.user.impl.SystemAdminUserRole.class));
+                !passwordsIgnored
+                        && createdBy.hasRole(com.rreganjr.requel.user.impl.SystemAdminUserRole.class));
         StakeholderAssembler stakeholderAssembler = new StakeholderAssembler(targetProject, getUserRepository(), createdBy,
                 getProjectRepository().findAvailableStakeholderPermissions());
         com.rreganjr.requel.project.imports.ProjectPositionAssembler positionAssembler =
@@ -484,7 +485,7 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
     /**
      * #610: the accounts the baseline names, for the items' creators and for the stakeholders. None
      * is created. A creator who wasn't a stakeholder is only an id in the file, which is an account
-     * here, because the baseline was taken on this server.
+     * here if the baseline was taken on this server; for an imported one (#649) it may not be.
      *
      * @return the usernames of the baseline's stakeholders that no longer have an account
      */
@@ -501,6 +502,9 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                 gone.add(draft.getUsername());
             }
         });
+        if (restoringImportedBaseline) {
+            return gone;
+        }
         Set<String> creators = new java.util.TreeSet<>();
         eachElement(xmlBytes, reader -> {
             String createdBy = reader.getAttributeValue(null, "createdBy");
@@ -1231,6 +1235,20 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         // #398: names are saved trimmed. The lookups by name trim what they are given, so a
         // name saved with a trailing space could never be found again (e.g. to relate a goal).
         this.name = (name == null) ? null : name.trim();
+    }
+
+    private boolean passwordsIgnored;
+
+    @Override
+    public void setPasswordsIgnored(boolean ignored) {
+        this.passwordsIgnored = ignored;
+    }
+
+    private boolean restoringImportedBaseline;
+
+    @Override
+    public void setRestoringImportedBaseline(boolean imported) {
+        this.restoringImportedBaseline = imported;
     }
 
     @Override

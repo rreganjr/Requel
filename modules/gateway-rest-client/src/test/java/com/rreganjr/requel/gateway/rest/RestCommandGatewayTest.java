@@ -22,6 +22,7 @@ package com.rreganjr.requel.gateway.rest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -30,13 +31,16 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.rreganjr.requel.gateway.GatewayException;
+import com.rreganjr.requel.gateway.GatewayFile;
 import com.rreganjr.requel.gateway.GatewayRequest;
 import com.rreganjr.requel.gateway.GatewayResult;
+import java.io.ByteArrayInputStream;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.mock.http.client.MockClientHttpRequest;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -66,6 +70,39 @@ class RestCommandGatewayTest {
         assertThat(result.result()).isInstanceOf(Map.class);
         assertThat(((Map<?, ?>) result.result()).get("id")).isEqualTo(7);
         f.server().verify();
+    }
+
+    /** #649: the input as JSON and the file beside it, which a command with a file takes. */
+    @Test
+    void aFileIsSentBesideTheInput() throws Exception {
+        Fixture f = newFixture();
+        byte[] zip = { 'P', 'K', 3 };
+        f.server().expect(requestTo("/api/gateway/commands/ImportBaselineHistory"))
+                .andExpect(header("X-Requel-Client", "requel-cli"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.MULTIPART_FORM_DATA))
+                .andExpect(request -> assertThat(((MockClientHttpRequest) request).getBodyAsString())
+                        .contains("name=\"input\"").contains("Content-Type: application/json")
+                        .contains("{\"projectName\":\"Demo\"}")
+                        .contains("name=\"file\"; filename=\"history.zip\"").contains("PK\u0003"))
+                .andRespond(withSuccess("{\"imported\":2}", MediaType.APPLICATION_JSON));
+
+        GatewayResult result = f.gateway().execute(new GatewayRequest("ImportBaselineHistory",
+                Map.of("projectName", "Demo"), null, new GatewayFile("history.zip", zip.length,
+                        () -> new ByteArrayInputStream(zip))));
+
+        assertThat(result.result()).isEqualTo(Map.of("imported", 2));
+        f.server().verify();
+    }
+
+    /** #649: a refusal from before the gateway, such as a file over the server's limit. */
+    @Test
+    void aPlainErrorResponseGivesItsMessage() {
+        Fixture f = newFixture();
+        f.server().expect(requestTo("/api/gateway/commands/ImportBaselineHistory"))
+                .andRespond(withStatus(HttpStatus.PAYLOAD_TOO_LARGE).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\":\"TOO_LARGE\",\"message\":\"The file is larger.\"}"));
+        assertThatThrownBy(() -> f.gateway().execute(new GatewayRequest("ImportBaselineHistory", Map.of())))
+                .isInstanceOf(GatewayException.class).hasMessage("The file is larger.");
     }
 
     @Test

@@ -171,6 +171,10 @@ public class ProjectCommandRegistrar {
     private final CommandRegistry registry;
     private final DictionaryRepository dictionaryRepository;
 
+    /** #649: uploads may be larger than this for a baseline history, and not for a project. */
+    @org.springframework.beans.factory.annotation.Value("${requel.projects.import.max-bytes:10485760}")
+    private long maxProjectFileBytes = 10 * 1024 * 1024;
+
     public ProjectCommandRegistrar(ProjectCommandFactory factory,
                                    ProjectRepository projectRepository,
                                    CommandRegistry registry,
@@ -230,6 +234,11 @@ public class ProjectCommandRegistrar {
                 (cmd, file) -> {
                     ImportProjectCommand c = (ImportProjectCommand) cmd;
                     MultipartFile mf = (MultipartFile) file;
+                    if (mf.getSize() > maxProjectFileBytes) {
+                        throw new IllegalArgumentException("The project file is " + mf.getSize()
+                                + " bytes; the limit is " + maxProjectFileBytes
+                                + " (requel.projects.import.max-bytes).");
+                    }
                     try {
                         c.setInputStream(mf.getInputStream());
                     } catch (IOException e) {

@@ -25,7 +25,7 @@ import { BaselineListComponent } from './baseline-list';
 import { BaselineService } from '../../core/baseline.service';
 import { PermissionService } from '../../core/permission.service';
 import { ProjectService } from '../../core/project.service';
-import { BaselineDto } from '../../models/baseline';
+import { BaselineDto, BaselineHistoryImportDto } from '../../models/baseline';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
 const BASELINES: BaselineDto[] = [
@@ -34,6 +34,9 @@ const BASELINES: BaselineDto[] = [
   { id: 2, name: 'Signed off', trigger: 'MANUAL', createdBy: 'Ron', createdAt: '2026-11-20T10:00:00Z',
     contentFingerprint: 'def456def456', sizeBytes: 900 },
 ];
+
+const IMPORTED: BaselineHistoryImportDto = { projectName: 'proj1', archiveProjectName: 'proj1', imported: 12,
+  alreadyThere: 0, refused: [], toBePruned: 0, automaticKept: 30 };
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 
@@ -66,6 +69,8 @@ describe('BaselineListComponent (#500)', () => {
       restore: vi.fn().mockResolvedValue({ success: true, entity: { name: 'proj1 (Signed off)' } }),
       download: vi.fn(),
       diff: vi.fn(),
+      exportHistory: vi.fn().mockResolvedValue(new Blob(['PK'])),
+      importHistory: vi.fn().mockResolvedValue({ success: true, entity: IMPORTED }),
     };
     permissions = { canEdit: vi.fn().mockReturnValue(true), canCreateProjects: true,
       loadForProject: vi.fn().mockResolvedValue(undefined) };
@@ -240,5 +245,145 @@ describe('BaselineListComponent (#500)', () => {
   it('has no axe violations', async () => {
     const fixture = await open();
     await expectNoAxeViolations(el(fixture));
+  });
+
+  describe('the history archive (#649)', () => {
+    const ARCHIVE = new File(['PK'], 'history.zip', { type: 'application/zip' });
+
+    /** Pick a file with the Import history button. */
+    async function pick(fixture: Awaited<ReturnType<typeof open>>) {
+      const input = all(fixture, 'baseline-import-file')[0] as HTMLInputElement;
+      Object.defineProperty(input, 'files', { value: [ARCHIVE], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      await settle(fixture);
+    }
+
+    async function settle(fixture: Awaited<ReturnType<typeof open>>) {
+      for (let i = 0; i < 3; i++) {
+        await flush();
+        fixture.detectChanges();
+      }
+    }
+
+    it('shows who took a baseline as text when they have no account here', async () => {
+      service['list'].mockResolvedValue([{ ...BASELINES[1], createdBy: null, createdByName: 'ana' }]);
+      const fixture = await open();
+      expect(all(fixture, 'baseline-row')[0].textContent).toContain('ana');
+      expect(all(fixture, 'baseline-row')[0].textContent).not.toContain('Requel');
+    });
+
+    it('marks an imported baseline, in the list and when restoring it', async () => {
+      const imported = { ...BASELINES[1], importedAt: '2026-12-23T10:00:00Z' };
+      service['list'].mockResolvedValue([BASELINES[0], imported]);
+      const fixture = await open();
+      const rows = all(fixture, 'baseline-row');
+      expect(rows[0].querySelector('[data-testid="baseline-imported-tag"]')).toBeNull();
+      expect(rows[1].querySelector('[data-testid="baseline-imported-tag"]')!.textContent).toContain('Imported');
+      fixture.componentInstance.openDialog({ mode: 'restore', baseline: imported });
+      fixture.detectChanges();
+      expect(document.querySelector('[data-testid="baseline-restore-imported"]')!.textContent).toContain('imported from a file');
+      fixture.componentInstance.openDialog({ mode: 'restore', baseline: BASELINES[1] });
+      fixture.detectChanges();
+      expect(document.querySelector('[data-testid="baseline-restore-imported"]')).toBeNull();
+    });
+
+    it('shows a name from the archive as text, not HTML', async () => {
+      service['importHistory'].mockResolvedValueOnce({ success: false, status: 409, code: 'OTHER_PROJECT',
+        error: 'This is the baseline history of "Shop <img src=x> & <b>Co</b>", not "proj1".' });
+      const fixture = await open();
+      await pick(fixture);
+      const dialog = document.querySelector('[role="alertdialog"]')!;
+      expect(dialog.textContent).toContain('"Shop <img src=x> & <b>Co</b>"');
+      expect(dialog.querySelector('img')).toBeNull();
+    });
+
+    it('exports the history as a zip named for the project', async () => {
+      const saved: string[] = [];
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+        .mockImplementation(function (this: HTMLAnchorElement) { saved.push(this.download); });
+      URL.createObjectURL = vi.fn(() => 'blob:mock');
+      URL.revokeObjectURL = vi.fn();
+      const fixture = await open();
+      all(fixture, 'baseline-export')[0].querySelector('button')!.click();
+      await settle(fixture);
+      expect(service['exportHistory']).toHaveBeenCalledWith('proj1');
+      expect(saved).toEqual(['proj1-baselines.zip']);
+      click.mockRestore();
+    });
+
+    it('says when the export fails, and offers none when there is nothing to export', async () => {
+      service['exportHistory'].mockRejectedValue(new Error('500'));
+      const fixture = await open();
+      await fixture.componentInstance.exportHistory();
+      fixture.detectChanges();
+      expect(all(fixture, 'baseline-action-error')[0].textContent).toContain('Failed to export');
+      service['list'].mockResolvedValue([]);
+      const empty = await open();
+      expect(all(empty, 'baseline-export')[0].querySelector('button')!.disabled).toBe(true);
+    });
+
+    it('imports the picked archive, reloads and says what happened', async () => {
+      service['importHistory'].mockResolvedValue({ success: true, entity: { ...IMPORTED, alreadyThere: 1, toBePruned: 4 } });
+      const fixture = await open();
+      await pick(fixture);
+      expect(service['importHistory']).toHaveBeenCalledWith('proj1', ARCHIVE, false);
+      expect(service['list']).toHaveBeenCalledTimes(2);
+      const outcome = all(fixture, 'baseline-imported')[0];
+      expect(outcome.textContent).toContain('Imported 12 baselines. 1 was already here.');
+      expect(outcome.textContent).toContain('removes the oldest 4');
+      expect(outcome.classList).not.toContain('warn');
+      await expectNoAxeViolations(el(fixture));
+    });
+
+    it('lists what was refused', async () => {
+      service['importHistory'].mockResolvedValue({ success: true, entity: { ...IMPORTED, imported: 0,
+        refused: [{ baseline: 'v2', reason: 'Its file is missing from the archive.' }] } });
+      const fixture = await open();
+      await pick(fixture);
+      const outcome = all(fixture, 'baseline-imported')[0];
+      expect(outcome.textContent).toContain('Nothing was imported.');
+      expect(all(fixture, 'baseline-imported-refused')[0].textContent).toContain('v2: Its file is missing');
+      expect(outcome.classList).toContain('warn');
+      await expectNoAxeViolations(el(fixture));
+    });
+
+    it('asks before importing another project\'s archive, and sends it again', async () => {
+      service['importHistory'].mockResolvedValueOnce({ success: false, status: 409, code: 'OTHER_PROJECT',
+        error: 'This is the baseline history of "Shop", not "proj1".' });
+      const fixture = await open();
+      await pick(fixture);
+      const dialog = document.querySelector('[role="alertdialog"]')!;
+      expect(dialog.textContent).toContain('This is the baseline history of "Shop"');
+      expect(dialog.textContent).toContain('Import it into "proj1" anyway?');
+      (Array.from(dialog.querySelectorAll('button')).find(b => b.textContent?.includes('Import')) as HTMLElement).click();
+      await settle(fixture);
+      expect(service['importHistory']).toHaveBeenLastCalledWith('proj1', ARCHIVE, true);
+      expect(all(fixture, 'baseline-imported')).toHaveLength(1);
+    });
+
+    it('shows why an archive was refused, and says so when it may be too big', async () => {
+      const fixture = await open();
+      service['importHistory'].mockResolvedValueOnce({ success: false, status: 400, code: 'BAD_REQUEST', error: 'It has no manifest.json.' });
+      await pick(fixture);
+      expect(all(fixture, 'baseline-action-error')[0].textContent).toContain('It has no manifest.json.');
+      service['importHistory'].mockResolvedValueOnce({ success: false, status: 413, error: 'Http failure response' });
+      await pick(fixture);
+      expect(all(fixture, 'baseline-action-error')[0].textContent).toContain('larger than the server accepts');
+      expect(service['list']).toHaveBeenCalledTimes(1);
+    });
+
+    it('words each outcome', async () => {
+      const comp = (await open()).componentInstance;
+      expect(comp.importSummary({ ...IMPORTED, imported: 1, alreadyThere: 3 })).toBe('Imported 1 baseline. 3 were already here.');
+      expect(comp.importSummary({ ...IMPORTED, imported: 0, alreadyThere: 5 })).toBe('Nothing to import: 5 baselines in the archive, already here.');
+      expect(comp.importSummary({ ...IMPORTED, imported: 0 })).toBe('The archive has no baselines in it.');
+    });
+
+    it('does not offer the import without Project[Edit]; anyone who can read may export', async () => {
+      permissions.canEdit.mockReturnValue(false);
+      const fixture = await open();
+      expect(all(fixture, 'baseline-import')).toHaveLength(0);
+      expect(all(fixture, 'baseline-export')).toHaveLength(1);
+    });
   });
 });

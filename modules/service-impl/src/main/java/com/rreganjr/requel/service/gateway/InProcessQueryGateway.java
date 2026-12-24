@@ -450,6 +450,19 @@ public class InProcessQueryGateway implements QueryGateway {
 				com.rreganjr.requel.service.api.dto.BaselineDiffDto.class);
 	}
 
+	/** #649. */
+	@Override
+	public void exportBaselineHistory(String projectName, java.io.OutputStream out)
+			throws java.io.IOException {
+		try {
+			requireBaselines().writeHistory(projectName, out);
+		} catch (com.rreganjr.requel.project.exception.NoSuchProjectException e) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, e.getMessage());
+		} catch (com.rreganjr.platform.command.AuthorizationException e) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage());
+		}
+	}
+
 	private com.rreganjr.requel.service.docimport.DocumentImportQueryController documentImportQueryController;
 
 	/** #503: setter-injected, as the baseline reads are. */

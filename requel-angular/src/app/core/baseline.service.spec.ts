@@ -51,3 +51,36 @@ describe('BaselineService: restoring over a project (#610)', () => {
     expect((await answer).success).toBe(true);
   });
 });
+
+describe('BaselineService: the history archive (#649)', () => {
+  let service: BaselineService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(BaselineService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('downloads the archive as a blob', async () => {
+    const answer = service.exportHistory('My Project');
+    const request = http.expectOne(r => r.url.endsWith('/projects/My%20Project/baselines/archive'));
+    expect(request.request.responseType).toBe('blob');
+    request.flush(new Blob(['PK']));
+    expect((await answer).size).toBe(2);
+  });
+
+  it('uploads one beside its input, and passes on the code of a refusal', async () => {
+    const archive = new File(['PK'], 'history.zip');
+    const answer = service.importHistory('My Project', archive);
+    const request = http.expectOne(r => r.url.endsWith('/commands/ImportBaselineHistory'));
+    const body = request.request.body as FormData;
+    expect((body.get('file') as File).name).toBe('history.zip');
+    expect(JSON.parse(await (body.get('input') as Blob).text()))
+      .toEqual({ projectName: 'My Project', confirmOtherProject: false });
+    request.flush({ error: 'OTHER_PROJECT', message: 'Not this one.' }, { status: 409, statusText: 'Conflict' });
+    expect(await answer).toMatchObject({ success: false, code: 'OTHER_PROJECT', error: 'Not this one.' });
+  });
+});
