@@ -17,7 +17,9 @@ const MOCK_ACTORS = [
 
 const MOCK_STORY = {
   id: 20, version: 4, name: 'User logs in', text: 'A user logs in with credentials.',
-  storyType: 'Success', primaryActorName: 'Customer', goals: [], actors: [], referencedBy: [],
+  storyType: 'Success', primaryActorName: 'Customer',
+  goals: [{ entityType: 'Goal', id: 5, name: 'Keep accounts safe' }], actors: [{ entityType: 'Actor', id: 2, name: 'Admin' }],
+  referencedBy: [{ entityType: 'UseCase', id: 41, name: 'Log in' }], scenarios: [{ entityType: 'Scenario', id: 31, name: 'Right password' }],
 };
 
 const flush = () => new Promise(r => setTimeout(r, 0));
@@ -31,25 +33,29 @@ const EXCLUDE = ['p-confirmdialog'];
 
 describe('StoryEditorComponent — migrated form accessibility (issue #158)', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let canEdit: ReturnType<typeof vi.fn>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: StoryEditorComponent;
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', storyId: '20' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
+    canEdit = vi.fn().mockReturnValue(true);
 
     TestBed.configureTestingModule({
       imports: [StoryEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: StoryService, useValue: { getStory: vi.fn().mockResolvedValue(MOCK_STORY) } },
         { provide: ActorService, useValue: { listActors: vi.fn().mockResolvedValue(MOCK_ACTORS) } },
         { provide: CommandService, useValue: { execute: vi.fn().mockResolvedValue({ success: true, entity: MOCK_STORY }) } },
         { provide: ProjectService, useValue: { notifyTreeChanged: vi.fn() } },
         { provide: PermissionService, useValue: {
             loadForProject: vi.fn().mockResolvedValue(undefined),
-            canEdit: vi.fn().mockReturnValue(true),
+            canEdit,
             canDelete: vi.fn().mockReturnValue(true),
           } },
         { provide: EventStreamService, useValue: {
@@ -85,6 +91,19 @@ describe('StoryEditorComponent — migrated form accessibility (issue #158)', ()
     await expectNoAxeViolations(await renderEdit(), EXCLUDE);
   });
 
+  it.each([
+    ['the prose of someone who cannot edit', false, 'story'],
+    ['Traceability', true, 'traceability'],
+    ['Actors', true, 'actors'],
+    ['Actors, to read', false, 'actors'],
+  ])('has no axe-core violations on %s (#626)', async (_page, editor, tab) => {
+    canEdit.mockReturnValue(editor);
+    queryParamMap$.next(convertToParamMap({ tab }));
+    const el = await renderEdit();
+    expect(el.querySelector(`[data-testid="story-editor-panel-${tab}"]`)).not.toBeNull();
+    await expectNoAxeViolations(el, EXCLUDE);
+  });
+
   it('has no axe-core violations on the create wizard', async () => {
     await expectNoAxeViolations(await renderCreate(), EXCLUDE);
   });
@@ -102,7 +121,7 @@ describe('StoryEditorComponent — migrated form accessibility (issue #158)', ()
   it('renders every details control as an app-field row, with no form-grid left', async () => {
     const el = await renderEdit();
     expect(el.querySelector('.form-grid')).toBeNull();
-    // Name, Type, Primary Actor, Text.
+    // Name, Type, Primary actor, Story text.
     expect(el.querySelectorAll('app-field').length).toBe(4);
   });
 
@@ -146,7 +165,7 @@ describe('StoryEditorComponent — migrated form accessibility (issue #158)', ()
       const label = el.querySelector<HTMLLabelElement>('label[for="storyPrimaryActorInput"]');
       const target = el.querySelector('#storyPrimaryActorInput');
 
-      expect(label?.textContent).toContain('Primary Actor');
+      expect(label?.textContent).toContain('Primary actor');
       expect(target).not.toBeNull();
       expect(el.querySelector('[data-testid="story-primary-actor"]')?.contains(target!)).toBe(true);
     });

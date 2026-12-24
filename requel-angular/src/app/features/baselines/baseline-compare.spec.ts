@@ -115,7 +115,7 @@ describe('BaselineCompareComponent (#500)', () => {
     const issue = all(fixture, 'compare-issue')[0];
     expect(issue.getAttribute('data-change')).toBe('RESOLVED');
     expect(issue.textContent).toContain('Ten percent of what?');
-    expect(issue.querySelector('a')!.getAttribute('href')).toBe('/projects/proj1/stories/6');
+    expect(issue.querySelector('a')!.getAttribute('href')).toBe('/projects/proj1/stories/6?tab=notes');
   });
 
   it('says when nothing changed', async () => {

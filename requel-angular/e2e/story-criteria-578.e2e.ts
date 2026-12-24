@@ -55,7 +55,7 @@ test.describe('Story acceptance criteria (#578)', () => {
 
   test('a scenario created for a story opens linked to it; another is added from the project', async ({ adminContext }) => {
     const page = await adminContext.newPage();
-    await page.goto(`/projects/${enc}/stories/${storyId}`);
+    await page.goto(`/projects/${enc}/stories/${storyId}?tab=traceability`);
     await expect(page.getByTestId('story-scenarios-empty')).toBeVisible();
 
     // Create a scenario for this story: named for the story, linked once it is created.
@@ -71,7 +71,7 @@ test.describe('Story acceptance criteria (#578)', () => {
     await expect(storyRow.getByTestId('scenario-referrer-type')).toHaveText('Story');
 
     // Back on the story, it lists that scenario; add the project's Card declined after it.
-    await page.goto(`/projects/${enc}/stories/${storyId}`);
+    await page.goto(`/projects/${enc}/stories/${storyId}?tab=traceability`);
     await expect(page.getByTestId('story-scenario-row')).toHaveCount(1);
     await page.getByTestId('story-add-scenario').click();
     const dialog = page.getByRole('dialog', { name: 'Add a Scenario' });
@@ -80,7 +80,13 @@ test.describe('Story acceptance criteria (#578)', () => {
       page.waitForResponse(r => r.url().includes('/api/commands/AddScenarioToStory') && r.ok()),
       dialog.getByTestId('entity-selector-row').filter({ hasText: DECLINED }).first().click(),
     ]);
-    await expect(page.getByTestId('story-scenario-row')).toHaveText(['Pay for the order', DECLINED]);
+    await expect(page.getByTestId('story-scenario-row')).toContainText(['Pay for the order', DECLINED]);
+    // Its order is the story's, and a scenario opens in its own editor.
+    await expect(page.getByTestId('story-editor-count-traceability')).toHaveText('2');
+    await page.getByTestId('story-scenario-link').nth(1).click();
+    await expect(page.locator('#name')).toHaveValue(DECLINED);
+    await page.goBack();
+    await expect(page.getByTestId('story-scenario-row')).toContainText(['Pay for the order', DECLINED]);
     await page.close();
   });
 
@@ -104,13 +110,14 @@ test.describe('Story acceptance criteria (#578)', () => {
 
   test('removing a scenario from the story leaves the scenario', async ({ adminContext }) => {
     const page = await adminContext.newPage();
-    await page.goto(`/projects/${enc}/stories/${storyId}`);
+    await page.goto(`/projects/${enc}/stories/${storyId}?tab=traceability`);
     const row = page.getByTestId('story-scenario-row').filter({ hasText: DECLINED });
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/api/commands/RemoveScenarioFromStory') && r.ok()),
       row.getByTestId('story-remove-scenario').click(),
     ]);
-    await expect(page.getByTestId('story-scenario-row')).toHaveText(['Pay for the order']);
+    await expect(page.getByTestId('story-scenario-row')).toHaveCount(1);
+    await expect(page.getByTestId('story-scenario-row')).toContainText('Pay for the order');
     await row.waitFor({ state: 'detached' });
     await page.goto(`/projects/${enc}/scenarios`);
     await expect(page.getByTestId('data-table-search')).toBeVisible();

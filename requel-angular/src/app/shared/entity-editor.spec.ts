@@ -216,18 +216,21 @@ class TestTabComponent implements OnInit {
   imports: [EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, TestBodyComponent, TestTabComponent],
   template: `
     <app-entity-editor title="Tap in" entityLabel="Use case" state="ready" projectName="Acme" entityType="UseCase"
-                       [entityId]="7" [tabs]="tabs()" [showAnnotations]="notes()" [showSources]="notes()" testid="uc">
+                       [entityId]="7" [tabs]="tabs()" [showAnnotations]="notes()" [showSources]="notes()" [canEdit]="canEdit()" testid="uc">
       <p lead data-testid="lead">Use cases</p>
       <p summary data-testid="summary">Primary actor</p>
       <ng-template rqEditorBody><rq-test-body /></ng-template>
       <ng-template rqEditorTab="one"><rq-test-tab name="one" /></ng-template>
       <ng-template rqEditorTab="two"><rq-test-tab name="two" /></ng-template>
+      <ng-template rqEditorTab="text" rqEditorTabFor="read"><rq-test-tab name="read" /></ng-template>
+      <ng-template rqEditorTab="text" rqEditorTabFor="edit"><rq-test-tab name="edit" /></ng-template>
     </app-entity-editor>
   `,
 })
 class TabsHostComponent {
   tabs = signal<EntityEditorTab[]>([{ key: 'one', label: 'One', count: 3 }, { key: 'two', label: 'Two' }]);
   notes = signal(true);
+  canEdit = signal(false);
 }
 
 describe('EntityEditorComponent tabs (#625)', () => {
@@ -300,6 +303,22 @@ describe('EntityEditorComponent tabs (#625)', () => {
     expect(builds).toEqual(['one', 'two']);
     expect((q('input-one') as HTMLInputElement).value).toBe('typed');
     expect(q('uc-panel-two')!.hidden).toBe(true);
+  });
+
+  it('#626: lands on the form for someone who can edit, and on the page to read for anyone else', async () => {
+    const host = await open();
+    host.tabs.set([{ key: 'text', label: 'Text' }, { key: 'two', label: 'Two' }]);
+    harness.detectChanges();
+    expect(q('input-read')).toBeTruthy();
+    expect(q('input-edit')).toBeNull();
+
+    host.canEdit.set(true);
+    harness.detectChanges();
+    expect(q('input-edit')).toBeTruthy();
+    expect(q('input-read')).toBeNull();
+    // A tab with one template has it either way.
+    await click('two');
+    expect(q('input-two')).toBeTruthy();
   });
 
   it('shows the body, without tabs, while there are none', async () => {

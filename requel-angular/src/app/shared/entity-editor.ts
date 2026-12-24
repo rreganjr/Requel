@@ -72,10 +72,15 @@ export const NOTES_TAB = 'notes';
 /**
  * #625: one tab's content: `<ng-template rqEditorTab="actors"> ... </ng-template>`. A template for
  * the reason `rqEditorBody` is one: nothing in a tab is built, or loads, until it is first opened.
+ *
+ * #626: a tab whose content depends on whether the user can edit the item takes two templates, one
+ * with `rqEditorTabFor="edit"` (the form) and one with `rqEditorTabFor="read"` (the static page).
  */
 @Directive({ selector: 'ng-template[rqEditorTab]', standalone: true })
 export class EntityEditorTabDirective {
   readonly key = input.required<string>({ alias: 'rqEditorTab' });
+  /** Who the template is for; everyone when left out. */
+  readonly audience = input<'edit' | 'read' | null>(null, { alias: 'rqEditorTabFor' });
   readonly template = inject(TemplateRef);
 }
 
@@ -95,6 +100,10 @@ export class EntityEditorTabDirective {
  * parameter, so a reload, Back and a copied link agree; an unknown one shows the first tab. A tab
  * that has been opened stays built while another is shown, so what was typed in it is kept. While
  * {@link tabs} is empty the shell shows `rqEditorBody`, which is how a page switches to its form.
+ *
+ * #626: an item whose content is its own text lands by permission instead. Its first tab has a template
+ * for each case, and the shell shows the one {@link canEdit} calls for: someone who can edit starts on
+ * the form, and anyone else on the page to read.
  *
  * Two more slots go with it: `[lead]` above the title, for the way back, and `[summary]` under it.
  *
@@ -256,6 +265,8 @@ export class EntityEditorComponent implements OnInit {
   readonly entityKey = input<string | null>(null);
   /** #625: the item's tabs; the shell adds Notes & issues after them. None shows `rqEditorBody`. */
   readonly tabs = input<EntityEditorTab[]>([]);
+  /** #626: whether the user can edit the item, which picks between a tab's two templates. */
+  readonly canEdit = input(false);
   /** #625: the large title of the redesigned pages. */
   readonly display = input(false);
   readonly showAnnotations = input(true);
@@ -296,7 +307,8 @@ export class EntityEditorComponent implements OnInit {
   }
 
   protected templateFor(key: string): TemplateRef<unknown> | null {
-    return this.tabTemplates().find(t => t.key() === key)?.template ?? null;
+    const audience = this.canEdit() ? 'edit' : 'read';
+    return this.tabTemplates().find(t => t.key() === key && (t.audience() ?? audience) === audience)?.template ?? null;
   }
 
   readonly noun = computed(() => this.nounInput() ?? this.entityLabel().toLowerCase());

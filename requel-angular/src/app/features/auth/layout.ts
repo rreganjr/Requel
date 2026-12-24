@@ -297,7 +297,9 @@ function persistSidebarCollapsed(collapsed: boolean): void {
       display: flex;
       flex-direction: column;
       overflow-y: auto;
-      padding: 1.5rem;
+      /* A variable for what sticks to the top of this scroller, over its padding (rq-form-head). */
+      --rq-content-pad: 1.5rem;
+      padding: var(--rq-content-pad);
       /* Light blue-gray canvas; list/editor content sits on white cards. */
       background: var(--rq-canvas-bg);
     }

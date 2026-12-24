@@ -399,6 +399,31 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   font-size: var(--rq-font-size-sm);
 }
 [aria-current] > .rq-tab-count { background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
+// #625, #626: under the title of an item's page, its primary actor, type and review status; and the
+// panels in one of its tabs.
+.rq-item-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rq-space-2) var(--rq-space-3);
+}
+.rq-item-fact {
+  color: var(--p-text-secondary-color);
+  strong { margin-left: var(--rq-space-1); color: var(--p-text-color); }
+}
+.rq-item-review {
+  flex: 1;
+  min-width: 12rem;
+  --rq-review-status-gap: 0;
+  // Under the facts, not squeezed beside them.
+  @media (max-width: 40rem) { flex-basis: 100%; }
+}
+.rq-item-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rq-space-4);
+  > app-relationship-section { margin-top: 0; }
+}
 // A bordered panel, and a tinted one with no border.
 .rq-panel {
   background: var(--rq-card-bg);
@@ -406,6 +431,25 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   border-radius: var(--rq-radius-lg);
   overflow: hidden;
 }
+// #626: a panel with a form in it. Its head, with the heading and Save, stays in view however long the
+// form is. `clip` rather than the panel's `hidden`, which would make it the scroller the head sticks to.
+.rq-form-panel { overflow: clip; }
+.rq-form-head {
+  position: sticky;
+  // The top of the scrolling area, over its padding.
+  top: calc(-1 * var(--rq-content-pad, 0px));
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--rq-space-2) var(--rq-space-4);
+  padding: var(--rq-space-3) var(--rq-space-4);
+  background: var(--rq-card-bg);
+  border-bottom: 1px solid var(--rq-card-border);
+}
+// The line being edited, or the field the focus goes to, is scrolled to below the head, not under it.
+.main-content:has(.rq-form-head) { scroll-padding-top: 6rem; }
 .rq-strip {
   padding: var(--rq-space-3) var(--rq-space-4);
   border-radius: var(--rq-radius-lg);
