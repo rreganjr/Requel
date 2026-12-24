@@ -18,7 +18,7 @@ a project export.
 3. Load it: a system administrator runs `requel domain load my-domain.xml`, or puts it in
    `domains/` on the server's classpath to load at startup.
 4. To change it, raise its version and load it again: the new version replaces the old.
-5. Use it: check it in the New project wizard, or **Add domain** on a project's overview
+5. Use it: start from it in the New project wizard, or **Add a domain** on a project's overview
    (`AddDomain`).
 
 ## The parts of a domain
@@ -305,7 +305,7 @@ refused, with a message naming both versions.
 
 ## Adding a domain to a project
 
-`AddDomain` (the wizard's Domains step, **Add domain** on the overview, or
+`AddDomain` (**Domain** as the wizard's starting point, **Add a domain** on the overview, or
 `requel add-domain --project-name ... --domain-key ...` with the CLI) adds a loaded domain to a project:
 
 1. **Copies the base set** (the entities in no option's bundle), matching by name and filling gaps

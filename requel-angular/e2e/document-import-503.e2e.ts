@@ -23,8 +23,9 @@ import { test, expect } from './fixtures/auth';
 import { createImportFixture, createProject, deleteProject, listProjectNames } from './fixtures/api-helper';
 
 // #503: the e2e server runs with AI off, so the import page says so and offers no form. A ready
-// import from the dev fixture is reviewed: one goal edited, the term rejected, the rest accepted
-// group by group, then applied, and the entities are in the project.
+// import from the dev fixture is reviewed: one goal edited, the term excluded, the rest included
+// group by group, then applied, and the entities are in the project. #619: a second one is applied in two
+// parts, and what is left is found again from the overview.
 
 const PROJECT_NAME = `e2e-import-${Date.now()}`;
 const enc = encodeURIComponent(PROJECT_NAME);
@@ -45,6 +46,14 @@ test.afterAll(async ({ request }) => {
 const candidate = (page: Page, name: string) =>
   page.locator(`[data-testid="import-candidate"][data-candidate="${name}"]`);
 
+/** Select a candidate in the list, then Include or Exclude it, and wait for the server to have saved it. */
+async function decide(page: Page, name: string, what: 'accept' | 'reject'): Promise<void> {
+  await candidate(page, name).click();
+  await page.getByTestId(`import-candidate-${what}`).click();
+  await expect(candidate(page, name).getByTestId('import-candidate-decision'))
+    .toContainText(what === 'accept' ? 'Included' : 'Excluded');
+}
+
 test.describe('Document import (#503)', () => {
 
   test('with AI off the import page says so and offers no form', async ({ adminContext }) => {
@@ -52,6 +61,7 @@ test.describe('Document import (#503)', () => {
     await page.goto(`/projects/${enc}`);
     await page.getByTestId('workspace-import').click();
     await expect(page).toHaveURL(new RegExp(`/projects/${enc}/imports$`));
+    await expect(page.getByTestId('import-mode-document')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('import-unavailable')).toContainText('AI is off');
     await expect(page.getByTestId('import-start-form')).toHaveCount(0);
     await page.close();
@@ -64,34 +74,41 @@ test.describe('Document import (#503)', () => {
     // The import is listed; open its review.
     await page.goto(`/projects/${enc}/imports`);
     const row = page.getByTestId('import-session-row').filter({ hasText: 'Tool library' });
-    await expect(row).toContainText('5 candidates');
+    await expect(row).toContainText('5 to review');
     await row.getByTestId('import-session-link').click();
     await expect(page).toHaveURL(new RegExp(`/projects/${enc}/imports/${sessionId}$`));
     await expect(page.getByTestId('import-candidate')).toHaveCount(5);
-    const useCase = candidate(page, 'Borrow a tool');
-    await expect(useCase.getByTestId('import-candidate-steps')).toContainText('Member picks a tool from the shelf');
+    const inspector = page.getByTestId('import-inspector');
+    await candidate(page, 'Borrow a tool').click();
+    await expect(inspector.getByTestId('import-candidate-steps')).toContainText('Member picks a tool from the shelf');
 
-    // Edit a goal's name, then accept it.
+    // Edit a goal's name, which includes it.
     const goal = candidate(page, 'Loans end on time');
-    await goal.getByTestId('import-candidate-edit').click();
+    await goal.click();
+    await expect(inspector.getByTestId('import-candidate-excerpt')).toContainText('Every tool must come back on time.');
+    await page.getByTestId('import-candidate-edit').click();
     await page.getByTestId('import-edit-name').fill('Loans end on schedule');
     await page.getByTestId('import-edit-save').click();
     await expect(goal).toContainText('Loans end on schedule');
-    await expect(goal.getByTestId('import-candidate-decision')).toContainText('Accepted');
+    await expect(goal.getByTestId('import-candidate-decision')).toContainText('Included');
 
-    // Reject the term; accept the rest group by group.
-    await candidate(page, 'Loan').getByTestId('import-candidate-reject').click();
+    // Exclude the term; include the rest group by group.
+    await decide(page, 'Loan', 'reject');
     await page.getByTestId('import-accept-all-Actor').click();
-    await candidate(page, 'Tools stay in good repair').getByTestId('import-candidate-accept').click();
+    await decide(page, 'Tools stay in good repair', 'accept');
     await page.getByTestId('import-accept-all-UseCase').click();
 
     // Decisions survive a reload.
+    await expect(page.getByTestId('import-apply-preview')).toContainText('4 new items included');
     await page.reload();
-    await expect(page.getByTestId('import-summary')).toContainText('4 accepted, 1 rejected');
+    await expect(page.getByTestId('import-summary')).toContainText('0 to review · 5 total');
+    await expect(page.getByTestId('import-apply-preview')).toContainText('4 new items included');
+    await expect(candidate(page, 'Loan').getByTestId('import-candidate-decision')).toContainText('Excluded');
 
     // Apply: four created, and the page says so.
     await page.getByTestId('import-apply').click();
-    await expect(page.getByTestId('import-result')).toContainText('4 created');
+    await expect(page.getByTestId('import-result')).toContainText('4 added');
+    await expect(page.getByTestId('import-continue')).toHaveCount(0); // nothing is left
 
     // The edited goal and the use case are in the project; the rejected term isn't.
     await page.goto(`/projects/${enc}/goals`);
@@ -101,6 +118,50 @@ test.describe('Document import (#503)', () => {
     await page.goto(`/projects/${enc}/terms`);
     await expect(page.getByRole('row').filter({ hasText: 'Loan' })).toHaveCount(0);
 
+    await page.close();
+  });
+
+  test('#619: apply some, find the rest from the overview, and apply those without repeating any', async ({ adminContext, request }) => {
+    const project = `${PROJECT_NAME}-subset`;
+    await createProject(request, project, 'Apply an import in two parts #619');
+    const sessionId = await createImportFixture(request, project);
+    const page = await adminContext.newPage();
+    await page.goto(`/projects/${project}/imports/${sessionId}`);
+    await decide(page, 'Member', 'accept');
+    await decide(page, 'Loans end on time', 'accept');
+    await expect(page.getByTestId('import-apply-preview')).toContainText('2 new items included');
+
+    // Included but not applied: leaving asks first.
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.getByTestId('import-back').click();
+    await expect(page).toHaveURL(new RegExp(`/imports/${sessionId}$`));
+
+    await page.getByTestId('import-apply').click();
+    await expect(page.getByTestId('import-result')).toContainText('2 added');
+    await expect(page.getByTestId('import-remaining')).toContainText('3 candidates are left');
+    await page.getByTestId('import-done').click();
+
+    // The overview has the rest, and opens the same review.
+    const row = page.getByTestId('workspace-import-row');
+    await expect(row).toContainText('3 candidates pending');
+    await page.getByTestId('workspace-import-row-link').click();
+    await expect(page).toHaveURL(new RegExp(`/imports/${sessionId}$`));
+    await expect(page.getByTestId('import-summary')).toContainText('3 to review · 5 total');
+    await candidate(page, 'Member').click();
+    await expect(page.getByTestId('import-candidate-outcome')).toContainText('Applied');
+    await expect(page.getByTestId('import-candidate-accept')).toHaveCount(0);
+
+    await decide(page, 'Tools stay in good repair', 'accept');
+    await decide(page, 'Borrow a tool', 'accept');
+    await decide(page, 'Loan', 'reject');
+    await page.getByTestId('import-apply').click();
+    await expect(page.getByTestId('import-result')).toContainText('2 added');
+    await expect(page.getByTestId('import-continue')).toHaveCount(0);
+
+    await page.goto(`/projects/${project}/goals`);
+    await expect(page.getByRole('row').filter({ hasText: 'Loans end on time' })).toHaveCount(1);
+    await page.goto(`/projects/${project}/imports`);
+    await expect(page.getByTestId('import-none')).toBeVisible();
     await page.close();
   });
 });

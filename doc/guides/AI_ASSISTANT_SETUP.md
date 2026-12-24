@@ -886,12 +886,16 @@ An *import* reads a document and extracts candidate requirements from it: goals,
 use cases with the steps of their main scenario, and glossary terms. The user reviews them, and
 only the accepted ones are created (#503).
 
-- **Start it.** *Import requirements* on the project overview (upload a `.md`, `.txt`, `.docx` or `.pdf`
-  file, or paste the text with a title); the `StartDocumentImport` command or MCP tool (pasted
+- **Start it.** *Import from a document* on the project overview (choose a `.md`, `.txt`, `.docx` or `.pdf`
+  file, or paste the text with a source title, then *Extract requirements*; #619), or *Idea or document* in
+  the New project wizard; the `StartDocumentImport` command or MCP tool (pasted
   text, or a `.docx` or PDF as `contentBase64`); or
   `requel import start --project P --file spec.docx [--title T] [--wait]`. A file is also
   accepted as the multipart `file` part of `POST /api/commands/StartDocumentImport`. It needs Edit
   on the project.
+- **The title matches a revision to its document.** The web app suggests the file's name without its
+  extension (#619), or with it for a document first imported that way. The CLI and a file sent without a
+  `sourceTitle` still use the whole file name, so give `--title` when one document is imported both ways.
 - **Word and PDF (#563)** are read into Markdown before anything else, and only once the import
   can run. A `.docx` keeps its headings (the built-in *Title* and *Heading 1-6* styles; a heading
   formatted by hand comes through as a paragraph), bulleted and numbered lists and tables;
@@ -921,6 +925,12 @@ only the accepted ones are created (#503).
   Requel since is a conflict, with an issue carrying the new wording, and the import is kept until
   it is resolved. Each candidate is authorized on its own: one the user can't edit is `REFUSED`
   and the rest apply. Otherwise the import is deleted once applied.
+- **Apply some, keep the rest (#619).** With `keepRemaining: true`, `ApplyDocumentImport` also keeps the
+  import while a candidate is still to review, or was refused or failed. The applied ones become `APPLIED`:
+  they can't be decided again and a later apply leaves them alone. The import stays `READY` while there is
+  something to review, and is `APPLIED` when only candidates to resolve are left. One that would change
+  nothing, or was rejected, doesn't keep it. The review page sends it for documents and ideas; without it,
+  and for a proposed model, the import ends as before.
 - **Abandoned imports** are deleted after `requel.import.retention-days` without a change.
 
 | Property | Default | What |
@@ -942,9 +952,9 @@ A *proposal* is an import whose source is a rough idea, not a document: a few se
 project is for and what they need. The model drafts the goals, stories, actors, use cases and
 glossary terms the idea implies, and the user reviews them exactly as for a document (#511).
 
-- **Start it.** The Import page's *From an idea* switch (or `/projects/{name}/imports?mode=idea`);
-  the optional *Start from an idea* step of the New project wizard, which starts the draft in the
-  project it just created, titled with the project's name; `StartDocumentImport` with
+- **Start it.** *Expand from an idea* on the project overview (the Import page's *From an idea* tab,
+  `/projects/{name}/imports?mode=idea`); *Idea or document* in the New project wizard, whose last button
+  creates the project and then starts the draft, titled with the project's name; `StartDocumentImport` with
   `"mode": "PROPOSE"`; or `requel import start --project P --file idea.txt --mode propose`.
 - **Quoted or inferred.** Each candidate either quotes the idea's words (checked like a
   document's) or comes back with an empty excerpt and the *assumption* it rests on. The review page
@@ -956,9 +966,9 @@ glossary terms the idea implies, and the user reviews them exactly as for a docu
   `GET /api/projects/{name}/imports/availability?mode=PROPOSE` for a project, and
   `GET /api/imports/availability?mode=PROPOSE` for one not created yet (server settings and the
   bundled definitions only; with `requel.ai.project-allowlist` set a new project is never on it,
-  so the wizard step is hidden). The wizard shows its step only when drafting is available; a
-  draft it can't start hands the idea and the reason to the Import page rather than holding up
-  the new project.
+  so the wizard says the source is unavailable). The wizard gives the reason and leaves the other
+  starting points usable. If the draft can't start once the project exists, the project is kept and the
+  wizard shows the reason, with the idea still there to change and retry (#619).
 
 The bundled definition is `ai-propose-requirements` (`kind: PROPOSE`, task
 `REQUIREMENTS_PROPOSE`, output schema `RequirementsProposeOutput` v1, which adds `assumption` to

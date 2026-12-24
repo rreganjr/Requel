@@ -130,7 +130,8 @@ public class ImportCommand implements Runnable {
         if (!"EXTRACTING".equals(s.status())) {
             sb.append(", ").append(s.candidateCount()).append(" candidates (")
                     .append(s.accepted()).append(" accepted, ").append(s.rejected())
-                    .append(" rejected, ").append(s.pending()).append(" pending)");
+                    .append(" rejected, ").append(s.pending()).append(" pending")
+                    .append(s.applied() > 0 ? ", " + s.applied() + " applied" : "").append(')');
         }
         return sb.toString();
     }

@@ -23,7 +23,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink, Router } from '@angular/router';
 import { PROJECT_ANNOTATIONS_FRAGMENT } from '../../shared/entity-routes';
 import { DocumentImportService } from '../../core/document-import.service';
-import { ImportSessionDto } from '../../models/document-import';
+import { ImportSessionDto, importWork } from '../../models/document-import';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -78,20 +78,24 @@ interface ProjectTool {
   icon: string;
   testid: string;
   segment?: string;
+  /** The page's query parameters, for a tool that opens it at one of its tabs. */
+  queryParams?: Record<string, string>;
   panel?: ToolPanel;
 }
 
 const PROJECT_TOOLS: ProjectTool[] = [
-  { label: 'Import requirements', hint: 'Start from a document or an idea.',
+  { label: 'Import from a document', hint: 'Extract requirements for review.',
     icon: 'pi pi-file-import', testid: 'workspace-import', segment: 'imports' },
+  { label: 'Expand from an idea', hint: 'Draft more requirements for review.',
+    icon: 'pi pi-lightbulb', testid: 'workspace-import-idea', segment: 'imports', queryParams: { mode: 'idea' } },
+  { label: 'Add a domain', hint: 'Seed requirements and questions from a domain.',
+    icon: 'pi pi-box', testid: 'workspace-tool-domains', panel: 'domains' },
   { label: 'Export project XML', hint: 'Download the whole project.',
     icon: 'pi pi-download', testid: 'project-export' },
   { label: 'Baselines', hint: 'View and compare project snapshots.',
     icon: 'pi pi-history', testid: 'workspace-baselines', segment: 'baselines' },
   { label: 'Assistants', hint: 'Manage checks, AI definitions, and data handling.',
     icon: 'pi pi-sparkles', testid: 'workspace-tool-assistants', panel: 'assistants' },
-  { label: 'Domains', hint: 'Add or update project templates.',
-    icon: 'pi pi-box', testid: 'workspace-tool-domains', panel: 'domains' },
   { label: 'Corpus analysis', hint: 'Find overlapping or conflicting requirements.',
     icon: 'pi pi-objects-column', testid: 'workspace-tool-corpus', panel: 'corpus' },
   { label: 'References', hint: 'See source documents and their precedence.',
@@ -202,7 +206,8 @@ const PROJECT_TOOLS: ProjectTool[] = [
             @for (t of tools; track t.testid) {
               <li>
                 @if (t.segment) {
-                  <a class="cell" [routerLink]="['/projects', projectName, t.segment]" [attr.data-testid]="t.testid">
+                  <a class="cell" [routerLink]="['/projects', projectName, t.segment]" [queryParams]="t.queryParams"
+                     [attr.data-testid]="t.testid">
                     <i class="cell-icon" [class]="t.icon" aria-hidden="true"></i>
                     <span class="cell-label"><span class="tool-name">{{ t.label }}</span>
                       <span class="tool-hint">{{ t.hint }}</span></span>
@@ -402,7 +407,7 @@ export class ProjectWorkspaceComponent implements OnInit {
       rows.push({ ...issuesLink, tone: 'info', title: plural(open, 'open issue'), detail: 'None is blocking.' });
     }
     this.imports()
-      .filter(s => s.status === 'READY' && (changedPending(s) > 0 || changedAccepted(s) > 0))
+      .filter(waitsOnUser)
       .forEach(s => rows.push({ ...importAttention(s), key: `import-${s.id}`, icon: 'pi pi-file-import', tone: 'info',
         link: ['/projects', this.projectName, 'imports', s.id], testid: 'workspace-import-row' }));
     if (p.goalCount === 0) {
@@ -658,25 +663,25 @@ const SCROLL_RETRY_MS = 50;
 /** #614 (rc4): how long the overview keeps the annotations in view while the panels above them load. */
 const SCROLL_HOLD_MS = 3000;
 
-/** #614: pending candidates that would change something; an unchanged one waits on nothing. */
-export function changedPending(s: ImportSessionDto): number {
-  return Math.max(0, s.pending - (s.unchangedPending ?? 0));
+/** #609, #619: whether an import has candidates to review or apply, or some an apply left to resolve. */
+function waitsOnUser(s: ImportSessionDto): boolean {
+  const { toReview, toApply, toResolve } = importWork(s);
+  return (s.status === 'READY' || s.status === 'APPLIED') && toReview + toApply + toResolve > 0;
 }
 
-/** #614: accepted candidates, not applied yet, that would change something. */
-export function changedAccepted(s: ImportSessionDto): number {
-  return Math.max(0, s.accepted - (s.unchangedAccepted ?? 0));
-}
-
-/** #609: what an import waiting on the user says on the overview: ready to review, or left to apply. */
+/** #609: what an import waiting on the user says on the overview: to review, to apply, or (#619) to resolve. */
 export function importAttention(s: ImportSessionDto):
     Pick<AttentionRow, 'title' | 'detail' | 'linkLabel' | 'linkAbout'> {
   const subject = s.mode === 'PROPOSE' ? 'Draft from your idea' : s.mode === 'MODEL' ? 'Proposed model' : 'Import';
-  const accepted = changedAccepted(s);
-  if (accepted > 0) {
+  const { toReview, toApply, toResolve } = importWork(s);
+  if (toApply > 0) {
     return { title: `${subject} not applied yet`, linkLabel: 'Apply import', linkAbout: s.sourceTitle,
-      detail: `${s.sourceTitle} · ${plural(accepted, 'accepted candidate')} to apply` };
+      detail: `${s.sourceTitle} · ${plural(toApply, 'included candidate')} to apply` };
+  }
+  if (toReview === 0 && toResolve > 0) {
+    return { title: `${subject} partly applied`, linkLabel: 'Resolve import', linkAbout: s.sourceTitle,
+      detail: `${s.sourceTitle} · ${plural(toResolve, 'candidate')} to resolve` };
   }
   return { title: `${subject} ready to review`, linkLabel: 'Review import', linkAbout: s.sourceTitle,
-    detail: `${s.sourceTitle} · ${plural(changedPending(s), 'candidate')} pending` };
+    detail: `${s.sourceTitle} · ${plural(toReview, 'candidate')} pending` };
 }

@@ -22,7 +22,8 @@
 /** #503: where a document import stands. */
 export type ImportStatus = 'EXTRACTING' | 'READY' | 'FAILED' | 'APPLIED';
 
-export type ImportDecision = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+/** #619: APPLIED is set by an apply that kept the session, never by a reviewer, and is final. */
+export type ImportDecision = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'APPLIED';
 
 /**
  * #511: EXTRACT reads requirements a document states; PROPOSE drafts them from a rough idea.
@@ -48,10 +49,6 @@ export interface ImportEnd {
   type: 'Actor' | 'SolutionElement';
   name: string;
 }
-
-export const IMPORT_STATUS_LABELS: Record<ImportStatus, string> = {
-  EXTRACTING: 'Extracting', READY: 'Ready for review', FAILED: 'Failed', APPLIED: 'Applied, conflicts left',
-};
 
 /** A use case step as extracted. */
 export interface ImportStep {
@@ -142,12 +139,18 @@ export interface ImportSessionDto {
   unchangedPending?: number;
   /** #614: of the accepted candidates not applied yet, those that would change nothing. */
   unchangedAccepted?: number;
+  /** #619: candidates an apply is done with; they aren't in {@code accepted}. */
+  applied?: number;
+  /** #619: of the accepted candidates, those an apply left in conflict, ambiguous, refused or failed. */
+  unresolved?: number;
 }
 
 export interface ApplyDocumentImportResultDto {
   sessionId: number;
-  /** Kept when a candidate is left in conflict or ambiguous. */
+  /** Kept when a candidate is left in conflict or ambiguous, or (#619) with anything left to do. */
   sessionKept: boolean;
+  /** #619: how many candidates of a kept session are left to review, apply again or resolve. */
+  remaining?: number;
   created: number;
   updated: number;
   unchanged: number;
@@ -164,6 +167,30 @@ export interface ImportAvailabilityDto {
   maxUploadBytes: number;
   maxTextChars: number;
   mediaTypes: string[];
+}
+
+/** #619: what a session has left to do. An unchanged candidate (#614) waits on nothing. */
+export interface ImportWork {
+  toReview: number;
+  /** Included and never applied. */
+  toApply: number;
+  /** Included, and the last apply left it in conflict, ambiguous, refused or failed. */
+  toResolve: number;
+}
+
+export function importWork(s: ImportSessionDto): ImportWork {
+  const toResolve = s.unresolved ?? 0;
+  return {
+    toReview: Math.max(0, s.pending - (s.unchangedPending ?? 0)),
+    toApply: Math.max(0, s.accepted - (s.unchangedAccepted ?? 0) - toResolve),
+    toResolve,
+  };
+}
+
+/** #619: whether an apply is done with the candidate, so it isn't decided or applied again. */
+export function isApplied(c: ImportCandidateDto): boolean {
+  return c.decision === 'APPLIED' || c.applyStatus === 'CREATED' || c.applyStatus === 'UPDATED'
+    || c.applyStatus === 'UNCHANGED';
 }
 
 /** What a candidate applies: the edit if there is one. */

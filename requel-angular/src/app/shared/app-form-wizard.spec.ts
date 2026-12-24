@@ -478,3 +478,76 @@ describe('AppFormWizardComponent (issue #158)', () => {
     });
   });
 });
+
+// #619: the New project wizard's layout: the steps in a row, Back, and each step's own words.
+@Component({
+  standalone: true,
+  imports: [AppFormWizardComponent, AppWizardStepComponent],
+  template: `
+    <app-form-wizard layout="top" [(activeKey)]="activeKey" (stepCommit)="commit($event)" (cancelled)="cancelled = true">
+      <app-wizard-step key="start" label="Starting point" heading="How do you want to start?" description="Pick one."
+                       continueLabel="Continue to details"><ng-template>start</ng-template></app-wizard-step>
+      @if (withSource) {
+        <app-wizard-step key="source" label="Source"><ng-template>source</ng-template></app-wizard-step>
+      }
+      <app-wizard-step key="details" label="Details" continueLabel="Create"><ng-template>details</ng-template></app-wizard-step>
+    </app-form-wizard>`,
+})
+class TopWizardHostComponent {
+  readonly wizard = viewChild.required(AppFormWizardComponent);
+  activeKey = 'start';
+  withSource = false;
+  cancelled = false;
+  pending: WizardCommitRequest | null = null;
+  commit(request: WizardCommitRequest): void {
+    if (request.step.key === 'details') this.pending = request;
+    else request.complete();
+  }
+}
+
+describe('AppFormWizardComponent with the steps on top (#619)', () => {
+  function open(withSource = false) {
+    TestBed.configureTestingModule({ imports: [TopWizardHostComponent] });
+    const fixture = TestBed.createComponent(TopWizardHostComponent);
+    fixture.componentInstance.withSource = withSource;
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = (id: string) => el.querySelector<HTMLButtonElement>(`[data-testid="${id}"] button`);
+    const press = (id: string) => { button(id)!.click(); fixture.detectChanges(); };
+    return { fixture, host: fixture.componentInstance, el, button, press };
+  }
+
+  it('says what each step asks and what its button does', () => {
+    const { el, button, press } = open();
+    expect(el.querySelector('[data-testid="wizard-panel-start"]')!.textContent!.trim()).toBe('How do you want to start?');
+    expect(el.textContent).toContain('Pick one.');
+    expect(button('wizard-continue')!.textContent).toContain('Continue to details');
+    press('wizard-continue');
+    expect(el.querySelector('[data-testid="wizard-panel-details"]')!.textContent!.trim()).toBe('Details');
+    expect(button('wizard-continue')!.textContent).toContain('Create');
+  });
+
+  it('has Cancel on the first step and Back on the others', () => {
+    const { host, button, press } = open(true);
+    expect(button('wizard-back')).toBeNull();
+    press('wizard-continue');
+    expect(host.activeKey).toBe('source');
+    expect(button('wizard-cancel')).toBeNull();
+    press('wizard-back');
+    expect(host.activeKey).toBe('start');
+    press('wizard-cancel');
+    expect(host.cancelled).toBe(true);
+  });
+
+  it('returnTo ends the commit and opens the step to fix, with the reason', () => {
+    const { fixture, host, el, button, press } = open();
+    press('wizard-continue');
+    press('wizard-continue');
+    expect(button('wizard-back')!.disabled).toBe(true);
+    host.wizard().returnTo('start', 'Choose something else.');
+    fixture.detectChanges();
+    expect(host.activeKey).toBe('start');
+    expect(el.querySelector('[data-testid="wizard-error"]')!.textContent!.trim()).toBe('Choose something else.');
+    expect(button('wizard-continue')!.disabled).toBe(false);
+  });
+});

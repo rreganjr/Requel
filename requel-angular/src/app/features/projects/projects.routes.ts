@@ -41,7 +41,7 @@ export const projectRoutes: Routes = [
     path: 'projects/new',
     title: 'New project',
     data: routeData({ section: 'project', artifactType: 'project', breadcrumb: 'New project' }),
-    loadComponent: () => import('./project-editor').then(m => m.ProjectEditorComponent),
+    loadComponent: () => import('./new-project').then(m => m.NewProjectComponent),
     canDeactivate: [dirtyCheckGuard],
   },
 

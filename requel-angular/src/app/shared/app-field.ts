@@ -96,11 +96,12 @@ export class AppFieldControlDirective {
   selector: 'app-field',
   standalone: true,
   template: `
-    <div class="app-field" [class.app-field-bordered]="divider">
+    <div class="app-field" [class.app-field-bordered]="divider" [class.app-field-stacked]="stacked">
       <div class="app-field-label-col">
         <label class="app-field-label" [attr.for]="labelFor">
           {{ label }}@if (required) {<span class="app-field-required" aria-hidden="true">*</span>}
         </label>
+        @if (optional) { <span class="app-field-optional">Optional</span> }
         @if (helper) {
           <p class="app-field-helper" [id]="helperId">{{ helper }}</p>
         }
@@ -125,6 +126,11 @@ export class AppFieldControlDirective {
       align-items: start;
       padding-block: var(--rq-space-3);
     }
+    .app-field-stacked { grid-template-columns: 1fr; }
+    .app-field-stacked .app-field-label { display: inline-block; }
+    .app-field-optional { margin-inline-start: var(--rq-space-2); padding: 0 var(--rq-space-2);
+      border-radius: var(--rq-radius-sm); background: var(--rq-tag-neutral-bg); color: var(--rq-tag-neutral-fg);
+      font-size: var(--rq-font-size-xs); font-weight: var(--rq-font-weight-semibold); }
     .app-field-bordered { border-bottom: 1px solid var(--rq-field-divider); }
     .app-field-label {
       display: block;
@@ -184,6 +190,12 @@ export class AppFieldComponent implements AfterContentInit, AfterContentChecked,
   get control(): AbstractControl | null | undefined {
     return this._control;
   }
+
+  /** #619: the label above the control rather than beside it. */
+  @Input() stacked = false;
+
+  /** #619: say that the field can be left empty. */
+  @Input() optional = false;
 
   /** Hairline divider below the row. Off for the last row in a group. */
   @Input() divider = true;

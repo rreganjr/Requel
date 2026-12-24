@@ -19,407 +19,307 @@
  *
  */
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, OnDestroy, OnInit, computed, inject, signal,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, inject, signal, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
-import { DialogModule } from '@openng/optimus-ui/dialog';
-import { InputTextModule } from '@openng/optimus-ui/inputtext';
-import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { IconField } from '@openng/optimus-ui/iconfield';
+import { InputIcon } from '@openng/optimus-ui/inputicon';
+import { InputText } from '@openng/optimus-ui/inputtext';
 import { ConfirmationService } from '@openng/optimus-ui/api';
-import { ListPageComponent } from '../../shared/list-page';
+import { PageHeaderComponent } from '../../shared/page-header';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { LoadingStateComponent } from '../../shared/loading-state';
+import { EmptyStateComponent } from '../../shared/empty-state';
 import { AppTagComponent } from '../../shared/app-tag';
-import { RqTone } from '../../shared/severity';
+import { isNetworkError } from '../../core/command.service';
 import { DocumentImportService } from '../../core/document-import.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { PermissionService } from '../../core/permission.service';
 import {
-  ApplyDocumentImportResultDto, IMPORT_ENTITY_TYPES, IMPORT_STATUS_LABELS, IMPORT_TYPE_LABELS,
-  ImportCandidateDto, ImportDecision, ImportPayload, ImportSessionDto, MODEL_ENTITY_TYPES, effectivePayload,
+  ApplyDocumentImportResultDto, IMPORT_ENTITY_TYPES, IMPORT_TYPE_LABELS, ImportCandidateDto, ImportDecision,
+  ImportPayload, ImportSessionDto, effectivePayload, isApplied,
 } from '../../models/document-import';
-import { CheckboxModule } from '@openng/optimus-ui/checkbox';
-import { importStatusTone } from './document-import';
+import { ReviewEditDialogComponent } from './review-edit-dialog';
+import { ReviewInspectorComponent } from './review-inspector';
+import {
+  candidateOrigin, candidateState, count, isModelItem, isReadyToApply, isToReview, isUnresolved, isUpdate,
+  outcomeName, sessionOrigin, typeName,
+} from './review-text';
 
-/** One group of the review: the candidates of one entity type. */
+/** One group of the list: the shown candidates of one entity type. */
 interface CandidateGroup {
   type: string;
   label: string;
   candidates: ImportCandidateDto[];
 }
 
-/** The fields the edit dialog changes. */
-interface EditDraft {
-  candidate: ImportCandidateDto;
-  name: string;
-  text: string;
-  primaryActor: string;
-  /** A use case's steps, one per line. */
-  steps: string;
-  /** #587: a container's system. */
-  parent: string;
-  technology: string;
-  external: boolean;
-  /** #587: a relationship's use cases, comma separated. */
-  useCases: string;
+type FilterKey = 'all' | 'review' | 'updates' | 'inferred' | 'unchanged' | 'applied' | 'resolve';
+
+interface Filter {
+  key: FilterKey;
+  label: string;
+  count: number;
 }
+
+/** A decision to save, for one candidate or several. */
+interface Change {
+  ids: number[];
+  decision: ImportDecision;
+  edited?: ImportPayload;
+}
+
+const APPLY_UNANSWERED = 'The server could not be reached. Reload the page to see what was applied.';
 
 /** How often the page reads an extracting session, besides the stream's nudge. */
 export const IMPORT_POLL_MS = 3000;
 
 /**
- * #503: review a document import. Candidates are grouped by type; each can be accepted, edited
- * then accepted, or rejected, and a group all at once. One that matches an existing entity shows
- * that entity's text beside the imported one, since applying it updates the entity. Apply creates
- * or updates the accepted ones; Discard drops the import. #511: a session drafted from an idea
- * marks the candidates the model inferred and shows the assumption each rests on. #587: a model
- * proposed from the requirements shows each element's kind, system and technology, each
- * relationship's ends and use cases, and for both the reason, the requirement keys it comes from
- * (flagged when one isn't in the requirements) and what the model invented.
+ * #503: review a document import; #619 redesigned it as a list of candidates beside the selected one.
+ * Each candidate is included, edited then included, or excluded, and a type's shown candidates all at
+ * once; the server saves each decision as it is made. Apply changes adds or updates the included ones.
+ * For a document or a #511 idea the others stay for a later review; a #587 model proposal closes.
+ * Discard drops the import.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-document-import-review',
   standalone: true,
-  imports: [ListPageComponent, SubmitErrorComponent, LoadingStateComponent, AppTagComponent, ButtonModule,
-    DialogModule, ConfirmDialogModule, InputTextModule, TextareaModule, FormsModule, RouterLink, CheckboxModule],
+  imports: [PageHeaderComponent, SubmitErrorComponent, LoadingStateComponent, EmptyStateComponent, AppTagComponent,
+    ButtonModule, ConfirmDialogModule, IconField, InputIcon, InputText, RouterLink, ReviewEditDialogComponent,
+    ReviewInspectorComponent],
   providers: [ConfirmationService],
   template: `
-    <app-list-page [title]="session()?.sourceTitle ?? 'Import'" [eyebrow]="projectName" [showSearch]="false">
-      <div actions class="actions">
-        <a class="p-button p-button-text" [routerLink]="['/projects', projectName, 'imports']"
-           data-testid="import-back">All imports</a>
-        @if (canEdit() && session() && !result()) {
-          <p-button label="Discard" icon="pi pi-trash" severity="secondary" [outlined]="true"
-                    data-testid="import-discard" (onClick)="confirmDiscard()" />
-          @if (reviewable()) {
-            <p-button [label]="'Apply ' + acceptedCount() + ' accepted'" icon="pi pi-check"
-                      [disabled]="acceptedCount() === 0" [loading]="applying()"
-                      data-testid="import-apply" (onClick)="apply()" />
-          }
+    <header class="page-head">
+      <div class="rq-display">
+        <app-page-header [title]="session()?.mode === 'MODEL' ? 'Review model' : 'Review requirements'" />
+        @if (session(); as s) {
+          <p class="rq-display-text" data-testid="import-origin">{{ s.sourceTitle }} · {{ origin() }}</p>
         }
       </div>
-
-      <app-submit-error [message]="errorMessage()" testid="import-review-error" [retryable]="loadFailed()" (retry)="load()" />
-
-      @if (result(); as r) {
-        <section class="result" data-testid="import-result" role="status">
-          <h2>Applied</h2>
-          <p>
-            {{ r.created }} created, {{ r.updated }} updated, {{ r.unchanged }} unchanged
-            @if (r.conflicts) { , {{ r.conflicts }} in conflict }
-            @if (r.ambiguous) { , {{ r.ambiguous }} ambiguous }
-            @if (r.refused) { , {{ r.refused }} refused }
-            @if (r.failed) { , {{ r.failed }} failed }.
-          </p>
-          @for (c of r.candidates; track c.id) {
-            @if (c.applyMessage) {
-              <p class="outcome" data-testid="import-result-message">
-                {{ typeLabel(c.entityType) }} "{{ c.name }}": {{ c.applyStatus }}. {{ c.applyMessage }}
-              </p>
-            }
-          }
-          @if (!r.sessionKept) {
-            <a class="p-button" [routerLink]="['/projects', projectName]" data-testid="import-done">Back to the project</a>
-          }
-        </section>
-      }
-
-      @if (loading()) {
-        <app-loading-state testid="import-review-loading" />
-      } @else if (session(); as s) {
-        @if (s.mode === 'PROPOSE') {
-          <p class="hint" data-testid="import-origin">Drafted from an idea. Each candidate quotes the
-            idea or is marked inferred, with the assumption it rests on: check those before you
-            accept them.</p>
-        } @else if (s.mode === 'MODEL') {
-          <p class="hint" data-testid="import-origin">Proposed from the requirements. Each element and
-            relationship says why it is needed and which requirements it comes from; what the AI
-            invented is marked: check those before you accept them. Accepting adds a note with the
-            reason to what it creates.</p>
+      <div class="page-actions">
+        @if (canEdit() && session() && !result()) {
+          <p-button label="Discard" severity="secondary" [text]="true" data-testid="import-discard"
+                    (onClick)="confirmDiscard()" />
         }
-        @if (s.status === 'EXTRACTING') {
-          <p class="extracting" role="status" data-testid="import-extracting">
-            <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
-            {{ s.mode === 'MODEL' ? 'Proposing a model from the requirements.'
-              : s.mode === 'PROPOSE' ? 'Drafting requirements from the idea.' : 'Reading the document.' }}
-            The candidates appear here when the AI assistant is done.
+        <a class="rq-action-link" [routerLink]="['/projects', projectName, 'imports']" data-testid="import-back">
+          <i class="pi pi-chevron-left" aria-hidden="true"></i> All imports
+        </a>
+      </div>
+    </header>
+
+    <app-submit-error class="page-error" [message]="errorMessage()" testid="import-review-error"
+                      [retryable]="loadFailed()" (retry)="load()" />
+
+    @if (result(); as r) {
+      <section class="rq-panel result" data-testid="import-result" aria-labelledby="import-result-title">
+        <h2 #resultHeading class="rq-heading" id="import-result-title" tabindex="-1">
+          {{ r.created + r.updated > 0 ? 'Changes applied' : 'Nothing was changed' }}</h2>
+        <p data-testid="import-result-counts">{{ resultCounts() }}</p>
+        @for (g of resultNames(); track g.label) {
+          <p><strong>{{ g.label }}:</strong> {{ g.names }}</p>
+        }
+        @if (resultMessages().length) {
+          <ul class="messages">
+            @for (c of resultMessages(); track c.id) {
+              <li data-testid="import-result-message">
+                <strong>{{ typeName(c.entityType) }} “{{ payload(c).name }}”: {{ outcomeName(c.applyStatus!) }}.</strong>
+                {{ c.applyMessage }}
+              </li>
+            }
+          </ul>
+        }
+        @if (r.sessionKept) {
+          <p data-testid="import-remaining">
+            {{ r.remaining ? count(r.remaining, 'candidate') + (r.remaining === 1 ? ' is' : ' are') : 'Some candidates are' }}
+            left to review or resolve.
           </p>
-        } @else if (s.status === 'FAILED') {
-          <p class="failed" role="alert" data-testid="import-failed">
-            The {{ s.mode === 'MODEL' ? 'proposal' : s.mode === 'PROPOSE' ? 'draft' : 'extraction' }} failed: {{ s.errorSummary ?? 'no reason given' }}.
-            Discard this import and try again.
-          </p>
+        }
+        <div class="result-actions">
+          @if (r.sessionKept) {
+            <p-button label="Continue review" icon="pi pi-arrow-right" data-testid="import-continue"
+                      (onClick)="continueReview()" />
+          }
+          <a class="p-button" [class.p-button-outlined]="r.sessionKept" [class.p-button-secondary]="r.sessionKept"
+             [routerLink]="['/projects', projectName]" data-testid="import-done">Back to project</a>
+        </div>
+      </section>
+    } @else if (loading()) {
+      <app-loading-state testid="import-review-loading" />
+    } @else if (session(); as s) {
+      @if (s.status === 'EXTRACTING') {
+        <p class="rq-panel state" role="status" data-testid="import-extracting">
+          <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+          <span>{{ s.mode === 'MODEL' ? 'Proposing a model from the requirements.'
+            : s.mode === 'PROPOSE' ? 'Drafting requirements from the idea.' : 'Reading the document.' }}
+            The candidates appear here when the AI assistant is done.</span>
+        </p>
+      } @else if (s.status === 'FAILED') {
+        <p class="rq-panel state" role="alert" data-testid="import-failed">
+          <i class="pi pi-times-circle" aria-hidden="true"></i>
+          <span>The {{ s.mode === 'MODEL' ? 'proposal' : s.mode === 'PROPOSE' ? 'draft' : 'extraction' }} failed:
+            {{ s.errorSummary ?? 'no reason given' }}. Discard this import and try again.</span>
+        </p>
+      } @else {
+        @for (w of s.warnings; track $index) {
+          <p class="warning" data-testid="import-warning"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ w }}</p>
+        }
+        @if (s.candidates.length === 0) {
+          <p class="rq-panel state" data-testid="import-empty">The assistant found no requirements in this {{ source() }}.</p>
         } @else {
-          <p class="summary" data-testid="import-summary">
-            <app-tag [tone]="tone()" [label]="statusLabel()" />
-            {{ s.candidateCount }} candidates: {{ s.accepted }} accepted, {{ s.rejected }} rejected,
-            {{ s.pending }} to review.
-          </p>
-          @for (w of s.warnings; track $index) {
-            <p class="warning" data-testid="import-warning"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ w }}</p>
-          }
-          @if (s.candidateCount === 0) {
-            <p class="hint" data-testid="import-empty">The assistant found no requirements in this {{ source() }}.</p>
-          }
-          @for (g of groups(); track g.type) {
-            <section class="group" [attr.data-testid]="'import-group-' + g.type">
-              <header class="group-head">
-                <h2>{{ g.label }} ({{ g.candidates.length }})</h2>
-                @if (canEdit() && reviewable()) {
-                  <p-button label="Accept all" [text]="true" size="small" [attr.data-testid]="'import-accept-all-' + g.type"
-                            (onClick)="decideAll(g, 'ACCEPTED')" />
-                  <p-button label="Reject all" [text]="true" size="small" severity="secondary"
-                            [attr.data-testid]="'import-reject-all-' + g.type" (onClick)="decideAll(g, 'REJECTED')" />
+          <div class="review" [class.detail-open]="detailOpen()">
+            <div class="list-head">
+              <div>
+                <h2 #listHeading class="rq-heading" tabindex="-1">Candidates</h2>
+                <p class="muted" data-testid="import-summary">{{ toReview() }} to review · {{ s.candidates.length }} total</p>
+              </div>
+              <p-iconfield class="find">
+                <p-inputicon styleClass="pi pi-search" />
+                <input pInputText type="search" placeholder="Find a candidate" aria-label="Find a candidate"
+                       [value]="search()" (input)="search.set($any($event.target).value)" data-testid="import-find" />
+              </p-iconfield>
+            </div>
+            <div class="columns">
+              <section class="rq-panel list" aria-label="Candidates">
+                <div class="chips" role="group" aria-label="Show">
+                  @for (f of filters(); track f.key) {
+                    <button type="button" class="chip" [attr.aria-pressed]="filter() === f.key"
+                            [attr.data-testid]="'import-filter-' + f.key" (click)="filter.set(f.key)">{{ f.label }} {{ f.count }}</button>
+                  }
+                </div>
+                @for (g of groups(); track g.type) {
+                  <section class="group" [attr.data-testid]="'import-group-' + g.type">
+                    <header class="group-head">
+                      <h3>{{ g.label }} ({{ g.candidates.length }})</h3>
+                      @if (editable() && canDecide(g)) {
+                        <button type="button" class="rq-action-link" [attr.data-testid]="'import-accept-all-' + g.type"
+                                [attr.aria-label]="'Include all: ' + g.label" (click)="decideAll(g, 'ACCEPTED')">Include all</button>
+                        <button type="button" class="rq-action-link" [attr.data-testid]="'import-reject-all-' + g.type"
+                                [attr.aria-label]="'Exclude all: ' + g.label" (click)="decideAll(g, 'REJECTED')">Exclude all</button>
+                      }
+                    </header>
+                    <ul>
+                      @for (c of g.candidates; track c.id) {
+                        <li>
+                          <button type="button" class="row" [id]="'import-candidate-' + c.id" data-testid="import-candidate"
+                                  [attr.data-candidate]="c.name" [attr.aria-current]="c.id === selected()?.id ? 'true' : null"
+                                  (click)="select(c)">
+                            <span class="row-text">
+                              <span class="row-name">{{ payload(c).name }}</span>
+                              <span class="muted">{{ typeName(c.entityType) }} · {{ candidateOrigin(c, s.mode ?? 'EXTRACT') }}</span>
+                            </span>
+                            <app-tag [tone]="stateOf(c).tone" [label]="stateOf(c).label" data-testid="import-candidate-decision" />
+                            <i class="pi pi-chevron-right" aria-hidden="true"></i>
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                } @empty {
+                  <app-empty-state icon="pi-filter-slash" title="No candidates to show" testid="import-no-match"
+                                   [message]="search().trim() ? 'None of them matches the text and the filter.' : 'None is left in this filter.'"
+                                   [showAction]="true" actionLabel="Show all candidates" (action)="showAll()" />
                 }
-              </header>
-              @for (c of g.candidates; track c.id) {
-                <article class="candidate" [class.rejected]="c.decision === 'REJECTED'"
-                         data-testid="import-candidate" [attr.data-candidate]="c.name">
-                  <div class="candidate-head">
-                    <h3>{{ payload(c).name }}</h3>
-                    <app-tag [tone]="decisionTone(c.decision)" [label]="decisionLabel(c.decision)"
-                             data-testid="import-candidate-decision" />
-                    @if (c.matchedEntityId && c.unchanged) {
-                      <app-tag tone="neutral" label="Unchanged" data-testid="import-candidate-unchanged" />
-                    } @else if (c.matchedEntityId) {
-                      <app-tag tone="info" [label]="isModel(c) ? 'Already in the project' : 'Updates existing'"
-                               data-testid="import-candidate-update" />
-                    }
-                    @if (c.inferred && s.mode === 'PROPOSE') {
-                      <app-tag tone="warning" label="Inferred" data-testid="import-candidate-inferred" />
-                    }
-                    @if (isModel(c) && c.invented?.length) {
-                      <app-tag tone="warning" [label]="'Invented: ' + c.invented!.join(', ')"
-                               data-testid="import-candidate-invented" />
-                    }
-                    @if (c.editedPayload) {
-                      <app-tag tone="neutral" label="Edited" />
-                    }
-                    @if (c.applyStatus) {
-                      <app-tag [tone]="applyTone(c.applyStatus)" [label]="c.applyStatus" data-testid="import-candidate-outcome" />
-                    }
-                  </div>
-                  @if (c.matchedEntityId && !isModel(c) && !c.unchanged) {
-                    <div class="compare" data-testid="import-candidate-compare">
-                      <div><span class="label">Now</span><p>{{ c.matchedEntityText || '(no text)' }}</p></div>
-                      <div><span class="label">Imported</span><p>{{ payload(c).text || '(no text)' }}</p></div>
-                    </div>
-                  } @else if (payload(c).text) {
-                    <p class="text">{{ payload(c).text }}</p>
-                  }
-                  @if (payload(c).primaryActor) {
-                    <p class="detail">Primary actor: {{ payload(c).primaryActor }}</p>
-                  }
-                  @if (payload(c).storyType) {
-                    <p class="detail">{{ payload(c).storyType }} story</p>
-                  }
-                  @if (payload(c).steps?.length) {
-                    <ol class="steps" data-testid="import-candidate-steps">
-                      @for (step of payload(c).steps; track $index) {
-                        <li>{{ stepText(c, step.name, step.actorRole) }}</li>
-                      }
-                    </ol>
-                  }
-                  @if (payload(c).goals?.length) {
-                    <p class="detail">Serves: {{ payload(c).goals!.join(', ') }}</p>
-                  }
-                  @if (payload(c).actors?.length) {
-                    <p class="detail">Also involves: {{ payload(c).actors!.join(', ') }}</p>
-                  }
-                  @if (c.entityType === 'SolutionElement') {
-                    <p class="detail" data-testid="import-candidate-element">
-                      {{ payload(c).kind === 'CONTAINER' ? 'Container in ' + (payload(c).parent ?? '?')
-                        : payload(c).external ? 'External system' : 'System' }}@if (payload(c).technology) {, {{ payload(c).technology }}}
-                    </p>
-                  }
-                  @if (c.entityType === 'ModelRelationship') {
-                    <p class="detail" data-testid="import-candidate-relationship">
-                      {{ payload(c).from?.name }} → {{ payload(c).to?.name }}@if (payload(c).technology) {, over {{ payload(c).technology }}}
-                    </p>
-                    @if (payload(c).useCases?.length) {
-                      <p class="detail">Realizes: {{ payload(c).useCases!.join(', ') }}</p>
-                    }
-                  }
-                  @if (c.reason) {
-                    <p class="assumption reason" data-testid="import-candidate-reason">
-                      <span class="label">Why</span> {{ c.reason }}
-                    </p>
-                  }
-                  @if (isModel(c)) {
-                    <p class="sources" data-testid="import-candidate-sources">
-                      <span class="label">From</span>
-                      @for (k of c.sources ?? []; track k) {
-                        <code class="key">{{ k }}</code>
-                      } @empty {
-                        <span class="muted">no requirement</span>
-                      }
-                      @if (c.sources?.length && c.sourcesFound === false) {
-                        <span class="unfound-note inline" data-testid="import-candidate-unfound">A key isn't
-                          in the requirements: check what this really comes from.</span>
-                      }
-                    </p>
-                  }
-                  @if (c.assumption) {
-                    <p class="assumption" data-testid="import-candidate-assumption">
-                      <span class="label">Assumes</span> {{ c.assumption }}
-                    </p>
-                  }
-                  @if (c.sourceExcerpt) {
-                    <blockquote [class.unfound]="!c.excerptFound">
-                      {{ c.sourceExcerpt }}
-                      @if (!c.excerptFound) {
-                        <span class="unfound-note" data-testid="import-candidate-unfound">Not found in the
-                          {{ source() }}: check that this requirement is really there.</span>
-                      }
-                    </blockquote>
-                  }
-                  @if (canEdit() && reviewable() && !done(c)) {
-                    <div class="candidate-actions">
-                      <p-button label="Accept" size="small" [outlined]="c.decision !== 'ACCEPTED'"
-                                data-testid="import-candidate-accept" (onClick)="decide(c, 'ACCEPTED')" />
-                      <p-button label="Edit" size="small" severity="secondary" [outlined]="true"
-                                data-testid="import-candidate-edit" (onClick)="openEdit(c)" />
-                      <p-button label="Reject" size="small" severity="secondary" [outlined]="c.decision !== 'REJECTED'"
-                                data-testid="import-candidate-reject" (onClick)="decide(c, 'REJECTED')" />
-                    </div>
-                  }
-                </article>
+              </section>
+              @if (selected(); as c) {
+                <app-review-inspector class="detail" [session]="s" [candidate]="c" [editable]="editable()"
+                                      (decide)="decide(c, $event)" (edit)="openEdit(c)" (back)="showList(c)" />
+              }
+            </div>
+          </div>
+          @if (decidable()) {
+            <section class="rq-strip apply-bar" aria-label="Apply changes" data-testid="import-apply-bar">
+              <app-submit-error class="bar-error" [message]="saveError()" testid="import-save-error" [retryable]="true"
+                                (retry)="retrySave()" />
+              <app-submit-error class="bar-error" [message]="applyError()" testid="import-apply-error" />
+              <div class="bar-text">
+                <p class="rq-subheading" data-testid="import-apply-preview">{{ preview() }}</p>
+                <p class="muted" data-testid="import-apply-hint">{{ applyHint() }}</p>
+              </div>
+              <p class="saved" role="status" data-testid="import-saved">
+                @if (saving() > 0) { Saving… }
+                @else if (allSaved()) { <i class="pi pi-check-circle" aria-hidden="true"></i> Decisions saved }
+              </p>
+              @if (finishable()) {
+                <p-button label="Finish review" icon="pi pi-check" [disabled]="saving() > 0" [loading]="applying()"
+                          data-testid="import-finish" (onClick)="finish()" />
+              } @else {
+              <p-button [label]="toApply().length ? 'Apply ' + count(toApply().length, 'change') : 'Apply changes'"
+                        icon="pi pi-check" [disabled]="toApply().length === 0 || saving() > 0" [loading]="applying()"
+                        data-testid="import-apply" (onClick)="apply()" />
               }
             </section>
           }
-          @if (canEdit() && reviewable() && s.candidateCount > 0) {
-            <div class="apply-bar" data-testid="import-apply-bar">
-              <span>
-                {{ acceptedCount() }} accepted to apply@if (unchangedAccepted()) {, {{ unchangedAccepted() }} unchanged}.
-                @if (acceptedCount() > 0) {
-                  <span class="hint" data-testid="import-apply-hint">Accepted candidates are created when you click Apply.</span>
-                }
-              </span>
-              <p-button [label]="'Apply ' + acceptedCount() + ' accepted'" icon="pi pi-check"
-                        [disabled]="acceptedCount() === 0" [loading]="applying()"
-                        data-testid="import-apply-sticky" (onClick)="apply()" />
-            </div>
-          }
         }
       }
-    </app-list-page>
+    }
 
-    @if (edit(); as d) {
-      <p-dialog [visible]="true" (visibleChange)="!$event && edit.set(null)" [modal]="true" [focusOnShow]="true"
-                header="Edit, then accept" closeAriaLabel="Close" [style]="{ width: '36rem' }">
-        <form (ngSubmit)="saveEdit(d)" data-testid="import-edit-dialog">
-          <app-submit-error [message]="editError()" testid="import-edit-error" />
-          @if (d.candidate.entityType !== 'ModelRelationship') {
-            <div class="field">
-              <label for="import-edit-name">Name</label>
-              <input id="import-edit-name" name="name" pInputText [(ngModel)]="d.name" maxlength="255"
-                     data-testid="import-edit-name" />
-            </div>
-          }
-          <div class="field">
-            <label for="import-edit-text">{{ d.candidate.entityType === 'Actor' || isModel(d.candidate) ? 'Description' : 'Text' }}</label>
-            <textarea id="import-edit-text" name="text" pTextarea rows="4" [(ngModel)]="d.text"
-                      data-testid="import-edit-text"></textarea>
-          </div>
-          @if (d.candidate.entityType === 'UseCase' || d.candidate.entityType === 'Story') {
-            <div class="field">
-              <label for="import-edit-actor">Primary actor</label>
-              <input id="import-edit-actor" name="primaryActor" pInputText [(ngModel)]="d.primaryActor"
-                     data-testid="import-edit-actor" />
-            </div>
-          }
-          @if (d.candidate.entityType === 'SolutionElement' && payload(d.candidate).kind === 'CONTAINER') {
-            <div class="field">
-              <label for="import-edit-parent">System</label>
-              <input id="import-edit-parent" name="parent" pInputText [(ngModel)]="d.parent"
-                     data-testid="import-edit-parent" />
-            </div>
-          }
-          @if (isModel(d.candidate)) {
-            <div class="field">
-              <label for="import-edit-technology">Technology</label>
-              <input id="import-edit-technology" name="technology" pInputText [(ngModel)]="d.technology"
-                     maxlength="255" data-testid="import-edit-technology" />
-            </div>
-          }
-          @if (d.candidate.entityType === 'SolutionElement' && payload(d.candidate).kind !== 'CONTAINER') {
-            <div class="field checkbox">
-              <p-checkbox inputId="import-edit-external" name="external" [binary]="true" [(ngModel)]="d.external"
-                          data-testid="import-edit-external" />
-              <label for="import-edit-external">External: a system the solution uses but doesn't build</label>
-            </div>
-          }
-          @if (d.candidate.entityType === 'ModelRelationship') {
-            <div class="field">
-              <label for="import-edit-use-cases">Use cases it realizes, comma separated</label>
-              <input id="import-edit-use-cases" name="useCases" pInputText [(ngModel)]="d.useCases"
-                     data-testid="import-edit-use-cases" />
-            </div>
-          }
-          @if (d.candidate.entityType === 'UseCase') {
-            <div class="field">
-              <label for="import-edit-steps">Steps, one per line</label>
-              <textarea id="import-edit-steps" name="steps" pTextarea rows="6" [(ngModel)]="d.steps"
-                        data-testid="import-edit-steps"></textarea>
-            </div>
-          }
-          <div class="dialog-actions">
-            <p-button label="Cancel" [text]="true" type="button" (onClick)="edit.set(null)" />
-            <p-button label="Save and accept" type="submit" data-testid="import-edit-save" />
-          </div>
-        </form>
-      </p-dialog>
+    @if (editing(); as c) {
+      <app-review-edit-dialog [candidate]="c" [saving]="saving() > 0" [error]="editError()"
+                              (save)="saveEdit(c, $event)" (closed)="closeEdit()" />
     }
     <p-confirmDialog />
   `,
   styles: [`
     :host { display: block; }
-    .actions { display: flex; gap: var(--rq-space-2); flex-wrap: wrap; align-items: center; }
-    .hint, .detail, .meta { color: var(--p-text-secondary-color); }
-    .extracting, .failed, .summary { display: flex; align-items: center; gap: var(--rq-space-2); }
-    .warning { margin: 0 0 var(--rq-space-2); }
-    .result { border: 1px solid var(--p-content-border-color); border-radius: var(--p-border-radius-md);
-      padding: var(--rq-space-3); margin-bottom: var(--rq-space-4); }
-    .group { margin-top: var(--rq-space-4); }
-    .group-head { display: flex; align-items: center; gap: var(--rq-space-2); }
-    .group-head h2 { font-size: 1.1rem; margin: 0 auto 0 0; }
-    .candidate { border: 1px solid var(--p-content-border-color); border-radius: var(--p-border-radius-md);
-      padding: var(--rq-space-3); margin-top: var(--rq-space-2); }
-    .candidate.rejected { opacity: 0.6; }
-    .candidate-head { display: flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
-    .candidate-head h3 { font-size: 1rem; margin: 0; }
-    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: var(--rq-space-3); }
-    .compare .label { font-weight: 600; font-size: 0.85rem; }
-    .steps { margin: var(--rq-space-2) 0; }
-    blockquote { margin: var(--rq-space-2) 0; padding-left: var(--rq-space-3);
-      border-left: 3px solid var(--p-content-border-color); color: var(--p-text-secondary-color); }
-    blockquote.unfound { border-left-color: var(--rq-tag-warning-fg); }
-    .unfound-note { display: block; font-weight: 600; margin-top: var(--rq-space-1); }
-    .assumption { margin: var(--rq-space-2) 0; padding-left: var(--rq-space-3);
-      border-left: 3px solid var(--rq-tag-warning-fg); }
-    .assumption .label, .sources .label { font-weight: 600; margin-right: var(--rq-space-1); }
-    .assumption.reason { border-left-color: var(--p-content-border-color); }
-    .sources { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1); margin: var(--rq-space-2) 0; }
-    .key { font-size: 0.85rem; padding: 0 var(--rq-space-1); border-radius: var(--p-border-radius-sm);
-      background: var(--p-content-hover-background); }
+    p, h3, ul { margin: 0; }
+    ul { padding: 0; list-style: none; }
     .muted { color: var(--p-text-secondary-color); }
-    .unfound-note.inline { display: inline; margin: 0 0 0 var(--rq-space-1); }
-    .field.checkbox { flex-direction: row; align-items: center; gap: var(--rq-space-2); }
-    .field.checkbox label { font-weight: normal; }
-    .candidate-actions { display: flex; gap: var(--rq-space-2); margin-top: var(--rq-space-2); }
-    .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-3); }
-    .field label { font-weight: 600; }
-    .dialog-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); }
-    .apply-bar { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center;
-      justify-content: space-between; gap: var(--rq-space-3); margin-top: var(--rq-space-4);
-      padding: var(--rq-space-2) var(--rq-space-3); background: var(--p-content-background);
-      border: 1px solid var(--p-content-border-color); border-radius: var(--p-border-radius-md); }
-    .apply-bar .hint { display: block; font-size: 0.85rem; }
+    .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: var(--rq-space-3) var(--rq-space-4); margin-bottom: var(--rq-space-6); }
+    .page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); }
+    .page-error:has(*) { margin-bottom: var(--rq-space-4); }
+    .state { display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-4); }
+    .warning { margin-bottom: var(--rq-space-2); }
+    .warning + .review { margin-top: var(--rq-space-6); }
+
+    .result { display: flex; flex-direction: column; gap: var(--rq-space-3); padding: var(--rq-space-6);
+      overflow-wrap: anywhere; }
+    .messages { display: flex; flex-direction: column; gap: var(--rq-space-2); }
+    .messages li { padding-left: var(--rq-space-3); border-left: 3px solid var(--rq-tag-warning-fg); }
+    .result-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-top: var(--rq-space-2); }
+
+    .list-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: var(--rq-space-3); margin-bottom: var(--rq-space-3); }
+    .find input { width: 100%; }
+    .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; gap: var(--rq-space-4); }
+    .chips { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4); }
+    .chip { min-height: var(--rq-target-comfortable); padding: 0 var(--rq-space-3); border: 1px solid var(--rq-card-border);
+      border-radius: var(--rq-radius-md); background: var(--rq-card-bg); color: var(--p-text-color); font: inherit;
+      font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); cursor: pointer; }
+    .chip:hover { border-color: var(--p-primary-color); }
+    .chip[aria-pressed='true'] { background: var(--rq-tag-primary-bg); border-color: currentColor; color: var(--rq-tag-primary-fg); }
+    .group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--rq-space-3);
+      padding: var(--rq-space-1) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); background: var(--rq-canvas-bg); }
+    .group-head h3 { margin-right: auto; font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); }
+    .group-head .rq-action-link { font-size: var(--rq-font-size-sm); }
+    .row { display: flex; align-items: center; gap: var(--rq-space-3); box-sizing: border-box; width: 100%; min-height: 3.25rem;
+      padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-2) calc(var(--rq-space-4) - 3px); border: 0;
+      border-top: 1px solid var(--rq-card-border); border-left: 3px solid transparent; background: none; color: var(--p-text-color); font: inherit; text-align: start;
+      cursor: pointer; scroll-margin-bottom: 9rem; /* clear of the apply bar */ }
+    .row:hover, .row[aria-current] { background: var(--rq-tint-bg); }
+    .row:focus-visible { outline-offset: -2px; }
+    .row[aria-current] { border-left-color: var(--p-primary-color); }
+    .row[aria-current] .row-name { color: var(--p-primary-color); }
+    .row-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .row-text > span { display: block; }
+    .row-name { font-weight: var(--rq-font-weight-bold); }
+    .row .pi { flex: none; font-size: 0.75rem; color: var(--p-text-secondary-color); }
+
+    .apply-bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center;
+      gap: var(--rq-space-2) var(--rq-space-4); margin-top: var(--rq-space-4); border: 1px solid var(--rq-card-border); }
+    .bar-error { flex: 1 1 100%; }
+    .bar-error:not(:has(*)) { display: none; }
+    .bar-text { flex: 1 1 16rem; min-width: 0; }
+    .saved { color: var(--rq-tag-success-fg); }
+
+    @media (max-width: 64rem) {
+      .columns { grid-template-columns: minmax(0, 1fr); }
+      .detail-open .list, .detail-open .list-head, .review:not(.detail-open) .detail { display: none; }
+      .find { flex: 1 1 100%; }
+    }
   `],
 })
 export class DocumentImportReviewComponent implements OnInit, OnDestroy {
@@ -430,6 +330,7 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
   private readonly eventStream = inject(EventStreamService);
   private readonly confirmationService = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   projectName = '';
   sessionId = 0;
@@ -438,45 +339,136 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
   readonly loadFailed = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly applying = signal(false);
+  readonly applyError = signal<string | null>(null);
+  /** What the last apply did, shown in place of the review until the user goes on. */
   readonly result = signal<ApplyDocumentImportResultDto | null>(null);
-  readonly edit = signal<EditDraft | null>(null);
+  /** The candidate being edited, as it was when the dialog opened: a reload mustn't undo the typing. */
+  readonly editing = signal<ImportCandidateDto | null>(null);
   readonly editError = signal<string | null>(null);
+
+  readonly search = signal('');
+  readonly filter = signal<FilterKey>('all');
+  private readonly selectedId = signal<number | null>(null);
+  /** On a narrow window, whether the selected candidate shows in place of the list. */
+  readonly detailOpen = signal(false);
+
+  /** How many decisions are on their way to the server. */
+  readonly saving = signal(0);
+  /** The decisions the server didn't save, by candidate, until one on that candidate is saved. */
+  private readonly unsaved = signal<ReadonlyMap<number, { decision: ImportDecision; reason: string }>>(new Map());
+
   readonly canEdit = computed(() => this.permissionService.canEdit('Project'));
+  readonly origin = computed(() => sessionOrigin(this.session()!));
   /** #511: what the candidates came from, for the page's wording. */
   readonly source = computed(() => {
     const mode = this.session()?.mode;
     return mode === 'PROPOSE' ? 'idea' : mode === 'MODEL' ? 'requirements' : 'document';
   });
-  readonly reviewable = computed(() => {
-    const s = this.session();
-    return !!s && (s.status === 'READY' || s.status === 'APPLIED');
+  private readonly candidates = computed(() => this.session()?.candidates ?? []);
+  readonly decidable = computed(() => {
+    const status = this.session()?.status;
+    return this.canEdit() && (status === 'READY' || status === 'APPLIED');
   });
-  /** #609: accepted and not applied yet; an unchanged one changes nothing, so it isn't counted. */
-  readonly acceptedCount = computed(() => (this.session()?.candidates ?? [])
-    .filter(c => c.decision === 'ACCEPTED' && !this.done(c) && !c.unchanged).length);
-  readonly unchangedAccepted = computed(() => (this.session()?.candidates ?? [])
-    .filter(c => c.decision === 'ACCEPTED' && !this.done(c) && c.unchanged).length);
+  /** Decisions wait while an apply runs: one made meanwhile wouldn't be in it. */
+  readonly editable = computed(() => this.decidable() && !this.applying());
+  readonly selected = computed(() => this.candidates().find(c => c.id === this.selectedId()));
+  readonly toReview = computed(() => this.candidates().filter(isToReview).length);
+  /** What Apply changes sends: the included ones that change something, and those to try again. */
+  readonly toApply = computed(() => this.candidates().filter(c => isReadyToApply(c) || isUnresolved(c)));
+  readonly allSaved = computed(() => this.unsaved().size === 0
+    && this.candidates().some(c => c.decision === 'ACCEPTED' || c.decision === 'REJECTED'));
+  readonly saveError = computed(() => {
+    const failed = [...this.unsaved()];
+    if (failed.length === 0) return null;
+    const one = failed.length === 1 ? this.candidates().find(c => c.id === failed[0][0]) : undefined;
+    return `The decision on ${one ? `“${effectivePayload(one).name}”` : count(failed.length, 'candidate')} wasn't saved: `
+      + failed[failed.length - 1][1].reason;
+  });
 
-  /**
-   * #609: Accept only marks a candidate; Apply creates it. Leaving with accepted candidates not
-   * applied asks first, so they aren't left behind by someone who thought Accept was enough.
-   */
-  confirmLeave(): boolean {
-    const n = this.reviewable() && this.canEdit() ? this.acceptedCount() : 0;
-    if (n === 0) return true;
-    return confirm(`${n} accepted candidate${n === 1 ? ' isn\'t' : 's aren\'t'} applied yet: they are`
-      + ' created when you click Apply. Leave without applying them?');
-  }
+  readonly filters = computed<Filter[]>(() => {
+    const model = this.session()?.mode === 'MODEL';
+    const all: Filter[] = ([['all', 'All'], ['review', 'To review'], ['updates', 'Updates'],
+      ['inferred', model ? 'Invented' : 'Inferred'], ['unchanged', 'Unchanged'], ['resolve', 'To resolve'],
+      ['applied', 'Applied']] as [FilterKey, string][])
+      .map(([key, label]) => ({ key, label, count: this.candidates().filter(c => this.passes(c, key)).length }));
+    return all.filter(f => f.key === 'all' || f.count > 0 || f.key === this.filter());
+  });
   readonly groups = computed<CandidateGroup[]>(() => {
-    const candidates = this.session()?.candidates ?? [];
+    const text = this.search().trim().toLowerCase();
+    const shown = this.candidates().filter(c => this.passes(c, this.filter())
+      && (!text || [c.name, effectivePayload(c).name, effectivePayload(c).text ?? '']
+        .some(value => value.toLowerCase().includes(text))));
     return IMPORT_ENTITY_TYPES
-      .map(type => ({ type, label: IMPORT_TYPE_LABELS[type] ?? type,
-        candidates: candidates.filter(c => c.entityType === type) }))
+      .map(type => ({ type, label: IMPORT_TYPE_LABELS[type] ?? type, candidates: shown.filter(c => c.entityType === type) }))
       .filter(g => g.candidates.length > 0);
   });
 
+  /** What Apply changes would do, before it is done; the result says what it did. */
+  readonly preview = computed(() => {
+    const ready = this.candidates().filter(isReadyToApply);
+    const updates = ready.filter(isUpdate).length;
+    const known = ready.filter(c => isModelItem(c) && c.matchedEntityId != null).length;
+    const again = this.candidates().filter(isUnresolved).length;
+    const added = ready.length - updates - known;
+    const parts = [added && count(added, 'new item'), updates && count(updates, 'update'),
+      known && `${known} already in the project`].filter(Boolean);
+    if (parts.length) return parts.join(' · ') + ' included' + (again ? ` · ${again} to try again` : '');
+    if (again) return `${again} to try again`;
+    return this.toReview() ? 'Nothing included yet' : 'Nothing left to apply';
+  });
+  readonly applyHint = computed(() => {
+    if (!this.toApply().length && !this.toReview()) {
+      return 'Finishing takes this import off the list. What was applied stays in the project.';
+    }
+    return this.session()?.mode === 'MODEL'
+      ? 'Only included changes are applied, each with a note saying why it was proposed. Applying closes this'
+        + ' proposal: anything not included is dropped.'
+      : 'Only included changes are applied. You can return to review the rest.';
+  });
+
+  readonly resultCounts = computed(() => {
+    const r = this.result();
+    if (!r) return '';
+    const parts = [[r.created, 'added'], [r.updated, 'updated'], [r.unchanged, 'unchanged'], [r.conflicts, 'in conflict'],
+      [r.ambiguous, 'with more than one match'], [r.refused, 'not allowed'], [r.failed, 'failed']] as [number, string][];
+    return parts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`).join(', ') || 'No candidate was applied.';
+  });
+  readonly resultNames = computed(() => ([['CREATED', 'Added'], ['UPDATED', 'Updated']] as const)
+    .map(([status, label]) => ({ label, names: (this.result()?.candidates ?? [])
+      .filter(c => c.applyStatus === status).map(c => effectivePayload(c).name).join(', ') }))
+    .filter(g => g.names));
+  /** The ones that didn't go through, and those that did with something to say. */
+  readonly resultMessages = computed(() => (this.result()?.candidates ?? [])
+    .filter(c => c.applyStatus && (c.applyMessage || !isApplied(c))));
+
+  readonly payload = effectivePayload;
+  readonly typeName = typeName;
+  readonly outcomeName = outcomeName;
+  readonly candidateOrigin = candidateOrigin;
+  readonly stateOf = candidateState;
+  readonly count = count;
+
+  private readonly inspector = viewChild(ReviewInspectorComponent);
+  private readonly resultHeading = viewChild<ElementRef<HTMLElement>>('resultHeading');
+  private readonly listHeading = viewChild<ElementRef<HTMLElement>>('listHeading');
+
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private subscribed = false;
+  /** Decisions go one at a time, so an earlier answer can't put back what a later one changed. */
+  private lastSave: Promise<unknown> = Promise.resolve();
+  /** Counts the sessions a decision brought back, which are newer than a read begun before them. */
+  private saves = 0;
+
+  /**
+   * #609: Include only marks a candidate; Apply changes adds it. Leaving with included candidates not
+   * applied asks first, so they aren't left behind by someone who thought Include was enough.
+   */
+  confirmLeave(): boolean {
+    const n = this.decidable() && !this.result() ? this.candidates().filter(isReadyToApply).length : 0;
+    if (n === 0) return true;
+    return confirm(`${count(n, 'included change')} ${n === 1 ? "isn't" : "aren't"} applied yet. The project changes when you`
+      + ' choose Apply changes. Your decisions are saved, so you can come back to them. Leave without applying?');
+  }
 
   ngOnInit(): void {
     this.projectName = this.route.snapshot.paramMap.get('name') ?? '';
@@ -501,10 +493,11 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
   async load(skeleton = true): Promise<void> {
     if (skeleton) this.loading.set(true);
     this.loadFailed.set(false);
+    const saves = this.saves;
     try {
       const session = await this.service.get(this.projectName, this.sessionId);
-      this.session.set(session);
       this.errorMessage.set(null);
+      if (saves === this.saves) this.show(session);
       if (!this.subscribed) {
         this.subscribed = true;
         void this.eventStream.addSubscription('ImportSession', this.sessionId);
@@ -522,144 +515,182 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
     }
   }
 
-  payload(c: ImportCandidateDto): ImportPayload {
-    return effectivePayload(c);
+  /** Shows the session, keeping the selected candidate; at first the first one left to do is selected. */
+  private show(session: ImportSessionDto): void {
+    this.session.set(session);
+    if (this.selected()) return;
+    const listed = IMPORT_ENTITY_TYPES.flatMap(type => session.candidates.filter(c => c.entityType === type));
+    this.selectedId.set((listed.find(isToReview) ?? listed.find(isUnresolved) ?? listed[0])?.id ?? null);
   }
 
-  /** #587: a proposed solution element or relationship. */
-  isModel(c: ImportCandidateDto): boolean {
-    return MODEL_ENTITY_TYPES.includes(c.entityType);
-  }
-
-  /** Whether the candidate was already applied (it isn't applied again). */
-  done(c: ImportCandidateDto): boolean {
-    return c.applyStatus === 'CREATED' || c.applyStatus === 'UPDATED' || c.applyStatus === 'UNCHANGED';
-  }
-
-  typeLabel(type: string): string {
-    return (IMPORT_TYPE_LABELS[type] ?? type).replace(/s$/, '').replace(/ie$/, 'y');
-  }
-
-  tone(): RqTone {
-    const s = this.session();
-    return s ? importStatusTone(s.status) : 'neutral';
-  }
-
-  statusLabel(): string {
-    const s = this.session();
-    return s ? IMPORT_STATUS_LABELS[s.status] ?? s.status : '';
-  }
-
-  decisionTone(d: ImportDecision): RqTone {
-    return d === 'ACCEPTED' ? 'success' : d === 'REJECTED' ? 'neutral' : 'warning';
-  }
-
-  decisionLabel(d: ImportDecision): string {
-    return d === 'ACCEPTED' ? 'Accepted' : d === 'REJECTED' ? 'Rejected' : 'To review';
-  }
-
-  applyTone(status: string): RqTone {
-    switch (status) {
-      case 'CREATED': case 'UPDATED': case 'UNCHANGED': return 'success';
-      case 'CONFLICT': case 'AMBIGUOUS': return 'warning';
-      default: return 'danger';
+  private passes(c: ImportCandidateDto, filter: FilterKey): boolean {
+    switch (filter) {
+      case 'review': return isToReview(c);
+      case 'updates': return isUpdate(c);
+      case 'inferred': return isModelItem(c) ? !!c.invented?.length : !!c.inferred && this.session()?.mode === 'PROPOSE';
+      case 'unchanged': return !!c.unchanged && !isApplied(c);
+      case 'applied': return isApplied(c);
+      case 'resolve': return isUnresolved(c);
+      default: return true;
     }
   }
 
-  /** A step as it reads: its actor role filled in. */
-  stepText(c: ImportCandidateDto, name: string, role?: string | null): string {
-    if (role === 'SYSTEM') return `The system ${name}`;
-    if (role === 'PRIMARY_ACTOR') return `${this.payload(c).primaryActor ?? 'The actor'} ${name}`;
-    return name;
+  showAll(): void {
+    this.search.set('');
+    this.filter.set('all');
+    this.focusOnceShown(() => this.listHeading()?.nativeElement);
+  }
+
+  select(c: ImportCandidateDto): void {
+    this.selectedId.set(c.id);
+    this.detailOpen.set(true);
+    setTimeout(() => this.inspector()?.focusIfAlone());
+  }
+
+  /** On a narrow window: back to the list, at the candidate's row or, if a filter hid it, at the top. */
+  showList(c: ImportCandidateDto): void {
+    this.detailOpen.set(false);
+    this.focusOnceShown(() => this.host.nativeElement.querySelector<HTMLElement>('#import-candidate-' + c.id)
+      ?? this.listHeading()?.nativeElement);
+  }
+
+  private focusOnceShown(target: () => HTMLElement | undefined): void {
+    setTimeout(() => target()?.focus());
+  }
+
+  canDecide(g: CandidateGroup): boolean {
+    return g.candidates.some(c => !isApplied(c));
   }
 
   async decide(c: ImportCandidateDto, decision: ImportDecision): Promise<void> {
-    await this.send([c.id], decision);
+    // while one is on its way the page shows the decision before it, so that can't tell what is new
+    if (c.decision !== decision || this.saving() > 0) await this.saveOrKeep({ ids: [c.id], decision });
   }
 
+  /** Decides the group's shown candidates that aren't applied and aren't decided that way already. */
   async decideAll(g: CandidateGroup, decision: ImportDecision): Promise<void> {
-    const ids = g.candidates.filter(c => !this.done(c)).map(c => c.id);
-    if (ids.length) await this.send(ids, decision);
+    const ids = g.candidates.filter(c => !isApplied(c) && (c.decision !== decision || this.saving() > 0)).map(c => c.id);
+    if (ids.length) await this.saveOrKeep({ ids, decision });
   }
 
-  private async send(ids: number[], decision: ImportDecision, edited?: ImportPayload): Promise<boolean> {
-    const result = await this.service.decide(this.projectName, this.sessionId, ids, decision, edited);
-    if (!result.success || !result.entity) {
-      this.errorMessage.set(result.error ?? 'The decision was not saved.');
-      return false;
+  async retrySave(): Promise<void> {
+    const failed = [...this.unsaved()];
+    const decisions = [...new Set(failed.map(([, { decision }]) => decision))];
+    await Promise.all(decisions.map(decision => this.saveOrKeep(
+      { ids: failed.filter(([, f]) => f.decision === decision).map(([id]) => id), decision })));
+  }
+
+  /** Saves a decision; one the server doesn't take stays on the page, to try again. */
+  private async saveOrKeep(change: Change): Promise<void> {
+    const reason = await this.save(change);
+    if (!reason) return;
+    this.unsaved.update(all => {
+      const next = new Map(all);
+      change.ids.forEach(id => next.set(id, { decision: change.decision, reason }));
+      return next;
+    });
+  }
+
+  /** Sends a decision and shows the session as the server saved it. Returns why it wasn't, or null. */
+  private save(change: Change): Promise<string | null> {
+    this.saving.update(n => n + 1);
+    const saved = this.lastSave.then(() => this.send(change)).finally(() => this.saving.update(n => n - 1));
+    this.lastSave = saved;
+    return saved;
+  }
+
+  private async send({ ids, decision, edited }: Change): Promise<string | null> {
+    try {
+      const result = await this.service.decide(this.projectName, this.sessionId, ids, decision, edited);
+      if (isNetworkError(result)) return 'the server could not be reached.';
+      if (!result.success || !result.entity) return result.error ?? 'the server gave no reason.';
+      this.saves++;
+      this.show(result.entity);
+      this.unsaved.update(all => new Map([...all].filter(([id]) => !ids.includes(id))));
+      return null;
+    } catch {
+      return 'the server could not be reached.';
     }
-    this.errorMessage.set(null);
-    this.session.set(result.entity);
-    return true;
   }
 
   openEdit(c: ImportCandidateDto): void {
-    const p = this.payload(c);
     this.editError.set(null);
-    this.edit.set({ candidate: c, name: p.name ?? '', text: p.text ?? '', primaryActor: p.primaryActor ?? '',
-      steps: (p.steps ?? []).map(s => s.name).join('\n'), parent: p.parent ?? '',
-      technology: p.technology ?? '', external: !!p.external, useCases: (p.useCases ?? []).join(', ') });
+    this.editing.set(c);
   }
 
-  async saveEdit(d: EditDraft): Promise<void> {
-    if (!d.name.trim()) {
-      this.editError.set('A name is required.');
-      return;
-    }
-    const base = this.payload(d.candidate);
-    const edited: ImportPayload = { ...base, name: d.name.trim(), text: d.text.trim() };
-    if (d.candidate.entityType === 'UseCase' || d.candidate.entityType === 'Story') {
-      edited.primaryActor = d.primaryActor.trim() || undefined;
-    }
-    if (this.isModel(d.candidate)) {
-      edited.technology = d.technology.trim() || null;
-    }
-    if (d.candidate.entityType === 'SolutionElement') {
-      if (base.kind === 'CONTAINER') {
-        edited.parent = d.parent.trim() || null;
-      } else {
-        edited.external = d.external;
-      }
-    }
-    if (d.candidate.entityType === 'ModelRelationship') {
-      edited.name = base.name; // named by its ends, which don't change
-      edited.useCases = d.useCases.split(',').map(u => u.trim()).filter(Boolean);
-    }
-    if (d.candidate.entityType === 'UseCase') {
-      const byName = new Map((base.steps ?? []).map(s => [s.name, s.actorRole ?? null]));
-      edited.steps = d.steps.split('\n').map(line => line.trim()).filter(Boolean)
-        .map(name => ({ name, actorRole: byName.get(name) ?? null }));
-    }
-    if (await this.send([d.candidate.id], 'ACCEPTED', edited)) {
-      this.edit.set(null);
+  async saveEdit(c: ImportCandidateDto, edited: ImportPayload): Promise<void> {
+    this.editError.set(null);
+    const reason = await this.save({ ids: [c.id], decision: 'ACCEPTED', edited });
+    if (reason) {
+      this.editError.set(`The edit wasn't saved: ${reason}`);
     } else {
-      this.editError.set(this.errorMessage());
+      this.closeEdit();
     }
   }
 
+  closeEdit(): void {
+    this.editing.set(null);
+    setTimeout(() => this.inspector()?.focusEdit());
+  }
+
+  /**
+   * #619: an import keeps what is left to review or resolve. A model proposal is applied as it always
+   * was: its session goes, unless something is left in conflict.
+   */
   async apply(): Promise<void> {
+    if (this.applying()) return;
     this.applying.set(true);
+    this.applyError.set(null);
     try {
-      const result = await this.service.apply(this.projectName, this.sessionId);
-      if (!result.success || !result.entity) {
-        this.errorMessage.set(result.error ?? 'The import could not be applied.');
+      const result = this.session()?.mode === 'MODEL'
+        ? await this.service.apply(this.projectName, this.sessionId)
+        : await this.service.apply(this.projectName, this.sessionId, true);
+      if (isNetworkError(result)) {
+        this.applyError.set(APPLY_UNANSWERED);
         return;
       }
-      this.result.set(result.entity);
-      if (result.entity.sessionKept) {
-        await this.load(false);
-      } else {
-        this.session.set(null);
+      if (!result.success || !result.entity) {
+        this.applyError.set(result.error ?? 'The changes could not be applied.');
+        return;
       }
+      this.unsaved.set(new Map());
+      this.result.set(result.entity);
+      this.focusOnceShown(() => this.resultHeading()?.nativeElement);
+      if (result.entity.sessionKept) await this.load(false);
+    } catch {
+      this.applyError.set(APPLY_UNANSWERED);
     } finally {
       this.applying.set(false);
     }
   }
 
+  /** Everything is applied, excluded or unchanged: an apply with nothing to do ends the import. */
+  readonly finishable = computed(() => this.toApply().length === 0 && this.toReview() === 0);
+
+  async finish(): Promise<void> {
+    await this.apply();
+    const r = this.result();
+    if (r && !r.sessionKept) void this.router.navigate(['/projects', this.projectName]);
+  }
+
+  /** Back from the result to what is left, starting at the first one to do. */
+  continueReview(): void {
+    this.result.set(null);
+    this.search.set('');
+    this.filter.set('all');
+    this.detailOpen.set(false);
+    this.selectedId.set(null);
+    this.show(this.session()!);
+    this.focusOnceShown(() => this.listHeading()?.nativeElement);
+    void this.load(false);
+  }
+
   confirmDiscard(): void {
     this.confirmationService.confirm({
       header: 'Discard this import?',
-      message: 'Its candidates and decisions are deleted. Nothing in the project changes.',
+      message: this.candidates().some(isApplied)
+        ? 'Its candidates and your decisions are deleted. What was applied stays in the project.'
+        : 'Its candidates and your decisions are deleted. Nothing in the project changes.',
       acceptLabel: 'Discard',
       rejectLabel: 'Cancel',
       accept: () => void this.discard(),

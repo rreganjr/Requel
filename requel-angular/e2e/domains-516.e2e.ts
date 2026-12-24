@@ -21,13 +21,15 @@
 import { readFileSync } from 'node:fs';
 import * as path from 'path';
 import { test, expect } from './fixtures/auth';
+import { NewProjectPage } from './pages/NewProjectPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { deleteProject, loadDomain } from './fixtures/api-helper';
 
-// #516: a new project starts from a domain checked in the wizard; its base set and first question
+// #516: a new project starts from a domain chosen in the wizard; its base set and first question
 // are there, and the overview lists the domain.
 
 const KEY = 'e2e-domain-514';
+const DOMAIN_NAME = 'E2E Domain 514';
 
 test.beforeAll(async ({ request }) => {
   const result = await loadDomain(request,
@@ -37,32 +39,22 @@ test.beforeAll(async ({ request }) => {
 
 test.describe('Domains in a project (#516)', () => {
 
-  test('a project created with a domain checked gets its base set and first question', async ({ adminContext, request }) => {
+  test('a project created from a domain gets its base set and first question', async ({ adminContext, request }) => {
     const name = `E2E Domain Project 516 ${Date.now()}`;
     const page = await adminContext.newPage();
     try {
-      await page.goto('/projects/new');
-      await page.locator('#name').fill(name);
-      const [created] = await Promise.all([
-        page.waitForResponse(r => /\/api\/commands\/EditProject/.test(r.url())),
-        page.getByTestId('wizard-continue').locator('button').click(),
-      ]);
-      expect(created.ok()).toBe(true);
+      const wizard = new NewProjectPage(page);
+      await wizard.goto();
+      await wizard.startFrom('domain');
+      await wizard.chooseDomain(DOMAIN_NAME);
+      await wizard.continueTo('details');
+      await wizard.fillName(name);
+      await wizard.continueTo('tags');
+      await wizard.wizard.expectContinueLabel('Create project with domain');
+      const added = page.waitForResponse(r => /\/api\/commands\/AddDomain/.test(r.url()));
+      await wizard.create();
+      expect(((await (await added).json()) as { entity: { outcome: string } }).entity.outcome).toBe('ADDED');
 
-      await expect(page.getByTestId('wizard-panel-domains')).toBeVisible();
-      await page.getByTestId(`project-domain-${KEY}`).click();
-      const [added] = await Promise.all([
-        page.waitForResponse(r => /\/api\/commands\/AddDomain/.test(r.url())),
-        page.getByTestId('wizard-continue').locator('button').click(),
-      ]);
-      expect(added.ok()).toBe(true);
-      expect(((await added.json()) as { entity: { outcome: string } }).entity.outcome).toBe('ADDED');
-
-      // Tags, then done: the wizard leaves for the overview
-      while (await page.getByTestId('wizard-continue').count() > 0) {
-        await page.getByTestId('wizard-continue').locator('button').click();
-        await page.waitForTimeout(200);
-      }
       await expect(page).toHaveURL(/\/projects\/[^/]+$/);
 
       const overview = new ProjectsPage(page);

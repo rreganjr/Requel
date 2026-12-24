@@ -25,7 +25,7 @@ import { createActor, createImportFixture, createProject, createUseCase, deleteP
 // #587: the e2e server runs with AI off, so Propose a model on the Model page says why it can't
 // run. A ready proposal from the dev fixture is reviewed: each element and relationship shows its
 // reason, the requirement key it comes from and what was invented; the external email system is
-// rejected, the rest applied, and the Model page lists what was created.
+// excluded, the rest applied, and the Model page lists what was created.
 
 const PROJECT_NAME = `e2e-model-${Date.now()}`;
 const enc = encodeURIComponent(PROJECT_NAME);
@@ -66,24 +66,28 @@ test.describe('Propose a model from the requirements (#587)', () => {
     await expect(page.getByTestId('import-origin')).toContainText('Proposed from the requirements');
     await expect(page.getByTestId('import-candidate')).toHaveCount(6);
 
-    const web = candidate(page, 'Web application');
+    const web = page.getByTestId('import-inspector');
+    await candidate(page, 'Web application').click();
     await expect(web.getByTestId('import-candidate-element')).toContainText(`Container in ${PROJECT_NAME}, Angular`);
     await expect(web.getByTestId('import-candidate-reason')).toContainText('through screens');
     await expect(web.getByTestId('import-candidate-sources')).toContainText(/UC-[0-9A-Z]{6}/);
     await expect(web.getByTestId('import-candidate-invented')).toContainText('Invented: technology');
-    const uses = candidate(page, 'Clerk → Web application');
+    const uses = page.getByTestId('import-inspector');
+    await candidate(page, 'Clerk → Web application').click();
     await expect(uses.getByTestId('import-candidate-relationship')).toContainText('Clerk → Web application, over HTTPS');
     await expect(uses).toContainText('Realizes: Check out');
     await expect(uses.getByTestId('import-candidate-invented')).toHaveCount(0);
 
     await page.getByTestId('import-accept-all-SolutionElement').click();
     await page.getByTestId('import-accept-all-ModelRelationship').click();
-    await expect(page.getByTestId('import-summary')).toContainText('6 accepted');
-    await candidate(page, 'Email').getByTestId('import-candidate-reject').click();
-    await expect(page.getByTestId('import-summary')).toContainText('5 accepted, 1 rejected');
+    await expect(page.getByTestId('import-apply-preview')).toContainText('6 new items included');
+    await candidate(page, 'Email').click();
+    await page.getByTestId('import-candidate-reject').click();
+    await expect(page.getByTestId('import-apply-preview')).toContainText('5 new items included');
+    await expect(page.getByTestId('import-apply-hint')).toContainText('Applying closes this proposal');
 
     await page.getByTestId('import-apply').click();
-    await expect(page.getByTestId('import-result')).toContainText('5 created');
+    await expect(page.getByTestId('import-result')).toContainText('5 added');
 
     await page.goto(`/projects/${enc}/model`);
     const names = page.getByTestId('model-element-link');

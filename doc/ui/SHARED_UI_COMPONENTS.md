@@ -75,8 +75,10 @@ introduced it.
 
 | Component | Selector | When to use | Origin |
 |-----------|----------|-------------|--------|
-| `AppFieldComponent` (+ `appFieldControl` directive) | `app-field` / `[appFieldControl]` | One labelled form field with consistent label/hint/error wiring. Wrap the control; put `appFieldControl` on the input. | #158 (N5) |
+| `AppFieldComponent` (+ `appFieldControl` directive) | `app-field` / `[appFieldControl]` | One labelled form field with consistent label/hint/error wiring. Wrap the control; put `appFieldControl` on the input. `[stacked]` puts the label above the control and `[optional]` marks it (#619). | #158 (N5) |
 | `AppFieldGroupComponent` | `app-field-group` | A two-column row layout for `app-field`s (label/control grid). | #172 (3.1a) |
+| `ChoiceCardsComponent` | `app-choice-cards` | A choice of one as cards, each with an icon, a name and a line about it. Native radio buttons. `[across]` sets them side by side. | #619 |
+| `StagedFileComponent` | `app-staged-file` | A file chosen but not sent, with its name and Change file. The page's own button sends it. | #619 |
 | `AppWizardStepComponent` / form wizard | `app-wizard-step` | Multi-step create flows (details → tags → relations). Steps commit as the user advances. | #158 (N5) |
 | `form-errors` (util) | — | Maps reactive-form validation errors to display messages; used by the field components. | #132/#133 |
 | `validation-limits` (util) | — | Client-side size/format caps that mirror the backend bean-validation constraints. | #171 |
@@ -158,6 +160,7 @@ layout; use these for what should look the same on every page.
 |-----------|----------|-------------|--------|
 | `AnnotationsSectionComponent` | `app-annotations-section` | The IBIS annotation/discussion block attached to a domain entity. | annotations layer |
 | `TagSelectorComponent` | `app-tag-selector` | The tag add/remove control for an entity. | tag work |
+| `TagDraftComponent` | `app-tag-draft` | Tags for something not created yet: `[(tags)]` holds them and nothing is written. Use `app-tag-selector` once the entity exists. | #619 |
 | `FileUploadButtonComponent` | `app-file-upload-button` | A styled, accessible file-picker button. | shared |
 
 > These "domain sections" sit at the edge of the boundary: they are reused across features but
@@ -179,6 +182,8 @@ As of #146 the app has **no** remaining hand-rolled instances of these — keep 
 | A data table (sort/search/paginate/row actions/name links) | `app-data-table` |
 | A labelled form field | `app-field` (+ `appFieldControl`); rows via `app-field-group` |
 | A multi-step "create" flow | `app-form-wizard` / `app-wizard-step` |
+| A create flow that writes only at the end | `app-form-wizard layout="top"`: the steps in a row, Back, and `continueLabel` for what each button does; `returnTo` opens the step to fix (see `new-project.ts`) |
+| Tabs with an icon each over one panel | `app-icon-tabs` (the page draws the panel) |
 | An add/list/remove list of linked entities | `app-relationship-section` |
 | A "pick an existing entity" modal | `app-entity-selector-dialog` / `app-scenario-selector-dialog` |
 | A panel/section surface | `app-card` |
