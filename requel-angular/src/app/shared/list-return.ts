@@ -76,6 +76,16 @@ export function openedFromList(router: Router, projectName: string, section: str
   return list?.section === section ? list : null;
 }
 
+/**
+ * #625: the navigation state to pass on when an item's page moves within itself (a tab, a scenario) or
+ * to a page that comes back to it, so the way back to the list isn't lost. The URL in it is checked
+ * when it is used ({@link listReturn}).
+ */
+export function carriedListState(): Record<string, unknown> | undefined {
+  const url = (history.state as Record<string, unknown> | null)?.[LIST_URL_STATE];
+  return typeof url === 'string' ? { [LIST_URL_STATE]: url } : undefined;
+}
+
 /** #632: an item's page goes back to its list, as the list was when the item was opened from it. */
 export function returnToList(router: Router, projectName: string, section: string): void {
   const list = openedFromList(router, projectName, section);

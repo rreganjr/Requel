@@ -27,7 +27,8 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
  * #576: draws Mermaid diagram text. Mermaid loads on first use; the diagram follows the app's light
  * or dark theme. "Show source" reveals the text; a render failure shows the message and the
  * source instead of an empty box. A parent that fetches the text passes its own loading and error
- * state in, so one box covers fetching and drawing.
+ * state in, so one box covers fetching and drawing. The `[toolbar]` slot is for the parent's own
+ * controls, before the buttons (#625).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -37,6 +38,7 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
   template: `
     <div class="diagram" [attr.data-testid]="testid()">
       <div class="diagram-toolbar">
+        <ng-content select="[toolbar]" />
         <p-button [label]="showSource() ? 'Hide source' : 'Show source'" icon="pi pi-code"
                   size="small" severity="secondary" [text]="true" [disabled]="!text()"
                   (onClick)="showSource.set(!showSource())"

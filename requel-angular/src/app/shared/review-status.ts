@@ -104,7 +104,7 @@ import { REVIEW_STATUS_LABELS, ReviewDto, ReviewableType, ReviewedEntity } from 
   `,
   styles: [`
     .review-status { display: flex; flex-direction: column; gap: var(--rq-space-2);
-      margin-bottom: var(--rq-space-4); }
+      margin-bottom: var(--rq-review-status-gap, var(--rq-space-4)); }
     .review-status__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
     .review-status__by { font-size: var(--rq-text-caption-size); color: var(--rq-text-muted-color); }
     .review-status__actions { display: inline-flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-left: auto; }

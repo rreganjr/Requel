@@ -90,6 +90,17 @@ describe('BreadcrumbComponent', () => {
     expect(names.nameFor('/projects/Acme/goals/12')).toBeNull();
   });
 
+  it('#625: keeps that name on the page\'s tabs', async () => {
+    await go('/projects/Acme/goals/12');
+    TestBed.inject(ArtifactNameService).set('Lend books');
+    await go('/projects/Acme/goals/12?tab=notes');
+    fixture.detectChanges();
+    expect(comp.crumbs().at(-1)!.label).toBe('Lend books');
+    await go('/projects/Acme/goals/13');
+    fixture.detectChanges();
+    expect(comp.crumbs().at(-1)!.label).toBe('Goal');
+  });
+
   it('decodes an encoded project name segment', async () => {
     await go('/projects/My%20Proj/goals');
     expect(labels()).toEqual(['Projects', 'My Proj', 'Goals']);

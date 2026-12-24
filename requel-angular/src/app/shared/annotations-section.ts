@@ -37,6 +37,7 @@ import { AppTagComponent } from './app-tag';
 import { ErrorStateComponent } from './error-state';
 import { SubmitErrorComponent } from './app-submit-error';
 import { InlineErrorComponent } from './app-inline-error';
+import { entityNotesParams } from './entity-routes';
 import { notBlank } from './form-errors';
 import { RqTone, issueSeverityIcon, issueSeverityTone, supportLevelIcon, supportLevelTone } from './severity';
 
@@ -231,7 +232,7 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
                   <span class="resolution-label">Also on:</span>
                   @for (subject of others; track subject.type + subject.id; let last = $last) {
                     @if (subjectLink(subject); as link) {
-                      <a [routerLink]="link" data-testid="annotation-also-on-link">{{ subjectLabel(subject) }}</a>
+                      <a [routerLink]="link" [queryParams]="notesParams(subject)" data-testid="annotation-also-on-link">{{ subjectLabel(subject) }}</a>
                     } @else {
                       <span>{{ subjectLabel(subject) }}</span>
                     }
@@ -416,6 +417,11 @@ export class AnnotationsSectionComponent implements OnChanges {
   subjectLink(subject: AnnotationSubjectDto): unknown[] | null {
     const segment = SUBJECT_ROUTES[subject.type];
     return segment ? ['/projects', this.projectName, segment, subject.entityKey ?? subject.id] : null;
+  }
+
+  /** #625: a use case opens at its Notes & issues tab, where the issue is. */
+  notesParams(subject: AnnotationSubjectDto): { tab: string } | undefined {
+    return entityNotesParams(subject.type);
   }
 
   subjectLabel(subject: AnnotationSubjectDto): string {

@@ -189,7 +189,7 @@ describe('AnnotationsSectionComponent', () => {
     expect(alsoOn).not.toContain('Two-week loans');
     const links = [...el.querySelectorAll('[data-testid="annotation-also-on-link"]')] as HTMLAnchorElement[];
     expect(links.map(a => a.textContent!.trim())).toEqual(['Use case "Renew a loan"']);
-    expect(links[0].getAttribute('href')).toBe('/projects/proj1/use-cases/9');
+    expect(links[0].getAttribute('href')).toBe('/projects/proj1/use-cases/9?tab=notes');
   });
 
   // #271: every issue shows its severity as a text label, not color alone.

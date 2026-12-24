@@ -85,7 +85,7 @@ test.describe('Edit the solution model in the app (#584)', () => {
     // The Model page lists it, and the use case shows what realizes it.
     await page.goto(`/projects/${enc}/model`);
     await expect(page.getByTestId('model-relationship-row')).toContainText(`Web App ${ts} → API ${ts}`);
-    await page.goto(`/projects/${enc}/use-cases/${useCase.id}`);
+    await page.goto(`/projects/${enc}/use-cases/${useCase.id}?tab=traceability`);
     await expect(page.getByTestId('use-case-realized-by-row')).toContainText(`Web App ${ts} → API ${ts}`);
     await page.close();
   });

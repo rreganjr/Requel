@@ -343,8 +343,8 @@ html, body {
   &:hover { text-decoration: underline; }
   .pi { font-size: 0.85em; }
 }
-// A link drawn as a button.
-a.p-button { gap: var(--rq-space-2); text-decoration: none; }
+// A link drawn as a button. Unlike a button, it would take a large title's letter spacing.
+a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: normal; }
 // An entity's key, such as GO-7Q2K9M, beside or under its name (#542).
 .rq-key {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -370,6 +370,35 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; }
   color: var(--p-primary-color);
   &:hover { text-decoration: underline; }
 }
+// #625: the tabs of an item's page: links, since each has an address (entity-editor).
+.rq-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rq-space-1) var(--rq-space-6);
+  margin: var(--rq-space-6) 0;
+  border-bottom: 1px solid var(--rq-card-border);
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--rq-space-2);
+    margin-bottom: -1px;
+    padding: var(--rq-space-2) 2px var(--rq-space-3);
+    border-bottom: 3px solid transparent;
+    text-decoration: none;
+    font-weight: var(--rq-font-weight-bold);
+    color: var(--p-text-secondary-color);
+  }
+  a:hover { color: var(--p-text-color); }
+  a[aria-current] { color: var(--p-primary-color); border-bottom-color: var(--p-primary-color); }
+}
+.rq-tab-count {
+  padding: 0 var(--rq-space-2);
+  border-radius: var(--rq-radius-md);
+  background: var(--rq-tag-neutral-bg);
+  color: var(--rq-tag-neutral-fg);
+  font-size: var(--rq-font-size-sm);
+}
+[aria-current] > .rq-tab-count { background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
 // A bordered panel, and a tinted one with no border.
 .rq-panel {
   background: var(--rq-card-bg);

@@ -28,7 +28,7 @@ import { filter } from 'rxjs';
  * crumb and the tab title take the entity's name from the route resolver when the page opens
  * (#154), so a rename left both on the old name. An editor sets the current name here (after
  * it loads or saves), and the breadcrumb and title use it for the page it was set on. It's
- * cleared when navigation starts, so it never leaks onto the next page.
+ * cleared when navigation to another page starts, so it never leaks onto the next one.
  */
 @Injectable({ providedIn: 'root' })
 export class ArtifactNameService {
@@ -37,8 +37,11 @@ export class ArtifactNameService {
   private readonly current = signal<{ url: string; name: string } | null>(null);
 
   constructor() {
-    this.router.events.pipe(filter(event => event instanceof NavigationStart))
-      .subscribe(() => this.current.set(null));
+    this.router.events.pipe(filter((event): event is NavigationStart => event instanceof NavigationStart)).subscribe(event => {
+      // #625: a tab or a view is the same page, whose editor doesn't set the name again.
+      const current = this.current();
+      if (current && pathOf(event.url) !== pathOf(current.url)) this.current.set(null);
+    });
   }
 
   /** The editor on the current page shows an entity named `name`. */
@@ -55,6 +58,11 @@ export class ArtifactNameService {
   /** The name set for the page at `url`, or null. Reactive. */
   nameFor(url: string): string | null {
     const current = this.current();
-    return current && current.url === url ? current.name : null;
+    return current && pathOf(current.url) === pathOf(url) ? current.name : null;
   }
+}
+
+/** The address without its query parameters and fragment. */
+function pathOf(url: string): string {
+  return url.split(/[?#]/, 1)[0];
 }

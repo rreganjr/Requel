@@ -1,5 +1,7 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { expectNoAxeViolations } from './testing/a11y';
 import { RelationshipSectionComponent } from './app-relationship-section';
 
 interface Row { id: number; name: string; type: string; }
@@ -183,5 +185,79 @@ describe('RelationshipSectionComponent (issue #130)', () => {
     section.announceRemoved('Beta');
     fixture.detectChanges();
     expect(status?.textContent?.trim()).toBe('Removed Beta');
+  });
+});
+
+@Component({
+  standalone: true,
+  imports: [RelationshipSectionComponent],
+  template: `
+    <app-relationship-section title="Goals" layout="rows" [items]="items" [canAdd]="canEdit" [canRemove]="canEdit"
+      addLabel="Add Goal" addTestid="rel-add" removeTestid="rel-remove" rowTestid="rel-row" linkTestid="rel-link" testid="rel"
+      emptyText="No goals." rowIcon="pi pi-flag" [rowText]="text" [rowLink]="link" [rowMeta]="meta"
+      [removeAriaLabel]="removeAria" [trackBy]="trackById" (add)="added = added + 1" (remove)="removed.push($event)">
+      <button headerAction type="button" data-testid="rel-extra">Change</button>
+    </app-relationship-section>
+  `,
+})
+class RowsHostComponent {
+  items: Row[] = ROWS;
+  canEdit = true;
+  added = 0;
+  removed: Row[] = [];
+  text = (r: Row) => r.name;
+  link = (r: Row) => r.id === 1 ? ['/projects', 'P', 'goals', r.id] : null;
+  meta = (r: Row) => r.type;
+  removeAria = (r: Row) => 'Remove ' + r.name;
+  trackById = (r: Row) => r.id;
+}
+
+describe('RelationshipSectionComponent as rows (#625)', () => {
+  function rows(over: Partial<RowsHostComponent> = {}) {
+    TestBed.configureTestingModule({ imports: [RowsHostComponent], providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(RowsHostComponent);
+    Object.assign(fixture.componentInstance, over);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    return { fixture, host: fixture.componentInstance, el, all: (id: string) => [...el.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)] };
+  }
+
+  it('makes each item one link to its page, with its note', () => {
+    const { el, all } = rows();
+    expect(el.querySelector('table')).toBeNull();
+    const links = all('rel-link');
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/projects/P/goals/1']);
+    expect(links[0].textContent!.replace(/\s+/g, ' ').trim()).toBe('Alpha Supports Open');
+  });
+
+  it('shows an item without a page as text', () => {
+    const { all } = rows();
+    const row = all('rel-row')[1];
+    expect(row.textContent).toContain('Beta');
+    expect(row.querySelector('a')).toBeNull();
+  });
+
+  it('adds and removes, and offers neither to a reader', () => {
+    const { host, all } = rows();
+    all('rel-add')[0].querySelector('button')!.click();
+    all('rel-remove')[1].querySelector('button')!.click();
+    expect(host.added).toBe(1);
+    expect(host.removed).toEqual([ROWS[1]]);
+
+    TestBed.resetTestingModule();
+    const reader = rows({ canEdit: false });
+    expect(reader.all('rel-add')).toHaveLength(0);
+    expect(reader.all('rel-remove')).toHaveLength(0);
+    expect(reader.all('rel-row')).toHaveLength(2);
+  });
+
+  it('has a place for one more action, and says when it is empty', () => {
+    const { all } = rows({ items: [] });
+    expect(all('rel-extra')).toHaveLength(1);
+    expect(all('rel-empty')[0].textContent).toContain('No goals.');
+  });
+
+  it('has no axe-core violations', async () => {
+    await expectNoAxeViolations(rows().el);
   });
 });

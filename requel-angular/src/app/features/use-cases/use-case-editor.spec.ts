@@ -16,7 +16,7 @@ import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { TermsUsedComponent } from '../../shared/terms-used';
-import { UseCaseDiagramsComponent } from './use-case-diagrams';
+import { UseCaseScenariosComponent } from './use-case-scenarios';
 
 const MOCK_ACTORS = [
   { id: 1, version: 0, name: 'Customer', text: null, goals: null, referencedByUseCases: null, referencedByStories: null }
@@ -35,6 +35,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('UseCaseEditorComponent', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let useCaseServiceMock: { getUseCase: ReturnType<typeof vi.fn> };
   let actorServiceMock: { listActors: ReturnType<typeof vi.fn> };
   let scenarioServiceMock: { getScenario: ReturnType<typeof vi.fn> };
@@ -48,6 +49,7 @@ describe('UseCaseEditorComponent', () => {
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', useCaseId: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
 
     useCaseServiceMock = { getUseCase: vi.fn().mockResolvedValue(MOCK_USE_CASE) };
     actorServiceMock = { listActors: vi.fn().mockResolvedValue(MOCK_ACTORS) };
@@ -70,7 +72,7 @@ describe('UseCaseEditorComponent', () => {
       imports: [UseCaseEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: Location, useValue: { back: vi.fn() } },
         { provide: UseCaseService, useValue: useCaseServiceMock },
         { provide: ActorService, useValue: actorServiceMock },
@@ -87,6 +89,23 @@ describe('UseCaseEditorComponent', () => {
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
   });
+
+  /** #625: a saved use case, at a tab or its form as the query parameters say. */
+  async function open(query: Record<string, string> = {}, id = '30') {
+    queryParamMap$.next(convertToParamMap(query));
+    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: id }));
+    await settle();
+  }
+  async function settle() {
+    for (let i = 0; i < 3; i++) {
+      fixture.detectChanges();
+      await flush();
+    }
+    fixture.detectChanges();
+  }
+  const q = (id: string) => (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  const all = (id: string) => [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const text = (n: Element | null) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
 
   it('feeds the Terms used row the name and text as typed (#506)', async () => {
     fixture.detectChanges();
@@ -119,8 +138,10 @@ describe('UseCaseEditorComponent', () => {
     expect(comp.stories().length).toBe(1);
   });
 
-  it('#468: its scenario\'s steps read with this use case\'s primary actor', async () => {
-    useCaseServiceMock.getUseCase.mockResolvedValue({ ...MOCK_USE_CASE, scenarioId: 40, scenarioName: 'Customer places an order' });
+  it('#468: in the wizard, its scenario\'s steps read with this use case\'s primary actor', async () => {
+    const saved = { ...MOCK_USE_CASE, scenarioId: 40, scenarioName: 'Customer places an order' };
+    useCaseServiceMock.getUseCase.mockResolvedValue(saved);
+    commandServiceMock.execute.mockResolvedValue({ success: true, entity: saved });
     scenarioServiceMock.getScenario.mockResolvedValue({
       id: 40, version: 0, name: 'places an order', text: null, scenarioType: 'Primary', createdBy: null,
       referencedBy: null, actorRole: 'PRIMARY_ACTOR',
@@ -130,13 +151,12 @@ describe('UseCaseEditorComponent', () => {
         { id: 3, version: 0, name: 'Clerk confirms', text: null, scenarioType: 'Primary', isScenario: false, scenarioId: null },
       ],
     });
-    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    await settle();
+    comp.detailsForm.patchValue({ name: 'Place Order', primaryActorName: 'Customer' });
     fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const names = Array.from((fixture.nativeElement as HTMLElement)
-      .querySelectorAll('[data-testid="use-case-step-name"]')).map(td => td.textContent?.trim());
-    expect(names).toEqual(['Customer picks a product', 'The system reserves stock', 'Clerk confirms']);
+    q('wizard-continue')!.querySelector('button')!.click();
+    await settle();
+    expect(all('use-case-step-name').map(text)).toEqual(['Customer picks a product', 'The system reserves stock', 'Clerk confirms']);
   });
 
   it('actorOptions populated from actorService.listActors', async () => {
@@ -228,7 +248,7 @@ describe('UseCaseEditorComponent', () => {
     expect(comp.additionalScenarios()[0].name).toBe('Exception flow');
   });
 
-  it('#583: lists the relationships that realize it, read-only, and hides the section without any', async () => {
+  it('#583: lists the relationships that realize it, read-only', async () => {
     useCaseServiceMock.getUseCase.mockResolvedValue({
       ...MOCK_USE_CASE,
       relationships: [
@@ -239,24 +259,17 @@ describe('UseCaseEditorComponent', () => {
           to: { entityType: 'SolutionElement', id: 5, name: 'API' } }
       ]
     });
-    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const rows = fixture.nativeElement.querySelectorAll('[data-testid="use-case-realized-by-row"]');
-    expect(rows.length).toBe(2);
-    expect(rows[0].textContent.replace(/\s+/g, ' ').trim()).toBe('Customer → Web App · HTTPS');
-    expect(rows[0].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/RL-7Q2K9M');
-    expect(rows[1].textContent.replace(/\s+/g, ' ').trim()).toBe('Web App → API');
-    expect(rows[1].querySelector('a').getAttribute('href')).toBe('/projects/proj1/model/relationships/8');
+    await open({ tab: 'traceability' });
+    expect(all('use-case-realized-by-link').map(a => [text(a), a.getAttribute('href')])).toEqual([
+      ['Customer → Web App HTTPS Open', '/projects/proj1/model/relationships/RL-7Q2K9M'],
+      ['Web App → API Model relationship Open', '/projects/proj1/model/relationships/8'],
+    ]);
+    expect(q('use-case-realized-by')!.querySelector('button')).toBeNull();
   });
 
-  it('#583: shows no Realized by section when nothing cites the use case', async () => {
-    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-testid="use-case-realized-by"]')).toBeNull();
+  it('#583, #625: says so when nothing in the model realizes it', async () => {
+    await open({ tab: 'traceability' });
+    expect(text(q('use-case-realized-by-empty'))).toBe('Nothing in the model realizes this use case yet.');
   });
 
   // #173: trackChanges()/hasChanges() are gone; the form owns dirtiness.
@@ -505,6 +518,7 @@ describe('UseCaseEditorComponent', () => {
         () => new Promise(resolve => { resolveGet = resolve; })
       );
 
+      queryParamMap$.next(convertToParamMap({ edit: 'details' }));
       paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
       fixture.detectChanges();
       await flush();
@@ -538,6 +552,7 @@ describe('UseCaseEditorComponent', () => {
     it('shows a retryable error state when the load fails, and recovers on retry', async () => {
       useCaseServiceMock.getUseCase.mockRejectedValueOnce(new Error('boom'));
 
+      queryParamMap$.next(convertToParamMap({ edit: 'details' }));
       paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
       fixture.detectChanges();
       await flush();
@@ -589,6 +604,7 @@ describe('UseCaseEditorComponent', () => {
     // Background callers pass skeleton=false. Blanking the form under a user who is reading it
     // because someone else touched the entity would be its own bug.
     it('does not blank the form for a background reload', async () => {
+      queryParamMap$.next(convertToParamMap({ edit: 'details' }));
       paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
       fixture.detectChanges();
       await flush();
@@ -612,7 +628,8 @@ describe('UseCaseEditorComponent', () => {
 
   // #387: Review with AI sits beside Save, bound to the entity and told about unsaved changes.
   it('puts Review with AI beside Save, bound to the entity and the dirty state', async () => {
-    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
+    queryParamMap$.next(convertToParamMap({ edit: 'details' }));
+      paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
     fixture.detectChanges();
     await flush();
     fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
@@ -630,29 +647,151 @@ describe('UseCaseEditorComponent', () => {
     expect(button.dirty()).toBe(true);
   });
 
-  // #576: the Diagrams section sits after the scenarios in the edit view, never in the wizard.
-  it('shows the Diagrams section in the edit view, fed the use case and its scenarios', async () => {
-    useCaseServiceMock.getUseCase.mockResolvedValue({ ...MOCK_USE_CASE, entityKey: 'UC-30', scenarioId: null });
-    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: '30' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
-    fixture.detectChanges();
-    const de = fixture.debugElement.query(By.directive(UseCaseDiagramsComponent));
-    expect(de).not.toBeNull();
-    const diagrams = de.componentInstance as UseCaseDiagramsComponent;
-    expect(diagrams.projectName()).toBe('proj1');
-    expect(diagrams.useCaseId()).toBe(30);
-    expect(diagrams.fileStem()).toBe('UC-30');
-    expect(diagrams.primaryScenarioName()).toBeNull();
-    expect(diagrams.open()).toBe(false);
+  describe('the page of a saved use case (#625)', () => {
+    const SAVED = {
+      ...MOCK_USE_CASE, entityKey: 'UC-7Q2K9M', scenarioId: 40, scenarioName: 'Customer places an order',
+      actors: [{ id: 2, name: 'Clerk', entityKey: 'AC-CLERK1' }],
+      additionalScenarios: [{ id: 41, name: 'Pay later', scenarioType: 'Alternative' }],
+    };
+    beforeEach(() => {
+      useCaseServiceMock.getUseCase.mockResolvedValue(SAVED);
+      scenarioServiceMock.getScenario.mockImplementation((_p: string, id: number) =>
+        Promise.resolve({ id, version: 0, name: 'Scenario ' + id, scenarioType: 'Primary', steps: [] }));
+    });
+
+    it('opens on its scenarios, with the actor and description above and no form', async () => {
+      await open();
+      const reader = fixture.debugElement.query(By.directive(UseCaseScenariosComponent)).componentInstance as UseCaseScenariosComponent;
+      expect(reader.useCase().id).toBe(30);
+      expect(reader.canEdit()).toBe(true);
+      expect(text(q('use-case-header-actor'))).toBe('Primary actor Customer');
+      expect(text(q('use-case-description'))).toBe('User places an order.');
+      expect(q('use-case-name')).toBeNull();
+      expect(['scenarios', 'traceability', 'actors'].map(t => text(q('use-case-editor-count-' + t)))).toEqual(['2', '2', '2']);
+      expect(scenarioServiceMock.getScenario).toHaveBeenCalledTimes(2);
+    });
+
+    it('still opens when its scenario cannot be read', async () => {
+      scenarioServiceMock.getScenario.mockRejectedValue(new Error('down'));
+      await open();
+      expect(q('use-case-editor-load-error')).toBeNull();
+      expect(q('use-case-scenario-error')).not.toBeNull();
+    });
+
+    it('links its goals and stories, and removes them for someone who can edit', async () => {
+      await open({ tab: 'traceability' });
+      expect(q('use-case-goal-link')!.getAttribute('href')).toBe('/projects/proj1/goals/1');
+      expect(q('use-case-story-link')!.getAttribute('href')).toBe('/projects/proj1/stories/5');
+      q('use-case-remove-goal')!.querySelector('button')!.click();
+      await settle();
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('RemoveGoalFromGoalContainer', expect.objectContaining({ goalId: 1 }));
+    });
+
+    it('links the primary actor and the additional ones', async () => {
+      await open({ tab: 'actors' });
+      expect(q('use-case-primary-actor-link')!.getAttribute('href')).toBe('/projects/proj1/actors/1');
+      expect(all('use-case-actor-link').map(a => a.getAttribute('href'))).toEqual(['/projects/proj1/actors/AC-CLERK1']);
+    });
+
+    it('shows the form in place of the tabs, and starts on the field that was asked for', async () => {
+      await open({ edit: 'details' });
+      expect(q('use-case-edit-form')).not.toBeNull();
+      expect(q('use-case-editor-tabs')).toBeNull();
+      expect(q('use-case-edit')).toBeNull();
+      expect(document.activeElement).toBe(q('use-case-name'));
+      expect(fixture.nativeElement.querySelector('app-annotations-section')).toBeNull();
+
+      queryParamMap$.next(convertToParamMap({ edit: 'primary-actor' }));
+      await settle();
+      expect(document.activeElement?.id).toBe('useCasePrimaryActorInput');
+    });
+
+    it('goes back to the page after a save, reading the use case again', async () => {
+      await open({ edit: 'details' });
+      useCaseServiceMock.getUseCase.mockClear().mockResolvedValue({ ...SAVED, version: 1, primaryActorName: 'Clerk' });
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...SAVED, version: 1, primaryActorName: 'Clerk' } });
+      comp.detailsForm.controls.primaryActorName.setValue('Clerk');
+      comp.detailsForm.markAsDirty();
+      comp.updateAvailable.set(true); // the event of this very save can come before its answer
+      await comp.onSave();
+      expect(comp.useCase()?.primaryActorName).toBe('Clerk');
+      expect(comp.updateAvailable()).toBe(false);
+      expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+        queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true }));
+    });
+
+    it('stays on the form when a save fails, with what was typed', async () => {
+      await open({ edit: 'details' });
+      commandServiceMock.execute.mockResolvedValue({ success: false, error: 'This item is being updated. Try again in a moment.' });
+      comp.detailsForm.controls.name.setValue('Typed');
+      comp.detailsForm.markAsDirty();
+      await comp.onSave();
+      expect(router.navigate).not.toHaveBeenCalled();
+      expect(comp.detailsForm.controls.name.value).toBe('Typed');
+      expect(comp.errorMessage()).toBe('This item is being updated. Try again in a moment.');
+    });
+
+    it('gives the focus back to the action that opened the form', async () => {
+      await open({ edit: 'details' });
+      queryParamMap$.next(convertToParamMap({}));
+      await settle();
+      expect(document.activeElement).toBe(q('use-case-edit'));
+      queryParamMap$.next(convertToParamMap({ tab: 'actors', edit: 'primary-actor' }));
+      await settle();
+      queryParamMap$.next(convertToParamMap({ tab: 'actors' }));
+      await settle();
+      expect(document.activeElement).toBe(q('use-case-change-primary-actor'));
+    });
+
+    it('shows a rename from another session once the changes it was held back for are dropped', async () => {
+      await open({ edit: 'details' });
+      comp.detailsForm.controls.text.setValue('Typed');
+      comp.detailsForm.markAsDirty();
+      useCaseServiceMock.getUseCase.mockResolvedValue({ ...SAVED, version: 2, name: 'Renamed elsewhere' });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await (comp as any).loadUseCase(false);
+      comp.updateAvailable.set(true);
+      queryParamMap$.next(convertToParamMap({}));
+      await settle();
+      expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Renamed elsewhere');
+      expect(comp.updateAvailable()).toBe(false);
+    });
+
+    it('drops the changes once the form is left', async () => {
+      await open({ edit: 'details' });
+      comp.detailsForm.controls.name.setValue('Never saved');
+      comp.detailsForm.markAsDirty();
+      queryParamMap$.next(convertToParamMap({}));
+      await settle();
+      expect(comp.hasUnsavedChanges()).toBe(false);
+      expect(comp.detailsForm.controls.name.value).toBe('Place Order');
+    });
+
+    it('is the same page without the actions for someone who cannot edit, whatever the address says', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      permissionServiceMock.canDelete.mockReturnValue(false);
+      await open({ edit: 'details' });
+      expect(q('use-case-edit-form')).toBeNull();
+      expect(q('use-case-reader')).not.toBeNull();
+      expect(q('use-case-edit')).toBeNull();
+      expect(q('use-case-delete')).toBeNull();
+      queryParamMap$.next(convertToParamMap({ tab: 'actors' }));
+      await settle();
+      expect(q('use-case-change-primary-actor')).toBeNull();
+      expect(q('use-case-add-actor')).toBeNull();
+      expect(q('use-case-remove-actor')).toBeNull();
+      expect(q('use-case-actors-hint')).toBeNull();
+      queryParamMap$.next(convertToParamMap({ tab: 'traceability' }));
+      await settle();
+      expect(q('use-case-add-goal')).toBeNull();
+      expect(q('use-case-goal-link')).not.toBeNull();
+    });
   });
 
-  it('has no Diagrams section in the create wizard', async () => {
-    paramMap$.next(convertToParamMap({ name: 'proj1', useCaseId: 'new' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    expect(fixture.debugElement.query(By.directive(UseCaseDiagramsComponent))).toBeNull();
+  it('has no tabs or reader in the create wizard', async () => {
+    await settle();
+    expect(q('use-case-wizard')).not.toBeNull();
+    expect(q('use-case-editor-tabs')).toBeNull();
+    expect(q('use-case-reader')).toBeNull();
   });
 });

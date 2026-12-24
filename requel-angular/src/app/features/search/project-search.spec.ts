@@ -141,6 +141,14 @@ describe('ProjectSearchComponent (#504)', () => {
       .toEqual(['/projects', 'Acme']);
   });
 
+  it('#625: links an issue on a use case to its Notes & issues tab, and the use case to its first one', async () => {
+    search.mockResolvedValue(page([
+      { ...GOAL, entityType: 'UseCase', id: 30 }, { ...ISSUE, onEntityType: 'UseCase', onEntityId: 30 }]));
+    const fixture = await open({ q: 'login' });
+    expect(all(fixture, 'search-result-link').map(a => a.getAttribute('href')))
+      .toEqual(['/projects/Acme/use-cases/30', '/projects/Acme/use-cases/30?tab=notes']);
+  });
+
   it('#648: links by key, an issue by the key of what it is on, and shows every type the server finds', async () => {
     const element: ProjectSearchResult = { ...GOAL, entityType: 'SolutionElement', id: 5, entityKey: 'SE-7Q2K9M' };
     const relationship: ProjectSearchResult = { ...GOAL, entityType: 'ModelRelationship', id: 6, entityKey: 'RL-7Q2K9M' };

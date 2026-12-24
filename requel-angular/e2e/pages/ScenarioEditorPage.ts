@@ -113,6 +113,12 @@ export class ScenarioEditorPage {
     await this.page.waitForURL(listUrl(projectName, 'scenarios'));
   }
 
+  /** #625: opened from a use case, it saves and goes back there. */
+  async saveAndReturn(): Promise<void> {
+    await this.page.getByTestId('scenario-save-return').click();
+    await this.page.waitForURL(/\/use-cases\/[A-Z]{2}-\w{6}/);
+  }
+
   async expectNameValue(name: string): Promise<void> {
     await expect(this.page.locator('#name')).toHaveValue(name);
   }

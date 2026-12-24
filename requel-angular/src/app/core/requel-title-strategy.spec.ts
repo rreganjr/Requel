@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { RouterStateSnapshot } from '@angular/router';
+import { ArtifactNameService } from './artifact-name.service';
 import { RequelTitleStrategy } from './requel-title-strategy';
 
 describe('RequelTitleStrategy (#142)', () => {
@@ -32,6 +33,18 @@ describe('RequelTitleStrategy (#142)', () => {
       root: { firstChild: { firstChild: null, data: { entityName: 'Login flow' } } },
     } as unknown as RouterStateSnapshot;
     strategy.updateTitle(snapshot);
+    expect(title.getTitle()).toBe('Login flow · Requel');
+  });
+
+  it('#625: prefers the name the editor on that page has set since', () => {
+    vi.spyOn(TestBed.inject(ArtifactNameService), 'nameFor')
+      .mockImplementation(url => url === '/projects/Acme/use-cases/30?tab=notes' ? 'Sign in' : null);
+    const page = (url: string) => ({
+      url, root: { firstChild: { firstChild: null, data: { entityName: 'Login flow' } } },
+    }) as unknown as RouterStateSnapshot;
+    strategy.updateTitle(page('/projects/Acme/use-cases/30?tab=notes'));
+    expect(title.getTitle()).toBe('Sign in · Requel');
+    strategy.updateTitle(page('/projects/Acme/use-cases/31'));
     expect(title.getTitle()).toBe('Login flow · Requel');
   });
 

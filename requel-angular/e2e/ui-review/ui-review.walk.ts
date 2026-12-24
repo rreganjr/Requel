@@ -53,8 +53,8 @@ interface Visit {
 
 const p = (t: Targets, rest = '') => `/projects/${encodeURIComponent(t.project)}${rest}`;
 const e = (t: Targets, rest = '') => `/projects/${encodeURIComponent(t.empty)}${rest}`;
-const detail = (key: string, segment: string) => (t: Targets) =>
-  t.ids[key] ? p(t, `/${segment}/${encodeURIComponent(t.ids[key]!)}`) : null;
+const detail = (key: string, segment: string, query = '') => (t: Targets) =>
+  t.ids[key] ? p(t, `/${segment}/${encodeURIComponent(t.ids[key]!)}${query}`) : null;
 
 /** The lists that have an empty state worth seeing, by route segment. */
 const LISTS = ['stakeholders', 'goals', 'stories', 'actors', 'scenarios', 'use-cases', 'terms',
@@ -84,6 +84,10 @@ const VISITS: Visit[] = [
   { page: 'scenario-editor', state: 'populated', url: detail('scenario', 'scenarios') },
   { page: 'step-editor', state: 'populated', url: detail('step', 'steps') },
   { page: 'use-case-editor', state: 'populated', url: detail('useCase', 'use-cases') },
+  { page: 'use-case-diagram', state: 'populated', url: detail('useCase', 'use-cases', '?view=diagram') },
+  { page: 'use-case-traceability', state: 'populated', url: detail('useCase', 'use-cases', '?tab=traceability') },
+  { page: 'use-case-actors', state: 'populated', url: detail('useCase', 'use-cases', '?tab=actors') },
+  { page: 'use-case-form', state: 'populated', url: detail('useCase', 'use-cases', '?edit=details') },
   { page: 'term-editor', state: 'populated', url: detail('term', 'terms') },
   { page: 'report-editor', state: 'populated', url: detail('report', 'reports') },
   { page: 'definition-editor', state: 'populated', url: detail('definition', 'definitions') },

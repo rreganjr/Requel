@@ -22,7 +22,7 @@ import { Component, OnInit, TemplateRef, ViewChild, signal, computed, ChangeDete
 import { ConfirmationService } from '@openng/optimus-ui/api';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { projectApiUrl } from '../../core/api-url';
@@ -34,7 +34,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
 import { AppTagComponent } from '../../shared/app-tag';
-import { entityFragment, entityRoute } from '../../shared/entity-routes';
+import { entityFragment, entityNotesParams, entityRoute } from '../../shared/entity-routes';
 import { IssueSeverity, STALE_LABEL, STALE_TOOLTIP, severityLabel, severityRank } from '../../models/annotation';
 import { issueSeverityIcon, issueSeverityTone, RqTone } from '../../shared/severity';
 import { CommandService } from '../../core/command.service';
@@ -163,7 +163,7 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
     <ng-template #entityCell let-issue>
       @if (routeFor(issue); as route) {
         <a class="entity-link" data-testid="open-issue-entity-link" [routerLink]="route"
-           [fragment]="fragmentFor(issue)">{{ issue.entityName }}</a>
+           [fragment]="fragmentFor(issue)" [queryParams]="notesParamsFor(issue)">{{ issue.entityName }}</a>
       } @else {
         <span data-testid="open-issue-entity-name">{{ issue.entityName }}</span>
       }
@@ -394,5 +394,10 @@ export class OpenIssuesComponent implements OnInit {
   /** #609: a project's issue opens the overview at its notes and issues. */
   fragmentFor(issue: OpenIssueDto): string | undefined {
     return entityFragment(issue.entityType);
+  }
+
+  /** #625: a use case's issue opens its Notes & issues tab. */
+  notesParamsFor(issue: OpenIssueDto): Params | undefined {
+    return entityNotesParams(issue.entityType);
   }
 }

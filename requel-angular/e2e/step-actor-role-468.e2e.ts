@@ -51,8 +51,9 @@ test.describe('A step\'s actor as a role (#468)', () => {
     await expect(page.getByTestId('step-used-in-row')).toHaveCount(1);
 
     await page.goto(`/projects/${enc}/use-cases/${run.id}`);
-    await expect(page.getByTestId('use-case-step-name')).toHaveText([`Operator ${ts} ends the room ${ts}`]);
+    await expect(page.getByTestId('use-case-step-actor')).toHaveText([`Operator ${ts}`]);
+    await expect(page.getByTestId('use-case-step-name')).toHaveText([`Ends the room ${ts}`]);
     await page.goto(`/projects/${enc}/use-cases/${respond.id}`);
-    await expect(page.getByTestId('use-case-step-name')).toHaveText([`Engineer ${ts} ends the room ${ts}`]);
+    await expect(page.getByTestId('use-case-step-actor')).toHaveText([`Engineer ${ts}`]);
   });
 });
