@@ -1,11 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
-import { BehaviorSubject, EMPTY } from 'rxjs';
+import { BehaviorSubject, Subject } from 'rxjs';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { StoryEditorComponent } from './story-editor';
 import { By } from '@angular/platform-browser';
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import { AiReviewButtonComponent } from '../../shared/ai-review-button';
 import { StoryService } from '../../core/story.service';
 import { ActorService } from '../../core/actor.service';
@@ -13,6 +13,7 @@ import { CommandService } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
+import { StreamEventEnvelope } from '../../models/stream';
 import { AppWizardStepComponent, WizardCommitRequest } from '../../shared/app-form-wizard';
 import { TermsUsedComponent } from '../../shared/terms-used';
 
@@ -50,11 +51,13 @@ function commitRequest(key: string): WizardCommitRequest & {
 
 describe('StoryEditorComponent', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let storyServiceMock: { getStory: ReturnType<typeof vi.fn> };
   let actorServiceMock: { listActors: ReturnType<typeof vi.fn> };
   let commandServiceMock: { execute: ReturnType<typeof vi.fn> };
   let permissionServiceMock: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn>; canDelete: ReturnType<typeof vi.fn> };
-  let eventStreamServiceMock: { events$: typeof EMPTY; addSubscription: ReturnType<typeof vi.fn>; removeSubscription: ReturnType<typeof vi.fn> };
+  let events$: Subject<StreamEventEnvelope>;
+  let eventStreamServiceMock: { events$: Subject<StreamEventEnvelope>; addSubscription: ReturnType<typeof vi.fn>; removeSubscription: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: StoryEditorComponent;
@@ -66,6 +69,8 @@ describe('StoryEditorComponent', () => {
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', storyId: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
+    events$ = new Subject();
 
     storyServiceMock = { getStory: vi.fn().mockResolvedValue(MOCK_STORY) };
     actorServiceMock = { listActors: vi.fn().mockResolvedValue(MOCK_ACTORS) };
@@ -78,7 +83,7 @@ describe('StoryEditorComponent', () => {
       canDelete: vi.fn().mockReturnValue(true)
     };
     eventStreamServiceMock = {
-      events$: EMPTY,
+      events$,
       addSubscription: vi.fn().mockResolvedValue(undefined),
       removeSubscription: vi.fn().mockResolvedValue(undefined)
     };
@@ -87,7 +92,7 @@ describe('StoryEditorComponent', () => {
       imports: [StoryEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: StoryService, useValue: storyServiceMock },
         { provide: ActorService, useValue: actorServiceMock },
         { provide: CommandService, useValue: commandServiceMock },
@@ -109,12 +114,18 @@ describe('StoryEditorComponent', () => {
     fixture.detectChanges();
   }
 
-  async function renderExisting(): Promise<void> {
+  /** The saved story, at its first tab or at the one in the address. */
+  async function renderExisting(tab?: string): Promise<void> {
+    if (tab) queryParamMap$.next(convertToParamMap({ tab }));
     paramMap$.next(convertToParamMap({ name: 'proj1', storyId: '20' }));
     fixture.detectChanges();
     await flush();
     fixture.detectChanges();
   }
+
+  const q = (testid: string): HTMLElement | null => fixture.nativeElement.querySelector(`[data-testid="${testid}"]`);
+  const rowNames = (testid: string): string[] =>
+    [...fixture.nativeElement.querySelectorAll(`[data-testid="${testid}"] .rq-rel-row-name`)].map(e => e.textContent.trim());
 
   it('feeds the Terms used row the name and text as typed (#506)', async () => {
     fixture.detectChanges();
@@ -598,10 +609,8 @@ describe('StoryEditorComponent', () => {
     it('lists the story\'s scenarios in order, each linked to its editor', async () => {
       storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY,
         scenarios: [PAY, { entityType: 'Scenario', id: 32, name: 'Card declined' }] });
-      await renderExisting();
-      const rows = fixture.nativeElement.querySelectorAll('[data-testid="story-scenario-row"]');
-      expect(Array.from(rows).map((r: unknown) => (r as HTMLElement).textContent?.trim()))
-        .toEqual(['Pay for the cart', 'Card declined']);
+      await renderExisting('traceability');
+      expect(rowNames('story-scenario-row')).toEqual(['Pay for the cart', 'Card declined']);
       const link = fixture.nativeElement.querySelector('[data-testid="story-scenario-link"]') as HTMLAnchorElement;
       expect(link.getAttribute('href')).toBe('/projects/proj1/scenarios/31');
     });
@@ -625,7 +634,7 @@ describe('StoryEditorComponent', () => {
     });
 
     it('creates a scenario for the story, named for it', async () => {
-      await renderExisting();
+      await renderExisting('traceability');
       const button = fixture.nativeElement.querySelector('[data-testid="story-create-scenario"] button') as HTMLButtonElement;
       button.click();
       expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'scenarios', 'new'],
@@ -634,9 +643,403 @@ describe('StoryEditorComponent', () => {
 
     it('offers no scenario actions to a reader', async () => {
       permissionServiceMock.canEdit.mockReturnValue(false);
-      await renderExisting();
+      await renderExisting('traceability');
+      expect(q('story-scenarios')).not.toBeNull();
       expect(fixture.nativeElement.querySelector('[data-testid="story-add-scenario"]')).toBeNull();
       expect(fixture.nativeElement.querySelector('[data-testid="story-create-scenario"]')).toBeNull();
+    });
+  });
+
+  describe('the page of a saved story (#626)', () => {
+    const PROSE = 'The books close late.\n\nBuddy asks:\n  - why?\n  - since when?\n\n\nNobody <b>knows</b>.';
+    const PROJECT = { entityType: 'Project', id: 7, name: 'proj1' };
+    const CLOSE = { entityType: 'UseCase', id: 41, name: 'Close the books', entityKey: 'UC-7Q2K9M' };
+    const LINKED = {
+      ...MOCK_STORY, text: PROSE, referencedBy: [PROJECT, CLOSE],
+      goals: [{ entityType: 'Goal', id: 5, name: 'Report on time' }],
+      scenarios: [{ entityType: 'Scenario', id: 31, name: 'Month end' }, { entityType: 'Scenario', id: 30, name: 'Year end' }],
+      actors: [{ entityType: 'Actor', id: 2, name: 'Admin' }],
+    };
+    const tabs = () => [...fixture.nativeElement.querySelectorAll('.rq-tabs a')].map(a => a.textContent.replace(/\s+/g, ' ').trim());
+
+    beforeEach(() => storyServiceMock.getStory.mockResolvedValue(LINKED));
+
+    it('is prose for someone who cannot edit, with its paragraphs and line breaks and nothing interpreted', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      await renderExisting();
+      const paragraphs = [...q('story-reader')!.querySelectorAll('p')].map(p => p.textContent);
+      expect(paragraphs).toEqual(['The books close late.', 'Buddy asks:\n  - why?\n  - since when?', 'Nobody <b>knows</b>.']);
+      expect(q('story-header-actor')!.textContent).toBe('Primary actor Customer');
+      expect(q('story-header-type')!.textContent!.trim()).toBe('Success');
+      expect(q('story-edit-form')).toBeNull();
+      expect(q('story-save')).toBeNull();
+      expect(q('story-copy')).toBeNull();
+    });
+
+    it('keeps paragraphs written with Windows line ends, and says so when there is no text', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      storyServiceMock.getStory.mockResolvedValue({ ...LINKED, text: 'One.\r\n\r\nTwo.' });
+      await renderExisting();
+      expect(comp.paragraphs()).toEqual(['One.', 'Two.']);
+
+      comp.story.set({ ...comp.story()!, text: ' \n ' });
+      fixture.detectChanges();
+      expect(q('story-reader-empty')!.textContent).toContain('no text yet');
+    });
+
+    it('is the form for someone who can edit, with the primary actor in it and not above it', async () => {
+      await renderExisting();
+      expect(q('story-reader')).toBeNull();
+      expect(q('story-save')!.textContent).toContain('Save story');
+      expect((q('story-text') as HTMLTextAreaElement).value).toBe(PROSE);
+      expect(q('story-header-actor')).toBeNull();
+
+      queryParamMap$.next(convertToParamMap({ tab: 'traceability' }));
+      fixture.detectChanges();
+      expect(q('story-header-actor')!.textContent).toBe('Primary actor Customer');
+    });
+
+    it('follows a permission that changes while it is open, and keeps what was typed', async () => {
+      const canEdit = signal(true);
+      permissionServiceMock.canEdit.mockImplementation(() => canEdit());
+      await renderExisting();
+      comp.detailsForm.controls.text.setValue('Half a sentence');
+      comp.detailsForm.markAsDirty();
+
+      canEdit.set(false);
+      fixture.detectChanges();
+      expect(q('story-reader')!.textContent).toContain('The books close late.');
+      canEdit.set(true);
+      fixture.detectChanges();
+      expect((q('story-text') as HTMLTextAreaElement).value).toBe('Half a sentence');
+    });
+
+    it('lists the goals, use cases and scenarios on Traceability, and counts them without the project', async () => {
+      await renderExisting('traceability');
+      expect(tabs()).toEqual(['Story', 'Traceability 4', 'Actors', 'Notes & issues']);
+      expect(rowNames('story-goal-row')).toEqual(['Report on time']);
+      expect(rowNames('story-referrer-row')).toEqual(['Close the books']);
+      expect(rowNames('story-scenario-row')).toEqual(['Month end', 'Year end']);
+      expect(q('story-referrer-link')!.getAttribute('href')).toBe('/projects/proj1/use-cases/UC-7Q2K9M');
+      // The project's id must not keep a use case with the same id out of the picker.
+      expect(comp.existingReferrerIds()).toEqual([41]);
+    });
+
+    it('has empty lists and no count for a story with only its project', async () => {
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, referencedBy: [PROJECT] });
+      await renderExisting('traceability');
+      expect(tabs()[1]).toBe('Traceability');
+      expect(q('story-goals-empty')!.textContent).toBe('No goals linked yet.');
+      expect(q('story-referenced-by-empty')!.textContent).toBe('No use case uses this story yet.');
+      expect(q('story-scenarios-empty')!.textContent).toBe('No scenarios linked yet.');
+    });
+
+    it('shows an added use case, and counts it', async () => {
+      await renderExisting('traceability');
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: null });
+      const both = { ...LINKED, version: 5, referencedBy: [PROJECT, CLOSE, { entityType: 'UseCase', id: 42, name: 'File the report' }] };
+      storyServiceMock.getStory.mockResolvedValue(both);
+      await comp.onReferrerSelected({ entityType: 'UseCase', id: 42, name: 'File the report' });
+      fixture.detectChanges();
+      expect(rowNames('story-referrer-row')).toEqual(['Close the books', 'File the report']);
+      expect(tabs()[1]).toBe('Traceability 5');
+    });
+
+    it('shows the primary actor, linked to its page, and then the additional ones', async () => {
+      await renderExisting('actors');
+      expect(rowNames('story-primary-actor-row')).toEqual(['Customer']);
+      expect(q('story-primary-actor-link')!.getAttribute('href')).toBe('/projects/proj1/actors/1');
+      expect(rowNames('story-additional-actor-row')).toEqual(['Admin']);
+
+      comp.story.set({ ...comp.story()!, primaryActorName: null, actors: [] });
+      fixture.detectChanges();
+      expect(q('story-primary-actor-section-empty')!.textContent).toBe('No primary actor assigned.');
+      expect(q('story-additional-actors-empty')!.textContent).toBe('No additional actors assigned.');
+      expect(q('story-header-actor')).toBeNull();
+    });
+
+    it('names a primary actor it cannot find, without a link', async () => {
+      actorServiceMock.listActors.mockResolvedValue([]);
+      await renderExisting('actors');
+      expect(rowNames('story-primary-actor-row')).toEqual(['Customer']);
+      expect(q('story-primary-actor-link')).toBeNull();
+    });
+
+    it('gives someone who cannot edit the links and none of the actions', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      for (const tab of ['traceability', 'actors']) {
+        queryParamMap$.next(convertToParamMap({ tab }));
+        await renderExisting(tab);
+      }
+      for (const link of ['story-goal-link', 'story-referrer-link', 'story-scenario-link', 'story-additional-actor-link']) {
+        expect(q(link), link).not.toBeNull();
+      }
+      for (const action of ['story-add-goal', 'story-remove-goal', 'story-add-referrer', 'story-remove-referrer', 'story-add-scenario',
+        'story-remove-scenario', 'story-create-scenario', 'story-add-actor', 'story-remove-additional-actor', 'story-change-primary-actor']) {
+        expect(q(action), action).toBeNull();
+      }
+      expect(q('story-goals-hint')).toBeNull();
+    });
+
+    it('goes to the form to change the primary actor', async () => {
+      await renderExisting('actors');
+      q('story-change-primary-actor')!.querySelector('button')!.click();
+      expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: null }, queryParamsHandling: 'merge' }));
+    });
+
+    it('shows what was saved above the tabs', async () => {
+      await renderExisting('traceability');
+      comp.detailsForm.patchValue({ storyType: 'Exception', primaryActorName: 'Admin' });
+      comp.detailsForm.markAsDirty();
+      commandServiceMock.execute.mockResolvedValue({ success: true,
+        entity: { ...LINKED, version: 5, storyType: 'Exception', primaryActorName: 'Admin' } });
+      await comp.onSave();
+      fixture.detectChanges();
+      expect(q('story-header-type')!.textContent!.trim()).toBe('Exception');
+      expect(q('story-header-actor')!.textContent).toBe('Primary actor Admin');
+    });
+  });
+
+  describe('unsaved changes while another tab is used (#626)', () => {
+    const changed = () => events$.next({ eventType: 'Data', targetType: 'Story', targetId: 20, payload: null });
+    const GOAL = { entityType: 'Goal', id: 5, name: 'Report on time' };
+
+    async function renderWithDraft(): Promise<void> {
+      await renderExisting();
+      comp.detailsForm.controls.text.setValue('A better story.');
+      comp.detailsForm.controls.text.markAsDirty();
+      queryParamMap$.next(convertToParamMap({ tab: 'traceability' }));
+      fixture.detectChanges();
+    }
+
+    it('keeps them, and says nothing when only the links changed, here or elsewhere', async () => {
+      await renderWithDraft();
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...MOCK_STORY, version: 5, goals: [GOAL] } });
+      await comp.onGoalSelected(GOAL);
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, version: 5, goals: [GOAL] });
+      changed();
+      await flush();
+      fixture.detectChanges();
+
+      expect(rowNames('story-goal-row')).toEqual(['Report on time']);
+      expect(q('story-update-banner')).toBeNull();
+      expect(comp.detailsForm.controls.text.value).toBe('A better story.');
+      expect(comp.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('warns, on whatever tab is open, when the story itself was changed elsewhere', async () => {
+      await renderWithDraft();
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, version: 5, text: 'Someone else wrote this.' });
+      changed();
+      await flush();
+      fixture.detectChanges();
+      expect(q('story-update-banner')).not.toBeNull();
+      expect(comp.detailsForm.controls.text.value).toBe('A better story.');
+
+      // Dismissed, it comes back for the next change and not for this one again.
+      comp.keepDraft();
+      changed();
+      await flush();
+      expect(comp.updateAvailable()).toBe(false);
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, version: 6, name: 'Renamed elsewhere' });
+      changed();
+      await flush();
+      expect(comp.updateAvailable()).toBe(true);
+
+      await comp.reloadFromExternalChange();
+      expect(comp.detailsForm.controls.name.value).toBe('Renamed elsewhere');
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('warns when the user started typing while the change was being read', async () => {
+      await renderExisting();
+      let answer: (story: unknown) => void = () => {};
+      storyServiceMock.getStory.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+      changed();
+      comp.detailsForm.controls.text.setValue('A better story.');
+      comp.detailsForm.controls.text.markAsDirty();
+      answer({ ...MOCK_STORY, version: 5, text: 'Someone else wrote this.' });
+      await flush();
+      expect(comp.detailsForm.controls.text.value).toBe('A better story.');
+      expect(comp.updateAvailable()).toBe(true);
+    });
+
+    it('comes back when the user types on after Reload, before it arrives', async () => {
+      await renderWithDraft();
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, version: 5, text: 'Someone else wrote this.' });
+      changed();
+      await flush();
+      const reloading = comp.reloadFromExternalChange();
+      comp.detailsForm.controls.text.setValue('A better story, still.');
+      comp.detailsForm.controls.text.markAsDirty();
+      await reloading;
+      expect(comp.updateAvailable()).toBe(true);
+    });
+
+    it('keeps the text and offers Reload when a save finds the story changed elsewhere', async () => {
+      await renderWithDraft();
+      commandServiceMock.execute.mockResolvedValue({ success: false, status: 409, code: 'STALE_VERSION', error: 'stale' });
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, version: 5, text: 'Someone else wrote this.' });
+      await comp.onSave();
+      // Its event can come after the answer to the save.
+      changed();
+      await flush();
+      fixture.detectChanges();
+      expect(q('story-editor-error')!.textContent).toContain('nothing was saved. Your changes are still here.');
+      expect(q('story-update-banner')).not.toBeNull();
+      expect(comp.detailsForm.controls.text.value).toBe('A better story.');
+
+      storyServiceMock.getStory.mockRejectedValue(new Error('down'));
+      await comp.onSave();
+      expect(comp.errorMessage()).toContain('could not be loaded');
+      expect(comp.detailsForm.controls.text.value).toBe('A better story.');
+    });
+
+    it('shows a change that adding a link brought in, when nothing was typed', async () => {
+      await renderExisting();
+      commandServiceMock.execute.mockResolvedValue({ success: true,
+        entity: { ...MOCK_STORY, version: 6, text: 'Someone else wrote this.', goals: [GOAL] } });
+      await comp.onGoalSelected(GOAL);
+      expect(comp.detailsForm.controls.text.value).toBe('Someone else wrote this.');
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('warns when adding a link is what brings the change in', async () => {
+      await renderWithDraft();
+      commandServiceMock.execute.mockResolvedValue({ success: true,
+        entity: { ...MOCK_STORY, version: 6, text: 'Someone else wrote this.', goals: [GOAL] } });
+      await comp.onGoalSelected(GOAL);
+      expect(comp.updateAvailable()).toBe(true);
+    });
+
+    it('warns when resolving an issue changed the story, and only then', async () => {
+      await renderWithDraft();
+      await comp.onIssueResolved();
+      expect(comp.updateAvailable()).toBe(false);
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, version: 5, text: 'A user logs in with a password.' });
+      await comp.onIssueResolved();
+      expect(comp.updateAvailable()).toBe(true);
+    });
+
+    it('keeps what was typed while a save was on its way as unsaved', async () => {
+      await renderWithDraft();
+      let saved: (result: unknown) => void = () => {};
+      commandServiceMock.execute.mockImplementation(() => new Promise(resolve => { saved = resolve; }));
+      const saving = comp.onSave();
+      comp.detailsForm.controls.text.setValue('A better story. And more.');
+      saved({ success: true, entity: { ...MOCK_STORY, version: 5, text: 'A better story.' } });
+      await saving;
+      expect(comp.hasUnsavedChanges()).toBe(true);
+
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, version: 5, text: 'A better story.' });
+      changed();
+      await flush();
+      expect(comp.detailsForm.controls.text.value).toBe('A better story. And more.');
+      expect(comp.updateAvailable()).toBe(false);
+    });
+
+    it('does not go back to the story from before a save, when a read of it answers late', async () => {
+      await renderWithDraft();
+      let answer: (story: unknown) => void = () => {};
+      storyServiceMock.getStory.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+      changed();
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...MOCK_STORY, version: 5, text: 'A better story.' } });
+      await comp.onSave();
+      answer(MOCK_STORY);
+      await flush();
+      expect(comp.detailsForm.controls.text.value).toBe('A better story.');
+      expect(comp.story()?.version).toBe(5);
+    });
+
+    it('shows what someone saved right after this save, when that is here first', async () => {
+      await renderWithDraft();
+      let saved: (result: unknown) => void = () => {};
+      commandServiceMock.execute.mockImplementation(() => new Promise(resolve => { saved = resolve; }));
+      const saving = comp.onSave();
+      storyServiceMock.getStory.mockResolvedValue({ ...MOCK_STORY, version: 6, text: 'Someone else wrote this.' });
+      changed();
+      await flush();
+      saved({ success: true, entity: { ...MOCK_STORY, version: 5, text: 'A better story.' } });
+      await saving;
+      expect(comp.detailsForm.controls.text.value).toBe('Someone else wrote this.');
+      expect(comp.updateAvailable()).toBe(false);
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+  });
+
+  describe('another story opened in the same page (#626)', () => {
+    const OTHER = { ...MOCK_STORY, id: 21, version: 0, name: 'User logs out', text: 'A user logs out.' };
+    const GOAL = { entityType: 'Goal', id: 5, name: 'Report on time' };
+
+    async function openOther(): Promise<void> {
+      storyServiceMock.getStory.mockResolvedValue(OTHER);
+      paramMap$.next(convertToParamMap({ name: 'proj1', storyId: '21' }));
+      await flush();
+      fixture.detectChanges();
+    }
+    function type(text: string): void {
+      comp.detailsForm.controls.text.setValue(text);
+      comp.detailsForm.controls.text.markAsDirty();
+    }
+
+    it('gets the live updates, in place of the one before it', async () => {
+      await renderExisting();
+      await openOther();
+      expect(eventStreamServiceMock.removeSubscription).toHaveBeenCalledWith('Story', 20);
+      expect(eventStreamServiceMock.addSubscription).toHaveBeenLastCalledWith('Story', 21);
+      storyServiceMock.getStory.mockResolvedValue({ ...OTHER, version: 1, name: 'User signs out' });
+      events$.next({ eventType: 'Data', targetType: 'Story', targetId: 21, payload: null });
+      await flush();
+      expect(comp.storyName()).toBe('User signs out');
+    });
+
+    it('opens without the last one\'s error', async () => {
+      await renderExisting();
+      type('Not saved');
+      commandServiceMock.execute.mockResolvedValue({ success: false, status: 0, error: 'Could not reach the server.' });
+      await comp.onSave();
+      await openOther();
+      expect(comp.errorMessage()).toBeNull();
+    });
+
+    it('is not touched by a save or a link of the last one that answers late', async () => {
+      await renderExisting();
+      type('Edited');
+      const answers: ((result: unknown) => void)[] = [];
+      commandServiceMock.execute.mockImplementation(() => new Promise(resolve => { answers.push(resolve); }));
+      const pending = [comp.onSave(), comp.onGoalSelected(GOAL)];
+      await openOther();
+      answers[0]({ success: true, entity: { ...MOCK_STORY, version: 5, text: 'Edited' } });
+      answers[1]({ success: true, entity: { ...MOCK_STORY, version: 6, goals: [GOAL] } });
+      await Promise.all(pending);
+      expect(comp.story()).toEqual(OTHER);
+
+      type('A user logs out. Twice.');
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...OTHER, version: 1 } });
+      await comp.onSave();
+      expect(editStoryCall(1)).toEqual(expect.objectContaining({ storyId: 21, version: 0, text: 'A user logs out. Twice.' }));
+    });
+
+    it('offers a retry when what it needs could not be loaded', async () => {
+      await renderExisting();
+      actorServiceMock.listActors.mockRejectedValueOnce(new Error('down'));
+      await openOther();
+      expect(q('story-editor-load-error')).not.toBeNull();
+      comp.retryLoad();
+      await flush();
+      fixture.detectChanges();
+      expect((q('story-name') as HTMLInputElement).value).toBe('User logs out');
+    });
+
+    it('does not carry over what was typed in the last one', async () => {
+      await renderExisting();
+      type('Discarded');
+      storyServiceMock.getStory.mockResolvedValue(OTHER);
+      paramMap$.next(convertToParamMap({ name: 'proj1', storyId: '21' }));
+      expect(comp.loading()).toBe(true);
+      await flush();
+      expect(comp.detailsForm.getRawValue()).toEqual(expect.objectContaining({ name: 'User logs out', text: 'A user logs out.' }));
+      expect(comp.hasUnsavedChanges()).toBe(false);
     });
   });
 

@@ -129,11 +129,11 @@ const STALE_VERSION_MESSAGE =
         </ng-container>
         <ng-container ngProjectAs="[summary]">
           @if (!isNew()) {
-            <div class="uc-summary" [class.uc-summary-form]="editing()">
+            <div class="rq-item-summary" [class.uc-summary-form]="editing()">
               @if (useCase()?.primaryActorName; as actor) {
-                <span class="uc-actor" data-testid="use-case-header-actor">Primary actor <strong>{{ actor }}</strong></span>
+                <span class="rq-item-fact" data-testid="use-case-header-actor">Primary actor <strong>{{ actor }}</strong></span>
               }
-              <app-review-status class="uc-review" [projectName]="projectName" entityType="UseCase"
+              <app-review-status class="rq-item-review" [projectName]="projectName" entityType="UseCase"
                                  [entityId]="useCaseId" [version]="version" [review]="review()"
                                  (changed)="onReviewChanged($event)" />
             </div>
@@ -217,7 +217,7 @@ const STALE_VERSION_MESSAGE =
           }
         </ng-template>
         <ng-template rqEditorTab="traceability">
-          <div class="tab-sections">
+          <div class="rq-item-sections">
             <ng-container [ngTemplateOutlet]="goalsSection" [ngTemplateOutletContext]="{ heading: true, layout: 'rows' }" />
             <ng-container [ngTemplateOutlet]="storiesSection" [ngTemplateOutletContext]="{ heading: true, layout: 'rows' }" />
             <!-- #583: the relationships in the solution model that realize this use case; edited in the Model (#584). -->
@@ -229,7 +229,7 @@ const STALE_VERSION_MESSAGE =
           </div>
         </ng-template>
         <ng-template rqEditorTab="actors">
-          <div class="tab-sections">
+          <div class="rq-item-sections">
             <app-relationship-section title="Primary actor" layout="rows" [items]="primaryActor()" [canRemove]="false"
               emptyText="No primary actor." testid="use-case-primary-actor-section" rowTestid="use-case-primary-actor-row"
               linkTestid="use-case-primary-actor-link" rowIcon="pi pi-user" [rowText]="nameOf" [rowLink]="actorLink"
@@ -484,16 +484,8 @@ const STALE_VERSION_MESSAGE =
     .primary-scenario-name { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     .step-count { color: var(--p-text-muted-color); font-size: 0.875rem; }
     .back-link { margin-bottom: var(--rq-space-3); }
-    .uc-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3); }
     .uc-summary-form { margin-bottom: var(--rq-space-4); }
-    .uc-actor { color: var(--p-text-secondary-color); }
-    .uc-actor strong { margin-left: var(--rq-space-1); color: var(--p-text-color); }
-    .uc-review { flex: 1; min-width: 12rem; --rq-review-status-gap: 0; }
-    /* Under the actor, not squeezed beside it. */
-    @media (max-width: 40rem) { .uc-review { flex-basis: 100%; } }
     .uc-text { white-space: pre-line; }
-    .tab-sections { display: flex; flex-direction: column; gap: var(--rq-space-4); }
-    .tab-sections app-relationship-section { margin-top: 0; }
   `]
 })
 export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable {

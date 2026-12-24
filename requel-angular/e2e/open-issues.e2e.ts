@@ -223,9 +223,9 @@ test.describe('Open Issues', () => {
 
     const storyRow = page.getByRole('row', { name: new RegExp(storyIssueText) });
     await storyRow.getByTestId('open-issue-entity-link').click();
-    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/stories/${await itemKey(request, PROJECT_NAME, 'stories', storyToCleanup.id)}$`));
-    // Since #158 the story form is app-field rows with generated ids — locate by testid.
-    await expect(page.getByTestId('story-name')).not.toHaveValue('');
+    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/stories/${await itemKey(request, PROJECT_NAME, 'stories', storyToCleanup.id)}\\?tab=notes$`));
+    // #626: a story opens at the issue, on its Notes & issues tab.
+    await expect(page.getByText(storyIssueText)).toBeVisible();
 
     await page.close();
   });

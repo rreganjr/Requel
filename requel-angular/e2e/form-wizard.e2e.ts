@@ -320,7 +320,10 @@ test.describe('Story create wizard', () => {
     await editor.expectTextValue('Created through the wizard');
     await editor.expectStoryTypeValue('Exception');
     await editor.expectPrimaryActorValue(actorFixture!.name);
+    await editor.openTab('traceability');
     await editor.expectGoalInTable(relationTargetGoal!.name);
+    await editor.openTab('actors');
+    await expect(page.getByTestId('story-primary-actor-row')).toContainText(actorFixture!.name);
     await editor.expectAdditionalActorNotInTable(actorFixture!.name);
 
     await listPage.goto(PROJECT_NAME);

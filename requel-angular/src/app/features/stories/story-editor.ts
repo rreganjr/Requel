@@ -18,15 +18,19 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, ViewChild, effect } from '@angular/core';
+import {
+  afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnDestroy, OnInit,
+  signal, untracked, viewChild, ViewChild, effect,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { ReviewStatusComponent } from '../../shared/review-status';
 import { ReviewDto, ReviewedEntity } from '../../models/review';
-import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
+import {
+  EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState, EntityEditorTab, EntityEditorTabDirective,
+} from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
-import { AppCardComponent } from '../../shared/app-card';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -38,14 +42,16 @@ import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { CommandResult } from '../../models/command';
 import { StoryDto } from '../../models/story';
+import { ActorDto } from '../../models/actor';
 import { EntityReferenceDto } from '../../models/entity-reference';
 import { StoryService } from '../../core/story.service';
 import { ActorService } from '../../core/actor.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
-import { returnToList } from '../../shared/list-return';
+import { carriedListState, openedFromList, returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
+import { StreamEventEnvelope } from '../../models/stream';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
 import { RelationshipSectionComponent } from '../../shared/app-relationship-section';
 import { AiReviewButtonComponent } from '../../shared/ai-review-button';
@@ -59,17 +65,30 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { ItemRef, itemRef } from '../../shared/entity-routes';
+import { ENTITY_ICONS, ItemRef, entityRoute, itemRef } from '../../shared/entity-routes';
+import { AppTagComponent } from '../../shared/app-tag';
 
 /** Wording for the stale-version recovery path, so the 409 case reads as recoverable. */
 const STALE_VERSION_MESSAGE =
-  'This story was changed elsewhere. Your copy has been refreshed — review the values and continue.';
+  'This story was changed elsewhere, so nothing was saved. Your changes are still here. Review them, then save again.';
+const STALE_AND_UNREAD_MESSAGE =
+  'This story was changed elsewhere, so nothing was saved, and its latest version could not be loaded. Try again in a moment.';
+const CHANGED_ELSEWHERE = 'This story was changed elsewhere. Your unsaved changes are preserved.';
+
+/** What the form edits, from a story or from the form itself. */
+interface StoryDetails { name: string; storyType: string; primaryActorName: string | null; text: string | null }
+
+function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
+  return a?.name === b?.name && a?.storyType === b?.storyType && (a?.text ?? '') === (b?.text ?? '')
+    && (a?.primaryActorName ?? '') === (b?.primaryActorName ?? '');
+}
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-story-editor',
   standalone: true,
-  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, ReactiveFormsModule, NgTemplateOutlet,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, ReviewStatusComponent,
+            TermsUsedComponent, AiReviewButtonComponent, AppTagComponent, RouterLink, ReactiveFormsModule, NgTemplateOutlet,
             ButtonModule, InputText, TextareaModule, SelectModule,
             ConfirmDialogModule, EntitySelectorDialogComponent,
             RelationshipSectionComponent,
@@ -78,17 +97,23 @@ const STALE_VERSION_MESSAGE =
   providers: [ConfirmationService],
   template: `
     <div class="story-editor" data-testid="story-editor">
-      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Story' : storyName()" entityLabel="Story"
+      <app-entity-editor #shell [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Story' : storyName()" entityLabel="Story"
                          [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'stories']"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="story-editor-error"
                          [updateAvailable]="updateAvailable()" updateTestid="story-update-banner"
                          [projectName]="projectName" entityType="Story" [entityId]="storyId" testid="story-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
-                         (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
+                         (dismissUpdate)="keepDraft()" (issueResolved)="onIssueResolved()"
+                         [display]="!isNew()" [tabs]="tabs()" [canEdit]="canEdit()">
+        <ng-container ngProjectAs="[lead]">
+          @if (!notFound()) {
+            <a class="rq-action-link back-link" [routerLink]="listReturn.commands" [queryParams]="listReturn.queryParams"
+               [state]="{ returning: true }" data-testid="story-back">
+              <i class="pi pi-arrow-left" aria-hidden="true"></i> Stories
+            </a>
+          }
+        </ng-container>
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Stories" icon="pi pi-list" severity="secondary"
-                    data-testid="story-back"
-                    [outlined]="true" (onClick)="onBack()" />
           @if (!isNew()) {
             @if (canEdit()) {
               <p-button label="Copy" icon="pi pi-copy" severity="secondary"
@@ -102,9 +127,22 @@ const STALE_VERSION_MESSAGE =
             }
           }
         </ng-container>
-        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="Story"
-                           [entityId]="storyId" [version]="version" [review]="isNew() ? null : review()"
-                           (changed)="onReviewChanged($event)" />
+        <ng-container ngProjectAs="[summary]">
+          @if (!isNew()) {
+            <div class="rq-item-summary">
+              <!-- While the form shows, the actor is in it, and may have been changed there. -->
+              @if (story()?.primaryActorName && !(canEdit() && shell.activeTab() === 'story')) {
+                <span class="rq-item-fact" data-testid="story-header-actor">Primary actor <strong>{{ story()!.primaryActorName }}</strong></span>
+              }
+              @if (story()?.storyType; as type) {
+                <app-tag tone="neutral" variant="pill" [label]="type" data-testid="story-header-type" />
+              }
+              <app-review-status class="rq-item-review" [projectName]="projectName" entityType="Story"
+                                 [entityId]="storyId" [version]="version" [review]="review()"
+                                 (changed)="onReviewChanged($event)" />
+            </div>
+          }
+        </ng-container>
         <ng-template rqEditorBody>
           @if (isNew()) {
             <!--
@@ -143,27 +181,85 @@ const STALE_VERSION_MESSAGE =
                 </ng-template>
               </app-wizard-step>
             </app-form-wizard>
-          } @else {
-            <app-card>
-              <ng-container [ngTemplateOutlet]="detailsFields" />
+          }
+        </ng-template>
 
+        <!-- #626: the saved story. Someone who can edit it lands on the form, and anyone else on the prose. -->
+        <ng-template rqEditorTab="story" rqEditorTabFor="read">
+          <div class="rq-panel story-reader" data-testid="story-reader">
+            @for (paragraph of paragraphs(); track $index) {
+              <p>{{ paragraph }}</p>
+            } @empty {
+              <p class="story-empty" data-testid="story-reader-empty">This story has no text yet.</p>
+            }
+            <app-terms-used [projectName]="projectName" [name]="story()?.name" [text]="story()?.text" />
+          </div>
+        </ng-template>
+        <ng-template rqEditorTab="story" rqEditorTabFor="edit">
+          <section class="rq-panel rq-form-panel story-form" aria-labelledby="storyFormTitle" data-testid="story-edit-form">
+            <div class="rq-form-head">
+              <h2 id="storyFormTitle" class="rq-subheading">Edit story</h2>
               <div class="form-actions">
-                <p-button label="Save" icon="pi pi-check" data-testid="story-save"
-                          [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
                 <!-- #387: beside Save; disabled while there are unsaved changes. -->
                 <app-ai-review-button entityType="Story" [entityId]="storyId"
                                       [dirty]="hasUnsavedChanges()" />
+                <p-button label="Save story" icon="pi pi-check" data-testid="story-save"
+                          [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
               </div>
-            </app-card>
-
+            </div>
+            <div class="story-form-body">
+              <ng-container [ngTemplateOutlet]="detailsFields" [ngTemplateOutletContext]="{ stacked: true }" />
+            </div>
+          </section>
+        </ng-template>
+        <ng-template rqEditorTab="traceability">
+          <div class="rq-item-sections">
             <ng-container [ngTemplateOutlet]="goalsSection"
-                          [ngTemplateOutletContext]="{ heading: true }" />
+                          [ngTemplateOutletContext]="{ heading: true, layout: 'rows' }" />
+            <app-relationship-section #storyReferencedBySection
+              title="Used in use cases" layout="rows" [items]="useCases()"
+              [canAdd]="canEdit() && storyId != null" [canRemove]="canEdit()"
+              addLabel="Add to use case" addTestid="story-add-referrer"
+              removeTestid="story-remove-referrer" rowTestid="story-referrer-row" testid="story-referenced-by"
+              emptyText="No use case uses this story yet."
+              linkTestid="story-referrer-link" [rowIcon]="icons['UseCase']" [rowText]="nameOf" [rowLink]="linkOf"
+              [removeAriaLabel]="referrerRemoveAria" [trackBy]="refTrackBy"
+              (add)="showReferrerSelector = true" (remove)="onRemoveReferrer($event)" />
+            <!--
+              #578: the scenarios that realize the story are its acceptance criteria, in order. The
+              requirements (EARS) report reads each one's steps as WHEN / THE SYSTEM SHALL.
+            -->
+            <app-relationship-section #storyScenariosSection
+              title="Linked scenarios" layout="rows" [items]="story()?.scenarios ?? []"
+              description="The scenarios that realize this story, in order. Reports use them as its acceptance criteria."
+              [canAdd]="canEdit() && storyId != null" [canRemove]="canEdit()"
+              addLabel="Add scenario" addTestid="story-add-scenario"
+              removeTestid="story-remove-scenario" rowTestid="story-scenario-row" testid="story-scenarios"
+              emptyText="No scenarios linked yet."
+              linkTestid="story-scenario-link" [rowIcon]="icons['Scenario']" [rowText]="nameOf" [rowLink]="linkOf"
+              [removeAriaLabel]="scenarioRemoveAria" [trackBy]="refTrackBy"
+              (add)="showScenarioSelector = true" (remove)="onRemoveScenario($event)">
+              @if (canEdit() && storyId != null) {
+                <p-button headerAction label="Create scenario" icon="pi pi-plus" size="small" severity="secondary"
+                          [outlined]="true" data-testid="story-create-scenario" (onClick)="onCreateScenario()" />
+              }
+            </app-relationship-section>
+          </div>
+        </ng-template>
+        <ng-template rqEditorTab="actors">
+          <div class="rq-item-sections">
+            <app-relationship-section title="Primary actor" layout="rows" [items]="primaryActor()" [canRemove]="false"
+              emptyText="No primary actor assigned." testid="story-primary-actor-section" rowTestid="story-primary-actor-row"
+              linkTestid="story-primary-actor-link" [rowIcon]="icons['Actor']" [rowText]="nameOf" [rowLink]="linkOf"
+              [trackBy]="refTrackBy">
+              @if (canEdit()) {
+                <p-button headerAction label="Change primary actor" icon="pi pi-pencil" size="small" severity="secondary"
+                          [outlined]="true" data-testid="story-change-primary-actor" (onClick)="changePrimaryActor()" />
+              }
+            </app-relationship-section>
             <ng-container [ngTemplateOutlet]="actorsSection"
-                          [ngTemplateOutletContext]="{ heading: true }" />
-            <ng-container [ngTemplateOutlet]="criteriaSection" />
-            <ng-container [ngTemplateOutlet]="referencedBySection"
-                          [ngTemplateOutletContext]="{ heading: true }" />
-          }
+                          [ngTemplateOutletContext]="{ heading: true, layout: 'rows' }" />
+          </div>
         </ng-template>
         <ng-container ngProjectAs="[after]">
           <app-entity-selector-dialog
@@ -205,151 +301,116 @@ const STALE_VERSION_MESSAGE =
       </app-entity-editor>
 
       <!--
-        Shared bodies, used by both the wizard step and the edit view so the two modes
-        cannot drift apart. Controls bind with [formControl], not formControlName: these
-        templates are projected into the wizard, where formControlName would look for a
-        parent formGroup that is not there.
+        Shared bodies, used by both the wizard and the tabs so the two modes cannot drift
+        apart: the wizard shows the fields beside their labels and the links as tables, and the
+        saved story's page the fields under them (stacked) and the links as rows. Controls bind
+        with [formControl], not formControlName: these templates are projected into the wizard,
+        where formControlName would look for a parent formGroup that is not there.
 
         The two p-selects pass controlId matching their own inputId, so app-field's
         <label for> targets the input Optimus UI renders inside its wrapper rather than
         depending on DOM-probe timing.
       -->
-      <ng-template #detailsFields>
-        <app-field label="Name" helper="What the story is called."
-                   [control]="detailsForm.controls.name"
-                   [errorMessages]="nameErrors"
-                   [submitted]="submitted()">
-          <input appFieldControl pInputText [formControl]="detailsForm.controls.name"
-                 [attr.maxlength]="nameMaxLength"
-                 placeholder="Story name" data-testid="story-name" />
-        </app-field>
+      <ng-template #detailsFields let-stacked="stacked">
+        <div [class.story-fields]="stacked">
+          <app-field label="Name" [helper]="stacked ? '' : 'What the story is called.'" [stacked]="!!stacked" [divider]="!stacked"
+                     [control]="detailsForm.controls.name"
+                     [errorMessages]="nameErrors"
+                     [submitted]="submitted()">
+            <input appFieldControl pInputText [formControl]="detailsForm.controls.name"
+                   [attr.maxlength]="nameMaxLength"
+                   placeholder="Story name" data-testid="story-name" />
+          </app-field>
 
-        <app-field label="Type" controlId="storyTypeInput"
-                   [control]="detailsForm.controls.storyType"
-                   [submitted]="submitted()">
-          <p-select appFieldControl inputId="storyTypeInput" data-testid="story-type"
-                    [formControl]="detailsForm.controls.storyType"
-                    [options]="storyTypeOptions"
-                    optionLabel="label" optionValue="value" />
-        </app-field>
+          <app-field label="Type" controlId="storyTypeInput" [stacked]="!!stacked" [divider]="!stacked"
+                     [control]="detailsForm.controls.storyType"
+                     [submitted]="submitted()">
+            <p-select appFieldControl inputId="storyTypeInput" data-testid="story-type"
+                      [formControl]="detailsForm.controls.storyType"
+                      [options]="storyTypeOptions"
+                      optionLabel="label" optionValue="value" [styleClass]="stacked ? 'w-full' : ''" />
+          </app-field>
 
-        <app-field label="Primary Actor" controlId="storyPrimaryActorInput"
-                   helper="The actor this story is told from."
-                   [control]="detailsForm.controls.primaryActorName"
-                   [submitted]="submitted()">
-          <p-select appFieldControl inputId="storyPrimaryActorInput"
-                    data-testid="story-primary-actor"
-                    [formControl]="detailsForm.controls.primaryActorName"
-                    [options]="actorOptions()"
-                    optionLabel="label"
-                    optionValue="value"
-                    [showClear]="true"
-                    [pt]="{ clearIcon: { 'data-testid': 'story-primary-actor-clear' } }"
-                    placeholder="Select primary actor"
-                    styleClass="w-full" />
-        </app-field>
+          <app-field label="Primary actor" controlId="storyPrimaryActorInput" [stacked]="!!stacked" [divider]="!stacked"
+                     [helper]="stacked ? '' : 'The actor this story is told from.'"
+                     [control]="detailsForm.controls.primaryActorName"
+                     [submitted]="submitted()">
+            <p-select appFieldControl inputId="storyPrimaryActorInput"
+                      data-testid="story-primary-actor"
+                      [formControl]="detailsForm.controls.primaryActorName"
+                      [options]="actorOptions()"
+                      optionLabel="label"
+                      optionValue="value"
+                      [showClear]="true"
+                      [pt]="{ clearIcon: { 'data-testid': 'story-primary-actor-clear' } }"
+                      placeholder="Select primary actor"
+                      styleClass="w-full" />
+          </app-field>
+        </div>
 
-        <app-field label="Text" [control]="detailsForm.controls.text" [divider]="false"
+        <app-field label="Story text" [stacked]="!!stacked" [control]="detailsForm.controls.text" [divider]="false"
                    [submitted]="submitted()">
-          <textarea appFieldControl pTextarea [formControl]="detailsForm.controls.text" rows="4" appAutoGrow
+          <textarea appFieldControl pTextarea class="story-text" [formControl]="detailsForm.controls.text"
+                    [rows]="stacked ? 10 : 4" appAutoGrow
                     placeholder="Story text" data-testid="story-text"></textarea>
         </app-field>
         <app-terms-used [projectName]="projectName" [name]="detailsForm.controls.name.value" [text]="detailsForm.controls.text.value" />
       </ng-template>
 
-      <ng-template #goalsSection let-heading="heading">
+      <ng-template #goalsSection let-heading="heading" let-layout="layout">
         <app-relationship-section #storyGoalsSection
-          title="Goals" [showHeading]="heading"
+          title="Goals served" [showHeading]="heading" [layout]="layout ?? 'table'"
           [items]="story()?.goals ?? []" [headers]="['Name']"
-          [canAdd]="canEdit() && storyId != null"
-          addLabel="Add Goal" addTestid="story-add-goal"
+          [canAdd]="canEdit() && storyId != null" [canRemove]="canEdit()"
+          addLabel="Add goal" addTestid="story-add-goal"
           removeTestid="story-remove-goal" rowTestid="story-goal-row" testid="story-goals"
-          emptyText="No goals associated."
-          unsavedHint="Save the story's details first to add goals."
+          emptyText="No goals linked yet."
+          [unsavedHint]="unsavedHint('goals')"
+          linkTestid="story-goal-link" [rowIcon]="icons['Goal']" [rowText]="nameOf" [rowLink]="linkOf"
           [removeAriaLabel]="goalRemoveAria" [trackBy]="refTrackBy"
           (add)="showGoalSelector = true" (remove)="onRemoveGoal($event)">
           <ng-template #row let-g>
-            <td><a class="entity-link" data-testid="story-goal-link" [routerLink]="['/projects', projectName, 'goals', g.entityKey ?? g.id]">{{ g.name }}</a></td>
+            <td><a class="entity-link" data-testid="story-goal-link" [routerLink]="linkOf(g)">{{ g.name }}</a></td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
 
-      <ng-template #actorsSection let-heading="heading">
+      <ng-template #actorsSection let-heading="heading" let-layout="layout">
         <app-relationship-section #storyActorsSection
-          title="Additional Actors" [showHeading]="heading"
+          title="Additional actors" [showHeading]="heading" [layout]="layout ?? 'table'"
           [items]="story()?.actors ?? []" [headers]="['Name']"
-          [canAdd]="canEdit() && storyId != null"
-          addLabel="Add Actor" addTestid="story-add-actor"
+          [canAdd]="canEdit() && storyId != null" [canRemove]="canEdit()"
+          addLabel="Add actor" addTestid="story-add-actor"
           removeTestid="story-remove-additional-actor" rowTestid="story-additional-actor-row" testid="story-additional-actors"
-          emptyText="No actors associated."
-          unsavedHint="Save the story's details first to add actors."
+          emptyText="No additional actors assigned."
+          [unsavedHint]="unsavedHint('actors')"
+          linkTestid="story-additional-actor-link" [rowIcon]="icons['Actor']" [rowText]="nameOf" [rowLink]="linkOf"
           [removeAriaLabel]="actorRemoveAria" [trackBy]="refTrackBy"
           (add)="showActorSelector = true" (remove)="onRemoveActor($event)">
           <ng-template #row let-a>
-            <td><a class="entity-link" data-testid="story-additional-actor-link" [routerLink]="['/projects', projectName, 'actors', a.entityKey ?? a.id]">{{ a.name }}</a></td>
-          </ng-template>
-        </app-relationship-section>
-      </ng-template>
-
-      <!--
-        #578: the scenarios that realize the story are its acceptance criteria. The requirements
-        (EARS) report reads each one's steps as WHEN / THE SYSTEM SHALL.
-      -->
-      <ng-template #criteriaSection>
-        <app-relationship-section #storyScenariosSection
-          title="Acceptance Criteria"
-          description="The scenarios that realize this story, in order."
-          [items]="story()?.scenarios ?? []" [headers]="['Scenario']"
-          [canAdd]="canEdit() && storyId != null"
-          addLabel="Add Scenario" addTestid="story-add-scenario"
-          removeTestid="story-remove-scenario" rowTestid="story-scenario-row" testid="story-scenarios"
-          emptyText="No scenarios yet. Create one for this story or add one the project has."
-          [removeAriaLabel]="scenarioRemoveAria" [trackBy]="refTrackBy"
-          (add)="showScenarioSelector = true" (remove)="onRemoveScenario($event)">
-          <ng-template #row let-sc>
-            <td><a class="entity-link" data-testid="story-scenario-link" [routerLink]="['/projects', projectName, 'scenarios', sc.entityKey ?? sc.id]">{{ sc.name }}</a></td>
-          </ng-template>
-        </app-relationship-section>
-        @if (canEdit() && storyId != null) {
-          <div class="form-actions">
-            <p-button label="Create a scenario for this story" icon="pi pi-plus" size="small"
-                      [outlined]="true" data-testid="story-create-scenario"
-                      (onClick)="onCreateScenario()" />
-          </div>
-        }
-      </ng-template>
-
-      <ng-template #referencedBySection let-heading="heading">
-        <app-relationship-section #storyReferencedBySection
-          title="Referenced By" [showHeading]="heading"
-          [items]="story()?.referencedBy ?? []" [headers]="['Type', 'Name']"
-          [canAdd]="canEdit() && storyId != null"
-          addLabel="Add to Use Case" addTestid="story-add-referrer"
-          removeTestid="story-remove-referrer" rowTestid="story-referrer-row" testid="story-referenced-by"
-          emptyText="Not referenced by anything yet."
-          [removeAriaLabel]="referrerRemoveAria" [trackBy]="refTrackBy"
-          (add)="showReferrerSelector = true" (remove)="onRemoveReferrer($event)">
-          <ng-template #row let-r>
-            <td>{{ r.entityType }}</td>
-            <td>
-              @if (referrerLink(r); as link) {
-                <a class="entity-link" data-testid="story-referrer-link" [routerLink]="link">{{ r.name }}</a>
-              } @else {
-                {{ r.name }}
-              }
-            </td>
+            <td><a class="entity-link" data-testid="story-additional-actor-link" [routerLink]="linkOf(a)">{{ a.name }}</a></td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
     </div>
   `,
   styles: [`
-    .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .section { margin-top: 1.5rem; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; gap: 0.5rem; }
-    .section-header h2 { margin: 0; }
-    .empty-text { color: var(--p-text-secondary-color); font-style: italic; }
+    .back-link { margin-bottom: var(--rq-space-3); }
     .entity-link { cursor: pointer; color: var(--p-primary-color); text-decoration: underline; }
+    .form-actions { display: flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
+    .story-reader { padding: var(--rq-space-6); }
+    /* Plain text: the paragraphs are the story's own, and so are the line breaks in them. */
+    .story-reader p {
+      max-width: 52em; margin: 0 0 1em; font-size: 1.0625rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .story-reader p:last-of-type { margin-bottom: 0; }
+    .story-reader app-terms-used:not(:empty) { margin-top: var(--rq-space-4); }
+    .story-reader .story-empty { color: var(--p-text-muted-color); }
+    .story-form-body { container-type: inline-size; padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4); }
+    .story-fields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 var(--rq-space-4); }
+    .story-fields input { width: 100%; }
+    @container (max-width: 40rem) { .story-fields { grid-template-columns: 1fr; } }
+    .story-form .story-text { line-height: 1.6; }
   `]
 })
 export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
@@ -397,6 +458,61 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
     // #542: the key never changes, so any DTO that carries it will do.
     if (dto?.entityKey) this.entityKey.set(dto.entityKey);
   }
+  readonly tabs = computed<EntityEditorTab[]>(() => this.isNew() ? [] : [
+    { key: 'story', label: 'Story' },
+    { key: 'traceability', label: 'Traceability',
+      count: ((this.story()?.goals?.length ?? 0) + this.useCases().length + (this.story()?.scenarios?.length ?? 0)) || null },
+    { key: 'actors', label: 'Actors' },
+  ]);
+  /** The list to go back to, as it was when the story was opened from it (#632). */
+  listReturn: { commands: unknown[]; queryParams: Params } = { commands: [], queryParams: {} };
+
+  /**
+   * #626: the story's paragraphs, for the page to read. A blank line ends one; what is left, line
+   * breaks and indents included, shows as it was written.
+   */
+  readonly paragraphs = computed(() =>
+    (this.story()?.text ?? '').split(/\r?\n(?:[ \t]*\r?\n)+/).filter(paragraph => paragraph.trim()));
+  /** The use cases that use the story. Its project refers to it too, which the breadcrumb already says. */
+  readonly useCases = computed(() => (this.story()?.referencedBy ?? []).filter(r => r.entityType === 'UseCase'));
+  private readonly allActors = signal<ActorDto[]>([]);
+  /** The primary actor as a list of one; the story has only the name. */
+  readonly primaryActor = computed<EntityReferenceDto[]>(() => {
+    const name = this.story()?.primaryActorName;
+    if (!name) return [];
+    const actor = this.allActors().find(a => a.name === name);
+    return [{ entityType: 'Actor', id: actor?.id ?? null, name, entityKey: actor?.entityKey }];
+  });
+
+  readonly icons = ENTITY_ICONS;
+  readonly nameOf = (x: EntityReferenceDto) => x.name;
+  readonly linkOf = (x: EntityReferenceDto) => entityRoute(this.projectName, x.entityType, x.id, x.entityKey);
+
+  /** Only the wizard's first step has nothing saved yet; without it a reader would see the hint too. */
+  unsavedHint(what: string): string | undefined {
+    return this.storyId == null ? `Save the story's details first to add ${what}.` : undefined;
+  }
+
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly shell = viewChild(EntityEditorComponent);
+  /** Set while Change primary actor is on its way to the form. */
+  private readonly toPrimaryActor = signal(false);
+  private readonly primaryActorFocus = effect(() => {
+    if (!this.toPrimaryActor() || this.shell()?.activeTab() !== 'story') return;
+    untracked(() => this.toPrimaryActor.set(false));
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#storyPrimaryActorInput')?.focus(),
+      { injector: this.injector });
+  });
+
+  /** The primary actor is a field of the story, so it is changed in the form, on the Story tab. */
+  changePrimaryActor(): void {
+    this.toPrimaryActor.set(true);
+    void this.router.navigate([], {
+      relativeTo: this.route, queryParams: { tab: null }, queryParamsHandling: 'merge', state: carriedListState(),
+    });
+  }
+
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
   saving = signal(false);
@@ -451,8 +567,13 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   /** #648: what the address names the item by; the id is known once a key has loaded. */
   private pageRef: ItemRef | null = null;
   protected version: number | null = null;
+  /** #626: the story the form's unsaved changes were made to. */
+  private draftOf: StoryDto | null = null;
+  /** #626: goes up with each address, so an answer for the story before this one is dropped. */
+  private visit = 0;
   private readonly destroyRef = inject(DestroyRef);
-  private sseBound = false;
+  /** The story whose live updates are on. */
+  private followedId: number | null = null;
 
   constructor(
     private route: ActivatedRoute,
@@ -469,48 +590,67 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   ) {}
 
   ngOnInit(): void {
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
+    this.eventStreamService.events$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(e => void this.onEvent(e));
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.visit++;
       this.projectName = params.get('name') ?? '';
+      this.listReturn = openedFromList(this.router, this.projectName, 'stories')
+        ?? { commands: ['/projects', this.projectName, 'stories'], queryParams: {} };
       const idParam = params.get('storyId') ?? '';
-      const newIsNew = idParam === 'new';
+      const isNew = idParam === 'new';
 
-      // Reset the form synchronously for the new-story path BEFORE the two
-      // awaits below (loadForProject and listActors). Otherwise typing during
-      // either yield would later be clobbered by the reset and Angular
-      // change-detection would clear the input. See term-editor.ts for the
-      // same pattern.
-      if (newIsNew) {
-        this.isNew.set(true);
+      // Another story can open in the same page (a copy, Back). The guard has asked about the changes
+      // to the last one. Nothing of it may end up in this one: not those changes, its errors, or
+      // anything typed before this one is here. All of it before the awaits in open().
+      this.detailsForm.markAsPristine();
+      this.updateAvailable.set(false);
+      this.showError(null);
+      this.submitted.set(false);
+      this.saving.set(false);
+      this.notFound.set(false);
+      this.loadError.set(null);
+      this.isNew.set(isNew);
+      this.pageRef = isNew ? null : itemRef(idParam);
+      this.storyId = typeof this.pageRef === 'number' ? this.pageRef : null;
+      this.version = null;
+      this.draftOf = null;
+
+      // The wizard has nothing to load, so it shows at once (#185), and what is typed while the
+      // actors load is kept.
+      this.loading.set(!isNew);
+      if (isNew) {
         this.story.set(null);
-        this.storyId = null;
-        this.version = null;
         this.review.set(null);
         this.wizardStep = 'details';
-        this.submitted.set(false);
         this.detailsForm.reset({ name: '', storyType: 'Success', primaryActorName: '', text: '' });
-        // Nothing to load, so resolve the gate synchronously (#185) - otherwise the create wizard
-        // would sit behind the skeleton forever. Same reason the reset above is synchronous.
-        this.loading.set(false);
-        this.loadError.set(null);
       }
-
-      await this.permissionService.loadForProject(this.projectName);
-
-      const actors = await this.actorService.listActors(this.projectName);
-      this.actorOptions.set(actors.map(a => ({ label: a.name, value: a.name })));
-
-      if (!newIsNew) {
-        this.isNew.set(false);
-        this.pageRef = itemRef(idParam);
-        if (this.pageRef == null) {
-          this.loading.set(false);
-          this.notFound.set(true);
-          return;
-        }
-        this.storyId = typeof this.pageRef === 'number' ? this.pageRef : null;
-        this.loadStory();
-      }
+      void this.open();
     });
+  }
+
+  /** Loads what the page needs, then the story, when the address names one. */
+  private async open(): Promise<void> {
+    const visit = this.visit;
+    try {
+      await this.permissionService.loadForProject(this.projectName);
+      const actors = await this.actorService.listActors(this.projectName);
+      if (visit !== this.visit) return;
+      this.allActors.set(actors);
+      this.actorOptions.set(actors.map(a => ({ label: a.name, value: a.name })));
+    } catch (e) {
+      if (visit !== this.visit) return;
+      if (this.isNew()) throw e;
+      this.loadError.set('Failed to load story.');
+      this.loading.set(false);
+      return;
+    }
+    if (this.isNew()) return;
+    if (this.pageRef == null) {
+      this.loading.set(false);
+      this.notFound.set(true);
+      return;
+    }
+    await this.loadStory();
   }
 
   /** A cross-session update arrived while the form was dirty (#140): show the reload banner. */
@@ -520,8 +660,10 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   async reloadFromExternalChange(): Promise<void> {
     this.updateAvailable.set(false);
     this.detailsForm.markAsPristine();
-    await this.loadStory(false);
-    this.announcer.announce('Story reloaded.');
+    // Typing on before it arrives makes new unsaved changes, and the banner comes back for them.
+    if (await this.loadStory(false) && !this.hasUnsavedChanges()) {
+      this.announcer.announce('Story reloaded.');
+    }
   }
 
 
@@ -530,14 +672,27 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
    * story (a rewrite, a merge, a spelling fix). Reload it as for a change from another session,
    * keeping unsaved edits.
    */
-  onIssueResolved(): void {
-    const dirty = this.hasUnsavedChanges();
-    void this.loadStory(false);
-    if (dirty) {
-      this.updateAvailable.set(true);
-      this.announcer.announce('Resolving the issue changed this story. Your unsaved changes are preserved.');
-    }
+  async onIssueResolved(): Promise<void> {
+    await this.loadStory(false, 'Resolving the issue changed this story. Your unsaved changes are preserved.');
   }
+
+  /**
+   * #626: says so when the saved story's own fields are no longer what the unsaved changes were made
+   * to. A goal, a use case, a scenario or an actor linked meanwhile, on another tab or by someone
+   * else, changes the story as well, but nothing that a save of the form would overwrite.
+   */
+  private warnIfDraftIsBehind(message = CHANGED_ELSEWHERE): void {
+    if (!this.hasUnsavedChanges() || this.updateAvailable() || sameDetails(this.draftOf, this.story())) return;
+    this.updateAvailable.set(true);
+    this.announcer.announce(message);
+  }
+
+  /** The banner was dismissed: the unsaved changes stay, now made to the story as it is saved. */
+  keepDraft(): void {
+    this.updateAvailable.set(false);
+    this.draftOf = this.story();
+  }
+
   hasUnsavedChanges(): boolean {
     return this.detailsForm.dirty;
   }
@@ -548,39 +703,31 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   }
 
   ngOnDestroy(): void {
-    if (this.storyId) {
-      void this.eventStreamService.removeSubscription('Story', this.storyId);
+    if (this.followedId != null) {
+      void this.eventStreamService.removeSubscription('Story', this.followedId);
     }
   }
 
-  /**
-   * Reads the story and applies it in two parts: server state always, form state only when the
-   * user has nothing unsaved.
-   *
-   * The guard used to be `fromSSE && hasUnsavedChanges()`, which left the *initial* load free to
-   * reset the form. `page.goto()` on the edit route returns long before this fetch does, so
-   * anything typed in that gap was silently discarded and the form went back to pristine —
-   * Save then stayed disabled with no explanation. `ngOnInit`'s create path already resets
-   * synchronously to dodge exactly this; the edit path had no equivalent. It applies to every
-   * caller now, which also means a 409 recovery keeps the edit the user is retrying instead of
-   * throwing it away.
-   *
-   * Server state stays unconditional so a refresh triggered while the form is dirty still
-   * refreshes what it was called for.
-   */
   /** Re-run the initial load; wired to the error state's (retry) output. */
   retryLoad(): void {
-    void this.loadStory();
+    this.loading.set(true);
+    this.loadError.set(null);
+    void this.open();
   }
 
   /**
+   * Reads the story and takes it ({@link takeStory}).
+   *
    * @param skeleton show the loading skeleton and the retryable error state. Suppressed for every
    *                 background caller - SSE refresh, post-save refetch and 409 recovery - where
    *                 blanking the form the user is looking at would be worse than a stale moment,
    *                 and where a failure belongs in the inline message rather than in place of the
    *                 form. Mirrors `scenario-editor`.
+   * @param warning  what to say when the user has unsaved changes to a story that is now different.
+   * @returns whether the story was read
    */
-  private async loadStory(skeleton = true): Promise<void> {
+  private async loadStory(skeleton = true, warning?: string): Promise<boolean> {
+    const visit = this.visit;
     if (skeleton) {
       this.loading.set(true);
       this.loadError.set(null);
@@ -588,22 +735,14 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
     }
     try {
       const s = await this.storyService.getStory(this.projectName, this.storyId ?? this.pageRef!);
+      if (visit !== this.visit) return false;
       this.storyId = s.id;
-      // Always take the version. The entity moved on, and holding the stale one guarantees a
-      // 409 on the next save.
-      this.story.set(s);
-      this.version = s.version;
-      this.takeReview(s);
-      if (!this.hasUnsavedChanges()) {
-        this.storyName.set(s.name);
-        this.detailsForm.reset({
-          name: s.name,
-          storyType: s.storyType,
-          primaryActorName: s.primaryActorName ?? '',
-          text: s.text,
-        });
-      }
+      // A read that was on its way during a save can answer with the story from before it.
+      if (this.version == null || s.version >= this.version) this.takeStory(s, warning);
+      this.follow(s.id);
+      return true;
     } catch (e) {
+      if (visit !== this.visit) return false;
       if (skeleton && isNotFound(e)) {
         this.notFound.set(true);
       } else if (skeleton) {
@@ -611,31 +750,59 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       } else {
         this.showError('Failed to load story.');
       }
+      return false;
     } finally {
-      if (skeleton) {
+      if (skeleton && visit === this.visit) {
         this.loading.set(false);
       }
     }
-    if (this.storyId && !this.sseBound) {
-      void this.eventStreamService.addSubscription('Story', this.storyId);
-      this.sseBound = true;
-      this.eventStreamService.events$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(envelope => {
-        if (envelope.targetType !== 'Story' || envelope.targetId !== this.storyId) return;
-        if (envelope.eventType === 'TargetDeleted') {
-          this.announcer.announce('This story was deleted in another session.');
-          return;
-        }
-        const dirty = this.hasUnsavedChanges();
-        void this.loadStory(false);
-        if (dirty) {
-          this.updateAvailable.set(true);
-          this.announcer.announce('This story was changed elsewhere. Your unsaved changes are preserved.');
-        } else {
-          this.announcer.announceThrottled('Story:' + this.storyId, 'This story was updated.');
-        }
+  }
+
+  /**
+   * Takes the story as the server has it now, from a read or from a command that linked something to
+   * it. Its version and lists always; the form only while it has no unsaved changes, and otherwise
+   * with a warning when what the form edits is now different (#185, #626).
+   *
+   * The version and the form go together. Saving sends the version, so a new one beside a form that
+   * still shows the old text would let that save overwrite someone else's change unseen.
+   */
+  private takeStory(s: StoryDto, warning?: string): void {
+    this.story.set(s);
+    this.version = s.version;
+    this.takeReview(s);
+    if (!this.hasUnsavedChanges()) {
+      this.draftOf = s;
+      this.storyName.set(s.name);
+      this.detailsForm.reset({
+        name: s.name,
+        storyType: s.storyType,
+        primaryActorName: s.primaryActorName ?? '',
+        text: s.text,
       });
+      return;
+    }
+    // Typed before the first read answered: there was no story for the changes to be made to.
+    this.draftOf ??= s;
+    this.warnIfDraftIsBehind(warning);
+  }
+
+  /** Live updates for the story on the page, and no longer for the one before it. */
+  private follow(id: number): void {
+    if (this.followedId === id) return;
+    if (this.followedId != null) void this.eventStreamService.removeSubscription('Story', this.followedId);
+    this.followedId = id;
+    void this.eventStreamService.addSubscription('Story', id);
+  }
+
+  private async onEvent(envelope: StreamEventEnvelope): Promise<void> {
+    if (envelope.targetType !== 'Story' || this.storyId == null || envelope.targetId !== this.storyId) return;
+    if (envelope.eventType === 'TargetDeleted') {
+      this.announcer.announce('This story was deleted in another session.');
+      return;
+    }
+    // Asked after the read, since the user can start typing while it is on its way.
+    if (await this.loadStory(false) && !this.hasUnsavedChanges()) {
+      this.announcer.announceThrottled('Story:' + this.storyId, 'This story was updated.');
     }
   }
 
@@ -650,18 +817,17 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
    * `storyReadSeq` ticket and keys off the server's commit order rather than client issue order. A
    * skipped version self-corrects through the next-save 409 recovery.
    *
-   * Never touches `detailsForm`, so an in-progress edit survives.
+   * An in-progress edit survives. The answer can also bring someone else's change to the text
+   * (#626), and one for a story that is no longer on the page is dropped.
    */
   private applyAssociationResult(entity: StoryDto | null): void {
-    if (!entity) {
+    if (!entity || entity.id !== this.storyId) {
       return;
     }
     if (this.version != null && entity.version <= this.version) {
       return;
     }
-    this.version = entity.version;
-    this.takeReview(entity);
-    this.story.set(entity);
+    this.takeStory(entity);
   }
 
   existingGoalIds(): number[] {
@@ -677,7 +843,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   }
 
   existingReferrerIds(): number[] {
-    return (this.story()?.referencedBy ?? [])
+    return this.useCases()
       .filter(r => r.id != null)
       .map(r => r.id!);
   }
@@ -702,11 +868,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       return;
     }
 
-    if (await this.recoverFromStaleVersion(result)) {
-      request.fail(STALE_VERSION_MESSAGE);
-      return;
-    }
-    request.fail(result.error ?? 'Save failed.');
+    request.fail(await this.recoverFromStaleVersion(result) ?? result.error ?? 'Save failed.');
   }
 
   /** Done on the last step: the story is already saved, so just go to it. */
@@ -728,10 +890,12 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
    * Details and presses Continue a second time — is a guaranteed 409.
    */
   private async saveDetails(): Promise<CommandResult<unknown>> {
+    const visit = this.visit;
     this.saving.set(true);
     this.showError(null);
     try {
-      const { name, storyType, primaryActorName, text } = this.detailsForm.getRawValue();
+      const sent = this.detailsForm.getRawValue();
+      const { name, storyType, primaryActorName, text } = sent;
       const input: Record<string, unknown> = {
         projectName: this.projectName,
         name,
@@ -743,24 +907,29 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       if (this.storyId != null) input['storyId'] = this.storyId;
       if (this.version != null) input['version'] = this.version;
 
+      const wasCreate = this.storyId == null;
       const result = await this.commandService.execute('EditStory', input);
-      if (!result.success) {
+      if (result.success && wasCreate) {
+        this.projectService.notifyTreeChanged();
+      }
+      // Another story is on the page by now.
+      if (!result.success || visit !== this.visit) {
         return result;
       }
 
-      const wasCreate = this.storyId == null;
-      if (wasCreate) {
-        this.projectService.notifyTreeChanged();
+      // What was typed while the save was on its way isn't saved yet.
+      if (sameDetails(sent, this.detailsForm.getRawValue())) {
+        this.detailsForm.markAsPristine();
       }
-
+      this.updateAvailable.set(false);
       const saved = result.entity as StoryDto | null;
       if (saved) {
         this.storyId = saved.id;
-        this.version = saved.version;
-        this.takeReview(saved);
-        this.storyName.set(saved.name);
+        this.draftOf = saved;
+        // Someone else can have saved after this did, and their story be here first.
+        const latest = this.story();
+        this.takeStory(latest?.id === saved.id && latest.version > saved.version ? latest : saved);
       }
-      this.detailsForm.markAsPristine();
       this.messageService.add({ severity: 'success', summary: 'Saved', detail: 'Story saved.' });
 
       // Hydrate goals / actors (and start the SSE subscription) the first time the
@@ -778,21 +947,21 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         violations: null,
       };
     } finally {
-      this.saving.set(false);
+      if (visit === this.visit) this.saving.set(false);
     }
   }
 
   /**
    * If `result` is an optimistic-lock conflict (HTTP 409 from
    * `EntityLockException.staleEntity`), refetch so the held version is current and
-   * the user can retry. Returns whether it handled the result.
+   * the user can retry. The form keeps what was typed, and the banner offers the other version when
+   * a field of the form is what changed. Returns what to tell the user, or null for another result.
    */
-  private async recoverFromStaleVersion(result: CommandResult<unknown>): Promise<boolean> {
+  private async recoverFromStaleVersion(result: CommandResult<unknown>): Promise<string | null> {
     if (!isStaleVersion(result) || this.storyId == null) {
-      return false;
+      return null;
     }
-    await this.loadStory(false);
-    return true;
+    return await this.loadStory(false) ? STALE_VERSION_MESSAGE : STALE_AND_UNREAD_MESSAGE;
   }
 
   /** Edit-mode Save. */
@@ -803,12 +972,14 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       return;
     }
 
+    const visit = this.visit;
     const result = await this.saveDetails();
-    if (result.success) {
+    const stale = visit === this.visit ? await this.recoverFromStaleVersion(result) : null;
+    if (result.success || visit !== this.visit) {
       return;
     }
-    if (await this.recoverFromStaleVersion(result)) {
-      this.showError(STALE_VERSION_MESSAGE);
+    if (stale) {
+      this.showError(stale);
       return;
     }
     this.showError(result.error ?? 'Save failed.');
@@ -917,16 +1088,6 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   actorRemoveAria = (a: EntityReferenceDto): string => 'Remove actor ' + a.name;
   referrerRemoveAria = (r: EntityReferenceDto): string => 'Remove reference from ' + r.name;
   refTrackBy = (x: EntityReferenceDto) => x.id;
-
-  /** Route for a referring container row, or null when its type has no editor route. */
-  referrerLink(r: EntityReferenceDto): unknown[] | null {
-    const seg: Record<string, string> = {
-      UseCase: 'use-cases', Story: 'stories', Actor: 'actors', Goal: 'goals',
-      Stakeholder: 'stakeholders', UserStakeholder: 'stakeholders', NonUserStakeholder: 'stakeholders',
-    };
-    const path = r.entityType ? seg[r.entityType] : undefined;
-    return path && r.id != null ? ['/projects', this.projectName, path, r.entityKey ?? r.id] : null;
-  }
 
   async onGoalSelected(ref: EntityReferenceDto): Promise<void> {
     this.showGoalSelector = false;

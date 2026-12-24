@@ -29,6 +29,10 @@ import { NgControl } from '@angular/forms';
  * click on a button below the textarea lands on nothing. This one resizes only when the value
  * changes (typed, or set through the form control), keeps the scroll position of every scrolling
  * ancestor, and stops at the textarea's CSS `max-height`, scrolling inside it after that.
+ *
+ * #626: the text also needs measuring again when the width changes, since it wraps differently, and
+ * when a textarea on a hidden tab is shown: there is nothing to measure while it is hidden, and a
+ * refresh can change its text meanwhile.
  */
 @Directive({
   selector: 'textarea[appAutoGrow]',
@@ -39,12 +43,19 @@ export class AutoGrowDirective implements AfterViewInit {
   private readonly control = inject(NgControl, { optional: true, self: true });
   private readonly destroyRef = inject(DestroyRef);
   private last: string | null = null;
+  private lastWidth = 0;
 
   ngAfterViewInit(): void {
     this.control?.valueChanges?.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => queueMicrotask(() => this.resize()));
     // The form control writes its first value during the first change detection.
     queueMicrotask(() => this.resize());
+    if (typeof ResizeObserver !== 'undefined') {
+      // In the next frame: a height set in the callback is a change the browser reports as a loop.
+      const observer = new ResizeObserver(() => requestAnimationFrame(() => this.resize()));
+      observer.observe(this.host.nativeElement);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    }
   }
 
   @HostListener('input')
@@ -52,13 +63,15 @@ export class AutoGrowDirective implements AfterViewInit {
     this.resize();
   }
 
-  /** Grows or shrinks to fit the text when it changed since the last resize. */
+  /** Grows or shrinks to fit the text when it, or the width, changed since the last resize. */
   resize(): void {
     const el = this.host.nativeElement;
-    if (el.value === this.last) {
+    const width = el.offsetWidth;
+    if ((el.value === this.last && width === this.lastWidth) || el.checkVisibility?.() === false) {
       return;
     }
     this.last = el.value;
+    this.lastWidth = width;
     const scrolled = scrollingAncestors(el).map(a => [a, a.scrollTop] as const);
     const style = getComputedStyle(el);
     const border = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0);

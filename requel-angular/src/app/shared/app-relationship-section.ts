@@ -69,12 +69,14 @@ import { ButtonModule } from '@openng/optimus-ui/button';
             }
           </div>
         }
-        @if (canAdd) {
-          <p-button #addButton [label]="addLabel" icon="pi pi-plus" size="small"
-                    [severity]="layout === 'rows' ? 'secondary' : undefined" [outlined]="layout === 'rows'"
-                    [attr.data-testid]="addTestid" (onClick)="add.emit()" />
-        }
-        <ng-content select="[headerAction]" />
+        <div class="rq-rel-actions">
+          @if (canAdd) {
+            <p-button #addButton [label]="addLabel" icon="pi pi-plus" size="small"
+                      [severity]="layout === 'rows' ? 'secondary' : undefined" [outlined]="layout === 'rows'"
+                      [attr.data-testid]="addTestid" (onClick)="add.emit()" />
+          }
+          <ng-content select="[headerAction]" />
+        </div>
       </div>
 
       @if (!canAdd && unsavedHint) {
@@ -159,6 +161,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
       gap: var(--rq-space-4, 1rem); margin-bottom: var(--rq-space-2, 0.5rem); flex-wrap: wrap;
     }
     .rq-rel-header .rq-section-title { margin: 0; }
+    .rq-rel-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
     .rq-rel-titles { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
     .rq-rel-description { margin: 0; font-size: 0.8125rem; font-weight: 400; color: var(--p-text-muted-color); }
     .rq-rel-table { width: 100%; border-collapse: collapse; }

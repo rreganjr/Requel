@@ -274,6 +274,7 @@ test.describe('Story goals', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickStory(storyName);
+    await editorPage.openTab('traceability');
 
     await editorPage.addGoal(goalName);
     await editorPage.expectGoalInTable(goalName);
@@ -298,6 +299,7 @@ test.describe('Story goals', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickStory(storyName);
+    await editorPage.openTab('traceability');
 
     await editorPage.addGoal(goalName);
     await editorPage.expectGoalInTable(goalName);
@@ -326,6 +328,7 @@ test.describe('Story goals', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickStory(storyName);
+    await storyEditorPage.openTab('traceability');
 
     await storyEditorPage.addGoal(goalName);
     await storyEditorPage.expectGoalInTable(goalName);
@@ -354,6 +357,7 @@ test.describe('Story additional actors', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickStory(storyName);
+    await editorPage.openTab('actors');
 
     await editorPage.addAdditionalActor(actorName);
     await editorPage.expectAdditionalActorInTable(actorName);
@@ -380,6 +384,7 @@ test.describe('Story additional actors', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickStory(storyName);
+    await editorPage.openTab('actors');
 
     await editorPage.expectAdditionalActorInTable(actorName);
     await editorPage.removeAdditionalActor(actorName);
@@ -403,6 +408,7 @@ test.describe('Story additional actors', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickStory(storyName);
+    await storyEditorPage.openTab('actors');
 
     await storyEditorPage.addAdditionalActor(actorName);
     await storyEditorPage.expectAdditionalActorInTable(actorName);

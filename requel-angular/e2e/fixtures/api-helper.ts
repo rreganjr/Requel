@@ -361,6 +361,22 @@ export async function createStory(
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
 }
 
+/** Rename or rewrite a story, as another session would. Reads its version first. */
+export async function updateStory(
+  api: APIRequestContext,
+  story: StoryFixture,
+  change: { name?: string; text?: string }
+): Promise<StoryFixture> {
+  const version = await getStoryVersion(api, story);
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditStory', {
+    projectName: story.projectName, storyId: story.id, version, name: change.name ?? story.name,
+    ...(change.text != null ? { text: change.text } : {}),
+  });
+  const entity = result['entity'] as { id: number; version: number; name: string };
+  return { ...story, version: entity.version, name: entity.name };
+}
+
 export async function deleteStory(
   api: APIRequestContext,
   story: StoryFixture

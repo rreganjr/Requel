@@ -50,7 +50,8 @@ export class StoryListPage extends BaseListPage {
  * Page object for the story editor.
  *
  * Since #158 the create route (`/stories/new`) renders a 3-step `app-form-wizard`
- * (Details → Goals → Additional Actors) while the edit route keeps a single card.
+ * (Details → Goals → Additional Actors). Since #626 a saved story has tabs, and opens on its form for
+ * someone who can edit it, or on its prose for anyone else (`openTab`, `reader`).
  * The form controls are `app-field` rows whose ids are generated for plain inputs,
  * so those are located by `data-testid` rather than the old static `#name` / `#text`.
  * The two `p-select`s keep their explicit `inputId`s (`storyTypeInput`,
@@ -61,6 +62,16 @@ export class StoryEditorPage {
 
   constructor(private page: Page) {
     this.wizard = new FormWizardPage(page);
+  }
+
+  async openTab(tab: 'story' | 'traceability' | 'actors' | 'notes'): Promise<void> {
+    await this.page.getByTestId(`story-editor-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`story-editor-panel-${tab}`)).toBeVisible();
+  }
+
+  /** The story as someone who can't edit it reads it. */
+  reader() {
+    return this.page.getByTestId('story-reader');
   }
 
   private goalRows(name: string) {
@@ -162,7 +173,7 @@ export class StoryEditorPage {
     await expect(this.page.locator('label[for="storyTypeInput"]')).toContainText('Type');
     await expect(this.page.locator('#storyTypeInput')).toHaveCount(1);
     await expect(this.page.locator('label[for="storyPrimaryActorInput"]')).toContainText(
-      'Primary Actor'
+      'Primary actor'
     );
     await expect(this.page.locator('#storyPrimaryActorInput')).toHaveCount(1);
   }
