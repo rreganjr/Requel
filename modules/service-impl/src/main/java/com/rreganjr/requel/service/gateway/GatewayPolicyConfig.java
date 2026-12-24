@@ -63,6 +63,9 @@ public class GatewayPolicyConfig {
             "SetReviewStatus", "Approve", "RevokeApproval",
             // #500: baselines. Restore creates a project, gated like import by createProjects.
             "CreateBaseline", "EditBaseline", "DeleteBaseline", "RestoreBaseline",
+            // #610: Project[Delete], like DeleteProject; input-guarded, so it can't restore
+            // stakeholders, which would change who has access
+            "RestoreBaselineOverProject",
             // #503: document import
             "StartDocumentImport", "DecideImportCandidates", "ApplyDocumentImport",
             "DiscardDocumentImport",
@@ -164,6 +167,7 @@ public class GatewayPolicyConfig {
     @Bean
     public CommandPolicy gatewayCommandPolicy(ProjectRepository projectRepository) {
         CommandPolicy base = new DefaultCommandPolicy(ALLOWED, DENIED);
-        return new NonUserStakeholderDeletePolicy(base, projectRepository);
+        return new RestoreStakeholdersPolicy(
+                new NonUserStakeholderDeletePolicy(base, projectRepository));
     }
 }

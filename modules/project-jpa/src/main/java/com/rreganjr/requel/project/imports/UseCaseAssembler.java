@@ -71,8 +71,8 @@ public class UseCaseAssembler implements AggregateAssembler<UseCaseImportDraft, 
         Scenario scenario = resolveScenario(draft.getScenarioExternalId(), unitOfWork).orElse(null);
         UseCaseImpl useCase = new UseCaseImpl(project, primaryActor, createdBy, draft.getName(), draft.getDescription(), scenario);
 
-        ReviewImports.apply(useCase, draft.getReview(), unitOfWork, userRepository); // #501
         EntityKeyImports.apply(useCase, draft.getEntityKey(), unitOfWork); // #542
+        ReviewImports.apply(useCase, draft.getReview(), unitOfWork, userRepository); // #501
         unitOfWork.register(UseCaseImpl.class, draft.getExternalId(), useCase);
         unitOfWork.register(com.rreganjr.requel.project.UseCase.class, draft.getExternalId(), useCase);
 

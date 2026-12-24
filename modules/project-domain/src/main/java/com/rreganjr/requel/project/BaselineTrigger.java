@@ -21,8 +21,8 @@
 package com.rreganjr.requel.project;
 
 /**
- * #500: what took a {@link Baseline}. MANUAL baselines are named and kept until deleted; DAILY and
- * PRE_IMPORT ones are automatic and pruned to {@code requel.baselines.auto.keep} per project.
+ * #500: what took a {@link Baseline}. MANUAL baselines are named and kept until deleted; DAILY,
+ * PRE_IMPORT and PRE_RESTORE ones are automatic and pruned to {@code requel.baselines.auto.keep} per project.
  */
 public enum BaselineTrigger {
 	/** Taken by a user, with a name. */
@@ -30,5 +30,7 @@ public enum BaselineTrigger {
 	/** Taken by the daily job because the project changed since its latest baseline. */
 	DAILY,
 	/** Taken by an import before it writes over an existing project. */
-	PRE_IMPORT
+	PRE_IMPORT,
+	/** #610: taken before a baseline is restored over the project. */
+	PRE_RESTORE
 }

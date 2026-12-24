@@ -1100,6 +1100,22 @@ public class ProjectCommandRegistrar {
                 cmd -> toDto(((com.rreganjr.requel.project.command.RestoreBaselineCommand) cmd)
                         .getRestoredProject()));
 
+        // #610: the baseline back into its own project
+        registry.register("RestoreBaselineOverProject",
+                com.rreganjr.requel.service.api.dto.RestoreBaselineOverProjectInput.class,
+                factory::newRestoreBaselineOverProjectCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.RestoreBaselineOverProjectInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setBaselineId(i.baselineId());
+                    c.setExpectedVersion(i.expectedProjectVersion());
+                    c.setRestoreParts(i.restore());
+                },
+                null,
+                cmd -> com.rreganjr.requel.service.baseline.BaselineDtos.of(
+                        (com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand) cmd));
+
         registry.register("EditProjectAssistantSetting",
                 com.rreganjr.requel.service.api.dto.EditProjectAssistantSettingInput.class,
                 factory::newEditProjectAssistantSettingCommand,

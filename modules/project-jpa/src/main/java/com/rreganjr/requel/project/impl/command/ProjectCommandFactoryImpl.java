@@ -454,6 +454,12 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	}
 
 	@Override
+	public com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand newRestoreBaselineOverProjectCommand() {
+		return (com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand) getCreationStrategy()
+				.newInstance(RestoreBaselineOverProjectCommandImpl.class);
+	}
+
+	@Override
 	public CopyUseCaseCommand newCopyUseCaseCommand() {
 		return (CopyUseCaseCommand) getCreationStrategy().newInstance(CopyUseCaseCommandImpl.class);
 	}

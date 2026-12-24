@@ -56,4 +56,21 @@ public interface ImportProjectCommand extends AnalyzableEditCommand {
 	 *            over ride the name of the project being imported.
 	 */
 	public void setName(String name);
+
+	/**
+	 * #610: import a baseline back into the project it was taken of, whose content the caller has
+	 * just deleted, instead of adding a file to a project. No baseline is taken, no account is
+	 * created, nobody is made a stakeholder, and each {@link com.rreganjr.requel.project.RestorePart}
+	 * is read from the file only when it is in {@code parts}. Stakeholders still in the project
+	 * are kept and matched to the file's.
+	 *
+	 * @param parts the settings to take from the file; null for an ordinary import
+	 */
+	public void setRestoreParts(java.util.Set<com.rreganjr.requel.project.RestorePart> parts);
+
+	/** #610: see {@link RestoreBaselineOverProjectCommand#getSkippedStakeholders()}. */
+	public java.util.List<String> getSkippedStakeholders();
+
+	/** #610: see {@link RestoreBaselineOverProjectCommand#getDroppedStakeholderLinks()}. */
+	public java.util.List<RestoreBaselineOverProjectCommand.DroppedStakeholderLinks> getDroppedStakeholderLinks();
 }

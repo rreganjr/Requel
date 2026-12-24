@@ -33,6 +33,7 @@ public class StakeholderImportDraft {
     private final String text;
     private final java.util.Set<String> permissionKeys;
     private final String entityKey;
+    private final java.util.Set<String> goalExternalIds;
 
     public StakeholderImportDraft(String externalId, String createdByExternalId, String userExternalId,
                                   java.util.Set<String> annotationExternalIds) {
@@ -49,6 +50,7 @@ public class StakeholderImportDraft {
                 ? java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(permissionKeys))
                 : java.util.Collections.emptySet();
         this.entityKey = null;
+        this.goalExternalIds = java.util.Set.of();
         this.externalId = externalId;
         this.createdByExternalId = createdByExternalId;
         this.userExternalId = userExternalId;
@@ -63,6 +65,7 @@ public class StakeholderImportDraft {
     public StakeholderImportDraft(String externalId, String createdByExternalId,
                                   java.util.Set<String> annotationExternalIds) {
         this.entityKey = null;
+        this.goalExternalIds = java.util.Set.of();
         this.externalId = externalId;
         this.createdByExternalId = createdByExternalId;
         this.userExternalId = null;
@@ -78,6 +81,7 @@ public class StakeholderImportDraft {
     public StakeholderImportDraft(String externalId, String createdByExternalId,
                                   String name, String text, java.util.Set<String> annotationExternalIds) {
         this.entityKey = null;
+        this.goalExternalIds = java.util.Set.of();
         this.externalId = externalId;
         this.createdByExternalId = createdByExternalId;
         this.userExternalId = null;
@@ -90,7 +94,8 @@ public class StakeholderImportDraft {
         this.text = text;
     }
 
-    private StakeholderImportDraft(StakeholderImportDraft draft, String entityKey) {
+    private StakeholderImportDraft(StakeholderImportDraft draft, String entityKey,
+                                   java.util.Collection<String> goalExternalIds) {
         this.externalId = draft.externalId;
         this.createdByExternalId = draft.createdByExternalId;
         this.userExternalId = draft.userExternalId;
@@ -100,11 +105,22 @@ public class StakeholderImportDraft {
         this.text = draft.text;
         this.permissionKeys = draft.permissionKeys;
         this.entityKey = entityKey;
+        this.goalExternalIds = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(goalExternalIds));
     }
 
     /** #648: the same stakeholder with the key the export carried; null draws a new one. */
     public StakeholderImportDraft withEntityKey(String entityKey) {
-        return new StakeholderImportDraft(this, entityKey);
+        return new StakeholderImportDraft(this, entityKey, goalExternalIds);
+    }
+
+    /** #610: the same stakeholder with the goals the export linked it to. */
+    public StakeholderImportDraft withGoals(java.util.Collection<String> goalExternalIds) {
+        return new StakeholderImportDraft(this, entityKey, goalExternalIds);
+    }
+
+    /** #610: the stakeholder's goals, which the import used to drop. */
+    public java.util.Set<String> getGoalExternalIds() {
+        return goalExternalIds;
     }
 
     /** #648: the key the export carried, or null to draw a new one. */

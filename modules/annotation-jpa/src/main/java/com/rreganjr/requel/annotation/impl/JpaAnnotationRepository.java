@@ -441,6 +441,77 @@ public class JpaAnnotationRepository extends AbstractJpaRepository implements An
 		return result;
 	}
 
+	/** How many ids go in one statement. */
+	private static final int DELETE_BATCH = 500;
+
+	@Override
+	public void deleteAnnotations(java.util.Collection<Long> annotationIds) {
+		getEntityManager().flush();
+		Map<String, String> linkTables = annotationLinkTables();
+		List<Long> all = List.copyOf(annotationIds);
+		for (int from = 0; from < all.size(); from += DELETE_BATCH) {
+			List<Long> ids = all.subList(from, Math.min(from + DELETE_BATCH, all.size()));
+			List<Long> positionIds = ids("SELECT DISTINCT position_id FROM position_issue"
+					+ " WHERE issue_id IN (:ids)", ids);
+			run("UPDATE annotations SET resolved_by_position_id = NULL WHERE id IN (:ids)", ids);
+			run("DELETE FROM position_issue WHERE issue_id IN (:ids)", ids);
+			deletePositionsWithNoIssue(positionIds);
+			run("DELETE FROM annotation_annotatable WHERE annotation_id IN (:ids)", ids);
+			linkTables.forEach((table, column) -> run("DELETE FROM " + table + " WHERE " + column
+					+ " IN (:ids)", ids));
+			getEntityManager().createQuery("delete from AbstractAnnotation a where a.id in (:ids)")
+					.setParameter("ids", ids).executeUpdate();
+		}
+	}
+
+	/** Positions are shared by text within a project, so one may still answer another issue. */
+	private void deletePositionsWithNoIssue(List<Long> positionIds) {
+		if (positionIds.isEmpty()) {
+			return;
+		}
+		List<Long> shared = ids("SELECT DISTINCT position_id FROM position_issue"
+				+ " WHERE position_id IN (:ids)", positionIds);
+		List<Long> orphans = new ArrayList<>(positionIds);
+		orphans.removeAll(shared);
+		if (orphans.isEmpty()) {
+			return;
+		}
+		run("UPDATE annotations SET resolved_by_position_id = NULL"
+				+ " WHERE resolved_by_position_id IN (:ids)", orphans);
+		run("DELETE FROM arguments WHERE position_id IN (:ids)", orphans);
+		// HQL, which also clears the tables of a position subtype's collections (#613's merges).
+		getEntityManager().createQuery("delete from PositionImpl p where p.id in (:ids)")
+				.setParameter("ids", orphans).executeUpdate();
+	}
+
+	private void run(String sql, List<Long> ids) {
+		getEntityManager().createNativeQuery(sql).setParameter("ids", ids).executeUpdate();
+	}
+
+	@SuppressWarnings("unchecked")
+	private List<Long> ids(String sql, List<Long> ids) {
+		List<Number> found = getEntityManager().createNativeQuery(sql).setParameter("ids", ids)
+				.getResultList();
+		return found.stream().map(Number::longValue).toList();
+	}
+
+	/**
+	 * The {@code <entity>_annotations} tables, each with its annotation column, from the mapping, so
+	 * a new annotatable type needs no change here.
+	 */
+	private Map<String, String> annotationLinkTables() {
+		Map<String, String> tables = new java.util.TreeMap<>();
+		getEntityManager().getEntityManagerFactory().unwrap(SessionFactoryImplementor.class)
+				.getMappingMetamodel().forEachCollectionDescriptor(collection -> {
+					if (collection.getRole().endsWith(".annotations") && !collection.isInverse()
+							&& collection instanceof org.hibernate.persister.collection.QueryableCollection links
+							&& links.getElementColumnNames().length == 1) {
+						tables.put(((Joinable) links).getTableName(), links.getElementColumnNames()[0]);
+					}
+				});
+		return tables;
+	}
+
 	@Override
 	public int unlinkAnnotation(Long annotationId) {
 		return getEntityManager()

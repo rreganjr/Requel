@@ -41,6 +41,11 @@ public class AnnotationLinkRegistry {
         links.computeIfAbsent(annotationId, id -> new ArrayList<>()).add(annotatable);
     }
 
+    /** #610: whether anything is waiting for this annotation. */
+    public boolean hasLinks(String annotationId) {
+        return annotationId != null && links.containsKey(annotationId);
+    }
+
     public List<Annotatable> consumeLinks(String annotationId) {
         if (annotationId == null) {
             return List.of();

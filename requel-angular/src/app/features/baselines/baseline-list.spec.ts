@@ -24,6 +24,7 @@ import { of } from 'rxjs';
 import { BaselineListComponent } from './baseline-list';
 import { BaselineService } from '../../core/baseline.service';
 import { PermissionService } from '../../core/permission.service';
+import { ProjectService } from '../../core/project.service';
 import { BaselineDto } from '../../models/baseline';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
@@ -39,6 +40,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 describe('BaselineListComponent (#500)', () => {
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let permissions: { canEdit: ReturnType<typeof vi.fn>; canCreateProjects: boolean; loadForProject: ReturnType<typeof vi.fn> };
+  let projects: { getProject: ReturnType<typeof vi.fn>; notifyTreeChanged: ReturnType<typeof vi.fn> };
   let router: Router;
 
   async function open() {
@@ -67,6 +69,8 @@ describe('BaselineListComponent (#500)', () => {
     };
     permissions = { canEdit: vi.fn().mockReturnValue(true), canCreateProjects: true,
       loadForProject: vi.fn().mockResolvedValue(undefined) };
+    projects = { getProject: vi.fn().mockResolvedValue({ name: 'proj1', version: 4, canDelete: true }),
+      notifyTreeChanged: vi.fn() };
     TestBed.configureTestingModule({
       imports: [BaselineListComponent],
       providers: [
@@ -75,6 +79,7 @@ describe('BaselineListComponent (#500)', () => {
           paramMap: of(convertToParamMap({ name: 'proj1' })), queryParamMap: of(convertToParamMap({})) } },
         { provide: BaselineService, useValue: service },
         { provide: PermissionService, useValue: permissions },
+        { provide: ProjectService, useValue: projects },
       ],
     });
   });
@@ -151,9 +156,10 @@ describe('BaselineListComponent (#500)', () => {
       { queryParams: { from: 2, to: 'now' } });
   });
 
-  it('hides Take, Rename and Delete without Project[Edit], and Restore without createProjects', async () => {
+  it('hides Take, Rename and Delete without Project[Edit], and each Restore without its permission', async () => {
     permissions.canEdit.mockReturnValue(false);
     permissions.canCreateProjects = false;
+    projects.getProject.mockResolvedValue({ name: 'proj1', version: 4, canDelete: false });
     const fixture = await open();
     expect(all(fixture, 'baseline-take')).toHaveLength(0);
     const labels = fixture.componentInstance.rowActions
@@ -173,6 +179,56 @@ describe('BaselineListComponent (#500)', () => {
     expect(confirm).toHaveBeenCalled();
     expect(service['delete']).toHaveBeenCalledWith('proj1', 2);
     expect(service['list']).toHaveBeenCalledTimes(2);
+  });
+
+  const RESTORED = { projectName: 'proj1', preRestoreBaselineId: 9, restored: { Goal: 2 }, restoredParts: [],
+    skippedStakeholders: [], droppedStakeholderLinks: [] };
+
+  it('offers Restore over this project to whoever may delete it, and opens the dialog (#610)', async () => {
+    permissions.canEdit.mockReturnValue(false);
+    const fixture = await open();
+    const action = fixture.componentInstance.rowActions.find(a => a.label === 'Restore over this project')!;
+    expect(action.visible!(BASELINES[1])).toBe(true);
+    action.command(BASELINES[1]);
+    fixture.detectChanges();
+    expect(document.querySelector('[data-testid="restore-over-dialog"]')).not.toBeNull();
+    fixture.componentInstance.restoringOver.set(null);
+    fixture.detectChanges();
+  });
+
+  it('says what a restore over the project did and reloads the list (#610)', async () => {
+    const fixture = await open();
+    await fixture.componentInstance.onRestoredOver(BASELINES[1], RESTORED);
+    fixture.detectChanges();
+    const notice = all(fixture, 'baseline-restored')[0];
+    expect(notice.textContent).toContain('proj1 is restored to Signed off');
+    expect(notice.textContent).toContain('Before restore');
+    expect(all(fixture, 'baseline-restored-skipped')).toHaveLength(0);
+    expect(service['list']).toHaveBeenCalledTimes(2);
+    expect(permissions.loadForProject).toHaveBeenCalledTimes(1);
+  });
+
+  it('names what a restore had to leave out, and re-reads permissions with stakeholders (#610)', async () => {
+    const fixture = await open();
+    await fixture.componentInstance.onRestoredOver(BASELINES[1], { ...RESTORED, restoredParts: ['STAKEHOLDERS'],
+      skippedStakeholders: ['ana'], droppedStakeholderLinks: [{ stakeholder: 'Sponsor', goals: ['G1', 'G2'] }] });
+    fixture.detectChanges();
+    expect(all(fixture, 'baseline-restored-skipped')[0].textContent).toContain('ana');
+    expect(all(fixture, 'baseline-restored-dropped')[0].textContent).toContain('Sponsor');
+    expect(all(fixture, 'baseline-restored-dropped')[0].textContent).toContain('G1, G2');
+    expect(permissions.loadForProject).toHaveBeenCalledTimes(2);
+  });
+
+  it('labels the baseline a restore takes (#610)', async () => {
+    service['list'].mockResolvedValue([{ ...BASELINES[0], trigger: 'PRE_RESTORE' }]);
+    const fixture = await open();
+    expect(all(fixture, 'baseline-row')[0].textContent).toContain('Before restore');
+  });
+
+  it('hides Restore over this project when the project can not be read (#610)', async () => {
+    projects.getProject.mockRejectedValue(new Error('boom'));
+    const fixture = await open();
+    expect(fixture.componentInstance.canRestoreOver()).toBe(false);
   });
 
   it('shows a retryable error when the list fails', async () => {

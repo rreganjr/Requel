@@ -46,4 +46,11 @@ public interface TagImportHandler {
 	 * @param createdBy the importing user, used as the tag's creator when a new tag is created
 	 */
 	void assignImportedTag(Object taggable, String token, User createdBy);
+
+	/**
+	 * #610: take every tag off these entities; the tags themselves stay. A restore over a project
+	 * calls it before it deletes the entities, and for the project itself, whose tags it then takes
+	 * from the baseline. Objects that aren't taggable are ignored.
+	 */
+	void clearTags(java.util.Collection<?> taggables);
 }

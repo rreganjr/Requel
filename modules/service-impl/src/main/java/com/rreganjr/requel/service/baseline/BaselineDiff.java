@@ -22,7 +22,11 @@ package com.rreganjr.requel.service.baseline;
 
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -47,12 +51,14 @@ import com.rreganjr.requel.service.api.dto.EntityReferenceDto;
  * #500: compares two project exports, an older and a newer one.
  *
  * <p>
- * Entities are matched by element type and {@code id} attribute ({@code GOL_12}), which stay the
- * same across exports of one project. For each entity it reports whether it was added or removed,
+ * Entities are matched by key ({@code GO-7Q2K9M}), which a restore over the project keeps (#610)
+ * though every id changes, and by element type and {@code id} attribute ({@code GOL_12}) where an
+ * export has no key. For each entity it reports whether it was added or removed,
  * or how its name, text (word by word), links and review status changed. Links are the
  * {@code *Ref} elements inside the entity (outside its annotations and glossary terms) and a
  * goal's relations. Issues are the annotations with {@code mustBeResolved}: opened, resolved,
- * reopened or removed.
+ * reopened or removed. They have no key, so one whose id isn't in the other export is matched by
+ * its text and what it is on.
  */
 public final class BaselineDiff {
 
@@ -115,9 +121,103 @@ public final class BaselineDiff {
 	}
 
 	public static Result compare(byte[] olderXml, byte[] newerXml) {
-		Export older = parse(olderXml);
 		Export newer = parse(newerXml);
+		Export older = withIdsOf(newer, parse(olderXml));
 		return new Result(entityChanges(older, newer), issueChanges(older, newer));
+	}
+
+	// ---- matching ---------------------------------------------------------------------------
+
+	/**
+	 * #610: the older export with each entity and issue the newer one also has under the newer one's
+	 * export id, in links and annotations too, so the rest of the comparison goes by id. What only
+	 * the older one has keeps its own.
+	 */
+	private static Export withIdsOf(Export newer, Export older) {
+		Map<String, String> byKey = new HashMap<>();
+		for (Entity entity : newer.entities().values()) {
+			if (entity.key() != null) {
+				byKey.put(entity.type() + ":" + entity.key(), entity.xmlId());
+			}
+		}
+		Map<String, String> ids = new HashMap<>();
+		for (Entity entity : older.entities().values()) {
+			String match = entity.key() == null ? null : byKey.get(entity.type() + ":" + entity.key());
+			if (match != null && !match.equals(entity.xmlId())) {
+				ids.put(entity.xmlId(), match);
+			}
+		}
+		ids.putAll(issueIds(newer, older, ids));
+		if (ids.isEmpty()) {
+			return older;
+		}
+		Map<String, Entity> entities = new LinkedHashMap<>();
+		for (Entity entity : older.entities().values()) {
+			String xmlId = ids.getOrDefault(entity.xmlId(), entity.xmlId());
+			Map<String, Link> links = new LinkedHashMap<>();
+			for (Link link : entity.links().values()) {
+				String target = ids.getOrDefault(link.targetId(), link.targetId());
+				String key = link.key().substring(0, link.key().length() - link.targetId().length())
+						+ target;
+				links.put(key, new Link(key, target, link.label()));
+			}
+			Set<String> annotationIds = new LinkedHashSet<>();
+			entity.annotationIds().forEach(id -> annotationIds.add(ids.getOrDefault(id, id)));
+			Long id = xmlId.equals(entity.xmlId()) ? entity.id() : numericId(xmlId);
+			entities.put(xmlId, new Entity(xmlId, entity.type(), id, entity.name(),
+					entity.text(), entity.reviewStatus(), links, annotationIds, entity.key()));
+		}
+		Map<String, Issue> issues = new LinkedHashMap<>();
+		for (Issue issue : older.issues().values()) {
+			String xmlId = ids.getOrDefault(issue.xmlId(), issue.xmlId());
+			issues.put(xmlId, new Issue(xmlId, issue.id(), issue.text(), issue.resolved()));
+		}
+		return new Export(entities, issues);
+	}
+
+	/**
+	 * The issues the two exports have under different ids, older to newer: the same text on the same
+	 * entities, else the same text on one of them.
+	 */
+	private static Map<String, String> issueIds(Export newer, Export older,
+			Map<String, String> entityIds) {
+		Map<String, Set<String>> onInNewer = entitiesByIssue(newer, Map.of());
+		Map<String, Set<String>> onInOlder = entitiesByIssue(older, entityIds);
+		List<Issue> unmatchedNewer = new ArrayList<>(newer.issues().values());
+		unmatchedNewer.removeIf(issue -> older.issues().containsKey(issue.xmlId()));
+		List<Issue> unmatchedOlder = new ArrayList<>(older.issues().values());
+		unmatchedOlder.removeIf(issue -> newer.issues().containsKey(issue.xmlId()));
+		Map<String, String> ids = new HashMap<>();
+		for (boolean sameEntities : new boolean[] { true, false }) {
+			for (Iterator<Issue> i = unmatchedOlder.iterator(); i.hasNext();) {
+				Issue before = i.next();
+				Set<String> beforeOn = onInOlder.getOrDefault(before.xmlId(), Set.of());
+				for (Iterator<Issue> j = unmatchedNewer.iterator(); j.hasNext();) {
+					Issue after = j.next();
+					Set<String> afterOn = onInNewer.getOrDefault(after.xmlId(), Set.of());
+					if (Objects.equals(before.text(), after.text()) && (sameEntities
+							? beforeOn.equals(afterOn) : !Collections.disjoint(beforeOn, afterOn))) {
+						ids.put(before.xmlId(), after.xmlId());
+						i.remove();
+						j.remove();
+						break;
+					}
+				}
+			}
+		}
+		return ids;
+	}
+
+	/** Which entities each issue is on, by export id, renamed by {@code ids}. */
+	private static Map<String, Set<String>> entitiesByIssue(Export export, Map<String, String> ids) {
+		Map<String, Set<String>> on = new HashMap<>();
+		for (Entity entity : export.entities().values()) {
+			for (String annotationId : entity.annotationIds()) {
+				on.computeIfAbsent(annotationId, id -> new HashSet<>())
+						.add(ids.getOrDefault(entity.xmlId(), entity.xmlId()));
+			}
+		}
+		return on;
 	}
 
 	// ---- entities ---------------------------------------------------------------------------

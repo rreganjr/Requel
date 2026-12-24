@@ -21,6 +21,7 @@
 package com.rreganjr.requel.project.impl.repository.jpa;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -247,6 +248,59 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 			return new HashSet<Step>(query.getResultList());
 		} catch (Exception e) {
 			throw convertException(e, Step.class, null, EntityExceptionActionType.Reading);
+		}
+	}
+
+	/** How many ids go in one statement. */
+	private static final int ID_BATCH = 500;
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public void deletePlainSteps(ProjectOrDomain projectOrDomain) {
+		try {
+			// The whole of every list, not just the plain steps' places: a list that keeps a
+			// sub-scenario at its old position would load with gaps where the steps were.
+			getEntityManager().flush();
+			getEntityManager().createNativeQuery("DELETE FROM scenario_steps WHERE scenario_id IN"
+					+ " (SELECT id FROM scenarios WHERE projectordomain_id = :projectId)")
+					.setParameter("projectId", projectOrDomain.getId()).executeUpdate();
+			List<Long> all = getEntityManager().createQuery("select step.id from StepImpl step"
+					+ " where step.projectOrDomain = :projectOrDomain and type(step) = StepImpl")
+					.setParameter("projectOrDomain", projectOrDomain).getResultList();
+			for (int from = 0; from < all.size(); from += ID_BATCH) {
+				List<Long> ids = all.subList(from, Math.min(from + ID_BATCH, all.size()));
+				getEntityManager().createNativeQuery("DELETE FROM scenario_steps WHERE step_id IN (:ids)")
+						.setParameter("ids", ids).executeUpdate();
+				getEntityManager().createNativeQuery("DELETE FROM terms_referers"
+						+ " WHERE referer_type = :type AND referer_id IN (:ids)")
+						.setParameter("type", Step.class.getName()).setParameter("ids", ids)
+						.executeUpdate();
+				// HQL, which also clears the steps' own join tables.
+				getEntityManager().createQuery("delete from StepImpl step where step.id in (:ids)")
+						.setParameter("ids", ids).executeUpdate();
+			}
+		} catch (Exception e) {
+			throw convertException(e, Step.class, null, EntityExceptionActionType.Deleting);
+		}
+	}
+
+	@Override
+	public void restoreCreationDates(
+			java.util.Map<Class<?>, java.util.Map<java.util.Date, List<Long>>> idsByDate) {
+		try {
+			getEntityManager().flush();
+			idsByDate.forEach((type, dates) -> dates.forEach((date, all) -> {
+				for (int from = 0; from < all.size(); from += ID_BATCH) {
+					getEntityManager().createQuery("update " + type.getName()
+							+ " e set e.dateCreated = :date where e.id in (:ids)")
+							.setFlushMode(jakarta.persistence.FlushModeType.COMMIT)
+							.setParameter("date", date, jakarta.persistence.TemporalType.TIMESTAMP)
+							.setParameter("ids", all.subList(from, Math.min(from + ID_BATCH, all.size())))
+							.executeUpdate();
+				}
+			}));
+		} catch (Exception e) {
+			throw convertException(e, null, null, EntityExceptionActionType.Updating);
 		}
 	}
 

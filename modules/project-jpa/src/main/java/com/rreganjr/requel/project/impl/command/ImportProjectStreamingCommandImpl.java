@@ -38,6 +38,7 @@ import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.ProjectScopedCommand;
 import com.rreganjr.requel.project.command.ImportProjectCommand;
 import com.rreganjr.requel.project.command.ProjectAnalysisRequestSource;
+import com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand.DroppedStakeholderLinks;
 import com.rreganjr.requel.project.exception.NoSuchProjectException;
 import com.rreganjr.requel.project.command.ProjectCommandFactory;
 import com.rreganjr.requel.project.command.EditReportGeneratorCommand;
@@ -110,6 +111,10 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
     private String name;
     private Project project;
     private boolean analysisEnabled = false;
+    /** #610: the settings to take from a baseline restored over its project; null for an import. */
+    private Set<com.rreganjr.requel.project.RestorePart> restoreParts;
+    private final List<String> skippedStakeholders = new java.util.ArrayList<>();
+    private final List<DroppedStakeholderLinks> droppedStakeholderLinks = new java.util.ArrayList<>();
 
     @Autowired
     public ImportProjectStreamingCommandImpl(AssistantFacade assistantManager,
@@ -173,17 +178,19 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
 
         ProjectImpl targetProject;
         if (project instanceof ProjectImpl existingProject) {
-            // #500: keep the project as it was before this import writes over it.
-            if (baselineRecorder != null) {
+            // #500: keep the project as it was before this import writes over it. A restore (#610)
+            // has taken its own, before it deleted the content.
+            if (baselineRecorder != null && !isRestore()) {
                 baselineRecorder.take(existingProject,
                         com.rreganjr.requel.project.BaselineTrigger.PRE_IMPORT, null, createdBy);
             }
             targetProject = existingProject;
-            if (metadata.organizationName() != null) {
+            if (metadata.organizationName() != null
+                    && restores(com.rreganjr.requel.project.RestorePart.ORGANIZATION)) {
                 Organization resolvedOrg = resolveProjectOrganization(createdBy, metadata.organizationName());
                 targetProject.setOrganization(resolvedOrg);
             }
-            if (metadata.description() != null) {
+            if (metadata.description() != null || isRestore()) {
                 targetProject.setText(metadata.description());
             }
         } else {
@@ -210,6 +217,17 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                 new com.rreganjr.requel.project.imports.ProjectPositionAssembler(getUserRepository(), createdBy);
         AnnotationAssembler annotationAssembler = new AnnotationAssembler(getUserRepository(), createdBy, targetProject,
                 annotationLinks);
+
+        // Users before anything they created, so each item keeps its creator (#610: the items above
+        // the stakeholders used to come back as the importing user's).
+        com.rreganjr.requel.utils.jaxb.imports.StakeholderStaxImporter.StakeholderReadResult stakeholders =
+                stakeholderStaxImporter.readStakeholders(new ByteArrayInputStream(xmlBytes));
+        Set<String> goneAccounts = Set.of();
+        if (isRestore()) {
+            goneAccounts = registerBaselineUsers(stakeholders, xmlBytes, unitOfWork);
+        } else {
+            stakeholders.users().forEach(draft -> userAssembler.assemble(draft, unitOfWork));
+        }
 
         List<GlossaryTermImportDraft> glossaryDrafts =
                 glossaryTermStaxImporter.readTerms(new ByteArrayInputStream(xmlBytes));
@@ -282,14 +300,18 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             recordAnnotationLinks(annotationLinks, story, draft.getAnnotationExternalIds());
         });
 
-        // Import stakeholders/users early for createdBy resolution in remaining parts.
-        com.rreganjr.requel.utils.jaxb.imports.StakeholderStaxImporter.StakeholderReadResult stakeholders =
-                stakeholderStaxImporter.readStakeholders(new ByteArrayInputStream(xmlBytes));
-        stakeholders.users().forEach(draft -> userAssembler.assemble(draft, unitOfWork));
-        stakeholders.stakeholders().forEach(draft -> {
-            var stakeholder = stakeholderAssembler.assemble(draft, unitOfWork);
-            recordAnnotationLinks(annotationLinks, stakeholder, draft.getAnnotationExternalIds());
-        });
+        if (isRestore()) {
+            restoreStakeholders(stakeholders, goneAccounts, stakeholderAssembler, annotationLinks,
+                    targetProject, unitOfWork);
+        } else {
+            stakeholders.stakeholders().forEach(draft -> {
+                var stakeholder = stakeholderAssembler.assemble(draft, unitOfWork);
+                recordAnnotationLinks(annotationLinks, stakeholder, draft.getAnnotationExternalIds());
+            });
+        }
+        if (restores(com.rreganjr.requel.project.RestorePart.STAKEHOLDERS)) {
+            importTeams(xmlBytes, targetProject, unitOfWork, createdBy);
+        }
 
         // Import scenarios (steps).
         List<com.rreganjr.requel.imports.project.ScenarioImportDraft> scenarioDrafts =
@@ -338,17 +360,24 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
 
         // Import annotations (notes/issues) with positions already cached.
         var annotationDrafts = annotationStaxImporter.readAnnotations(new ByteArrayInputStream(xmlBytes));
-        annotationDrafts.forEach(draft -> annotationAssembler.assemble(draft, unitOfWork));
+        annotationDrafts.stream()
+                // #610: one whose only place was a stakeholder that wasn't restored has nowhere to go
+                .filter(draft -> !isRestore() || annotationLinks.hasLinks(draft.getExternalId()))
+                .forEach(draft -> annotationAssembler.assemble(draft, unitOfWork));
 
-        addUserAsStakeholder(targetProject, createdBy, createdBy);
-        try {
-            // The assistant holds its own, narrower set rather than the creator's full matrix
-            // (issue #302), and holds exactly that set: a project imported over an existing one
-            // can carry an assistant row this path over-granted before #302.
-            addUserAsStakeholder(targetProject, getUserRepository().findUserByUsername(User.ASSISTANT_USERNAME),
-                    createdBy, getProjectRepository().findAssistantStakeholderPermissions(), true);
-        } catch (NoSuchUserException e) {
-            log.warn("The assistant user doesn't exist and could not be added as a stakeholder to " + targetProject.getName());
+        if (!isRestore()) { // #610: a restore gives nobody access they didn't have
+            addUserAsStakeholder(targetProject, createdBy, createdBy);
+        }
+        if (restores(com.rreganjr.requel.project.RestorePart.STAKEHOLDERS)) {
+            try {
+                // The assistant holds its own, narrower set rather than the creator's full matrix
+                // (issue #302), and holds exactly that set: a project imported over an existing one
+                // can carry an assistant row this path over-granted before #302.
+                addUserAsStakeholder(targetProject, getUserRepository().findUserByUsername(User.ASSISTANT_USERNAME),
+                        createdBy, getProjectRepository().findAssistantStakeholderPermissions(), true);
+            } catch (NoSuchUserException e) {
+                log.warn("The assistant user doesn't exist and could not be added as a stakeholder to " + targetProject.getName());
+            }
         }
         targetProject.getStakeholders().forEach(stakeholder -> {
             try {
@@ -363,7 +392,9 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             }
         });
 
-        addMissingBuiltinReportGenerators(targetProject, createdBy);
+        if (!isRestore()) { // #610: the baseline has the reports the project had
+            addMissingBuiltinReportGenerators(targetProject, createdBy);
+        }
 
         setProject(getProjectRepository().persist(targetProject));
 
@@ -375,7 +406,9 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         // transformator instead of trusting the one in the file, and is idempotent, so re-importing
         // a project over itself does not duplicate its dictionary.
         Long importedProjectId = targetProject.getId();
-        if (importedProjectId != null) {
+        if (!restores(com.rreganjr.requel.project.RestorePart.DICTIONARY)) {
+            log.debug("The project keeps its own dictionary words.");
+        } else if (importedProjectId != null) {
             for (com.rreganjr.requel.imports.project.DictionaryWordImportDraft draft
                     : dictionaryWordStaxImporter.readWords(new ByteArrayInputStream(xmlBytes))) {
                 if (StringUtils.hasText(draft.getLemma())) {
@@ -389,7 +422,9 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
 
         // Issue #320: the project's ignored findings, after the persist for the same reason as the
         // dictionary words: they are keyed by the new ids of the project, the entity and the issue.
-        importIgnoredFindings(xmlBytes, targetProject, unitOfWork, createdBy);
+        if (restores(com.rreganjr.requel.project.RestorePart.IGNORED_FINDINGS)) {
+            importIgnoredFindings(xmlBytes, targetProject, unitOfWork, createdBy);
+        }
 
         // #516: the domains the project had, whether or not this server has them
         importAppliedDomains(xmlBytes, targetProject, createdBy);
@@ -400,7 +435,9 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
 
         // Issue #371: the project's own assistant definitions, switched off until someone turns
         // each one on.
-        importAssistantDefinitions(xmlBytes, targetProject, createdBy);
+        if (restores(com.rreganjr.requel.project.RestorePart.AI_DEFINITIONS)) {
+            importAssistantDefinitions(xmlBytes, targetProject, createdBy);
+        }
 
         // Import tag assignments (issue #112, Phase 5) AFTER the project and its entities are
         // persisted, so the tag @ManyToAny never references a transient entity. Entities are resolved
@@ -409,8 +446,216 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         var tagAssignments = tagStaxImporter.readTagAssignments(new ByteArrayInputStream(xmlBytes));
         for (com.rreganjr.requel.utils.jaxb.imports.TagAssignmentImportXml ta : tagAssignments) {
             com.rreganjr.requel.tagging.Taggable taggable = resolveTaggable(ta, targetProject, unitOfWork);
-            if (taggable != null) {
+            if (taggable != null && !keptStakeholders.contains(taggable)) {
                 tagImportHandler.assignImportedTag(taggable, ta.getToken(), createdBy);
+            }
+        }
+        if (isRestore()) {
+            restoreCreationDates(xmlBytes, unitOfWork);
+        }
+    }
+
+    private User userNamed(String username) {
+        try {
+            return StringUtils.hasText(username) ? getUserRepository().findUserByUsername(username) : null;
+        } catch (NoSuchUserException e) {
+            return null;
+        }
+    }
+
+    /** #610: whether this is a baseline going back over its own project. */
+    private boolean isRestore() {
+        return restoreParts != null;
+    }
+
+    /** Whether to read this part of the file: always in an import, when asked in a restore. */
+    private boolean restores(com.rreganjr.requel.project.RestorePart part) {
+        return restoreParts == null || restoreParts.contains(part);
+    }
+
+    /** #610: the stakeholders the project kept, which keep their own annotations and tags. */
+    private final Set<Object> keptStakeholders =
+            java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
+    /** #610: a user's id in an export. */
+    private static final java.util.regex.Pattern USER_EXPORT_ID =
+            java.util.regex.Pattern.compile("USR_(\\d{1,18})");
+
+    /**
+     * #610: the accounts the baseline names, for the items' creators and for the stakeholders. None
+     * is created. A creator who wasn't a stakeholder is only an id in the file, which is an account
+     * here, because the baseline was taken on this server.
+     *
+     * @return the usernames of the baseline's stakeholders that no longer have an account
+     */
+    private Set<String> registerBaselineUsers(
+            com.rreganjr.requel.utils.jaxb.imports.StakeholderStaxImporter.StakeholderReadResult file,
+            byte[] xmlBytes, ImportUnitOfWork unitOfWork) {
+        Set<String> gone = new java.util.HashSet<>();
+        file.users().forEach(draft -> {
+            try {
+                register(unitOfWork, draft.getExternalId(),
+                        getUserRepository().findUserByUsername(draft.getUsername()));
+            } catch (NoSuchUserException e) {
+                log.info("The user " + draft.getUsername() + " in the baseline no longer exists.");
+                gone.add(draft.getUsername());
+            }
+        });
+        Set<String> creators = new java.util.TreeSet<>();
+        eachElement(xmlBytes, reader -> {
+            String createdBy = reader.getAttributeValue(null, "createdBy");
+            if (createdBy != null) {
+                creators.add(createdBy);
+            }
+        });
+        for (String externalId : creators) {
+            java.util.regex.Matcher id = USER_EXPORT_ID.matcher(externalId);
+            if (id.matches() && unitOfWork.resolve(User.class, externalId).isEmpty()) {
+                try {
+                    register(unitOfWork, externalId,
+                            getUserRepository().findUserById(Long.valueOf(id.group(1))));
+                } catch (NoSuchUserException e) {
+                    log.info("The creator " + externalId + " in the baseline no longer exists.");
+                }
+            }
+        }
+        return gone;
+    }
+
+    private static void register(ImportUnitOfWork unitOfWork, String externalId,
+            com.rreganjr.requel.user.User user) {
+        unitOfWork.register(com.rreganjr.requel.user.User.class, externalId, user);
+        unitOfWork.register(User.class, externalId, user);
+    }
+
+    private void eachElement(byte[] xmlBytes, java.util.function.Consumer<XMLStreamReader> visitor) {
+        try {
+            XMLStreamReader reader = SecureXml.createStreamReader(new ByteArrayInputStream(xmlBytes));
+            while (reader.hasNext()) {
+                if (reader.next() == XMLStreamConstants.START_ELEMENT
+                        && PROJECT_NS.equals(reader.getNamespaceURI())) {
+                    visitor.accept(reader);
+                }
+            }
+            reader.close();
+        } catch (XMLStreamException e) {
+            throw new ImportException("Unable to read the baseline", e);
+        }
+    }
+
+    /**
+     * #610: when each item, annotation and position was created. They are new rows, but not new
+     * items. An argument and a relation between goals keep their creator and not their date: the
+     * file has no way to find the new row by.
+     */
+    private void restoreCreationDates(byte[] xmlBytes, ImportUnitOfWork unitOfWork) {
+        getProjectRepository().flush();
+        java.util.Map<Class<?>, java.util.Map<java.util.Date, List<Long>>> idsByDate =
+                new java.util.LinkedHashMap<>();
+        eachElement(xmlBytes, reader -> {
+            java.util.Date created = parseExportDate(reader.getAttributeValue(null, "dateCreated"));
+            Object row = created == null ? null : rowOf(reader, unitOfWork);
+            Long id = row instanceof com.rreganjr.requel.project.ProjectOrDomainEntity entity
+                    ? entity.getId()
+                    : row instanceof com.rreganjr.requel.annotation.Annotation annotation
+                            ? annotation.getId()
+                    : row instanceof com.rreganjr.requel.annotation.impl.PositionImpl position
+                            ? position.getId() : null;
+            if (id != null) {
+                idsByDate.computeIfAbsent(row.getClass(), type -> new java.util.LinkedHashMap<>())
+                        .computeIfAbsent(created, date -> new java.util.ArrayList<>()).add(id);
+            }
+        });
+        getProjectRepository().restoreCreationDates(idsByDate);
+    }
+
+    private static Object rowOf(XMLStreamReader reader, ImportUnitOfWork unitOfWork) {
+        String key = reader.getAttributeValue(null, "key");
+        if (StringUtils.hasText(key)) {
+            return unitOfWork.resolve(com.rreganjr.requel.project.Keyed.class, key).orElse(null);
+        }
+        String id = reader.getAttributeValue(null, "id");
+        return unitOfWork.resolve(com.rreganjr.requel.annotation.Annotation.class, id)
+                .map(Object.class::cast)
+                .or(() -> unitOfWork.resolve(com.rreganjr.requel.annotation.impl.PositionImpl.class, id))
+                .orElse(null);
+    }
+
+    /**
+     * #610: the baseline's stakeholders. One still in the project (every one of them, unless the
+     * stakeholders are being restored; then only the user running the restore) stays as it is and
+     * gets the goals the baseline gave it. The others are created when stakeholders are being
+     * restored, except for a user whose account no longer exists.
+     */
+    private void restoreStakeholders(
+            com.rreganjr.requel.utils.jaxb.imports.StakeholderStaxImporter.StakeholderReadResult file,
+            Set<String> goneAccounts, StakeholderAssembler assembler, AnnotationLinkRegistry annotationLinks,
+            ProjectImpl targetProject, ImportUnitOfWork unitOfWork) {
+        List<Stakeholder> inProject = List.copyOf(targetProject.getStakeholders());
+        java.util.Map<String, String> usernames = new java.util.HashMap<>();
+        file.users().forEach(draft -> usernames.put(draft.getExternalId(), draft.getUsername()));
+        for (com.rreganjr.requel.imports.project.StakeholderImportDraft draft : file.stakeholders()) {
+            String username = usernames.get(draft.getUserExternalId());
+            String label = draft.isUserStakeholder() ? username : draft.getName();
+            Stakeholder kept = findInProject(inProject, draft, username);
+            if (kept != null) {
+                unitOfWork.register(Stakeholder.class, draft.getExternalId(), kept);
+                keptStakeholders.add(kept);
+                assembler.attachGoals(kept, draft, unitOfWork);
+                continue;
+            }
+            boolean accountGone = draft.isUserStakeholder() && goneAccounts.contains(username);
+            if (restores(com.rreganjr.requel.project.RestorePart.STAKEHOLDERS) && !accountGone) {
+                Stakeholder restored = assembler.assemble(draft, unitOfWork);
+                recordAnnotationLinks(annotationLinks, restored, draft.getAnnotationExternalIds());
+                continue;
+            }
+            if (restores(com.rreganjr.requel.project.RestorePart.STAKEHOLDERS)) {
+                skippedStakeholders.add(label);
+            }
+            List<String> goals = draft.getGoalExternalIds().stream()
+                    .map(id -> unitOfWork.resolve(com.rreganjr.requel.project.Goal.class, id))
+                    .flatMap(java.util.Optional::stream)
+                    .map(com.rreganjr.requel.project.Goal::getName).sorted().toList();
+            if (!goals.isEmpty()) {
+                droppedStakeholderLinks.add(new DroppedStakeholderLinks(label, goals));
+            }
+        }
+    }
+
+    /** By key, which survives a rename; else by user, or by name for one without an account. */
+    private static Stakeholder findInProject(List<Stakeholder> inProject,
+            com.rreganjr.requel.imports.project.StakeholderImportDraft draft, String username) {
+        for (Stakeholder candidate : inProject) {
+            if (draft.getEntityKey() != null
+                    && draft.getEntityKey().equals(candidate.getEntityKey())) {
+                return candidate;
+            }
+        }
+        for (Stakeholder candidate : inProject) {
+            if (candidate instanceof UserStakeholder user ? draft.isUserStakeholder()
+                    && user.getUser() != null && user.getUser().getUsername().equalsIgnoreCase(username)
+                    : draft.isNonUserStakeholder() && candidate.getName() != null
+                            && candidate.getName().equalsIgnoreCase(draft.getName())) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /** #610: the teams and who is in them, which the import used to drop. */
+    private void importTeams(byte[] xmlBytes, ProjectImpl targetProject, ImportUnitOfWork unitOfWork,
+            User createdBy) {
+        for (var draft : new com.rreganjr.requel.utils.jaxb.imports.TeamStaxImporter()
+                .readTeams(new ByteArrayInputStream(xmlBytes))) {
+            com.rreganjr.requel.project.ProjectTeam team = targetProject.getTeams().stream()
+                    .filter(existing -> existing.getName().equalsIgnoreCase(draft.name())).findFirst()
+                    .orElseGet(() -> new com.rreganjr.requel.project.impl.ProjectTeamImpl(
+                            targetProject, createdBy, draft.name()));
+            for (String memberId : draft.memberExternalIds()) {
+                unitOfWork.resolve(Stakeholder.class, memberId)
+                        .filter(UserStakeholderImpl.class::isInstance).map(UserStakeholderImpl.class::cast)
+                        .ifPresent(member -> member.setTeam(team));
             }
         }
     }
@@ -455,7 +700,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                         + String.join("; ", problems));
                 continue;
             }
-            if (getAssistantSettingsStore() != null) {
+            // #610: a restore leaves the switches to the restore command; they aren't in a baseline.
+            if (getAssistantSettingsStore() != null && !isRestore()) {
                 getAssistantSettingsStore().setEnabled(targetProject.getId(), xml.getKey().strip(),
                         false, createdBy);
             }
@@ -498,10 +744,15 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                         .resolve(com.rreganjr.requel.annotation.Annotation.class, xml.getAnnotationRef())
                         .map(com.rreganjr.requel.annotation.Annotation::getId).orElse(null);
             }
-            getIgnoredFindingStore().record(new com.rreganjr.requel.project.IgnoredFindingStore.Spec(
-                    targetProject.getId(), xml.getEntityType(), target.getId(), xml.getAssistant(),
-                    xml.getFindingType(), xml.getProperty(), xml.getKeySuffix(), xml.getSubject(),
-                    annotationId), createdBy);
+            com.rreganjr.requel.project.IgnoredFinding recorded = getIgnoredFindingStore().record(
+                    new com.rreganjr.requel.project.IgnoredFindingStore.Spec(targetProject.getId(),
+                            xml.getEntityType(), target.getId(), xml.getAssistant(),
+                            xml.getFindingType(), xml.getProperty(), xml.getKeySuffix(),
+                            xml.getSubject(), annotationId), createdBy);
+            if (isRestore()) { // #610: who ignored it, and when, are the project's own
+                getIgnoredFindingStore().restoreCreated(recorded.getId(),
+                        userNamed(xml.getCreatedBy()), parseExportDate(xml.getDateCreated()));
+            }
         }
     }
 
@@ -980,6 +1231,21 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         // #398: names are saved trimmed. The lookups by name trim what they are given, so a
         // name saved with a trailing space could never be found again (e.g. to relate a goal).
         this.name = (name == null) ? null : name.trim();
+    }
+
+    @Override
+    public void setRestoreParts(Set<com.rreganjr.requel.project.RestorePart> parts) {
+        this.restoreParts = parts == null ? null : Set.copyOf(parts);
+    }
+
+    @Override
+    public List<String> getSkippedStakeholders() {
+        return List.copyOf(skippedStakeholders);
+    }
+
+    @Override
+    public List<DroppedStakeholderLinks> getDroppedStakeholderLinks() {
+        return List.copyOf(droppedStakeholderLinks);
     }
 
     protected boolean isAnalysisEnabled() {

@@ -91,4 +91,49 @@ test.describe('Baselines (#500)', () => {
 
     await page.close();
   });
+
+  // #610: the project goes back to the baseline and keeps its name; the baseline taken first undoes it.
+  test('restore over the project, then undo it', async ({ adminContext, request }) => {
+    const kept = `e2e-restored-${Date.now()}`;
+    const goal = await createGoal(request, PROJECT_NAME, kept, 'Answer within a day.');
+    const page = await adminContext.newPage();
+    await page.goto(`/projects/${enc}/baselines`);
+    await page.getByTestId('baseline-take').click();
+    await page.getByTestId('baseline-name').fill('Before the mistake');
+    await page.getByTestId('baseline-dialog-submit').click();
+    const row = page.getByTestId('baseline-row').filter({ hasText: 'Before the mistake' });
+    await expect(row).toHaveCount(1);
+    await updateGoal(request, goal, kept, 'Answer within a year.');
+    const mistake = `e2e-mistake-${Date.now()}`;
+    await createGoal(request, PROJECT_NAME, mistake, 'Added by mistake.');
+
+    await row.getByTestId('data-table-row-actions').click();
+    await page.getByRole('menuitem', { name: 'Restore over this project' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Restore over this project' });
+    await expect(dialog).toContainText('Before the mistake');
+    await dialog.getByLabel('Stakeholders and project access').check();
+    await expect(dialog.getByTestId('restore-access')).toContainText("Nobody's access changes.");
+    await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(page.getByTestId('baseline-restored')).toContainText('is restored to Before the mistake');
+    await expect(dialog).toHaveCount(0);
+
+    // Comparing the baseline with now finds nothing, though every item is a new row.
+    await row.getByTestId('data-table-row-actions').click();
+    await page.getByRole('menuitem', { name: 'Compare with now' }).click();
+    await expect(page.getByTestId('compare-no-changes')).toBeVisible();
+    await page.goto(`/projects/${enc}/goals`);
+    await expect(page.getByRole('row').filter({ hasText: kept })).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: mistake })).toHaveCount(0);
+
+    // Undo it with the baseline the restore took.
+    await page.goto(`/projects/${enc}/baselines`);
+    const before = page.getByTestId('baseline-row').filter({ hasText: 'Before restore' }).first();
+    await before.getByTestId('data-table-row-actions').click();
+    await page.getByRole('menuitem', { name: 'Restore over this project' }).click();
+    await page.getByTestId('restore-over-submit').click();
+    await expect(page.getByTestId('baseline-restored')).toBeVisible();
+    await page.goto(`/projects/${enc}/goals`);
+    await expect(page.getByRole('row').filter({ hasText: mistake })).toBeVisible();
+    await page.close();
+  });
 });

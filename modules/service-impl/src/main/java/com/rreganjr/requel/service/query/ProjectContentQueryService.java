@@ -27,6 +27,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -182,6 +183,10 @@ public class ProjectContentQueryService {
 		collectScenariosAndSteps(project, scenarios, steps);
 
 		Build build = new Build(mode, staleness(project, scenarios, steps));
+		Set<ProjectOrDomainEntity> tagged = new java.util.LinkedHashSet<>(project.getProjectEntities());
+		tagged.addAll(scenarios);
+		tagged.addAll(steps);
+		build.loadTags(tagged);
 
 		List<StakeholderContentDto> stakeholders = sorted(project.getStakeholders()).stream()
 				.map(s -> build.stakeholder(s)).toList();
@@ -427,6 +432,30 @@ public class ProjectContentQueryService {
 			return new AnnotationsDto(notes, issues);
 		}
 
+		/** The tags on the entities by type and then id; every entity's id is in it (#610). */
+		private final Map<String, Map<Long, List<Tag>>> loadedTags = new HashMap<>();
+
+		/** #610: read the tags in one query for each type, not one for each entity. */
+		private void loadTags(Collection<ProjectOrDomainEntity> entities) {
+			TagRepository tags = tagRepository.getIfAvailable();
+			TaggableTypeRegistry registry = taggableTypeRegistry.getIfAvailable();
+			if (tags == null || registry == null) {
+				return;
+			}
+			Map<String, List<Long>> idsByType = new java.util.TreeMap<>();
+			for (ProjectOrDomainEntity entity : entities) {
+				registry.resolveDiscriminator(ClassUtils.getUserClass(entity))
+						.filter(type -> entity.getId() != null)
+						.ifPresent(type -> idsByType.computeIfAbsent(type, t -> new ArrayList<>())
+								.add(entity.getId()));
+			}
+			idsByType.forEach((type, ids) -> {
+				Map<Long, List<Tag>> byId = new HashMap<>(tags.findTagsOnEntities(type, ids));
+				ids.forEach(id -> byId.putIfAbsent(id, List.of()));
+				loadedTags.put(type, byId);
+			});
+		}
+
 		/** Sorted {@code category:value} tokens; empty without the tagging module. */
 		private List<String> tags(ProjectOrDomainEntity entity) {
 			TagRepository tags = tagRepository.getIfAvailable();
@@ -439,7 +468,10 @@ public class ProjectContentQueryService {
 			if (discriminator == null) {
 				return List.of();
 			}
-			List<Tag> found = tags.findTagsOnEntity(discriminator, entity.getId());
+			List<Tag> found = loadedTags.getOrDefault(discriminator, Map.of()).get(entity.getId());
+			if (found == null) {
+				found = tags.findTagsOnEntity(discriminator, entity.getId());
+			}
 			if (found == null || found.isEmpty()) {
 				return List.of();
 			}

@@ -55,6 +55,12 @@ public interface IgnoredFindingStore {
 	 */
 	IgnoredFinding record(Spec spec, User createdBy);
 
+	/**
+	 * #610: put back who ignored a finding and when, after a restore over the project records it on
+	 * the item's new row. A null leaves what is there.
+	 */
+	void restoreCreated(Long id, User createdBy, java.util.Date dateCreated);
+
 	/** The project's ignores, ordered by entity then subject. */
 	List<IgnoredFinding> list(Long projectId);
 

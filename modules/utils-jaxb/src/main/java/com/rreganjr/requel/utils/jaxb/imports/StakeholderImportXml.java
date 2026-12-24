@@ -46,6 +46,11 @@ public class StakeholderImportXml {
     @XmlElement(name = "user", namespace = "http://www.rreganjr.com/requel")
     private UserImportXml user;
 
+    /** #610: the stakeholder's goals, which the import used to drop. */
+    @XmlElementWrapper(name = "goals", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "goalRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> goalRefs = new ArrayList<>();
+
     @XmlElementWrapper(name = "annotations", namespace = "http://www.rreganjr.com/requel")
     @XmlElement(name = "annotationRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> annotationRefs = new ArrayList<>();
@@ -59,6 +64,7 @@ public class StakeholderImportXml {
     public String getCreatedBy() { return createdBy; }
     public String getEntityKey() { return entityKey; }
     public UserImportXml getUser() { return user; }
+    public List<String> getGoalRefs() { return goalRefs; }
     public List<String> getAnnotationRefs() { return annotationRefs; }
     public List<PermissionXml> getPermissions() { return permissions; }
 

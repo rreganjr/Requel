@@ -242,6 +242,12 @@ public class AbstractJpaRepository extends AbstractRepository {
 		}
 	}
 
+	@Override
+	public void flushAndClear() throws EntityException {
+		flush();
+		entityManager.clear();
+	}
+
 	protected static <T> T attach(EntityManager entityManager, T entity) {
 		if (!entityManager.contains(entity) && (entity != null)) {
 			T original = entity;

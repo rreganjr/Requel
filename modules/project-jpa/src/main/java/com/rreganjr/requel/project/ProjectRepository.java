@@ -20,6 +20,7 @@
  */
 package com.rreganjr.requel.project;
 
+import java.util.List;
 import java.util.Set;
 
 import com.rreganjr.platform.exception.EntityException;
@@ -155,6 +156,23 @@ public interface ProjectRepository extends Repository {
 	 * @return the steps and scenarios whose projectOrDomain is the supplied one
 	 */
 	public Set<Step> findStepsByProjectOrDomain(ProjectOrDomain projectOrDomain);
+
+	/**
+	 * #610: delete every plain step (not a scenario) of a project whose whole content is being
+	 * deleted, with a few statements rather than one command each: every scenario's list of steps,
+	 * the steps' references to glossary terms, and the steps. Their annotations go first. What was already
+	 * loaded is stale afterwards, so the caller clears the session.
+	 */
+	void deletePlainSteps(ProjectOrDomain projectOrDomain);
+
+	/**
+	 * #610: set when rows were created, for a restore, whose rows are new and whose items aren't.
+	 * The date is written once, when a row is inserted, so this is the only way to change it. Rows
+	 * already loaded keep showing the old one.
+	 *
+	 * @param idsByDate the ids to set each date on, by entity class
+	 */
+	void restoreCreationDates(java.util.Map<Class<?>, java.util.Map<java.util.Date, List<Long>>> idsByDate);
 
 	/**
 	 * Whether any scenario other than {@code except} still has {@code step} in its step list

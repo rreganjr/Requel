@@ -60,6 +60,10 @@ public class IgnoredFindingImportXml {
 	@XmlAttribute(name = "createdBy")
 	private String createdBy;
 
+	/** #610: read by a restore over the project, which keeps it. */
+	@XmlAttribute(name = "dateCreated")
+	private String dateCreated;
+
 	public String getEntityType() { return entityType; }
 	public String getEntityRef() { return entityRef; }
 	public String getAssistant() { return assistant; }
@@ -69,4 +73,5 @@ public class IgnoredFindingImportXml {
 	public String getSubject() { return subject; }
 	public String getAnnotationRef() { return annotationRef; }
 	public String getCreatedBy() { return createdBy; }
+	public String getDateCreated() { return dateCreated; }
 }

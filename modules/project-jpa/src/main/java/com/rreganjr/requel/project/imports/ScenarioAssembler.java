@@ -75,17 +75,15 @@ public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft
             // treat step defaults as Primary
             type = ScenarioType.Primary;
         }
-        StepImpl step;
-        if (draft.isScenarioElement()) {
-            ScenarioImpl scenario = new ScenarioImpl(project, createdBy, draft.getName(), draft.getDescription(), type);
+        StepImpl step = draft.isScenarioElement()
+                ? new ScenarioImpl(project, createdBy, draft.getName(), draft.getDescription(), type)
+                : new StepImpl(project, createdBy, draft.getName(), draft.getDescription(), type);
+        EntityKeyImports.apply(step, draft.getEntityKey(), unitOfWork); // #542
+        if (step instanceof ScenarioImpl scenario) {
             ReviewImports.apply(scenario, draft.getReview(), unitOfWork, userRepository); // #501
             unitOfWork.register(ScenarioImpl.class, draft.getExternalId(), scenario);
             unitOfWork.register(com.rreganjr.requel.project.Scenario.class, draft.getExternalId(), scenario);
-            step = scenario;
-        } else {
-            step = new StepImpl(project, createdBy, draft.getName(), draft.getDescription(), type);
         }
-        EntityKeyImports.apply(step, draft.getEntityKey(), unitOfWork); // #542
         applyActorRole(step, draft, unitOfWork);
         unitOfWork.register(StepImpl.class, draft.getExternalId(), step);
         unitOfWork.register(com.rreganjr.requel.project.Step.class, draft.getExternalId(), step);

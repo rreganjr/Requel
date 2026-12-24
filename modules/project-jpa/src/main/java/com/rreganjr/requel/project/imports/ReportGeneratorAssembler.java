@@ -61,7 +61,8 @@ public class ReportGeneratorAssembler implements AggregateAssembler<ReportGenera
         if (draft == null) {
             throw new ImportException("report generator draft is required");
         }
-        ReportGeneratorImpl report = new ReportGeneratorImpl(project, defaultCreatedBy, draft.getName(), draft.getText());
+        ReportGeneratorImpl report = new ReportGeneratorImpl(project, createdBy(draft, unitOfWork),
+                draft.getName(), draft.getText());
         // Issue #275: keep the link to a bundled template this installation has; a key it does
         // not know (an export from a newer Requel) is dropped and the stored text renders.
         if (draft.getBuiltinKey() != null) {
@@ -78,5 +79,10 @@ public class ReportGeneratorAssembler implements AggregateAssembler<ReportGenera
         unitOfWork.register(ReportGeneratorImpl.class, draft.getExternalId(), report);
         unitOfWork.register(com.rreganjr.requel.project.ReportGenerator.class, draft.getExternalId(), report);
         return report;
+    }
+
+    private User createdBy(ReportGeneratorImportDraft draft, ImportUnitOfWork unitOfWork) {
+        return draft.getCreatedByExternalId() == null ? defaultCreatedBy
+                : unitOfWork.resolve(User.class, draft.getCreatedByExternalId()).orElse(defaultCreatedBy);
     }
 }
