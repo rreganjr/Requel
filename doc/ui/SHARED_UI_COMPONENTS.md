@@ -121,8 +121,7 @@ together would otherwise lose the first.
 
 ### Item pages with tabs
 
-A redesigned item's page (#625, the use case first) opens to be read, on tabs, and its form is behind an
-Edit link. `app-entity-editor` holds the tabs:
+A redesigned item's page has tabs (#625, the use case first). `app-entity-editor` holds them:
 
 - `[tabs]="tabs()"`: the key, label and count of each. The shell adds **Notes & issues** last, with the
   item's annotations and sources.
@@ -132,10 +131,21 @@ Edit link. `app-entity-editor` holds the tabs:
 - The tab is in the URL as `tab`; the first one leaves it off. Link to a tab with
   `[routerLink]="[]" [queryParams]="{ tab: 'actors' }" queryParamsHandling="merge"`.
 
-The form is the page with `edit` in the URL, so Back leaves it: pass no tabs, and the shell shows
-`rqEditorBody`. Give the route `runGuardsAndResolvers: whenLeavingTheForm` beside `dirtyCheckGuard`, or
-leaving the form won't ask about unsaved changes. Ignore `edit` for someone who can't edit. Add the type to
-`TABBED_TYPES` in `shared/entity-routes.ts`, so links to its issues open the right tab.
+Add the type to `TABBED_TYPES` in `shared/entity-routes.ts`, so links to its issues open the right tab.
+Put the facts under the title in an `rq-item-summary`, and a tab's sections in an `rq-item-sections`.
+
+There are two places for the form:
+
+- **On the first tab, by permission** (#626, the story), when the item is its own text. Pass `[canEdit]`
+  and give the tab two templates, `rqEditorTab="story" rqEditorTabFor="edit"` with the form and
+  `rqEditorTab="story" rqEditorTabFor="read"` with the static page. Someone who can edit starts on the
+  form. A tab stays built, so what was typed is kept while another is open, and `dirtyCheckGuard` asks
+  when the page is left. Links added on another tab change the item too: warn that it changed elsewhere
+  only when a field of the form did (`warnIfDraftIsBehind` in `story-editor.ts`).
+- **Behind an Edit link** (#625, the use case), when the item is mostly what is linked to it. The form is
+  the page with `edit` in the URL, so Back leaves it: pass no tabs, and the shell shows `rqEditorBody`.
+  Give the route `runGuardsAndResolvers: whenLeavingTheForm` beside `dirtyCheckGuard`, or leaving the form
+  won't ask about unsaved changes. Ignore `edit` for someone who can't edit.
 
 ### Shared page styles
 
@@ -150,9 +160,12 @@ layout; use these for what should look the same on every page.
 | `rq-subheading` | A section inside a panel or strip. |
 | `rq-action-link` | A link or button that leads somewhere, such as "View gaps →". |
 | `rq-panel` / `rq-strip` | A bordered panel / a tinted one. |
+| `rq-form-panel` / `rq-form-head` | A panel with a form in it, and its bar with the heading and Save, which stays in view (#626). |
 | `rq-key` | An entity's key, such as `GO-7Q2K9M`. |
 | `rq-icon-tile` | An item's icon on a tinted tile (#632). Take the icon from `ENTITY_ICONS`. |
 | `rq-item-link` | The link that names an item in a list (#632). |
+| `rq-item-summary` | Under an item's title (#625): its facts (`rq-item-fact`), then `app-review-status` with `rq-item-review`. |
+| `rq-item-sections` | The panels in one of an item's tabs, evenly spaced (#625). |
 | `rq-tabs` / `rq-tab-count` | The tabs of an item's page, and the count in one (#625). `app-entity-editor` renders them. |
 
 ### Feedback & state

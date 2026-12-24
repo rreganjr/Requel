@@ -26,7 +26,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { EmptyStateComponent } from '../../shared/empty-state';
 import { LoadingStateComponent } from '../../shared/loading-state';
 import { AppTagComponent } from '../../shared/app-tag';
-import { entityRoute } from '../../shared/entity-routes';
+import { entityNotesParams, entityRoute } from '../../shared/entity-routes';
 import { BaselineService } from '../../core/baseline.service';
 import { EntityReferenceDto } from '../../models/entity-reference';
 import {
@@ -157,7 +157,7 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
                     <p class="links"><span class="what">On:</span>
                       @for (r of i.on; track r.entityType + r.id; let last = $last) {
                         @if (link(r.entityType, r.id, r.entityKey); as l) {
-                          <a [routerLink]="l">{{ r.name }}</a>
+                          <a [routerLink]="l" [queryParams]="notesParams(r.entityType)">{{ r.name }}</a>
                         } @else {
                           {{ r.name }}
                         }@if (!last) {, }
@@ -254,4 +254,7 @@ export class BaselineCompareComponent implements OnInit {
   link(type: string, id: number | null, entityKey?: string | null): string[] | null {
     return entityRoute(this.projectName, type, id, entityKey);
   }
+
+  /** #626: an issue is on its item's Notes & issues tab, when the item's page has tabs. */
+  readonly notesParams = entityNotesParams;
 }
