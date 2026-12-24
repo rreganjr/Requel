@@ -329,6 +329,9 @@ public interface ProjectCommandFactory extends CommandFactory {
 	/** #500 */
 	public RestoreBaselineCommand newRestoreBaselineCommand();
 
+	/** #610: restore a baseline over the project it was taken of. */
+	RestoreBaselineOverProjectCommand newRestoreBaselineOverProjectCommand();
+
 	/**
 	 * @return a new EditScenarioCommand for creating or editing a scenario.
 	 */

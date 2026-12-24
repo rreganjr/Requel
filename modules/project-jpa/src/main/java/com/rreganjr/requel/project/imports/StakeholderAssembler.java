@@ -103,7 +103,18 @@ public class StakeholderAssembler implements AggregateAssembler<StakeholderImpor
                 ? UserStakeholderImpl.class
                 : NonUserStakeholderImpl.class;
         unitOfWork.register(com.rreganjr.requel.project.Stakeholder.class, draft.getExternalId(), stakeholder);
+        attachGoals(stakeholder, draft, unitOfWork);
         return stakeholder;
+    }
+
+    /** #610: link the stakeholder to the draft's goals, which the import used to drop. */
+    public void attachGoals(com.rreganjr.requel.project.Stakeholder stakeholder,
+            StakeholderImportDraft draft, ImportUnitOfWork unitOfWork) {
+        draft.getGoalExternalIds().forEach(goalId -> unitOfWork
+                .resolve(com.rreganjr.requel.project.Goal.class, goalId).ifPresent(goal -> {
+                    stakeholder.getGoals().add(goal);
+                    goal.getReferers().add(stakeholder);
+                }));
     }
 
     /** #398: before this, an imported user stakeholder came back with no permissions. */

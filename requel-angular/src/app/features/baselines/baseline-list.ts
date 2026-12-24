@@ -35,7 +35,9 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { AppTagComponent } from '../../shared/app-tag';
 import { BaselineService } from '../../core/baseline.service';
 import { PermissionService } from '../../core/permission.service';
-import { BASELINE_TRIGGER_LABELS, BaselineDto } from '../../models/baseline';
+import { ProjectService } from '../../core/project.service';
+import { BASELINE_TRIGGER_LABELS, BaselineDto, RestoreBaselineResultDto } from '../../models/baseline';
+import { RestoreOverDialogComponent } from './restore-over-dialog';
 
 /** A baseline with how it was taken in words, which the table shows and filters by. */
 type BaselineRow = BaselineDto & { takenAs: string };
@@ -45,18 +47,18 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
 
 /**
  * #500: a project's baselines, newest first. Take one, rename, delete, download, restore one as a
- * new project, compare one with now, or select two and compare them.
+ * new project or (#610) over this one, compare one with now, or select two and compare them.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-baseline-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, SubmitErrorComponent, AppTagComponent,
+  imports: [ListPageComponent, AppDataTableComponent, SubmitErrorComponent, AppTagComponent, RestoreOverDialogComponent,
     ButtonModule, DialogModule, InputTextModule, ConfirmDialogModule, FormsModule, DatePipe],
   providers: [ConfirmationService],
   template: `
     <app-list-page title="Baselines" layout="open" [fill]="true" [showSearch]="false"
-                   description="A baseline is a stored copy of the project. Named ones are kept until deleted; daily and before-import ones are kept for a while, then pruned.">
+                   description="A baseline is a stored copy of the project. Named ones are kept until deleted; automatic ones are kept for a while, then pruned.">
       <p-button actions label="Compare" icon="pi pi-arrows-h" severity="secondary" [outlined]="true"
                 data-testid="baseline-compare"
                 [disabled]="selected().length !== 2" (onClick)="compareSelected()"
@@ -66,6 +68,22 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
                   (onClick)="openDialog({ mode: 'take' })" />
       }
       <app-submit-error [message]="errorMessage()" testid="baseline-action-error" />
+      <div role="status">
+        @if (restored(); as r) {
+          <div class="restored" data-testid="baseline-restored">
+            <p>{{ projectName }} is restored to {{ r.label }}. To undo it, restore the newest
+              <strong>Before restore</strong> baseline over the project.</p>
+            @if (r.result.skippedStakeholders.length) {
+              <p data-testid="baseline-restored-skipped">Left out, because they no longer have an account:
+                {{ r.result.skippedStakeholders.join(', ') }}.</p>
+            }
+            @for (links of r.result.droppedStakeholderLinks; track $index) {
+              <p data-testid="baseline-restored-dropped">{{ links.stakeholder }} isn't a stakeholder now, so
+                the link to {{ links.goals.join(', ') }} wasn't restored.</p>
+            }
+          </div>
+        }
+      </div>
 
       <app-data-table scrollHeight="flex" [list]="list" [noun]="['baseline', 'baselines']"
                       [value]="baselines()" [columns]="columns" [loading]="loading()"
@@ -99,6 +117,10 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
         </form>
       </p-dialog>
     }
+    @if (restoringOver(); as b) {
+      <app-restore-over-dialog [projectName]="projectName" [baseline]="b"
+                               (restored)="onRestoredOver(b, $event)" (cancelled)="restoringOver.set(null)" />
+    }
     @if (confirming()) {
       <p-confirmDialog />
     }
@@ -119,6 +141,12 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .name-cell { display: flex; align-items: center; gap: var(--rq-space-3); }
+    .restored {
+      margin-bottom: var(--rq-space-4); padding: var(--rq-space-3) var(--rq-space-4); border-radius: var(--rq-radius-md);
+      background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg);
+    }
+    .restored p { margin: 0; }
+    .restored p + p { margin-top: var(--rq-space-2); }
     .hint { color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-3); }
     .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-3); }
     .field label { font-weight: 600; }
@@ -130,6 +158,7 @@ export class BaselineListComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly service = inject(BaselineService);
   private readonly permissionService = inject(PermissionService);
+  private readonly projectService = inject(ProjectService);
   private readonly confirmationService = inject(ConfirmationService);
 
   /** #632: the filter text and page, kept in the URL. They stay in the server's order, newest first. */
@@ -146,6 +175,12 @@ export class BaselineListComponent implements OnInit {
   readonly dialogError = signal<string | null>(null);
   readonly working = signal(false);
   readonly confirming = signal(false);
+  /** #610: the baseline being restored over the project. */
+  readonly restoringOver = signal<BaselineDto | null>(null);
+  /** #610: what the last restore over the project did. */
+  readonly restored = signal<{ label: string; result: RestoreBaselineResultDto } | null>(null);
+  /** #610: it deletes what the project holds, so it needs what deleting the project does. */
+  readonly canRestoreOver = signal(false);
   dialogName = '';
 
   readonly canEdit = computed(() => this.permissionService.canEdit('Project'));
@@ -164,6 +199,8 @@ export class BaselineListComponent implements OnInit {
     { label: 'Restore as new project', icon: 'pi pi-history',
       command: b => this.openDialog({ mode: 'restore', baseline: b }),
       visible: () => this.permissionService.canCreateProjects },
+    { label: 'Restore over this project', icon: 'pi pi-replay', command: b => this.openRestoreOver(b),
+      visible: () => this.canRestoreOver() },
     { label: 'Delete', icon: 'pi pi-trash', command: b => this.confirmDelete(b), visible: () => this.canEdit() },
   ];
 
@@ -180,7 +217,17 @@ export class BaselineListComponent implements OnInit {
       { field: 'sizeBytes', header: 'Size', cellTemplate: this.sizeCell },
     ];
     void this.permissionService.loadForProject(this.projectName);
+    void this.loadProject();
     void this.load();
+  }
+
+  /** The project says whether the user may delete it, which covers administrators too. */
+  private async loadProject(): Promise<void> {
+    try {
+      this.canRestoreOver.set((await this.projectService.getProject(this.projectName)).canDelete);
+    } catch {
+      this.canRestoreOver.set(false);
+    }
   }
 
   async load(): Promise<void> {
@@ -248,6 +295,20 @@ export class BaselineListComponent implements OnInit {
     this.dialogName = d.mode === 'rename' ? (d.baseline.name ?? '') : '';
     this.dialogError.set(null);
     this.dialog.set(d);
+  }
+
+  openRestoreOver(b: BaselineDto): void {
+    this.restored.set(null);
+    this.restoringOver.set(b);
+  }
+
+  async onRestoredOver(b: BaselineDto, result: RestoreBaselineResultDto): Promise<void> {
+    this.restoringOver.set(null);
+    this.restored.set({ label: this.label(b), result });
+    if (result.restoredParts.includes('STAKEHOLDERS')) {
+      void this.permissionService.loadForProject(this.projectName);
+    }
+    await this.load();
   }
 
   closeDialog(): void {

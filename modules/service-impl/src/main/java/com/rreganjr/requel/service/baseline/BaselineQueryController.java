@@ -62,9 +62,12 @@ public class BaselineQueryController {
 	private final BaselineStore baselineStore;
 	private final BaselineService baselineService;
 	private final CurrentUserResolver currentUserResolver;
+	private final BaselineAccessPreview accessPreview;
 
 	public BaselineQueryController(ProjectRepository projectRepository, BaselineStore baselineStore,
-			BaselineService baselineService, CurrentUserResolver currentUserResolver) {
+			BaselineService baselineService, CurrentUserResolver currentUserResolver,
+			BaselineAccessPreview accessPreview) {
+		this.accessPreview = accessPreview;
 		this.projectRepository = projectRepository;
 		this.baselineStore = baselineStore;
 		this.baselineService = baselineService;
@@ -109,6 +112,25 @@ public class BaselineQueryController {
 			response.setStatus(HttpServletResponse.SC_NOT_FOUND);
 		} catch (AuthorizationException e) {
 			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+		}
+	}
+
+	/**
+	 * #610: GET /api/projects/{name}/baselines/{id}/access-changes — who would gain, lose or change
+	 * access if the baseline's stakeholders were restored over the project.
+	 */
+	@GetMapping("/{name}/baselines/{id}/access-changes")
+	public ResponseEntity<?> accessChanges(@PathVariable String name, @PathVariable Long id) {
+		try {
+			Project project = readableProject(name);
+			byte[] xmlGz = baselineStore.readXmlGz(project.getId(), id)
+					.orElseThrow(BaselineNotFoundException::new);
+			return ResponseEntity.ok(accessPreview.preview(project, currentUserResolver.resolve(),
+					BaselineService.gunzip(xmlGz)));
+		} catch (NoSuchProjectException | BaselineNotFoundException e) {
+			return ResponseEntity.notFound().build();
+		} catch (AuthorizationException e) {
+			return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
 		}
 	}
 

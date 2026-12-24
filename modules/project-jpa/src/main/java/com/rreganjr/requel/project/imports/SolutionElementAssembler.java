@@ -103,8 +103,8 @@ public class SolutionElementAssembler {
                 term.getReferers().add(element);
             });
         }
-        ReviewImports.apply(element, xml.toReviewState(), unitOfWork, userRepository); // #501
         EntityKeyImports.apply(element, xml.getKey(), unitOfWork); // #542
+        ReviewImports.apply(element, xml.toReviewState(), unitOfWork, userRepository); // #501
         if (parent != null) {
             parent.getChildren().add(element);
         }

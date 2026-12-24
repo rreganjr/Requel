@@ -692,6 +692,51 @@ class AssistantRunWorkerTest {
 		});
 	}
 
+	/**
+	 * #610: a restore over the project cancels its runs while it holds the lock the gate waits for.
+	 * The project and the target are still there, so only the run's status stops the findings.
+	 */
+	@Test
+	void discardsFindingsWhenTheRunWasCancelledDuringAnalysis() {
+		InMemoryAssistantRunStore runStore = new InMemoryAssistantRunStore();
+		AssistantRunRecord record = runStore.queueRun(request());
+		RecordingApplicator applicator = new RecordingApplicator();
+		AssistantRunWorker worker = new AssistantRunWorker(runStore,
+				new SimpleAssistantRegistry(List.of(new StringAssistant())), applicator,
+				List.of(new StringTargetLoader()), projectRef -> {
+					assertThat(runStore.cancelForProject(projectRef.entityId(), "restored"))
+							.isEqualTo(1);
+					return AssistantProjectGate.State.OPEN;
+				});
+
+		worker.run(record.runId());
+
+		assertThat(applicator.appliedResults).isEmpty();
+		assertThat(runStore.findRun(record.runId())).hasValueSatisfying(updated -> {
+			assertThat(updated.status()).isEqualTo(AssistantRunStatus.CANCELLED);
+			assertThat(updated.errorSummary()).isEqualTo("restored");
+		});
+	}
+
+	/** #610: a run cancelled while it was queued never starts. */
+	@Test
+	void aRunCancelledWhileQueuedIsNotRun() {
+		InMemoryAssistantRunStore runStore = new InMemoryAssistantRunStore();
+		AssistantRunRecord record = runStore.queueRun(request());
+		assertThat(new AssistantRunCanceller(runStore).cancelRuns(99L, "restored")).isZero();
+		assertThat(new AssistantRunCanceller(runStore).cancelRuns(2L, "restored")).isEqualTo(1);
+		RecordingGate recordingGate = new RecordingGate(AssistantProjectGate.State.OPEN);
+		AssistantRunWorker worker = new AssistantRunWorker(runStore,
+				new SimpleAssistantRegistry(List.of(new StringAssistant())), new RecordingApplicator(),
+				List.of(new StringTargetLoader()), recordingGate);
+
+		worker.run(record.runId());
+
+		assertThat(recordingGate.acquired).isEmpty();
+		assertThat(runStore.findRun(record.runId())).hasValueSatisfying(updated -> assertThat(
+				updated.status()).isEqualTo(AssistantRunStatus.CANCELLED));
+	}
+
 	/** #279: an open gate changes nothing about the happy path. */
 	@Test
 	void appliesWhenTheGateIsOpen() {

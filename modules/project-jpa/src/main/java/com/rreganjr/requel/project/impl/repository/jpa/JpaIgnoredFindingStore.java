@@ -79,6 +79,15 @@ public class JpaIgnoredFindingStore implements IgnoredFindingStore {
 	}
 
 	@Override
+	public void restoreCreated(Long id, User createdBy, java.util.Date dateCreated) {
+		IgnoredFindingImpl ignored = id == null ? null
+				: entityManager.find(IgnoredFindingImpl.class, id);
+		if (ignored != null) {
+			ignored.restoreCreated(createdBy, dateCreated);
+		}
+	}
+
+	@Override
 	@Transactional(propagation = Propagation.REQUIRED, readOnly = true)
 	public List<IgnoredFinding> list(Long projectId) {
 		if (projectId == null) {

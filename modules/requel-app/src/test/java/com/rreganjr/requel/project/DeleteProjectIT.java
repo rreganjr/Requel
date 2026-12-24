@@ -283,6 +283,74 @@ public class DeleteProjectIT extends AbstractIntegrationTestCase {
     }
 
     /**
+     * #610: a sub-scenario among plain steps, in a scenario of its own and in a use case. The plain
+     * steps go first and together; a list left with the sub-scenario at its old position loads with
+     * gaps, and the delete failed on them.
+     */
+    @Test
+    void deleteProjectWithSubScenariosAmongPlainSteps() throws Exception {
+        User admin = getUserRepository().findUserByUsername("admin");
+        long ts = System.currentTimeMillis();
+        String projectName = "del-sub-" + ts;
+        Project project = createProject(admin, projectName);
+        EditScenarioCommand scenario = getProjectCommandFactory().newEditScenarioCommand();
+        scenario.setEditedBy(admin);
+        scenario.setProjectOrDomain(project);
+        scenario.setName("outer-" + ts);
+        scenario.setText("scenario");
+        scenario.setScenarioTypeName(ScenarioType.Primary.name());
+        scenario.setStepCommands(stepsAroundASubScenario(admin, project, "a-" + ts));
+        getCommandHandler().execute(scenario);
+
+        Actor actor = createActor(admin, project, "sub-actor-" + ts);
+        EditUseCaseCommand useCase = getProjectCommandFactory().newEditUseCaseCommand();
+        useCase.setEditedBy(admin);
+        useCase.setProjectOrDomain(project);
+        useCase.setName("sub-usecase-" + ts);
+        useCase.setText("use case");
+        useCase.setPrimaryActorName(actor.getName());
+        useCase.setStepCommands(stepsAroundASubScenario(admin, project, "b-" + ts));
+        getCommandHandler().execute(useCase);
+        assertEquals(9, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM scenarios WHERE projectordomain_id = ?", Integer.class,
+                project.getId()), "precondition: two scenarios, two sub-scenarios and five steps");
+
+        deleteProject(admin, project, null);
+
+        assertThrows(NoSuchProjectException.class,
+                () -> getProjectRepository().findProjectByName(projectName));
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM scenarios WHERE projectordomain_id = ?", Integer.class,
+                project.getId()));
+    }
+
+    /** A plain step, a sub-scenario with (in the use case's) a step of its own, and a plain step. */
+    private List<EditScenarioStepCommand> stepsAroundASubScenario(User actor, Project project,
+            String suffix) {
+        EditScenarioCommand sub = getProjectCommandFactory().newEditScenarioCommand();
+        sub.setEditedBy(actor);
+        sub.setProjectOrDomain(project);
+        sub.setName("sub-" + suffix);
+        sub.setText("sub-scenario");
+        sub.setScenarioTypeName(ScenarioType.Primary.name());
+        sub.setStepCommands(suffix.startsWith("b")
+                ? new ArrayList<>(List.of(plainStep(actor, project, "inner-" + suffix)))
+                : new ArrayList<>());
+        return new ArrayList<>(List.of(plainStep(actor, project, "before-" + suffix), sub,
+                plainStep(actor, project, "after-" + suffix)));
+    }
+
+    private EditScenarioStepCommand plainStep(User actor, Project project, String name) {
+        EditScenarioStepCommand step = getProjectCommandFactory().newEditScenarioStepCommand();
+        step.setEditedBy(actor);
+        step.setProjectOrDomain(project);
+        step.setName(name);
+        step.setText("step");
+        step.setScenarioTypeName(ScenarioType.Primary.name());
+        return step;
+    }
+
+    /**
      * #247: annotations still grouped under the project when the project row goes -
      * findings an assistant filed against an entity deleted before they were applied,
      * or links left dangling by the pre-#247 race - must be deleted with the project.

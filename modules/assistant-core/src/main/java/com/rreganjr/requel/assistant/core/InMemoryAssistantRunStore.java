@@ -168,8 +168,23 @@ public class InMemoryAssistantRunStore implements AssistantRunStore {
 		return Optional.ofNullable(runs.get(runId));
 	}
 
+	@Override
+	public int cancelForProject(Long projectId, String reason) {
+		int cancelled = 0;
+		for (AssistantRunRecord run : List.copyOf(runs.values())) {
+			if (run.request().projectRef() != null
+					&& projectId.equals(run.request().projectRef().entityId())
+					&& (run.status() == AssistantRunStatus.QUEUED
+							|| run.status() == AssistantRunStatus.RUNNING)) {
+				update(run.runId(), AssistantRunStatus.CANCELLED, reason);
+				cancelled++;
+			}
+		}
+		return cancelled;
+	}
+
 	private void update(UUID runId, AssistantRunStatus status, String errorSummary) {
-		runs.computeIfPresent(runId, (id, record) -> record.withStatus(status, clock.instant(),
-				errorSummary));
+		runs.computeIfPresent(runId, (id, record) -> record.status() == AssistantRunStatus.CANCELLED
+				? record : record.withStatus(status, clock.instant(), errorSummary));
 	}
 }

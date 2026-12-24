@@ -21,7 +21,7 @@
 import { EntityReferenceDto } from './entity-reference';
 
 /** #500: what took a baseline. */
-export type BaselineTrigger = 'MANUAL' | 'DAILY' | 'PRE_IMPORT';
+export type BaselineTrigger = 'MANUAL' | 'DAILY' | 'PRE_IMPORT' | 'PRE_RESTORE';
 
 /** #500: a stored copy of a project's XML export. */
 export interface BaselineDto {
@@ -94,6 +94,8 @@ export const BASELINE_DIFF_TYPES: readonly { type: string; label: string }[] = [
   { type: 'Scenario', label: 'Scenarios' },
   { type: 'Step', label: 'Steps' },
   { type: 'GlossaryTerm', label: 'Glossary terms' },
+  { type: 'SolutionElement', label: 'Solution elements' },
+  { type: 'ModelRelationship', label: 'Relationships' },
   { type: 'Stakeholder', label: 'Stakeholders' },
 ];
 
@@ -101,6 +103,7 @@ export const BASELINE_TRIGGER_LABELS: Readonly<Record<BaselineTrigger, string>> 
   MANUAL: 'Manual',
   DAILY: 'Daily',
   PRE_IMPORT: 'Before import',
+  PRE_RESTORE: 'Before restore',
 };
 
 /** How a review status reads (#501's statuses). */
@@ -109,3 +112,42 @@ export const REVIEW_STATUS_LABELS: Readonly<Record<string, string>> = {
   InReview: 'In review',
   Approved: 'Approved',
 };
+
+/** #610: the settings a restore over the project replaces only when asked to. */
+export type RestorePart = 'STAKEHOLDERS' | 'ORGANIZATION' | 'AI_DEFINITIONS' | 'DICTIONARY' | 'IGNORED_FINDINGS';
+
+export const RESTORE_PARTS: readonly { part: RestorePart; label: string }[] = [
+  { part: 'STAKEHOLDERS', label: 'Stakeholders and project access' },
+  { part: 'ORGANIZATION', label: 'Organization' },
+  { part: 'AI_DEFINITIONS', label: 'AI definitions' },
+  { part: 'DICTIONARY', label: 'Project dictionary' },
+  { part: 'IGNORED_FINDINGS', label: 'Ignored findings' },
+];
+
+/** #610: one person whose access restoring a baseline's stakeholders would change. */
+export interface AccessChangeDto {
+  username: string;
+  name: string;
+  change: 'ADDED' | 'REMOVED' | 'CHANGED';
+  permissionsAdded: string[];
+  permissionsRemoved: string[];
+}
+
+export interface BaselineAccessPreviewDto {
+  changes: AccessChangeDto[];
+  /** Usernames in the baseline with no account any more; a restore leaves them out. */
+  missingAccounts: string[];
+  /** Whether the user asking is a stakeholder now; a restore leaves their own access alone. */
+  ownAccessKept: boolean;
+}
+
+/** #610: what a restore over the project did. */
+export interface RestoreBaselineResultDto {
+  projectName: string;
+  preRestoreBaselineId: number;
+  /** How many of each entity type came back, by type name. */
+  restored: Record<string, number>;
+  restoredParts: RestorePart[];
+  skippedStakeholders: string[];
+  droppedStakeholderLinks: { stakeholder: string; goals: string[] }[];
+}

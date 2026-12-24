@@ -45,10 +45,28 @@ import com.rreganjr.requel.tagging.Taggable;
 public class TagImportHandlerImpl implements TagImportHandler {
 
 	private final TagRepository tagRepository;
+	private final com.rreganjr.requel.tagging.spi.TaggableTypeRegistry taggableTypeRegistry;
 
 	@Autowired
-	public TagImportHandlerImpl(TagRepository tagRepository) {
+	public TagImportHandlerImpl(TagRepository tagRepository,
+			com.rreganjr.requel.tagging.spi.TaggableTypeRegistry taggableTypeRegistry) {
 		this.tagRepository = tagRepository;
+		this.taggableTypeRegistry = taggableTypeRegistry;
+	}
+
+	@Override
+	public void clearTags(java.util.Collection<?> taggables) {
+		java.util.Map<String, java.util.List<Long>> idsByType = new java.util.TreeMap<>();
+		for (Object taggable : taggables) {
+			String type = taggableTypeRegistry.resolveDiscriminator(
+					org.springframework.util.ClassUtils.getUserClass(taggable)).orElse(null);
+			Long id = taggable instanceof ProjectOrDomainEntity entity ? entity.getId()
+					: taggable instanceof ProjectOrDomain owner ? owner.getId() : null;
+			if (type != null && id != null) {
+				idsByType.computeIfAbsent(type, t -> new java.util.ArrayList<>()).add(id);
+			}
+		}
+		idsByType.forEach(tagRepository::removeTagsFromEntities);
 	}
 
 	/**

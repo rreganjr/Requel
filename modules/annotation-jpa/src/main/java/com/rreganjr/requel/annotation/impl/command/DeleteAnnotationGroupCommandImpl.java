@@ -52,6 +52,7 @@ public class DeleteAnnotationGroupCommandImpl extends AbstractEditCommand implem
 	private static final Logger log = Logger.getLogger(DeleteAnnotationGroupCommandImpl.class);
 
 	private Object groupingObject;
+	private java.util.Set<Long> keptAnnotationIds = java.util.Set.of();
 
 	/**
 	 * @param commandHandler
@@ -75,10 +76,16 @@ public class DeleteAnnotationGroupCommandImpl extends AbstractEditCommand implem
 	}
 
 	@Override
+	public void setKeptAnnotationIds(java.util.Set<Long> keptAnnotationIds) {
+		this.keptAnnotationIds = keptAnnotationIds == null ? java.util.Set.of() : keptAnnotationIds;
+	}
+
+	@Override
 	public void execute() throws Exception {
 		Object groupingObject = getRepository().get(getGroupingObject());
 		List<Long> annotationIds = getAnnotationRepository()
-				.findAnnotationIdsByGroupingObject(groupingObject);
+				.findAnnotationIdsByGroupingObject(groupingObject).stream()
+				.filter(id -> !keptAnnotationIds.contains(id)).toList();
 		if (annotationIds.isEmpty()) {
 			return;
 		}

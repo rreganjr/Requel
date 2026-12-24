@@ -90,8 +90,8 @@ public class RelationshipAssembler {
                     term.getReferers().add(relationship);
                 });
             }
-            ReviewImports.apply(relationship, xml.toReviewState(), unitOfWork, userRepository); // #501
             EntityKeyImports.apply(relationship, xml.getKey(), unitOfWork); // #542
+            ReviewImports.apply(relationship, xml.toReviewState(), unitOfWork, userRepository); // #501
             project.getModelRelationships().add(relationship);
             if (StringUtils.hasText(xml.getId())) {
                 unitOfWork.register(ModelRelationshipImpl.class, xml.getId(), relationship);
