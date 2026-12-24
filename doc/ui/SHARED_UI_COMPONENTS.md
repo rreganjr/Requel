@@ -119,6 +119,15 @@ it was through `returnToList(router, projectName, 'goals')`. Add a new list to `
 Write query parameters through `ListState` or `QueryStateService`, not `router.navigate`: two writes close
 together would otherwise lose the first.
 
+A list can also have (#635, the baseline history first):
+
+- `[rowGroup]`: the heading each row comes under, such as its month. Sort `value` so that rows with the same
+  heading are together. The heading is repeated at the top of each page.
+- `[rowClass]`: a class for a row, such as one that marks it as chosen.
+- A panel between the filters and the rows, in the `filterPanel` slot, and a line under the rows, in the
+  `tableNote` slot.
+- `ordered` on the column the rows always come in the order of, and `headerHidden` on a column of buttons.
+
 ### Item pages with tabs
 
 A redesigned item's page has tabs (#625, the use case first). `app-entity-editor` holds them:

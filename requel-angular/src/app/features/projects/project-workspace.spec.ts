@@ -265,7 +265,7 @@ describe('ProjectWorkspaceComponent (#154)', () => {
   it('starts Project tools with the three ways to add content, then the other tools in order (#615, #619)', async () => {
     const { el, at } = await shown();
     expect(Array.from(el.querySelectorAll('.tool-name')).map(n => n.textContent)).toEqual(['Import from a document',
-      'Expand from an idea', 'Add a domain', 'Export project XML', 'Baselines', 'Assistants', 'Corpus analysis',
+      'Expand from an idea', 'Add a domain', 'Export project XML', 'Baseline history', 'Assistants', 'Corpus analysis',
       'References', 'Project notes & issues']);
     expect(at('workspace-import')!.getAttribute('href')).toBe('/projects/Acme/imports');
     expect(at('workspace-import-idea')!.getAttribute('href')).toBe('/projects/Acme/imports?mode=idea');

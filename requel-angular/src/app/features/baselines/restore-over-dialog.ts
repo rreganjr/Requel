@@ -44,9 +44,11 @@ const LISTED_PERMISSIONS = 6;
   selector: 'app-restore-over-dialog',
   standalone: true,
   imports: [ButtonModule, CheckboxModule, DialogModule, DatePipe, FormsModule, SubmitErrorComponent],
+  // The dialog's own handling of Escape can't be turned off while it is open, so a restore would be hidden (#635).
+  host: { '(document:keydown.escape)': 'cancel()' },
   template: `
     <p-dialog [visible]="true" (visibleChange)="!$event && cancel()" [modal]="true" [focusOnShow]="true"
-              [closable]="!working()" [closeOnEscape]="!working()" header="Restore over this project"
+              [closable]="!working()" [closeOnEscape]="false" header="Restore over this project"
               closeAriaLabel="Close" [style]="{ width: '36rem' }" [breakpoints]="{ '640px': '95vw' }">
       <form (ngSubmit)="submit()" data-testid="restore-over-dialog">
         <p>The requirements in <strong>{{ projectName() }}</strong> go back to

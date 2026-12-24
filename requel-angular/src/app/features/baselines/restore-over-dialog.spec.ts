@@ -197,11 +197,19 @@ describe('RestoreOverDialogComponent (#610)', () => {
     const fixture = await open();
     const cancelled = vi.fn();
     fixture.componentInstance.cancelled.subscribe(cancelled);
+    const escape = async () => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await flush();
+      fixture.detectChanges();
+    };
     fixture.componentInstance.working.set(true);
     fixture.componentInstance.cancel();
+    await escape();
     expect(cancelled).not.toHaveBeenCalled();
+    // Still there, to show how the restore went.
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     fixture.componentInstance.working.set(false);
-    fixture.componentInstance.cancel();
+    await escape();
     expect(cancelled).toHaveBeenCalledOnce();
     fixture.destroy();
   });
