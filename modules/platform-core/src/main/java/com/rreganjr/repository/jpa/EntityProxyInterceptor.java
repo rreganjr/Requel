@@ -140,6 +140,19 @@ public class EntityProxyInterceptor implements MethodInterceptor {
 	}
 
 	/**
+	 * #659: give an entity proxy a newer version of its entity, in place of the one it has cached.
+	 *
+	 * @param proxy an entity proxy; anything else is left alone
+	 * @param entity the same entity, just read
+	 */
+	public static void replaceEntity(Object proxy, Object entity) {
+		if (proxy instanceof Factory factory
+				&& factory.getCallback(0) instanceof EntityProxyInterceptor interceptor) {
+			interceptor.setEntity(entity);
+		}
+	}
+
+	/**
 	 * @param possibleProxy
 	 * @return true if possibleProxy is an EntityProxy
 	 */

@@ -20,11 +20,14 @@
  */
 package com.rreganjr.command;
 
-import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 import jakarta.persistence.OptimisticLockException;
 
 import org.apache.log4j.Logger;
+import org.hibernate.PessimisticLockException;
 import org.hibernate.StaleObjectStateException;
 import org.hibernate.exception.LockAcquisitionException;
 import org.springframework.dao.CannotAcquireLockException;
@@ -32,31 +35,67 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.rreganjr.platform.exception.EntityException;
-import com.rreganjr.repository.Repository;
 import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.platform.exception.StaleVersionException;
-import com.rreganjr.validator.EntityValidationException;
+import com.rreganjr.repository.jpa.ForeignKeyFailures;
 
 /**
- * A command handler that wraps another command handler and traps exceptions
- * related to locking and re-executes the original command in the wrapped
- * handler.
- * 
+ * A command handler that wraps another command handler and runs the command again when another
+ * transaction got in its way. Each attempt is a new transaction on the current data, started from
+ * the command as it was sent ({@link CommandState}).
+ * <p>
+ * #659: a race is not the same as a stale version. If the caller sent an old version, the command
+ * refuses it with {@link StaleVersionException} and that is final (#345). After a race the caller's
+ * version may still be current, and the next attempt checks it again. A {@link RetryGuard} can keep
+ * other transactions out while it does.
+ *
  * @author ron
  */
 public class RetryOnLockFailuresCommandHandler implements CommandHandler {
 	private static final Logger log = Logger.getLogger(RetryOnLockFailuresCommandHandler.class);
 
+	/** Attempts in all, the same as an assistant run's apply phase (#495). */
+	static final int ATTEMPTS = 3;
+
+	/** How a retry waits for the other transaction; replaced by tests so they don't sleep. */
+	interface Backoff {
+		void pause(int attempt) throws InterruptedException;
+	}
+
+	/** 50-200 ms, longer for each attempt, as #495 does. */
+	private static final Backoff RANDOM_PAUSE = attempt ->
+			Thread.sleep(ThreadLocalRandom.current().nextLong(50L * attempt, 100L * attempt + 101L));
+
+	/** What this thread's next command transaction does first; see {@link #takeFirstInTransaction}. */
+	private static final ThreadLocal<Runnable> FIRST_IN_TRANSACTION = new ThreadLocal<>();
+
 	private final CommandHandler commandHandler;
-	private final Repository repository;
+	private final RetryGuard retryGuard;
+	private final Backoff backoff;
 
 	/**
 	 * @param commandHandler
-	 * @param repository
+	 * @param retryGuard
 	 */
-	public RetryOnLockFailuresCommandHandler(CommandHandler commandHandler, Repository repository) {
+	public RetryOnLockFailuresCommandHandler(CommandHandler commandHandler, RetryGuard retryGuard) {
+		this(commandHandler, retryGuard, RANDOM_PAUSE);
+	}
+
+	RetryOnLockFailuresCommandHandler(CommandHandler commandHandler, RetryGuard retryGuard,
+			Backoff backoff) {
 		this.commandHandler = commandHandler;
-		this.repository = repository;
+		this.retryGuard = retryGuard;
+		this.backoff = backoff;
+	}
+
+	/**
+	 * For the handler that starts the transaction: what to do first in it, or null. Handed out once,
+	 * so the commands nested in the retried one, which join its transaction, don't repeat it.
+	 */
+	static Runnable takeFirstInTransaction() {
+		Runnable first = FIRST_IN_TRANSACTION.get();
+		FIRST_IN_TRANSACTION.remove();
+		return first;
 	}
 
 	public <T extends Command> T execute(T command) throws Exception {
@@ -71,173 +110,119 @@ public class RetryOnLockFailuresCommandHandler implements CommandHandler {
 		if (TransactionSynchronizationManager.isActualTransactionActive()) {
 			return commandHandler.execute(command);
 		}
-		int retries = 0;
-		Throwable[] thrown = new Throwable[3];
+		CommandState asSent = CommandState.of(command);
+		List<String> failures = new ArrayList<>();
+		Runnable first = null;
 		while (true) {
 			try {
-				T returnCommand = commandHandler.execute(command);
-				if ((retries > 0) && log.isInfoEnabled()) {
-					StringBuilder sb = new StringBuilder();
-					sb.append(getCommandInterfaceName(command.getClass()));
-					sb.append(" succeeded after retry: ");
-					for (int i = 0; i < retries; i++) {
-						sb.append("thrown[");
-						sb.append(i);
-						sb.append("]: ");
-						sb.append(thrown[i]);
-						sb.append(" ");
-					}
-					log.info(sb.toString());
+				T returnCommand = attempt(command, first);
+				if (!failures.isEmpty()) {
+					log.info(getCommandInterfaceName(command.getClass())
+							+ " succeeded after retry: " + String.join("; ", failures));
 				}
 				return returnCommand;
-			} catch (EntityValidationException e) {
-				// the command failed during valdation, don't retry
-				throw e;
-			} catch (StaleVersionException e) {
-				// #345: the caller's version is out of date; it stays out of date on every retry.
-				throw e;
-			} catch (EntityLockException e) {
-				thrown[retries] = e;
-				retries++;
-				if (retries > 2) {
-					throw e;
-				} else {
-					log.info(getCommandInterfaceName(command.getClass())
-							+ " failed due to a failure to get a lock, retrying attempt: "
-							+ retries);
-				}
-			} catch (EntityException e) {
-				if (isEntityKeyClash(e) && retries < 2) {
-					// #542: two entities drew the same random key (the repository maps the
-					// violation to a uniqueness conflict). The retry runs the command in a fresh
-					// transaction, which builds the entity again and draws a new key.
-					thrown[retries] = e;
-					retries++;
-					log.info(getCommandInterfaceName(command.getClass())
-							+ " drew an entity key already in use, retrying attempt: " + retries);
-					continue;
-				}
-				// the command failed during valdation, don't retry
-				throw e;
-			} catch (LockAcquisitionException e) {
-				// must catch hibernate and/or spring exceptions
-				// because they are thrown from the commit and not
-				// wrapped by the exception adapters on the repositories
-				thrown[retries] = e;
-				retries++;
-				if (retries > 2) {
-					throw e;
-				} else {
-					log.info(getCommandInterfaceName(command.getClass())
-							+ " failed due to a failure to get a lock: "
-							+ e.getClass().getSimpleName() + ", retrying attempt: " + retries);
-				}
-			} catch (CannotAcquireLockException e) {
-				// must catch hibernate and/or spring exceptions
-				// because they are thrown from the commit and not
-				// wrapped by the exception adapters on the repositories
-				thrown[retries] = e;
-				retries++;
-				if (retries > 2) {
-					throw e;
-				} else {
-					log.info(getCommandInterfaceName(command.getClass())
-							+ " failed due to a failure to get a lock: "
-							+ e.getClass().getSimpleName() + ", retrying attempt: " + retries);
-				}
-			} catch (OptimisticLockException e) {
-				// must catch hibernate and/or spring exceptions
-				// because they are thrown from the commit and not
-				// wrapped by the exception adapters on the repositories
-
-				// TODO: this is mostly likely caused by the object being edited
-				// by the command as the command reloads indirect objects.
-				// Ideally we could check to see if the object properties being
-				// changed were changed in another transaction, and if not
-				// reload the object and rerun the command, otherwise fail
-				thrown[retries] = e;
-				retries++;
-				if (retries > 2) {
-					throw e;
-				} else {
-					Object entity = e.getEntity();
-					if (entity != null) {
-						log.info(getCommandInterfaceName(command.getClass())
-								+ " failed due to a stale object: " + entity
-								+ ", retrying attempt: " + retries);
-
-						Object updatedEntity = repository.get(entity);
-						// figure out what changed
-
-						// get the setter on the command and pass the updated
-						// object
-						for (Method method : getCommandInterface(command.getClass())
-								.getDeclaredMethods()) {
-							log.info(method.toGenericString());
-							if ((method.getParameterTypes().length == 1)
-									&& method.getParameterTypes()[0].isAssignableFrom(entity
-											.getClass())) {
-								method.setAccessible(true);
-								method.invoke(command, updatedEntity);
-								break;
-							}
-						}
-					} else {
-						log.error(e + " the entity was null in the exception and could "
-								+ "not be recovered.", e);
-					}
-				}
-			} catch (StaleObjectStateException e) {
-				// must catch hibernate and/or spring exceptions
-				// because they are thrown from the commit and not
-				// wrapped by the exception adapters on the repositories
-
-				// TODO: this is mostly likely caused by the object being edited
-				// by the command as the command reloads indirect objects.
-				// Ideally we could check to see if the object properties being
-				// changed were changed in another transaction, and if not
-				// reload the object and rerun the command, otherwise fail
-				thrown[retries] = e;
-				retries++;
-				if (retries > 2) {
-					throw e;
-				} else {
-					log.info(getCommandInterfaceName(command.getClass())
-							+ " failed due to a stale object: " + e.getEntityName() + "#"
-							+ e.getIdentifier() + ", retrying attempt: " + retries);
-				}
-            } catch (ObjectOptimisticLockingFailureException e) {
-				// must catch hibernate and/or spring exceptions
-				// because they are thrown from the commit and not
-				// wrapped by the exception adapters on the repositories
-
-				// TODO: this is mostly likely caused by the object being edited
-				// by the command as the command reloads indirect objects.
-				// Ideally we could check to see if the object properties being
-				// changed were changed in another transaction, and if not
-				// reload the object and rerun the command, otherwise fail
-				thrown[retries] = e;
-				retries++;
-				if (retries > 2) {
-					throw e;
-				} else {
-					log.info(getCommandInterfaceName(command.getClass())
-							+ " failed due to a stale object: " + e.getPersistentClassName() + "#"
-							+ e.getIdentifier() + ", retrying attempt: " + retries);
-				}
 			} catch (Exception e) {
-				if (isEntityKeyClash(e) && retries < 2) {
-					// #542: as above, for a clash raised at commit rather than by the repository.
-					thrown[retries] = e;
-					retries++;
-					log.info(getCommandInterfaceName(command.getClass())
-							+ " drew an entity key already in use, retrying attempt: " + retries);
-					continue;
+				String reason = retryReason(e);
+				if (reason == null) {
+					if (!(e instanceof EntityException)) {
+						log.error("unhandled exception in command handler: " + e, e);
+					}
+					throw e;
 				}
-				log.error("unhandled exception in command handler: " + e, e);
-				throw e;
+				failures.add("attempt " + (failures.size() + 1) + ": " + describe(e));
+				if (failures.size() >= ATTEMPTS || !asSent.isRepeatable()) {
+					log.warn(getCommandInterfaceName(command.getClass()) + " gave up after "
+							+ failures.size() + " attempt(s), it " + reason + ": " + describe(e));
+					throw e;
+				}
+				log.info(getCommandInterfaceName(command.getClass()) + " " + reason + " ("
+						+ describe(e) + "), retrying attempt: " + failures.size());
+				try {
+					backoff.pause(failures.size());
+				} catch (InterruptedException interrupted) {
+					Thread.currentThread().interrupt();
+					throw e;
+				}
+				first = startAgain(command, asSent);
 			}
 		}
+	}
+
+	/**
+	 * Put the command back as it was sent, holding current entities.
+	 *
+	 * @return what the next attempt does first in its transaction, or null. The entities are read twice:
+	 *         now for the authorization check, which comes before the transaction, and again with the
+	 *         lock held, since another save may have changed them while the command waited for it.
+	 */
+	private Runnable startAgain(Command command, CommandState asSent) {
+		asSent.restore();
+		retryGuard.forget();
+		asSent.reread(retryGuard::current);
+		Runnable lock = retryGuard.lock(command);
+		return lock == null ? null : () -> {
+			lock.run();
+			retryGuard.forget();
+			asSent.reread(retryGuard::current);
+		};
+	}
+
+	private <T extends Command> T attempt(T command, Runnable first) throws Exception {
+		FIRST_IN_TRANSACTION.set(first);
+		try {
+			return commandHandler.execute(command);
+		} finally {
+			// still there if the attempt failed before its transaction started
+			FIRST_IN_TRANSACTION.remove();
+		}
+	}
+
+	/**
+	 * Why running the command again can succeed, for the log, or null when it can't.
+	 */
+	private static String retryReason(Exception e) {
+		if (e instanceof StaleVersionException) {
+			// #345: the caller's version is out of date; it stays out of date on every retry.
+			return null;
+		}
+		if (isLockWaitTimeout(e)) {
+			// The caller has already waited as long as the database allows (50 s on MySQL).
+			return null;
+		}
+		// The adapters turn all of these into an EntityLockException. The others are here for a
+		// chain without the exception mapping handler.
+		if (e instanceof EntityLockException || e instanceof LockAcquisitionException
+				|| e instanceof CannotAcquireLockException || e instanceof OptimisticLockException
+				|| e instanceof StaleObjectStateException
+				|| e instanceof ObjectOptimisticLockingFailureException) {
+			return "lost a race with another transaction";
+		}
+		if (isEntityKeyClash(e)) {
+			// #542: two entities drew the same random key. The retry builds the entity again and
+			// draws a new one.
+			return "drew an entity key already in use";
+		}
+		if (ForeignKeyFailures.isForeignKeyFailure(e)) {
+			// #659: a row that refers to this one was saved, or one it refers to was deleted, after
+			// the command read its data. If it wasn't a race, the last attempt reports it.
+			return "broke a foreign key";
+		}
+		return null;
+	}
+
+	private static boolean isLockWaitTimeout(Throwable thrown) {
+		for (Throwable t = thrown; t != null; t = t.getCause() == t ? null : t.getCause()) {
+			if (t instanceof PessimisticLockException) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** The exception and, for one of ours, the database's own reason for it. */
+	private static String describe(Exception e) {
+		return (e instanceof EntityException && e.getCause() != null) ? e + " Cause: " + e.getCause()
+				: e.toString();
 	}
 
 	/**

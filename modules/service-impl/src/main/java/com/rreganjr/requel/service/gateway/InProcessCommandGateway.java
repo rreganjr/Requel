@@ -22,7 +22,7 @@ package com.rreganjr.requel.service.gateway;
 
 import com.rreganjr.requel.service.command.NotFoundInputException;
 import com.rreganjr.platform.exception.UniquenessConflictException;
-import com.rreganjr.platform.exception.StaleVersionException;
+import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rreganjr.command.Command;
@@ -135,9 +135,10 @@ public class InProcessCommandGateway implements CommandGateway {
                     e.getMessage());
             throw new GatewayException(GatewayException.Kind.NOT_FOUND,
                     "Command '" + commandType + "': " + e.getMessage(), e);
-        } catch (UniquenessConflictException | StaleVersionException e) {
-            // #345: a value that must be unique is taken, or the caller's version is stale. The
-            // caller can fix either, so CONFLICT (HTTP 409) rather than EXECUTION_ERROR.
+        } catch (UniquenessConflictException | EntityLockException e) {
+            // #345: a value that must be unique is taken, or the caller's version is stale. #659: or
+            // the command kept losing a race with another transaction. The caller can fix the first
+            // two and try the last again, so CONFLICT (HTTP 409) rather than EXECUTION_ERROR.
             log.debug("Gateway command '{}' conflicted: {}", commandType, e.getMessage());
             throw new GatewayException(GatewayException.Kind.CONFLICT,
                     "Command '" + commandType + "' conflicts with the current state: "

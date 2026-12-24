@@ -41,8 +41,7 @@ class RetryableApplyFailureTest {
 	void lostRacesAreRetryable() {
 		assertThat(RetryableApplyFailure.isRetryable(EntityLockException.staleEntity(Object.class,
 				null, EntityExceptionActionType.Updating))).isTrue();
-		assertThat(RetryableApplyFailure.isRetryable(EntityLockException.deadlock(Object.class,
-				null, EntityExceptionActionType.Updating))).isTrue();
+		assertThat(RetryableApplyFailure.isRetryable(EntityLockException.concurrentUpdate(null, Object.class, null, EntityExceptionActionType.Updating))).isTrue();
 		assertThat(RetryableApplyFailure.isRetryable(new CannotAcquireLockException("deadlock")))
 				.isTrue();
 		assertThat(RetryableApplyFailure.isRetryable(

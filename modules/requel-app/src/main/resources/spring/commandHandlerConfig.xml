@@ -66,7 +66,8 @@
 							</bean>
 						</constructor-arg>
 						<constructor-arg index="1">
-							<ref bean="projectRepository"/>
+							<!-- #659: a retry waits for the assistants instead of racing them again -->
+							<ref bean="projectRetryGuard"/>
 						</constructor-arg>
 					</bean>
 				</constructor-arg>
