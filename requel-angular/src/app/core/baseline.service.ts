@@ -25,12 +25,13 @@ import { projectApiUrl } from './api-url';
 import { CommandService } from './command.service';
 import { CommandResult } from '../models/command';
 import { ProjectDto } from '../models/project';
-import { BaselineAccessPreviewDto, BaselineDiffDto, BaselineDto, RestoreBaselineResultDto, RestorePart } from '../models/baseline';
+import { BaselineAccessPreviewDto, BaselineDiffDto, BaselineDto, BaselineHistoryImportDto, RestoreBaselineResultDto, RestorePart } from '../models/baseline';
 
 /**
  * #500: a project's baselines. The reads are REST; taking, renaming, deleting and restoring are
- * commands. Taking, renaming and deleting need Project[Edit]; restoring as a new project needs the
- * createProjects role permission, and restoring over the project needs Project[Delete].
+ * commands. Taking, renaming and deleting, and importing the history (#649), need Project[Edit];
+ * restoring as a new project needs the createProjects role permission, and restoring over the
+ * project needs Project[Delete].
  */
 @Injectable({ providedIn: 'root' })
 export class BaselineService {
@@ -52,6 +53,22 @@ export class BaselineService {
   download(projectName: string, id: number): Promise<Blob> {
     return firstValueFrom(this.http.get(projectApiUrl(projectName, 'baselines', id, 'xml'),
       { responseType: 'blob' }));
+  }
+
+  /** #649: every baseline and its metadata, as one zip. */
+  exportHistory(projectName: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(projectApiUrl(projectName, 'baselines', 'archive'),
+      { responseType: 'blob' }));
+  }
+
+  /**
+   * #649: import an archive from exportHistory. One of a project with another name is refused with
+   * the code OTHER_PROJECT unless `confirmOtherProject`.
+   */
+  importHistory(projectName: string, archive: File,
+    confirmOtherProject = false): Promise<CommandResult<BaselineHistoryImportDto>> {
+    return this.commandService.executeWithFile<BaselineHistoryImportDto>('ImportBaselineHistory',
+      { projectName, confirmOtherProject }, archive);
   }
 
   take(projectName: string, name: string): Promise<CommandResult<BaselineDto>> {

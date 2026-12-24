@@ -42,7 +42,19 @@ public interface Baseline {
 	/** Who took it, or null for the daily job (and for a user since removed). */
 	User getCreatedBy();
 
+	/**
+	 * #649: the username of who took it, kept as text for a user since removed and, on an imported
+	 * baseline, one who has no account here. Null for the daily job.
+	 */
+	String getCreatedByName();
+
 	Date getDateCreated();
+
+	/**
+	 * #649: when it was imported from a baseline history archive, or null when it was taken here.
+	 * The user ids in an imported one's XML may be another server's.
+	 */
+	Date getDateImported();
 
 	/** The Emit fingerprint (#275) of the project when the baseline was taken. */
 	String getContentFingerprint();

@@ -426,9 +426,11 @@ class QueryCommandsTest {
         QueryGateway gw = mock(QueryGateway.class);
         when(gw.listBaselines("Demo")).thenReturn(List.of(
                 new com.rreganjr.requel.service.api.dto.BaselineDto(3L, null, "DAILY", null,
-                        new java.util.Date(0), "abc", 4096L),
+                        new java.util.Date(0), "abc", 4096L, null, null),
                 new com.rreganjr.requel.service.api.dto.BaselineDto(2L, "Signed off", "MANUAL", "Ron",
-                        new java.util.Date(0), "def", 900L)));
+                        new java.util.Date(0), "def", 900L, "ron", null),
+                new com.rreganjr.requel.service.api.dto.BaselineDto(1L, null, "PRE_IMPORT", null,
+                        new java.util.Date(0), "ghi", 800L, "ana", new java.util.Date(0))));
         BaselinesCommand cmd = new BaselinesCommand();
         cmd.parent = parent(OutputFormat.TEXT);
         cmd.queryOverride = gw;
@@ -437,7 +439,8 @@ class QueryCommandsTest {
         String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
 
         assertThat(out).contains("#3").contains("Automatic  (DAILY, 4096 bytes)")
-                .contains("Signed off  (MANUAL, Ron, 900 bytes)");
+                .contains("Signed off  (MANUAL, Ron, 900 bytes)")
+                .contains("Automatic  (PRE_IMPORT, ana, 800 bytes, imported)");
     }
 
     @Test

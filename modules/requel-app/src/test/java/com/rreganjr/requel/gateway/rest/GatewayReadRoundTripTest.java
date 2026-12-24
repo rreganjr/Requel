@@ -20,22 +20,29 @@
  */
 package com.rreganjr.requel.gateway.rest;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-
-import java.util.List;
-import java.util.Map;
-import java.util.function.Consumer;
-
-import org.junit.jupiter.api.Test;
-import org.springframework.test.web.client.MockMvcClientHttpRequestFactory;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.client.RestClient;
 
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.service.gateway.GatewayQueryController;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.client.MockMvcClientHttpRequestFactory;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Issue #565: the CLI's reads and the server's gateway endpoints agree. Each read goes from the
@@ -98,5 +105,28 @@ class GatewayReadRoundTripTest {
 
             read.call().accept(verify(server));
         }
+    }
+
+    /** #649: the history is a file, so it is streamed rather than read as JSON. */
+    @Test
+    void theBaselineHistoryIsStreamedAndARefusalKeepsItsStatus() throws Exception {
+        QueryGateway server = mock(QueryGateway.class);
+        doAnswer(call -> {
+            call.getArgument(1, java.io.OutputStream.class).write(new byte[] { 'P', 'K', 3 });
+            return null;
+        }).when(server).exportBaselineHistory(eq("My Demo"), any());
+        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "no")).when(server)
+                .exportBaselineHistory(eq("Secret"), any());
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new GatewayQueryController(server)).build();
+        RestQueryGateway client = new RestQueryGateway(RestClient.builder()
+                .requestFactory(new MockMvcClientHttpRequestFactory(mvc)).build());
+
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        client.exportBaselineHistory("My Demo", out);
+        assertThat(out.toByteArray()).containsExactly('P', 'K', 3);
+
+        assertThatThrownBy(() -> client.exportBaselineHistory("Secret", out))
+                .isInstanceOfSatisfying(RestClientResponseException.class,
+                        e -> assertThat(e.getStatusCode().value()).isEqualTo(403));
     }
 }

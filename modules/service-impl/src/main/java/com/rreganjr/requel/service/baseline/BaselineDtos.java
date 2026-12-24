@@ -40,7 +40,8 @@ public final class BaselineDtos {
 		return new BaselineDto(baseline.getId(), baseline.getName(), baseline.getTrigger().name(),
 				baseline.getCreatedBy() != null ? baseline.getCreatedBy().getDisplayName() : null,
 				baseline.getDateCreated(), baseline.getContentFingerprint(),
-				baseline.getSizeBytes());
+				baseline.getSizeBytes(), baseline.getCreatedByName(),
+				baseline.getDateImported());
 	}
 
 	/** #610: what a restore over the project did. */

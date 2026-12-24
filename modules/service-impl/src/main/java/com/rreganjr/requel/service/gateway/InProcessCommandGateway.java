@@ -106,7 +106,11 @@ public class InProcessCommandGateway implements CommandGateway {
 
         // 5. Create, execute through the shared handler chain, and extract the result DTO.
         try {
-            Command command = apiCommandFactory.newCommand(commandType, boundInput);
+            if (request.file() != null && !apiCommandFactory.acceptsFile(commandType)) {
+                throw new IllegalArgumentException("it doesn't take a file");
+            }
+            Command command = apiCommandFactory.newCommand(commandType, boundInput,
+                    request.file() == null ? null : new GatewayMultipartFile(request.file()));
             commandHandler.execute(command);
             Object result = apiCommandFactory.extractResult(commandType, command);
             Object secondaryResult = apiCommandFactory.extractSecondaryResult(commandType, command);
@@ -119,6 +123,9 @@ public class InProcessCommandGateway implements CommandGateway {
             throw new GatewayException(GatewayException.Kind.UNAUTHORIZED, e.getMessage(), e);
         } catch (GatewayException e) {
             throw e;
+        } catch (com.rreganjr.requel.service.baseline.OtherProjectArchiveException e) {
+            // #649: the caller can confirm it and send the archive again.
+            throw new GatewayException(GatewayException.Kind.CONFLICT, e.getMessage(), e);
         } catch (EntityValidationException e) {
             // Bean-validation failures reach here from two places: the input DTO, validated by
             // CommandInputValidator before the command is built (#171), and the entity, validated
@@ -143,7 +150,8 @@ public class InProcessCommandGateway implements CommandGateway {
             throw new GatewayException(GatewayException.Kind.CONFLICT,
                     "Command '" + commandType + "' conflicts with the current state: "
                             + e.getMessage(), e);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | com.rreganjr.requel.imports.ImportException e) {
+            // #649: a file the import refuses is the caller's input too, as on /api/commands.
             // A malformed value thrown from a registration input applicator while the command is
             // built (an unknown entity type, a user stakeholder id given to EditNonUserStakeholder).
             // Unknown ids are NotFoundInputException, handled above. INVALID_INPUT rather than

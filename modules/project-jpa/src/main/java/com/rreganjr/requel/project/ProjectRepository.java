@@ -158,6 +158,15 @@ public interface ProjectRepository extends Repository {
 	public Set<Step> findStepsByProjectOrDomain(ProjectOrDomain projectOrDomain);
 
 	/**
+	 * #649: lock the project's row, as {@link #lockForUpdate} does, without reading the project
+	 * first. On MySQL the first plain read fixes what a transaction sees, so one that comes before
+	 * the lock would hide what the lock's last holder committed.
+	 *
+	 * @return false if there is no such project any more
+	 */
+	boolean lockProject(Long projectId);
+
+	/**
 	 * #610: delete every plain step (not a scenario) of a project whose whole content is being
 	 * deleted, with a few statements rather than one command each: every scenario's list of steps,
 	 * the steps' references to glossary terms, and the steps. Their annotations go first. What was already

@@ -63,11 +63,13 @@ public class BaselineQueryController {
 	private final BaselineService baselineService;
 	private final CurrentUserResolver currentUserResolver;
 	private final BaselineAccessPreview accessPreview;
+	private final BaselineHistoryService historyService;
 
 	public BaselineQueryController(ProjectRepository projectRepository, BaselineStore baselineStore,
 			BaselineService baselineService, CurrentUserResolver currentUserResolver,
-			BaselineAccessPreview accessPreview) {
+			BaselineAccessPreview accessPreview, BaselineHistoryService historyService) {
 		this.accessPreview = accessPreview;
+		this.historyService = historyService;
 		this.projectRepository = projectRepository;
 		this.baselineStore = baselineStore;
 		this.baselineService = baselineService;
@@ -113,6 +115,28 @@ public class BaselineQueryController {
 		} catch (AuthorizationException e) {
 			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
 		}
+	}
+
+	/** #649: GET /api/projects/{name}/baselines/archive — every baseline, as one zip. */
+	@GetMapping("/{name}/baselines/archive")
+	public void downloadHistory(@PathVariable String name, HttpServletResponse response)
+			throws java.io.IOException {
+		try {
+			Project project = readableProject(name);
+			response.setContentType("application/zip");
+			response.setHeader("Content-Disposition", "attachment; filename=\""
+					+ (project.getName() + "-baselines").replaceAll("[^a-zA-Z0-9._-]", "_") + ".zip\"");
+			historyService.export(project, response.getOutputStream());
+		} catch (NoSuchProjectException e) {
+			response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+		} catch (AuthorizationException e) {
+			response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+		}
+	}
+
+	/** #649: the same archive, for the gateway. */
+	public void writeHistory(String name, java.io.OutputStream out) throws java.io.IOException {
+		historyService.export(readableProject(name), out);
 	}
 
 	/**

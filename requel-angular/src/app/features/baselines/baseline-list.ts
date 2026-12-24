@@ -26,21 +26,27 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { DialogModule } from '@openng/optimus-ui/dialog';
 import { InputTextModule } from '@openng/optimus-ui/inputtext';
-import { ConfirmationService } from '@openng/optimus-ui/api';
+import { Confirmation, ConfirmationService } from '@openng/optimus-ui/api';
 import { ENTITY_ICONS } from '../../shared/entity-routes';
 import { ListPageComponent } from '../../shared/list-page';
 import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { AppTagComponent } from '../../shared/app-tag';
+import { FileUploadButtonComponent } from '../../shared/file-upload-button';
 import { BaselineService } from '../../core/baseline.service';
+import { safeFileStem, saveBlob } from '../../core/download';
 import { PermissionService } from '../../core/permission.service';
 import { ProjectService } from '../../core/project.service';
-import { BASELINE_TRIGGER_LABELS, BaselineDto, RestoreBaselineResultDto } from '../../models/baseline';
+import { BASELINE_TRIGGER_LABELS, BaselineDto, BaselineHistoryImportDto, RestoreBaselineResultDto } from '../../models/baseline';
 import { RestoreOverDialogComponent } from './restore-over-dialog';
 
-/** A baseline with how it was taken in words, which the table shows and filters by. */
-type BaselineRow = BaselineDto & { takenAs: string };
+/** A baseline with how it was taken, and by whom, in words, which the table shows and filters by. */
+type BaselineRow = BaselineDto & { takenAs: string; by: string };
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 /** What the name dialog is for. */
 type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } | { mode: 'restore'; baseline: BaselineDto };
@@ -48,17 +54,27 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
 /**
  * #500: a project's baselines, newest first. Take one, rename, delete, download, restore one as a
  * new project or (#610) over this one, compare one with now, or select two and compare them.
+ * #649: export them all as one archive, or import one.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-baseline-list',
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, SubmitErrorComponent, AppTagComponent, RestoreOverDialogComponent,
-    ButtonModule, DialogModule, InputTextModule, ConfirmDialogModule, FormsModule, DatePipe],
+    FileUploadButtonComponent,     ButtonModule, DialogModule, InputTextModule, ConfirmDialogModule, FormsModule, DatePipe],
   providers: [ConfirmationService],
   template: `
     <app-list-page title="Baselines" layout="open" [fill]="true" [showSearch]="false"
                    description="A baseline is a stored copy of the project. Named ones are kept until deleted; automatic ones are kept for a while, then pruned.">
+      @if (canEdit()) {
+        <app-file-upload-button actions label="Import history" icon="pi pi-upload" accept=".zip,application/zip"
+                                [outlined]="true" [loading]="importing()"
+                                buttonTestid="baseline-import" inputTestid="baseline-import-file"
+                                (fileSelected)="importHistory($event)" />
+      }
+      <p-button actions label="Export history" icon="pi pi-download" severity="secondary" [outlined]="true"
+                data-testid="baseline-export" [disabled]="!baselines().length" [loading]="exporting()"
+                (onClick)="exportHistory()" />
       <p-button actions label="Compare" icon="pi pi-arrows-h" severity="secondary" [outlined]="true"
                 data-testid="baseline-compare"
                 [disabled]="selected().length !== 2" (onClick)="compareSelected()"
@@ -69,8 +85,23 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
       }
       <app-submit-error [message]="errorMessage()" testid="baseline-action-error" />
       <div role="status">
+        @if (imported(); as i) {
+          <div class="outcome" [class.warn]="i.refused.length" data-testid="baseline-imported">
+            <p>{{ importSummary(i) }}</p>
+            @if (i.toBePruned) {
+              <p data-testid="baseline-imported-pruned">A project keeps {{ i.automaticKept }} automatic baselines, so
+                the next one it takes removes the oldest {{ i.toBePruned }}. Name any you want to keep.</p>
+            }
+            @if (i.refused.length) {
+              <p>Not imported:</p>
+              <ul data-testid="baseline-imported-refused">
+                @for (r of i.refused; track $index) { <li><strong>{{ r.baseline }}</strong>: {{ r.reason }}</li> }
+              </ul>
+            }
+          </div>
+        }
         @if (restored(); as r) {
-          <div class="restored" data-testid="baseline-restored">
+          <div class="outcome" data-testid="baseline-restored">
             <p>{{ projectName }} is restored to {{ r.label }}. To undo it, restore the newest
               <strong>Before restore</strong> baseline over the project.</p>
             @if (r.result.skippedStakeholders.length) {
@@ -88,7 +119,7 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
       <app-data-table scrollHeight="flex" [list]="list" [noun]="['baseline', 'baselines']"
                       [value]="baselines()" [columns]="columns" [loading]="loading()"
                       [loadError]="loadError()" (retry)="load()"
-                      [globalFilterFields]="['name', 'takenAs', 'createdBy']"
+                      [globalFilterFields]="['name', 'takenAs', 'by']"
                       [selectable]="true" (selectionChange)="selected.set($event)"
                       [rowSelectLabel]="rowLabel" [rowLabel]="rowName" [rowClickable]="false" [rowActions]="rowActions"
                       actionsAriaLabel="Baseline actions" testid="baseline" rowTestid="baseline-row"
@@ -107,6 +138,10 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
                    [attr.placeholder]="d.mode === 'restore' ? restorePlaceholder(d.baseline) : null"
                    data-testid="baseline-name" maxlength="255" />
             @if (d.mode === 'restore') {
+              @if (d.baseline.importedAt) {
+                <p class="hint" data-testid="baseline-restore-imported">This baseline was imported from a file on
+                  {{ d.baseline.importedAt | date:'mediumDate' }}, not taken on this server.</p>
+              }
               <small class="hint">Leave empty for "{{ restorePlaceholder(d.baseline) }}". The project itself isn't changed.</small>
             }
           </div>
@@ -132,21 +167,26 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
       } @else {
         <app-tag tone="neutral" label="Automatic" data-testid="baseline-automatic" />
       }
+      @if (b.importedAt) {
+        <app-tag tone="info" label="Imported" data-testid="baseline-imported-tag"
+                 [title]="'Imported from a file ' + (b.importedAt | date:'medium')" />
+      }
       </div>
     </ng-template>
-    <ng-template #byCell let-b>{{ b.createdBy ?? 'Requel' }}</ng-template>
+    <ng-template #byCell let-b>{{ b.by }}</ng-template>
     <ng-template #whenCell let-b>{{ b.createdAt | date:'medium' }}</ng-template>
     <ng-template #sizeCell let-b>{{ size(b.sizeBytes) }}</ng-template>
   `,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .name-cell { display: flex; align-items: center; gap: var(--rq-space-3); }
-    .restored {
+    .outcome {
       margin-bottom: var(--rq-space-4); padding: var(--rq-space-3) var(--rq-space-4); border-radius: var(--rq-radius-md);
       background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg);
     }
-    .restored p { margin: 0; }
-    .restored p + p { margin-top: var(--rq-space-2); }
+    .outcome.warn { background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg); }
+    .outcome p, .outcome ul { margin: 0; }
+    .outcome p + p { margin-top: var(--rq-space-2); }
     .hint { color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-3); }
     .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-3); }
     .field label { font-weight: 600; }
@@ -179,6 +219,10 @@ export class BaselineListComponent implements OnInit {
   readonly restoringOver = signal<BaselineDto | null>(null);
   /** #610: what the last restore over the project did. */
   readonly restored = signal<{ label: string; result: RestoreBaselineResultDto } | null>(null);
+  /** #649: what the last history import did. */
+  readonly imported = signal<BaselineHistoryImportDto | null>(null);
+  readonly importing = signal(false);
+  readonly exporting = signal(false);
   /** #610: it deletes what the project holds, so it needs what deleting the project does. */
   readonly canRestoreOver = signal(false);
   dialogName = '';
@@ -212,7 +256,7 @@ export class BaselineListComponent implements OnInit {
     this.columns = [
       { field: 'name', header: 'Baseline', cellTemplate: this.nameCell },
       { field: 'takenAs', header: 'Taken' },
-      { field: 'createdBy', header: 'By', cellTemplate: this.byCell },
+      { field: 'by', header: 'By', cellTemplate: this.byCell },
       { field: 'createdAt', header: 'When', cellTemplate: this.whenCell },
       { field: 'sizeBytes', header: 'Size', cellTemplate: this.sizeCell },
     ];
@@ -236,7 +280,8 @@ export class BaselineListComponent implements OnInit {
     this.errorMessage.set(null);
     try {
       this.baselines.set((await this.service.list(this.projectName))
-        .map(b => ({ ...b, takenAs: BASELINE_TRIGGER_LABELS[b.trigger] ?? b.trigger })));
+        .map(b => ({ ...b, takenAs: BASELINE_TRIGGER_LABELS[b.trigger] ?? b.trigger,
+          by: b.createdBy ?? b.createdByName ?? 'Requel' })));
       this.selected.set([]);
     } catch {
       this.loadError.set('Failed to load baselines.');
@@ -275,20 +320,61 @@ export class BaselineListComponent implements OnInit {
     this.errorMessage.set(null);
     try {
       const blob = await this.service.download(this.projectName, b.id);
-      const safe = `${this.projectName}-${b.name ?? b.createdAt.slice(0, 16)}`.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${safe}.xml`;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      // Revoke later: revoking at once can cut the download off before the browser copies it.
-      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      saveBlob(blob, `${safeFileStem(`${this.projectName}-${b.name ?? b.createdAt.slice(0, 16)}`)}.xml`);
     } catch {
       this.errorMessage.set('Failed to download the baseline.');
     }
+  }
+
+  async exportHistory(): Promise<void> {
+    this.errorMessage.set(null);
+    this.exporting.set(true);
+    try {
+      saveBlob(await this.service.exportHistory(this.projectName), `${safeFileStem(this.projectName)}-baselines.zip`);
+    } catch {
+      this.errorMessage.set('Failed to export the baseline history.');
+    } finally {
+      this.exporting.set(false);
+    }
+  }
+
+  /** #649: another project's archive is asked about, then sent again confirmed. */
+  async importHistory(archive: File, confirmed = false): Promise<void> {
+    this.confirming.set(false);
+    this.errorMessage.set(null);
+    this.imported.set(null);
+    this.restored.set(null);
+    this.importing.set(true);
+    try {
+      const result = await this.service.importHistory(this.projectName, archive, confirmed);
+      if (result.success && result.entity) {
+        await this.load();
+        this.imported.set(result.entity);
+      } else if (result.code === 'OTHER_PROJECT') {
+        this.ask({
+          header: 'Import another project\'s history?',
+          message: `${result.error} Import it into "${this.projectName}" anyway?`,
+          acceptLabel: 'Import',
+          accept: () => void this.importHistory(archive, true),
+        });
+      } else if (!result.status || result.status === 413) {
+        this.errorMessage.set('The server didn\'t take the archive. It may be larger than the server accepts.');
+      } else {
+        this.errorMessage.set(result.error ?? 'Failed to import the baseline history.');
+      }
+    } finally {
+      this.importing.set(false);
+    }
+  }
+
+  importSummary(i: BaselineHistoryImportDto): string {
+    const count = (n: number): string => `${n} ${n === 1 ? 'baseline' : 'baselines'}`;
+    if (i.imported) {
+      const there = i.alreadyThere ? ` ${i.alreadyThere} ${i.alreadyThere === 1 ? 'was' : 'were'} already here.` : '';
+      return `Imported ${count(i.imported)}.${there}`;
+    }
+    if (i.alreadyThere) return `Nothing to import: ${count(i.alreadyThere)} in the archive, already here.`;
+    return i.refused.length ? 'Nothing was imported.' : 'The archive has no baselines in it.';
   }
 
   openDialog(d: NameDialog): void {
@@ -299,6 +385,7 @@ export class BaselineListComponent implements OnInit {
 
   openRestoreOver(b: BaselineDto): void {
     this.restored.set(null);
+    this.imported.set(null);
     this.restoringOver.set(b);
   }
 
@@ -358,17 +445,27 @@ export class BaselineListComponent implements OnInit {
   }
 
   confirmDelete(b: BaselineDto): void {
-    // The dialog is only rendered while confirming (closed, Optimus UI leaves an unnamed alertdialog
-    // host, which axe flags), so ask once it has rendered and subscribed.
-    this.confirming.set(true);
-    setTimeout(() => this.confirmationService.confirm({
+    this.ask({
       header: 'Delete baseline?',
       message: `Delete "${this.label(b)}"? The project itself isn't changed. This can't be undone.`,
       acceptLabel: 'Delete',
-      rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
       accept: () => void this.delete(b),
+    });
+  }
+
+  /**
+   * The dialog is only rendered while confirming (closed, Optimus UI leaves an unnamed alertdialog
+   * host, which axe flags), so ask once it has rendered and subscribed.
+   */
+  private ask(question: Confirmation): void {
+    this.confirming.set(true);
+    setTimeout(() => this.confirmationService.confirm({
+      rejectLabel: 'Cancel',
       reject: () => this.confirming.set(false),
+      ...question,
+      // The dialog shows this as HTML, and names can come from a file somebody imported.
+      message: escapeHtml(question.message ?? ''),
     }));
   }
 
