@@ -434,18 +434,19 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-review"]')).toBeNull();
   });
 
-  it('shows the blocking and total open counts together, linked to Open issues (#615)', async () => {
+  it('shows the blocking and total open counts together, linked to the issues that block (#615, #622)', async () => {
     httpGet = answer({ '/open-issues': [{ mustBeResolved: true }, { mustBeResolved: false }, { mustBeResolved: true }] });
     const { at, text } = await shown();
-    expect(text('workspace-open-issues')).toBe('2 blocking issues 3 open issues across the project View open issues');
-    expect(at('workspace-open-issues-link')!.getAttribute('href')).toBe('/projects/Acme/open-issues');
+    expect(text('workspace-open-issues')).toBe('2 blocking issues 3 open issues across the project View blocking issues');
+    expect(at('workspace-open-issues-link')!.getAttribute('href')).toBe('/projects/Acme/open-issues?scope=required');
     expect(at('workspace-attention-empty')).toBeNull();
   });
 
   it('shows open issues when none is blocking (#615)', async () => {
     httpGet = answer({ '/open-issues': [{ mustBeResolved: false }] });
-    const { text } = await shown();
+    const { at, text } = await shown();
     expect(text('workspace-open-issues')).toContain('1 open issue None is blocking.');
+    expect(at('workspace-open-issues-link')!.getAttribute('href')).toBe('/projects/Acme/open-issues');
   });
 
   it('says nothing needs attention only when that is known (#615)', async () => {

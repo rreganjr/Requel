@@ -112,12 +112,17 @@ export interface RowAction<T = unknown> {
  * then filters, sorts and pages by that state instead of its own. Without `[list]` nothing changes.
  * A list can also put its rows under headings with `[rowGroup]`, a panel between the filters and the
  * rows in the `[filterPanel]` slot, and a line below the rows in the `[tableNote]` slot (#635).
+ *
+ * A row that opens in place (#622): project a `<ng-template #rowExpansion let-row>` and give the open
+ * row, one of `value`'s own objects, as `[expandedRow]`. Its content shows in a row of its own under
+ * that one, across every column. The page owns the button that opens it and which row is open; opening
+ * and closing leave the ticked rows alone. Without the template nothing changes.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-data-table',
   standalone: true,
-  host: { '[class.dt-fill]': '!!scrollHeight', '[class.dt-list]': '!!list' },
+  host: { '[class.dt-fill]': '!!scrollHeight', '[class.dt-list]': '!!list', '[class.dt-expandable]': '!!expansionTemplate' },
   imports: [
     TableModule, MenuModule, ButtonModule, InputText, IconField, InputIcon, FormsModule, PaginatorModule,
     NgTemplateOutlet, RouterLink, EmptyStateComponent, ErrorStateComponent, ListNoMatchComponent, LoadingStateComponent
@@ -183,7 +188,7 @@ export interface RowAction<T = unknown> {
              [sortOrder]="list ? sort()?.order ?? 1 : sortOrder"
              [selectionMode]="null"
              [(selection)]="selection" (selectionChange)="onSelectionChange($event)"
-             [selectionPageOnly]="selectionPageOnly"
+             [selectionPageOnly]="selectionPageOnly" [expandedRowKeys]="expandedKeys()"
              [globalFilterFields]="filterFields"
              [showCurrentPageReport]="false"
              [paginatorPosition]="'bottom'"
@@ -221,6 +226,8 @@ export interface RowAction<T = unknown> {
           </tr>
         }
         <tr class="dt-row" [class]="rowClass?.(row) ?? ''" [class.dt-row--clickable]="rowClickable"
+            [class.dt-row--expanded]="!!expansionTemplate && row === expandedRow"
+            [class.dt-row--selected]="!!expansionTemplate && isSelected(row)"
             [attr.data-testid]="rowTestid" (click)="rowClickable && rowClick.emit(row)">
           @if (selectable) {
             <td class="dt-select-col" (click)="$event.stopPropagation()">
@@ -273,6 +280,21 @@ export interface RowAction<T = unknown> {
           }
         </tr>
       </ng-template>
+
+      @if (expansionTemplate; as expansion) {
+        <ng-template #expandedrow let-row>
+          <!-- Two rows can share a dataKey (an issue on two items), so it is this row and no other. -->
+          @if (row === expandedRow) {
+            <tr class="dt-expansion" [attr.data-testid]="testid + '-expansion'">
+              <td [attr.colspan]="totalColumns">
+                <div class="dt-expansion-body">
+                  <ng-container [ngTemplateOutlet]="expansion" [ngTemplateOutletContext]="{ $implicit: row }" />
+                </div>
+              </td>
+            </tr>
+          }
+        </ng-template>
+      }
 
       <ng-template #emptymessage>
         <tr>
@@ -356,6 +378,25 @@ export interface RowAction<T = unknown> {
     .dt-footer { display: flex; flex-wrap: wrap; flex: none; align-items: center; justify-content: space-between;
       gap: var(--rq-space-2); min-height: 2.75rem; padding: 0 var(--rq-space-4);
       border-top: 1px solid var(--rq-card-border); color: var(--p-text-secondary-color); }
+    /* #622: a table whose rows open in place. */
+    :host.dt-expandable .dt-body { container-type: inline-size; }
+    /* The tint links stay readable on; the bar down the side tells the open row from a ticked one. */
+    :host.dt-expandable .dt-row--selected > td, :host.dt-expandable .dt-row--expanded > td { background: var(--rq-tint-bg); }
+    :host.dt-expandable .dt-row--expanded > td:first-child, .dt-expansion > td { box-shadow: inset 3px 0 0 var(--p-primary-color); }
+    :host.dt-expandable ::ng-deep .p-datatable-tbody > tr.dt-expansion { background: var(--rq-tint-bg); }
+    /* Scrolled to, the open row stops below the header that stays in view. */
+    :host.dt-expandable .dt-row--expanded { scroll-margin-top: 3rem; }
+    /* As wide as what shows of the table, and staying there while a narrow window scrolls the columns. */
+    .dt-expansion-body { position: sticky; left: 0; box-sizing: border-box; width: calc(100cqw - 2 * var(--rq-space-4)); }
+    @container (min-width: 48rem) {
+      :host.dt-expandable .dt-select-col + th, :host.dt-expandable .dt-select-col + td { padding-left: 0; }
+      .dt-expansion-body { padding-left: 2.2rem; }
+    }
+    /* The button that opens a row stays in view while the other columns scroll under it. */
+    @container (max-width: 47.99rem) {
+      :host.dt-expandable .dt-actions-col { position: sticky; right: 0; z-index: 1; }
+      :host.dt-expandable .dt-row:not(.dt-row--expanded, .dt-row--selected) > .dt-actions-col { background: inherit; }
+    }
   `]
 })
 export class AppDataTableComponent<T = Record<string, unknown>> {
@@ -368,6 +409,7 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   private readonly filterFieldsInput = signal<string[] | undefined>(undefined);
   private readonly listInput = signal<ListState | null>(null);
   private readonly rowGroupInput = signal<((row: T) => string) | null>(null);
+  private readonly expandedInput = signal<T | null>(null);
 
   /** Rows to render (loaded client-side; search/sort/paginate are client-side). */
   @Input() set value(rows: T[]) { this.valueInput.set(rows); }
@@ -450,6 +492,13 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   /** Optional data-testid applied to every body `<tr>` (for e2e row targeting). */
   @Input() rowTestid?: string;
 
+  /**
+   * #622: the one row that is open, with a `#rowExpansion` template; null for none. `NoInfer`, so that
+   * the tables without one still take their row type from `value` and `columns`.
+   */
+  @Input() set expandedRow(row: NoInfer<T> | null) { this.expandedInput.set(row); }
+  get expandedRow(): NoInfer<T> | null { return this.expandedInput(); }
+
   /** Whether to render the built-in Open/Edit/Delete menu when no override is given. */
   @Input() defaultActions = true;
   /** Gate the built-in Edit item. */
@@ -485,6 +534,9 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   /** Optional empty-state override. */
   @ContentChild('empty') emptyTemplate?: TemplateRef<unknown>;
 
+  /** #622: what shows under the open row ({@link expandedRow}). */
+  @ContentChild('rowExpansion') expansionTemplate?: TemplateRef<{ $implicit: T }>;
+
   selection: T[] = [];
   /** The search box's text; a page that keeps its search in the URL seeds it here (#505). */
   @Input() searchText = '';
@@ -496,12 +548,15 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
+  /** The open row's key, the way the Optimus UI table takes it. */
+  readonly expandedKeys = computed<Record<string, boolean>>(() => {
+    const row = this.expandedInput();
+    return row == null ? {} : { [String(this.rowKey(row))]: true };
+  });
+
   /** #632: the rows that match the filter text, sorted. */
   readonly matches = computed<T[]>(() => {
-    const query = foldText(this.listInput()?.query().trim() ?? '');
-    const rows = query
-      ? this.valueInput().filter(row => this.filterFields.some(f => foldText(this.getValue(row, f)).includes(query)))
-      : [...this.valueInput()];
+    const rows = this.valueInput().filter(row => this.matchesText(row));
     const sort = this.sort();
     return sort ? rows.sort((a, b) =>
       sort.order * compareValues(this.getValue(a, sort.field), this.getValue(b, sort.field))) : rows;
@@ -574,6 +629,27 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
     return this.getValue(row, this.dataKey);
   }
 
+  /** Whether a row has the list's filter text in it. */
+  matchesText(row: T): boolean {
+    const query = foldText(this.listInput()?.query().trim() ?? '');
+    return !query || this.filterFields.some(f => foldText(this.getValue(row, f)).includes(query));
+  }
+
+  isSelected(row: T): boolean {
+    return this.selection.some(selected => this.rowKey(selected) === this.rowKey(row));
+  }
+
+  /** #622: goes to the page a row is on, when the filters leave it in the list. */
+  showRow(row: T): void {
+    const index = this.matches().indexOf(row);
+    if (index >= 0) this.list?.setPage(Math.floor(index / this.rows) + 1);
+  }
+
+  /** #622: puts the focus on the filter box, for when what had it is gone. */
+  focusFilter(): void {
+    this.filterBox?.nativeElement.focus();
+  }
+
   /** The start of a row's description on one line, or null without one. */
   describe(row: T, col: DataTableColumn<T>): string | null {
     const text = col.description?.(row)?.replace(/\s+/g, ' ').trim();
@@ -604,12 +680,12 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
 
   clearQuery(): void {
     this.list?.setQuery('');
-    this.filterBox?.nativeElement.focus();
+    this.focusFilter();
   }
 
   clearFilters(): void {
     this.list?.clearFilters();
-    this.filterBox?.nativeElement.focus();
+    this.focusFilter();
   }
 
   /** The row's link, or the filter box when the row isn't on the page (or none was opened). */
@@ -628,9 +704,17 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
     this.searchChange.emit(value);
   }
 
+  /**
+   * #622: rows that share a key are ticked together, so the selection holds one of them. With both in
+   * it, unticking would take out only one, and the other would stay selected behind an empty checkbox.
+   */
   onSelectionChange(selection: T[]): void {
-    this.selection = selection;
-    this.selectionChange.emit(selection);
+    const keys = new Set<unknown>();
+    this.selection = selection.filter(row => {
+      const key = this.rowKey(row);
+      return key == null || (!keys.has(key) && !!keys.add(key));
+    });
+    this.selectionChange.emit(this.selection);
   }
 
   /** #507: empties the checkbox selection, as after a bulk action has run. */

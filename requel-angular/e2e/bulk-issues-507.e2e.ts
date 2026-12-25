@@ -32,7 +32,8 @@ test.describe('Bulk actions on Open Issues (#507)', () => {
     await page.getByRole('checkbox', { name: `Select issue: Over what period ${ts}?` }).click();
     await expect(page.getByTestId('bulk-count')).toHaveText('2 selected');
 
-    await page.getByTestId('bulk-mark-advisory').click();
+    await page.getByTestId('bulk-more').click();
+    await page.getByRole('menuitem', { name: 'Mark advisory' }).click();
     const dialog = page.getByRole('alertdialog');
     await expect(dialog).toContainText('Mark advisory: 2 issues?');
     await Promise.all([

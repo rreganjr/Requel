@@ -25,6 +25,8 @@ test.describe('Project brief (#615)', () => {
     const page = await adminContext.newPage();
     await page.goto(`/projects/${enc}`);
     await expect(page.getByTestId('workspace-open-issues')).toContainText(/\d+ blocking issues?/);
+    // #622: the link goes to those, not to every open issue.
+    await expect(page.getByTestId('workspace-open-issues-link')).toHaveAttribute('href', `/projects/${enc}/open-issues?scope=required`);
 
     // The story has no goal and is in no use case: two gaps, one story.
     await expect(page.getByTestId('workspace-coverage-Goal')).toContainText('1 of 1 with gaps');

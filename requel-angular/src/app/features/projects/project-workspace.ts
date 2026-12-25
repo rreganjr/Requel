@@ -20,7 +20,7 @@
  */
 import { Component, OnInit, computed, signal, ChangeDetectionStrategy, inject, DestroyRef, ElementRef, Injector, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink, Router } from '@angular/router';
+import { ActivatedRoute, Params, RouterLink, Router } from '@angular/router';
 import { PROJECT_ANNOTATIONS_FRAGMENT } from '../../shared/entity-routes';
 import { DocumentImportService } from '../../core/document-import.service';
 import { ImportSessionDto, importWork } from '../../models/document-import';
@@ -59,6 +59,7 @@ export interface AttentionRow {
   title: string;
   detail: string;
   link: (string | number)[];
+  queryParams?: Params;
   linkLabel: string;
   /** What the link is about, for a screen reader, when several rows share its text. */
   linkAbout?: string;
@@ -165,7 +166,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
                     <p class="attention-title">{{ row.title }}</p>
                     <p class="attention-detail">{{ row.detail }}</p>
                   </div>
-                  <a class="rq-action-link" [routerLink]="row.link" [attr.data-testid]="row.testid + '-link'"
+                  <a class="rq-action-link" [routerLink]="row.link" [queryParams]="row.queryParams" [attr.data-testid]="row.testid + '-link'"
                      [attr.aria-label]="row.linkAbout ? row.linkLabel + ': ' + row.linkAbout : null">
                     {{ row.linkLabel }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
                   </a>
@@ -401,7 +402,9 @@ export class ProjectWorkspaceComponent implements OnInit {
       rows.push({ ...issuesLink, tone: 'warning', title: "Open issues couldn't be counted",
         detail: 'The list may still open.' });
     } else if (blocking > 0) {
-      rows.push({ ...issuesLink, tone: 'warning', title: plural(blocking, 'blocking issue'),
+      // #622: straight to the ones that block, not to every open issue.
+      rows.push({ ...issuesLink, queryParams: { scope: 'required' }, linkLabel: 'View blocking issues',
+        tone: 'warning', title: plural(blocking, 'blocking issue'),
         detail: `${plural(open, 'open issue')} across the project` });
     } else if (open > 0) {
       rows.push({ ...issuesLink, tone: 'info', title: plural(open, 'open issue'), detail: 'None is blocking.' });

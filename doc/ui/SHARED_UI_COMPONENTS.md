@@ -59,7 +59,7 @@ introduced it.
 
 | Component | Selector | When to use | Origin |
 |-----------|----------|-------------|--------|
-| `ListPageComponent` | `app-list-page` | The frame for any list screen: title, optional search slot, projected table/content. Pair with `app-data-table`. `layout="open"` is the project pages' layout (#632): a large title with the view switch and the main action beside it, the content straight on the page, an optional `description` under the title and a `[before]` slot above it. | app shell #154/#128, #632 |
+| `ListPageComponent` | `app-list-page` | The frame for any list screen: title, optional search slot, projected table/content. Pair with `app-data-table`. `layout="open"` is the project pages' layout (#632): a large title with the view switch and the main action beside it, the content straight on the page, an optional `description` or `[summary]` slot under the title and a `[before]` slot above it. | app shell #154/#128, #632, #622 |
 | `PageHeaderComponent` | `app-page-header` | The title row for an editor/detail page (title + projected actions). | app shell #154/#128 |
 | `EntityEditorComponent` | `app-entity-editor` | The frame of every entity editor: header and `[actions]` slot, save-error and changed-elsewhere banners, loading / load-error / not-found / ready states, the body (an `ng-template rqEditorBody`, built only when ready), then Annotations and Sources. Dialogs go in the always-rendered `[after]` slot. An item's page can have tabs instead of one body: see "Item pages with tabs" below. | #525, #625 |
 | `ReviewStatusComponent` | `app-review-status` | An editor's review status (Draft, In review, Approved), who approved it and when, the changed-since-approval tag, and the Submit for review / Back to draft / Approve / Revoke actions by permission; Approve disabled with the blocking must-resolve issues listed. Projected into the editor shell's `[status]` slot; emits the command's entity so the editor takes the new version. | #501 |
@@ -88,7 +88,7 @@ introduced it.
 
 | Component | Selector | When to use | Origin |
 |-----------|----------|-------------|--------|
-| `AppDataTableComponent` | `app-data-table` | Any list/table surface: sortable columns, client search, paginator, row actions, empty state, and real name links (`link` column). Used by all list pages. With `[list]` it takes on the project lists' layout and URL state (see below). `[currentRow]` marks the link of the row the page has selected. | #157 (N4), links #129, #632, #621 |
+| `AppDataTableComponent` | `app-data-table` | Any list/table surface: sortable columns, client search, paginator, row actions, empty state, and real name links (`link` column). Used by all list pages. With `[list]` it takes on the project lists' layout and URL state, and with a `#rowExpansion` template its rows open in place (see below for both). `[currentRow]` marks the link of the row the page has selected. | #157 (N4), links #129, #632, #621, #622 |
 | `ListNoMatchComponent` | `app-list-no-match` | What a project list shows when its filters match nothing: clear them, or search the project for the text. Rendered by `app-data-table`. | #632 |
 | `RelationshipSectionComponent` | `app-relationship-section` | An add/list/remove block for linked entities in an editor (header + Add + row list + remove). Owns focus return + status announce. `layout="rows"` is the look of the redesigned item pages: a panel with one link per item, from `rowText`, `rowLink`, `rowMeta` and `rowIcon` instead of a `#row` template, and a `headerAction` slot. | #130 (2.3), #625 |
 | `AppCardComponent` | `app-card` | The content-surface/card wrapper for a panel or form section. | #156 (N3) |
@@ -115,6 +115,13 @@ Read and write the page's own filters with `list.param('tag')` and `list.set({ t
 back to the first page. Open items with `list.open(commands, id)`: the item's page then returns to the list as
 it was through `returnToList(router, projectName, 'goals')`. Add a new list to `LIST_LABELS` in
 `shared/list-return.ts`.
+
+**Rows that open in place** (#622, Open issues): project `<ng-template #rowExpansion let-row>` and pass the open
+row, one of `value`'s own objects, as `[expandedRow]`. It shows in a full-width row under that one, and stays
+within the window when the columns scroll. The page has the button, in its `#rowActions` template, with
+`aria-expanded` and `aria-controls`, and keeps which row is open in the URL. Opening a row leaves the ticked ones
+alone. `showRow` goes to the page a row is on, for a link to it. Open issues puts its bulk toolbar
+in the `filterPanel` slot.
 
 Write query parameters through `ListState` or `QueryStateService`, not `router.navigate`: two writes close
 together would otherwise lose the first.

@@ -39,6 +39,7 @@ import { AppCardComponent } from './app-card';
         <div [class.rq-display]="layout === 'open'">
           <app-page-header [title]="title" [eyebrow]="eyebrow" />
           @if (description) { <p class="rq-display-text">{{ description }}</p> }
+          <ng-content select="[summary]" />
         </div>
         <div class="page-actions">
           <ng-content select="[actions]" />
@@ -92,7 +93,7 @@ export class ListPageComponent {
   /**
    * #632: `open` is the layout the project lists and project search share: a large title with the
    * view switch and the main action beside it, and the content straight on the page rather than in
-   * one card. A `[before]` slot takes a link above the title.
+   * one card. A `[before]` slot takes a link above the title, and `[summary]` a line of facts under it.
    */
   @Input() layout: 'card' | 'open' = 'card';
   @Input() showSearch = true;
