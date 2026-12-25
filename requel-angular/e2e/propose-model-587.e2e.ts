@@ -90,13 +90,17 @@ test.describe('Propose a model from the requirements (#587)', () => {
     await expect(page.getByTestId('import-result')).toContainText('5 added');
 
     await page.goto(`/projects/${enc}/model`);
-    const names = page.getByTestId('model-element-link');
+    const names = page.getByTestId('model-tree-name');
     await expect(names).toHaveText([PROJECT_NAME, 'Database', 'Web application']);
+    await page.getByTestId('model-tab-relationships').click();
     await expect(page.getByTestId('model-relationship-row')).toHaveCount(2);
     await expect(page.getByTestId('model-relationship-row').filter({ hasText: 'Clerk → Web application' })).toBeVisible();
 
     // The reason outlives the proposal: a note on what was created.
+    await page.getByTestId('model-tab-elements').click();
     await names.filter({ hasText: 'Web application' }).click();
+    await expect(page.getByTestId('model-inspector-name')).toHaveText('Web application');
+    await page.getByTestId('model-inspector-edit').click();
     await expect(page.getByText('Proposed from the requirements (C4 model).')).toBeVisible();
     await page.close();
   });

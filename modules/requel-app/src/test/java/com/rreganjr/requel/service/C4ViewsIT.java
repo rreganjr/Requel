@@ -333,6 +333,43 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 				.get("text").asText()).contains("Container(", "MySQL");
 	}
 
+	/**
+	 * #621: the interactive read adds the drawing and its nodes to what the view read has, each node
+	 * naming its item by type, id and key; the views say what each shows. The plain read, and so the
+	 * gateway, the CLI and MCP, has neither.
+	 */
+	@Test
+	void theInteractiveReadAddsTheDrawingAndItsNodes() throws Exception {
+		String projectName = importSample();
+		long requel = id(projectName, "Requel");
+		JsonNode plain = ok(rest(projectName, "/diagrams/c4?system=" + requel + "&view=container"));
+		assertThat(plain.fieldNames()).toIterable().containsExactlyInAnyOrder("type", "format", "title", "text");
+		JsonNode drawn = ok(rest(projectName, "/diagrams/c4?system=" + requel + "&view=container&interactive=true"));
+		assertThat(drawn.fieldNames()).toIterable()
+				.containsExactlyInAnyOrder("type", "format", "title", "text", "drawing", "nodes");
+		for (String field : List.of("type", "format", "title", "text")) {
+			assertThat(drawn.get(field)).isEqualTo(plain.get(field));
+		}
+		Set<String> shapes = new TreeSet<>();
+		Set<String> keys = new TreeSet<>();
+		for (JsonNode node : drawn.get("nodes")) {
+			shapes.add(node.get("shape").asText());
+			keys.add(node.get("item").get("entityKey").asText());
+			assertThat(drawn.get("drawing").asText()).contains(node.get("marker").asText());
+			assertThat(node.get("item").get("id").asLong()).isPositive();
+			assertThat(node.get("item").get("entityType").asText())
+					.isIn("Actor", "SolutionElement", "ModelRelationship");
+		}
+		assertThat(shapes).containsExactly("boundary", "line", "node");
+		Set<String> shown = new TreeSet<>();
+		ok(rest(projectName, "/diagrams/c4/views")).get(1).get("items")
+				.forEach(item -> shown.add(item.get("entityKey").asText()));
+		assertThat(shown).isEqualTo(keys);
+
+		assertStatus(rest(projectName, "/diagrams/c4?system=" + requel + "&format=plantuml&interactive=true"), 400);
+		assertStatus(rest(projectName, "/diagrams/c4?system=" + id(projectName, "Email") + "&interactive=true"), 404);
+	}
+
 	@Test
 	void refusesWhatThereIsNoViewOf() throws Exception {
 		String projectName = importSample();

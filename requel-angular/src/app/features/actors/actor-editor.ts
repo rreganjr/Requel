@@ -42,7 +42,7 @@ import { EntityReferenceDto } from '../../models/entity-reference';
 import { ActorService } from '../../core/actor.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
-import { returnToList } from '../../shared/list-return';
+import { openedFromList, returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
@@ -757,7 +757,7 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
           this.projectService.notifyTreeChanged();
           // Nothing left to guard against - don't let the dirty check block the exit.
           this.detailsForm.markAsPristine();
-          returnToList(this.router, this.projectName, 'actors');
+          this.returnToWhereItWasOpened();
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }
@@ -853,6 +853,11 @@ export class ActorEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   }
 
   onBack(): void {
-    returnToList(this.router, this.projectName, 'actors');
+    this.returnToWhereItWasOpened();
+  }
+
+  /** The Actors list, or the Model page when the actor was opened from there (#621). */
+  private returnToWhereItWasOpened(): void {
+    returnToList(this.router, this.projectName, openedFromList(this.router, this.projectName, 'model') ? 'model' : 'actors');
   }
 }

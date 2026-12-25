@@ -21,7 +21,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { C4FindingDto, C4ViewDto, C4ViewType, DiagramDto, ScenarioDiagramType } from '../models/diagram';
+import { C4DrawingDto, C4FindingDto, C4ViewDto, C4ViewType, DiagramDto, ScenarioDiagramType } from '../models/diagram';
 import { projectApiUrl } from './api-url';
 
 /**
@@ -69,6 +69,12 @@ export class DiagramService {
   c4View(projectName: string, systemId: number, view: C4ViewType, format = 'mermaid'): Promise<DiagramDto> {
     const params = new HttpParams().set('system', systemId).set('view', view).set('format', format);
     return firstValueFrom(this.http.get<DiagramDto>(projectApiUrl(projectName, 'diagrams', 'c4'), { params }));
+  }
+
+  /** #621: one C4 view of a system to draw and select in. */
+  c4Drawing(projectName: string, systemId: number, view: C4ViewType): Promise<C4DrawingDto> {
+    const params = new HttpParams().set('system', systemId).set('view', view).set('interactive', true);
+    return firstValueFrom(this.http.get<C4DrawingDto>(projectApiUrl(projectName, 'diagrams', 'c4'), { params }));
   }
 
   /** #585: what Structurizr's inspections found in the model that Requel lets you fix. */

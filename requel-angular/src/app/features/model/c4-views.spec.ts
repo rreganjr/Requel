@@ -37,18 +37,11 @@ const VIEWS = [
   { system: SHOP, type: 'container', title: 'Containers: Shop' },
   { system: MAIL, type: 'context', title: 'System context: Mail' },
 ];
-const FINDINGS = [
-  { severity: 'ERROR', type: 'model.container.technology', message: 'The container "Shop.API" is missing a technology.',
-    subject: { entityType: 'SolutionElement', id: 2, name: 'API', entityKey: 'SE-2' } },
-  { severity: 'WARNING', type: 'model.relationship.technology', message: 'Missing a technology.',
-    subject: { entityType: 'ModelRelationship', id: 9, name: 'Web App → API', entityKey: 'RL-9' } },
-];
-
 describe('C4ViewsComponent (#585)', () => {
   beforeAll(() => { vi.stubGlobal('ResizeObserver', globalThis.ResizeObserver ?? NoopResizeObserver); });
   afterAll(() => vi.unstubAllGlobals());
   let diagrams: { c4Views: ReturnType<typeof vi.fn>; c4View: ReturnType<typeof vi.fn>;
-    c4Findings: ReturnType<typeof vi.fn>; download: ReturnType<typeof vi.fn> };
+    download: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: C4ViewsComponent;
@@ -58,7 +51,6 @@ describe('C4ViewsComponent (#585)', () => {
       c4Views: vi.fn().mockResolvedValue(VIEWS),
       c4View: vi.fn().mockImplementation((_p: string, id: number, view: string, format = 'mermaid') =>
         Promise.resolve({ type: view, format, title: `${view} ${id}`, text: `graph LR\n  a-->b %% ${view} ${id}` })),
-      c4Findings: vi.fn().mockResolvedValue(FINDINGS),
       download: vi.fn(),
     };
     TestBed.configureTestingModule({
@@ -94,30 +86,11 @@ describe('C4ViewsComponent (#585)', () => {
     expect(diagrams.c4View).toHaveBeenLastCalledWith('proj1', 1, 'container');
   });
 
-  it("shows only one system's views on its page, and no findings there", async () => {
+  it("shows only one system's views on its page", async () => {
     fixture.componentRef.setInput('systemId', 4);
     const el = await render();
     expect(comp.views().map(v => v.title)).toEqual(['System context: Mail']);
     expect(el.querySelector('[data-testid="c4-view-select"]')).toBeNull();
-    expect(el.querySelector('[data-testid="c4-findings"]')).toBeNull();
-    expect(diagrams.c4Findings).not.toHaveBeenCalled();
-  });
-
-  it('lists the findings, each linking to what it is about', async () => {
-    fixture.componentRef.setInput('showFindings', true);
-    const el = await render();
-    const items = el.querySelectorAll('[data-testid="c4-finding"]');
-    expect(items.length).toBe(2);
-    expect(items[0].textContent).toContain('Error');
-    expect(items[0].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/model/elements/SE-2');
-    expect(items[1].querySelector('a')?.getAttribute('href')).toBe('/projects/proj1/model/relationships/RL-9');
-  });
-
-  it('says so when there is nothing to fix', async () => {
-    fixture.componentRef.setInput('showFindings', true);
-    diagrams.c4Findings.mockResolvedValue([]);
-    const el = await render();
-    expect(el.querySelector('[data-testid="c4-findings-none"]')).not.toBeNull();
   });
 
   it('downloads PlantUML and C4-PlantUML of the view shown', async () => {
@@ -149,8 +122,7 @@ describe('C4ViewsComponent (#585)', () => {
     expect(comp.error()).toContain('could not be loaded');
   });
 
-  it('has no axe-core violations with views and findings', async () => {
-    fixture.componentRef.setInput('showFindings', true);
+  it('has no axe-core violations', async () => {
     const el = await render();
     await expectNoAxeViolations(el);
   });

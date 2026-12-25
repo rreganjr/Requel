@@ -60,6 +60,14 @@ describe('DiagramService (#576)', () => {
     await promise;
   });
 
+  it('c4Drawing() asks for the interactive view (#621)', async () => {
+    const promise = service.c4Drawing('My Project', 7, 'container');
+    const req = httpMock.expectOne(r => r.url.endsWith('/projects/My%20Project/diagrams/c4'));
+    expect(req.request.params.toString()).toBe('system=7&view=container&interactive=true');
+    req.flush({ type: 'container', format: 'mermaid', title: 't', text: 'a', drawing: 'b', nodes: [] });
+    expect((await promise).drawing).toBe('b');
+  });
+
   it('errorMessage() uses the API error text from a 400', () => {
     const e = new HttpErrorResponse({ status: 400, error: { error: 'Use case has no scenario.' } });
     expect(DiagramService.errorMessage(e)).toBe('Use case has no scenario.');

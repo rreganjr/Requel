@@ -21,7 +21,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from '@openng/optimus-ui/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ModelRelationshipEditorComponent } from './model-relationship-editor';
 import { SolutionElementService } from '../../core/solution-element.service';
 import { ModelRelationshipService } from '../../core/model-relationship.service';
@@ -302,5 +302,23 @@ describe('ModelRelationshipEditorComponent (#584)', () => {
     expect(q(el, 'relationship-save')).toBeNull();
     expect(q(el, 'relationship-delete')).toBeNull();
     expect(q(el, 'relationship-add-use-case')).toBeNull();
+  });
+
+  it('#621: goes back to the Model page as it was left, by its button and after a delete', async () => {
+    const back = [['/projects', 'proj1', 'model'], { queryParams: { tab: 'relationships', at: 'SE-7Q2K9M' }, state: { returning: true } }];
+    history.replaceState({ listUrl: '/projects/proj1/model?tab=relationships&at=SE-7Q2K9M' }, '');
+    try {
+      await render();
+      comp.onBack();
+      expect(router.navigate).toHaveBeenLastCalledWith(...back);
+      vi.mocked(router.navigate).mockClear();
+      const confirm = fixture.debugElement.injector.get(ConfirmationService);
+      vi.spyOn(confirm, 'confirm').mockImplementation(((c: { accept?: () => void }) => { c.accept?.(); return confirm; }) as never);
+      comp.onDelete();
+      await flush();
+      expect(router.navigate).toHaveBeenLastCalledWith(...back);
+    } finally {
+      history.replaceState(null, '');
+    }
   });
 });

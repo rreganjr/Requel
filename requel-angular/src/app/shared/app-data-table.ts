@@ -238,6 +238,7 @@ export interface RowAction<T = unknown> {
                   <div class="dt-item-text">
                     @if (col.link && col.link(row); as link) {
                       <a class="rq-item-link" [routerLink]="link" [state]="list ? list.linkState() : col.linkState"
+                         [attr.aria-current]="currentRow != null && rowKey(row) === currentRow ? 'true' : null"
                          [attr.data-row]="rowKey(row)" (click)="$event.stopPropagation(); list?.remember(rowKey(row))">{{
                            getValue(row, col.field) }}</a>
                     } @else {
@@ -314,6 +315,8 @@ export interface RowAction<T = unknown> {
     .dt-title { margin: 0; }
     .dt-toolbar-right { display: flex; align-items: center; gap: var(--rq-space-2); }
     .dt-row--clickable { cursor: pointer; }
+    .dt-row:has(.rq-item-link[aria-current]) > td { background: var(--rq-tint-bg); }
+    .dt-row:has(.rq-item-link[aria-current]) > td:first-child { box-shadow: inset 3px 0 0 var(--p-primary-color); }
     .dt-link { color: var(--p-primary-color); text-decoration: underline; cursor: pointer; }
     .dt-link:hover { opacity: 0.8; }
     .dt-link:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 2px; border-radius: var(--rq-radius-sm, 3px); }
@@ -426,6 +429,8 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   @Input() rowClickable = true;
   /** Row identity key, required for stable selection. */
   @Input() dataKey = 'id';
+  /** #621: the `dataKey` of the row the page has selected: its item link (a column with an `icon`) is the current one. */
+  @Input() currentRow: unknown = null;
   /** Show the internal toolbar (title + search + [toolbarActions] slot). */
   @Input() showToolbar = true;
   /** Toolbar title. */

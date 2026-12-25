@@ -149,19 +149,40 @@ a **container** view when it has containers. Views are laid out left to right.
 
 | | |
 | --- | --- |
-| `GET /api/projects/{name}/diagrams/c4/views` | The views there are. |
-| `GET /api/projects/{name}/diagrams/c4?system=&view=context\|container&format=` | One view, as `mermaid` (the default), `plantuml` or `c4plantuml`. The system is given by id or key. |
+| `GET /api/projects/{name}/diagrams/c4/views` | The views there are, each with the `items` it shows (#621). |
+| `GET /api/projects/{name}/diagrams/c4?system=&view=context\|container&format=` | One view, as `mermaid` (the default), `plantuml` or `c4plantuml`. The system is given by id or key. `interactive=true` (Mermaid only) adds the drawing and its `nodes`; see below. |
 | `GET /api/projects/{name}/diagrams/c4/findings` | What Structurizr's inspections found, each naming its element or relationship. |
 
 The gateway's `getDiagram` (MCP and the CLI's `requel diagram`) takes the types `context` and
 `container`, with a `system` argument.
 
-The Model page shows the views and findings, and a system's page shows its own views. The
+The Model page (#621) shows the views and the findings on their own tabs, and a system's page shows its
+own views. The
 findings are only the ones Requel lets you fix: missing descriptions, missing technologies, and
 elements in no view. Structurizr's documentation, decisions, workspace scope and tooling
 inspections are left out, because Requel has no place for any of them. Components are never
 reported as missing from a view, because there are no component views. Findings never block
 anything.
+
+### Selecting in a view
+
+The Model page draws a view it can select in. With `interactive=true` the view read returns what it always
+does, and two more fields:
+
+- `drawing` is the Mermaid text to draw. `C4DrawingExporter` writes it from the same Structurizr view as the
+  source: short labels, and classes (`rq-c4-person`, `rq-c4-external`) instead of colours, so the app's theme
+  colours it (`c4-look.ts`). `text` is still the source that Show source, the CLI and MCP give.
+- `nodes` lists what stands for one item of the model: a `marker`, a `shape` (`node`, `boundary` or `line`)
+  and the `item` with its type, id and key. A marker is a class on a node or boundary, and a line's own
+  Mermaid edge id. The app never goes by a name or by an id Mermaid makes up.
+
+A line is in `nodes` only when it stands for one relationship. Structurizr draws one line between two
+systems for all the relationships between things inside them. `C4Workspace.relationshipsOn` says which those
+are, and the line's label says how many more there are.
+
+Mermaid runs in strict mode, and the app makes the marked parts buttons after the SVG is sanitized
+(`c4-canvas.ts`). The tab, the system, the view and the selected item are in the page's address (`tab`,
+`system`, `view`, `item`), and nowhere else.
 
 The built-in **Structurizr DSL** report generator (`structurizr-dsl`,
 `xslt/project2structurizr-dsl.xslt`) writes the same workspace as

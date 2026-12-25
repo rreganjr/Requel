@@ -419,7 +419,11 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(model.getAttribute('href')).toBe('/projects/Acme/model');
     const rows = Array.from(el.querySelectorAll('[data-testid="workspace-review"] li')).map(li => li.getAttribute('data-testid'));
     expect(rows).toEqual(['workspace-review-goals', 'workspace-review-model-elements', 'workspace-review-model-relationships']);
-    expect(el.querySelector('[data-testid="workspace-review-model-elements"] a')!.getAttribute('href')).toBe('/projects/Acme/model');
+    // #621: each to its own tab of the Model page.
+    expect(el.querySelector('[data-testid="workspace-review-model-elements"] a')!.getAttribute('href')).toBe('/projects/Acme/model?tab=elements');
+    expect(el.querySelector('[data-testid="workspace-review-model-relationships"] a')!.getAttribute('href'))
+      .toBe('/projects/Acme/model?tab=relationships');
+    expect(el.querySelector('[data-testid="workspace-review-goals"] a')!.getAttribute('href')).toBe('/projects/Acme/goals');
   });
 
   it('has no Review status panel without a summary', async () => {

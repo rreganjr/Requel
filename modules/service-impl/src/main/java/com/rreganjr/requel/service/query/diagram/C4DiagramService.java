@@ -33,7 +33,9 @@ import com.rreganjr.requel.project.ModelRelationship;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.SolutionElement;
+import com.rreganjr.requel.service.api.dto.C4DrawingDto;
 import com.rreganjr.requel.service.api.dto.C4FindingDto;
+import com.rreganjr.requel.service.api.dto.C4NodeDto;
 import com.rreganjr.requel.service.api.dto.C4ViewDto;
 import com.rreganjr.requel.service.api.dto.DiagramDto;
 import com.rreganjr.requel.service.api.dto.EntityReferenceDto;
@@ -75,10 +77,34 @@ import com.structurizr.view.ModelView;
 @Transactional(readOnly = true)
 public class C4DiagramService {
 
-	/** The views there are, systems by name. */
+	/** The views there are, systems by name, each with the items it shows (#621). */
 	public List<C4ViewDto> views(Project project) {
 		C4Workspace c4 = C4Workspace.of(project);
-		return c4.views().stream().map(v -> new C4ViewDto(ref(v.system()), v.type(), v.title())).toList();
+		return c4.views().stream().map(v -> new C4ViewDto(ref(v.system()), v.type(), v.title(), items(c4, v)))
+				.toList();
+	}
+
+	private static List<EntityReferenceDto> items(C4Workspace c4, C4Workspace.View view) {
+		C4DrawingExporter exporter = new C4DrawingExporter(c4);
+		exporter.export(modelView(c4, view));
+		return exporter.nodes().stream().map(C4NodeDto::item).distinct().toList();
+	}
+
+	private static ModelView modelView(C4Workspace c4, C4Workspace.View view) {
+		return (ModelView) c4.workspace().getViews().getViewWithKey(view.key());
+	}
+
+	/**
+	 * #621: a view for the Model page to draw and select in: its Mermaid source as {@link #view} gives
+	 * it, the drawing, and what in the drawing stands for which item. Refuses what {@link #view} does.
+	 */
+	public C4DrawingDto drawing(Project project, SolutionElement system, String type) {
+		C4Workspace c4 = C4Workspace.of(project);
+		DiagramDto source = view(c4, system, type, DiagramDto.MERMAID);
+		C4DrawingExporter exporter = new C4DrawingExporter(c4);
+		String drawing = exporter.export(modelView(c4, c4.view(system, type))).getDefinition();
+		return new C4DrawingDto(source.type(), source.format(), source.title(), source.text(), drawing,
+				List.copyOf(exporter.nodes()));
 	}
 
 	/**
@@ -88,6 +114,10 @@ public class C4DiagramService {
 	 *                                  one of the project's systems with that view
 	 */
 	public DiagramDto view(Project project, SolutionElement system, String type, String format) {
+		return view(C4Workspace.of(project), system, type, format);
+	}
+
+	private static DiagramDto view(C4Workspace c4, SolutionElement system, String type, String format) {
 		String f = format == null || format.isBlank() ? DiagramDto.MERMAID : format.toLowerCase(java.util.Locale.ROOT);
 		Function<ModelView, Diagram> exporter = switch (f) {
 			case DiagramDto.MERMAID -> v -> new MermaidDiagramExporter().export(v);
@@ -100,15 +130,13 @@ public class C4DiagramService {
 			throw new IllegalArgumentException("Unknown view '" + type + "': use " + DiagramDto.CONTEXT
 					+ " or " + DiagramDto.CONTAINER + ".");
 		}
-		C4Workspace c4 = C4Workspace.of(project);
 		C4Workspace.View view = c4.view(system, type);
 		if (view == null) {
 			throw new NoSuchViewException(DiagramDto.CONTAINER.equals(type)
 					? system.getName() + " has no containers, so it has no container view."
 					: system.getName() + " has no context view: only a system the project builds has one.");
 		}
-		ModelView modelView = (ModelView) c4.workspace().getViews().getViewWithKey(view.key());
-		String text = exporter.apply(modelView).getDefinition();
+		String text = exporter.apply(modelView(c4, view)).getDefinition();
 		if (DiagramDto.MERMAID.equals(f)) {
 			text = transparentBoundaries(text);
 		}

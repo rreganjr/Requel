@@ -22,7 +22,7 @@ test.afterAll(async ({ request }) => {
 
 test.describe('C4 views (#585)', () => {
 
-  test('the Model page draws the context and container views and lists the findings', async ({ adminContext, request }) => {
+  test('the Model page draws the context and container views, exports them and lists the findings', async ({ adminContext, request }) => {
     const ts = Date.now();
     const shopper = await createActor(request, PROJECT_NAME, `Shopper ${ts}`, 'Buys things.');
     const shop = await createSolutionElement(request, PROJECT_NAME, `Shop ${ts}`, 'SYSTEM');
@@ -34,32 +34,40 @@ test.describe('C4 views (#585)', () => {
       { type: 'SolutionElement', id: api.id }, 'Places orders');
 
     const page = await adminContext.newPage();
-    await page.goto(`/projects/${enc}/model`);
+    // Another test's system may be there too, so the address says which one.
+    const shopKey = await itemKey(request, PROJECT_NAME, 'solution-elements', shop.id);
+    await page.goto(`/projects/${enc}/model?system=${shopKey}`);
     const diagram = page.getByTestId('c4-diagram');
-    await expect(diagram.getByTestId('diagram-svg').locator('svg')).toBeVisible();
+    const drawing = diagram.getByTestId('c4-drawing');
+    await expect(drawing.locator('svg')).toBeVisible();
     await expect(diagram.getByTestId('diagram-error')).toHaveCount(0);
-    await expect(diagram.getByTestId('diagram-svg')).toContainText(`Shopper ${ts}`);
+    await expect(drawing).toContainText(`Shopper ${ts}`);
 
     // The container view.
     await page.getByTestId('c4-view-select').click();
-    await page.getByRole('option', { name: `Containers: Shop ${ts}` }).click();
-    await expect(diagram.getByTestId('diagram-svg')).toContainText(`Orders API ${ts}`);
+    await page.getByRole('option', { name: 'Containers' }).click();
+    await expect(drawing).toContainText(`Orders API ${ts}`);
     await expect(diagram.getByTestId('diagram-error')).toHaveCount(0);
 
-    // C4-PlantUML download.
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      diagram.getByTestId('diagram-download-plantuml').click(),
-    ]);
-    expect(download.suggestedFilename()).toMatch(/-container-c4\.puml$/);
-    const puml = readFileSync(await download.path(), 'utf-8');
-    expect(puml).toContain('!include <C4/C4_Container>');
+    // The downloads.
+    for (const [item, name, holds] of [
+      ['C4-PlantUML', /-container-c4\.puml$/, '!include <C4/C4_Container>'], ['PlantUML', /-container\.puml$/, '@startuml'],
+    ] as const) {
+      await diagram.getByTestId('c4-export').click();
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('menuitem', { name: item, exact: true }).click(),
+      ]);
+      expect(download.suggestedFilename()).toMatch(name);
+      expect(readFileSync(await download.path(), 'utf-8')).toContain(holds);
+    }
 
     // Findings: the containers have no technology, and link to their pages.
-    const finding = page.getByTestId('c4-finding').filter({ hasText: `Orders API ${ts}` })
-      .filter({ hasText: 'technology' }).first();
-    await expect(finding).toBeVisible();
-    await finding.getByRole('link').click();
+    await page.getByTestId('model-tab-findings').click();
+    const group = page.getByTestId('c4-finding-group').filter({ hasText: `Orders API ${ts}` }).filter({ hasText: 'Container' });
+    await group.getByTestId('c4-finding-toggle').click();
+    await expect(group.getByTestId('c4-finding').filter({ hasText: 'technology' })).toBeVisible();
+    await group.getByTestId('c4-finding-edit').click();
     await expect(page).toHaveURL(new RegExp(`/model/elements/${await itemKey(request, PROJECT_NAME, 'solution-elements', api.id)}$`));
     await page.close();
   });

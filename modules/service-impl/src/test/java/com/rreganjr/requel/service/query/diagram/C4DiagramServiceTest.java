@@ -41,7 +41,9 @@ import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.SolutionElementKind;
 import com.rreganjr.requel.project.UseCase;
+import com.rreganjr.requel.service.api.dto.C4DrawingDto;
 import com.rreganjr.requel.service.api.dto.C4FindingDto;
+import com.rreganjr.requel.service.api.dto.C4NodeDto;
 import com.rreganjr.requel.service.api.dto.C4ViewDto;
 import com.rreganjr.requel.service.api.dto.DiagramDto;
 
@@ -293,5 +295,154 @@ class C4DiagramServiceTest {
 		relationships.clear();
 		assertThat(service.views(project)).isEmpty();
 		assertThat(service.findings(project)).isEmpty();
+	}
+
+	// ── #621: the drawing the Model page selects in ──────────────────────────────────────────
+
+	/** The nodes of a view as "shape KEY", with the marker each has checked against the drawing. */
+	private List<String> marked(C4DrawingDto drawing) {
+		for (C4NodeDto node : drawing.nodes()) {
+			if (C4NodeDto.LINE.equals(node.shape())) {
+				assertThat(drawing.drawing()).containsOnlyOnce(" " + node.marker() + "@-->");
+			} else {
+				assertThat(drawing.drawing() + "\n").containsOnlyOnce(" " + node.marker() + "\n");
+			}
+		}
+		assertThat(drawing.nodes()).extracting(C4NodeDto::marker).doesNotHaveDuplicates();
+		return drawing.nodes().stream().map(n -> n.shape() + " " + n.item().entityKey()).toList();
+	}
+
+	private ModelRelationship between(ProjectOrDomainEntity from, ProjectOrDomainEntity to) {
+		return relationships.stream().filter(r -> r.getFrom() == from && r.getTo() == to).findFirst().orElseThrow();
+	}
+
+	@Test
+	void theContainerDrawingMarksTheBoundaryTheNodesAndTheLines() {
+		C4DrawingDto drawing = service.drawing(project, shop, DiagramDto.CONTAINER);
+		assertThat(marked(drawing)).containsExactlyInAnyOrder(
+				"boundary SE-" + shop.getId(),
+				"node AC-" + customer.getId(), "node SE-" + web.getId(), "node SE-" + api.getId(),
+				"node SE-" + db.getId(), "node SE-" + mail.getId(),
+				"line RL-" + between(customer, web).getId(), "line RL-" + between(web, api).getId(),
+				"line RL-" + between(api, db).getId(),
+				// Implied from the module's relationship, the only one from API to Mail.
+				"line RL-" + between(pricing, mail).getId());
+		assertThat(drawing.nodes()).filteredOn(n -> n.item().entityKey().startsWith("AC-"))
+				.allMatch(n -> n.item().entityType().equals("Actor"));
+		assertThat(drawing.drawing()).startsWith("graph LR").contains("[External system]", "[Container: MySQL 8]",
+				"[(\"<div class='rq-c4-name'>Database</div>", "rq-c4-person", "rq-c4-external", "rq-c4-database");
+	}
+
+	/** The compact drawing leaves out descriptions and colours; the source beside it is today's. */
+	@Test
+	void theDrawingGoesBesideTheSourceItDoesNotReplace() {
+		for (String type : List.of(DiagramDto.CONTEXT, DiagramDto.CONTAINER)) {
+			C4DrawingDto drawing = service.drawing(project, shop, type);
+			DiagramDto source = service.view(project, shop, type, null);
+			assertThat(new DiagramDto(drawing.type(), drawing.format(), drawing.title(), drawing.text()))
+					.isEqualTo(source);
+			assertThat(source.text()).contains("Buys things.").doesNotContain("rq-n").doesNotContain("rq-c4");
+			assertThat(drawing.drawing()).doesNotContain("Buys things.").doesNotContain("fill:").doesNotContain("style ");
+		}
+	}
+
+	/** In the context view a system is a node; in its own container view it is the boundary. */
+	@Test
+	void theSystemIsANodeInOneViewAndTheBoundaryInTheOther() {
+		assertThat(marked(service.drawing(project, shop, DiagramDto.CONTEXT)))
+				.contains("node SE-" + shop.getId()).noneMatch(n -> n.startsWith("boundary"));
+		assertThat(marked(service.drawing(project, shop, DiagramDto.CONTAINER)))
+				.contains("boundary SE-" + shop.getId()).doesNotContain("node SE-" + shop.getId());
+	}
+
+	/** Two items with one name keep their own markers, and the label is the name without a suffix. */
+	@Test
+	void itemsWithTheSameNameAreToldApart() {
+		Actor mailActor = actor("Mail", null);
+		when(mailActor.getKind()).thenReturn(ActorKind.SYSTEM);
+		relationship(mailActor, web, "Opens", null);
+		C4DrawingDto drawing = service.drawing(project, shop, DiagramDto.CONTAINER);
+		assertThat(marked(drawing)).contains("node AC-" + mailActor.getId(), "node SE-" + mail.getId());
+		assertThat(drawing.drawing().split(">Mail<", -1)).hasSize(3);
+		assertThat(drawing.drawing()).doesNotContain("(actor)");
+	}
+
+	/** A line Structurizr implied for one relationship is that relationship's; for several it is nobody's. */
+	@Test
+	void anImpliedLineIsMarkedOnlyWhenItStandsForOneRelationship() {
+		String customerUsesWeb = "line RL-" + between(customer, web).getId();
+		C4DrawingDto one = service.drawing(project, shop, DiagramDto.CONTEXT);
+		assertThat(marked(one)).contains(customerUsesWeb);
+		assertThat(one.drawing()).contains("|\"Place an order\"|").doesNotContain("more");
+
+		ModelRelationship second = relationship(customer, api, "Checks the order", null);
+		C4DrawingDto several = service.drawing(project, shop, DiagramDto.CONTEXT);
+		assertThat(marked(several)).doesNotContain(customerUsesWeb)
+				.noneMatch(n -> n.equals("line RL-" + second.getId()));
+		assertThat(several.drawing()).contains("<br/>and 1 more\"|");
+		// Each still has its own line where both ends are drawn.
+		assertThat(marked(service.drawing(project, shop, DiagramDto.CONTAINER)))
+				.contains(customerUsesWeb, "line RL-" + second.getId());
+	}
+
+	/**
+	 * A relationship at the system itself is the line between the two: Structurizr implies no other, so
+	 * the one inside the system isn't in this view.
+	 */
+	@Test
+	void aRelationshipWithItsOwnLineIsThatLine() {
+		ModelRelationship direct = relationship(customer, shop, "Is a member of", null);
+		C4DrawingDto drawing = service.drawing(project, shop, DiagramDto.CONTEXT);
+		assertThat(marked(drawing)).contains("line RL-" + direct.getId())
+				.doesNotContain("line RL-" + between(customer, web).getId());
+		assertThat(drawing.drawing()).contains("|\"Is a member of\"|");
+	}
+
+	/**
+	 * Structurizr draws one line for two relationships with the same text when one is at the container and
+	 * the other at something inside it. The line is the container's, whichever was added first.
+	 */
+	@Test
+	void aLineImpliedFirstIsStillTheRelationshipBetweenItsOwnEnds() {
+		SolutionElement cart = element("Cart", SolutionElementKind.COMPONENT, web, null, null, false);
+		ModelRelationship inside = relationship(customer, cart, null, null, placeOrder);
+		ModelRelationship atWeb = between(customer, web);
+		// "Customer → Cart" sorts before "Customer → Web App", so its implied line is there first.
+		C4Workspace c4 = C4Workspace.of(project);
+		assertThat(c4.workspace().getModel().getRelationships()).noneMatch(r -> c4.requelRelationship(r) == atWeb);
+
+		C4DrawingDto drawing = service.drawing(project, shop, DiagramDto.CONTAINER);
+		assertThat(marked(drawing)).contains("line RL-" + atWeb.getId()).doesNotContain("line RL-" + inside.getId());
+		assertThat(drawing.drawing()).contains("|\"Place an order\"|").doesNotContain("more");
+	}
+
+	@Test
+	void labelsShowAsTypedAndLongLineTextIsCut() {
+		when(web.getName()).thenReturn("Web \"App\" <b>; #1");
+		when(between(web, api).getText()).thenReturn("Calls ".repeat(40));
+		String drawing = service.drawing(project, shop, DiagramDto.CONTAINER).drawing();
+		assertThat(drawing).contains("Web #quot;App#quot; #lt;b#gt;#59; #35;1");
+		assertThat(drawing.lines().filter(l -> l.contains("Calls")).findFirst().orElseThrow())
+				.contains("…\"|").hasSizeLessThan(110);
+	}
+
+	@Test
+	void theViewsSayWhatEachShows() {
+		List<C4ViewDto> views = service.views(project);
+		assertThat(views.get(0).items()).extracting(i -> i.entityKey()).contains("SE-" + shop.getId(),
+				"SE-" + mail.getId(), "AC-" + customer.getId()).doesNotContain("SE-" + web.getId());
+		assertThat(views.get(1).items()).extracting(i -> i.entityKey()).contains("SE-" + shop.getId(),
+				"SE-" + web.getId(), "SE-" + db.getId())
+				// Components and modules are never drawn, and neither is an actor nothing relates to.
+				.doesNotContain("SE-" + orders.getId(), "SE-" + pricing.getId(), "AC-" + clerk.getId())
+				.doesNotHaveDuplicates();
+	}
+
+	@Test
+	void theDrawingIsRefusedWhereTheViewIs() {
+		assertThatThrownBy(() -> service.drawing(project, shop, "component"))
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Unknown view");
+		assertThatThrownBy(() -> service.drawing(project, mail, DiagramDto.CONTEXT))
+				.isInstanceOf(C4DiagramService.NoSuchViewException.class).hasMessageContaining("builds");
 	}
 }

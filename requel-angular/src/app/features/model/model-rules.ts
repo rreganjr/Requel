@@ -37,7 +37,8 @@ export function buildElementTree(elements: readonly SolutionElementDto[]): TreeN
   for (const e of elements) {
     nodes.set(e.id, {
       key: String(e.id),
-      label: e.name,
+      // What a screen reader calls the node (#621).
+      label: `${e.name}, ${SOLUTION_ELEMENT_KIND_LABELS[e.kind] ?? e.kind}${e.external ? ' · external' : ''}`,
       data: e,
       children: [],
       expanded: true,
@@ -61,6 +62,23 @@ export function buildElementTree(elements: readonly SolutionElementDto[]): TreeN
     node.leaf = node.children!.length === 0;
   }
   return roots;
+}
+
+/**
+ * #621: the elements whose name or key has the text in it, in any case, with everything they are
+ * inside, so the tree still says where they are. All of them for no text.
+ */
+export function filterElements(elements: readonly SolutionElementDto[], text: string): readonly SolutionElementDto[] {
+  const wanted = text.trim().toLowerCase();
+  if (!wanted) return elements;
+  const keep = new Set<number>();
+  for (const e of elements) {
+    if (e.name.toLowerCase().includes(wanted) || e.entityKey?.toLowerCase().includes(wanted)) {
+      keep.add(e.id);
+      for (const id of ancestorIds(e.id, elements)) keep.add(id);
+    }
+  }
+  return elements.filter(e => keep.has(e.id));
 }
 
 /** Each element's parent id, from the list read. */

@@ -71,10 +71,10 @@ import { ReviewSummaryDto } from '../../models/review';
         <ul id="review-details" class="review-rows" [hidden]="!open()">
           @for (r of rows(); track r.key) {
             <li [attr.data-testid]="'workspace-review-' + r.key">
-              <a [routerLink]="['/projects', projectName(), r.segment]">{{ r.label }}</a>:
+              <a [routerLink]="['/projects', projectName(), r.segment]" [queryParams]="{ tab: r.tab }">{{ r.label }}</a>:
               {{ r.approved }} approved, {{ r.inReview }} in review, {{ r.draft }} draft
               @if (r.changed > 0) {
-                · <a [routerLink]="['/projects', projectName(), r.segment]" [queryParams]="{ review: 'Changed' }"
+                · <a [routerLink]="['/projects', projectName(), r.segment]" [queryParams]="{ tab: r.tab, review: 'Changed' }"
                      class="ws-review-changed">{{ r.changed }} changed</a>
               }
             </li>
@@ -120,16 +120,16 @@ export class ProjectReviewStatusComponent {
   readonly rows = computed(() => {
     const summary = this.summary();
     if (!summary) return [];
-    const where: Record<string, { label: string; segment: string; key?: string }> = {
+    const where: Record<string, { label: string; segment: string; key?: string; tab?: string }> = {
       Goal: { label: 'Goals', segment: 'goals' },
       Story: { label: 'Stories', segment: 'stories' },
       Actor: { label: 'Actors', segment: 'actors' },
       Scenario: { label: 'Scenarios', segment: 'scenarios' },
       UseCase: { label: 'Use cases', segment: 'use-cases' },
       GlossaryTerm: { label: 'Glossary', segment: 'terms' },
-      // #584: both live on the Model page.
-      SolutionElement: { label: 'Solution elements', segment: 'model', key: 'model-elements' },
-      ModelRelationship: { label: 'Relationships', segment: 'model', key: 'model-relationships' },
+      // #584: both live on the Model page, each on its own tab (#621).
+      SolutionElement: { label: 'Solution elements', segment: 'model', key: 'model-elements', tab: 'elements' },
+      ModelRelationship: { label: 'Relationships', segment: 'model', key: 'model-relationships', tab: 'relationships' },
     };
     const order = ['Goal', 'Story', 'Actor', 'Scenario', 'UseCase', 'GlossaryTerm', 'SolutionElement',
       'ModelRelationship'];

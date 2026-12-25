@@ -20,25 +20,22 @@
  */
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { SelectModule } from '@openng/optimus-ui/select';
 import { DiagramComponent } from '../../shared/app-diagram';
 import { DiagramService } from '../../core/diagram.service';
-import { entityRoute } from '../../shared/entity-routes';
-import { C4FindingDto, C4ViewDto, DiagramDto } from '../../models/diagram';
+import { C4ViewDto, DiagramDto } from '../../models/diagram';
 
 /**
- * #585: the solution model's C4 views, drawn by Structurizr in the server: a picker of the views
- * there are, the view as Mermaid, and downloads in PlantUML and C4-PlantUML. On the Model page it
- * also lists Structurizr's findings, each linking to what it is about. Findings are advice;
- * nothing waits on them.
+ * #585: a system's C4 views on its own page, drawn by Structurizr in the server: a picker of the
+ * views there are, the view as Mermaid, and downloads in PlantUML and C4-PlantUML. The Model page
+ * has the diagram to select in, and the findings (#621).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-c4-views',
   standalone: true,
-  imports: [DiagramComponent, FormsModule, RouterLink, ButtonModule, SelectModule],
+  imports: [DiagramComponent, FormsModule, ButtonModule, SelectModule],
   template: `
     @if (views().length) {
       <section class="c4-views" data-testid="c4-views" aria-labelledby="c4-views-heading">
@@ -57,26 +54,6 @@ import { C4FindingDto, C4ViewDto, DiagramDto } from '../../models/diagram';
                      [loading]="loading()" [error]="error()"
                      downloadLabel="Download C4-PlantUML" (download)="downloadAs('c4plantuml')"
                      testid="c4-diagram" />
-        @if (showFindings()) {
-          <div class="c4-findings" data-testid="c4-findings">
-            <h3 class="c4-findings-title">Findings</h3>
-            @if (findings().length) {
-              <ul>
-                @for (f of findings(); track $index) {
-                  <li data-testid="c4-finding">
-                    <span class="severity" [class]="'severity severity-' + f.severity.toLowerCase()">{{ severityLabel(f) }}</span>
-                    @if (findingLink(f); as link) {
-                      <a class="entity-link" [routerLink]="link">{{ f.subject?.name }}</a>:
-                    }
-                    {{ f.message }}
-                  </li>
-                }
-              </ul>
-            } @else {
-              <p class="muted" data-testid="c4-findings-none">Structurizr found nothing to fix.</p>
-            }
-          </div>
-        }
       </section>
     }
   `,
@@ -84,28 +61,18 @@ import { C4FindingDto, C4ViewDto, DiagramDto } from '../../models/diagram';
     .c4-views { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
     .c4-header { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
     .c4-header h2 { margin: 0; margin-right: auto; }
-    .c4-findings ul { margin: 0; padding-left: 1.25rem; }
-    .c4-findings li { margin: 0.25rem 0; }
-    .c4-findings-title { margin: 0.5rem 0; font-size: 1rem; }
-    .severity { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; margin-right: 0.25rem; }
-    .severity-error { color: var(--rq-tag-danger-fg); }
-    .severity-warning { color: var(--rq-tag-warning-fg); }
-    .entity-link { color: var(--p-primary-color); text-decoration: underline; }
-    .muted { color: var(--p-text-muted-color); margin: 0; }
   `],
 })
 export class C4ViewsComponent {
   readonly projectName = input.required<string>();
   /** Only this system's views; null for every system's. */
   readonly systemId = input<number | null>(null);
-  readonly showFindings = input(false);
   /** Bump to reload, after the model changed. */
   readonly refreshKey = input(0);
 
   private readonly diagrams = inject(DiagramService);
 
   readonly allViews = signal<C4ViewDto[]>([]);
-  readonly findings = signal<C4FindingDto[]>([]);
   readonly views = computed(() => {
     const system = this.systemId();
     return system == null ? this.allViews() : this.allViews().filter(v => v.system.id === system);
@@ -121,8 +88,7 @@ export class C4ViewsComponent {
   private readonly loadViews = effect(() => {
     const project = this.projectName();
     this.refreshKey();
-    const findings = this.showFindings();
-    untracked(() => void this.reload(project, findings));
+    untracked(() => void this.reload(project));
   });
 
   private readonly loadDiagram = effect(() => {
@@ -130,18 +96,12 @@ export class C4ViewsComponent {
     untracked(() => void this.draw(view));
   });
 
-  private async reload(project: string, findings: boolean): Promise<void> {
+  private async reload(project: string): Promise<void> {
     try {
-      const [views, found] = await Promise.all([
-        this.diagrams.c4Views(project),
-        findings ? this.diagrams.c4Findings(project) : Promise.resolve([] as C4FindingDto[]),
-      ]);
-      this.allViews.set(views);
-      this.findings.set(found);
+      this.allViews.set(await this.diagrams.c4Views(project));
       if (this.selectedIndex() >= this.views().length) this.selectedIndex.set(0);
     } catch {
       this.allViews.set([]);
-      this.findings.set([]);
     }
   }
 
@@ -172,14 +132,5 @@ export class C4ViewsComponent {
     } catch {
       this.error.set('the download failed.');
     }
-  }
-
-  severityLabel(f: C4FindingDto): string {
-    return f.severity === 'ERROR' ? 'Error' : f.severity === 'WARNING' ? 'Warning' : 'Info';
-  }
-
-  findingLink(f: C4FindingDto): unknown[] | null {
-    const s = f.subject;
-    return s ? entityRoute(this.projectName(), s.entityType, s.id, s.entityKey) : null;
   }
 }

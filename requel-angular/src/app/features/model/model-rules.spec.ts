@@ -21,7 +21,7 @@
 import { SolutionElementDto, SolutionElementKind } from '../../models/solution-element';
 import { ModelRelationshipDto } from '../../models/model-relationship';
 import {
-  allowedParents, ancestorIds, buildElementTree, descendantIds, forbiddenEnds, isSiblingDrop, moveProblem, resolveDrop,
+  allowedParents, ancestorIds, buildElementTree, descendantIds, filterElements, forbiddenEnds, isSiblingDrop, moveProblem, resolveDrop,
 } from './model-rules';
 
 function el(id: number, name: string, kind: SolutionElementKind, parentId: number | null, depth = 0): SolutionElementDto {
@@ -46,9 +46,9 @@ const ALL = [SHOP, WEB, API, ORDERS, PRICING, RULES, MAIL, SENDER];
 describe('model rules (#584)', () => {
   it('builds the tree from the list read, systems at the root', () => {
     const tree = buildElementTree(ALL);
-    expect(tree.map(n => n.label)).toEqual(['Shop', 'Mail']);
-    expect(tree[0].children!.map(n => n.label)).toEqual(['Web App', 'API']);
-    expect(tree[0].children![1].children![0].children![0].children![0].label).toBe('Rules');
+    expect(tree.map(n => n.data!.name)).toEqual(['Shop', 'Mail']);
+    expect(tree[0].children!.map(n => n.data!.name)).toEqual(['Web App', 'API']);
+    expect(tree[0].children![1].children![0].children![0].children![0].data!.name).toBe('Rules');
     expect(tree[0].draggable).toBe(false);
     expect(tree[0].children![0].draggable).toBe(true);
     expect(tree[0].children![0].leaf).toBe(true);
@@ -150,5 +150,29 @@ describe('resolveDrop (#609)', () => {
     const r = resolveDrop(ORDERS, SHOP, WITH_MAILER);
     expect(r.parent).toBeUndefined();
     expect(r.problem).toBe(moveProblem(ORDERS, SHOP, WITH_MAILER));
+  });
+});
+
+it('names a tree node with its kind, for a screen reader (#621)', () => {
+  const [node] = buildElementTree([{ ...ALL[0], name: 'Mail', kind: 'SYSTEM', external: true, parent: null }]);
+  expect(node.label).toBe('Mail, System · external');
+});
+
+describe('filterElements (#621)', () => {
+  const names = (text: string) => filterElements(ALL, text).map(e => e.name);
+
+  it('keeps what matches by name in any case, with everything it is inside', () => {
+    for (const e of ALL) {
+      const kept = filterElements(ALL, e.name.toUpperCase()).map(k => k.id);
+      expect(kept).toEqual(expect.arrayContaining([e.id, ...ancestorIds(e.id, ALL)]));
+    }
+  });
+  it('is everything for no text, and nothing for no match', () => {
+    expect(filterElements(ALL, '  ')).toBe(ALL);
+    expect(names('no such element')).toEqual([]);
+  });
+  it('matches a key', () => {
+    const keyed = ALL.map(e => ({ ...e, entityKey: `SE-KEY00${e.id}` }));
+    expect(filterElements(keyed, `se-key00${keyed[0].id}`).map(e => e.id)).toContain(keyed[0].id);
   });
 });
