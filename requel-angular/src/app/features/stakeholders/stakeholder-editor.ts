@@ -37,6 +37,7 @@ import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { StakeholderDto, StakeholderPermissionDto, StakeholderPermissionRules, UserStakeholderDetails } from '../../models/stakeholder';
 import { EntityReferenceDto } from '../../models/entity-reference';
+import { StreamEventEnvelope } from '../../models/stream';
 import { StakeholderService } from '../../core/stakeholder.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
@@ -550,7 +551,8 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
   private pageRef: ItemRef | null = null;
   private version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
-  private sseBound = false;
+  /** The stakeholder whose live updates are on. */
+  private followedId: number | null = null;
 
   constructor(
     private route: ActivatedRoute,
@@ -569,6 +571,7 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
     // #75: keep implied, flagged and locked checkboxes in step with what is ticked
     this.permissionsForm.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.applyPermissionRules());
+    this.eventStreamService.events$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(e => this.onEvent(e));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
       await this.permissionService.loadForProject(this.projectName);
@@ -624,6 +627,8 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
   async reloadFromExternalChange(): Promise<void> {
     this.updateAvailable.set(false);
     this.detailsForm.markAsPristine();
+    // #660: ticked permissions are unsaved changes too; left dirty, they kept the reload out.
+    this.permissionsForm.markAsPristine();
     await this.loadStakeholder(false);
     this.announcer.announce('Stakeholder reloaded.');
   }
@@ -662,8 +667,8 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
   }
 
   ngOnDestroy(): void {
-    if (this.stakeholderId) {
-      void this.eventStreamService.removeSubscription('Stakeholder', this.stakeholderId);
+    if (this.followedId != null) {
+      void this.eventStreamService.removeSubscription('Stakeholder', this.followedId);
     }
   }
 
@@ -772,26 +777,35 @@ export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheck
         this.loading.set(false);
       }
     }
-    if (this.stakeholderId && !this.sseBound) {
-      void this.eventStreamService.addSubscription('Stakeholder', this.stakeholderId);
-      this.sseBound = true;
-      this.eventStreamService.events$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(envelope => {
-        if (envelope.targetType !== 'Stakeholder' || envelope.targetId !== this.stakeholderId) return;
-        if (envelope.eventType === 'TargetDeleted') {
-          this.announcer.announce('This stakeholder was deleted in another session.');
-          return;
-        }
-        const dirty = this.hasUnsavedChanges();
-        void this.loadStakeholder(false);
-        if (dirty) {
-          this.updateAvailable.set(true);
-          this.announcer.announce('This stakeholder was changed elsewhere. Your unsaved changes are preserved.');
-        } else {
-          this.announcer.announceThrottled('Stakeholder:' + this.stakeholderId, 'This stakeholder was updated.');
-        }
-      });
+    if (this.stakeholderId) {
+      this.follow(this.stakeholderId);
+    }
+  }
+
+  /**
+   * Live updates for the stakeholder on the page, and no longer for the one before it: opening
+   * another stakeholder keeps this component (#660).
+   */
+  private follow(id: number): void {
+    if (this.followedId === id) return;
+    if (this.followedId != null) void this.eventStreamService.removeSubscription('Stakeholder', this.followedId);
+    this.followedId = id;
+    void this.eventStreamService.addSubscription('Stakeholder', id);
+  }
+
+  private onEvent(envelope: StreamEventEnvelope): void {
+    if (envelope.targetType !== 'Stakeholder' || this.stakeholderId == null || envelope.targetId !== this.stakeholderId) return;
+    if (envelope.eventType === 'TargetDeleted') {
+      this.announcer.announce('This stakeholder was deleted in another session.');
+      return;
+    }
+    const dirty = this.hasUnsavedChanges();
+    void this.loadStakeholder(false);
+    if (dirty) {
+      this.updateAvailable.set(true);
+      this.announcer.announce('This stakeholder was changed elsewhere. Your unsaved changes are preserved.');
+    } else {
+      this.announcer.announceThrottled('Stakeholder:' + this.stakeholderId, 'This stakeholder was updated.');
     }
   }
 

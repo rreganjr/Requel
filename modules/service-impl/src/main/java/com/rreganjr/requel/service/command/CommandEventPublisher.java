@@ -90,8 +90,8 @@ public class CommandEventPublisher {
             if (upsert.entityId() != null && upsert.entityType() != null
                     && !"UNCHANGED".equals(upsert.status())) {
                 try {
-                    streamEventPublisher.publishTargetUpdate(upsert.entityType(), upsert.entityId(),
-                            Map.of("type", "refresh"), excludeSessionId);
+                    streamEventPublisher.publishTargetUpdate(targetType(upsert.entityType()),
+                            upsert.entityId(), Map.of("type", "refresh"), excludeSessionId);
                 } catch (Exception e) {
                     log.warn("Failed to publish entity-changed SSE event: {}", e.getMessage());
                 }
@@ -126,6 +126,15 @@ public class CommandEventPublisher {
         } catch (Exception e) {
             log.warn("Failed to publish permissions-changed SSE event: {}", e.getMessage(), e);
         }
+    }
+
+    /**
+     * #660: the name an item's page listens under. A source link says which kind of stakeholder it
+     * is on, but both kinds have the same page, and {@code StakeholderDto} names it {@code
+     * Stakeholder}.
+     */
+    private static String targetType(String entityType) {
+        return "NonUserStakeholder".equals(entityType) ? "Stakeholder" : entityType;
     }
 
     private record TargetRef(String type, long id) {}
