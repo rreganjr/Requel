@@ -46,16 +46,40 @@ public record DomainDto(
             List<DomainEntityDto> stories,
             List<DomainEntityDto> useCases,
             List<DomainEntityDto> scenarios,
-            List<DomainEntityDto> glossaryTerms
+            List<DomainEntityDto> glossaryTerms,
+            /** #645: people and organizations without an account. */
+            List<DomainEntityDto> stakeholders,
+            /** #645: systems, containers, components and modules. */
+            List<DomainEntityDto> solutionElements,
+            /** #645: the arrows between actors and solution elements, each named "from → to". */
+            List<DomainEntityDto> modelRelationships
     ) {
+        /** A server from before #645 sends no list for its types; read that as none. */
+        public DomainEntitiesDto {
+            stakeholders = stakeholders == null ? List.of() : stakeholders;
+            solutionElements = solutionElements == null ? List.of() : solutionElements;
+            modelRelationships = modelRelationships == null ? List.of() : modelRelationships;
+        }
+
+        /** Without the #645 types. */
+        public DomainEntitiesDto(List<DomainEntityDto> goals, List<DomainEntityDto> actors,
+                List<DomainEntityDto> stories, List<DomainEntityDto> useCases,
+                List<DomainEntityDto> scenarios, List<DomainEntityDto> glossaryTerms) {
+            this(goals, actors, stories, useCases, scenarios, glossaryTerms, List.of(), List.of(), List.of());
+        }
     }
 
     /**
      * A domain entity.
      *
-     * @param type GOAL, ACTOR, STORY, USE_CASE, SCENARIO or GLOSSARY_TERM
+     * @param type GOAL, ACTOR, STORY, USE_CASE, SCENARIO, GLOSSARY_TERM, STAKEHOLDER,
+     *        SOLUTION_ELEMENT or MODEL_RELATIONSHIP
      * @param tags its tags, as category:value or value (a goal tagged constraint is a constraint)
      * @param steps a scenario's steps, in order; empty for the other types
+     * @param kind #645: a solution element's SYSTEM, CONTAINER, COMPONENT or MODULE, or an actor's
+     *        PERSON or SYSTEM when the domain says; else null
+     * @param technology #645: a solution element's or relationship's, or null
+     * @param parent #645: the name of the solution element it sits in, or null
      */
     public record DomainEntityDto(
             Long id,
@@ -63,8 +87,16 @@ public record DomainDto(
             String name,
             String text,
             List<String> tags,
-            List<String> steps
+            List<String> steps,
+            String kind,
+            String technology,
+            String parent
     ) {
+        /** Without the #645 details. */
+        public DomainEntityDto(Long id, String type, String name, String text, List<String> tags,
+                List<String> steps) {
+            this(id, type, name, text, tags, steps, null, null, null);
+        }
     }
 
     /**

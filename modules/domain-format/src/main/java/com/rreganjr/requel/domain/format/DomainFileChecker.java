@@ -48,14 +48,22 @@ import javax.xml.stream.XMLStreamReader;
  * <p>
  * Beyond the schema:
  * <ul>
- * <li>an option's {@code ref} must name a goal, actor, story, use case, scenario or glossary term
- * in the file; a dangling ref is reported at the ref (the schema reports it at the end of the
+ * <li>an option's {@code ref} must name a goal, actor, story, use case, scenario, glossary term,
+ * stakeholder, solution element or relationship in the file; a dangling ref is reported at the ref (the schema reports it at the end of the
  * file), and a ref to a step is refused: a step comes with its scenario; so is a ref to an
  * option's {@code id} (#515);</li>
  * <li>a use case needs a {@code primaryActorRef};</li>
  * <li>a step whose actor role is {@code NAMED} names an actor that each use case reaching its
  * scenario has as its primary actor or lists in its {@code actors} (#609): otherwise a project
  * started from the domain gets an "actor not associated to the use case" issue on the step;</li>
+ * <li>a stakeholder and a solution element need a name, and no two stakeholders share one (#645); an
+ * element sits where its kind may, has a name no element beside it has, and is external only when it
+ * is a system; an element's and a relationship's technology fits its column;</li>
+ * <li>a relationship's {@code from} and {@code to} each name an actor or a solution element in the
+ * file, not two actors, an element and itself, or an element and one inside it, and there is one
+ * relationship per direction; its {@code useCaseRef}s name use cases (#645);</li>
+ * <li>a relationship in the base set needs both its ends in the base set (#645): an end an answer adds
+ * may not be in the project when the domain is added;</li>
  * <li>a question needs an option (the schema says so too);</li>
  * <li>a question may not raise, further down its own branch, a question with the same text. A
  * follow-on question is written inside the option that raises it, so this is the one loop the
@@ -73,7 +81,19 @@ public final class DomainFileChecker {
 			"actors", Set.of("actor"),
 			"stories", Set.of("story"),
 			"scenarios", Set.of("scenario", "step"),
-			"usecases", Set.of("usecase"));
+			"usecases", Set.of("usecase"),
+			"stakeholders", Set.of("nonuser-stakeholder"), // #645
+			"relationships", Set.of("relationship"));
+
+	/** #645: the kinds of solution element, and the kinds each may sit in, as the project's rules have it. */
+	private static final Map<String, Set<String>> PARENT_KINDS = Map.of(
+			"SYSTEM", Set.of(),
+			"CONTAINER", Set.of("SYSTEM"),
+			"COMPONENT", Set.of("CONTAINER"),
+			"MODULE", Set.of("COMPONENT", "MODULE"));
+
+	/** #645: the length of the technology columns, which the schema doesn't limit. */
+	private static final int TECHNOLOGY_MAX = 255;
 
 	private static final Pattern IDREF = Pattern.compile("cvc-id\\.1:.*'([^']*)'");
 
@@ -98,6 +118,45 @@ public final class DomainFileChecker {
 
 	/** #609: a step with a named actor, and its line. */
 	private record NamedStep(String actor, int line) {
+	}
+
+	/** #645: a solution element as read, and the one it sits in. */
+	private static final class ElementRead {
+		final String id;
+		final String kind;
+		final boolean external;
+		final int line;
+		final ElementRead parent;
+		final Set<String> childNames = new HashSet<>();
+		String name;
+
+		ElementRead(String id, String kind, boolean external, int line, ElementRead parent) {
+			this.id = id;
+			this.kind = kind;
+			this.external = external;
+			this.line = line;
+			this.parent = parent;
+		}
+
+		String label() {
+			return name == null || name.isBlank() ? id : name;
+		}
+
+		boolean isInside(ElementRead other) {
+			for (ElementRead up = parent; up != null; up = up.parent) {
+				if (up == other) {
+					return true;
+				}
+			}
+			return false;
+		}
+	}
+
+	/** #645: a relationship as read. */
+	private record RelationshipRead(String id, String from, String to, int line, List<String> useCases) {
+		String label() {
+			return id == null ? "a relationship" : "the relationship '" + id + "'";
+		}
 	}
 
 	/** A question being read: its line, its text once read, and how many options it has. */
@@ -128,6 +187,10 @@ public final class DomainFileChecker {
 		Map<String, NamedStep> namedSteps = new HashMap<>();
 		Map<String, List<String>> scenarioSteps = new HashMap<>();
 		List<UseCaseRead> useCases = new ArrayList<>();
+		Map<String, ElementRead> elements = new HashMap<>(); // #645
+		Set<String> systemNames = new HashSet<>();
+		Set<String> stakeholderNames = new HashSet<>();
+		List<RelationshipRead> relationships = new ArrayList<>();
 		boolean wellFormed = true;
 		try {
 			XMLStreamReader reader = newFactory().createXMLStreamReader(new ByteArrayInputStream(xml));
@@ -141,6 +204,10 @@ public final class DomainFileChecker {
 				String entity = null; // the id of the entity element being read (#609)
 				String stepRole = null;
 				UseCaseRead useCase = null;
+				ElementRead element = null; // #645: the innermost solution element being read
+				int stakeholderLine = 0;
+				String stakeholderId = null;
+				boolean stakeholderNamed = false;
 				while (reader.hasNext()) {
 					int event = reader.next();
 					if (event == XMLStreamConstants.START_ELEMENT) {
@@ -170,6 +237,55 @@ public final class DomainFileChecker {
 								useCaseLine = line;
 								useCaseHasActor = false;
 							}
+						}
+						// #645: solution elements nest, so they are read at any depth of their section.
+						if (name.equals("solutionElement") && path.contains("solutionElements")) {
+							String id = reader.getAttributeValue(null, "id");
+							element = new ElementRead(id == null ? "(no id)" : id.trim(),
+									reader.getAttributeValue(null, "kind"),
+									Set.of("true", "1").contains(String.valueOf(
+											reader.getAttributeValue(null, "external")).trim()), line, element);
+							if (id != null) {
+								entityTypes.put(id.trim(), name);
+								elements.put(id.trim(), element);
+							}
+						}
+						if (name.equals("name") && "solutionElement".equals(parent) && element != null) {
+							element.name = reader.getElementText().trim();
+							continue;
+						}
+						if (name.equals("nonuser-stakeholder") && "stakeholders".equals(parent)) {
+							stakeholderLine = line;
+							stakeholderId = reader.getAttributeValue(null, "id");
+							stakeholderNamed = false;
+						}
+						if (name.equals("name") && "nonuser-stakeholder".equals(parent)) {
+							String stakeholderName = reader.getElementText().trim();
+							stakeholderNamed = !stakeholderName.isEmpty();
+							if (stakeholderNamed && !stakeholderNames.add(stakeholderName.toLowerCase(Locale.ROOT))) {
+								problems.add(new DomainProblem(stakeholderLine, "there is already a stakeholder named \""
+										+ stakeholderName + "\" in the domain"));
+							}
+							continue;
+						}
+						if (name.equals("technology") && path.contains("solutionElements") && element != null) {
+							checkTechnology(reader.getElementText(), element.line,
+									"the solution element \"" + element.label() + "\"", problems);
+							continue;
+						}
+						if (name.equals("technology") && "relationship".equals(parent) && !relationships.isEmpty()) {
+							RelationshipRead relationship = relationships.get(relationships.size() - 1);
+							checkTechnology(reader.getElementText(), relationship.line(), relationship.label(), problems);
+							continue;
+						}
+						if (name.equals("relationship") && "relationships".equals(parent)) {
+							relationships.add(new RelationshipRead(trim(reader.getAttributeValue(null, "id")),
+									trim(reader.getAttributeValue(null, "from")),
+									trim(reader.getAttributeValue(null, "to")), line, new ArrayList<>()));
+						}
+						if (name.equals("useCaseRef") && path.contains("relationships") && !relationships.isEmpty()) {
+							relationships.get(relationships.size() - 1).useCases().add(reader.getElementText().trim());
+							continue;
 						}
 						if (name.equals("primaryActorRef") && "usecase".equals(parent)) {
 							useCaseHasActor = true;
@@ -237,6 +353,14 @@ public final class DomainFileChecker {
 							}
 							useCaseName = null;
 						}
+						if (name.equals("solutionElement") && element != null) {
+							checkElement(element, systemNames, problems);
+							element = element.parent;
+						}
+						if (name.equals("nonuser-stakeholder") && !stakeholderNamed) {
+							problems.add(new DomainProblem(stakeholderLine, "the stakeholder"
+									+ (stakeholderId == null ? "" : " '" + stakeholderId.trim() + "'") + " has no name"));
+						}
 						if (name.equals("question") && !questions.isEmpty()
 								&& ("questions".equals(path.peek()) || "option".equals(path.peek()))) {
 							Question question = questions.pop();
@@ -269,12 +393,16 @@ public final class DomainFileChecker {
 				} else if (type == null) {
 					danglingIds.add(ref.id());
 					problems.add(new DomainProblem(ref.line(), option + " adds '" + ref.id()
-							+ "', which no goal, actor, story, use case, scenario or glossary term in the file has"));
+							+ "', which no goal, actor, story, use case, scenario, glossary term, stakeholder,"
+							+ " solution element or relationship in the file has"));
 				} else if (type.equals("step")) {
 					problems.add(new DomainProblem(ref.line(), option + " adds the step '" + ref.id()
 							+ "'; add its scenario instead, which brings its steps"));
 				}
 			}
+			Set<String> bundled = new HashSet<>();
+			refs.forEach(ref -> bundled.add(ref.id()));
+			checkRelationships(relationships, entityTypes, elements, bundled, danglingIds, problems);
 		}
 		for (DomainProblem problem : schemaProblems) {
 			Matcher m = IDREF.matcher(problem.message());
@@ -310,6 +438,101 @@ public final class DomainFileChecker {
 				}
 			}
 		}
+	}
+
+	/** #645: an element's name, place, siblings and external flag, once it has been read. */
+	private static void checkElement(ElementRead element, Set<String> systemNames,
+			List<DomainProblem> problems) {
+		if (element.name == null || element.name.isBlank()) {
+			problems.add(new DomainProblem(element.line, "the solution element '" + element.id + "' has no name"));
+		} else if (!(element.parent == null ? systemNames : element.parent.childNames)
+				.add(element.name.toLowerCase(Locale.ROOT))) {
+			problems.add(new DomainProblem(element.line, "there is already a solution element named \""
+					+ element.name + "\" in " + (element.parent == null ? "the domain" : element.parent.label())));
+		}
+		Set<String> allowed = element.kind == null ? null : PARENT_KINDS.get(element.kind);
+		String parentKind = element.parent == null ? null : element.parent.kind;
+		if (allowed == null || (element.parent != null && (parentKind == null || !PARENT_KINDS.containsKey(parentKind)))) {
+			return; // the schema reports a missing or unknown kind
+		}
+		if (element.parent == null ? !allowed.isEmpty() : !allowed.contains(parentKind)) {
+			problems.add(new DomainProblem(element.line, "the solution element \"" + element.label() + "\" is a "
+					+ element.kind + ", which " + (allowed.isEmpty() ? "sits in no other element"
+							: "sits in a " + String.join(" or a ", allowed.stream().sorted().toList()))
+					+ (element.parent == null ? "" : ", not in \"" + element.parent.label() + "\", a " + parentKind)));
+		}
+		if (element.external && !element.kind.equals("SYSTEM")) {
+			problems.add(new DomainProblem(element.line, "the solution element \"" + element.label() + "\" is a "
+					+ element.kind + "; only a SYSTEM can be external"));
+		}
+	}
+
+	/**
+	 * #645: each relationship's ends and use cases, and that one in the base set has its ends there
+	 * too: they are the entities no option adds, so an end an option adds isn't.
+	 */
+	private static void checkRelationships(List<RelationshipRead> relationships, Map<String, String> entityTypes,
+			Map<String, ElementRead> elements, Set<String> bundled, Set<String> danglingIds,
+			List<DomainProblem> problems) {
+		Set<String> directions = new HashSet<>();
+		for (RelationshipRead relationship : relationships) {
+			String label = relationship.label();
+			boolean ends = true;
+			for (String end : java.util.Arrays.asList(relationship.from(), relationship.to())) {
+				String type = end == null ? null : entityTypes.get(end);
+				if (end == null) {
+					ends = false; // the schema reports the missing attribute
+				} else if (type == null) {
+					ends = false;
+					danglingIds.add(end);
+					problems.add(new DomainProblem(relationship.line(), label + " has the end '" + end
+							+ "', which no actor or solution element in the file has"));
+				} else if (!type.equals("actor") && !type.equals("solutionElement")) {
+					ends = false;
+					problems.add(new DomainProblem(relationship.line(), label + " has the end '" + end + "', a "
+							+ type + "; a relationship joins actors and solution elements"));
+				} else if (!bundled.contains(relationship.id()) && bundled.contains(end)) {
+					problems.add(new DomainProblem(relationship.line(), label + " is in the base set, but an answer"
+							+ " adds its end '" + end + "'; add the relationship to that answer, or take '"
+							+ end + "' out of the answers so that every project gets it"));
+				}
+			}
+			for (String useCase : relationship.useCases()) {
+				String type = entityTypes.get(useCase);
+				if (type != null && !type.equals("usecase")) {
+					problems.add(new DomainProblem(relationship.line(), label + " realizes '" + useCase + "', a "
+							+ type + ", not a use case"));
+				}
+			}
+			if (!ends) {
+				continue;
+			}
+			ElementRead from = elements.get(relationship.from());
+			ElementRead to = elements.get(relationship.to());
+			if (from == null && to == null) {
+				problems.add(new DomainProblem(relationship.line(), label + " joins two actors"));
+			} else if (from != null && from == to) {
+				problems.add(new DomainProblem(relationship.line(), label + " joins \"" + from.label() + "\" to itself"));
+			} else if (from != null && to != null && (from.isInside(to) || to.isInside(from))) {
+				problems.add(new DomainProblem(relationship.line(), label + " joins \"" + from.label() + "\" and \""
+						+ to.label() + "\", one of which is inside the other"));
+			}
+			if (!directions.add(relationship.from() + " " + relationship.to())) {
+				problems.add(new DomainProblem(relationship.line(), label + " goes from '" + relationship.from()
+						+ "' to '" + relationship.to() + "', as another does; there is one per direction"));
+			}
+		}
+	}
+
+	private static void checkTechnology(String technology, int line, String what, List<DomainProblem> problems) {
+		if (technology.trim().length() > TECHNOLOGY_MAX) {
+			problems.add(new DomainProblem(line, what + ": its technology is longer than " + TECHNOLOGY_MAX
+					+ " characters"));
+		}
+	}
+
+	private static String trim(String value) {
+		return value == null ? null : value.trim();
 	}
 
 	/** A question whose text an enclosing question on its branch already asked. */

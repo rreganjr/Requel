@@ -180,6 +180,21 @@ public class SolutionElementImpl extends AbstractKeyedEntity implements Solution
 		this.external = external;
 	}
 
+	/**
+	 * #645: by id, or the same object until it has one. The inherited name and project would make two
+	 * elements of one name in different places equal, and a set would keep only the first.
+	 */
+	@Override
+	public boolean equals(Object obj) {
+		return this == obj || (obj instanceof SolutionElementImpl other && getId() != null
+				&& getId().equals(other.getId()));
+	}
+
+	@Override
+	public int hashCode() {
+		return super.hashCode();
+	}
+
 	@Override
 	public int compareTo(SolutionElement o) {
 		return BY_NAME.compare(this, o);

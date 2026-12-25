@@ -23,9 +23,10 @@ package com.rreganjr.requel.project;
 import java.util.List;
 
 /**
- * A starter (#513, #514): goals, actors, stories, use cases with scenarios, and glossary terms,
+ * A starter (#513, #514): goals, actors, stories, use cases with scenarios, glossary terms,
+ * stakeholders without accounts, solution elements and their relationships (#645),
  * plus a tree of questions whose options each name a bundle of those entities. A domain is
- * written as a file and loaded, never edited in the app; it has no stakeholders, teams,
+ * written as a file and loaded, never edited in the app; it has no users, teams,
  * permissions or organization, and no project read, list or command returns it or its entities.
  */
 public interface Domain extends ProjectOrDomain {

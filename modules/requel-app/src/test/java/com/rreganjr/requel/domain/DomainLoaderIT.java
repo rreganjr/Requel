@@ -60,6 +60,7 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 
 	static final String FIXTURE = "domains/fixture-domain.xml";
 	static final String FIXTURE_V2 = "xml/domains/fixture-domain-v2.xml";
+	static final String MODEL_FIXTURE = "xml/domains/fixture-model.xml";
 
 	@Autowired
 	private DomainLoader loader;
@@ -171,6 +172,56 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 		assertThat(queries.getDomain("fixture-replace").version()).isEqualTo(2);
 	}
 
+	/** #645: on MySQL too, where the order things are removed in matters. */
+	@Test
+	void stakeholdersElementsAndRelationshipsLoadReadBackAndAreReplaced() throws Exception {
+		String key = "fixture-model-load";
+		byte[] file = rekey(read(MODEL_FIXTURE), key, "Fixture Model Load");
+		assertThat(loader.load(file, assistant()).outcome().name()).isEqualTo("LOADED");
+
+		DomainDto domain = queries.getDomain(key);
+		assertThat(names(domain.base().stakeholders())).containsExactly("Finance Team");
+		assertThat(names(domain.base().solutionElements())).containsExactly("Shop", "Web App");
+		assertThat(domain.base().solutionElements().get(1)).satisfies(web -> {
+			assertThat(web.type()).isEqualTo("SOLUTION_ELEMENT");
+			assertThat(web.text()).isEqualTo("What customers use.");
+			assertThat(web.kind()).isEqualTo("CONTAINER");
+			assertThat(web.technology()).isEqualTo("Angular");
+			assertThat(web.parent()).isEqualTo("Shop");
+			assertThat(web.tags()).containsExactly("frontend");
+		});
+		assertThat(domain.base().modelRelationships()).singleElement().satisfies(buys -> {
+			assertThat(buys.name()).isEqualTo("Customer → Web App");
+			assertThat(buys.text()).isEqualTo("Buys products with");
+			assertThat(buys.technology()).isEqualTo("HTTPS");
+		});
+		assertThat(domain.base().actors()).singleElement()
+				.satisfies(customer -> assertThat(customer.kind()).isEqualTo("PERSON"));
+		assertThat(domain.questions().get(1).options().get(0).adds().actors()).singleElement()
+				.satisfies(carrier -> assertThat(carrier.kind()).isEqualTo("SYSTEM"));
+		assertThat(count("SELECT COUNT(*) FROM stakeholders_goals sg JOIN stakeholders s ON s.id = sg.abstract_stakeholder_id"
+				+ " WHERE s.name = 'Finance Team' AND s.projectordomain_id = " + podsId(key))).isEqualTo(1);
+		var self = domain.questions().get(0).options().get(1).adds();
+		assertThat(names(self.stakeholders())).containsExactly("Card Auditor");
+		assertThat(names(self.solutionElements())).containsExactly("Card Vault", "Token Service");
+		assertThat(names(self.modelRelationships())).containsExactly("Web App → Token Service");
+		assertThat(queries.listDomains()).filteredOn(d -> d.key().equals(key)).singleElement()
+				.satisfies(d -> {
+					assertThat(d.entityCount()).isEqualTo(15);
+					assertThat(d.starterItemCount()).isEqualTo(7);
+				});
+
+		byte[] next = new String(file, java.nio.charset.StandardCharsets.UTF_8)
+				.replace("version=\"1\">", "version=\"2\">").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		Long replaced = podsId(key);
+		assertThat(loader.load(next, assistant()).outcome().name()).isEqualTo("REPLACED");
+		for (String table : List.of("solution_elements", "model_relationships", "stakeholders")) {
+			assertThat(count("SELECT COUNT(*) FROM " + table + " WHERE projectordomain_id = " + replaced))
+					.as(table).isZero();
+		}
+		assertThat(names(queries.getDomain(key).base().solutionElements())).containsExactly("Shop", "Web App");
+	}
+
 	@Test
 	void aFileThatFailsTheSchemaIsRefusedWithItsProblemsAndNothingIsStored() throws Exception {
 		byte[] bad = rekey(read("xml/domains/fixture-domain-bad-severity.xml"), "fixture-bad",
@@ -257,11 +308,42 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 		}
 	}
 
+	/** #645: a name is only unique in one place, and so is a relationship's name, made of its ends' names. */
+	@Test
+	void elementsOfOneNameInDifferentPlacesAllLoad() throws Exception {
+		String key = "fixture-model-same-name";
+		loader.load(withSecondWebApp(rekey(read(MODEL_FIXTURE), key, "Fixture Model Same Name")), assistant());
+
+		var base = queries.getDomain(key).base();
+		assertThat(base.solutionElements()).extracting(e -> e.name() + " in " + e.parent())
+				.containsExactlyInAnyOrder("Back Office in null", "Shop in null", "Web App in Back Office",
+						"Web App in Shop");
+		assertThat(base.modelRelationships()).extracting(r -> r.name() + ": " + r.text())
+				.containsExactlyInAnyOrder("Customer → Web App: Asks for a refund with",
+						"Customer → Web App: Buys products with");
+	}
+
+	/** The model fixture with another system that has a Web App too, which the customer also uses. */
+	static byte[] withSecondWebApp(byte[] xml) {
+		return new String(xml, StandardCharsets.UTF_8).replace("    </solutionElements>", """
+				        <solutionElement id="e-office" kind="SYSTEM" revision="1">
+				            <name>Back Office</name>
+				            <solutionElement id="e-office-web" kind="CONTAINER" revision="1">
+				                <name>Web App</name>
+				            </solutionElement>
+				        </solutionElement>
+				    </solutionElements>""").replace("    </relationships>", """
+				        <relationship id="r-refund" from="a-customer" to="e-office-web" revision="1">
+				            <text>Asks for a refund with</text>
+				        </relationship>
+				    </relationships>""").getBytes(StandardCharsets.UTF_8);
+	}
+
 	/** The file with another key and name, so a test's domain doesn't touch the shared fixture. */
 	static byte[] rekey(byte[] xml, String key, String name) {
 		return new String(xml, StandardCharsets.UTF_8)
-				.replace("key=\"fixture-domain\"", "key=\"" + key + "\"")
-				.replace("<name>Fixture Domain</name>", "<name>" + name + "</name>")
+				.replaceFirst("(<domain [^>]*key=)\"[^\"]*\"", "$1\"" + key + "\"")
+				.replaceFirst("<name>[^<]*</name>", "<name>" + name + "</name>")
 				.getBytes(StandardCharsets.UTF_8);
 	}
 

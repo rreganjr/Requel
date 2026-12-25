@@ -64,8 +64,9 @@ public final class QueryDescriptions {
 
     /** #514. */
     public static final String LIST_DOMAINS = "Lists the domains loaded on this server, by name."
-            + " A domain is a project starter: goals, actors, stories, use cases with scenarios and"
-            + " glossary terms, plus questions whose options each add some of them. Each entry has"
+            + " A domain is a project starter: goals, actors, stories, use cases with scenarios,"
+            + " glossary terms, stakeholders without accounts, solution elements and their"
+            + " relationships, plus questions whose options each add some of them. Each entry has"
             + " the domain's key, name, description, version, how many entities and questions it"
             + " holds, and how many of them a project gets when the domain is added"
             + " (starterItemCount, initialQuestionCount). Takes no arguments; read one with"

@@ -37,7 +37,12 @@ import com.rreganjr.requel.project.DomainQuestion;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.GoalRelation;
+import com.rreganjr.requel.project.ModelRelationship;
+import com.rreganjr.requel.project.NonUserStakeholder;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SolutionElement;
+import com.rreganjr.requel.project.SolutionElements;
+import com.rreganjr.requel.project.Stakeholder;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.UseCase;
@@ -54,7 +59,8 @@ import jakarta.persistence.PersistenceContext;
  * annotations a domain doesn't have. A domain's entities only point at each other, so they are
  * all removed in one flush. Every collection on the domain is cleared first, so nothing still
  * managed cascades a persist onto a removed entity, and the entities are removed so that what
- * points at something goes before it: use cases, stories, scenarios, steps, actors, goal
+ * points at something goes before it: model relationships, solution elements from the deepest up,
+ * stakeholders (#645), use cases, stories, scenarios, steps, actors, goal
  * relations, goals, synonyms, terms, then the domain. Join rows go with the entity that owns
  * them; Hibernate deletes those before any entity. Tags are by type and id, with no mapping from
  * the entity side, so they are deleted in SQL first.
@@ -65,7 +71,8 @@ public class DomainRemover {
 	/** The tagging registry's names for the taggable types a domain holds. */
 	private static final Map<Class<?>, String> TAGGABLE_TYPES = Map.of(Goal.class, "Goal",
 			Actor.class, "Actor", Story.class, "Story", Scenario.class, "Scenario", UseCase.class,
-			"UseCase");
+			"UseCase", NonUserStakeholder.class, "NonUserStakeholder", SolutionElement.class,
+			"SolutionElement", ModelRelationship.class, "ModelRelationship");
 
 	@PersistenceContext
 	private EntityManager entityManager;
@@ -97,7 +104,16 @@ public class DomainRemover {
 		// a synonym points at its canonical term, so it goes first
 		terms.sort(Comparator.comparing(term -> term.getCanonicalTerm() == null));
 
+		List<ModelRelationship> relationships = new ArrayList<>(domain.getModelRelationships());
+		relationships.forEach(relationship -> relationship.getUseCases().clear());
+		List<SolutionElement> elements = new ArrayList<>(domain.getSolutionElements());
+		elements.sort(Comparator.comparingInt(SolutionElements::depthOf).reversed());
+		List<Stakeholder> stakeholders = new ArrayList<>(domain.getStakeholders());
+
 		domain.getQuestions().clear();
+		domain.getModelRelationships().clear();
+		domain.getSolutionElements().clear();
+		domain.getStakeholders().clear();
 		domain.getUseCases().clear();
 		domain.getStories().clear();
 		domain.getScenarios().clear();
@@ -109,6 +125,9 @@ public class DomainRemover {
 		// question takes its options with it
 		questions.sort(Comparator.comparingInt(DomainRemover::depth).reversed());
 		questions.forEach(entityManager::remove);
+		relationships.forEach(entityManager::remove);
+		elements.forEach(entityManager::remove);
+		stakeholders.forEach(entityManager::remove);
 		useCases.forEach(entityManager::remove);
 		stories.forEach(entityManager::remove);
 		scenarios.forEach(entityManager::remove);
