@@ -123,8 +123,10 @@ public class InProcessCommandGateway implements CommandGateway {
             throw new GatewayException(GatewayException.Kind.UNAUTHORIZED, e.getMessage(), e);
         } catch (GatewayException e) {
             throw e;
-        } catch (com.rreganjr.requel.service.baseline.OtherProjectArchiveException e) {
-            // #649: the caller can confirm it and send the archive again.
+        } catch (com.rreganjr.requel.service.baseline.OtherProjectArchiveException
+                | com.rreganjr.requel.project.DomainVersionChangedException e) {
+            // #649: the caller can confirm it and send the archive again. #644: or read the domain's
+            // new version and add that one.
             throw new GatewayException(GatewayException.Kind.CONFLICT, e.getMessage(), e);
         } catch (EntityValidationException e) {
             // Bean-validation failures reach here from two places: the input DTO, validated by

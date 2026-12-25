@@ -33,7 +33,8 @@ import jakarta.validation.constraints.NotBlank;
         + " overwritten), and raises the domain's first questions as issues on the project, each with"
         + " a position per answer. Choosing an answer (ResolveIssue) adds that answer's entities and"
         + " raises its follow-on questions. Adding the version the project has changes nothing; an"
-        + " earlier version is brought up to the loaded one. A hidden domain is refused. Returns the"
+        + " earlier version is brought up to the loaded one. A hidden domain is refused, and"
+        + " so is one whose loaded version isn't expectedVersion, when that is given. Returns the"
         + " outcome (ADDED, UPDATED or UNCHANGED), the version, and how many entities were created"
         + " and linked and questions raised. Create a project with domains by EditProject, then"
         + " AddDomain for each.",
@@ -41,6 +42,11 @@ import jakarta.validation.constraints.NotBlank;
 public record AddDomainInput(
         @NotBlank String projectName,
         /** The domain's key, from listDomains. */
-        @NotBlank String domainKey
+        @NotBlank String domainKey,
+        /**
+         * #644: the version that was reviewed, from getDomain. The domain isn't added when the server
+         * has another version by then. Omit it to add whichever version is loaded.
+         */
+        Integer expectedVersion
 ) {
 }

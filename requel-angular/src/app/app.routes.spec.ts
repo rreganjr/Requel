@@ -32,6 +32,8 @@ const EXPECTED = [
   'projects/:name/open-issues',
   'projects/:name/traceability',
   'projects/:name/baselines',
+  'projects/:name/domains',
+  'projects/:name/domains/:key',
   'projects/:name/baselines/compare',
   'projects/:name/imports', 'projects/:name/imports/:id',
   'projects/:name/search',

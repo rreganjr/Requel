@@ -24,7 +24,7 @@ import { test, expect } from './fixtures/auth';
 import { loadDomain } from './fixtures/api-helper';
 
 // #514: a system administrator loads a domain file; any project user can browse it from the
-// sidebar: the list, then the domain's base set and its question tree. Browse-only.
+// sidebar: the catalog, then a preview of its starter items and its questions (#644). Browse-only.
 
 const KEY = 'e2e-domain-514';
 
@@ -41,20 +41,34 @@ test.describe('Domains (#514)', () => {
     await page.goto('/');
     await page.getByTestId('sidebar-domains').click();
     await expect(page).toHaveURL(/\/domains$/);
-    await expect(page.getByTestId(`domain-${KEY}`)).toContainText('version 1');
+    await page.getByRole('textbox', { name: 'Filter domains' }).fill('514');
+    await expect(page).toHaveURL(/\/domains\?q=514$/);
+    const card = page.getByTestId(`domain-${KEY}`);
+    await expect(card).toContainText('Version 1');
+    await expect(card).toContainText('4 starter items');
+    await expect(card).toContainText('1 initial question');
 
     await page.getByTestId(`domain-link-${KEY}`).click();
-    await expect(page).toHaveURL(new RegExp(`/domains/${KEY}$`));
+    await expect(page).toHaveURL(new RegExp(`/domains/${KEY}\\?q=514$`));
     await expect(page.getByTestId('domain-view')).toContainText('E2E Domain 514');
     await expect(page.getByTestId('domain-base-goals')).toContainText('Pages load fast');
     await expect(page.getByTestId('domain-base-goals')).not.toContainText('Keep the server patched');
 
+    await page.getByTestId('domain-tab-questions').click();
     const view = page.getByTestId('domain-view');
     await expect(view).toContainText('Is this self-hosted, or built on a site builder?');
+    await view.getByRole('button', { name: 'Self-hosted', exact: true }).click();
     await expect(view).toContainText('Who patches the server?');
+    await view.getByRole('button', { name: 'A site builder', exact: true }).click();
     await expect(view).toContainText('Live within the site builder plan');
     await expect(view).toContainText('constraint');
-    await expect(view.getByRole('button')).toHaveCount(0);
+    await expect(view).not.toContainText('Who patches the server?');
+
+    await page.reload();
+    await expect(page.getByTestId('domain-tab-questions')).toHaveAttribute('aria-selected', 'true');
+    await page.getByTestId('domain-back').click();
+    await expect(page).toHaveURL(/\/domains\?q=514$/);
+    await expect(page.getByTestId(`domain-${KEY}`)).toBeVisible();
   });
 
   test('an unknown key says so', async ({ projectContext }) => {

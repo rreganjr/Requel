@@ -28,6 +28,10 @@ export interface DomainSummaryDto {
   questionCount: number;
   /** #516: listed only for a system administrator. */
   hidden: boolean;
+  /** #644: the items a project gets when the domain is added. */
+  starterItemCount: number;
+  /** #644: the questions it asks at first, before any answer raises more. */
+  initialQuestionCount: number;
 }
 
 /** #516: a domain added to a project. */
@@ -42,6 +46,9 @@ export interface ProjectDomainDto {
   appliedAt: string | null;
   appliedBy: string | null;
 }
+
+/** #644: the server's code when the domain isn't the version that was reviewed. */
+export const DOMAIN_VERSION_CHANGED = 'DOMAIN_VERSION_CHANGED';
 
 /** #516: what AddDomain did. */
 export interface AddDomainResultDto {
@@ -105,17 +112,45 @@ export interface DomainDto {
   questions: DomainQuestionDto[];
 }
 
-/** The groups of a DomainEntitiesDto, in display order, with their headings. */
-export const DOMAIN_ENTITY_GROUPS: { key: keyof DomainEntitiesDto; label: string }[] = [
-  { key: 'goals', label: 'Goals' },
-  { key: 'actors', label: 'Actors' },
-  { key: 'stories', label: 'Stories' },
-  { key: 'useCases', label: 'Use cases' },
-  { key: 'scenarios', label: 'Scenarios' },
-  { key: 'glossaryTerms', label: 'Glossary terms' },
+/** One type's entities in a base set or an answer, with how the type is shown. */
+export interface DomainEntityGroup {
+  key: string;
+  /** Several of them, such as "Use cases". */
+  label: string;
+  /** One of them, such as "Use case". */
+  singular: string;
+  icon: string;
+  entities: DomainEntityDto[];
+}
+
+/** The types in the order they are shown, with the icons the project's own pages give them. */
+const TYPES: { key: string; label: string; singular: string; icon: string }[] = [
+  { key: 'goals', label: 'Goals', singular: 'Goal', icon: 'pi pi-flag' },
+  { key: 'actors', label: 'Actors', singular: 'Actor', icon: 'pi pi-user' },
+  { key: 'stories', label: 'Stories', singular: 'Story', icon: 'pi pi-book' },
+  { key: 'useCases', label: 'Use cases', singular: 'Use case', icon: 'pi pi-sitemap' },
+  { key: 'scenarios', label: 'Scenarios', singular: 'Scenario', icon: 'pi pi-list-check' },
+  { key: 'glossaryTerms', label: 'Glossary terms', singular: 'Glossary term', icon: 'pi pi-list' },
 ];
+
+/**
+ * #644: the types a base set or an answer has any of. A type this page doesn't know, sent by a newer
+ * server, comes last under its own name, so nothing a domain adds is left out of its preview.
+ */
+export function domainEntityGroups(entities: DomainEntitiesDto): DomainEntityGroup[] {
+  const lists = entities as unknown as Record<string, DomainEntityDto[] | null | undefined>;
+  const others = Object.keys(lists).filter(key => !TYPES.some(t => t.key === key))
+    .map(key => ({ key, label: words(key), singular: words(lists[key]?.[0]?.type ?? key), icon: 'pi pi-box' }));
+  return [...TYPES, ...others].map(t => ({ ...t, entities: lists[t.key] ?? [] })).filter(g => g.entities.length > 0);
+}
+
+/** `modelElements` or `MODEL_ELEMENT` as "Model elements" or "Model element". */
+function words(name: string): string {
+  const spaced = (name === name.toUpperCase() ? name.replace(/_/g, ' ') : name.replace(/([A-Z])/g, ' $1')).toLowerCase().trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
 
 /** How many entities a DomainEntitiesDto holds. */
 export function domainEntityCount(entities: DomainEntitiesDto): number {
-  return DOMAIN_ENTITY_GROUPS.reduce((n, g) => n + entities[g.key].length, 0);
+  return domainEntityGroups(entities).reduce((n, g) => n + g.entities.length, 0);
 }

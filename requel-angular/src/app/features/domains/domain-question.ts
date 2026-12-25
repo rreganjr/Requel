@@ -18,43 +18,62 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { DomainQuestionDto, domainEntityCount } from '../../models/domain';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal } from '@angular/core';
+import { DomainOptionDto, DomainQuestionDto, domainEntityGroups } from '../../models/domain';
+import { severityLabel } from '../../models/annotation';
+import { AppChipComponent } from '../../shared/app-chip';
 import { AppTagComponent } from '../../shared/app-tag';
 import { issueSeverityTone } from '../../shared/severity';
-import { DomainEntitiesComponent } from './domain-entities';
 
 /**
- * #514: one domain question and its options, each with what it adds and the questions it raises
- * (rendered by this component again, one level deeper).
+ * #514, redesigned in #644: a domain's question and its answers. An answer opens to what it adds and
+ * the questions it raises, each shown by this component again. Opening one only shows it: a project
+ * chooses its answers in Open Issues.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-domain-question',
   standalone: true,
-  imports: [AppTagComponent, DomainEntitiesComponent],
+  imports: [AppChipComponent, AppTagComponent],
   template: `
-    <div class="question" [attr.data-testid]="'domain-question-' + question.id">
-      <p class="question-text">
-        <app-tag [label]="question.severity" [tone]="tone()" />
-        <span>{{ question.text }}</span>
-      </p>
-      <ul class="options">
-        @for (option of question.options; track option.id) {
+    <div class="question" [class.follow-up]="followUp()" [attr.data-testid]="'domain-question-' + question().id">
+      @if (followUp()) { <p class="label">Follow-up question</p> }
+      <div class="head">
+        @if (followUp()) { <p class="rq-subheading">{{ question().text }}</p> }
+        @else { <h3 class="rq-heading">{{ question().text }}</h3> }
+        <app-tag [label]="severity()" [tone]="tone()" />
+      </div>
+      <ul class="answers">
+        @for (option of question().options; track option.id) {
           <li [attr.data-testid]="'domain-option-' + option.id">
-            <span class="option-text">{{ option.text }}</span>
-            @if (count(option) === 0 && option.questions.length === 0) {
-              <span class="adds-nothing">adds nothing</span>
-            }
-            @if (count(option) > 0) {
-              <div class="adds">
-                <span class="adds-label">Adds</span>
-                <app-domain-entities [entities]="option.adds"
-                                     [testid]="'domain-option-' + option.id + '-adds'" />
+            <button type="button" class="answer" [attr.aria-expanded]="isOpen(option)"
+                    [attr.aria-controls]="isOpen(option) ? panelId(option) : null" (click)="toggle(option)">
+              <span>{{ option.text }}</span>
+              <i class="pi" [class.pi-chevron-up]="isOpen(option)" [class.pi-chevron-down]="!isOpen(option)" aria-hidden="true"></i>
+            </button>
+            @if (isOpen(option)) {
+              <div class="effects" [id]="panelId(option)">
+                @if (adds(option); as items) {
+                  @if (items.length > 0) {
+                    <p class="label" [id]="panelId(option) + '-adds'">Adds</p>
+                    <ul class="adds" [attr.aria-labelledby]="panelId(option) + '-adds'"
+                        [attr.data-testid]="'domain-option-' + option.id + '-adds'">
+                      @for (item of items; track item.key) {
+                        <li>{{ item.name }} <span class="type">{{ item.type }}</span>
+                          @for (tag of item.tags; track tag) {
+                            <app-chip [label]="tag" [tone]="tag === 'constraint' ? 'warning' : 'neutral'" />
+                          }
+                        </li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="nothing">{{ option.questions.length > 0 ? 'Adds no items.' : 'Adds nothing.' }}</p>
+                  }
+                }
+                @for (raised of option.questions; track raised.id) {
+                  <app-domain-question [question]="raised" [followUp]="true" />
+                }
               </div>
-            }
-            @for (raised of option.questions; track raised.id) {
-              <app-domain-question [question]="raised" />
             }
           </li>
         }
@@ -62,24 +81,54 @@ import { DomainEntitiesComponent } from './domain-entities';
     </div>
   `,
   styles: [`
-    .question { margin: 0 0 0.75rem; }
-    .question-text { margin: 0 0 0.25rem; display: flex; gap: 0.5rem; align-items: baseline; }
-    .options { margin: 0; padding-left: 1.25rem; }
-    .options > li { margin: 0 0 0.5rem; }
-    .option-text { font-weight: 600; }
-    .adds-nothing, .adds-label { color: var(--p-text-muted-color); font-size: 0.875rem; }
-    .adds-nothing { margin-left: 0.5rem; }
-    .adds { margin: 0.25rem 0 0.25rem 0.5rem; }
-  `]
+    :host { display: block; min-width: 0; }
+    p, ul { margin: 0; }
+    ul { padding: 0; list-style: none; }
+    .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3);
+      margin-bottom: var(--rq-space-3); overflow-wrap: anywhere; }
+    .answers { border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-lg); overflow: hidden; }
+    .answers > li + li { border-top: 1px solid var(--rq-card-border); }
+    .answer { display: flex; justify-content: space-between; align-items: center; gap: var(--rq-space-3); width: 100%;
+      min-height: 2.75rem; padding: var(--rq-space-2) var(--rq-space-4); border: 0; background: none; font: inherit;
+      font-weight: var(--rq-font-weight-bold); text-align: left; overflow-wrap: anywhere; color: var(--p-text-color);
+      cursor: pointer; }
+    .answer:hover, .answer[aria-expanded='true'] { background: var(--rq-tint-bg); }
+    .answer[aria-expanded='true'] { color: var(--p-primary-color); }
+    .answer:focus-visible { outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color); outline-offset: -2px; }
+    .answer .pi { flex: none; font-size: 0.85em; }
+    .effects { display: flex; flex-direction: column; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-4); }
+    .label { font-weight: var(--rq-font-weight-bold); }
+    .adds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+      gap: var(--rq-space-1) var(--rq-space-4); overflow-wrap: anywhere; }
+    .type, .nothing, .follow-up > .label { color: var(--p-text-secondary-color); }
+    .type { margin-left: var(--rq-space-1); }
+    .follow-up { margin-top: var(--rq-space-2); padding-top: var(--rq-space-3); border-top: 1px solid var(--rq-card-border); }
+  `],
 })
 export class DomainQuestionComponent {
-  @Input({ required: true }) question!: DomainQuestionDto;
+  readonly question = input.required<DomainQuestionDto>();
+  /** Raised by an answer, rather than asked when the domain is added. */
+  readonly followUp = input(false);
 
-  tone() {
-    return issueSeverityTone(this.question.severity);
+  readonly severity = computed(() => `${severityLabel(this.question().severity)} severity`);
+  readonly tone = computed(() => issueSeverityTone(this.question().severity));
+  /** The answer that is open, by its id; none once another question is shown. */
+  private readonly open = linkedSignal<DomainQuestionDto, number | null>({ source: this.question, computation: () => null });
+
+  isOpen(option: DomainOptionDto): boolean {
+    return this.open() === option.id;
   }
 
-  count(option: DomainQuestionDto['options'][number]): number {
-    return domainEntityCount(option.adds);
+  toggle(option: DomainOptionDto): void {
+    this.open.set(this.isOpen(option) ? null : option.id);
+  }
+
+  panelId(option: DomainOptionDto): string {
+    return `domain-answer-${option.id}`;
+  }
+
+  adds(option: DomainOptionDto): { key: string; name: string; type: string; tags: string[] }[] {
+    return domainEntityGroups(option.adds).flatMap(group => group.entities.map(e =>
+      ({ key: `${group.key}-${e.id}`, name: e.name, type: group.singular, tags: e.tags })));
   }
 }

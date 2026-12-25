@@ -262,6 +262,19 @@ export const projectRoutes: Routes = [
     loadComponent: () => import('../baselines/baseline-list').then(m => m.BaselineListComponent),
   },
   {
+    // #644: the project's domains, and one of them (or one it could add) previewed.
+    path: 'projects/:name/domains',
+    title: 'Project Domains',
+    data: routeData({ section: 'project', breadcrumb: 'Domains' }),
+    loadComponent: () => import('../domains/project-domains').then(m => m.ProjectDomainsComponent),
+  },
+  {
+    path: 'projects/:name/domains/:key',
+    title: 'Domain',
+    data: routeData({ section: 'project', breadcrumb: 'Domain' }),
+    loadComponent: () => import('../domains/project-domain').then(m => m.ProjectDomainComponent),
+  },
+  {
     // #503: import requirements from a document, and review an import's candidates.
     path: 'projects/:name/imports',
     title: 'Import requirements',

@@ -79,7 +79,8 @@ public class DomainCommandRegistrar {
 		// #516: add a domain to a project; hide or show a domain
 		registry.registerWithBuilder("AddDomain", AddDomainInput.class,
 				(AddDomainInput input) -> new AddDomainCommand(applier,
-						projectRepository.findProjectByName(input.projectName()), input.domainKey()),
+						projectRepository.findProjectByName(input.projectName()), input.domainKey(),
+						input.expectedVersion()),
 				cmd -> toDto(((AddDomainCommand) cmd).getResult()));
 		registry.registerWithBuilder("HideDomain", HideDomainInput.class,
 				(HideDomainInput input) -> new HideDomainCommand(applier, input.domainKey(),

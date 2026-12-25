@@ -186,6 +186,29 @@ public class AddDomainIT extends AbstractIntegrationTestCase {
 				.satisfies(d -> assertThat(d.version()).isEqualTo(2));
 	}
 
+	/** #644: what is added is the version the user reviewed, or nothing. */
+	@Test
+	void aVersionOtherThanTheReviewedOneIsRefusedAndNothingChanges() throws Exception {
+		String key = "fixture-exp-" + ts;
+		loader.load(DomainLoaderIT.rekey(DomainLoaderIT.read(DomainLoaderIT.FIXTURE), key,
+				"Fixture Expected " + ts), assistant());
+		Project project = createProject("expected");
+		assertThat(addDomain("admin", project, key, 1).outcome()).isEqualTo("ADDED");
+		Map<String, Integer> before = counts(project);
+		loader.load(DomainLoaderIT.rekey(DomainLoaderIT.read(DomainLoaderIT.FIXTURE_V2), key,
+				"Fixture Expected " + ts), assistant());
+
+		assertThatThrownBy(() -> addDomain("admin", project, key, 1)).isInstanceOf(GatewayException.class)
+				.hasMessageContaining("is now version 2")
+				.satisfies(e -> assertThat(((GatewayException) e).getKind())
+						.isEqualTo(GatewayException.Kind.CONFLICT));
+
+		assertThat(counts(project)).isEqualTo(before);
+		assertThat(projectDomains(project)).singleElement()
+				.satisfies(d -> assertThat(d.version()).isEqualTo(1));
+		assertThat(addDomain("admin", project, key, 2).outcome()).isEqualTo("UPDATED");
+	}
+
 	@Test
 	void withoutGoalEditAddingIsRefusedAndNothingChanges() throws Exception {
 		Project project = createProject("refused");
@@ -279,9 +302,17 @@ public class AddDomainIT extends AbstractIntegrationTestCase {
 	// ---- helpers --------------------------------------------------------------------------------
 
 	private AddDomainResultDto addDomain(String username, Project project, String key) throws GatewayException {
+		return addDomain(username, project, key, null);
+	}
+
+	private AddDomainResultDto addDomain(String username, Project project, String key,
+			Integer expectedVersion) throws GatewayException {
 		Map<String, Object> input = new HashMap<>();
 		input.put("projectName", project.getName());
 		input.put("domainKey", key);
+		if (expectedVersion != null) {
+			input.put("expectedVersion", expectedVersion);
+		}
 		return asUser(username, () -> (AddDomainResultDto) commandGateway
 				.execute(new GatewayRequest("AddDomain", input, "add-it")).result());
 	}

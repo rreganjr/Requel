@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth.service';
 import { CommandService } from '../../core/command.service';
 import { DocumentImportService } from '../../core/document-import.service';
 import { DomainService } from '../../core/domain.service';
+import { versionChanged, webDomain } from '../domains/testing/domains';
 import { ProjectService } from '../../core/project.service';
 import { TagService } from '../../core/tag.service';
 import { UserService } from '../../core/user.service';
@@ -15,9 +16,10 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 const ON = { available: true, reason: null, maxUploadBytes: 10_485_760, maxTextChars: 1000,
   mediaTypes: ['text/plain', 'text/markdown'] };
 const OFF = { available: false, reason: 'AI is off on this server.', maxUploadBytes: 0, maxTextChars: 0, mediaTypes: [] };
+const WEB_VERSION = 1;
 const DOMAINS = [
-  { key: 'web-app', name: 'Web Application', description: 'Common web requirements.', version: 1, entityCount: 9,
-    questionCount: 3, hidden: false },
+  { key: 'web-app', name: 'Web Application', description: 'Common web requirements.', version: WEB_VERSION, entityCount: 9,
+    questionCount: 3, hidden: false, starterItemCount: 3, initialQuestionCount: 2 },
   { key: 'mobile', name: 'Mobile app', description: null, version: 2, entityCount: 4, questionCount: 1, hidden: false },
   { key: 'old', name: 'Retired', description: null, version: 1, entityCount: 1, questionCount: 0, hidden: true },
 ];
@@ -32,7 +34,7 @@ describe('NewProjectComponent (#619)', () => {
   let navigate: ReturnType<typeof vi.spyOn>;
   const commands = { execute: vi.fn() };
   const imports = { serverAvailability: vi.fn(), startIdea: vi.fn(), startFile: vi.fn(), list: vi.fn() };
-  const domains = { list: vi.fn(), add: vi.fn() };
+  const domains = { list: vi.fn(), get: vi.fn(), add: vi.fn() };
   const tags = { getTagsForProject: vi.fn(), getTypedCategories: vi.fn(), editTag: vi.fn(), assignTag: vi.fn() };
   const projects = { getProject: vi.fn() };
 
@@ -45,6 +47,7 @@ describe('NewProjectComponent (#619)', () => {
     imports.startFile.mockResolvedValue({ success: true, entity: { id: 22 } });
     imports.list.mockResolvedValue([]);
     domains.list.mockResolvedValue(DOMAINS);
+    domains.get.mockImplementation(async (key: string) => webDomain({ key, version: WEB_VERSION }));
     domains.add.mockResolvedValue({ success: true, entity: { outcome: 'ADDED' } });
     tags.getTagsForProject.mockResolvedValue([]);
     tags.getTypedCategories.mockResolvedValue([]);
@@ -128,12 +131,12 @@ describe('NewProjectComponent (#619)', () => {
       await next();
       expect(active()).toBe('start');
       expect(error()).toBe('Choose a domain.');
-      comp.domainKey.set('mobile');
+      comp.useDomain('mobile', 2);
       await toTags('Shop');
       expect(button('wizard-continue')!.textContent).toContain('Create project with domain');
-      expect(find('project-summary')!.textContent).toContain('Shop · Mobile app');
+      expect(find('project-summary')!.textContent).toContain('Shop · Mobile app, version 2');
       await next();
-      expect(domains.add).toHaveBeenCalledExactlyOnceWith('Shop', 'mobile');
+      expect(domains.add).toHaveBeenCalledExactlyOnceWith('Shop', 'mobile', 2);
       expect(navigate).toHaveBeenCalledWith(['/projects', 'Shop']);
     });
 
@@ -320,7 +323,7 @@ describe('NewProjectComponent (#619)', () => {
         violations: null, status: 409 });
       await open();
       await choose('domain');
-      comp.domainKey.set('web-app');
+      comp.useDomain('web-app', WEB_VERSION);
       await toTags('Shop');
       await next();
       expect(active()).toBe('details');
@@ -392,7 +395,7 @@ describe('NewProjectComponent (#619)', () => {
       domains.add.mockResolvedValueOnce({ success: false, entity: null, error: 'The domain is not loaded.', violations: null });
       await open();
       await choose('domain');
-      comp.domainKey.set('web-app');
+      comp.useDomain('web-app', WEB_VERSION);
       comp.tags.set([{ category: null, value: 'pilot' }]);
       await toTags('Shop');
       await next();
@@ -483,6 +486,126 @@ describe('NewProjectComponent (#619)', () => {
       await settle();
       expect(commands.execute).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('a domain, previewed first (#644)', () => {
+    /** With the real router, since the URL opens and closes the preview. */
+    async function openRouted(): Promise<Router> {
+      navigate.mockRestore();
+      const router = TestBed.inject(Router);
+      router.initialNavigation();
+      await open();
+      return router;
+    }
+
+    it('opens over the wizard, chooses the version previewed and comes back to the draft', async () => {
+      const router = await openRouted();
+      await toTags('Shop');
+      find('wizard-step-start')!.click();
+      await settle();
+      await choose('domain');
+      expect(find('project-domain-web-app')!.textContent).toMatch(/3\s*starter items/);
+      expect(find('project-domain-old')).toBeNull();
+
+      button('project-domain-open-web-app')!.click();
+      await settle();
+      expect(router.url).toBe('/?domain=web-app');
+      expect(domains.get).toHaveBeenCalledExactlyOnceWith('web-app');
+      expect(el.querySelector('app-form-wizard')!.hasAttribute('hidden')).toBe(true);
+      expect(el.querySelectorAll('h1')).toHaveLength(1);
+      expect(document.activeElement).toBe(find('project-domain-preview'));
+      await expectNoAxeViolations(el);
+
+      button('project-domain-use')!.click();
+      await settle();
+      await settle();
+      expect(router.url).toBe('/');
+      expect(find('project-domain-preview')).toBeNull();
+      expect(active()).toBe('start');
+      expect(find('project-domain-web-app')!.textContent).toContain('Selected');
+      expect(comp.detailsForm.controls.name.value).toBe('Shop');
+      expect(writes()).toBe(0);
+    });
+
+    it('leaving the preview chooses nothing, and a link to one opens it', async () => {
+      navigate.mockRestore();
+      await TestBed.inject(Router).navigateByUrl('/?domain=mobile');
+      await open();
+      expect(find('project-domain-preview')).not.toBeNull();
+      find('project-domain-preview-back')!.click();
+      await settle();
+      expect(TestBed.inject(Router).url).toBe('/');
+      expect(comp.domainKey()).toBeNull();
+      expect(document.activeElement).toBe(find('wizard-panel-start')); // no domain is listed to go back to
+    });
+
+    it('shows the version previewed when the list is older', async () => {
+      domains.get.mockResolvedValue(webDomain({ key: 'web-app', version: 2 }));
+      await openRouted();
+      await choose('domain');
+      button('project-domain-open-web-app')!.click();
+      await settle();
+      button('project-domain-use')!.click();
+      await settle();
+      await settle();
+      expect(find('project-domain-web-app')!.textContent).toMatch(/Version 2.*Selected/s);
+      expect(document.activeElement).toBe(button('project-domain-open-web-app'));
+    });
+
+    it('a hidden domain can be read but not used', async () => {
+      navigate.mockRestore();
+      await TestBed.inject(Router).navigateByUrl('/?domain=old');
+      await open();
+      expect(find('domain-preview')).not.toBeNull();
+      expect(find('project-domain-use')).toBeNull();
+    });
+
+    it('one that changed since is previewed again before the project is created', async () => {
+      await open();
+      await choose('domain');
+      comp.useDomain('web-app', WEB_VERSION);
+      await toTags('Shop');
+      domains.list.mockResolvedValue([{ ...DOMAINS[0], version: 2 }]);
+      await next();
+      expect(active()).toBe('start');
+      expect(error()).toBe('Web Application is now version 2. Preview it again before you create the project.');
+      expect(find('project-domain-selected')).toBeNull();
+      expect(writes()).toBe(0);
+      comp.useDomain('web-app', 2);
+      await settle();
+      expect(error()).toBeNull(); // it was done
+      await toTags();
+      await next();
+      expect(domains.add).toHaveBeenCalledExactlyOnceWith('Shop', 'web-app', 2);
+    });
+
+    it('one that is gone sends the user back to choose, and a failed check does not stop the create', async () => {
+      await open();
+      await choose('domain');
+      comp.useDomain('web-app', WEB_VERSION);
+      await toTags('Shop');
+      domains.list.mockResolvedValueOnce([DOMAINS[1]]);
+      await next();
+      expect(error()).toBe('Web Application is no longer offered. Choose another starting point.');
+      expect(writes()).toBe(0);
+      comp.useDomain('mobile', 2);
+      await toTags();
+      domains.list.mockRejectedValueOnce(new Error('offline'));
+      await next();
+      expect(domains.add).toHaveBeenCalledExactlyOnceWith('Shop', 'mobile', 2);
+    });
+
+    it('one that changes just after the project is created is reviewed there, not retried', async () => {
+      domains.add.mockResolvedValue(versionChanged);
+      await open();
+      await choose('domain');
+      comp.useDomain('web-app', WEB_VERSION);
+      await toTags('Shop');
+      await next();
+      expect(find('project-setup-domain')!.textContent).toContain('is now version 4');
+      expect(find('project-retry-domain')).toBeNull();
+      expect(find('project-review-domain')!.getAttribute('href')).toBe('/projects/Shop/domains/web-app');
     });
   });
 

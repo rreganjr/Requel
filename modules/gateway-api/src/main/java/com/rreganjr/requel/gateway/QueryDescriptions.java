@@ -66,8 +66,10 @@ public final class QueryDescriptions {
     public static final String LIST_DOMAINS = "Lists the domains loaded on this server, by name."
             + " A domain is a project starter: goals, actors, stories, use cases with scenarios and"
             + " glossary terms, plus questions whose options each add some of them. Each entry has"
-            + " the domain's key, name, description, version, and how many entities and questions"
-            + " it holds. Takes no arguments; read one with getDomain.";
+            + " the domain's key, name, description, version, how many entities and questions it"
+            + " holds, and how many of them a project gets when the domain is added"
+            + " (starterItemCount, initialQuestionCount). Takes no arguments; read one with"
+            + " getDomain.";
 
     /** #514. */
     public static final String GET_DOMAIN = "Reads one domain by its key (from listDomains):"

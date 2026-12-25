@@ -23,4 +23,12 @@ describe('DomainService (#514)', () => {
     http.expectOne('/api/domains/web%20app').flush({ key: 'web app' });
     expect((await one).key).toBe('web app');
   });
+
+  it('#644: adds a domain at the version that was reviewed', async () => {
+    const result = service.add('Shop', 'web', 3);
+    const request = http.expectOne('/api/commands/AddDomain');
+    expect(request.request.body).toEqual({ projectName: 'Shop', domainKey: 'web', expectedVersion: 3 });
+    request.flush({ success: true, entity: { outcome: 'ADDED' } });
+    expect((await result).entity?.outcome).toBe('ADDED');
+  });
 });

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { DomainListComponent } from './domain-list';
 import { DomainService } from '../../core/domain.service';
 import { AuthService } from '../../core/auth.service';
@@ -23,19 +23,18 @@ describe('DomainListComponent (#514)', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  it('links each domain to its page, with its key, version and counts', async () => {
+  it('links each domain to its preview, with its version and what it brings at first', async () => {
     const { el } = await render(vi.fn().mockResolvedValue([
       { key: 'web-application', name: 'Web Application', description: 'For websites.',
-        version: 2, entityCount: 12, questionCount: 1 },
+        version: 2, entityCount: 12, questionCount: 4, starterItemCount: 5, initialQuestionCount: 1 },
     ]));
     const link = el.querySelector('[data-testid="domain-link-web-application"]');
     expect(link?.getAttribute('href')).toBe('/domains/web-application');
-    expect(link?.textContent).toContain('Web Application');
+    expect(link?.getAttribute('aria-label')).toBe('Preview domain: Web Application');
     const item = el.querySelector('[data-testid="domain-web-application"]')?.textContent ?? '';
-    expect(item).toContain('version 2');
-    expect(item).toContain('12');
-    expect(item).toContain('1');
-    expect(item).toContain('question');
+    expect(item).toContain('Version 2');
+    expect(item).toMatch(/5\s*starter items/);
+    expect(item).toMatch(/1\s*initial question(?!s)/);
     expect(item).toContain('For websites.');
     await expectNoAxeViolations(el);
   });
@@ -67,6 +66,34 @@ describe('DomainListComponent (#514)', () => {
     expect(setHidden).toHaveBeenCalledWith('web-app', true);
     expect(el.querySelector('[data-testid="domain-hidden-web-app"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="domain-toggle-web-app"] button')?.textContent).toContain('Show');
+  });
+
+  it('#644: filters by name, key and description, keeping the text in the URL', async () => {
+    const { fixture, el } = await render(vi.fn().mockResolvedValue([
+      { key: 'web', name: 'Web Application', description: 'For websites.', version: 1, hidden: false },
+      { key: 'shop', name: 'Store', description: null, version: 1, hidden: false },
+    ]));
+    const filter = async (text: string) => {
+      const box = el.querySelector('input')!;
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      await flush();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return [...el.querySelectorAll('.card')].map(card => card.getAttribute('data-testid'));
+    };
+    expect(await filter('WEBSITES')).toEqual(['domain-web']);
+    expect(TestBed.inject(Router).url).toBe('/?q=WEBSITES');
+    expect(await filter('shop')).toEqual(['domain-shop']);
+    expect(el.querySelector('[data-testid="domain-link-shop"]')?.getAttribute('href')).toBe('/domains/shop?q=shop');
+    expect(await filter('bank')).toEqual([]);
+    expect(el.querySelector('[data-testid="domains-no-match"]')?.textContent).toContain('No domains match “bank”');
+    await expectNoAxeViolations(el);
+    (el.querySelector('[data-testid="domains-clear-filter"] button') as HTMLButtonElement).click();
+    await flush();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.card')).toHaveLength(2);
   });
 
   it('#516: anyone else gets no hide toggle', async () => {
