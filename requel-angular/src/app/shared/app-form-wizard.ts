@@ -255,7 +255,7 @@ export interface WizardCommitRequest {
     :host { display: block; }
     .app-wizard {
       display: grid;
-      grid-template-columns: minmax(11rem, 14rem) 1fr;
+      grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
       gap: var(--rq-space-6);
       align-items: start;
     }
@@ -304,7 +304,7 @@ export interface WizardCommitRequest {
     .app-wizard-step-optional,
     .app-wizard-step-helper {
       display: block;
-      color: var(--rq-text-muted-color);
+      color: var(--p-text-secondary-color);
       font-size: var(--rq-font-size-xs);
     }
     .app-wizard-panel-title { margin: 0 0 var(--rq-space-4); }
@@ -344,8 +344,10 @@ export interface WizardCommitRequest {
     .is-top .app-wizard-footer { justify-content: space-between; padding-top: var(--rq-space-4);
       border-top: 1px solid var(--rq-card-border); }
 
-    @container (max-width: 40rem) {
-      .app-wizard { grid-template-columns: 1fr; }
+    /* On a phone the steps go above the panel: beside it, the fields ran off the window (#631). By the
+       window's width, since no page sets up a container around the wizard. */
+    @media (max-width: 48rem) {
+      .app-wizard { grid-template-columns: minmax(0, 1fr); gap: var(--rq-space-4); }
     }
   `],
 })

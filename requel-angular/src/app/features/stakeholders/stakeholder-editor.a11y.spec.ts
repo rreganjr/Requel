@@ -7,6 +7,7 @@ import { StakeholderService } from '../../core/stakeholder.service';
 import { CommandService } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
+import { ProvenanceService } from '../../core/provenance.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
@@ -22,6 +23,13 @@ const CREATED = {
   userDetails: null, nonUserDetails: { text: 'Financial authority' },
 };
 
+const MAYA = {
+  id: 50, version: 1, name: 'Maya Chen [maya.chen]', type: 'user', entityKey: 'SH-7Q2K9M',
+  goals: [{ id: 1, name: 'Keep fares accessible', entityType: 'Goal' }], nonUserDetails: null,
+  userDetails: { username: 'maya.chen', emailAddress: 'maya.chen@example.com', phoneNumber: '', teamName: 'Operations',
+    permissionKeys: ['edit_goal'] },
+};
+
 // #173: create is a wizard now, and the permission matrix is the part most likely to have
 // accessibility problems - a grid of checkboxes whose only visible labels are column headers.
 describe('StakeholderEditorComponent - create wizard accessibility', () => {
@@ -30,16 +38,17 @@ describe('StakeholderEditorComponent - create wizard accessibility', () => {
   let fixture: any;
   let comp: StakeholderEditorComponent;
 
-  function setup(routeId: string): void {
+  function setup(routeId: string, tab?: string, canEdit = true): void {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', stakeholderId: routeId }));
 
     TestBed.configureTestingModule({
       imports: [StakeholderEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(),
+            queryParamMap: new BehaviorSubject(convertToParamMap(tab ? { tab } : {})) } },
         { provide: StakeholderService, useValue: {
-            getStakeholder: vi.fn().mockResolvedValue(CREATED),
+            getStakeholder: vi.fn().mockResolvedValue(routeId === '50' ? MAYA : CREATED),
             getAvailablePermissions: vi.fn().mockResolvedValue(PERMISSIONS),
             getPermissionRules: vi.fn().mockResolvedValue({ implied: [], ownedDeletes: [], grantKeys: {} }),
             listCandidates: vi.fn().mockResolvedValue([{ username: 'alice', name: 'Alice' }]),
@@ -50,10 +59,11 @@ describe('StakeholderEditorComponent - create wizard accessibility', () => {
         { provide: ProjectService, useValue: { notifyTreeChanged: vi.fn() } },
         { provide: PermissionService, useValue: {
             loadForProject: vi.fn().mockResolvedValue(undefined),
-            canEdit: vi.fn().mockReturnValue(true),
-            canDelete: vi.fn().mockReturnValue(true),
-            hasPermission: vi.fn().mockReturnValue(true),
+            canEdit: vi.fn().mockReturnValue(canEdit),
+            canDelete: vi.fn().mockReturnValue(canEdit),
+            hasPermission: vi.fn().mockReturnValue(canEdit),
           } },
+        { provide: ProvenanceService, useValue: { getEntitySources: vi.fn().mockResolvedValue([]) } },
         { provide: EventStreamService, useValue: {
             events$: EMPTY,
             addSubscription: vi.fn().mockResolvedValue(undefined),
@@ -168,4 +178,20 @@ describe('StakeholderEditorComponent - create wizard accessibility', () => {
     }
   });
 
+  // #631: the saved stakeholder's page, to edit and to read.
+  for (const canEdit of [true, false]) {
+    for (const [id, tab] of [['50', 'details'], ['50', 'access'], ['50', 'goals'], ['51', 'details'], ['51', 'goals']]) {
+      it(`has no axe-core violations on the ${tab} tab of ${id === '50' ? 'a project user' : 'one without an account'}, `
+        + (canEdit ? 'for an editor' : 'for a reader'), async () => {
+        setup(id, tab, canEdit);
+        for (let i = 0; i < 3; i++) {
+          await flush();
+          await settle();
+        }
+        const panel = fixture.nativeElement.querySelector(`[data-testid="stakeholder-editor-panel-${tab}"]`);
+        expect(panel?.textContent.trim().length).toBeGreaterThan(0);
+        await expectNoAxeViolations(fixture.nativeElement);
+      });
+    }
+  }
 });

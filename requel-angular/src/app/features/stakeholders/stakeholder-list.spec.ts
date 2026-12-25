@@ -1,109 +1,158 @@
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { StakeholderListComponent } from './stakeholder-list';
 import { StakeholderService } from '../../core/stakeholder.service';
 import { PermissionService } from '../../core/permission.service';
+import { StakeholderDto } from '../../models/stakeholder';
+import { expectNoAxeViolations, getOpenDialog } from '../../shared/testing/a11y';
 
-const MOCK_STAKEHOLDERS = [
-  { id: 50, version: 0, name: 'Alice', type: 'user' as const, createdBy: null,
-    userDetails: { username: 'alice', teamName: 'Dev', emailAddress: 'alice@example.com', phoneNumber: '', permissionKeys: [] },
-    nonUserDetails: null },
-  { id: 51, version: 0, name: 'FASB', type: 'non-user' as const, createdBy: null,
-    userDetails: null,
-    nonUserDetails: { text: 'Financial standards body' } }
-];
+const user = (id: number, name: string, username: string, teamName: string | null, goalCount: number): StakeholderDto => ({
+  id, version: 0, name: `${name} [${username}]`, type: 'user', createdBy: null, entityKey: `SH-00000${id}`, goalCount,
+  userDetails: { username, teamName, emailAddress: `${username}@example.com`, phoneNumber: '', permissionKeys: [] }, nonUserDetails: null,
+});
+const TRANSIT: StakeholderDto = {
+  id: 3, version: 0, name: 'Transit operations', type: 'non-user', createdBy: null, entityKey: 'SH-000003', goalCount: 2,
+  userDetails: null, nonUserDetails: { text: 'Station attendants and drivers' },
+};
+const STAKEHOLDERS = [user(1, 'Nina Patel', 'nina.patel', 'Customer experience', 0), TRANSIT, user(2, 'Maya Chen', 'maya.chen', null, 10)];
 
-const flush = () => new Promise(r => setTimeout(r, 0));
+@Component({ standalone: true, template: 'item' })
+class ItemPage {}
 
-describe('StakeholderListComponent', () => {
-  let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
-  let stakeholderServiceMock: { listStakeholders: ReturnType<typeof vi.fn> };
-  let permissionServiceMock: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn> };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let fixture: any;
-  let comp: StakeholderListComponent;
+describe('StakeholderListComponent (#631)', () => {
+  let list: ReturnType<typeof vi.fn>;
+  let canEdit: boolean;
+  let harness: RouterTestingHarness;
   let router: Router;
 
-  beforeEach(() => {
-    paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1' }));
-
-    stakeholderServiceMock = { listStakeholders: vi.fn().mockResolvedValue(MOCK_STAKEHOLDERS) };
-    permissionServiceMock = {
-      loadForProject: vi.fn().mockResolvedValue(undefined),
-      canEdit: vi.fn().mockReturnValue(true)
-    };
-
+  beforeEach(async () => {
+    list = vi.fn().mockResolvedValue(STAKEHOLDERS);
+    canEdit = true;
     TestBed.configureTestingModule({
-      imports: [StakeholderListComponent],
       providers: [
-        provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: new BehaviorSubject(convertToParamMap({})).asObservable() } },
-        { provide: StakeholderService, useValue: stakeholderServiceMock },
-        { provide: PermissionService, useValue: permissionServiceMock }
-      ]
+        provideZonelessChangeDetection(),
+        provideRouter([
+          { path: 'projects/:name/stakeholders', component: StakeholderListComponent },
+          { path: 'projects/:name/stakeholders/:id', component: ItemPage },
+        ]),
+        { provide: StakeholderService, useValue: { listStakeholders: list } },
+        { provide: PermissionService, useValue: { loadForProject: vi.fn().mockResolvedValue(undefined), canEdit: () => canEdit } },
+      ],
     });
-    fixture = TestBed.createComponent(StakeholderListComponent);
-    comp = fixture.componentInstance;
+    harness = await RouterTestingHarness.create();
     router = TestBed.inject(Router);
-    vi.spyOn(router, 'navigate').mockResolvedValue(true);
   });
 
-  it('stakeholders() populated from stakeholderService.listStakeholders on init', async () => {
-    fixture.detectChanges();
-    await flush();
-    expect(stakeholderServiceMock.listStakeholders).toHaveBeenCalledWith('proj1');
-    expect(comp.stakeholders().length).toBe(2);
-    expect(comp.loading()).toBe(false);
+  async function open(query = ''): Promise<HTMLElement> {
+    await harness.navigateByUrl('/projects/Harbor Transit/stakeholders' + query);
+    await settle();
+    return harness.routeNativeElement!;
+  }
+  async function settle(): Promise<void> {
+    await new Promise(r => setTimeout(r, 0));
+    await harness.fixture.whenStable();
+  }
+  const el = () => harness.routeNativeElement!;
+  const cells = () => [...el().querySelectorAll('tbody tr.dt-row')].map(tr =>
+    [...tr.querySelectorAll('td')].map(td => td.textContent?.replace(/\s+/g, ' ').trim()));
+  const names = () => [...el().querySelectorAll('tbody .rq-item-link')].map(a => a.textContent?.trim());
+  const click = async (selector: string) => { (document.querySelector(selector) as HTMLElement).click(); await settle(); };
+
+  it('shows each one\'s name, key, type, team and goals, by the name people use', async () => {
+    await open();
+    expect(list).toHaveBeenCalledWith('Harbor Transit');
+    expect(cells()).toEqual([
+      ['Maya Chenmaya.chen', 'SH-000002', 'Project user', '—', '10', 'Open stakeholder'],
+      ['Nina Patelnina.patel', 'SH-000001', 'Project user', 'Customer experience', '0', 'Open stakeholder'],
+      ['Transit operations', 'SH-000003', 'No linked account', '—', '2', 'Open stakeholder'],
+    ]);
+    expect([...el().querySelectorAll('tbody .rq-icon-tile i')].map(i => i.className)).toEqual(['pi pi-user', 'pi pi-user', 'pi pi-users']);
+    // Their contact details are on their own page.
+    expect(el().textContent).not.toContain('@example.com');
   });
 
-  it('both user and non-user stakeholders are present', async () => {
-    fixture.detectChanges();
-    await flush();
-    const types = comp.stakeholders().map(s => s.type);
-    expect(types).toContain('user');
-    expect(types).toContain('non-user');
+  it('filters by type, in the address, and says so when nothing matches', async () => {
+    await open('?type=user');
+    expect(names()).toEqual(['Maya Chen', 'Nina Patel']);
+    const filters = [...el().querySelectorAll<HTMLElement>('[data-testid="stakeholder-type-filter"] p-togglebutton')];
+    expect(filters.map(b => b.textContent?.trim())).toEqual(['All', 'Project users', 'No linked account']);
+    filters[2].click();
+    await settle();
+    expect(names()).toEqual(['Transit operations']);
+    expect(router.url).toContain('type=no-account');
+    filters[0].click();
+    await settle();
+    expect(router.url).not.toContain('type=');
+
+    await open('?type=no-account&q=maya');
+    expect(el().querySelector('[data-testid="stakeholder-list-no-match"]')).not.toBeNull();
+    await open('?type=nonsense');
+    expect(names()).toHaveLength(3);
   });
 
-  it('canEdit() reflects permissionService.canEdit("Stakeholder")', async () => {
-    fixture.detectChanges();
-    await flush();
-    expect(permissionServiceMock.canEdit).toHaveBeenCalledWith('Stakeholder');
-    expect(comp.canEdit()).toBe(true);
+  it('finds them by name, team and email, and sorts goals as numbers', async () => {
+    for (const [text, name] of [['transit op', 'Transit operations'], ['customer', 'Nina Patel'], ['maya.chen@', 'Maya Chen']]) {
+      await open('?q=' + encodeURIComponent(text));
+      expect(names(), text).toEqual([name]);
+    }
+    await open('?sort=-goalCount');
+    expect(names()).toEqual(['Maya Chen', 'Transit operations', 'Nina Patel']);
   });
 
-  it('onRowSelect navigates to stakeholder editor', async () => {
-    fixture.detectChanges();
-    await flush();
-    comp.onRowSelect({ data: MOCK_STAKEHOLDERS[0] });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stakeholders', 50],
-      { state: { listUrl: '/projects/proj1/stakeholders' } });
+  it('opens one from its name, its Open link and its row, each coming back to the list as it is', async () => {
+    const root = await open('?type=user');
+    const row = root.querySelector('tbody tr.dt-row')!;
+    const links = [...row.querySelectorAll('a')];
+    expect(links.map(a => a.getAttribute('href'))).toEqual(Array(2).fill('/projects/Harbor%20Transit/stakeholders/SH-000002'));
+    expect(links[1].getAttribute('aria-label')).toBe('Open stakeholder: Maya Chen');
+    (row as HTMLElement).click();
+    await settle();
+    expect(router.url).toBe('/projects/Harbor%20Transit/stakeholders/SH-000002');
+    expect(router.lastSuccessfulNavigation()!.extras.state).toEqual({ listUrl: '/projects/Harbor%20Transit/stakeholders?type=user' });
   });
 
-  it('errorMessage set when listStakeholders throws', async () => {
-    stakeholderServiceMock.listStakeholders.mockRejectedValue(new Error('Network error'));
-    fixture.detectChanges();
-    await flush();
-    expect(comp.errorMessage()).toBe('Failed to load stakeholders.');
-    expect(comp.loading()).toBe(false);
+  it('asks what to add, and opens the wizard for it', async () => {
+    for (const [choice, route] of [['stakeholder-add-user', 'new-user'], ['stakeholder-add-no-account', 'new-nonuser']]) {
+      await open();
+      await click('[data-testid="stakeholder-add"] button');
+      const dialog = getOpenDialog()!;
+      expect(dialog.textContent).toContain('Add a project user');
+      expect(dialog.textContent).toContain('Add without a linked account');
+      await expectNoAxeViolations(dialog);
+      await click(`[data-testid="${choice}"]`);
+      expect(router.url).toBe('/projects/Harbor%20Transit/stakeholders/' + route);
+    }
   });
 
-  it('renders the name as a real link and still navigates on row click (issue #129)', async () => {
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
+  it('offers to add the first one, and only to someone who can', async () => {
+    list.mockResolvedValue([]);
+    await open();
+    expect(el().textContent).toContain('No stakeholders yet');
+    expect(el().querySelectorAll('button').length).toBeGreaterThan(0);
+    const empty = el().querySelector('[data-testid="stakeholder-list-empty"]')!;
+    (empty.querySelector('button') as HTMLElement).click();
+    await settle();
+    expect(getOpenDialog()?.textContent).toContain('Add a project user');
 
-    // AC #2 - the name cell is a real link to the detail route
-    const link = el.querySelector('tbody tr.dt-row a.rq-item-link') as HTMLAnchorElement;
-    expect(link).not.toBeNull();
-    expect(link.textContent?.trim()).toBe('Alice');
-    expect(link.getAttribute('href')).toBe('/projects/proj1/stakeholders/50');
+    canEdit = false;
+    await harness.navigateByUrl('/projects/Other/stakeholders/1');
+    await open();
+    expect(el().querySelector('[data-testid="stakeholder-add"]')).toBeNull();
+    expect(el().querySelector('[data-testid="stakeholder-list-empty"] button')).toBeNull();
+  });
 
-    // AC #3 - whole-row click still navigates to the same target (kept as a convenience)
-    const row = el.querySelector('tbody tr.dt-row') as HTMLElement;
-    row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stakeholders', 50],
-      { state: { listUrl: '/projects/proj1/stakeholders' } });
+  it('offers to try again when the list could not be read', async () => {
+    list.mockRejectedValueOnce(new Error('down'));
+    await open();
+    expect(el().textContent).toContain('Failed to load stakeholders.');
+    (el().querySelector('[data-testid="stakeholder-list-error"] button') as HTMLElement).click();
+    await settle();
+    expect(names()).toHaveLength(3);
+  });
+
+  it('has no axe-core violations', async () => {
+    await expectNoAxeViolations(await open());
   });
 });

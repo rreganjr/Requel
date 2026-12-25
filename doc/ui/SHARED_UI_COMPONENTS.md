@@ -110,7 +110,8 @@ A list page adds:
 - `<app-data-table [list]="list" [noun]="['goal', 'goals']" [totalRows]="goals().length" [loadError]="…"
   (retry)="…">`, with the page's own filters in the `toolbarActions` slot. `value` is the rows those filters
   leave; the table applies the text, the sort and the page. Give the first column an `icon`, a `link` and,
-  when there is one, a `description`.
+  when there is one, a `description`. When a list has two kinds of row, `icon` can be a function of the row
+  (#631, a stakeholder with an account and one without).
 
 Read and write the page's own filters with `list.param('tag')` and `list.set({ tag: '7' })`, which also goes
 back to the first page. Open items with `list.open(commands, id)`: the item's page then returns to the list as
@@ -170,6 +171,13 @@ There are two places for the form:
   the page with `edit` in the URL, so Back leaves it: pass no tabs, and the shell shows `rqEditorBody`.
   Give the route `runGuardsAndResolvers: whenLeavingTheForm` beside `dirtyCheckGuard`, or leaving the form
   won't ask about unsaved changes. Ignore `edit` for someone who can't edit.
+
+**A form on each of two tabs** (#631, a project user's details and access): each tab has its own save button and
+its own draft, and a save commits only what is on its tab. Allow one save at a time, since both move the item's
+version. `hasUnsavedChanges` covers both drafts. When the item changes elsewhere, refresh a draft that has no unsaved
+changes, and warn only when one that has them is behind (`stakeholder-editor.ts`). A form that is a set of choices,
+such as the permissions, can take in what changed and keep the unsaved choices on top, so that saving again after
+a conflict undoes nobody's change (`PermissionMatrix.rebase`).
 
 ### Shared page styles
 

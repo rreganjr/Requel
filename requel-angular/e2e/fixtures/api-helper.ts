@@ -1088,6 +1088,42 @@ export async function addUserStakeholder(
   return (result['entity'] as { id: number }).id;
 }
 
+export interface StakeholderDetail {
+  id: number;
+  version: number;
+  name: string;
+  userDetails?: { username: string; teamName?: string | null; permissionKeys: string[] } | null;
+  nonUserDetails?: { text: string } | null;
+}
+
+/** #631: a stakeholder as admin reads it. */
+export async function getStakeholder(api: APIRequestContext, projectName: string, id: number): Promise<StakeholderDetail> {
+  const token = await getAdminToken(api);
+  const res = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(projectName)}/stakeholders/${id}`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok()) throw new Error(`getStakeholder failed: ${res.status()} ${await res.text()}`);
+  return await res.json() as StakeholderDetail;
+}
+
+/**
+ * #631: change a stakeholder as admin, from outside the page: a project user by username (what isn't
+ * given stays as it is), or one without an account by id.
+ */
+export async function editStakeholder(api: APIRequestContext, projectName: string, who: string | number,
+                                      change: { teamName?: string; permissionKeys?: string[]; text?: string }): Promise<void> {
+  const token = await getAdminToken(api);
+  if (typeof who === 'number') {
+    const now = await getStakeholder(api, projectName, who);
+    await command(api, token, 'EditNonUserStakeholder', { projectName, stakeholderId: who, name: now.name, version: now.version, ...change });
+    return;
+  }
+  const res = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(projectName)}/stakeholders`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  const now = (await res.json() as StakeholderDetail[]).find(s => s.userDetails?.username === who)!;
+  await command(api, token, 'EditUserStakeholder',
+    { projectName, username: who, teamName: now.userDetails!.teamName ?? null, version: now.version, ...change });
+}
+
 export interface DictionaryWordFixture {
   id: number;
   lemma: string;
