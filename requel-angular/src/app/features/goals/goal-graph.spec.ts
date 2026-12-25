@@ -40,7 +40,6 @@ describe('GoalGraphComponent (#577)', () => {
   }
 
   const el = () => fixture.nativeElement as HTMLElement;
-  const toggle = () => el().querySelector('[data-testid="goal-graph-toggle"]') as HTMLButtonElement;
 
   beforeEach(() => {
     diagrams = {
@@ -51,45 +50,23 @@ describe('GoalGraphComponent (#577)', () => {
     };
   });
 
-  it('starts collapsed and fetches nothing', async () => {
+  it('fetches the goal and its direct neighbours', async () => {
     create();
     await settle();
-    expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(diagrams.goalGraph).not.toHaveBeenCalled();
-  });
-
-  it('fetches the goal and its direct neighbours when opened', async () => {
-    create();
-    toggle().click();
-    await settle();
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(diagrams.goalGraph).toHaveBeenCalledTimes(1);
     expect(diagrams.goalGraph).toHaveBeenCalledWith('P', 'mermaid', 12, 1);
-    expect(el().querySelector('[data-testid="goal-graph-diagram"]')).not.toBeNull();
+    expect(el().querySelector('[data-testid="diagram-svg"] svg')).not.toBeNull();
   });
 
-  it('#609: labels the depth control for what it does', async () => {
+  it('#609: names the depth control for what it does', async () => {
     create();
-    toggle().click();
     await settle();
-    const text = el().querySelector('.goal-graph-depth')!.textContent!.replace(/\s+/g, ' ');
-    expect(text).toContain('Show goals up to');
-    expect(text).toContain('relations away');
-  });
-
-  it('#609: says a goal with no relations has none, with no depth control and no fetch', async () => {
-    create();
-    fixture.componentRef.setInput('related', false);
-    toggle().click();
-    await settle();
-    expect(el().querySelector('[data-testid="goal-graph-none"]')!.textContent).toContain("isn't related to any other goal");
-    expect(el().querySelector('[data-testid="goal-graph-depth"]')).toBeNull();
-    expect(el().querySelector('[data-testid="goal-graph-diagram"]')).toBeNull();
-    expect(diagrams.goalGraph).not.toHaveBeenCalled();
+    const labelled = el().querySelector('[data-testid="goal-graph-depth"]')!.getAttribute('aria-labelledby')!;
+    expect(el().querySelector('#' + labelled)!.textContent).toBe('Relations away');
   });
 
   it('refetches at the depth picked', async () => {
     create();
-    toggle().click();
     await settle();
     comp.depth.set(3);
     await settle();
@@ -97,27 +74,27 @@ describe('GoalGraphComponent (#577)', () => {
     expect(comp.diagram()?.title).toBe('around at 3');
   });
 
-  it('refetches an open section when the editor reloads', async () => {
+  it('refetches when the page reads the goal again', async () => {
     create();
-    toggle().click();
     await settle();
-    const calls = diagrams.goalGraph.mock.calls.length;
     fixture.componentRef.setInput('refreshKey', {});
     await settle();
-    expect(diagrams.goalGraph.mock.calls.length).toBe(calls + 1);
+    expect(diagrams.goalGraph).toHaveBeenCalledTimes(2);
   });
 
-  it('shows the API error message', async () => {
-    diagrams.goalGraph.mockRejectedValue(new HttpErrorResponse({ status: 400, error: { error: 'depth must be 1 to 3' } }));
+  it('shows the API error message, with the depths still to pick from', async () => {
+    diagrams.goalGraph.mockRejectedValueOnce(new HttpErrorResponse({ status: 400, error: { error: 'too many goals' } }));
     create();
-    toggle().click();
     await settle();
-    expect(el().querySelector('[data-testid="diagram-error"]')!.textContent).toContain('depth must be 1 to 3');
+    expect(el().querySelector('[data-testid="diagram-error"]')!.textContent).toContain('too many goals');
+    comp.depth.set(2);
+    await settle();
+    expect(el().querySelector('[data-testid="diagram-error"]')).toBeNull();
+    expect(comp.diagram()?.title).toBe('around at 2');
   });
 
   it('downloads the graph at the depth shown as PlantUML', async () => {
     create();
-    toggle().click();
     await settle();
     comp.depth.set(2);
     await settle();
@@ -126,9 +103,21 @@ describe('GoalGraphComponent (#577)', () => {
     expect(diagrams.download).toHaveBeenCalledWith(expect.objectContaining({ text: '@startuml' }), 'GO-12-goals-2');
   });
 
-  it('has no axe-core violations when open', async () => {
+  it('keeps a failed download off a graph that was picked meanwhile', async () => {
     create();
-    toggle().click();
+    await settle();
+    let fail: (e: unknown) => void = () => {};
+    diagrams.goalGraph.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    const download = comp.downloadPlantUml();
+    comp.depth.set(2);
+    await settle();
+    fail(new HttpErrorResponse({ status: 500 }));
+    await download;
+    expect(comp.error()).toBeNull();
+  });
+
+  it('has no axe-core violations', async () => {
+    create();
     await settle();
     await expectNoAxeViolations(el());
   });

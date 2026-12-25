@@ -90,7 +90,7 @@ introduced it.
 |-----------|----------|-------------|--------|
 | `AppDataTableComponent` | `app-data-table` | Any list/table surface: sortable columns, client search, paginator, row actions, empty state, and real name links (`link` column). Used by all list pages. With `[list]` it takes on the project lists' layout and URL state, and with a `#rowExpansion` template its rows open in place (see below for both). `[currentRow]` marks the link of the row the page has selected. | #157 (N4), links #129, #632, #621, #622 |
 | `ListNoMatchComponent` | `app-list-no-match` | What a project list shows when its filters match nothing: clear them, or search the project for the text. Rendered by `app-data-table`. | #632 |
-| `RelationshipSectionComponent` | `app-relationship-section` | An add/list/remove block for linked entities in an editor (header + Add + row list + remove). Owns focus return + status announce. `layout="rows"` is the look of the redesigned item pages: a panel with one link per item, from `rowText`, `rowLink`, `rowMeta` and `rowIcon` instead of a `#row` template, and a `headerAction` slot. | #130 (2.3), #625 |
+| `RelationshipSectionComponent` | `app-relationship-section` | An add/list/remove block for linked entities in an editor (header + Add + row list + remove). Owns focus return + status announce. `layout="rows"` is the look of the redesigned item pages: a panel with one link per item, from `rowText`, `rowLink`, `rowMeta` and `rowIcon` (one icon, or a function for one each) instead of a `#row` template, and a `headerAction` slot. | #130 (2.3), #625, #627 |
 | `AppCardComponent` | `app-card` | The content-surface/card wrapper for a panel or form section. | #156 (N3) |
 | `AppTagComponent` / `AppChipComponent` | `app-tag` / `app-chip` | Status tags and value chips with the shared severity system. | #155 (N2) |
 | `severity` (util) | — | Maps a domain status/tone to a tag/chip severity. | #155 (N2) |
@@ -150,14 +150,18 @@ A redesigned item's page has tabs (#625, the use case first). `app-entity-editor
 Add the type to `TABBED_TYPES` in `shared/entity-routes.ts`, so links to its issues open the right tab.
 Put the facts under the title in an `rq-item-summary`, and a tab's sections in an `rq-item-sections`.
 
+A tab that shows the same thing two ways, such as a list and a graph, keeps the choice in the URL as `view`
+(#625, #627), with the default left off. What a tab shows of the item comes from the item the page has read,
+so the tab's count and its content agree.
+
 There are two places for the form:
 
-- **On the first tab, by permission** (#626, the story), when the item is its own text. Pass `[canEdit]`
+- **On the first tab, by permission** (#626, the story; #627, the goal), when the item is its own text. Pass `[canEdit]`
   and give the tab two templates, `rqEditorTab="story" rqEditorTabFor="edit"` with the form and
   `rqEditorTab="story" rqEditorTabFor="read"` with the static page. Someone who can edit starts on the
   form. A tab stays built, so what was typed is kept while another is open, and `dirtyCheckGuard` asks
   when the page is left. Links added on another tab change the item too: warn that it changed elsewhere
-  only when a field of the form did (`warnIfDraftIsBehind` in `story-editor.ts`).
+  only when a field of the form did (`warnIfDraftIsBehind` in `story-editor.ts` and `goal-editor.ts`).
 - **Behind an Edit link** (#625, the use case), when the item is mostly what is linked to it. The form is
   the page with `edit` in the URL, so Back leaves it: pass no tabs, and the shell shows `rqEditorBody`.
   Give the route `runGuardsAndResolvers: whenLeavingTheForm` beside `dirtyCheckGuard`, or leaving the form
@@ -177,6 +181,7 @@ layout; use these for what should look the same on every page.
 | `rq-action-link` | A link or button that leads somewhere, such as "View gaps →". |
 | `rq-panel` / `rq-strip` | A bordered panel / a tinted one. |
 | `rq-form-panel` / `rq-form-head` | A panel with a form in it, and its bar with the heading and Save, which stays in view (#626). |
+| `rq-prose` | An item's own text to read, with a `<p>` for each of its `paragraphsOf` (`shared/paragraphs.ts`) (#626, #627). |
 | `rq-key` | An entity's key, such as `GO-7Q2K9M`. |
 | `rq-icon-tile` | An item's icon on a tinted tile (#632). Take the icon from `ENTITY_ICONS`. |
 | `rq-item-link` | The link that names an item in a list (#632). |
@@ -208,7 +213,9 @@ layout; use these for what should look the same on every page.
 | Component | Selector | When to use | Origin |
 |-----------|----------|-------------|--------|
 | `AnnotationsSectionComponent` | `app-annotations-section` | The IBIS annotation/discussion block attached to a domain entity. | annotations layer |
-| `TagSelectorComponent` | `app-tag-selector` | The tag add/remove control for an entity. | tag work |
+| `TagSelectorComponent` | `app-tag-selector` | The tag add/remove control for an entity. `[strip]` is the compact look for the foot of an `rq-panel`: the chips, and a **Manage tags** button that shows the rest. | tag work, #627 |
+| `AiReviewButtonComponent` | `app-ai-review-button` | **Review with AI**, beside an editor's Save. On a page with tabs, pass `findingsPlace="under Notes & issues"`, so its status says where the findings are. | #387, #627 |
+| `DiagramComponent` | `app-diagram` | A Mermaid diagram, with its loading and error states, source and download. The `[toolbar]` slot is for the page's own controls. `[framed]` puts a border around it and the controls in a bar. | #576, #625, #627 |
 | `TagDraftComponent` | `app-tag-draft` | Tags for something not created yet: `[(tags)]` holds them and nothing is written. Use `app-tag-selector` once the entity exists. | #619 |
 | `FileUploadButtonComponent` | `app-file-upload-button` | A styled, accessible file-picker button. | shared |
 
@@ -271,10 +278,11 @@ Two canonical, fully-composed pages. Read these to see "how a screen is built no
 
 **`features/goals/goal-editor.ts` — an editor.** The frame is `app-entity-editor` (#525): it owns
 the `app-page-header` title, the actions row, the banners, the loading / load-error / not-found
-states and the Annotations and Sources sections, and the editor supplies its actions, its body and
-its dialogs. Actions via `app-editor-actions`; the form built from `app-field` inside `app-card`, with the create path driven
-by `app-form-wizard`/`app-wizard-step`; the "This Goal's Relations" block is
-`app-relationship-section`; save/API errors surface through `app-submit-error`,
+states, the tabs, and the Annotations and Sources sections. The editor supplies its actions, its tabs and
+its dialogs (see "Item pages with tabs" and #627). The form is built from `app-field` in an `rq-form-panel`, with
+`app-tag-selector` as a strip at its foot; the create path is driven by `app-form-wizard`/`app-wizard-step`. What
+references the goal is in `app-relationship-section`s with `layout="rows"`, and the related goals are a list or an
+`app-diagram`; save/API errors surface through `app-submit-error`,
 loading/failed states use `app-loading-state`/`app-error-state` and a cross-session update raises
 the `app-update-banner` (all three placed by the shell); the editor announces via `AnnouncerService` (#140). The only bespoke markup left is the
 goal-specific relation-type dialog — everything structural is a shared primitive.

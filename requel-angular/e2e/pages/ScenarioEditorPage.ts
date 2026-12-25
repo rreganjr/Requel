@@ -261,8 +261,12 @@ export class ScenarioEditorPage {
   /** Fill the inline new-scenario name input. */
   async fillNewScenarioName(name: string): Promise<void> {
     const input = this.page.getByTestId('scenario-selector-name-input');
-    await input.clear();
-    await input.fill(name);
+    // The dialog moves the focus to its search once it is open, and on a slow machine that can be in
+    // the middle of this: the name then ends up in the search.
+    await expect(async () => {
+      await input.fill(name);
+      await expect(input).toHaveValue(name, { timeout: 500 });
+    }).toPass({ timeout: 15000 });
   }
 
   /**

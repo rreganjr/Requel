@@ -89,7 +89,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
             <li [attr.data-testid]="rowTestid">
               @if (rowLink(item); as link) {
                 <a class="rq-rel-row" [routerLink]="link" [attr.data-testid]="linkTestid">
-                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="rowIcon"></i></span>
+                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
                   <span class="rq-rel-row-text">
                     <span class="rq-rel-row-name">{{ rowText(item) }}</span>&ngsp;
                     @if (rowMeta(item); as meta) { <span class="rq-rel-row-meta">{{ meta }}</span> }
@@ -98,7 +98,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
                 </a>
               } @else {
                 <span class="rq-rel-row">
-                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="rowIcon"></i></span>
+                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
                   <span class="rq-rel-row-text"><span class="rq-rel-row-name">{{ rowText(item) }}</span></span>
                 </span>
               }
@@ -211,11 +211,11 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 export class RelationshipSectionComponent<T = unknown> {
   /** `rows` for the panel of links on the redesigned pages (#625); `table` everywhere else. */
   @Input() layout: 'table' | 'rows' = 'table';
-  /** `rows`: an item's name, its page (null for no link), a muted note after the name, and the icon. */
+  /** `rows`: an item's name, its page (null for no link), a muted note after the name, and the icon: one for all of them, or each its own. */
   @Input() rowText: (row: T) => string = () => '';
   @Input() rowLink: (row: T) => unknown[] | null = () => null;
   @Input() rowMeta: (row: T) => string | null = () => null;
-  @Input() rowIcon = '';
+  @Input() rowIcon: string | ((row: T) => string) = '';
   /** `rows`: data-testid for each row's link. */
   @Input() linkTestid?: string;
   /** Section title (rendered as an rq-section-title when {@link showHeading}). */
@@ -270,6 +270,10 @@ export class RelationshipSectionComponent<T = unknown> {
 
   /** Polite live-region text; a signal so OnPush updates on imperative announce. */
   readonly statusMessage = signal('');
+
+  protected iconOf(row: T): string {
+    return typeof this.rowIcon === 'string' ? this.rowIcon : this.rowIcon(row);
+  }
 
   /** Announce a successful add and return focus to the Add button. */
   announceAdded(name: string): void { this.announce('Added ' + name); }

@@ -6,7 +6,7 @@ import {
   GoalFixture,
   itemKey,
 } from './fixtures/api-helper';
-import { GoalListPage } from './pages/GoalEditorPage';
+import { GoalEditorPage, GoalListPage } from './pages/GoalEditorPage';
 
 // All annotation tests share one project; each test gets its own goal for isolation.
 // Deleting the goal cascades to its annotations, so no per-annotation cleanup is needed.
@@ -55,6 +55,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     const annotations = page.getByTestId('annotations-section');
     await expect(annotations).toBeVisible();
@@ -105,7 +106,7 @@ test.describe('Annotations (IBIS)', () => {
 
     const button = page.getByTestId('ai-review-button').locator('button');
     await expect(button).toBeEnabled();
-    // It sits with Save, below the details form.
+    // It sits with Save, over the details form.
     await expect(page.locator('.form-actions').getByTestId('ai-review-button')).toBeVisible();
 
     // Unsaved edits: the review would read the old text, so it waits for Save.
@@ -116,11 +117,15 @@ test.describe('Annotations (IBIS)', () => {
     await page.reload();
     await expect(button).toBeEnabled();
 
+    // The findings show on their tab, which has to be open to load them again.
+    const editor = new GoalEditorPage(page);
+    await editor.openTab('notes');
+    await editor.openTab('goal');
     const annotationsReload = page.waitForResponse(r => r.url().includes('/api/annotations')
       && r.request().method() === 'GET' && reviewed && statuses.length === 0);
     await button.click();
     await expect(page.getByTestId('ai-review-status'))
-      .toHaveText('AI review done: 1 issue, in Annotations below.', { timeout: 20_000 });
+      .toHaveText('AI review done: 1 issue, under Notes & issues.', { timeout: 20_000 });
     await annotationsReload;
     await expect(button).toBeEnabled();
 
@@ -152,6 +157,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     await expect(page.getByTestId('annotations-section')).toBeVisible();
     await page.getByTestId('annotation-add-issue').click();
@@ -190,6 +196,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     // Scope to our issue — NLP issues are also present
     const issueItem = page.getByTestId('annotation-issue').filter({ hasText: issueText });
@@ -222,6 +229,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     // Scope to our issue, then our position within it
     const issueItem = page.getByTestId('annotation-issue').filter({ hasText: issueText });
@@ -253,6 +261,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     const issueItem = page.getByTestId('annotation-issue').filter({ hasText: issueText });
     const positionItem = issueItem.getByTestId('annotation-position').filter({ hasText: positionText });
@@ -291,9 +300,9 @@ test.describe('Annotations (IBIS)', () => {
     await expect(issueRow).toBeVisible();
     await issueRow.getByTestId('open-issue-entity-link').click();
 
-    await page.waitForURL(new RegExp(`/goals/${await itemKey(request, PROJECT_NAME, 'goals', goalFixture.id)}$`));
-    // Since #158 the goal form is app-field rows with generated ids — locate by testid.
-    await expect(page.getByTestId('goal-name')).not.toHaveValue('');
+    // #627: at the tab the issue is on.
+    await page.waitForURL(new RegExp(`/goals/${await itemKey(request, PROJECT_NAME, 'goals', goalFixture.id)}\\?tab=notes$`));
+    await expect(page.getByTestId('annotation-issue').filter({ hasText: issueText })).toBeVisible();
 
     await page.close();
   });
@@ -306,6 +315,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     const annotations = page.getByTestId('annotations-section');
     await expect(annotations).toBeVisible();
@@ -335,6 +345,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     const noteItem = page.getByTestId('annotation-note').filter({ hasText: noteText });
     await expect(noteItem).toBeVisible({ timeout: 5000 });
@@ -359,6 +370,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     const issueItem = page.getByTestId('annotation-issue').filter({ hasText: issueText });
     await expect(issueItem).toBeVisible({ timeout: 5000 });
@@ -388,6 +400,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     const issueItem = page.getByTestId('annotation-issue').filter({ hasText: issueText });
     const positionItem = issueItem.getByTestId('annotation-position').filter({ hasText: positionText });
@@ -422,6 +435,7 @@ test.describe('Annotations (IBIS)', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalFixture.name);
+    await new GoalEditorPage(page).openTab('notes');
 
     const issueItem = page.getByTestId('annotation-issue').filter({ hasText: issueText });
     const positionItem = issueItem.getByTestId('annotation-position').filter({ hasText: positionText });

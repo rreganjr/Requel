@@ -109,6 +109,26 @@ describe('ReviewStatusComponent (#501)', () => {
     expect(r.q('review-approve')).not.toBeNull();
   });
 
+  it('drops an answer for the entity that was on the page before, with its error (#627)', async () => {
+    let answer: (result: unknown) => void = () => {};
+    const { fixture, click, q } = render({ status: 'Draft', changedSinceApproval: false }, () => {
+      reviewService.approve.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+      reviewService.setStatus.mockResolvedValue({ success: false, status: 409, code: 'STALE_VERSION', error: 'stale' });
+    });
+    const emitted: ReviewedEntity[] = [];
+    fixture.componentInstance.changed.subscribe(e => emitted.push(e));
+    await click('review-submit');
+    expect(q('review-status-error')).not.toBeNull();
+    const approving = fixture.componentInstance.approve();
+    fixture.componentRef.setInput('entityId', 6);
+    fixture.detectChanges();
+    expect(q('review-status-error')).toBeNull();
+    expect(fixture.componentInstance.busy()).toBe(false);
+    answer(ok({ status: 'Approved', changedSinceApproval: false }));
+    await approving;
+    expect(emitted).toEqual([]);
+  });
+
   it('Submit for review sends SetReviewStatus with the version and emits the result', async () => {
     const after: ReviewDto = { status: 'InReview', changedSinceApproval: false };
     const { fixture, click } = render({ status: 'Draft', changedSinceApproval: false },

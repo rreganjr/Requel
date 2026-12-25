@@ -5,7 +5,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { GoalEditorComponent } from './goal-editor';
 import { By } from '@angular/platform-browser';
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import { AiReviewButtonComponent } from '../../shared/ai-review-button';
 import { GoalService } from '../../core/goal.service';
 import { TagService } from '../../core/tag.service';
@@ -18,7 +18,6 @@ import { StreamEventEnvelope } from '../../models/stream';
 import { AppWizardStepComponent, WizardCommitRequest } from '../../shared/app-form-wizard';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
-import { GoalGraphComponent } from './goal-graph';
 
 const MOCK_GOAL = {
   id: 10, version: 5, name: 'Improve UX', text: 'Make it great.',
@@ -59,6 +58,7 @@ function commitRequest(key: string): WizardCommitRequest & {
 
 describe('GoalEditorComponent', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let goalServiceMock: { getGoal: ReturnType<typeof vi.fn>; getRelationTypes: ReturnType<typeof vi.fn> };
   let commandServiceMock: { execute: ReturnType<typeof vi.fn> };
   let projectServiceMock: { notifyTreeChanged: ReturnType<typeof vi.fn> };
@@ -77,6 +77,7 @@ describe('GoalEditorComponent', () => {
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', goalId: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
 
     goalServiceMock = {
       getGoal: vi.fn().mockResolvedValue(MOCK_GOAL),
@@ -103,7 +104,7 @@ describe('GoalEditorComponent', () => {
       imports: [GoalEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: GoalService, useValue: goalServiceMock },
         { provide: TagService, useValue: {
             getTagsOnEntity: vi.fn().mockResolvedValue([]),
@@ -132,13 +133,18 @@ describe('GoalEditorComponent', () => {
     fixture.detectChanges();
   }
 
-  /** Render the edit route for goal 10. */
-  async function renderExisting(): Promise<void> {
+  /** The saved goal 10, at its first tab or at the one in the address. */
+  async function renderExisting(tab?: string): Promise<void> {
+    if (tab) queryParamMap$.next(convertToParamMap({ tab }));
     paramMap$.next(convertToParamMap({ name: 'proj1', goalId: '10' }));
     fixture.detectChanges();
     await flush();
     fixture.detectChanges();
   }
+
+  const q = (testid: string): HTMLElement | null => fixture.nativeElement.querySelector(`[data-testid="${testid}"]`);
+  const texts = (testid: string): string[] =>
+    [...fixture.nativeElement.querySelectorAll(`[data-testid="${testid}"]`)].map(e => e.textContent.trim());
 
   it('feeds the Terms used row the name and text as typed (#506)', async () => {
     await renderNew();
@@ -511,16 +517,6 @@ describe('GoalEditorComponent', () => {
     expect(goalServiceMock.getGoal).toHaveBeenCalledWith('proj1', 10);
   });
 
-  it('links a user-stakeholder referrer to the stakeholders route', async () => {
-    await renderExisting();
-    // The container type comes through as the concrete interface name (UserStakeholder /
-    // NonUserStakeholder), both of which resolve to the shared stakeholders editor route.
-    expect(comp.referrerLink({ entityType: 'UserStakeholder', id: 3, name: 'Dr. Smith' }))
-      .toEqual(['/projects', 'proj1', 'stakeholders', 3]);
-    expect(comp.referrerLink({ entityType: 'NonUserStakeholder', id: 4, name: 'Payer' }))
-      .toEqual(['/projects', 'proj1', 'stakeholders', 4]);
-  });
-
   it('keeps the SSE guard from clobbering unsaved edits but still takes the new version', async () => {
     await renderExisting();
     comp.detailsForm.controls.name.setValue('Local edit');
@@ -729,6 +725,7 @@ describe('GoalEditorComponent', () => {
       await renderExisting();
       comp.detailsForm.setValue({ name: 'my local edit', text: 'x' });
       comp.detailsForm.markAsDirty();
+      goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, version: 6, name: 'their edit' });
 
       events$.next({ eventType: 'Data', targetType: 'Goal', targetId: 10, payload: null });
       await flush();
@@ -763,7 +760,7 @@ describe('GoalEditorComponent', () => {
       comp.updateAvailable.set(true);
       comp.detailsForm.setValue({ name: 'my local edit', text: 'x' });
       comp.detailsForm.markAsDirty();
-      goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, name: 'Server Name', version: 3 });
+      goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, name: 'Server Name', version: 6 });
 
       await comp.reloadFromExternalChange();
       await flush();
@@ -793,16 +790,12 @@ describe('GoalEditorComponent', () => {
       ]);
     });
 
-    it('renders the label on this goal\'s relations and the inverse label on related-to rows', async () => {
+    it('renders the label on this goal\'s relations and the inverse label on the others\'', async () => {
       goalServiceMock.getGoal.mockResolvedValue(RELATED_GOAL);
-      await renderExisting();
-      const el: HTMLElement = fixture.nativeElement;
-      const fromTypes = [...el.querySelectorAll('[data-testid="goal-relation-type"]')].map(e => e.textContent?.trim());
-      const toTypes = [...el.querySelectorAll('[data-testid="goal-related-to-type"]')].map(e => e.textContent?.trim());
-      expect(fromTypes).toEqual(['Depends on']);
+      await renderExisting('related');
       // Directed types read from this goal's side; a symmetric type reads the same both ways;
       // a name this build does not know falls back to the raw value.
-      expect(toTypes).toEqual(['Supported by', 'Conflicts', 'FromTheFuture']);
+      expect(texts('goal-relation-type')).toEqual(['Depends on', 'Supported by', 'Conflicts', 'FromTheFuture']);
     });
 
     it('defaults a new relation to the first served type and describes the selection', async () => {
@@ -853,25 +846,399 @@ describe('GoalEditorComponent', () => {
     expect(button.dirty()).toBe(true);
   });
 
-  // #577: the Graph section sits after the relations in the edit view, never in the wizard.
-  it('shows the Graph section in the edit view, fed the goal', async () => {
-    goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, entityKey: 'GO-10' });
-    paramMap$.next(convertToParamMap({ name: 'proj1', goalId: '10' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
-    fixture.detectChanges();
-    const de = fixture.debugElement.query(By.directive(GoalGraphComponent));
-    expect(de).not.toBeNull();
-    const graph = de.componentInstance as GoalGraphComponent;
-    expect(graph.projectName()).toBe('proj1');
-    expect(graph.goalId()).toBe(10);
-    expect(graph.fileStem()).toBe('GO-10');
-    expect(graph.open()).toBe(false);
+  describe('the page of a saved goal (#627)', () => {
+    const TEXT = 'Riders board without cash.\n\nThat goes for:\n  - waivers\n  - <b>caps</b>';
+    const CAP = { id: 3, version: 0, goalId: 12, goalName: 'Honor the daily cap', goalKey: 'GO-7Q2K9M', relationType: 'Supports' };
+    const LINKED = {
+      ...MOCK_GOAL, entityKey: 'GO-AAAAAA', text: TEXT,
+      relationsFromThisGoal: [{ id: 1, version: 4, goalId: 11, goalName: 'Ship it', relationType: 'DependsOn' }],
+      relationsToThisGoal: [CAP],
+      referencedBy: [
+        { entityType: 'Project', id: 7, name: 'proj1' }, { entityType: 'Actor', id: 7, name: 'Rider' },
+        { entityType: 'Story', id: 7, name: 'Tap without cash' }, { entityType: 'UserStakeholder', id: 7, name: 'Operations' },
+      ],
+    };
+    const tabs = () => [...fixture.nativeElement.querySelectorAll('.rq-tabs a')].map(a => a.textContent.replace(/\s+/g, ' ').trim());
+
+    beforeEach(() => { goalServiceMock.getGoal.mockResolvedValue(LINKED); });
+
+    it('is prose with the tags for someone who cannot edit, and nothing interpreted', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      await renderExisting();
+      expect([...q('goal-reader')!.querySelectorAll('p')].map(p => p.textContent))
+        .toEqual(['Riders board without cash.', 'That goes for:\n  - waivers\n  - <b>caps</b>']);
+      expect(q('tags-section')).not.toBeNull();
+      for (const id of ['goal-edit-form', 'goal-save', 'goal-copy', 'tag-manage', 'tag-add-form']) expect(q(id), id).toBeNull();
+
+      comp.goal.set({ ...comp.goal()!, text: '' });
+      fixture.detectChanges();
+      expect(q('goal-reader-empty')!.textContent).toContain('no description yet');
+    });
+
+    it('is the form for someone who can edit, with the tags to manage', async () => {
+      await renderExisting();
+      expect(q('goal-reader')).toBeNull();
+      expect(q('goal-save')!.textContent).toContain('Save goal');
+      expect((q('goal-text') as HTMLTextAreaElement).value).toBe(TEXT);
+      expect(q('tag-manage')).not.toBeNull();
+    });
+
+    it('follows a permission that changes while it is open, and keeps what was typed', async () => {
+      const canEdit = signal(true);
+      permissionServiceMock.canEdit.mockImplementation(() => canEdit());
+      await renderExisting();
+      comp.detailsForm.controls.text.setValue('Half a sentence');
+      comp.detailsForm.markAsDirty();
+      canEdit.set(false);
+      fixture.detectChanges();
+      expect(q('goal-reader')!.textContent).toContain('Riders board without cash.');
+      canEdit.set(true);
+      fixture.detectChanges();
+      expect((q('goal-text') as HTMLTextAreaElement).value).toBe('Half a sentence');
+    });
+
+    it('counts the related goals and the references, without the project', async () => {
+      await renderExisting();
+      expect(tabs()).toEqual(['Goal', 'Related goals 2', 'Traceability 3', 'Notes & issues']);
+      goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, referencedBy: [LINKED.referencedBy[0]] });
+      await comp.reloadFromExternalChange();
+      fixture.detectChanges();
+      expect(tabs()).toEqual(['Goal', 'Related goals', 'Traceability', 'Notes & issues']);
+    });
+
+    it('keeps an item that references it out of the picker, by type: ids repeat between types', async () => {
+      await renderExisting();
+      expect(comp.existingReferrers()).toEqual([
+        { entityType: 'Actor', id: 7 }, { entityType: 'Story', id: 7 }, { entityType: 'Stakeholder', id: 7 }]);
+    });
+
+    it('counts a relation that both goals state once, beside the ones that only one of them does', async () => {
+      const conflict = (id: number, goalId: number) => ({ id, version: 0, goalId, goalName: `Goal ${goalId}`, relationType: 'Conflicts' });
+      goalServiceMock.getGoal.mockResolvedValue({ ...LINKED,
+        relationsFromThisGoal: [...LINKED.relationsFromThisGoal, conflict(5, 15)], relationsToThisGoal: [CAP, conflict(6, 15), conflict(7, 16)] });
+      await renderExisting('related');
+      expect(tabs()[1]).toBe('Related goals 4');
+      expect(texts('goal-relation-type')).toEqual(['Depends on', 'Conflicts', 'Supported by', 'Conflicts']);
+      expect(texts('goal-relation-name')).toEqual(['Ship it', 'Goal 15', 'Honor the daily cap', 'Goal 16']);
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="goal-remove-relation"]').length).toBe(2);
+    });
+
+    it('adds and removes a relation from the list, and reads the goal again for it', async () => {
+      await renderExisting('related');
+      expect(texts('goal-relation-name')).toEqual(['Ship it', 'Honor the daily cap']);
+      goalServiceMock.getGoal.mockResolvedValue({ ...LINKED, version: 6, relationsFromThisGoal: [] });
+      q('goal-remove-relation')!.querySelector('button')!.click();
+      await flush();
+      fixture.detectChanges();
+      expect(commandServiceMock.execute).toHaveBeenLastCalledWith('DeleteGoalRelation', { projectName: 'proj1', goalRelationId: 1, version: 4 });
+      expect(texts('goal-relation-name')).toEqual(['Honor the daily cap']);
+      expect(tabs()[1]).toBe('Related goals 1');
+      expect(announcerMock.announce).toHaveBeenLastCalledWith('Removed Ship it');
+      expect(document.activeElement).toBe(q('goal-add-relation')!.querySelector('button'));
+
+      goalServiceMock.getGoal.mockResolvedValue({ ...LINKED, version: 7 });
+      comp.onRelationGoalSelected({ entityType: 'Goal', id: 11, name: 'Ship it' });
+      await comp.onConfirmRelation();
+      fixture.detectChanges();
+      expect(texts('goal-relation-name')).toEqual(['Ship it', 'Honor the daily cap']);
+      expect(announcerMock.announce).toHaveBeenLastCalledWith('Added Ship it');
+    });
+
+    it('says so when a relation can\'t be added, and no longer once one is', async () => {
+      await renderExisting('related');
+      commandServiceMock.execute.mockRejectedValueOnce(new Error('down'));
+      comp.onRelationGoalSelected({ entityType: 'Goal', id: 13, name: 'Cut scope' });
+      await comp.onConfirmRelation();
+      fixture.detectChanges();
+      expect(q('goal-editor-error')!.textContent).toContain('Failed to add relation.');
+      comp.onRelationGoalSelected({ entityType: 'Goal', id: 13, name: 'Cut scope' });
+      await comp.onConfirmRelation();
+      expect(comp.errorMessage()).toBeNull();
+    });
+
+    it('keeps a failed save\'s error and its Retry while a relation is added', async () => {
+      await renderExisting('related');
+      comp.detailsForm.controls.text.setValue('Better.');
+      comp.detailsForm.markAsDirty();
+      commandServiceMock.execute.mockResolvedValueOnce({ success: false, status: 0, error: 'Could not reach the server.' });
+      await comp.onSave();
+      comp.onRelationGoalSelected({ entityType: 'Goal', id: 13, name: 'Cut scope' });
+      await comp.onConfirmRelation();
+      expect(comp.errorMessage()).toBe('Could not reach the server.');
+      expect(comp.retryable()).toBe(true);
+    });
+
+    it('does not bring a removed reference back when two reads answer out of order', async () => {
+      await renderExisting('traceability');
+      const answers: ((goal: unknown) => void)[] = [];
+      goalServiceMock.getGoal.mockImplementation(() => new Promise(resolve => { answers.push(resolve); }));
+      const [, rider, tap, operations] = LINKED.referencedBy;
+      const removing = [comp.onRemoveReferrer(rider), comp.onRemoveReferrer(tap)];
+      await flush();
+      answers[1]({ ...LINKED, referencedBy: [operations] });
+      answers[0]({ ...LINKED, referencedBy: [tap, operations] });
+      await Promise.all(removing);
+      expect(comp.goal()?.referencedBy).toEqual([operations]);
+    });
+
+    it('adds and removes a reference on Traceability', async () => {
+      await renderExisting('traceability');
+      goalServiceMock.getGoal.mockResolvedValue({ ...LINKED, referencedBy: LINKED.referencedBy.slice(0, 2) });
+      q('goal-remove-referrer')!.querySelector('button')!.click();
+      await flush();
+      fixture.detectChanges();
+      expect(commandServiceMock.execute).toHaveBeenLastCalledWith('RemoveGoalFromGoalContainer',
+        { projectName: 'proj1', goalContainerId: 7, goalId: 10, containerType: 'Story' });
+      expect(tabs()[2]).toBe('Traceability 1');
+      expect(announcerMock.announce).toHaveBeenLastCalledWith('Removed Tap without cash');
+      expect(document.activeElement).toBe(q('goal-add-referrer')!.querySelector('button'));
+    });
+
+    it('shows a new name above the tabs once it is saved', async () => {
+      await renderExisting('related');
+      comp.detailsForm.controls.name.setValue('Keep fares fair');
+      comp.detailsForm.markAsDirty();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Improve UX');
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...LINKED, version: 6, name: 'Keep fares fair' } });
+      await comp.onSave();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Keep fares fair');
+    });
   });
 
-  it('has no Graph section in the create wizard', async () => {
+  describe('unsaved changes while another tab is used (#627)', () => {
+    const changed = () => events$.next({ eventType: 'Data', targetType: 'Goal', targetId: 10, payload: null });
+    const RELATION = { id: 1, version: 0, goalId: 11, goalName: 'Ship it', relationType: 'Supports' };
+    const THEIRS = { ...MOCK_GOAL, version: 6, text: 'Someone else wrote this.' };
+
+    async function renderWithDraft(): Promise<void> {
+      await renderExisting();
+      comp.detailsForm.controls.text.setValue('Make it better.');
+      comp.detailsForm.controls.text.markAsDirty();
+      queryParamMap$.next(convertToParamMap({ tab: 'related' }));
+      fixture.detectChanges();
+    }
+
+    it('keeps them, and says nothing when only a relation was added, here or elsewhere', async () => {
+      await renderWithDraft();
+      goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, version: 6, relationsFromThisGoal: [RELATION] });
+      comp.onRelationGoalSelected({ entityType: 'Goal', id: 11, name: 'Ship it' });
+      await comp.onConfirmRelation();
+      changed();
+      await flush();
+      fixture.detectChanges();
+      expect(texts('goal-relation-name')).toEqual(['Ship it']);
+      expect(q('goal-update-banner')).toBeNull();
+      expect(comp.detailsForm.controls.text.value).toBe('Make it better.');
+      expect(comp.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('warns when the goal itself was changed elsewhere, also when adding a relation is what brings it', async () => {
+      await renderWithDraft();
+      goalServiceMock.getGoal.mockResolvedValue(THEIRS);
+      comp.onRelationGoalSelected({ entityType: 'Goal', id: 11, name: 'Ship it' });
+      await comp.onConfirmRelation();
+      fixture.detectChanges();
+      expect(q('goal-update-banner')).not.toBeNull();
+      expect(comp.detailsForm.controls.text.value).toBe('Make it better.');
+
+      // Dismissed, it comes back for the next change and not for this one again.
+      comp.keepDraft();
+      changed();
+      await flush();
+      expect(comp.updateAvailable()).toBe(false);
+      goalServiceMock.getGoal.mockResolvedValue({ ...THEIRS, version: 7, name: 'Renamed elsewhere' });
+      changed();
+      await flush();
+      expect(comp.updateAvailable()).toBe(true);
+      expect(announcerMock.announce).toHaveBeenLastCalledWith('This goal was changed elsewhere. Your unsaved changes are preserved.');
+
+      await comp.reloadFromExternalChange();
+      expect(comp.detailsForm.getRawValue()).toEqual({ name: 'Renamed elsewhere', text: 'Someone else wrote this.' });
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('warns when the user started typing while the change was being read, and after Reload', async () => {
+      await renderExisting();
+      let answer: (goal: unknown) => void = () => {};
+      goalServiceMock.getGoal.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+      const type = () => { comp.detailsForm.controls.text.setValue('Make it better.'); comp.detailsForm.controls.text.markAsDirty(); };
+      changed();
+      type();
+      answer(THEIRS);
+      await flush();
+      expect(comp.updateAvailable()).toBe(true);
+      const reloading = comp.reloadFromExternalChange();
+      type();
+      answer({ ...THEIRS, version: 7, text: 'And this.' });
+      await reloading;
+      expect(comp.updateAvailable()).toBe(true);
+      expect(comp.detailsForm.controls.text.value).toBe('Make it better.');
+    });
+
+    it('keeps the text and offers Reload when a save finds the goal changed elsewhere', async () => {
+      await renderWithDraft();
+      commandServiceMock.execute.mockResolvedValue({ success: false, status: 409, code: 'STALE_VERSION', error: 'stale' });
+      goalServiceMock.getGoal.mockResolvedValue(THEIRS);
+      await comp.onSave();
+      fixture.detectChanges();
+      expect(q('goal-editor-error')!.textContent).toContain('nothing was saved. Your changes are still here.');
+      expect(q('goal-update-banner')).not.toBeNull();
+      expect(comp.detailsForm.controls.text.value).toBe('Make it better.');
+
+      await comp.reloadFromExternalChange();
+      expect(comp.detailsForm.controls.text.value).toBe('Someone else wrote this.');
+      expect(comp.errorMessage()).toBeNull();
+
+      comp.detailsForm.controls.text.setValue('Make it better.');
+      comp.detailsForm.controls.text.markAsDirty();
+      goalServiceMock.getGoal.mockRejectedValue(new Error('down'));
+      await comp.onSave();
+      expect(comp.errorMessage()).toContain('could not be loaded');
+    });
+
+    it('warns when resolving an issue changed the goal, and only then', async () => {
+      await renderWithDraft();
+      await comp.onIssueResolved();
+      expect(comp.updateAvailable()).toBe(false);
+      goalServiceMock.getGoal.mockResolvedValue(THEIRS);
+      await comp.onIssueResolved();
+      expect(comp.updateAvailable()).toBe(true);
+      expect(announcerMock.announce).toHaveBeenLastCalledWith('Resolving the issue changed this goal. Your unsaved changes are preserved.');
+    });
+
+    it('keeps what was typed while a save was on its way as unsaved', async () => {
+      await renderWithDraft();
+      let saved: (result: unknown) => void = () => {};
+      commandServiceMock.execute.mockImplementation(() => new Promise(resolve => { saved = resolve; }));
+      const saving = comp.onSave();
+      comp.detailsForm.controls.text.setValue('Make it better. And more.');
+      saved({ success: true, entity: { ...MOCK_GOAL, version: 6, text: 'Make it better.' } });
+      await saving;
+      expect(comp.hasUnsavedChanges()).toBe(true);
+      expect(comp.updateAvailable()).toBe(false);
+    });
+
+    it('takes the newer goal when a read and a save answer out of order', async () => {
+      await renderWithDraft();
+      let answer: (goal: unknown) => void = () => {};
+      goalServiceMock.getGoal.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+      changed();
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...MOCK_GOAL, version: 6, text: 'Make it better.' } });
+      await comp.onSave();
+      answer(MOCK_GOAL);
+      await flush();
+      expect(comp.detailsForm.controls.text.value).toBe('Make it better.');
+
+      comp.detailsForm.controls.text.setValue('Best.');
+      comp.detailsForm.controls.text.markAsDirty();
+      let saved: (result: unknown) => void = () => {};
+      commandServiceMock.execute.mockImplementation(() => new Promise(resolve => { saved = resolve; }));
+      const saving = comp.onSave();
+      goalServiceMock.getGoal.mockResolvedValue({ ...THEIRS, version: 8 });
+      changed();
+      await flush();
+      saved({ success: true, entity: { ...MOCK_GOAL, version: 7, text: 'Best.' } });
+      await saving;
+      expect(comp.detailsForm.controls.text.value).toBe('Someone else wrote this.');
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+  });
+
+  describe('another goal opened in the same page (#627)', () => {
+    const OTHER = { ...MOCK_GOAL, id: 21, version: 0, name: 'Ship it', text: 'This year.' };
+
+    async function openOther(): Promise<void> {
+      goalServiceMock.getGoal.mockResolvedValue(OTHER);
+      paramMap$.next(convertToParamMap({ name: 'proj1', goalId: '21' }));
+      await flush();
+      fixture.detectChanges();
+    }
+    function type(text: string): void {
+      comp.detailsForm.controls.text.setValue(text);
+      comp.detailsForm.controls.text.markAsDirty();
+    }
+
+    it('gets the live updates, in place of the one before it', async () => {
+      await renderExisting();
+      await openOther();
+      expect(eventStreamServiceMock.removeSubscription).toHaveBeenCalledWith('Goal', 10);
+      expect(eventStreamServiceMock.addSubscription).toHaveBeenLastCalledWith('Goal', 21);
+      goalServiceMock.getGoal.mockResolvedValue({ ...OTHER, version: 1, name: 'Ship it now' });
+      events$.next({ eventType: 'Data', targetType: 'Goal', targetId: 21, payload: null });
+      await flush();
+      expect(comp.goalName()).toBe('Ship it now');
+    });
+
+    it('opens without the last one\'s error or what was typed in it', async () => {
+      await renderExisting();
+      type('Not saved');
+      commandServiceMock.execute.mockResolvedValue({ success: false, status: 0, error: 'Could not reach the server.' });
+      await comp.onSave();
+      await openOther();
+      expect(comp.errorMessage()).toBeNull();
+      expect(comp.detailsForm.getRawValue()).toEqual({ name: 'Ship it', text: 'This year.' });
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('is not touched by a save or a link of the last one that answers late', async () => {
+      await renderExisting();
+      type('Edited');
+      const answers: ((result: unknown) => void)[] = [];
+      commandServiceMock.execute.mockImplementation(() => new Promise(resolve => { answers.push(resolve); }));
+      const pending = [comp.onSave(), comp.onReferrerSelected({ entityType: 'Story', id: 3, name: 'Tap' })];
+      await openOther();
+      const reads = goalServiceMock.getGoal.mock.calls.length;
+      answers[0]({ success: true, entity: { ...MOCK_GOAL, version: 6, text: 'Edited' } });
+      answers[1]({ success: false, error: 'No such story.' });
+      await Promise.all(pending);
+      expect(comp.goal()).toEqual(OTHER);
+      expect(comp.errorMessage()).toBeNull();
+      expect(goalServiceMock.getGoal.mock.calls.length).toBe(reads);
+
+      type('This month.');
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...OTHER, version: 1 } });
+      await comp.onSave();
+      expect(editGoalCall(1)).toEqual(expect.objectContaining({ goalId: 21, version: 0, text: 'This month.' }));
+    });
+
+    it('takes no review of the last one, and closes a question about it', async () => {
+      await renderExisting();
+      const close = vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'close');
+      comp.onDelete();
+      let answer: (goal: unknown) => void = () => {};
+      goalServiceMock.getGoal.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+      paramMap$.next(convertToParamMap({ name: 'proj1', goalId: '21' }));
+      expect(close).toHaveBeenCalled();
+      const approved = { id: 10, version: 12, review: { status: 'Approved' as const, changedSinceApproval: false } };
+      comp.onReviewChanged(approved);
+      await flush();
+      answer(OTHER);
+      await flush();
+      comp.onReviewChanged(approved);
+      expect(comp.goalName()).toBe('Ship it');
+      expect(comp.review()).toBeNull();
+      type('This month.');
+      await comp.onSave();
+      expect(editGoalCall(0)).toEqual(expect.objectContaining({ goalId: 21, version: 0 }));
+    });
+
+    it('offers a retry when what it needs could not be loaded', async () => {
+      await renderExisting();
+      permissionServiceMock.loadForProject.mockRejectedValueOnce(new Error('down'));
+      await openOther();
+      expect(q('goal-editor-load-error')).not.toBeNull();
+      comp.retryLoad();
+      await flush();
+      fixture.detectChanges();
+      expect((q('goal-name') as HTMLInputElement).value).toBe('Ship it');
+    });
+  });
+
+  it('has no tabs in the create wizard', async () => {
     await renderNew();
-    expect(fixture.debugElement.query(By.directive(GoalGraphComponent))).toBeNull();
+    expect(fixture.nativeElement.querySelector('.rq-tabs')).toBeNull();
+    expect(comp.tabs()).toEqual([]);
   });
 });

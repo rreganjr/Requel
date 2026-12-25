@@ -96,7 +96,7 @@ export function entityFragment(entityType: string): string | undefined {
 }
 
 /** #625: the types whose page has tabs, with their annotations on the last one. */
-const TABBED_TYPES: ReadonlySet<string> = new Set(['UseCase', 'Story']);
+const TABBED_TYPES: ReadonlySet<string> = new Set(['UseCase', 'Story', 'Goal']);
 
 /** #625: the query parameters that open an entity's page at its annotations; none for a page without tabs. */
 export function entityNotesParams(entityType: string): { tab: string } | undefined {
