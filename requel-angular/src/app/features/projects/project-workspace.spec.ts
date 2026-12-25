@@ -263,7 +263,7 @@ describe('ProjectWorkspaceComponent (#154)', () => {
       'References', 'Project notes & issues']);
     expect(at('workspace-import')!.getAttribute('href')).toBe('/projects/Acme/imports');
     expect(at('workspace-import-idea')!.getAttribute('href')).toBe('/projects/Acme/imports?mode=idea');
-    expect(at('workspace-tool-domains')!.textContent).toContain('Add a domain');
+    expect(at('workspace-tool-domains')!.getAttribute('href')).toBe('/projects/Acme/domains'); // #644
     expect(at('workspace-baselines')!.getAttribute('href')).toBe('/projects/Acme/baselines');
   });
 

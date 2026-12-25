@@ -305,7 +305,7 @@ refused, with a message naming both versions.
 
 ## Adding a domain to a project
 
-`AddDomain` (**Domain** as the wizard's starting point, **Add a domain** on the overview, or
+`AddDomain` (**Domain** as the wizard's starting point, **Add a domain** in the overview's Project tools, or
 `requel add-domain --project-name ... --domain-key ...` with the CLI) adds a loaded domain to a project:
 
 1. **Copies the base set** (the entities in no option's bundle), matching by name and filling gaps
@@ -314,7 +314,11 @@ refused, with a message naming both versions.
 2. **Raises the domain's first questions** as issues on the project (see "Answering a question").
    They are listed in the project's open issues and under **Annotations** on the overview,
    where each answer's **Choose** applies it.
-3. **Records the domain on the project**, with its name and version. The overview lists it.
+3. **Records the domain on the project**, with its name and version. **Project Domains** lists it.
+
+In the app you preview the domain first, and what you add is the version you previewed. The command
+takes that as an optional `expectedVersion`: if the server has another version by then, it answers 409
+(`DOMAIN_VERSION_CHANGED`) and the project stays as it was. Without it, the loaded version is added.
 
 Adding the version the project has changes nothing (`UNCHANGED`). When a later version is
 loaded, adding it again applies that version (`UPDATED`): its base set is copied, any new first
@@ -333,7 +337,7 @@ its questions can be answered once an administrator loads the domain.
 ### Hiding a domain
 
 A system administrator can hide a domain (`HideDomain`, or **Hide** on the Domains page). A hidden
-domain isn't listed for other users or offered in the wizard or **Add domain**, and `AddDomain`
+domain isn't listed for other users or offered in the wizard or under **Add a domain**, and `AddDomain`
 refuses it. Projects that have it, and their questions, keep working, and it can still be read by
 its key. Loading a later version keeps it hidden. **Show** offers it again.
 

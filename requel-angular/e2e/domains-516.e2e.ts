@@ -23,17 +23,17 @@ import * as path from 'path';
 import { test, expect } from './fixtures/auth';
 import { NewProjectPage } from './pages/NewProjectPage';
 import { ProjectsPage } from './pages/ProjectsPage';
-import { deleteProject, loadDomain } from './fixtures/api-helper';
+import { createProject, deleteProject, loadDomain } from './fixtures/api-helper';
 
 // #516: a new project starts from a domain chosen in the wizard; its base set and first question
-// are there, and the overview lists the domain.
+// are there, and Project Domains lists the domain (#644), where another is previewed before it is added
+// and an update is reviewed before it is applied.
 
 const KEY = 'e2e-domain-514';
-const DOMAIN_NAME = 'E2E Domain 514';
+const FIXTURE = readFileSync(path.resolve(process.cwd(), 'e2e', 'fixtures', 'domain-514.xml'), 'utf-8');
 
 test.beforeAll(async ({ request }) => {
-  const result = await loadDomain(request,
-    readFileSync(path.resolve(process.cwd(), 'e2e', 'fixtures', 'domain-514.xml'), 'utf-8'));
+  const result = await loadDomain(request, FIXTURE);
   expect(['LOADED', 'UNCHANGED']).toContain((result['entity'] as { outcome: string }).outcome);
 });
 
@@ -46,7 +46,7 @@ test.describe('Domains in a project (#516)', () => {
       const wizard = new NewProjectPage(page);
       await wizard.goto();
       await wizard.startFrom('domain');
-      await wizard.chooseDomain(DOMAIN_NAME);
+      await wizard.chooseDomain(KEY);
       await wizard.continueTo('details');
       await wizard.fillName(name);
       await wizard.continueTo('tags');
@@ -58,8 +58,6 @@ test.describe('Domains in a project (#516)', () => {
       await expect(page).toHaveURL(/\/projects\/[^/]+$/);
 
       const overview = new ProjectsPage(page);
-      await overview.openTool('domains');
-      await expect(page.getByTestId(`workspace-domain-${KEY}`)).toContainText('version 1');
       // the domain's first question is an issue on the project itself; the assistants may add
       // more issues to the base set's entities, so count at least one rather than exactly one
       await expect(page.getByTestId('workspace-open-issues')).toContainText(/\d+ open/);
@@ -68,9 +66,55 @@ test.describe('Domains in a project (#516)', () => {
         .toContainText('Is this self-hosted, or built on a site builder?');
       await expect(page.getByTestId('count-goals')).toContainText('1');
 
+      await page.getByTestId('workspace-tool-domains').click();
+      await expect(page.getByTestId(`project-domain-${KEY}`)).toContainText('Version 1 applied');
+
       await page.goto(`/projects/${encodeURIComponent(name)}/open-issues`);
       await expect(page.getByText('Is this self-hosted, or built on a site builder?')).toBeVisible();
     } finally {
+      await deleteProject(request, name).catch(() => undefined);
+    }
+  });
+
+  test('a domain is previewed before it is added, and an update reviewed before it is applied (#644)', async ({ adminContext, request }) => {
+    const name = `E2E Project Domains 644 ${Date.now()}`;
+    const key = 'e2e-domain-644';
+    // A later version each run, since a server keeps the domains earlier runs loaded.
+    const version = Math.floor(Date.now() / 1000);
+    const load = (v: number) => loadDomain(request, FIXTURE.replace('key="e2e-domain-514" version="1"', `key="${key}" version="${v}"`)
+      .replace('<name>E2E Domain 514</name>', '<name>E2E Domain 644</name>'));
+    await load(version);
+    await createProject(request, name, 'A project that adds a domain.');
+    const page = await adminContext.newPage();
+    try {
+      await page.goto(`/projects/${encodeURIComponent(name)}`);
+      await page.getByTestId('workspace-tool-domains').click();
+      await page.getByTestId(`project-domain-preview-${key}`).click();
+      await expect(page.getByTestId('domain-base-goals')).toContainText('Pages load fast');
+
+      // The server gets another version while this one is on the screen.
+      await load(version + 1);
+      await page.getByTestId('project-domain-add').getByRole('button').click();
+      await expect(page.getByTestId('project-domain-add-error')).toContainText('nothing was added');
+      await expect(page.getByTestId('domain-version')).toHaveText(`Version ${version + 1}`);
+      await page.getByTestId('project-domain-add').getByRole('button').click();
+      await expect(page.getByTestId('domain-outcome-counts')).toContainText('4 new items');
+      await expect(page.getByTestId('domain-outcome-counts')).toContainText('1 new question');
+
+      await load(version + 2);
+      await page.getByTestId('project-domain-back').click();
+      await expect(page.getByTestId(`project-domain-available-${key}`)).toContainText(`Version ${version + 2} available`);
+      await page.getByTestId(`project-domain-review-${key}`).getByRole('button').click();
+      await expect(page.getByTestId('domain-update-versions')).toContainText(`Version ${version + 2}`);
+      await page.getByTestId('domain-update-confirm').getByRole('button').click();
+      await expect(page.getByTestId('domain-outcome')).toContainText('Updated E2E Domain 644');
+      await expect(page.getByTestId('domain-outcome-counts')).toContainText('4 items matched');
+      await expect(page.getByTestId(`project-domain-${key}`)).toContainText(`Version ${version + 2} applied`);
+
+      await page.getByTestId('domain-outcome-issues').click();
+      await expect(page.getByText('Is this self-hosted, or built on a site builder?')).toBeVisible();
+    } finally {
+      await page.close();
       await deleteProject(request, name).catch(() => undefined);
     }
   });

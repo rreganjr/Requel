@@ -34,7 +34,6 @@ import { PermissionService } from '../../core/permission.service';
 import { saveProjectXml } from '../../core/download';
 import { ProjectDto } from '../../models/project';
 import { ProjectCorpusPanelComponent } from './project-corpus-panel';
-import { ProjectDomainsPanelComponent } from './project-domains-panel';
 import { AnnotationsSectionComponent } from '../../shared/annotations-section';
 import { projectApiUrl } from '../../core/api-url';
 import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-project-dialog';
@@ -65,7 +64,7 @@ export interface AttentionRow {
   testid: string;
 }
 
-type ToolPanel = 'domains' | 'corpus' | 'references' | 'annotations';
+type ToolPanel = 'corpus' | 'references' | 'annotations';
 
 /**
  * One entry of Project tools. It goes to a page ({@link segment}), opens a panel under itself
@@ -88,8 +87,8 @@ const PROJECT_TOOLS: ProjectTool[] = [
     icon: 'pi pi-file-import', testid: 'workspace-import', segment: 'imports' },
   { label: 'Expand from an idea', hint: 'Draft more requirements for review.',
     icon: 'pi pi-lightbulb', testid: 'workspace-import-idea', segment: 'imports', queryParams: { mode: 'idea' } },
-  { label: 'Add a domain', hint: 'Seed requirements and questions from a domain.',
-    icon: 'pi pi-box', testid: 'workspace-tool-domains', panel: 'domains' },
+  { label: 'Add a domain', hint: 'Seed requirements and questions, or review an update.',
+    icon: 'pi pi-box', testid: 'workspace-tool-domains', segment: 'domains' },
   { label: 'Export project XML', hint: 'Download the whole project.',
     icon: 'pi pi-download', testid: 'project-export' },
   { label: 'Baseline history', hint: 'View and compare saved versions.',
@@ -116,7 +115,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-workspace',
   standalone: true,
-  imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, ProjectDomainsPanelComponent, AnnotationsSectionComponent, ButtonModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
+  imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, AnnotationsSectionComponent, ButtonModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
     ProjectReferencesComponent, ProjectCoverageComponent, ProjectReviewStatusComponent],
   template: `
     <div class="project-workspace" data-testid="project-workspace">
@@ -238,10 +237,6 @@ const PROJECT_TOOLS: ProjectTool[] = [
               @if (t.panel && isMounted(t.panel)) {
                 <li class="tool-panel" [id]="'tool-panel-' + t.panel" [hidden]="!isOpen(t.panel)">
                   @switch (t.panel) {
-                    @case ('domains') {
-                      <app-project-domains-panel [projectName]="projectName" [canEdit]="canAnalyze()"
-                                                 (changed)="refreshAfterDomain()" />
-                    }
                     @case ('corpus') {
                       @if (project()?.id; as id) {
                         <app-project-corpus-panel [projectName]="projectName" [projectId]="id"
@@ -584,8 +579,8 @@ export class ProjectWorkspaceComponent implements OnInit {
   private readonly projectAnnotations = viewChild<AnnotationsSectionComponent>('projectAnnotations');
 
   /**
-   * #516: a domain was added: its entities change the counts and the coverage, and its questions are
-   * open issues. Quietly, so the panels (and the domains panel's message) stay where they are.
+   * #516: a domain's question was answered: what the answer adds changes the counts and the coverage,
+   * and its follow-up questions are open issues. Quietly, so the panels stay where they are.
    */
   async refreshAfterDomain(): Promise<void> {
     const name = this.projectName;

@@ -49,9 +49,12 @@ export class DomainService {
       `/api/projects/${encodeURIComponent(projectName)}/domains`));
   }
 
-  /** #516: copies the domain's base set into the project and raises its first questions. */
-  add(projectName: string, domainKey: string): Promise<CommandResult<AddDomainResultDto>> {
-    return this.commands.execute<AddDomainResultDto>('AddDomain', { projectName, domainKey });
+  /**
+   * #516: copies the domain's base set into the project and raises its first questions. #644: only at
+   * the version the user reviewed; the server refuses another with DOMAIN_VERSION_CHANGED.
+   */
+  add(projectName: string, domainKey: string, expectedVersion: number): Promise<CommandResult<AddDomainResultDto>> {
+    return this.commands.execute<AddDomainResultDto>('AddDomain', { projectName, domainKey, expectedVersion });
   }
 
   /** #516: hide a domain from the project wizard and Add domain, or show it again (SystemAdmin). */

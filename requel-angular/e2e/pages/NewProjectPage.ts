@@ -21,9 +21,13 @@ export class NewProjectPage {
     await this.page.getByTestId(`project-start-${choice}`).check();
   }
 
-  async chooseDomain(name: string): Promise<void> {
-    await this.page.getByTestId('project-domain').click();
-    await this.page.getByRole('option', { name, exact: true }).click();
+  /** #644: preview a domain, and use the version shown. */
+  async chooseDomain(key: string): Promise<void> {
+    await this.page.getByTestId(`project-domain-open-${key}`).getByRole('button').click();
+    await expect(this.page.getByTestId('domain-key')).toHaveText(key);
+    await expect(this.page.getByTestId('project-wizard')).toBeHidden();
+    await this.page.getByTestId('project-domain-use').getByRole('button').click();
+    await expect(this.page.getByTestId(`project-domain-${key}`)).toContainText('Selected');
   }
 
   /** Continue, and expect the step it leads to. */

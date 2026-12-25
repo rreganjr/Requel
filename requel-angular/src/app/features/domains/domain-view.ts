@@ -18,100 +18,48 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
-import { HttpErrorResponse } from '@angular/common/http';
-import { DomainService } from '../../core/domain.service';
-import { DomainDto, domainEntityCount } from '../../models/domain';
-import { ListPageComponent } from '../../shared/list-page';
-import { ErrorStateComponent } from '../../shared/error-state';
-import { DomainEntitiesComponent } from './domain-entities';
-import { DomainQuestionComponent } from './domain-question';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { DomainPreviewComponent } from './domain-preview';
+import { DomainRead } from './domain-read';
+import { DomainReadStateComponent } from './domain-read-state';
 
-/**
- * #514: one domain, browse-only, at /domains/:key: its base set (what it brings to any project)
- * and its questions as a tree of options and what each adds. Applying it to a project is #515.
- */
+/** #514, redesigned in #644: a domain in the catalog, at /domains/:key, for anyone signed in to read. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-domain-view',
   standalone: true,
-  imports: [ListPageComponent, ErrorStateComponent, DomainEntitiesComponent, DomainQuestionComponent],
+  imports: [RouterLink, DomainReadStateComponent, DomainPreviewComponent],
   template: `
-    <app-list-page [title]="domain()?.name ?? key()" eyebrow="Domain" [showSearch]="false"
-                   data-testid="domain-view">
-      @if (errorMessage(); as message) {
-        <app-error-state [message]="message" [retryable]="!notFound()" (retry)="load()"
-                         testid="domain-error" />
+    <div data-testid="domain-view">
+      <a class="rq-action-link back" routerLink="/domains" [queryParams]="{ q: params().get('q') }" data-testid="domain-back">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i> Domains
+      </a>
+      <app-domain-read-state [read]="read" (retry)="load()" />
+      @if (read.domain(); as domain) {
+        <app-domain-preview [domain]="domain"
+                            note="A project gets the starter items when the domain is added. It answers the questions in" />
       }
-      @if (domain(); as d) {
-        <p class="meta" data-testid="domain-meta">{{ d.key }} · version {{ d.version }}</p>
-        @if (d.description) {
-          <p class="description">{{ d.description }}</p>
-        }
-        <section aria-labelledby="domain-base-heading">
-          <h2 id="domain-base-heading">Base set</h2>
-          <p class="hint">What the domain brings to any project, whatever the answers.</p>
-          @if (baseCount() === 0) {
-            <p class="ws-empty" data-testid="domain-base-empty">Everything in this domain comes
-              with an answer.</p>
-          } @else {
-            <app-domain-entities [entities]="d.base" testid="domain-base" />
-          }
-        </section>
-        <section aria-labelledby="domain-questions-heading">
-          <h2 id="domain-questions-heading">Questions</h2>
-          @if (d.questions.length === 0) {
-            <p class="ws-empty" data-testid="domain-questions-empty">This domain asks no
-              questions.</p>
-          } @else {
-            <p class="hint">Each answer adds what it lists, and can raise more questions.</p>
-            @for (q of d.questions; track q.id) {
-              <app-domain-question [question]="q" />
-            }
-          }
-        </section>
-      }
-    </app-list-page>
+    </div>
   `,
-  styles: [`
-    .meta { margin: 0 0 0.5rem; color: var(--p-text-muted-color); }
-    .description { margin: 0 0 1rem; }
-    h2 { font-size: 1.125rem; margin: 1rem 0 0.25rem; }
-    .hint { margin: 0 0 0.5rem; color: var(--p-text-muted-color); font-size: 0.875rem; }
-    .ws-empty { color: var(--p-text-secondary-color); }
-  `]
+  styles: ['.back { margin-bottom: var(--rq-space-3); }'],
 })
-export class DomainViewComponent implements OnInit {
-  readonly domain = signal<DomainDto | null>(null);
-  readonly errorMessage = signal<string | null>(null);
-  readonly notFound = signal(false);
-  readonly key = signal('');
-  readonly baseCount = computed(() => {
-    const d = this.domain();
-    return d ? domainEntityCount(d.base) : 0;
-  });
+export class DomainViewComponent {
+  readonly read = new DomainRead();
   private readonly route = inject(ActivatedRoute);
-  private readonly domainService = inject(DomainService);
+  /** `q` is what the catalog was filtered by, for the way back to it. */
+  readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+  private key = '';
 
-  ngOnInit(): void {
-    this.key.set(this.route.snapshot?.paramMap?.get('key') ?? '');
-    void this.load();
+  constructor() {
+    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      this.key = params.get('key') ?? '';
+      this.load();
+    });
   }
 
-  async load(): Promise<void> {
-    this.errorMessage.set(null);
-    this.notFound.set(false);
-    try {
-      this.domain.set(await this.domainService.get(this.key()));
-    } catch (e) {
-      this.domain.set(null);
-      if (e instanceof HttpErrorResponse && e.status === 404) {
-        this.notFound.set(true);
-        this.errorMessage.set(`No domain has the key "${this.key()}".`);
-      } else {
-        this.errorMessage.set('Failed to load the domain.');
-      }
-    }
+  load(): void {
+    void this.read.load(this.key);
   }
 }

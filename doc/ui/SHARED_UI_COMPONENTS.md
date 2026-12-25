@@ -244,7 +244,7 @@ As of #146 the app has **no** remaining hand-rolled instances of these — keep 
 | A labelled form field | `app-field` (+ `appFieldControl`); rows via `app-field-group` |
 | A multi-step "create" flow | `app-form-wizard` / `app-wizard-step` |
 | A create flow that writes only at the end | `app-form-wizard layout="top"`: the steps in a row, Back, and `continueLabel` for what each button does; `returnTo` opens the step to fix (see `new-project.ts`) |
-| Tabs with an icon each over one panel | `app-icon-tabs` (the page draws the panel) |
+| Tabs over one panel, with an icon or a count each | `app-icon-tabs` (the page draws the panel) |
 | An add/list/remove list of linked entities | `app-relationship-section` |
 | A "pick an existing entity" modal | `app-entity-selector-dialog` / `app-scenario-selector-dialog` |
 | A panel/section surface | `app-card` |

@@ -103,7 +103,7 @@ public class DomainQueryService {
 			}
 			domains.add(new DomainSummaryDto(domain.getKey(), domain.getName(), domain.getText(),
 					domain.getDomainVersion(), entities(domain).size(), domain.getQuestions().size(),
-					domain.isHidden()));
+					domain.isHidden(), domain.getBaseSet().size(), domain.getTopLevelQuestions().size()));
 		}
 		return domains;
 	}
@@ -140,7 +140,8 @@ public class DomainQueryService {
 		Domain domain = domainRepository.findDomainByKey(key)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
 						"No domain has the key '" + key + "'."));
-		// #516: the base set is the domain's own rule, so the read and AddDomain can't disagree
+		// #516: the base set is the domain's own rule, so the read and AddDomain can't disagree; #644:
+		// the list of domains counts it by the same rule
 		List<ProjectOrDomainEntity> base = new ArrayList<>();
 		for (DomainBundleMember member : domain.getBaseSet()) {
 			domainRepository.findBundleMember(domain, member).ifPresent(base::add);

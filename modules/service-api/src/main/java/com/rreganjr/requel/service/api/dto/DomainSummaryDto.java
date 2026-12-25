@@ -36,6 +36,10 @@ public record DomainSummaryDto(
         int entityCount,
         int questionCount,
         /** #516: hidden domains are listed only for a system administrator. */
-        boolean hidden
+        boolean hidden,
+        /** #644: how many entities its base set has, which every project it is added to gets. */
+        int starterItemCount,
+        /** #644: how many questions it asks at first, before any answer raises more. */
+        int initialQuestionCount
 ) {
 }

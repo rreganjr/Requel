@@ -43,6 +43,7 @@ import com.rreganjr.requel.project.DomainAddResult.Outcome;
 import com.rreganjr.requel.project.DomainApplier;
 import com.rreganjr.requel.project.DomainQuestion;
 import com.rreganjr.requel.project.DomainRepository;
+import com.rreganjr.requel.project.DomainVersionChangedException;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.impl.AppliedDomainImpl;
 import com.rreganjr.requel.project.impl.DomainImpl;
@@ -76,12 +77,17 @@ public class DomainApplierImpl implements DomainApplier {
 	}
 
 	@Override
-	public DomainAddResult add(Project project, String domainKey, User by) throws Exception {
+	public DomainAddResult add(Project project, String domainKey, Integer expectedVersion, User by)
+			throws Exception {
 		Domain domain = domainRepository.findDomainByKey(domainKey)
 				.orElseThrow(() -> new IllegalArgumentException("No domain has the key '" + domainKey + "'."));
 		if (domain.isHidden()) {
 			throw new IllegalArgumentException("The domain '" + domainKey
 					+ "' is hidden, so it can't be added to a project.");
+		}
+		if (expectedVersion != null && expectedVersion != domain.getDomainVersion()) {
+			throw new DomainVersionChangedException(domain.getName(), expectedVersion,
+					domain.getDomainVersion());
 		}
 		ProjectImpl target = managed(project);
 		AppliedDomainImpl applied = find(target, domainKey);

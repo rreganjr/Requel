@@ -24,14 +24,16 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input, model } 
 export interface IconTab {
   value: string;
   label: string;
-  icon: string;
+  icon?: string;
+  /** #644: how many the tab holds, shown after its label. */
+  count?: number;
   testid?: string;
 }
 
 let nextTabsId = 0;
 
 /**
- * #619: a row of tabs with an icon each. The page draws the panel and ties it to the selected tab:
+ * #619: a row of tabs, with an icon or a count each. The page draws the panel and ties it to the selected tab:
  *
  * ```html
  * <app-icon-tabs #tabs label="Source" [tabs]="choices" [(value)]="mode" />
@@ -50,7 +52,9 @@ let nextTabsId = 0;
         <button type="button" role="tab" class="tab" [id]="tabId(t.value)" [attr.aria-controls]="panelId"
                 [attr.aria-selected]="value() === t.value" [attr.tabindex]="value() === t.value ? 0 : -1"
                 [attr.data-testid]="t.testid ?? null" (click)="value.set(t.value)" (keydown)="onKey($event, i)">
-          <i [class]="t.icon" aria-hidden="true"></i> {{ t.label }}
+          @if (t.icon) { <i [class]="t.icon" aria-hidden="true"></i> }
+          {{ t.label }}
+          @if (t.count !== undefined) { <span class="rq-tab-count" [class.selected]="value() === t.value">{{ t.count }}</span> }
         </button>
       }
     </div>
@@ -63,6 +67,7 @@ let nextTabsId = 0;
       font-weight: var(--rq-font-weight-semibold); color: var(--p-text-secondary-color); cursor: pointer; }
     .tab:hover { color: var(--p-text-color); }
     .tab[aria-selected='true'] { color: var(--p-primary-color); border-bottom-color: var(--p-primary-color); }
+    .rq-tab-count.selected { background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
     .tab:focus-visible { outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color); outline-offset: -2px; }
   `],
 })

@@ -53,8 +53,8 @@ export class ProjectsPage extends BaseListPage {
     await this.page.waitForURL(`**/projects/${encodeURIComponent(name)}/edit`);
   }
 
-  /** #615: open one of the overview's in-page tools, such as `domains` or `annotations`, if it's closed. */
-  async openTool(tool: 'domains' | 'corpus' | 'references' | 'annotations'): Promise<void> {
+  /** #615: open one of the overview's in-page tools, such as `corpus` or `annotations`, if it's closed. */
+  async openTool(tool: 'corpus' | 'references' | 'annotations'): Promise<void> {
     const entry = this.page.getByTestId(`workspace-tool-${tool}`);
     await expect(entry).toBeVisible();
     if (await entry.getAttribute('aria-expanded') !== 'true') {

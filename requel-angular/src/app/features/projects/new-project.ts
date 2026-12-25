@@ -19,17 +19,19 @@
  *
  */
 import {
-  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal,
-  viewChild,
+  ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal,
+  untracked, viewChild,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { InputText } from '@openng/optimus-ui/inputtext';
 import { SelectModule } from '@openng/optimus-ui/select';
 import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
+import { AppTagComponent } from '../../shared/app-tag';
 import { AppFormWizardComponent, AppWizardStepComponent, WizardCommitRequest } from '../../shared/app-form-wizard';
 import { AutoGrowDirective } from '../../shared/auto-grow';
 import { ChoiceCard, ChoiceCardsComponent } from '../../shared/choice-cards';
@@ -49,10 +51,14 @@ import { TagService } from '../../core/tag.service';
 import { UserService } from '../../core/user.service';
 import { CommandResult } from '../../models/command';
 import { ImportAvailabilityDto, ImportMode, ImportSessionDto } from '../../models/document-import';
-import { DomainSummaryDto } from '../../models/domain';
+import { DOMAIN_VERSION_CHANGED, DomainSummaryDto, domainEntityCount } from '../../models/domain';
 import { ProjectDto } from '../../models/project';
 import { tagLabel } from '../../models/tag';
 import { OrganizationDto } from '../../models/user';
+import { DomainCountsComponent } from '../domains/domain-counts';
+import { DomainPreviewComponent } from '../domains/domain-preview';
+import { DomainRead } from '../domains/domain-read';
+import { DomainReadStateComponent } from '../domains/domain-read-state';
 import { acceptFor, detailsFromIdea, fileProblem, fileTypes, titleFromFile } from '../document-import/import-source';
 
 type StartingPoint = 'empty' | 'source' | 'domain';
@@ -82,6 +88,9 @@ interface ProjectDetails {
  * Nothing is written before the last button. It creates the project once and then does the rest: the
  * domain, the tags, the draft or the extraction. If one of those fails the project is kept, and the page
  * says what failed and retries only that, holding the idea or the file until it is done or left.
+ *
+ * #644: a domain is chosen from its preview, which `domain=<key>` in the URL opens in place of the wizard.
+ * The version previewed is the one added, so one that changes before then is previewed again.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -89,14 +98,32 @@ interface ProjectDetails {
   standalone: true,
   imports: [PageHeaderComponent, AppFormWizardComponent, AppWizardStepComponent, ChoiceCardsComponent, IconTabsComponent,
     StagedFileComponent, TagDraftComponent, AppFieldComponent, AppFieldControlDirective, AutoGrowDirective,
-    NgTemplateOutlet, FormsModule, ReactiveFormsModule, RouterLink, ButtonModule, InputText, SelectModule,
+    DomainPreviewComponent, DomainCountsComponent, AppTagComponent, DomainReadStateComponent, NgTemplateOutlet, FormsModule, ReactiveFormsModule, RouterLink, ButtonModule, InputText, SelectModule,
     TextareaModule],
   template: `
     <div class="new-project" data-testid="new-project">
-      <div class="rq-display title"><app-page-header title="New project" /></div>
+      @if (previewKey() !== null) {
+        <section #preview tabindex="-1" class="preview" aria-label="Domain preview" data-testid="project-domain-preview">
+          <button type="button" class="rq-action-link back" data-testid="project-domain-preview-back" (click)="closePreview()">
+            <i class="pi pi-arrow-left" aria-hidden="true"></i> New project
+          </button>
+          <app-domain-read-state [read]="previewed" (retry)="previewed.load(previewKey()!)" />
+          @if (previewed.domain(); as d) {
+            <app-domain-preview [domain]="d" note="Explore the answers here. After the project is created, answer the questions in">
+              @if (offers(d.key)) {
+                <p-button actions label="Use this domain" icon="pi pi-check" data-testid="project-domain-use"
+                          (onClick)="useDomain(d.key, d.version)" />
+              }
+            </app-domain-preview>
+          }
+        </section>
+      } @else {
+        <div class="rq-display title"><app-page-header title="New project" /></div>
+      }
 
       @if (!recovering()) {
-        <app-form-wizard layout="top" [activeKey]="wizardStep" (activeKeyChange)="onStepChange($event)"
+        <!-- Only hidden while a domain is previewed, so the draft and the step stay as they were. -->
+        <app-form-wizard [hidden]="previewKey() !== null" layout="top" [activeKey]="wizardStep" (activeKeyChange)="onStepChange($event)"
                          navLabel="New project steps"
                          (stepCommit)="onStepCommit($event)" (cancelled)="onCancel()" (finished)="open()"
                          data-testid="project-wizard">
@@ -106,13 +133,29 @@ interface ProjectDetails {
               <app-choice-cards legend="How do you want to start?" [options]="startingPoints()"
                                 [value]="start()" (valueChange)="setStart($event)" />
               @if (start() === 'domain') {
-                <div class="domain">
-                  <label for="project-domain">Choose a domain</label>
-                  <p-select inputId="project-domain" data-testid="project-domain" [options]="domains()"
-                            optionLabel="name" optionValue="key" placeholder="Select a domain"
-                            [ngModel]="domainKey()" (ngModelChange)="domainKey.set($event)" />
-                  @if (domain()?.description; as description) { <p class="hint">{{ description }}</p> }
-                </div>
+                <section class="domain" aria-labelledby="project-domains-title">
+                  <h3 id="project-domains-title" class="rq-subheading">Choose a domain</h3>
+                  <p class="hint">Preview one to see what it adds, then use it.</p>
+                  <ul class="rq-panel domains">
+                    @for (d of domains(); track d.key) {
+                      <li [class.chosen]="d.key === domainKey()" [attr.data-testid]="'project-domain-' + d.key">
+                        <div class="domain-text">
+                          <p class="domain-name"><strong>{{ d.name }}</strong>
+                            <app-tag tone="neutral" [label]="'Version ' + d.version" />
+                            @if (d.key === domainKey()) {
+                              <app-tag tone="success" icon="pi pi-check" label="Selected" data-testid="project-domain-selected" />
+                            }
+                          </p>
+                          @if (d.description) { <p class="hint">{{ d.description }}</p> }
+                          <app-domain-counts [domain]="d" />
+                        </div>
+                        <p-button label="Preview domain" icon="pi pi-arrow-right" iconPos="right" [outlined]="true"
+                                  [ariaLabel]="'Preview domain: ' + d.name"
+                                  [attr.data-testid]="'project-domain-open-' + d.key" (onClick)="openPreview(d.key)" />
+                      </li>
+                    }
+                  </ul>
+                </section>
               }
             </ng-template>
           </app-wizard-step>
@@ -196,7 +239,10 @@ interface ProjectDetails {
                     }
                   }
                 </div>
-                @if (s.state === 'failed') {
+                @if (s.state === 'failed' && s.key === 'domain' && domainOutdated()) {
+                  <a class="p-button p-button-outlined" [routerLink]="['/projects', created()?.name, 'domains', domainKey()]"
+                     data-testid="project-review-domain">Review domain</a>
+                } @else if (s.state === 'failed') {
                   <p-button label="Retry" icon="pi pi-refresh" [outlined]="true" [ariaLabel]="'Retry: ' + s.label"
                             [disabled]="working()" [attr.data-testid]="'project-retry-' + s.key"
                             (onClick)="retry(s.key)" />
@@ -247,8 +293,17 @@ interface ProjectDetails {
     .title { margin-bottom: var(--rq-space-6); }
     .hint { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     .domain, .source { margin-top: var(--rq-space-4); }
-    .domain { display: flex; flex-direction: column; gap: var(--rq-space-1); }
-    .domain label, .field-label { display: block; font-weight: var(--rq-font-weight-semibold); }
+    .preview:focus { outline: none; }
+    /* The wizard's own display would win over the attribute. */
+    app-form-wizard[hidden] { display: none; }
+    .back { margin-bottom: var(--rq-space-3); }
+    .domains { margin: var(--rq-space-3) 0 0; padding: 0; list-style: none; }
+    .domains li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4); }
+    .domains li + li { border-top: 1px solid var(--rq-card-border); }
+    .domains li.chosen { background: var(--rq-tint-bg); }
+    .domain-text { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: var(--rq-space-1); overflow-wrap: anywhere; }
+    .domain-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2); }
+    .field-label { display: block; font-weight: var(--rq-font-weight-semibold); }
     .field-label, .idea { margin-bottom: var(--rq-space-1); }
     .idea, .wide { width: 100%; box-sizing: border-box; }
     .unavailable { margin-bottom: var(--rq-space-3); padding: var(--rq-space-3); border: 1px solid var(--rq-card-border);
@@ -280,6 +335,9 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
   private readonly imports = inject(DocumentImportService);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly location = inject(Location);
+  private readonly route = inject(ActivatedRoute);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly wizard = viewChild(AppFormWizardComponent);
   private readonly tagDraft = viewChild(TagDraftComponent);
@@ -292,6 +350,8 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
   readonly idea = signal('');
   readonly file = signal<File | null>(null);
   readonly domainKey = signal<string | null>(null);
+  /** #644: the version of that domain the user previewed, the only one that is added. */
+  readonly domainVersion = signal<number | null>(null);
   readonly tags = signal<DraftTag[]>([]);
   readonly submitted = signal(false);
   readonly detailsForm = new FormGroup({
@@ -318,6 +378,16 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
   readonly domains = signal<DomainSummaryDto[]>([]);
   private readonly domainsFailed = signal(false);
   readonly domain = computed(() => this.domains().find(d => d.key === this.domainKey()) ?? null);
+
+  // ---- #644: previewing a domain -----------------------------------------------------------------
+  private readonly params = toSignal(this.route.queryParamMap, { requireSync: true });
+  /** The domain being previewed, from the URL; none once the project exists. */
+  readonly previewKey = computed(() => this.created() ? null : this.params().get('domain'));
+  readonly previewed = new DomainRead();
+  private readonly preview = viewChild<ElementRef<HTMLElement>>('preview');
+  /** The preview was opened from here, so Back is the way out of it. */
+  private openedPreview = false;
+
   private readonly availabilities = signal<Partial<Record<ImportMode, ImportAvailabilityDto>>>({});
   readonly mode = computed<ImportMode>(() => this.source() === 'idea' ? 'PROPOSE' : 'EXTRACT');
   readonly availability = computed(() => this.availabilities()[this.mode()] ?? null);
@@ -362,7 +432,8 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
   summary(): { icon: string; title: string; text: string } {
     const name = this.detailsForm.controls.name.value.trim();
     if (this.start() === 'domain') {
-      return { icon: 'pi pi-box', title: `${name} · ${this.domain()?.name ?? 'Domain'}`,
+      const domain = this.domain();
+      return { icon: 'pi pi-box', title: `${name} · ${domain ? `${domain.name}, version ${this.domainVersion()}` : 'Domain'}`,
         text: "Requel creates the project first, then adds the domain's requirements and questions." };
     }
     if (this.start() === 'source') {
@@ -382,6 +453,8 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
   readonly recovering = signal(false);
   readonly working = signal(false);
   readonly sessionId = signal<number | null>(null);
+  /** #644: the domain changed after the last check, so it is reviewed in the project rather than retried. */
+  readonly domainOutdated = signal(false);
   /** What the last create sent, when it got no answer and so may have worked. */
   private unansweredCreate: ProjectDetails | null = null;
   /** The last import start got no answer, so it may have worked. */
@@ -389,6 +462,27 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
   private readonly tagged = new Set<string>();
   private leaving = false;
   private left = false;
+
+  constructor() {
+    // The focus goes into the preview, and back to the domain it was opened from.
+    let shown: string | null = null;
+    effect(() => {
+      const key = this.previewKey();
+      untracked(() => {
+        const from = shown;
+        shown = key;
+        if (key !== null) void this.previewed.load(key);
+        if (key === from) return;
+        afterNextRender(() => {
+          const wizard = this.host.nativeElement;
+          const target = key !== null ? this.preview()?.nativeElement
+            : wizard.querySelector<HTMLElement>(`[data-testid="project-domain-open-${CSS.escape(from!)}"] button`)
+              ?? wizard.querySelector<HTMLElement>('[data-testid^="wizard-panel-"]'); // another step, or no domains listed
+          target?.focus();
+        }, { injector: this.injector });
+      });
+    });
+  }
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => { this.left = true; });
@@ -423,9 +517,38 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
 
   setStart(value: string | null): void {
     this.start.set((value as StartingPoint) ?? 'empty');
-    if (this.start() === 'domain' && !this.domainKey() && this.domains().length === 1) {
-      this.domainKey.set(this.domains()[0].key);
+  }
+
+  /** Whether a new project can start from the domain: a hidden one can be read, but not added. */
+  offers(key: string): boolean {
+    return this.domains().some(d => d.key === key);
+  }
+
+  openPreview(key: string): void {
+    this.openedPreview = true;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { domain: key } });
+  }
+
+  /** Back to the wizard as it was. Without the entry before it, as after a reload, the URL is changed instead. */
+  closePreview(): void {
+    if (this.previewKey() === null) return;
+    if (this.openedPreview) this.location.back();
+    else void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
+    this.openedPreview = false;
+  }
+
+  /** Chooses the domain at the version previewed. It is added when the project is created. */
+  useDomain(key: string, version: number): void {
+    this.start.set('domain');
+    this.domainKey.set(key);
+    this.domainVersion.set(version);
+    const seen = this.previewed.domain();
+    if (seen?.key === key) { // the list may be older than the preview
+      this.domains.update(list => list.map(d => d.key !== key ? d : { ...d, name: seen.name, description: seen.description,
+        version, starterItemCount: domainEntityCount(seen.base), initialQuestionCount: seen.questions.length }));
     }
+    this.wizard()?.errorMessage.set(null); // it asked for this
+    this.closePreview();
   }
 
   setSource(value: string): void {
@@ -524,6 +647,11 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
     }
     this.working.set(true);
     try {
+      const changed = this.start() === 'domain' && !this.created() ? await this.domainChanged() : null;
+      if (changed) {
+        this.wizard()?.returnTo('start', changed);
+        return;
+      }
       const refusal = await this.createProject();
       if (refusal) {
         if (refusal.stay) request.fail(refusal.message);
@@ -542,6 +670,25 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
       this.recovering.set(true);
       afterNextRender(() => this.recoveryTitle()?.nativeElement.focus(), { injector: this.injector });
     }
+  }
+
+  /**
+   * #644: why the domain can't be added as it was previewed, or null. Checked before the project exists;
+   * the server checks again when it is added, so when this can't be read the create goes on.
+   */
+  private async domainChanged(): Promise<string | null> {
+    const name = this.domain()?.name;
+    try {
+      this.domains.set((await this.domainService.list()).filter(d => !d.hidden));
+    } catch {
+      return null;
+    }
+    const now = this.domain();
+    if (now?.version === this.domainVersion()) return null;
+    this.domainKey.set(null);
+    this.domainVersion.set(null);
+    return now ? `${name} is now version ${now.version}. Preview it again before you create the project.`
+      : `${name} is no longer offered. Choose another starting point.`;
   }
 
   /** Creates the project, once. Returns why it wasn't, and whether that is about the details. */
@@ -653,7 +800,9 @@ export class NewProjectComponent implements OnInit, DirtyCheckable {
 
   /** Adding a domain the project already has changes nothing, so a retry is safe. */
   private async addDomain(): Promise<string | null> {
-    return this.reason(await this.domainService.add(this.created()!.name, this.domainKey()!), "The domain wasn't added.");
+    const result = await this.domainService.add(this.created()!.name, this.domainKey()!, this.domainVersion()!);
+    this.domainOutdated.set(result.code === DOMAIN_VERSION_CHANGED);
+    return this.reason(result, "The domain wasn't added.");
   }
 
   /** Each tag on its own; the ones added aren't sent again. */

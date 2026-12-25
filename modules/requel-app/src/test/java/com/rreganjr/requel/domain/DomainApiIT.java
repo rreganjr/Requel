@@ -84,10 +84,46 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 		assertThat(fixture.path("questionCount").asInt()).isEqualTo(2);
 
 		JsonNode domain = read(projectToken, "/api/domains/fixture-domain");
+		// #644: the list counts what the domain's page shows
+		assertThat(fixture.path("starterItemCount").asInt()).isEqualTo(4).isEqualTo(size(domain.path("base")));
+		assertThat(fixture.path("initialQuestionCount").asInt()).isEqualTo(1)
+				.isEqualTo(domain.path("questions").size());
 		assertThat(domain.path("base").path("goals").findValuesAsText("name"))
 				.containsExactly("Pages load fast");
 		assertThat(domain.path("questions").get(0).path("options").findValuesAsText("text"))
 				.contains("Self-hosted", "A site builder");
+	}
+
+	@Test
+	void aDomainWithNothingInItCountsNothing() throws Exception {
+		command(adminToken, Map.of("content", "<domain xmlns=\"http://www.rreganjr.com/requel\""
+				+ " key=\"fixture-empty\" version=\"1\"><name>Fixture Empty</name></domain>"))
+				.andExpect(status().isOk());
+
+		JsonNode empty = byKey(read(projectToken, "/api/domains"), "fixture-empty");
+		assertThat(empty.path("starterItemCount").asInt(-1)).isZero();
+		assertThat(empty.path("initialQuestionCount").asInt(-1)).isZero();
+		assertThat(size(read(projectToken, "/api/domains/fixture-empty").path("base"))).isZero();
+	}
+
+	@Test
+	void addingAnotherVersionThanTheOneReviewedIsA409WithItsOwnCode() throws Exception {
+		String name = "Reviewed " + System.nanoTime();
+		command(projectToken, "EditProject", Map.of("name", name, "organizationName", "DomainApiOrg"))
+				.andExpect(status().isOk());
+		Map<String, Object> input = Map.of("projectName", name, "domainKey", "fixture-domain",
+				"expectedVersion", 7);
+
+		MvcResult refused = command(projectToken, "AddDomain", input).andExpect(status().isConflict())
+				.andReturn();
+		JsonNode body = objectMapper.readTree(refused.getResponse().getContentAsString());
+		assertThat(body.path("error").asText()).isEqualTo("DOMAIN_VERSION_CHANGED");
+		assertThat(body.path("message").asText()).contains("Fixture Domain").contains("version 1")
+				.contains("version 7");
+		mockMvc.perform(post("/api/gateway/commands/AddDomain")
+				.header("Authorization", "Bearer " + projectToken)
+				.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(input)))
+				.andExpect(status().isConflict());
 	}
 
 	@Test
@@ -181,7 +217,11 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 	}
 
 	private ResultActions command(String token, Map<String, Object> input) throws Exception {
-		return mockMvc.perform(post("/api/commands/LoadDomain")
+		return command(token, "LoadDomain", input);
+	}
+
+	private ResultActions command(String token, String type, Map<String, Object> input) throws Exception {
+		return mockMvc.perform(post("/api/commands/" + type)
 				.header("Authorization", "Bearer " + token)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(input)));
@@ -196,6 +236,15 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 		return objectMapper.readTree(mockMvc.perform(get(path)
 				.header("Authorization", "Bearer " + token)).andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString());
+	}
+
+	/** How many entities a domain read's base set or answer holds, of every type. */
+	private static int size(JsonNode entities) {
+		int size = 0;
+		for (JsonNode ofOneType : entities) {
+			size += ofOneType.size();
+		}
+		return size;
 	}
 
 	private static JsonNode byKey(JsonNode list, String key) {

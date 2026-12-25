@@ -117,7 +117,7 @@ reset endpoints.
 - **From 2.0.x or 2.1.x:** replace the image or jar and start it. Flyway applies the new
   migrations. Upgrading from 2.0.2 or earlier signs everyone out once; sign in again.
   A project started from a domain that has since been updated (2.2 ships Web Application
-  version 3) offers the update in its overview's Domains panel.
+  version 3) offers the update from its overview: **Add a domain** in Project tools.
 - **From 1.2:** start 2.2 on the same database (MySQL 8.4). 1.2 already has Flyway history,
   so 2.2 migrates it in place on first start; logins and projects carry over.
 - **From 1.0.1, 1.0.2 or 1.1.0:** these databases have no Flyway history, so Requel won't
