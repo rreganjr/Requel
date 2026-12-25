@@ -27,8 +27,8 @@ import { ProjectAssistantDto } from '../models/project-assistant';
 import { ProjectDataHandlingDto } from '../models/project-data-handling';
 
 /**
- * A project's assistants (issue #268): which of the lexical checks run, switching them on and
- * off (Project[Edit]), and re-running analysis on the whole project (Annotation[Edit]). Reads
+ * A project's assistants (issue #268): which checks run, switching them on and off
+ * (Project[Edit]), and re-running chosen ones on the whole project (Annotation[Edit]). Reads
  * are plain GETs; writes go through the command endpoint.
  */
 @Injectable({ providedIn: 'root' })
@@ -57,8 +57,11 @@ export class ProjectAssistantsService {
       { projectName, key, enabled });
   }
 
-  /** Queue analysis of every text entity in the project; the runs finish in the background. */
-  analyzeProject(projectName: string) {
-    return this.commandService.execute('AnalyzeProject', { projectName });
+  /**
+   * Queue a re-run of the chosen checks (#638) on every text entity in the project, for this run only;
+   * the runs finish in the background.
+   */
+  analyzeProject(projectName: string, assistantIds: string[]) {
+    return this.commandService.execute('AnalyzeProject', { projectName, assistantIds });
   }
 }

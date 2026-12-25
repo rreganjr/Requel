@@ -387,7 +387,18 @@ are added to the entity as issues and notes, which you discuss and resolve like 
 system administrator. No edit permission is needed. On top of that, the review has to be able to
 run there: AI on for the server (`REQUEL_AI_ENABLED`), the project on
 `REQUEL_AI_PROJECT_ALLOWLIST` when that is set, and the review for that type not switched off in
-the project's Assistants panel.
+the project's Assistants page.
+
+### Re-running the automatic checks
+
+The spelling, wording and step checks don't use AI. They run after each edit, and *Re-run checks* on
+the Assistants page runs them again on the whole project. The dialog starts with the checks the
+project has on. Any others can be chosen for that run only, including one the project has switched
+off. A run changes only the issues of the checks it ran.
+
+The command is `AnalyzeProject`. Its optional `assistantIds` names the checks, by the ids that
+`GET /api/projects/{name}/assistants` marks `automatic`. Leave it out to run what the project has on.
+An empty list, or an id that isn't an automatic check, is refused.
 
 ### From the editor
 
@@ -497,7 +508,7 @@ application log for a `RequirementsReviewAssistant` warning.
 A review can't run for that item. The availability call says why
 (`GET /api/ai/reviews/availability?entityType=&entityId=`): AI is off on the server, the project
 isn't on `REQUEL_AI_PROJECT_ALLOWLIST`, or the review for that type is switched off in the
-project's Assistants panel. A request answers `409 AI_REVIEW_UNAVAILABLE` with the same reason.
+project's Assistants page. A request answers `409 AI_REVIEW_UNAVAILABLE` with the same reason.
 
 **Log mentions a missing API key.**
 `REQUEL_AI_API_KEY` isn't visible to the running app. Confirm with `echo $REQUEL_AI_API_KEY`
@@ -698,7 +709,7 @@ sends nothing unless the request says the project allows it; a request without t
 too. A refused review fails with "Project … does not allow sending its text to an external AI
 provider", and no request is made.
 
-**Per-project settings.** Under *AI data handling* in *Assistants*, one of the *Project tools* on
+**Per-project settings.** On the *Data handling* tab of *Assistants*, one of the *Project tools* on
 the project overview, or via the `EditProjectDataHandlingSetting` command (`Project[Edit]`). Every setting is on until
 switched off:
 
@@ -740,7 +751,8 @@ applies one rule across types; an empty `scope` means every reviewable type.
   applies to the entity, the policy pass. Every applicable policy goes into **one** provider call.
   Each finding names the policy that raised it, and the UI tags it "Policy: <name>".
 - **Read it** with `GET /api/ai/reviews?entityType=&entityId=&taskType=POLICY_REVIEW`.
-- **Switch a policy off** per project under *Policies* in *Assistants* on the overview.
+- **Switch a policy off** per project under *AI review and policies* on the Assistants page
+  (`/projects/<name>/assistants`).
 - **A ceiling.** `requel.ai.policies.max-composed` (default 8) caps how many policies one pass may
   carry. Over it, the run fails with a message naming the limit; no rule is silently dropped.
 - **Bundled:** `ai-policy-terminology` flags an alternate glossary name used where the glossary has
@@ -788,7 +800,7 @@ one role, a parent no child can satisfy, a duplicate at a different level, an un
 | `requel.corpus.finder.synonym-weight` | 0.5 | how much a dictionary synonym counts |
 
 The bundled definition is `ai-corpus-relationships` (`kind: CORPUS`, task `CORPUS_REVIEW`); a
-project can switch it off under *Corpus analysis* in the Assistants panel. The thresholds come from
+project can switch it off under *Corpus analysis* on the Assistants page. The thresholds come from
 tuning on the eval fixture and a real project (`doc/work/2.0/266-tuning-log.md`).
 
 ## 11c. Project-authored definitions
@@ -803,23 +815,27 @@ customize them and add its own.
   - A project's creator gets it.
   - On upgrade, everyone who holds `Project[Edit]` is given it.
   - An administrator is not exempt: grant it on the project.
-- **Where.** *Assistants* on the project overview links to *Manage AI definitions*
-  (`/projects/<name>/definitions`). It lists every definition in effect, grouped as on the panel,
-  with:
-  - where it came from (bundled, customized or the project's own);
-  - its version;
-  - what it covers.
+- **Where.** *Assistants* in the project overview's *Project tools*, then the *AI definitions* tab
+  (`/projects/<name>/assistants?tab=definitions`; the older `/projects/<name>/definitions` leads
+  there). It lists every definition in effect with:
+  - where it came from (bundled, the organization, an override of either, or the project's own);
+  - its version, and whether the one below an override has moved on;
+  - what it covers, and whether the project has it on.
 - **Customize** copies a bundled definition into the project. The copy runs there instead of the
   bundled one and records the bundled version it came from. When a newer bundled version ships,
   the copy says so. Revert, then customize again, to start from the newer one; there is no merge.
-- **Revert** drops the copy, so the bundled definition runs again exactly as shipped.
+- **Compare** shows a copy beside the definition that would apply if it were reverted, with the
+  words and settings that differ marked. That isn't always the one that was copied: once the
+  organization customizes a definition, a project's copy of the bundled one reverts to the
+  organization's.
+- **Revert** drops the copy, so the definition below it applies again.
 - **New definition** creates the project's own review, policy or corpus analysis.
   - The kind fixes its task and output format.
   - Its key is 3 to 80 lowercase letters, digits or hyphens. It can't be a bundled key or a
     built-in assistant's id.
   - A project may own at most `requel.ai.definitions.max-per-project` (default 50).
-- **Switching on and off** stays on the Assistants panel. A project's own definitions appear there
-  too.
+- **Switching on and off** is on the page's *Project checks* tab. A project's own definitions appear
+  there too.
 - **Every write is checked on the server, not just in the page.** The editor shows each refused
   rule against its field:
   - instructions within the input cap;
@@ -832,7 +848,8 @@ customize them and add its own.
   returns them as `definitionKeys`, `definitionVersions` and `definitionSources`.
 - **The API.**
   - `GET /api/projects/{name}/definitions` lists the definitions.
-  - `GET /api/projects/{name}/definitions/{key}` returns one, with its bundled baseline.
+  - `GET /api/projects/{name}/definitions/{key}` returns one, with the baseline it was copied from
+    (`bundled`) and what a revert would bring back (`revertsTo`).
   - The writes are the commands `CreateAssistantDefinition`, `EditAssistantDefinition`,
     `ForkAssistantDefinition`, `RevertAssistantDefinition` and `DeleteAssistantDefinition`.
   - The command gateway (API tokens, MCP) does not offer them.
@@ -864,9 +881,10 @@ then the project's.
   first.
 - **Defaults, not locks.** A project sees the organization's definitions as *Organization* and can
   customize or switch each one off like a bundled one. A project's customization copies the
-  organization's definition when there is one, else the bundled one. Reverting it restores
-  whichever it copied. The list says when that layer has moved on ("Organization v4 is newer"), or
-  when the organization has since customized a definition the project copied from the bundled one.
+  organization's definition when there is one, else the bundled one. Reverting it brings back
+  whatever is below it then: the organization's if there is one now, even when the copy was made
+  from the bundled one. The list names that version when it is newer or from another layer than the
+  one copied ("Organization v4 available").
 - **Deleting** an organization's own definition leaves projects that customized it with their
   copies, now their own.
 - **Which projects.** The project's organization, set in the project wizard or the project editor.

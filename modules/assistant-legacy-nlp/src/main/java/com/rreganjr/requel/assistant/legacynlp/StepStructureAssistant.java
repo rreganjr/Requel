@@ -157,6 +157,25 @@ public class StepStructureAssistant implements RequelAssistant<Step> {
 		return Step.class;
 	}
 
+	/**
+	 * Issue #638: listed and switched like the other automatic checks. It ran on every edit without
+	 * being shown, so a re-run of chosen checks would have left it out with nothing to say so.
+	 */
+	@Override
+	public boolean projectSwitchable() {
+		return true;
+	}
+
+	@Override
+	public String displayName() {
+		return "Step and scenario wording";
+	}
+
+	@Override
+	public String description() {
+		return "Flags steps and scenario names that don't say who does what.";
+	}
+
 	@Override
 	public AssistantResult analyze(AssistantContext context, Step step) {
 		String entityType = step.getProjectOrDomainEntityInterface().getSimpleName();

@@ -18,6 +18,8 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { Params } from '@angular/router';
+
 /** A finding type an assistant definition may report (issue #264). */
 export interface DefinitionVocabulary {
   type: string;
@@ -74,16 +76,26 @@ export interface DefinitionScope {
   name: string;
 }
 
-/** #370: the route to a scope's definitions list. */
+/**
+ * #370: the route a scope's definitions are under: append a key, or `new`. The list itself is at
+ * {@link definitionsLink}; a project's old list address leads there.
+ */
 export function definitionsPath(scope: DefinitionScope): string[] {
   return scope.kind === 'organization'
     ? ['/organizations', scope.name, 'definitions']
     : ['/projects', scope.name, 'definitions'];
 }
 
+/** #638: the link to a scope's definitions list: a project's is a tab of its Assistants page. */
+export function definitionsLink(scope: DefinitionScope): { commands: string[]; queryParams: Params } {
+  return scope.kind === 'organization'
+    ? { commands: definitionsPath(scope), queryParams: {} }
+    : { commands: ['/projects', scope.name, 'assistants'], queryParams: { tab: 'definitions' } };
+}
+
 /** #370: how a definition stands in a scope: its label, whether the scope writes it, and notes. */
 export interface DefinitionLayer {
-  /** Bundled, Organization, Customized, This project's, This organization's. */
+  /** Bundled, Organization, Project override, Organization override, This project's, This organization's. */
   label: string;
   /** The scope's own row: edit it, and revert or delete it. Otherwise Customize copies it. */
   writable: boolean;
@@ -111,19 +123,19 @@ export function definitionLayer(d: ProjectDefinitionDto, scope: DefinitionScope[
   } else if (!hasBelow) {
     label = scope === 'organization' ? "This organization's" : "This project's";
   } else {
-    label = d.forkedFromSource === 'ORGANIZATION' ? "Customized from the organization's" : 'Customized';
+    label = scope === 'organization' ? 'Organization override' : 'Project override';
   }
   let note: string | null = null;
   if (writable && d.forkedFromVersion != null) {
     const from = d.forkedFromSource ?? 'BUNDLED';
     if (from === 'ORGANIZATION' && orgVersion == null) {
-      note = 'The organization no longer has this definition; this copy is the project\'s own.';
+      note = 'The organization no longer has this definition';
     } else if (from === 'BUNDLED' && orgBelow) {
-      note = `The organization now customizes this (v${orgVersion}); revert to use the organization's.`;
-    } else if (from === 'ORGANIZATION' && orgVersion! > d.forkedFromVersion) {
-      note = `Organization v${orgVersion} is newer`;
-    } else if (from === 'BUNDLED' && d.bundledVersion != null && d.bundledVersion > d.forkedFromVersion) {
-      note = `Bundled v${d.bundledVersion} is newer`;
+      note = `Organization v${orgVersion} available`;
+    } else if (from === 'ORGANIZATION' && orgVersion !== d.forkedFromVersion) {
+      note = `Organization v${orgVersion} available`;
+    } else if (from === 'BUNDLED' && d.bundledVersion != null && d.bundledVersion !== d.forkedFromVersion) {
+      note = `Bundled v${d.bundledVersion} available`;
     }
   }
   return { label, writable, hasBelow, below, note };
@@ -132,7 +144,50 @@ export function definitionLayer(d: ProjectDefinitionDto, scope: DefinitionScope[
 /** GET /api/projects/{name}/definitions/{key}: the definition and its bundled baseline. */
 export interface DefinitionDetailDto {
   definition: ProjectDefinitionDto;
+  /** What the copy was made from, as it is now. */
   bundled: ProjectDefinitionDto | null;
+  /** #638: what applies if the copy is reverted, which can be another layer; null with nothing to revert. */
+  revertsTo?: ProjectDefinitionDto | null;
+}
+
+/** What a definition covers, in words: entity types, a corpus analysis's sets, or an import session. */
+const COVERAGE_LABELS: Readonly<Record<string, string>> = {
+  Goal: 'Goals', Story: 'Stories', Actor: 'Actors', UseCase: 'Use cases', Scenario: 'Scenarios', Step: 'Steps',
+  GlossaryTerm: 'Glossary terms', SolutionElement: 'Solution elements', ModelRelationship: 'Model relationships',
+  PROJECT: 'The whole project', GOAL: 'A goal and its items', USE_CASE: 'A use case and its items',
+  ImportSession: 'Import sessions',
+};
+
+/** #638: `types`, named and as one phrase: "Goals, use cases". */
+export function coverageLabel(types: readonly string[]): string {
+  if (REVIEWABLE_TYPES.every(type => types.includes(type))) return 'Every item type';
+  const ordered = [...REVIEWABLE_TYPES, ...CORPUS_SET_KINDS, ...EXTRACT_TARGETS].filter(type => types.includes(type));
+  const names = [...ordered, ...types.filter(type => !ordered.includes(type))].map(type => COVERAGE_LABELS[type] ?? type);
+  return names.map((name, i) => i === 0 ? name : name[0].toLowerCase() + name.slice(1)).join(', ');
+}
+
+/** #638: what a definition is in effect for now, in words; nothing while it is off. */
+export function inEffectLabel(d: ProjectDefinitionDto): string {
+  if (d.enabled === false) return 'None while off';
+  return d.inEffectFor.length ? coverageLabel(d.inEffectFor) : 'None: other definitions cover its types';
+}
+
+/** #638: a layer in a sentence: "bundled v3", "organization v4". */
+export function layerVersion(source: DefinitionSource, version: number): string {
+  return `${source === 'ORGANIZATION' ? 'organization' : source === 'PROJECT' ? 'project' : 'bundled'} v${version}`;
+}
+
+/** #638: where a copy came from, and what a revert to `target` brings that the copy wasn't made from. */
+export function revertNote(d: ProjectDefinitionDto, target: ProjectDefinitionDto): string {
+  const copy = d.source === 'ORGANIZATION' ? 'organization override' : 'project override';
+  const now = layerVersion(target.source, target.version);
+  const Now = now[0].toUpperCase() + now.slice(1);
+  if (d.forkedFromVersion == null) return `Reverting the ${copy} brings back ${now}.`;
+  const from = d.forkedFromSource ?? 'BUNDLED';
+  const copied = `The ${copy} was copied from ${layerVersion(from, d.forkedFromVersion)}.`;
+  if (from !== target.source) return `${copied} A revert now brings ${now} instead.`;
+  // A layer that was reverted and customized again starts over at version 1, so lower is changed too.
+  return target.version !== d.forkedFromVersion ? `${copied} ${Now} is now available.` : `${copied} That is still its current version.`;
 }
 
 /** What an author writes; the server derives the task type and output schema from the kind. */
@@ -169,9 +224,9 @@ export const CONTEXT_PROVIDERS = ['entity', 'goal-relations', 'goal-siblings', '
 /** The context a corpus analysis reads. */
 export const CORPUS_PROVIDERS = ['corpus-index', 'corpus-candidates'];
 
-/** The heading a definition shows under, as on the Assistants panel. */
+/** A definition's kind: the list's filter, and the line under its name. */
 export function kindLabel(kind: DefinitionKind): string {
-  return kind === 'POLICY' ? 'Policies' : kind === 'CORPUS' ? 'Corpus analysis'
+  return kind === 'POLICY' ? 'Policy' : kind === 'CORPUS' ? 'Corpus analysis'
     : kind === 'EXTRACT' ? 'Document import' : kind === 'PROPOSE' ? 'Drafting from an idea'
     : 'AI review';
 }

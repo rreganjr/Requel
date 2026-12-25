@@ -25,12 +25,16 @@ import { map } from 'rxjs';
 import { QueryPatch, QueryStateService } from '../core/query-state.service';
 import { LIST_URL_STATE } from './list-return';
 
+const PROJECTS = '/projects';
+
 /** What a list keeps in its URL besides the filter text, the sort and the page. */
 export interface ListStateOptions {
   /** The sort without a `sort` parameter: a column's field, with a leading `-` for descending. */
   sort?: string;
   /** The page's own filter parameters, such as `review`; "Clear filters" removes them. */
   filters?: readonly string[];
+  /** #638: where the list is, for one outside the projects, such as `/organizations`. */
+  base?: string;
 }
 
 /** A column to sort by and its direction (1 ascending, -1 descending). */
@@ -64,8 +68,10 @@ export class ListState {
   /** The query parameters as they are about to be: the URL's, with any write still on its way. */
   private readonly params = computed<QueryPatch>(() => ({ ...this.routeParams(), ...this.queryState.pending() }));
 
-  readonly projectName: Signal<string> =
+  private readonly owner: Signal<string> =
     toSignal(this.route.paramMap.pipe(map(params => params.get('name') ?? '')), { requireSync: true });
+  /** The project the list is in; blank for a list outside the projects. */
+  readonly projectName = computed(() => this.base === PROJECTS ? this.owner() : '');
 
   readonly query = computed(() => this.params()['q'] ?? '');
   readonly sort = computed(() => parseSort(this.params()['sort']) ?? this.defaultSort);
@@ -75,18 +81,20 @@ export class ListState {
 
   /** This list's address with its state, for a link back to it. */
   readonly url = computed(() => this.router.serializeUrl(this.router.createUrlTree(
-    ['/projects', this.projectName(), this.section], { queryParams: this.params() as Params })));
+    [this.base, this.owner(), this.section], { queryParams: this.params() as Params })));
 
   /** The navigation state an item's link carries, so its page can come back here. */
   readonly linkState = computed(() => ({ [LIST_URL_STATE]: this.url() }));
 
   readonly defaultSort: ListSort | null;
   private readonly filters: readonly string[];
+  private readonly base: string;
   private focus: ListFocus | null = null;
 
   constructor(readonly section: string, options: ListStateOptions = {}) {
     this.defaultSort = parseSort(options.sort);
     this.filters = options.filters ?? [];
+    this.base = options.base ?? PROJECTS;
     const navigation = this.router.currentNavigation();
     const path = this.path();
     if (navigation?.trigger === 'popstate' || navigation?.extras.state?.['returning']) {
@@ -142,11 +150,11 @@ export class ListState {
   }
 
   private path(): string {
-    return `${this.projectName()}/${this.section}`;
+    return `${this.base}/${this.owner()}/${this.section}`;
   }
 }
 
-/** The state of the list at `/projects/:name/<section>`; call it where `inject()` works. */
+/** The state of the list at `/projects/:name/<section>` (or under `base`); call it where `inject()` works. */
 export function listState(section: string, options?: ListStateOptions): ListState {
   return new ListState(section, options);
 }

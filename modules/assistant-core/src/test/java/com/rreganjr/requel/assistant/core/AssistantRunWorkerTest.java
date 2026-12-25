@@ -498,6 +498,27 @@ class AssistantRunWorkerTest {
 		assertThat(applicator.appliedResults).isEmpty();
 	}
 
+	/** #638: none of the chosen checks takes the target, which the run says rather than failing. */
+	@Test
+	void runIsSkippedWhenNoChosenCheckTakesTheTarget() {
+		InMemoryAssistantRunStore runStore = new InMemoryAssistantRunStore();
+		AnalysisRequest base = request();
+		AssistantRunRecord record = runStore.queueRun(new AnalysisRequest(base.targetRef(),
+				base.projectRef(), base.triggeringUser(), base.assistantUser(), null,
+				base.locale(), java.util.Map.of(AnalysisRequest.SELECTED_ASSISTANTS,
+						List.of("legacy-step-sequence"))));
+		RecordingApplicator applicator = new RecordingApplicator();
+		AssistantRunWorker worker = new AssistantRunWorker(runStore,
+				new SimpleAssistantRegistry(List.of(new DefaultTaskAssistant())), applicator,
+				List.of(new StringTargetLoader()));
+
+		worker.run(record.runId());
+
+		assertThat(runStore.findRun(record.runId())).hasValueSatisfying(updated -> assertThat(
+				updated.status()).isEqualTo(AssistantRunStatus.SKIPPED));
+		assertThat(applicator.appliedResults).isEmpty();
+	}
+
 	@Test
 	void unknownRunIdIsANoOp() {
 		InMemoryAssistantRunStore runStore = new InMemoryAssistantRunStore();

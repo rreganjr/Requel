@@ -76,8 +76,8 @@ export const adminRoutes: Routes = [
     title: 'Organization AI definitions',
     data: { ...routeData({ section: 'admin', breadcrumb: 'AI definitions' }),
       definitionScope: 'organization' },
-    loadComponent: () => import('../projects/project-definitions')
-      .then(m => m.ProjectDefinitionsComponent),
+    loadComponent: () => import('../assistants/organization-definitions')
+      .then(m => m.OrganizationDefinitionsComponent),
   },
   {
     path: 'organizations/:name/definitions/:key',

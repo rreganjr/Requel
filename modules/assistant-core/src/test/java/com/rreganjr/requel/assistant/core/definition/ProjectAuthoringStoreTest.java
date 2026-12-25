@@ -570,6 +570,49 @@ class ProjectAuthoringStoreTest {
 		assertThat(mine.organizationVersion()).isEqualTo(1);
 	}
 
+	/** #638: what a revert brings back is the layer below now, not the one that was copied. */
+	@Test
+	void theRevertTargetIsWhatWouldApplyNotWhatWasCopied() {
+		withOrganizations();
+		assertThat(store.revertTarget(PROJECT, "ai-review-goal")).as("nothing to revert").isEmpty();
+		store.fork(PROJECT, "ai-review-goal", "ron");
+		View bundled = store.revertTarget(PROJECT, "ai-review-goal").orElseThrow();
+		assertThat(bundled.source()).isEqualTo("BUNDLED");
+		assertThat(bundled.version()).isEqualTo(3);
+
+		// the organization customizes it later, with a wider scope
+		store.organizationFork(ORG, "ai-review-goal", "admin");
+		store.organizationEdit(ORG, "ai-review-goal", 1, draft("REVIEW", "ai-review-goal", b -> {
+			b.scope = Set.of("Goal", "Story");
+			b.instructions = "Organization goal rules.";
+		}), "admin");
+		View target = store.revertTarget(PROJECT, "ai-review-goal").orElseThrow();
+		assertThat(target.source()).isEqualTo("ORGANIZATION");
+		assertThat(target.version()).isEqualTo(2);
+		assertThat(target.instructions()).isEqualTo("Organization goal rules.");
+		assertThat(target.inEffectFor()).containsExactly("Goal", "Story");
+		assertThat(target.lockVersion()).as("not the project's to write").isZero();
+
+		// reading it changes nothing, and it is what the revert then does
+		View mine = store.find(PROJECT, "ai-review-goal").orElseThrow();
+		assertThat(mine.source()).isEqualTo("PROJECT");
+		store.revert(PROJECT, "ai-review-goal", mine.lockVersion());
+		assertThat(store.find(PROJECT, "ai-review-goal")).contains(target);
+		assertThat(store.revertTarget(PROJECT, "ai-review-goal")).isEmpty();
+
+		assertThat(store.organizationRevertTarget(ORG, "ai-review-goal").orElseThrow().source())
+				.isEqualTo("BUNDLED");
+		assertThat(store.organizationRevertTarget(OTHER_ORG, "ai-review-goal")).isEmpty();
+	}
+
+	@Test
+	void aDefinitionOfTheProjectsOwnHasNoRevertTarget() {
+		store.create(PROJECT, draft("POLICY", "house-style", b -> {
+		}), "ron");
+		assertThat(store.revertTarget(PROJECT, "house-style")).isEmpty();
+		assertThat(store.revertTarget(PROJECT, null)).isEmpty();
+	}
+
 	@Test
 	void anOrganizationKeyCantTakeABundledKeyOrOneOfItsProjectsOwnKeys() {
 		withOrganizations();

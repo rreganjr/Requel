@@ -156,7 +156,10 @@ public class ProjectDefinitionsApiIT extends AbstractIntegrationTestCase {
 				.header("Authorization", "Bearer " + authorToken))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[?(@.assistantId == 'house-style')].displayName")
-						.value("House style"));
+						.value("House style"))
+				// #638: it runs on demand, so a re-run of the automatic checks doesn't offer it
+				.andExpect(jsonPath("$[?(@.assistantId == 'house-style')].automatic")
+						.value(false));
 
 		Map<String, Object> edit = new HashMap<>(policy("house-style"));
 		edit.put("version", lock + 5);
@@ -238,6 +241,8 @@ public class ProjectDefinitionsApiIT extends AbstractIntegrationTestCase {
 		assertThat(both.path("definition").path("source").asText()).isEqualTo("PROJECT");
 		assertThat(both.path("bundled").path("instructions").asText())
 				.isEqualTo(bundled.instructions());
+		assertThat(both.path("revertsTo").path("source").asText()).isEqualTo("BUNDLED");
+		assertThat(both.path("revertsTo").path("version").asInt()).isEqualTo(bundled.version());
 
 		command(authorToken, "RevertAssistantDefinition", Map.of("projectName", projectName,
 				"key", BUNDLED_GOAL, "version", fork.path("lockVersion").asInt()))

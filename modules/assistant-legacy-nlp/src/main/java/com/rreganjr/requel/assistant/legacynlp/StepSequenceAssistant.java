@@ -154,6 +154,11 @@ public class StepSequenceAssistant implements RequelAssistant<Scenario> {
 	}
 
 	@Override
+	public String description() {
+		return "Flags sequencing problems in scenario steps.";
+	}
+
+	@Override
 	public AssistantResult analyze(AssistantContext context, Scenario scenario) {
 		EntityRef targetRef = EntityRef.of("Scenario", scenario.getId());
 		AssistantResult.Builder builder = AssistantResult.builder()

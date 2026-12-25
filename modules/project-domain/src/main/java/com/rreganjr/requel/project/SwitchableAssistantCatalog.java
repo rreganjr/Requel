@@ -43,12 +43,18 @@ public interface SwitchableAssistantCatalog {
 
 	/**
 	 * An assistant a project can switch off. {@code group} is the heading its switch shows
-	 * under (#263).
+	 * under (#263). #638: {@code automatic} is whether it runs by itself after an edit, and so can
+	 * be chosen for a project re-run; {@code description} says what it does, or is null.
 	 */
-	record SwitchableAssistant(String assistantId, String displayName, String group) {
+	record SwitchableAssistant(String assistantId, String displayName, String group,
+			boolean automatic, String description) {
 
 		public SwitchableAssistant(String assistantId, String displayName) {
 			this(assistantId, displayName, LEXICAL_CHECKS);
+		}
+
+		public SwitchableAssistant(String assistantId, String displayName, String group) {
+			this(assistantId, displayName, group, LEXICAL_CHECKS.equals(group), null);
 		}
 	}
 
@@ -74,6 +80,16 @@ public interface SwitchableAssistantCatalog {
 	 */
 	default List<SwitchableAssistant> switchableAssistants(Long projectId) {
 		return switchableAssistants();
+	}
+
+	/**
+	 * Issue #638: the checks a project re-run may choose from: those that run by themselves after
+	 * an edit, whether or not the project has them switched on. The read that offers them and the
+	 * command that takes them both use this.
+	 */
+	default List<SwitchableAssistant> automaticChecks(Long projectId) {
+		return switchableAssistants(projectId).stream().filter(SwitchableAssistant::automatic)
+				.toList();
 	}
 
 	/** Issue #264: {@link #find(String)} among {@code projectId}'s switchable assistants. */

@@ -1565,7 +1565,8 @@ public class ProjectQueryController {
 
     /**
      * GET /api/projects/{name}/assistants — the assistants the project can switch on and off,
-     * and whether each runs there (issue #268). No row means it runs.
+     * and whether each runs there (issue #268). No row means it runs. #638: {@code automatic}
+     * marks the ones AnalyzeProject takes as {@code assistantIds}.
      */
     @GetMapping("/{name}/assistants")
     public ResponseEntity<?> listProjectAssistants(@PathVariable String name) {
@@ -1581,7 +1582,7 @@ public class ProjectQueryController {
                     .switchableAssistants(project.getId()).stream()
                     .map(a -> new com.rreganjr.requel.service.api.dto.ProjectAssistantDto(
                             a.assistantId(), a.displayName(), !disabled.contains(a.assistantId()),
-                            a.group()))
+                            a.group(), a.automatic(), a.description()))
                     .toList();
             return ResponseEntity.ok(dtos);
         } catch (NoSuchProjectException e) {

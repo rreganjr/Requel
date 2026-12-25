@@ -18,7 +18,8 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { dirtyCheckGuard, whenLeavingTheForm } from '../../core/dirty-check.guard';
 import { routeData } from '../../core/route-data';
 import { artifactNameResolver } from '../../core/resolvers/artifact-name.resolver';
@@ -199,12 +200,21 @@ export const projectRoutes: Routes = [
     loadComponent: () => import('../dictionary/project-dictionary').then(m => m.ProjectDictionaryComponent),
   },
 
-  // Issue #264: the project's AI assistant definitions (AssistantDefinition[Edit])
+  {
+    // #638: checks, AI definitions and data handling, one tab each.
+    path: 'projects/:name/assistants',
+    title: 'Assistants',
+    data: routeData({ section: 'project', breadcrumb: 'Assistants' }),
+    loadComponent: () => import('../assistants/assistants-page').then(m => m.AssistantsPageComponent),
+  },
+  // Issue #264: the project's AI assistant definitions (AssistantDefinition[Edit]). #638: the list is a
+  // tab of the Assistants page; its old address, which is also the breadcrumb's, leads there.
   {
     path: 'projects/:name/definitions',
-    title: 'AI definitions',
+    pathMatch: 'full', // or it would take each definition's own address too
     data: routeData({ section: 'project', breadcrumb: 'AI definitions' }),
-    loadComponent: () => import('./project-definitions').then(m => m.ProjectDefinitionsComponent),
+    redirectTo: route => inject(Router).createUrlTree(['/projects', route.params['name'], 'assistants'],
+      { queryParams: { ...route.queryParams, tab: 'definitions' } }),
   },
   {
     path: 'projects/:name/definitions/:key',

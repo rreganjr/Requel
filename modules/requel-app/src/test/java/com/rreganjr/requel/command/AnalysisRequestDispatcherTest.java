@@ -115,6 +115,27 @@ class AnalysisRequestDispatcherTest {
 			assertThat(request.projectRef()).isEqualTo(EntityRef.of("Project", 7L));
 			assertThat(request.triggeringUser().userId()).isEqualTo(3L);
 			assertThat(request.assistantUser().userId()).isEqualTo(11L);
+			assertThat(request.attributes()).isEmpty();
+		});
+	}
+
+	/** #638: every run of the project carries the checks chosen for it, fixed when it is queued. */
+	@Test
+	void theChosenChecksGoWithEveryRun() {
+		Project project = project(7L, new LinkedHashSet<>(List.of(entity(Goal.class, 1L),
+				entity(Story.class, 2L))));
+		List<String> chosen = new java.util.ArrayList<>(List.of("legacy-lexical"));
+
+		assertThat(dispatcher.dispatchProject(project, ron, chosen)).isEqualTo(2);
+		chosen.add("legacy-lexical-vague-word");
+
+		@SuppressWarnings("unchecked")
+		ArgumentCaptor<List<AnalysisRequest>> requests = ArgumentCaptor.forClass(List.class);
+		verify(assistantDispatcher).dispatchAll(requests.capture());
+		assertThat(requests.getValue()).hasSize(2).allSatisfy(request -> {
+			assertThat(request.taskType()).isNull();
+			assertThat(request.attributes()).containsExactly(java.util.Map.entry(
+					AnalysisRequest.SELECTED_ASSISTANTS, List.of("legacy-lexical")));
 		});
 	}
 
