@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.service.api.dto;
 
+import java.util.List;
+
 import com.rreganjr.requel.service.api.CommandDescription;
 
 import jakarta.validation.constraints.NotBlank;
@@ -28,11 +30,22 @@ import jakarta.validation.constraints.NotBlank;
  * Input for re-running the assistants on a whole project (issue #268).
  *
  * @param projectName the project to analyze
+ * @param assistantIds #638: the only checks to run, for this run, even one switched off in the
+ *        project; ids of the automatic ones in GET /api/projects/{name}/assistants. Left out, the
+ *        run follows the project's switches. An empty list is refused.
  */
 @CommandDescription("Re-runs the assistants on every goal, story, actor, use case, scenario, step"
         + " and glossary term in the project. The runs are queued and finish in the background;"
-        + " findings appear as issues.")
+        + " findings appear as issues. By default every check the project has switched on runs."
+        + " assistantIds limits this one run to the checks it names, even ones the project has"
+        + " switched off, and leaves the project's settings and the other checks' issues alone.")
 public record AnalyzeProjectInput(
-        @NotBlank String projectName
+        @NotBlank String projectName,
+        List<String> assistantIds
 ) {
+
+    /** An ordinary run, which follows the project's switches. */
+    public AnalyzeProjectInput(String projectName) {
+        this(projectName, null);
+    }
 }

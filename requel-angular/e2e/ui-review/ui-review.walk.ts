@@ -58,7 +58,7 @@ const detail = (key: string, segment: string, query = '') => (t: Targets) =>
 
 /** The lists that have an empty state worth seeing, by route segment. */
 const LISTS = ['stakeholders', 'goals', 'stories', 'actors', 'scenarios', 'use-cases', 'terms',
-  'reports', 'definitions', 'open-issues', 'dictionary'];
+  'reports', 'assistants', 'open-issues', 'dictionary'];
 
 const VISITS: Visit[] = [
   { page: 'login', state: 'populated', url: () => '/login', signedOut: true },
@@ -95,6 +95,8 @@ const VISITS: Visit[] = [
   { page: 'use-case-form', state: 'populated', url: detail('useCase', 'use-cases', '?edit=details') },
   { page: 'term-editor', state: 'populated', url: detail('term', 'terms') },
   { page: 'report-editor', state: 'populated', url: detail('report', 'reports') },
+  { page: 'definitions', state: 'populated', url: t => p(t, '/assistants?tab=definitions') },
+  { page: 'data-handling', state: 'populated', url: t => p(t, '/assistants?tab=data-handling') },
   { page: 'definition-editor', state: 'populated', url: detail('definition', 'definitions') },
   { page: 'project-workspace', state: 'empty', url: t => e(t) },
   ...LISTS.map(list => ({ page: list, state: 'empty' as State, url: (t: Targets) => e(t, `/${list}`) })),

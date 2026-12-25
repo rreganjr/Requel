@@ -38,7 +38,6 @@ import { ProjectDomainsPanelComponent } from './project-domains-panel';
 import { AnnotationsSectionComponent } from '../../shared/annotations-section';
 import { projectApiUrl } from '../../core/api-url';
 import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-project-dialog';
-import { ProjectAssistantsPanelComponent } from './project-assistants-panel';
 import { ProjectReferencesComponent } from './project-references';
 import { ProjectCoverageComponent } from './project-coverage';
 import { ProjectReviewStatusComponent } from './project-review-status';
@@ -66,7 +65,7 @@ export interface AttentionRow {
   testid: string;
 }
 
-type ToolPanel = 'assistants' | 'domains' | 'corpus' | 'references' | 'annotations';
+type ToolPanel = 'domains' | 'corpus' | 'references' | 'annotations';
 
 /**
  * One entry of Project tools. It goes to a page ({@link segment}), opens a panel under itself
@@ -96,7 +95,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
   { label: 'Baseline history', hint: 'View and compare saved versions.',
     icon: 'pi pi-history', testid: 'workspace-baselines', segment: 'baselines' },
   { label: 'Assistants', hint: 'Manage checks, AI definitions, and data handling.',
-    icon: 'pi pi-sparkles', testid: 'workspace-tool-assistants', panel: 'assistants' },
+    icon: 'pi pi-sparkles', testid: 'workspace-tool-assistants', segment: 'assistants' },
   { label: 'Corpus analysis', hint: 'Find overlapping or conflicting requirements.',
     icon: 'pi pi-objects-column', testid: 'workspace-tool-corpus', panel: 'corpus' },
   { label: 'References', hint: 'See source documents and their precedence.',
@@ -118,7 +117,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
   selector: 'app-project-workspace',
   standalone: true,
   imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, ProjectDomainsPanelComponent, AnnotationsSectionComponent, ButtonModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
-    ProjectAssistantsPanelComponent, ProjectReferencesComponent, ProjectCoverageComponent, ProjectReviewStatusComponent],
+    ProjectReferencesComponent, ProjectCoverageComponent, ProjectReviewStatusComponent],
   template: `
     <div class="project-workspace" data-testid="project-workspace">
       <header class="ws-header">
@@ -239,11 +238,6 @@ const PROJECT_TOOLS: ProjectTool[] = [
               @if (t.panel && isMounted(t.panel)) {
                 <li class="tool-panel" [id]="'tool-panel-' + t.panel" [hidden]="!isOpen(t.panel)">
                   @switch (t.panel) {
-                    @case ('assistants') {
-                      <app-project-assistants-panel [projectName]="projectName" [canEdit]="canEditProject()"
-                                                    [canAnalyze]="canAnalyze()"
-                                                    [canManageDefinitions]="canManageDefinitions()" />
-                    }
                     @case ('domains') {
                       <app-project-domains-panel [projectName]="projectName" [canEdit]="canAnalyze()"
                                                  (changed)="refreshAfterDomain()" />
@@ -354,13 +348,10 @@ export class ProjectWorkspaceComponent implements OnInit {
   // _permissions() stays null and this reads false, hiding the action rather than blanking the
   // workspace.
   readonly canDelete = computed(() => this.permissionService.canDelete('Project'));
-  // #268: the Assistants panel. Switching an assistant is a project edit; re-running analysis
-  // writes issues, so it needs Annotation[Edit]. Both read false until permissions load.
+  // Adding a domain or running a corpus analysis writes issues, so it needs Annotation[Edit]. Both
+  // read false until permissions load.
   readonly canEditProject = computed(() => this.permissionService.canEdit('Project'));
   readonly canAnalyze = computed(() => this.permissionService.canEdit('Annotation'));
-  // #264: authoring the project's AI definitions
-  readonly canManageDefinitions = computed(() =>
-    this.permissionService.canEdit('AssistantDefinition'));
   readonly deleteTarget = signal<DeleteProjectTarget | null>(null);
   readonly deleteVisible = signal(false);
   readonly exporting = signal(false);

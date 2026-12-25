@@ -95,7 +95,9 @@ public class OrganizationDefinitionsController {
 			return ResponseEntity.ok(new DefinitionDetailDto(
 					AssistantDefinitionDtos.toDto(view.get(), null),
 					definitions.bundled(key).map(b -> AssistantDefinitionDtos.toDto(b, null))
-							.orElse(null)));
+							.orElse(null),
+					definitions.organizationRevertTarget(organization.getId(), key)
+							.map(t -> AssistantDefinitionDtos.toDto(t, null)).orElse(null)));
 		} catch (NoSuchOrganizationException e) {
 			return ResponseEntity.notFound().build();
 		}

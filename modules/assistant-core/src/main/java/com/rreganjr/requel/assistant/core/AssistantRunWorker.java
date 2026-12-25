@@ -529,6 +529,11 @@ public class AssistantRunWorker {
 				request.locale(), clock, attributes);
 		List<RequelAssistant<?>> matched = assistantRegistry.findAssistantsFor(target, context);
 		if (matched.isEmpty()) {
+			if (context.taskType() == null
+					&& context.attributes().containsKey(AnalysisRequest.SELECTED_ASSISTANTS)) {
+				return new Analysis("None of the chosen checks analyses a "
+						+ entityTypeName(target) + ".");
+			}
 			// #486: name the entity type, not the Java class (a Hibernate proxy's, often).
 			return new Analysis("No assistant analyses a " + entityTypeName(target) + " here.");
 		}

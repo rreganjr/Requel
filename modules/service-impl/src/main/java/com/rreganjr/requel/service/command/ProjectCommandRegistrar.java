@@ -1216,10 +1216,12 @@ public class ProjectCommandRegistrar {
         registry.register("AnalyzeProject",
                 com.rreganjr.requel.service.api.dto.AnalyzeProjectInput.class,
                 factory::newAnalyzeProjectCommand,
-                (cmd, input) -> ((com.rreganjr.requel.project.command.AnalyzeProjectCommand) cmd)
-                        .setProject(projectRepository.findProjectByName(
-                                ((com.rreganjr.requel.service.api.dto.AnalyzeProjectInput) input)
-                                        .projectName())));
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.AnalyzeProjectCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.AnalyzeProjectInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setAssistantIds(i.assistantIds()); // #638
+                });
 
         registry.register("AddInstallDictionaryWord", AddInstallDictionaryWordInput.class,
                 factory::newAddInstallDictionaryWordCommand,

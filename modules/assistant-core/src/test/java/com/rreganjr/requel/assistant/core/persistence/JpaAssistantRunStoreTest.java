@@ -30,6 +30,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -231,6 +232,24 @@ class JpaAssistantRunStoreTest {
 		assertThat(record.request().assistantUser()).isEqualTo(new UserRef(11L, "assistant"));
 		assertThat(record.request().locale()).isEqualTo(Locale.US);
 		assertThat(record.request().attributes()).isEqualTo(Map.of("source", "unit-test"));
+	}
+
+	/** #638: a run rebuilt from storage has the checks it was queued with, in order. */
+	@Test
+	void theChosenChecksSurviveTheQueue() {
+		AssistantRunRepository repository = mock(AssistantRunRepository.class);
+		JpaAssistantRunStore store = new JpaAssistantRunStore(repository, fixedClock);
+		List<String> chosen = List.of("legacy-lexical", "legacy-lexical-vague-word");
+		store.queueRun(new AnalysisRequest(EntityRef.of("Goal", 42L), EntityRef.of("Project", 7L),
+				new UserRef(3L, "ron"), new UserRef(11L, "assistant"), null, Locale.ROOT,
+				Map.of(AnalysisRequest.SELECTED_ASSISTANTS, chosen)));
+		ArgumentCaptor<AssistantRunEntity> captor = ArgumentCaptor.forClass(AssistantRunEntity.class);
+		verify(repository).save(captor.capture());
+		UUID runId = captor.getValue().getRunId();
+		when(repository.findById(runId.toString())).thenReturn(Optional.of(captor.getValue()));
+
+		assertThat(store.findRun(runId).orElseThrow().request().attributes())
+				.containsEntry(AnalysisRequest.SELECTED_ASSISTANTS, chosen);
 	}
 
 	@Test

@@ -126,6 +126,11 @@ public class LexicalSpellingAssistant implements RequelAssistant<TextEntity> {
 	}
 
 	@Override
+	public String description() {
+		return "Flags words the spell checker does not recognize.";
+	}
+
+	@Override
 	public AssistantResult analyze(AssistantContext context, TextEntity target) {
 		String entityType = target.getProjectOrDomainEntityInterface().getSimpleName();
 		EntityRef targetRef = EntityRef.of(entityType, target.getId());

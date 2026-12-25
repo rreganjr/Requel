@@ -47,6 +47,16 @@ test.afterAll(async ({ request }) => {
 
 const source = (page: Page) => page.getByTestId(`definition-source-${KEY}`);
 
+/** #638: reverts the copy from its comparison, agreeing to what the dialog says. */
+async function revert(page: Page, to: string): Promise<void> {
+  await page.getByTestId(`definition-compare-${KEY}`).click();
+  await expect(page.getByTestId('compare-target').getByRole('heading', { level: 2 })).toContainText(to);
+  await page.getByTestId('definition-revert').locator('button').click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText(`Revert to ${to.toLowerCase()} v`);
+  await dialog.getByRole('button', { name: 'Revert' }).click();
+}
+
 test.describe('Organization AI definitions (#370)', () => {
 
   test('customize for the organization, then for a project, and revert each', async ({ adminContext }) => {
@@ -65,25 +75,32 @@ test.describe('Organization AI definitions (#370)', () => {
     await page.getByTestId('definition-save').locator('button').click();
     await expect(page.getByTestId('definition-revert')).toBeVisible();
 
-    // The project sees it as the organization's
+    // The project sees it as the organization's; the list's address from before #638 still works
     await page.goto(`/projects/${encodeURIComponent(PROJECT_NAME)}/definitions`);
-    await expect(source(page)).toContainText('Organization');
+    await expect(page).toHaveURL(/\/assistants\?tab=definitions$/);
+    await expect(source(page)).toHaveText(/Organization\s*v2/);
 
     // Customizing it there copies the organization's
     await page.getByTestId(`definition-fork-${KEY}`).locator('button').click();
     await expect(page.getByTestId('definition-instructions'))
       .toHaveValue('Organization goal rules for #370.');
-    await expect(page.getByTestId('definition-baseline')).toContainText('Organization goal rules');
-    await page.goto(`/projects/${encodeURIComponent(PROJECT_NAME)}/definitions`);
-    await expect(source(page)).toContainText('Customized from the organization');
+    await page.getByTestId('definition-instructions').fill('Project goal rules for #370.');
+    await page.getByTestId('definition-save').locator('button').click();
+    await expect(page.getByTestId('definition-form')).toBeVisible();
+    await page.getByTestId('definition-compare').click();
+    await expect(page.getByTestId('compare-current')).toContainText('Project goal rules for #370.');
+    await expect(page.getByTestId('compare-target')).toContainText('Organization goal rules for #370.');
+    await page.getByTestId('definition-back').click();
+    await expect(source(page)).toContainText('Project override');
 
     // Reverting the project's copy brings the organization's back
-    await page.getByTestId(`definition-revert-${KEY}`).locator('button').click();
-    await expect(source(page)).toContainText('Organization');
+    await revert(page, 'Organization');
+    await expect(source(page)).toHaveText(/Organization\s*v2/);
 
     // Reverting the organization's brings the bundled one back
     await page.goto(`/organizations/${encodeURIComponent(ORGANIZATION)}/definitions`);
-    await page.getByTestId(`definition-revert-${KEY}`).locator('button').click();
+    await expect(source(page)).toContainText('Organization override');
+    await revert(page, 'Bundled');
     await expect(source(page)).toContainText('Bundled');
     await page.close();
   });

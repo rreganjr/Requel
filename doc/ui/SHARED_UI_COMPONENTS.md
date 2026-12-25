@@ -80,6 +80,7 @@ introduced it.
 | `AppFieldGroupComponent` | `app-field-group` | A two-column row layout for `app-field`s (label/control grid). | #172 (3.1a) |
 | `ChoiceCardsComponent` | `app-choice-cards` | A choice of one as cards, each with an icon, a name and a line about it. Native radio buttons. `[across]` sets them side by side. | #619 |
 | `StagedFileComponent` | `app-staged-file` | A file chosen but not sent, with its name and Change file. The page's own button sends it. | #619 |
+| `SettingRowComponent` | `app-setting-row` | A setting that applies as soon as its switch is flipped: name, what it does, On or Off in words, and Saving…, Saved or why it failed. The page sends the change; `SettingWrites` (`features/assistants`) does the optimistic change and the undo. | #638 |
 | `AppWizardStepComponent` / form wizard | `app-wizard-step` | Multi-step create flows (details → tags → relations). Steps commit as the user advances. | #158 (N5) |
 | `form-errors` (util) | — | Maps reactive-form validation errors to display messages; used by the field components. | #132/#133 |
 | `validation-limits` (util) | — | Client-side size/format caps that mirror the backend bean-validation constraints. | #171 |
@@ -115,6 +116,9 @@ Read and write the page's own filters with `list.param('tag')` and `list.set({ t
 back to the first page. Open items with `list.open(commands, id)`: the item's page then returns to the list as
 it was through `returnToList(router, projectName, 'goals')`. Add a new list to `LIST_LABELS` in
 `shared/list-return.ts`.
+
+A list outside the projects gives `listState` its `base`, such as `/organizations` (#638). It then has no project
+search to offer when nothing matches.
 
 **Rows that open in place** (#622, Open issues): project `<ng-template #rowExpansion let-row>` and pass the open
 row, one of `value`'s own objects, as `[expandedRow]`. It shows in a full-width row under that one, and stays

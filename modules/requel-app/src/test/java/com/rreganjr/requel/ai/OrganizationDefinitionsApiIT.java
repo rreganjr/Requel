@@ -147,6 +147,7 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 		assertThat(detail.path("bundled").path("source").asText()).isEqualTo("ORGANIZATION");
 		assertThat(detail.path("bundled").path("instructions").asText())
 				.isEqualTo("Organization rules.");
+		assertThat(detail.path("revertsTo").path("source").asText()).isEqualTo("ORGANIZATION");
 
 		assertThat(byKey(read(adminToken, "/api/admin/organizations/" + organization
 				+ "/definitions"), BUNDLED_GOAL).path("instructions").asText())
@@ -164,6 +165,38 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 				.andExpect(status().isOk());
 		assertThat(byKey(read(authorToken, "/api/projects/" + ourProject + "/definitions"),
 				BUNDLED_GOAL).path("source").asText()).isEqualTo("BUNDLED");
+	}
+
+	/**
+	 * #638: a project copied a bundled definition, then its organization customized it. The copy's
+	 * baseline is still the bundled one, but a revert brings the organization's.
+	 */
+	@Test
+	void aCopyOfABundledDefinitionRevertsToTheOrganizationsOnceThereIsOne() throws Exception {
+		String key = "ai-review-story";
+		JsonNode copy = result(command(authorToken, "ForkAssistantDefinition",
+				Map.of("projectName", ourProject, "key", key)).andExpect(status().isOk()));
+		String ours = "/api/projects/" + ourProject + "/definitions/" + key;
+		assertThat(read(authorToken, ours).path("revertsTo").path("source").asText())
+				.isEqualTo("BUNDLED");
+
+		JsonNode orgCopy = result(command(adminToken, "ForkAssistantDefinition",
+				Map.of("organizationName", organization, "key", key)).andExpect(status().isOk()));
+		JsonNode detail = read(authorToken, ours);
+		assertThat(detail.path("bundled").path("source").asText()).isEqualTo("BUNDLED");
+		assertThat(detail.path("revertsTo").path("source").asText()).isEqualTo("ORGANIZATION");
+		assertThat(detail.path("revertsTo").path("inEffectFor").get(0).asText()).isEqualTo("Story");
+		assertThat(read(adminToken, "/api/admin/organizations/" + organization + "/definitions/"
+				+ key).path("revertsTo").path("source").asText()).isEqualTo("BUNDLED");
+
+		command(authorToken, "RevertAssistantDefinition", Map.of("projectName", ourProject,
+				"key", key, "version", copy.path("lockVersion").asInt())).andExpect(status().isOk());
+		JsonNode reverted = read(authorToken, ours);
+		assertThat(reverted.path("definition").path("source").asText()).isEqualTo("ORGANIZATION");
+		assertThat(reverted.path("revertsTo").isObject()).isFalse();
+		command(adminToken, "RevertAssistantDefinition", Map.of("organizationName", organization,
+				"key", key, "version", orgCopy.path("lockVersion").asInt()))
+				.andExpect(status().isOk());
 	}
 
 	@Test

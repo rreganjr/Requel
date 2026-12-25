@@ -168,6 +168,17 @@ public class AnalysisRequestDispatcher {
 	 * @return the number of analysis requests dispatched.
 	 */
 	public int dispatchProject(Project project, User triggeringUser) {
+		return dispatchProject(project, triggeringUser, null);
+	}
+
+	/**
+	 * Issue #638: {@link #dispatchProject(Project, User)} for only the chosen checks. Each run
+	 * carries the choice ({@link AnalysisRequest#SELECTED_ASSISTANTS}), so a run rebuilt from
+	 * storage still has it.
+	 *
+	 * @param assistantIds the checks to run, or {@code null} to follow the project's switches
+	 */
+	public int dispatchProject(Project project, User triggeringUser, List<String> assistantIds) {
 		if (project == null || project.getId() == null || triggeringUser == null) {
 			return 0;
 		}
@@ -178,10 +189,12 @@ public class AnalysisRequestDispatcher {
 		EntityRef projectRef = EntityRef.of("Project", project.getId());
 		UserRef triggeringUserRef = new UserRef(triggeringUser.getId(), triggeringUser.getUsername());
 		UserRef assistantUserRef = assistantUserRef();
+		Map<String, Object> attributes = assistantIds == null ? Map.of()
+				: Map.of(AnalysisRequest.SELECTED_ASSISTANTS, List.copyOf(assistantIds));
 		List<AnalysisRequest> requests = new ArrayList<>(targets.size());
 		for (EntityRef target : targets) {
 			requests.add(new AnalysisRequest(target, projectRef, triggeringUserRef, assistantUserRef,
-					null, Locale.getDefault(), Map.of()));
+					null, Locale.getDefault(), attributes));
 		}
 		assistantDispatcher.dispatchAll(requests);
 		return requests.size();

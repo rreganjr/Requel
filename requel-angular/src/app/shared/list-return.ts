@@ -35,6 +35,9 @@ const LIST_LABELS: ReadonlyMap<string, string> = new Map([
   ['reports', 'Documents'],
   ['baselines', 'Baseline history'],
   ['open-issues', 'Open issues'],
+  // #638: the Assistants page's AI definitions tab.
+  ['assistants', 'AI definitions'],
+  ['definitions', 'AI definitions'],
 ]);
 
 /** The key in the navigation state under which a list tells an item's page its own URL (#632). */
@@ -59,23 +62,23 @@ export function projectNameOf(router: Router, url: string): string | null {
  * #632: the list a URL names, or null unless it is one of this project's own lists. The URL comes
  * from a query parameter or the history entry, so it is never followed as given: the link is built
  * again from the parts that were recognised, and a path outside the project or on another site has
- * none.
+ * none. `base` is for a list outside the projects (#638), and `projectName` is then its owner's name.
  */
-export function listReturn(router: Router, url: unknown, projectName: string): ListReturn | null {
+export function listReturn(router: Router, url: unknown, projectName: string, base = 'projects'): ListReturn | null {
   if (typeof url !== 'string') return null;
   const segments = segmentsOf(router, url);
-  if (segments?.length !== 3 || segments[0] !== 'projects' || segments[1] !== projectName) return null;
+  if (segments?.length !== 3 || segments[0] !== base || segments[1] !== projectName) return null;
   const label = LIST_LABELS.get(segments[2]);
   return label
-    ? { section: segments[2], label, commands: ['/projects', projectName, segments[2]],
+    ? { section: segments[2], label, commands: [`/${base}`, projectName, segments[2]],
       queryParams: router.parseUrl(url).queryParams }
     : null;
 }
 
 /** The list an item was opened from, when it was opened from this one. */
-export function openedFromList(router: Router, projectName: string, section: string): ListReturn | null {
+export function openedFromList(router: Router, projectName: string, section: string, base = 'projects'): ListReturn | null {
   const url = (history.state as Record<string, unknown> | null)?.[LIST_URL_STATE];
-  const list = listReturn(router, url, projectName);
+  const list = listReturn(router, url, projectName, base);
   return list?.section === section ? list : null;
 }
 

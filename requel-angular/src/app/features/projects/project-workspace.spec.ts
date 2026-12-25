@@ -6,7 +6,6 @@ import { HttpClient } from '@angular/common/http';
 import { ProjectWorkspaceComponent } from './project-workspace';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
-import { ProjectAssistantsService } from '../../core/project-assistants.service';
 import { CorpusService } from '../../core/corpus.service';
 import { ProjectDto } from '../../models/project';
 import { Component, Input, output } from '@angular/core';
@@ -102,11 +101,6 @@ describe('ProjectWorkspaceComponent (#154)', () => {
           loadForProject: vi.fn().mockResolvedValue(undefined),
           canDelete: canDeleteFn,
           canEdit: canEditFn,
-        } },
-        { provide: ProjectAssistantsService, useValue: {
-          list: vi.fn().mockResolvedValue([]),
-          setEnabled: vi.fn(),
-          analyzeProject: vi.fn(),
         } },
         { provide: CorpusService, useValue: {
           latest: vi.fn().mockResolvedValue(null),
@@ -500,17 +494,9 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(fixture.componentInstance.errorMessage()).toBe('Failed to load the project workspace.');
   });
 
-  it('opens the Assistants panel and passes it the Project and Annotation edit permissions (#268)', async () => {
-    canEditFn = vi.fn((type: string) => type === 'Annotation');
-    const { fixture, at } = await shown();
-    expect(at('workspace-assistants')).toBeNull();
-    at('workspace-tool-assistants')!.click();
-    fixture.detectChanges();
-    expect(at('workspace-assistants')).not.toBeNull();
-    expect(fixture.componentInstance.canEditProject()).toBe(false);
-    expect(fixture.componentInstance.canAnalyze()).toBe(true);
-    expect(canEditFn).toHaveBeenCalledWith('Project');
-    expect(canEditFn).toHaveBeenCalledWith('Annotation');
+  it('links to the Assistants page (#638)', async () => {
+    const { at } = await shown();
+    expect(at('workspace-tool-assistants')!.getAttribute('href')).toBe('/projects/Acme/assistants');
   });
 
   it('hides the Delete action when the user lacks Project[Delete]', async () => {

@@ -54,16 +54,22 @@ import com.rreganjr.requel.user.User;
  * <li>{@code GET /api/projects/{name}/definitions}: every definition in effect in the project,
  * by task type then key, each with its switch (#268).</li>
  * <li>{@code GET /api/projects/{name}/definitions/{key}}: one of them, with the baseline a copy
- * is compared with: the organization's for a copy of it (#370), else the bundled one.</li>
+ * is compared with: the organization's for a copy of it (#370), else the bundled one; and what
+ * would apply if a copy were reverted (#638).</li>
  * </ul>
  */
 @RestController
 @RequestMapping("/api/projects")
 public class ProjectDefinitionsController {
 
-	/** One definition and, for a bundled key, the bundled baseline beside it. */
+	/**
+	 * One definition and, for a bundled key, the bundled baseline beside it. {@code revertsTo}
+	 * (#638) is what would apply if the copy were reverted, from the layers that decide what is in
+	 * effect; null for a definition there is nothing to revert. The baseline follows the layer the
+	 * copy was made from, so the two can differ.
+	 */
 	public record DefinitionDetailDto(ProjectDefinitionDto definition,
-			ProjectDefinitionDto bundled) {
+			ProjectDefinitionDto bundled, ProjectDefinitionDto revertsTo) {
 	}
 
 	private final ProjectRepository projectRepository;
@@ -124,7 +130,10 @@ public class ProjectDefinitionsController {
 			return ResponseEntity.ok(new DefinitionDetailDto(
 					AssistantDefinitionDtos.toDto(view.get(), enabled),
 					baseline(project, view.get()).map(b -> AssistantDefinitionDtos.toDto(b, null))
-							.orElse(null)));
+							.orElse(null),
+					// the project's switch goes by key, so it stays as it is after a revert
+					definitions.revertTarget(project.getId(), key)
+							.map(t -> AssistantDefinitionDtos.toDto(t, enabled)).orElse(null)));
 		} catch (NoSuchProjectException e) {
 			return ResponseEntity.notFound().build();
 		} catch (AuthorizationException e) {

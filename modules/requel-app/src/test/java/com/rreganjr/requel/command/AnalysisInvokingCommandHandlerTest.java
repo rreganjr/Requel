@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -61,6 +62,22 @@ class AnalysisInvokingCommandHandlerTest {
 
 		assertThat(handler.execute(command)).isSameAs(command);
 		verify(dispatcher).dispatchProject(project, ron);
+	}
+
+	/** #638: the checks chosen for the run go with it. */
+	@Test
+	void aProjectCommandWithASelectionDispatchesIt() throws Exception {
+		Project project = mock(Project.class);
+		User ron = mock(User.class);
+		when(command.getAnalysisProject()).thenReturn(project);
+		when(command.getAnalysisTriggeredBy()).thenReturn(ron);
+		when(command.getAnalysisSelection()).thenReturn(Optional.of(List.of("legacy-lexical")));
+		when(inner.execute(command)).thenReturn(command);
+
+		handler.execute(command);
+
+		verify(dispatcher).dispatchProject(project, ron, List.of("legacy-lexical"));
+		verify(dispatcher, never()).dispatchProject(any(), any());
 	}
 
 	@Test

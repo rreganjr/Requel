@@ -36,6 +36,7 @@ import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { AppTagComponent } from '../../shared/app-tag';
+import { escapeHtml } from '../../shared/escape-html';
 import { FileUploadButtonComponent } from '../../shared/file-upload-button';
 import { BaselineService } from '../../core/baseline.service';
 import { safeFileStem, saveBlob } from '../../core/download';
@@ -54,10 +55,6 @@ type BaselineRow = BaselineDto & { title: string; takenAs: string; by: string; w
 
 /** #635: which baselines the list shows, by whether they have a name; kept in the `show` parameter. */
 type BaselineView = 'all' | 'named' | 'unnamed';
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
 
 /** What the name dialog is for. */
 type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } | { mode: 'restore'; baseline: BaselineDto };

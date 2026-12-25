@@ -46,13 +46,13 @@ test.describe('Project brief (#615)', () => {
   test('opens a tool in place with the keyboard, and closes it again', async ({ adminContext }) => {
     const page = await adminContext.newPage();
     await page.goto(`/projects/${enc}`);
-    const entry = page.getByTestId('workspace-tool-assistants');
+    const entry = page.getByTestId('workspace-tool-annotations');
     await entry.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('workspace-assistants')).toBeVisible();
+    await expect(page.getByTestId('workspace-project-annotations')).toBeVisible();
     await expect(entry).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('workspace-assistants')).toBeHidden();
+    await expect(page.getByTestId('workspace-project-annotations')).toBeHidden();
     await page.close();
   });
 

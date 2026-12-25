@@ -129,4 +129,4 @@ export const STALE_LABEL = 'May no longer apply';
 
 /** Tooltip on the stale badge (#270). */
 export const STALE_TOOLTIP = 'An assistant raised this against text that has since changed, or a'
-  + ' later analysis no longer reports it. Re-run analysis, or resolve it if it no longer applies.';
+  + ' later analysis no longer reports it. Re-run the checks, or resolve it if it no longer applies.';

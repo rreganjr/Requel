@@ -21,6 +21,7 @@
 package com.rreganjr.requel.assistant.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.util.List;
@@ -30,6 +31,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.rreganjr.requel.assistant.api.AnalysisRequest;
 import com.rreganjr.requel.assistant.api.AssistantContext;
 import com.rreganjr.requel.assistant.api.AssistantResult;
 import com.rreganjr.requel.assistant.api.EntityRef;
@@ -101,6 +103,64 @@ class SimpleAssistantRegistryTest {
 		assertThat(registry.find("string-assistant")).isEmpty();
 	}
 
+	/** #638: a run of chosen checks runs those and nothing else, switched off or not. */
+	@Test
+	void aSelectionRunsOnlyTheChosenChecksWhateverTheSwitches() {
+		SimpleAssistantRegistry registry = new SimpleAssistantRegistry(List.of(
+				new StringAssistant(), new SwitchableStringAssistant(), new OtherCheck()));
+		registry.setSettingsStore(storeDisabling(1L, "switchable-assistant"));
+
+		assertThat(registry.findAssistantsFor("goal", selecting(null, "switchable-assistant")))
+				.extracting(RequelAssistant::assistantId)
+				.containsExactly("switchable-assistant");
+		// a list rebuilt from the stored run is a plain list, and a target no choice takes has none
+		assertThat(registry.findAssistantsFor(5, selecting(null, "switchable-assistant")))
+				.isEmpty();
+		// the next ordinary run follows the switches again
+		assertThat(registry.findAssistantsFor("goal", context(1L)))
+				.extracting(RequelAssistant::assistantId)
+				.containsExactly("string-assistant", "other-check");
+	}
+
+	/** #638: what isn't an automatic check can't be chosen, even by naming it. */
+	@Test
+	void aSelectionLeavesOutWhatIsNotAnAutomaticCheck() {
+		SimpleAssistantRegistry registry = new SimpleAssistantRegistry(List.of(
+				new StringAssistant(), new OnDemandCheck(), new CorpusCheck(),
+				new OtherCheck()));
+
+		assertThat(registry.findAssistantsFor("goal", selecting(null, "string-assistant",
+				"on-demand", "corpus-check", "other-check")))
+				.extracting(RequelAssistant::assistantId).containsExactly("other-check");
+		assertThat(registry.automaticChecks(1L)).extracting(
+				SwitchableAssistantCatalog.SwitchableAssistant::assistantId)
+				.containsExactly("other-check");
+		assertThat(registry.switchableAssistants()).hasSize(3);
+	}
+
+	/** #638: a run with a task of its own (a review, a corpus run) has no selection to follow. */
+	@Test
+	void aSelectionIsOnlyForAnOrdinaryRun() {
+		SimpleAssistantRegistry registry = new SimpleAssistantRegistry(List.of(
+				new SwitchableStringAssistant(), new OtherCheck()));
+
+		assertThat(registry.findAssistantsFor("goal", selecting("REQUIREMENTS_REVIEW",
+				"other-check"))).hasSize(2);
+	}
+
+	/** #638: running the defaults in place of a choice that was lost would go unnoticed. */
+	@Test
+	void aSelectionThatCannotBeReadFailsTheRun() {
+		SimpleAssistantRegistry registry = new SimpleAssistantRegistry(
+				List.of(new SwitchableStringAssistant()));
+		AssistantContext broken = context(1L, null,
+				Map.of(AnalysisRequest.SELECTED_ASSISTANTS, "switchable-assistant"));
+
+		assertThatThrownBy(() -> registry.findAssistantsFor("goal", broken))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessageContaining(AnalysisRequest.SELECTED_ASSISTANTS);
+	}
+
 	/** #266: by default a catalog describes only what it can switch. */
 	@Test
 	void aCatalogDescribesItsSwitchableAssistantsByDefault() {
@@ -138,9 +198,67 @@ class SimpleAssistantRegistryTest {
 	}
 
 	private AssistantContext context(Long projectId) {
+		return context(projectId, null, Map.of());
+	}
+
+	private AssistantContext selecting(String taskType, String... assistantIds) {
+		return context(1L, taskType,
+				Map.of(AnalysisRequest.SELECTED_ASSISTANTS, List.of(assistantIds)));
+	}
+
+	private AssistantContext context(Long projectId, String taskType,
+			Map<String, Object> attributes) {
 		return new AssistantContext(UUID.randomUUID(), new UserRef(2L, "human"),
-				new UserRef(3L, "assistant"), EntityRef.of("Project", projectId),
-				java.util.Locale.US, Clock.systemUTC(), Map.of());
+				new UserRef(3L, "assistant"), EntityRef.of("Project", projectId), taskType,
+				java.util.Locale.US, Clock.systemUTC(), attributes);
+	}
+
+	/** A second automatic check. */
+	private static class OtherCheck implements RequelAssistant<String> {
+		@Override
+		public String assistantId() {
+			return "other-check";
+		}
+
+		@Override
+		public Class<String> targetType() {
+			return String.class;
+		}
+
+		@Override
+		public boolean projectSwitchable() {
+			return true;
+		}
+
+		@Override
+		public AssistantResult analyze(AssistantContext context, String target) {
+			return AssistantResult.builder().assistantId(assistantId()).build();
+		}
+	}
+
+	/** Switchable, but only for a task someone asks for. */
+	private static final class OnDemandCheck extends OtherCheck {
+		@Override
+		public String assistantId() {
+			return "on-demand";
+		}
+
+		@Override
+		public boolean handlesTask(String taskType) {
+			return "ON_DEMAND".equals(taskType);
+		}
+	}
+
+	private static final class CorpusCheck extends OtherCheck {
+		@Override
+		public String assistantId() {
+			return "corpus-check";
+		}
+
+		@Override
+		public String group() {
+			return SwitchableAssistantCatalog.CORPUS;
+		}
 	}
 
 	private static final class SwitchableStringAssistant implements RequelAssistant<String> {

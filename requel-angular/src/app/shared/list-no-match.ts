@@ -70,6 +70,7 @@ export class ListNoMatchComponent {
   readonly query = input('');
   /** One item and several, such as `['goal', 'goals']`. */
   readonly noun = input.required<readonly [string, string]>();
+  /** Blank for a list that isn't in a project, which has no project search to offer (#638). */
   readonly projectName = input.required<string>();
   /** The list's address with its state, for the search page's link back. */
   readonly from = input.required<string>();
@@ -81,13 +82,14 @@ export class ListNoMatchComponent {
   readonly clearFilters = output<void>();
 
   readonly text = computed(() => this.query().trim());
-  readonly searchable = computed(() => this.text().length >= MIN_SEARCH_LENGTH);
+  readonly searchable = computed(() => !!this.projectName() && this.text().length >= MIN_SEARCH_LENGTH);
   readonly title = computed(() => this.text()
     ? `No ${this.noun()[1]} match “${this.text()}”` : `No ${this.noun()[1]} match these filters`);
   readonly message = computed(() => {
     const list = `the ${this.noun()[0]} list`;
     if (!this.text()) return `Clear the filters to see ${list}.`;
     const clear = this.filtered() ? 'clear the text and keep the other filters' : `clear the filter to see ${list}`;
+    if (!this.projectName()) return `${clear[0].toUpperCase()}${clear.slice(1)}.`;
     return this.searchable()
       ? `Search all of ${this.projectName()} for this term, or ${clear}.`
       : `${clear[0].toUpperCase()}${clear.slice(1)}. Project search needs at least ${MIN_SEARCH_LENGTH} characters.`;

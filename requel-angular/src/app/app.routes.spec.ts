@@ -26,6 +26,7 @@ const EXPECTED = [
   'projects/:name/model/relationships/:relationshipId',
   'projects/:name/terms', 'projects/:name/terms/:termId',
   'projects/:name/dictionary',
+  'projects/:name/assistants', // #638
   'projects/:name/definitions', 'projects/:name/definitions/:key',
   'projects/:name/reports', 'projects/:name/reports/:reportId',
   'projects/:name/open-issues',
@@ -79,8 +80,9 @@ describe('app routes (#142)', () => {
 
   it('carries a title and data.section on every child, and stays lazy (except the eager dashboard)', () => {
     for (const c of children) {
-      expect(typeof c.title, `title ${c.path}`).toBe('string');
       expect((c.data as { section?: string })?.section, `section ${c.path}`).toBeTruthy();
+      if (c.redirectTo) continue; // #638: an old address, which shows no page of its own
+      expect(typeof c.title, `title ${c.path}`).toBe('string');
       if (c.path !== '') {
         expect(typeof c.loadComponent, `lazy ${c.path}`).toBe('function');
       }
