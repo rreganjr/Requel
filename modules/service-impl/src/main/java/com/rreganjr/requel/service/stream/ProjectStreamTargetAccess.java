@@ -20,7 +20,9 @@
  */
 package com.rreganjr.requel.service.stream;
 
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -52,7 +54,7 @@ import com.rreganjr.requel.user.UserRepository;
  *   <li>An annotatable entity, by its {@link AnnotatableTypeRegistry} type ({@code Goal},
  *       {@code UseCase}, {@code Project} with a real id, ...): when the user can read the
  *       entity's project ({@link ProjectReadAccess}), the same rule the annotation and tag reads
- *       use.</li>
+ *       use. {@code Stakeholder} is a stakeholder of either kind (#660).</li>
  *   <li>Anything else, including an unknown type, a malformed key or an entity that doesn't
  *       exist: refused. One answer for all of these, so a refusal says nothing about what
  *       exists.</li>
@@ -70,6 +72,14 @@ import com.rreganjr.requel.user.UserRepository;
 public class ProjectStreamTargetAccess implements StreamTargetAccess {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectStreamTargetAccess.class);
+
+    /**
+     * #660: a target name that covers several registered types. A stakeholder has one page whether
+     * or not it has an account, and that page's updates are published as {@code Stakeholder}, but
+     * the registry only has the two kinds. Their ids come from one table, so at most one matches.
+     */
+    private static final Map<String, List<String>> REGISTERED_TYPES = Map.of(
+            "Stakeholder", List.of("UserStakeholder", "NonUserStakeholder"));
 
     private final AnnotatableTypeRegistry annotatableTypeRegistry;
     private final EntityManager entityManager;
@@ -151,9 +161,8 @@ public class ProjectStreamTargetAccess implements StreamTargetAccess {
         if (IMPORT_SESSION.equals(typeName)) {
             return canSubscribeToImportSession(username, id);
         }
-        Optional<Class<? extends Annotatable>> type = annotatableTypeRegistry
-                .resolveEntityType(typeName);
-        if (type.isEmpty()) {
+        List<Class<? extends Annotatable>> types = entityTypes(typeName);
+        if (types.isEmpty()) {
             return false;
         }
         // The request's open-in-view EntityManager, if any: unbound so the lookup can't pin a
@@ -162,7 +171,7 @@ public class ProjectStreamTargetAccess implements StreamTargetAccess {
                 .unbindResourceIfPossible(entityManagerFactory);
         try {
             Boolean allowed = lookupTransaction.execute(status -> {
-                Annotatable entity = entityManager.find(type.get(), id);
+                Annotatable entity = find(types, id);
                 if (entity == null) {
                     return false;
                 }
@@ -180,5 +189,24 @@ public class ProjectStreamTargetAccess implements StreamTargetAccess {
                 TransactionSynchronizationManager.bindResource(entityManagerFactory, requestEntityManager);
             }
         }
+    }
+
+    /** The entity classes a target name stands for: none for an unknown name. */
+    private List<Class<? extends Annotatable>> entityTypes(String typeName) {
+        List<Class<? extends Annotatable>> types = new ArrayList<>();
+        for (String registered : REGISTERED_TYPES.getOrDefault(typeName, List.of(typeName))) {
+            annotatableTypeRegistry.resolveEntityType(registered).ifPresent(types::add);
+        }
+        return types;
+    }
+
+    private Annotatable find(List<Class<? extends Annotatable>> types, long id) {
+        for (Class<? extends Annotatable> type : types) {
+            Annotatable entity = entityManager.find(type, id);
+            if (entity != null) {
+                return entity;
+            }
+        }
+        return null;
     }
 }

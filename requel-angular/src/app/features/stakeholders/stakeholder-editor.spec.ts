@@ -434,6 +434,79 @@ describe('StakeholderEditorComponent', () => {
     });
   });
 
+  // #660. The server refused this page's subscription, so none of this had ever run in the app.
+  describe('a change made in another session (#660)', () => {
+    let events$: Subject<{ targetType: string; targetId: number }>;
+
+    async function open(id: string) {
+      events$ = new Subject();
+      eventStreamServiceMock.events$ = events$.asObservable() as typeof EMPTY;
+      paramMap$.next(convertToParamMap({ name: 'proj1', stakeholderId: id }));
+      fixture.detectChanges();
+      await flush();
+    }
+
+    async function changedElsewhere(change: object) {
+      stakeholderServiceMock.getStakeholder.mockResolvedValue({ ...MOCK_STAKEHOLDER_NONUSER, version: 3, ...change });
+      events$.next({ targetType: 'Stakeholder', targetId: 51 });
+      await flush();
+      fixture.detectChanges();
+    }
+
+    const banner = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="stakeholder-update-banner"]');
+
+    beforeEach(() => stakeholderServiceMock.getStakeholder.mockResolvedValue(MOCK_STAKEHOLDER_NONUSER));
+
+    it('shows in the form when nothing is unsaved', async () => {
+      await open('51');
+      await changedElsewhere({ name: 'FASB (US)', nonUserDetails: { text: 'Sets the standards' } });
+      expect(comp.detailsForm.getRawValue()).toMatchObject({ name: 'FASB (US)', text: 'Sets the standards' });
+      expect(comp.stakeholderName()).toBe('FASB (US)');
+      expect(banner()).toBeNull();
+    });
+
+    it('keeps unsaved changes and says so; Reload takes the new values', async () => {
+      await open('51');
+      comp.detailsForm.controls.text.setValue('My draft');
+      comp.detailsForm.controls.text.markAsDirty();
+      await changedElsewhere({ name: 'FASB (US)' });
+      expect(comp.detailsForm.controls.text.value).toBe('My draft');
+      expect(banner()?.textContent).toContain('This stakeholder was changed elsewhere');
+
+      await comp.reloadFromExternalChange();
+      fixture.detectChanges();
+      expect(comp.detailsForm.getRawValue()).toMatchObject({ name: 'FASB (US)', text: 'Financial authority' });
+      expect(banner()).toBeNull();
+    });
+
+    it('Reload also drops permissions that were ticked but not saved', async () => {
+      stakeholderServiceMock.getStakeholder.mockResolvedValue(MOCK_STAKEHOLDER_USER);
+      await open('50');
+      comp.permissionControl('delete_goal').setValue(true);
+      comp.permissionControl('delete_goal').markAsDirty();
+
+      await comp.reloadFromExternalChange();
+      expect(comp.permissionControl('delete_goal').value).toBe(false);
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('follows the stakeholder on the page, not the one before it', async () => {
+      await open('51');
+      expect(eventStreamServiceMock.addSubscription.mock.calls).toEqual([['Stakeholder', 51]]);
+
+      stakeholderServiceMock.getStakeholder.mockResolvedValue({ ...MOCK_STAKEHOLDER_NONUSER, id: 52 });
+      paramMap$.next(convertToParamMap({ name: 'proj1', stakeholderId: '52' }));
+      await flush();
+      expect(eventStreamServiceMock.removeSubscription.mock.calls).toEqual([['Stakeholder', 51]]);
+      expect(eventStreamServiceMock.addSubscription).toHaveBeenLastCalledWith('Stakeholder', 52);
+
+      stakeholderServiceMock.getStakeholder.mockClear();
+      events$.next({ targetType: 'Stakeholder', targetId: 51 });
+      events$.next({ targetType: 'Goal', targetId: 52 });
+      expect(stakeholderServiceMock.getStakeholder).not.toHaveBeenCalled();
+    });
+  });
+
   // The mode's unused half is disabled, so its required validator cannot block Continue for a
   // mode that never shows the field.
   describe('mode switching (#173)', () => {
