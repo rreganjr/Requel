@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures/auth';
 import { createProject, deleteProject, createGoal, createGoalRelation, tagGoal } from './fixtures/api-helper';
+import { GoalEditorPage } from './pages/GoalEditorPage';
 
-// #577: the goal graph, on the Goals list's Graph view (every goal) and in the goal editor's Graph
-// section (a goal and its neighbours, 1 to 3 relations out).
+// #577: the goal graph, on the Goals list's Graph view (every goal) and on a goal's Related goals tab
+// (#627: the goal and its neighbours, 1 to 3 relations out).
 
 const PROJECT_NAME = `e2e-goal-graph-${Date.now()}`;
 const enc = encodeURIComponent(PROJECT_NAME);
@@ -79,16 +80,15 @@ test.describe('Goal graph (#577)', () => {
     await page.close();
   });
 
-  test('the goal editor Graph section shows the goal and its neighbours to the depth picked', async ({ adminContext }) => {
+  test('Related goals as a graph shows the goal, picked out, and its neighbours to the depth picked', async ({ adminContext }) => {
     const page = await adminContext.newPage();
-    await Promise.all([
-      page.waitForResponse(r => new RegExp(`/goals/${httpsId}$`).test(r.url()) && r.status() === 200),
-      page.goto(`/projects/${enc}/goals/${httpsId}`),
-    ]);
+    const editor = new GoalEditorPage(page);
+    await page.goto(`/projects/${enc}/goals/${httpsId}?tab=related`);
+    await editor.expectRelationType(SECURE, 'Refines');
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/diagrams/goals') && r.url().includes(`goal=${httpsId}`)
         && r.url().includes('depth=1') && r.status() === 200),
-      page.getByTestId('goal-graph-toggle').click(),
+      editor.showRelatedAs('Graph'),
     ]);
     const svg = page.getByTestId('goal-graph-diagram').getByTestId('diagram-svg');
     await expect(svg.locator('svg')).toBeVisible();
@@ -96,6 +96,12 @@ test.describe('Goal graph (#577)', () => {
     await expect(svg).toContainText(SECURE);
     await expect(svg).not.toContainText(HASHES);
     await expect(svg).not.toContainText(FAST);
+    await expect(svg.locator('g.node.focus')).toHaveCount(1);
+    await expect(svg.locator('g.node.focus')).toContainText(HTTPS);
+    // This one is a constraint, so a hexagon. Mermaid's own colours are by the diagram's id.
+    const fill = (node: string) => svg.locator(`g.node${node} > polygon, g.node${node} > rect`).first()
+      .evaluate(shape => getComputedStyle(shape).fill);
+    expect(await fill('.focus')).not.toBe(await fill(':not(.focus)'));
 
     // Two relations out reaches the other goal that refines Secure, but not the unrelated pair.
     await Promise.all([
@@ -104,6 +110,13 @@ test.describe('Goal graph (#577)', () => {
     ]);
     await expect(svg).toContainText(HASHES);
     await expect(svg).not.toContainText(FAST);
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('goal-graph-diagram').getByTestId('diagram-download-plantuml').click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/^GO-\w{6}-goals-2\.puml$/);
+    expect(readFileSync(await download.path(), 'utf-8')).toContain(HASHES);
     await page.close();
   });
 });

@@ -47,6 +47,17 @@ test.describe('Traceability (#497)', () => {
     await page.getByTestId('trace-close-matrix').click();
     await expect(page.getByTestId('trace-goal-title')).toHaveText(goal.name);
 
+    // #627: the goal opens at its own references, and its link comes back to it here, whichever goal
+    // the page would have picked.
+    await createGoal(request, PROJECT_NAME, `aa-first-goal-${Date.now()}`);
+    await page.getByTestId('trace-open-goal').click();
+    await page.waitForURL(/\/goals\/GO-\w{6}\?tab=traceability$/);
+    await expect(page.getByTestId('goal-referenced-by-empty')).toBeVisible();
+    await page.getByTestId('goal-project-traceability').click();
+    await page.waitForURL(/\/traceability\?view=goals&goal=GO-\w{6}$/);
+    await expect(page.getByTestId('trace-goal-item')).toHaveCount(2);
+    await expect(page.getByTestId('trace-goal-title')).toHaveText(goal.name);
+
     // The gap's link opens the goal, and Back restores the filtered gaps.
     await page.goto(`/projects/${enc}/traceability?kinds=GOAL_NOT_REALIZED`);
     await gap.getByRole('link', { name: goal.name }).click();

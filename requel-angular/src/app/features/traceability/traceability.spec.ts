@@ -327,7 +327,7 @@ describe('TraceabilityComponent (#497, #617)', () => {
       expect(url()).toBe('?view=goals&goal=GO-7Q2K9M');
       expect(at('trace-goal-item').getAttribute('aria-current')).toBe('true');
       expect(text('trace-goal-title')).toBe('Fast checkout');
-      expect(at('trace-open-goal').getAttribute('href')).toBe('/projects/proj1/goals/GO-7Q2K9M');
+      expect(at('trace-open-goal').getAttribute('href')).toBe('/projects/proj1/goals/GO-7Q2K9M?tab=traceability');
       const links = (id: string) => Array.from(at(id).querySelectorAll('a')).map(a => a.getAttribute('href'));
       expect(links('trace-detail-use-cases')).toEqual(['/projects/proj1/use-cases/UC-XAPEF2']);
       expect(links('trace-detail-other')).toEqual(['/projects/proj1/stories/6', '/projects/proj1/stakeholders/20',

@@ -43,7 +43,8 @@ import { goalStatus } from './goal-status';
           }
           <p class="meaning">{{ status().meaning }}</p>
         </div>
-        <a class="rq-action-link" [routerLink]="goalLink()" data-testid="trace-open-goal">
+        <!-- #627: at the tab with the goal's own references, which links back here. -->
+        <a class="rq-action-link" [routerLink]="goalLink()" [queryParams]="{ tab: 'traceability' }" data-testid="trace-open-goal">
           Open goal <i class="pi pi-arrow-right" aria-hidden="true"></i>
         </a>
       </header>

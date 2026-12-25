@@ -83,7 +83,7 @@ describe('IssueDiscussionComponent (#622)', () => {
     expect(el.querySelectorAll('button, input, textarea')).toHaveLength(0);
     const link = el.querySelector('[data-testid="issue-discussion-item-link"]')!;
     expect(link.textContent!.trim()).toBe('Open goal');
-    expect(link.getAttribute('href')).toBe('/projects/P/goals/GO-7Q2K9M');
+    expect(link.getAttribute('href')).toBe('/projects/P/goals/GO-7Q2K9M?tab=notes');
   });
 
   it('opens a project\'s issue at its annotations, and a use case\'s on its tab', async () => {

@@ -194,7 +194,7 @@ describe('RelationshipSectionComponent (issue #130)', () => {
   template: `
     <app-relationship-section title="Goals" layout="rows" [items]="items" [canAdd]="canEdit" [canRemove]="canEdit"
       addLabel="Add Goal" addTestid="rel-add" removeTestid="rel-remove" rowTestid="rel-row" linkTestid="rel-link" testid="rel"
-      emptyText="No goals." rowIcon="pi pi-flag" [rowText]="text" [rowLink]="link" [rowMeta]="meta"
+      emptyText="No goals." [rowIcon]="icon" [rowText]="text" [rowLink]="link" [rowMeta]="meta"
       [removeAriaLabel]="removeAria" [trackBy]="trackById" (add)="added = added + 1" (remove)="removed.push($event)">
       <button headerAction type="button" data-testid="rel-extra">Change</button>
     </app-relationship-section>
@@ -208,6 +208,7 @@ class RowsHostComponent {
   text = (r: Row) => r.name;
   link = (r: Row) => r.id === 1 ? ['/projects', 'P', 'goals', r.id] : null;
   meta = (r: Row) => r.type;
+  icon: string | ((r: Row) => string) = 'pi pi-flag';
   removeAria = (r: Row) => 'Remove ' + r.name;
   trackById = (r: Row) => r.id;
 }
@@ -228,6 +229,13 @@ describe('RelationshipSectionComponent as rows (#625)', () => {
     const links = all('rel-link');
     expect(links.map(a => a.getAttribute('href'))).toEqual(['/projects/P/goals/1']);
     expect(links[0].textContent!.replace(/\s+/g, ' ').trim()).toBe('Alpha Supports Open');
+  });
+
+  it('shows one icon for all of them, or each its own (#627)', () => {
+    const icons = (el: HTMLElement) => [...el.querySelectorAll('.rq-icon-tile i')].map(i => i.className);
+    expect(icons(rows().el)).toEqual(['pi pi-flag', 'pi pi-flag']);
+    TestBed.resetTestingModule();
+    expect(icons(rows({ icon: r => 'pi pi-' + r.id }).el)).toEqual(['pi pi-1', 'pi pi-2']);
   });
 
   it('shows an item without a page as text', () => {

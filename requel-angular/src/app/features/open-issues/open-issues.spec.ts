@@ -145,7 +145,7 @@ describe('OpenIssuesComponent', () => {
     });
 
     it.each([
-      ['a goal', { entityType: 'Goal', entityId: 10 }, '/projects/proj1/goals/10'],
+      ['a goal, on its Notes & issues tab (#627)', { entityType: 'Goal', entityId: 10 }, '/projects/proj1/goals/10?tab=notes'],
       ['a step (#476)', { entityType: 'Step', entityId: 9 }, '/projects/proj1/steps/9'],
       ['the project, at its notes and issues (#609)', { entityType: 'Project', entityId: 3 }, '/projects/proj1#annotations'],
       ['a use case, on its Notes & issues tab (#625)', { entityType: 'UseCase', entityId: 30 }, '/projects/proj1/use-cases/30?tab=notes'],

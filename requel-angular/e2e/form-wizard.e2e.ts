@@ -143,6 +143,7 @@ test.describe('Goal create wizard', () => {
     // relation that used to require a second visit.
     await editor.expectNameValue(goalName);
     await editor.expectDescriptionValue('Created through the wizard');
+    await editor.openTab('related');
     await editor.expectRelationInTable(relationTargetGoal!.name);
 
     await listPage.goto(PROJECT_NAME);

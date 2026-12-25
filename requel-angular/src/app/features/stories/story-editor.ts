@@ -67,6 +67,7 @@ import { ArtifactNameService } from '../../core/artifact-name.service';
 import { AutoGrowDirective } from '../../shared/auto-grow';
 import { ENTITY_ICONS, ItemRef, entityRoute, itemRef } from '../../shared/entity-routes';
 import { AppTagComponent } from '../../shared/app-tag';
+import { paragraphsOf } from '../../shared/paragraphs';
 
 /** Wording for the stale-version recovery path, so the 409 case reads as recoverable. */
 const STALE_VERSION_MESSAGE =
@@ -186,11 +187,11 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
 
         <!-- #626: the saved story. Someone who can edit it lands on the form, and anyone else on the prose. -->
         <ng-template rqEditorTab="story" rqEditorTabFor="read">
-          <div class="rq-panel story-reader" data-testid="story-reader">
+          <div class="rq-panel rq-prose" data-testid="story-reader">
             @for (paragraph of paragraphs(); track $index) {
               <p>{{ paragraph }}</p>
             } @empty {
-              <p class="story-empty" data-testid="story-reader-empty">This story has no text yet.</p>
+              <p class="rq-prose-empty" data-testid="story-reader-empty">This story has no text yet.</p>
             }
             <app-terms-used [projectName]="projectName" [name]="story()?.name" [text]="story()?.text" />
           </div>
@@ -201,7 +202,7 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
               <h2 id="storyFormTitle" class="rq-subheading">Edit story</h2>
               <div class="form-actions">
                 <!-- #387: beside Save; disabled while there are unsaved changes. -->
-                <app-ai-review-button entityType="Story" [entityId]="storyId"
+                <app-ai-review-button entityType="Story" [entityId]="storyId" findingsPlace="under Notes & issues"
                                       [dirty]="hasUnsavedChanges()" />
                 <p-button label="Save story" icon="pi pi-check" data-testid="story-save"
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
@@ -398,14 +399,6 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
     .back-link { margin-bottom: var(--rq-space-3); }
     .entity-link { cursor: pointer; color: var(--p-primary-color); text-decoration: underline; }
     .form-actions { display: flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
-    .story-reader { padding: var(--rq-space-6); }
-    /* Plain text: the paragraphs are the story's own, and so are the line breaks in them. */
-    .story-reader p {
-      max-width: 52em; margin: 0 0 1em; font-size: 1.0625rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere;
-    }
-    .story-reader p:last-of-type { margin-bottom: 0; }
-    .story-reader app-terms-used:not(:empty) { margin-top: var(--rq-space-4); }
-    .story-reader .story-empty { color: var(--p-text-muted-color); }
     .story-form-body { container-type: inline-size; padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4); }
     .story-fields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 var(--rq-space-4); }
     .story-fields input { width: 100%; }
@@ -448,6 +441,7 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
   /** #501: a review command's result: its version and status, without touching the form. */
   onReviewChanged(entity: ReviewedEntity): void {
+    if (entity.id !== this.storyId) return;
     this.version = entity.version;
     this.takeReview(entity);
   }
@@ -467,12 +461,8 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   /** The list to go back to, as it was when the story was opened from it (#632). */
   listReturn: { commands: unknown[]; queryParams: Params } = { commands: [], queryParams: {} };
 
-  /**
-   * #626: the story's paragraphs, for the page to read. A blank line ends one; what is left, line
-   * breaks and indents included, shows as it was written.
-   */
-  readonly paragraphs = computed(() =>
-    (this.story()?.text ?? '').split(/\r?\n(?:[ \t]*\r?\n)+/).filter(paragraph => paragraph.trim()));
+  /** #626: the story's paragraphs, for the page to read. */
+  readonly paragraphs = computed(() => paragraphsOf(this.story()?.text));
   /** The use cases that use the story. Its project refers to it too, which the breadcrumb already says. */
   readonly useCases = computed(() => (this.story()?.referencedBy ?? []).filter(r => r.entityType === 'UseCase'));
   private readonly allActors = signal<ActorDto[]>([]);
@@ -607,6 +597,8 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       this.showError(null);
       this.submitted.set(false);
       this.saving.set(false);
+      // A question about the last one, such as whether to delete it, would be answered for this one.
+      this.confirmationService.close();
       this.notFound.set(false);
       this.loadError.set(null);
       this.isNew.set(isNew);
@@ -659,6 +651,8 @@ export class StoryEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   /** Discard local edits and re-apply the latest server state (from the update banner, #140). */
   async reloadFromExternalChange(): Promise<void> {
     this.updateAvailable.set(false);
+    // It can say that the unsaved changes are still here.
+    this.showError(null);
     this.detailsForm.markAsPristine();
     // Typing on before it arrives makes new unsaved changes, and the banner comes back for them.
     if (await this.loadStory(false) && !this.hasUnsavedChanges()) {

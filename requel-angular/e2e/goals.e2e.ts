@@ -143,6 +143,7 @@ test.describe('Goal relations', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalAName);
+    await editorPage.openTab('related');
 
     await editorPage.addRelation(goalBName, 'Supports');
     await editorPage.expectRelationInTable(goalBName);
@@ -164,6 +165,7 @@ test.describe('Goal relations', () => {
     const listPage = new GoalListPage(page);
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalAName);
+    await new GoalEditorPage(page).openTab('related');
 
     const addRelation = page.getByTestId('goal-add-relation').locator('button');
     const picker = page.getByRole('dialog', { name: 'Select Goal' });
@@ -198,6 +200,7 @@ test.describe('Goal relations', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalAName);
+    await editorPage.openTab('related');
 
     await editorPage.addRelation(goalBName, 'Refines');
     await editorPage.expectRelationType(goalBName, 'Refines');
@@ -205,7 +208,8 @@ test.describe('Goal relations', () => {
     // The target goal reads the same relation from its own side.
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalBName);
-    await editorPage.expectRelatedTo(goalAName, 'Refined by');
+    await editorPage.openTab('related');
+    await editorPage.expectRelationType(goalAName, 'Refined by');
 
     await page.close();
   });
@@ -225,6 +229,7 @@ test.describe('Goal relations', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickGoal(goalAName);
+    await editorPage.openTab('related');
 
     await editorPage.expectRelationInTable(goalBName);
     await editorPage.removeRelation(goalBName);

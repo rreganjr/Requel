@@ -28,7 +28,7 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
  * or dark theme. "Show source" reveals the text; a render failure shows the message and the
  * source instead of an empty box. A parent that fetches the text passes its own loading and error
  * state in, so one box covers fetching and drawing. The `[toolbar]` slot is for the parent's own
- * controls, before the buttons (#625).
+ * controls, before the buttons (#625). `framed` draws the box, with the controls in a bar (#627).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,7 +36,7 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
   standalone: true,
   imports: [ButtonModule],
   template: `
-    <div class="diagram" [attr.data-testid]="testid()">
+    <div class="diagram" [class.framed]="framed()" [attr.data-testid]="testid()">
       <div class="diagram-toolbar">
         <ng-content select="[toolbar]" />
         <p-button [label]="showSource() ? 'Hide source' : 'Show source'" icon="pi pi-code"
@@ -45,7 +45,7 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
                   data-testid="diagram-toggle-source" />
         @if (downloadLabel()) {
           <p-button [label]="downloadLabel()!" icon="pi pi-download" size="small" severity="secondary"
-                    [text]="true" [disabled]="loading()" (onClick)="download.emit()"
+                    [text]="!framed()" [outlined]="framed()" [disabled]="loading()" (onClick)="download.emit()"
                     data-testid="diagram-download-plantuml" />
         }
       </div>
@@ -73,11 +73,20 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
     .diagram-error { display: flex; gap: 0.5rem; align-items: baseline; color: var(--rq-tag-danger-fg); }
     .diagram-svg { overflow-x: auto; }
     .diagram-svg[hidden] { display: none; }
+    /* #627: Mermaid puts grey behind the text on a line, which hides a conflict's red in the dark theme. */
+    .diagram-svg ::ng-deep :is(.edgeLabel, .edgeLabel p, .labelBkg) { background-color: var(--rq-card-bg) !important; }
     .diagram-source {
       margin: 0; padding: 0.75rem; overflow-x: auto; max-height: 24rem;
       background: var(--p-content-hover-background); border-radius: var(--p-content-border-radius);
       font-size: 0.85rem; white-space: pre;
     }
+    .framed { gap: 0; border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-md); overflow: hidden; }
+    .framed .diagram-toolbar {
+      align-items: center; padding: var(--rq-space-2) var(--rq-space-3);
+      border-bottom: 1px solid var(--rq-card-border); background: var(--rq-tint-bg);
+    }
+    .framed > :not(.diagram-toolbar) { margin: var(--rq-space-4); }
+    .framed .diagram-svg { text-align: center; }
   `],
 })
 export class DiagramComponent {
@@ -94,6 +103,8 @@ export class DiagramComponent {
   readonly error = input<string | null>(null);
   /** Label for the download button; no button when null. */
   readonly downloadLabel = input<string | null>(null);
+  /** #627: a border around the diagram, and its controls in a tinted bar at the top. */
+  readonly framed = input(false);
   readonly testid = input('diagram');
 
   readonly download = output<void>();

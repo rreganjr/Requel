@@ -889,6 +889,11 @@ describe('StoryEditorComponent', () => {
       expect(q('story-update-banner')).not.toBeNull();
       expect(comp.detailsForm.controls.text.value).toBe('A better story.');
 
+      await comp.reloadFromExternalChange();
+      expect(comp.errorMessage()).toBeNull();
+
+      comp.detailsForm.controls.text.setValue('A better story.');
+      comp.detailsForm.controls.text.markAsDirty();
       storyServiceMock.getStory.mockRejectedValue(new Error('down'));
       await comp.onSave();
       expect(comp.errorMessage()).toContain('could not be loaded');
@@ -1018,6 +1023,18 @@ describe('StoryEditorComponent', () => {
       commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...OTHER, version: 1 } });
       await comp.onSave();
       expect(editStoryCall(1)).toEqual(expect.objectContaining({ storyId: 21, version: 0, text: 'A user logs out. Twice.' }));
+    });
+
+    it('takes no review of the last one, and closes a question about it (#627)', async () => {
+      await renderExisting();
+      const close = vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'close');
+      comp.onDelete();
+      await openOther();
+      expect(close).toHaveBeenCalled();
+      comp.onReviewChanged({ id: 20, version: 12, review: { status: 'Approved', changedSinceApproval: false } });
+      type('Edited');
+      await comp.onSave();
+      expect(editStoryCall(0)).toEqual(expect.objectContaining({ storyId: 21, version: 0 }));
     });
 
     it('offers a retry when what it needs could not be loaded', async () => {

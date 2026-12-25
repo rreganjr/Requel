@@ -41,7 +41,8 @@ export class GoalListPage extends BaseListPage {
  * Page object for the goal editor.
  *
  * Since #158 the create route (`/goals/new`) renders a 3-step `app-form-wizard`
- * (Details → Tags → Relations) while the edit route keeps a single card. The form
+ * (Details → Tags → Relations). Since #627 the saved goal's page has tabs, and opens on the form for
+ * someone who can edit it, or on its text for anyone else (`openTab`, `reader`). The form
  * controls are `app-field` rows whose ids are generated, so everything here locates
  * by `data-testid` rather than the old static `#name` / `#text`.
  */
@@ -50,6 +51,21 @@ export class GoalEditorPage {
 
   constructor(private page: Page) {
     this.wizard = new FormWizardPage(page);
+  }
+
+  async openTab(tab: 'goal' | 'related' | 'traceability' | 'notes'): Promise<void> {
+    await this.page.getByTestId(`goal-editor-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`goal-editor-panel-${tab}`)).toBeVisible();
+  }
+
+  /** The goal as someone who can't edit it reads it. */
+  reader() {
+    return this.page.getByTestId('goal-reader');
+  }
+
+  /** Related goals, as the list or the graph. */
+  async showRelatedAs(view: 'List' | 'Graph'): Promise<void> {
+    await this.page.getByTestId('goal-related-view').getByText(view, { exact: true }).click();
   }
 
   private relationRows(name: string) {
@@ -179,7 +195,7 @@ export class GoalEditorPage {
   }
 
   /**
-   * Click "Add Relation", pick the target goal in the entity-selector dialog,
+   * Click "Add relation", pick the target goal in the entity-selector dialog,
    * optionally change the relation type, then confirm. `relationLabel` is the visible label
    * the server serves for the type (#257), e.g. 'Refines' or 'Depends on'; the first served
    * type, Supports, is preselected.
@@ -225,15 +241,9 @@ export class GoalEditorPage {
     await expect(this.relationRows(toGoalName).first()).toBeVisible();
   }
 
-  /** The Type cell of this goal's relation to `toGoalName` reads `label` (#257). */
+  /** The relation to `toGoalName`, either way, reads `label` from this goal's side (#257). */
   async expectRelationType(toGoalName: string, label: string): Promise<void> {
     await expect(this.relationRows(toGoalName).first().getByTestId('goal-relation-type')).toHaveText(label);
-  }
-
-  /** "Related To This Goal" shows `fromGoalName` with the inverse label `label` (#257). */
-  async expectRelatedTo(fromGoalName: string, label: string): Promise<void> {
-    const row = this.page.getByTestId('goal-related-to-row').filter({ hasText: fromGoalName }).first();
-    await expect(row.getByTestId('goal-related-to-type')).toHaveText(label);
   }
 
   async expectRelationNotInTable(toGoalName: string): Promise<void> {

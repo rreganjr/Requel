@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { AppTagComponent } from './app-tag';
@@ -129,8 +129,9 @@ export class ReviewStatusComponent {
   /** The entity the command returned; the editor takes its version and review from it. */
   readonly changed = output<ReviewedEntity>();
 
-  readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
+  /** #627: both are about the entity shown, so another one in the same page starts without them. */
+  readonly busy = linkedSignal({ source: this.entityId, computation: () => false });
+  readonly error = linkedSignal<number | null, string | null>({ source: this.entityId, computation: () => null });
 
   readonly canEdit = computed(() => this.permissionService.canEdit(this.entityType()));
   readonly canApprove = computed(() => this.permissionService.canApprove(this.entityType()));
@@ -172,6 +173,8 @@ export class ReviewStatusComponent {
     this.error.set(null);
     try {
       const result = await send(id);
+      // Another entity is on the page by now.
+      if (id !== this.entityId()) return;
       if (result.success && result.entity) {
         this.changed.emit(result.entity);
       } else if (isStaleVersion(result)) {
@@ -182,7 +185,7 @@ export class ReviewStatusComponent {
         this.error.set(refusalMessage(result, 'The review status could not be changed.'));
       }
     } finally {
-      this.busy.set(false);
+      if (id === this.entityId()) this.busy.set(false);
     }
   }
 }

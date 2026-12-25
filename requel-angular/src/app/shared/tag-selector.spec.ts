@@ -164,4 +164,42 @@ describe('TagSelectorComponent', () => {
     });
     expect(color).toBe('#abcdef');
   });
+
+  it('as a strip shows the tags, and what changes them only after Manage tags (#627)', async () => {
+    tagServiceMock.getTagsOnEntity.mockResolvedValue([
+      { id: 1, version: 1, category: null, value: 'Fares', projectId: 9, color: null, createdBy: 'admin' }
+    ]);
+    const { fixture } = await render(TagSelectorComponent, {
+      providers: providers(),
+      inputs: { projectName: 'proj1', entityType: 'Goal', entityId: 1, canEdit: true, strip: true }
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(screen.getByText('Fares')).toBeInTheDocument();
+    expect(screen.queryByTestId('tag-remove')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tag-add-form')).not.toBeInTheDocument();
+
+    const manage = screen.getByRole('button', { name: 'Manage tags' });
+    expect(manage).toHaveAttribute('aria-expanded', 'false');
+    manage.click();
+    fixture.detectChanges();
+    expect(screen.getByTestId('tag-remove')).toBeInTheDocument();
+    expect(screen.getByTestId('tag-add-form')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveAttribute('aria-expanded', 'true');
+
+    screen.getByRole('button', { name: 'Done' }).click();
+    fixture.detectChanges();
+    expect(screen.queryByTestId('tag-add-form')).not.toBeInTheDocument();
+  });
+
+  it('as a strip has nothing to manage for someone who cannot edit (#627)', async () => {
+    const { fixture } = await render(TagSelectorComponent, {
+      providers: providers(),
+      inputs: { projectName: 'proj1', entityType: 'Goal', entityId: 1, canEdit: false, strip: true }
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(screen.getByText('No tags.')).toBeInTheDocument();
+    expect(screen.queryByTestId('tag-manage')).not.toBeInTheDocument();
+  });
 });

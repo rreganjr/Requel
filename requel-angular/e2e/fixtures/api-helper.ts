@@ -289,10 +289,9 @@ export async function deleteGoal(
 }
 
 /**
- * Update an existing goal via the EditGoal command (passing goalId + version
- * triggers the update path; without them the same command creates). Returns
- * a refreshed fixture with the bumped version so the caller can chain further
- * updates without an optimistic-lock conflict.
+ * Update an existing goal via the EditGoal command, as another session would (passing goalId +
+ * version triggers the update path; without them the same command creates). Reads its version
+ * first: what was linked to the goal meanwhile has bumped it.
  */
 export async function updateGoal(
   api: APIRequestContext,
@@ -301,10 +300,12 @@ export async function updateGoal(
   newText?: string
 ): Promise<GoalFixture> {
   const token = await getAdminToken(api);
+  const current = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(goal.projectName)}/goals/${goal.id}`,
+    { headers: { Authorization: `Bearer ${token}` } });
   const result = await command(api, token, 'EditGoal', {
     projectName: goal.projectName,
     goalId: goal.id,
-    version: goal.version,
+    version: ((await current.json()) as { version: number }).version,
     name: newName,
     text: newText ?? newName,
   });

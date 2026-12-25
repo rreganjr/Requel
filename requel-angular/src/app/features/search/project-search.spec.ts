@@ -135,7 +135,7 @@ describe('ProjectSearchComponent (#504)', () => {
 
     const links = all(fixture, 'search-result-link').map(a => a.getAttribute('href'));
     // grouped in type order: Goal, Stakeholder, then Issue
-    expect(links).toEqual(['/projects/Acme/goals/1', '/projects/Acme/stakeholders/4', '/projects/Acme/goals/1']);
+    expect(links).toEqual(['/projects/Acme/goals/1', '/projects/Acme/stakeholders/4', '/projects/Acme/goals/1?tab=notes']);
     expect(all(fixture, 'search-issue-state')[0].textContent).toContain('Resolved');
     expect(fixture.componentInstance.routeFor({ ...ISSUE, onEntityType: 'Project', onEntityId: 9 }))
       .toEqual(['/projects', 'Acme']);
@@ -157,7 +157,7 @@ describe('ProjectSearchComponent (#504)', () => {
     const fixture = await open({ q: 'login' });
     expect(all(fixture, 'search-result-link').map(a => a.getAttribute('href'))).toEqual([
       '/projects/Acme/model/elements/SE-7Q2K9M', '/projects/Acme/model/relationships/RL-7Q2K9M',
-      '/projects/Acme/reports/RP-7Q2K9M', '/projects/Acme/goals/GO-7Q2K9M']);
+      '/projects/Acme/reports/RP-7Q2K9M', '/projects/Acme/goals/GO-7Q2K9M?tab=notes']);
   });
 
   it('filters to a type and keeps every type counted', async () => {

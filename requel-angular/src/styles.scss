@@ -450,6 +450,22 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
 }
 // The line being edited, or the field the focus goes to, is scrolled to below the head, not under it.
 .main-content:has(.rq-form-head) { scroll-padding-top: 6rem; }
+// #626, #627: an item's own text to read: a paragraph for each of its `paragraphsOf`, with the line
+// breaks it was written with.
+.rq-prose {
+  padding: var(--rq-space-6);
+  p {
+    max-width: 52em;
+    margin: 0 0 1em;
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  p:last-of-type { margin-bottom: 0; }
+  .rq-prose-empty { color: var(--p-text-muted-color); }
+  app-terms-used:not(:empty) { display: block; margin-top: var(--rq-space-4); }
+}
 .rq-strip {
   padding: var(--rq-space-3) var(--rq-space-4);
   border-radius: var(--rq-radius-lg);

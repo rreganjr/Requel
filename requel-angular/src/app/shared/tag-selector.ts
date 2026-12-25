@@ -35,6 +35,9 @@ import { InlineErrorComponent } from './app-inline-error';
  * Reusable tag chip/selector for any taggable entity. Shows the entity's assigned tags as
  * removable chips and (when {@code canEdit}) an add row with category-aware autocomplete
  * fed by the project's existing tags/categories. Mirrors the annotations-section pattern.
+ *
+ * #627: `strip` is the foot of the panel with the entity's text: the chips on one line, and a Manage
+ * tags button that shows the rest.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,19 +46,19 @@ import { InlineErrorComponent } from './app-inline-error';
   imports: [ReactiveFormsModule, ButtonModule, InputText, AppChipComponent, ErrorStateComponent, SubmitErrorComponent, InlineErrorComponent],
   template: `
     @if (entityId != null) {
-      <div class="tags-section" data-testid="tags-section">
-        <div class="section-header"><h2 class="rq-section-title">Tags</h2></div>
+      <div [class]="strip ? 'tags-strip' : 'tags-section'" data-testid="tags-section">
+        <div class="section-header"><h2 [class]="strip ? 'strip-title' : 'rq-section-title'">Tags</h2></div>
 
         @if (loadError()) {
           <app-error-state severity="warn" [message]="loadError()!" retryLabel="Retry"
                            testid="tags-load-error" (retry)="reload()" />
         }
-        <app-submit-error [message]="actionError()" testid="tag-action-error" />
+        <app-submit-error [class.shown]="!!actionError()" [message]="actionError()" testid="tag-action-error" />
 
         <div class="chips" data-testid="tag-chips">
           @for (t of assigned(); track t.id) {
             <app-chip data-testid="tag-chip" [attr.data-tag]="label(t)" [label]="label(t)"
-                      [dotColor]="chipColor(t)" [removable]="canEdit"
+                      [dotColor]="chipColor(t)" [removable]="changing()"
                       removeTestid="tag-remove" [removeAriaLabel]="'Remove tag ' + label(t)"
                       (remove)="removeTag(t)" />
           }
@@ -64,7 +67,14 @@ import { InlineErrorComponent } from './app-inline-error';
           }
         </div>
 
-        @if (canEdit) {
+        @if (strip && canEdit) {
+          <button type="button" class="rq-action-link" [attr.aria-expanded]="managing()" data-testid="tag-manage"
+                  (click)="managing.set(!managing())">
+            {{ managing() ? 'Done' : 'Manage tags' }}
+            <i class="pi" [class.pi-pencil]="!managing()" [class.pi-check]="managing()" aria-hidden="true"></i>
+          </button>
+        }
+        @if (changing()) {
           <fieldset class="add-row rq-fieldset" data-testid="tag-add-form" [formGroup]="addForm"><legend class="rq-visually-hidden">Add tag</legend>
             <input pInputText formControlName="category" [attr.list]="'tagCategories-' + entityId"
                    placeholder="category (optional)" aria-label="Tag category"
@@ -103,6 +113,17 @@ import { InlineErrorComponent } from './app-inline-error';
     .cat-input, .val-input { max-width: 200px; }
     .empty-text { color: var(--p-text-secondary-color); font-style: italic; }
     .add-row .rq-field-error { flex-basis: 100%; margin: 0; }
+    .tags-strip {
+      /* The usual chip is the strip's own colour. */
+      --rq-chip-bg: var(--rq-tag-neutral-bg); --rq-chip-fg: var(--rq-tag-neutral-fg);
+      display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3);
+      padding: var(--rq-space-3) var(--rq-tags-strip-pad, var(--rq-space-4)); border-top: 1px solid var(--rq-card-border); background: var(--rq-tint-bg);
+    }
+    .tags-strip .section-header { margin: 0; }
+    .tags-strip .strip-title { font-size: var(--rq-font-size-base); font-weight: var(--rq-font-weight-semibold); }
+    .tags-strip .chips { flex: 1; min-width: 10rem; }
+    .tags-strip .add-row, .tags-strip app-error-state, .tags-strip app-submit-error { flex-basis: 100%; margin-top: 0; }
+    .tags-strip app-submit-error:not(.shown) { display: none; }
   `]
 })
 export class TagSelectorComponent implements OnChanges {
@@ -110,6 +131,15 @@ export class TagSelectorComponent implements OnChanges {
   @Input() entityType = '';
   @Input() entityId: number | null = null;
   @Input() canEdit = false;
+  /** #627: the compact look, for the foot of an `rq-panel`. */
+  @Input() strip = false;
+  /** `strip`: Manage tags was pressed. */
+  protected readonly managing = signal(false);
+
+  /** The controls to add and remove tags show. */
+  protected changing(): boolean {
+    return this.canEdit && (!this.strip || this.managing());
+  }
 
   private _assigned = signal<TagDto[]>([]);
   assigned = this._assigned.asReadonly();
