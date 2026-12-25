@@ -57,6 +57,21 @@ export const ENTITY_ICONS: Readonly<Record<string, string>> = {
   Baseline: 'pi pi-camera',
 };
 
+const ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
+  UseCase: 'Use case',
+  UserStakeholder: 'Stakeholder',
+  NonUserStakeholder: 'Stakeholder',
+  GlossaryTerm: 'Glossary term',
+  ReportGenerator: 'Document',
+  SolutionElement: 'Solution element',
+  ModelRelationship: 'Relationship',
+};
+
+/** #622: one item's type in words, such as "Use case". */
+export function entityTypeLabel(entityType: string): string {
+  return ENTITY_TYPE_LABELS[entityType] ?? entityType;
+}
+
 /**
  * The router link for an entity's page, or null when its type has none. #648: by its key when it
  * has one, since a key survives an import or a restore and an id doesn't. #609: the project itself

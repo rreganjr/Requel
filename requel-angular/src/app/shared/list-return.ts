@@ -34,6 +34,7 @@ const LIST_LABELS: ReadonlyMap<string, string> = new Map([
   ['terms', 'Terms'],
   ['reports', 'Documents'],
   ['baselines', 'Baseline history'],
+  ['open-issues', 'Open issues'],
 ]);
 
 /** The key in the navigation state under which a list tells an item's page its own URL (#632). */

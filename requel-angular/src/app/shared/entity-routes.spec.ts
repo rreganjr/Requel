@@ -18,7 +18,14 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ENTITY_ROUTES, entityFragment, entityNotesParams, entityRoute, itemRef, keyType } from './entity-routes';
+import { ENTITY_ROUTES, entityFragment, entityNotesParams, entityRoute, entityTypeLabel, itemRef, keyType } from './entity-routes';
+
+describe('entityTypeLabel (#622)', () => {
+  it('names an item\'s type in words, both kinds of stakeholder the same', () => {
+    expect(['Goal', 'UseCase', 'UserStakeholder', 'NonUserStakeholder', 'GlossaryTerm', 'Project'].map(entityTypeLabel))
+      .toEqual(['Goal', 'Use case', 'Stakeholder', 'Stakeholder', 'Glossary term', 'Project']);
+  });
+});
 
 describe('itemRef (#609, #648)', () => {
   it('reads digits as an id', () => {

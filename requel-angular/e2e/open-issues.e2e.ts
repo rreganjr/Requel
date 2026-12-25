@@ -75,7 +75,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Open Issues', () => {
 
-  test('no open issues shows empty-state message and no badge', async ({ adminContext }) => {
+  test('no open issues shows the empty state, and no count of required ones', async ({ adminContext }) => {
     const page = await adminContext.newPage();
 
     await Promise.all([
@@ -84,12 +84,13 @@ test.describe('Open Issues', () => {
     ]);
 
     await expect(page.getByTestId('open-issues-empty')).toContainText('No open issues');
-    await expect(page.getByTestId('open-issues-badge')).toHaveCount(0);
+    await expect(page.getByTestId('open-issues-total')).toHaveText('0 open');
+    await expect(page.getByTestId('open-issues-required-count')).toHaveCount(0);
 
     await page.close();
   });
 
-  test('mixed required and optional issues show badge count and row markers', async ({ adminContext, request }) => {
+  test('mixed required and advisory issues show the counts and row markers', async ({ adminContext, request }) => {
     const requiredIssueText = `Required issue ${Date.now()}`;
     const optionalIssueText = `Optional issue ${Date.now()}`;
 
@@ -106,16 +107,17 @@ test.describe('Open Issues', () => {
       page.goto(`/projects/${encodeURIComponent(PROJECT_NAME)}/open-issues`),
     ]);
 
-    // The badge counts every required open issue in the project, and with a dictionary loaded the
+    // The counts are of every open issue in the project, and with a dictionary loaded the
     // assistants file their own (spelling issues on names like "e2e-open-goal-..."). Compare with
     // what the page was served rather than assuming ours are the only ones.
     const issues = await response.json() as { issueText: string; mustBeResolved: boolean }[];
     expect(issues.some(i => i.issueText === requiredIssueText && i.mustBeResolved)).toBe(true);
     const required = issues.filter(i => i.mustBeResolved).length;
-    await expect(page.getByTestId('open-issues-badge')).toHaveText(String(required));
+    await expect(page.getByTestId('open-issues-total')).toHaveText(`${issues.length} open`);
+    await expect(page.getByTestId('open-issues-required-count')).toContainText(new RegExp(`^${required}\\s+requires? resolution$`));
 
     const requiredRow = page.getByRole('row', { name: new RegExp(requiredIssueText) });
-    await expect(requiredRow.getByTestId('open-issue-required')).toContainText('Yes');
+    await expect(requiredRow.getByTestId('open-issue-required')).toContainText('Required');
 
     const optionalRow = page.getByRole('row', { name: new RegExp(optionalIssueText) });
     await expect(optionalRow.getByTestId('open-issue-optional')).toBeVisible();

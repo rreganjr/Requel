@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, ActivatedRoute, convertToParamMap } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { ConfirmationService, Confirmation } from '@openng/optimus-ui/api';
-import { BehaviorSubject } from 'rxjs';
 import { OpenIssuesComponent } from './open-issues';
+import { FakeListRoute } from '../../shared/testing/list-route';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
 
 // #507: bulk actions on the Open Issues page.
@@ -29,6 +29,7 @@ describe('OpenIssuesComponent bulk actions (#507)', () => {
   async function load(rows = ISSUES) {
     fixture.detectChanges();
     http.expectOne(r => r.url.includes('open-issues')).flush(rows);
+    http.expectOne(r => r.url.endsWith('/assistants')).flush([]);
     await flush();
     fixture.detectChanges();
   }
@@ -38,21 +39,34 @@ describe('OpenIssuesComponent bulk actions (#507)', () => {
   const button = (id: string) => byId(id)!.querySelector('button') as HTMLButtonElement;
 
   function select(ids: number[]) {
-    comp.selected.set(comp.issues().filter(i => ids.includes(i.issueId)));
+    comp.table().onSelectionChange(comp.issues().filter(i => ids.includes(i.issueId)));
+    fixture.detectChanges();
+  }
+
+  /** Picks an entry of one of the toolbar's menus, which open over the page. */
+  async function pick(menu: string, label: string) {
+    button(menu).click();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(i => i.textContent!.trim() === label)!;
+    (item.querySelector<HTMLElement>('a') ?? item).click();
     fixture.detectChanges();
   }
 
   beforeEach(() => {
+    const route = new FakeListRoute();
     TestBed.configureTestingModule({
       imports: [OpenIssuesComponent],
       providers: [
         provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: ActivatedRoute, useValue: { paramMap: new BehaviorSubject(convertToParamMap({ name: 'proj1' })).asObservable() } },
+        route.provider,
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    route.follow(TestBed.inject(Router));
     fixture = TestBed.createComponent(OpenIssuesComponent);
     comp = fixture.componentInstance;
     confirmations = [];
@@ -142,13 +156,10 @@ describe('OpenIssuesComponent bulk actions (#507)', () => {
     expect((byId('bulk-summary-details') as HTMLDetailsElement).open).toBe(true);
   });
 
-  it('sends the severity with Set severity, which needs one picked', async () => {
+  it('asks for the severity picked from Set severity, and sends it', async () => {
     await load();
     select([3]);
-    expect(button('bulk-set-severity').disabled).toBe(true);
-    comp.bulkSeverity.set('HIGH');
-    fixture.detectChanges();
-    button('bulk-set-severity').click();
+    await pick('bulk-set-severity', 'High');
     expect(confirmations[0].header).toBe('Set severity High: 1 issue?');
     confirmations[0].accept!();
     const req = http.expectOne(r => r.url.endsWith('/commands/BulkResolveIssues'));
@@ -163,14 +174,82 @@ describe('OpenIssuesComponent bulk actions (#507)', () => {
   it("shows the server's error and keeps the selection when the request fails", async () => {
     await load();
     select([1]);
-    button('bulk-mark-advisory').click();
+    await pick('bulk-more', 'Mark advisory');
+    expect(confirmations[0].header).toBe('Mark advisory: 1 issue?');
     confirmations[0].accept!();
     http.expectOne(r => r.url.endsWith('/commands/BulkResolveIssues'))
       .flush({ success: false, error: 'Issue 9 belongs to another project.' }, { status: 400, statusText: 'Bad Request' });
     await flush();
     fixture.detectChanges();
-    expect(byId('open-issues-error')!.textContent).toContain('belongs to another project');
+    expect(byId('bulk-error')!.textContent).toContain('belongs to another project');
     expect(comp.selected()).toHaveLength(1);
+  });
+
+  it('has Ignore in More actions (#622)', async () => {
+    await load();
+    select([1, 2]);
+    await pick('bulk-more', 'Ignore');
+    expect(confirmations[0].header).toBe('Ignore: 2 issues?');
+  });
+
+  it('acts once on an issue that is on two items (#622)', async () => {
+    await load([ISSUES[0], { ...ISSUES[0], entityId: 99, entityName: 'Goal Z' }]);
+    comp.table().onSelectionChange(comp.issues());
+    fixture.detectChanges();
+    expect(byId('bulk-count')!.textContent).toContain('1 selected');
+  });
+
+  it('unticks both rows of an issue on two items, so nothing is left selected behind an empty box (#622)', async () => {
+    await load([ISSUES[0], { ...ISSUES[0], entityId: 99, entityName: 'Goal Z' }, ISSUES[1]]);
+    (el().querySelector('th input[type="checkbox"]') as HTMLInputElement).click();
+    fixture.detectChanges();
+    expect(byId('bulk-count')!.textContent).toContain('2 selected');
+    const boxes = () => Array.from(el().querySelectorAll<HTMLInputElement>('.dt-row input[type="checkbox"]'));
+    boxes()[1].click();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect(comp.selected().map(i => i.issueId)).toEqual([2]);
+    expect(boxes().map(b => b.checked)).toEqual([false, false, true]);
+  });
+
+  it('is quiet when the page is left while the action runs (#622)', async () => {
+    await load();
+    select([1]);
+    const run = comp.runBulk('IGNORE');
+    fixture.destroy();
+    http.expectOne(r => r.url.endsWith('/commands/BulkResolveIssues')).flush({ success: true, entityType: null, error: null,
+      violations: null, entity: { action: 'IGNORE', done: 1, skipped: 0, refused: 0, failed: 0, outcomes: [] } });
+    await expect(run).resolves.toBeUndefined();
+    http.expectNone(r => r.url.includes('open-issues'));
+  });
+
+  it.each([
+    ['closes the open issue when the action took it away', [ISSUES[1], ISSUES[2]], false],
+    ['reads the open issue again when it is still there', ISSUES, true],
+  ])('%s (#622)', async (_what, after, stays) => {
+    await load();
+    const discussion = { notes: [], issues: [{ id: 1, resolved: false, positions: [], createdBy: 'maya' }] };
+    comp.toggle(comp.issues()[0]);
+    await flush();
+    fixture.detectChanges();
+    http.expectOne(r => r.url === '/api/annotations').flush(discussion);
+    select([1]);
+    void comp.runBulk('APPLY_FIX');
+    http.expectOne(r => r.url.endsWith('/commands/BulkResolveIssues')).flush({ success: true, entityType: null, error: null,
+      violations: null, entity: { action: 'APPLY_FIX', done: 1, skipped: 0, refused: 0, failed: 0, outcomes: [] } });
+    await flush();
+    http.expectOne(r => r.url.includes('open-issues')).flush(after);
+    for (let i = 0; i < 4; i++) {
+      await flush();
+      fixture.detectChanges();
+    }
+    http.match(r => r.url === '/api/annotations').forEach(r => r.flush(discussion));
+    await flush();
+    fixture.detectChanges();
+    expect(byId('issue-discussion') !== null).toBe(stays);
+    expect(byId('open-issues-notice')).toBeNull();
+    expect(byId('bulk-summary')).not.toBeNull();
   });
 
   it('has no axe violations with the toolbar and a summary showing', async () => {

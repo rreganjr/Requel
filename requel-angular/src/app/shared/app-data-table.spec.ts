@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Menu } from '@openng/optimus-ui/menu';
 import { provideRouter, Router } from '@angular/router';
@@ -289,6 +289,81 @@ describe('AppDataTableComponent template overrides', () => {
     const custom = el.querySelectorAll('[data-testid="custom-action"]');
     expect(custom.length).toBe(ROWS.length);
     expect(custom[0].textContent?.trim()).toBe('Do Alpha');
+  });
+});
+
+/** #622: rows that open in place, two of them with one key. */
+@Component({
+  standalone: true,
+  imports: [AppDataTableComponent],
+  template: `
+    <app-data-table [value]="rows" [columns]="columns" [selectable]="true" [expandedRow]="open()" testid="t"
+                    (selectionChange)="selected.set($event)">
+      <ng-template #rowExpansion let-row><span data-testid="more">More on {{ row.name }}</span></ng-template>
+    </app-data-table>`,
+})
+class ExpandingHostComponent {
+  rows = [ROWS[0], { ...ROWS[0], name: 'Alpha again' }, ROWS[1]];
+  columns = COLUMNS;
+  open = signal<Row | null>(null);
+  selected = signal<Row[]>([]);
+}
+
+describe('AppDataTableComponent rows that open in place (#622)', () => {
+  function make() {
+    TestBed.configureTestingModule({ imports: [ExpandingHostComponent] });
+    const fixture = TestBed.createComponent(ExpandingHostComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const show = (row: Row | null) => {
+      fixture.componentInstance.open.set(row);
+      fixture.detectChanges();
+    };
+    return { host: fixture.componentInstance, el, show };
+  }
+
+  it('shows the open row\'s content in a row under it, across every column', () => {
+    const { host, el, show } = make();
+    expect(el.querySelector('.dt-expansion')).toBeNull();
+    show(host.rows[2]);
+    const expansion = el.querySelector('.dt-expansion')!;
+    expect(expansion.previousElementSibling!.textContent).toContain(host.rows[2].name);
+    expect(expansion.textContent).toContain('More on ' + host.rows[2].name);
+    expect(expansion.querySelector('td')!.getAttribute('colspan')).toBe(String(el.querySelectorAll('th').length));
+    show(null);
+    expect(el.querySelector('.dt-expansion')).toBeNull();
+  });
+
+  it('opens one row, even when another has its key', () => {
+    const { host, el, show } = make();
+    show(host.rows[1]);
+    expect(Array.from(el.querySelectorAll('[data-testid="more"]')).map(m => m.textContent)).toEqual(['More on Alpha again']);
+    expect(el.querySelectorAll('.dt-row--expanded')).toHaveLength(1);
+  });
+
+  it('keeps the ticked rows as they are', () => {
+    const { host, el, show } = make();
+    el.querySelectorAll<HTMLInputElement>('.dt-row input[type="checkbox"]')[2].click();
+    show(host.rows[0]);
+    expect(host.selected()).toEqual([host.rows[2]]);
+    show(null);
+    expect(host.selected()).toEqual([host.rows[2]]);
+  });
+
+  it('leaves a table without the template as it was, whatever row it is given', () => {
+    TestBed.configureTestingModule({ imports: [AppDataTableComponent] });
+    const fixture = TestBed.createComponent(AppDataTableComponent<Row>);
+    fixture.componentRef.setInput('value', ROWS);
+    fixture.componentRef.setInput('columns', COLUMNS);
+    fixture.componentRef.setInput('selectable', true);
+    fixture.detectChanges();
+    const rows = () => Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'));
+    const before = rows().map(r => r.outerHTML);
+    fixture.componentRef.setInput('expandedRow', ROWS[0]);
+    fixture.detectChanges();
+    expect(rows().map(r => r.outerHTML)).toEqual(before);
+    expect(rows()[0].className.trim()).toBe('dt-row dt-row--clickable');
+    expect((fixture.nativeElement as HTMLElement).classList.contains('dt-expandable')).toBe(false);
   });
 });
 
