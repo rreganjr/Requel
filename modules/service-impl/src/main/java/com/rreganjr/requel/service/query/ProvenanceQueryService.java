@@ -40,6 +40,8 @@ import com.rreganjr.requel.project.SourceAuthority;
 import com.rreganjr.requel.project.SourceAuthorityEdge;
 import com.rreganjr.requel.project.SourceLinkRelation;
 import com.rreganjr.requel.project.SourceLinks;
+import com.rreganjr.requel.project.Step;
+import com.rreganjr.requel.project.StepNames;
 import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
 import com.rreganjr.requel.service.api.dto.EntitySourceLinkDto;
 import com.rreganjr.requel.service.api.dto.ExternalSourceDto;
@@ -102,11 +104,15 @@ public class ProvenanceQueryService {
 		}
 		String wanted = ProvenanceStore.normalizeFragment(fragment);
 		List<EntitySourceLinkDto> links = new ArrayList<>();
+		// #640: an entity can be linked by several fragments, and is read once.
+		Map<List<Object>, Optional<ProjectOrDomainEntity>> loaded = new HashMap<>();
 		for (EntitySourceLink link : provenanceStore.linksForSource(source.get().getId())) {
 			if (wanted != null && !wanted.equals(link.getFragment())) {
 				continue;
 			}
-			toLinkDto(project, link).ifPresent(links::add);
+			loaded.computeIfAbsent(List.of(link.getTargetType(), link.getTargetId()),
+					target -> loadTarget(project, link))
+					.map(entity -> toLinkDto(link, entity)).ifPresent(links::add);
 		}
 		return Optional.of(new SourceEntitiesDto(toSourceDto(source.get()), links));
 	}
@@ -125,14 +131,15 @@ public class ProvenanceQueryService {
 						entityType + " " + entityId + " not found in project " + projectName));
 		List<EntitySourceLinkDto> links = new ArrayList<>();
 		for (EntitySourceLink link : provenanceStore.linksForTarget(entityType, entityId)) {
-			toLinkDto(project, link).ifPresent(links::add);
+			loadTarget(project, link).map(entity -> toLinkDto(link, entity)).ifPresent(links::add);
 		}
 		return links;
 	}
 
 	/**
 	 * Issue #273: every source of the project — its references, whether or not anything was
-	 * built from them — with link counts and the precedence edges between them.
+	 * built from them — with counts of what is linked to them and the precedence edges between
+	 * them.
 	 */
 	public ProjectSourcesDto listSources(String projectName) {
 		Project project = readableProject(projectName);
@@ -141,13 +148,17 @@ public class ProvenanceQueryService {
 		Map<Long, ExternalSource> byId = new HashMap<>();
 		sources.forEach(source -> byId.put(source.getId(), source));
 		List<SourceAuthority.Edge> ids = SourceAuthority.edgesOf(edges);
+		Map<Long, ProvenanceStore.ItemCounts> items = provenanceStore.countItems(project.getId());
 		List<ProjectSourceDto> dtos = new ArrayList<>();
 		for (ExternalSource source : sources) {
+			ProvenanceStore.ItemCounts linked = items.getOrDefault(source.getId(),
+					ProvenanceStore.ItemCounts.NONE);
 			dtos.add(new ProjectSourceDto(toSourceDto(source),
 					provenanceStore.countLinks(source.getId(), SourceLinkRelation.DERIVED_FROM),
 					provenanceStore.countLinks(source.getId(), SourceLinkRelation.CITES),
 					refs(SourceAuthority.superiorsOf(ids, source.getId()), byId),
-					refs(SourceAuthority.subordinatesOf(ids, source.getId()), byId)));
+					refs(SourceAuthority.subordinatesOf(ids, source.getId()), byId),
+					linked.derived(), linked.citing()));
 		}
 		List<SourceAuthorityDto> authority = edges.stream()
 				.map(edge -> new SourceAuthorityDto(toRef(edge.getSubordinate()),
@@ -200,18 +211,19 @@ public class ProvenanceQueryService {
 		return project;
 	}
 
-	private Optional<EntitySourceLinkDto> toLinkDto(Project project, EntitySourceLink link) {
-		Class<? extends ProjectOrDomainEntity> type = ProvenanceEntityTypes.BY_NAME
-				.get(link.getTargetType());
-		Optional<ProjectOrDomainEntity> entity = ProvenanceEntityTypes.load(projectRepository,
-				project, type, link.getTargetId());
-		if (entity.isEmpty()) {
-			return Optional.empty();
-		}
-		return Optional.of(new EntitySourceLinkDto(link.getId(), toSourceDto(link.getSource()),
+	private Optional<ProjectOrDomainEntity> loadTarget(Project project, EntitySourceLink link) {
+		return ProvenanceEntityTypes.load(projectRepository, project,
+				ProvenanceEntityTypes.BY_NAME.get(link.getTargetType()), link.getTargetId());
+	}
+
+	private static EntitySourceLinkDto toLinkDto(EntitySourceLink link,
+			ProjectOrDomainEntity entity) {
+		return new EntitySourceLinkDto(link.getId(), toSourceDto(link.getSource()),
 				link.getRelation().name(), link.getTargetType(), link.getTargetId(),
-				entity.get().getName(), link.getFragment(), link.getIngestedAt(),
-				link.isNotInLatestSource(), editedSinceIngest(link, entity.get())));
+				// #640: a step reads with its actor, as everywhere it is listed (#468).
+				entity instanceof Step step ? StepNames.display(step) : entity.getName(),
+				link.getFragment(), link.getIngestedAt(), link.isNotInLatestSource(),
+				editedSinceIngest(link, entity), ProjectQueryController.keyOf(entity));
 	}
 
 	/**

@@ -139,6 +139,25 @@ export async function addDomain(api: APIRequestContext, projectName: string, dom
   return command(api, token, 'AddDomain', { projectName, domainKey });
 }
 
+/** #640: record a source of a project as admin (RecordSource), as an import or an AI client does. */
+export async function recordSource(api: APIRequestContext, projectName: string, source: { system: string; externalId: string;
+    title?: string; kind?: string; note?: string; locatorType?: 'URL' | 'PATH'; locator?: string; contentHash?: string }): Promise<void> {
+  await command(api, await getAdminToken(api), 'RecordSource', { projectName, ...source });
+}
+
+/** #640: link an item to a fragment of a recorded source as admin (LinkSource). */
+export async function linkSource(api: APIRequestContext, projectName: string, link: { entityType: string; entityId: number; system: string;
+    externalId: string; fragment?: string; fragmentText?: string; relation?: 'DERIVED_FROM' | 'CITES' }): Promise<void> {
+  await command(api, await getAdminToken(api), 'LinkSource', { projectName, ...link });
+}
+
+/** #640: record as admin that one source defers to another (AddSourceAuthority). Each is [system, external id]. */
+export async function deferSource(api: APIRequestContext, projectName: string, source: readonly [string, string],
+                                  to: readonly [string, string], note?: string): Promise<void> {
+  await command(api, await getAdminToken(api), 'AddSourceAuthority', { projectName, system: source[0], externalId: source[1],
+    defersToSystem: to[0], defersToExternalId: to[1], note });
+}
+
 export async function createProject(
   api: APIRequestContext,
   name: string,

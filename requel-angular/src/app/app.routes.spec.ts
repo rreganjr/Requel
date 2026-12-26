@@ -32,6 +32,7 @@ const EXPECTED = [
   'projects/:name/definitions', 'projects/:name/definitions/:key',
   'projects/:name/reports', 'projects/:name/reports/:reportId',
   'projects/:name/open-issues',
+  'projects/:name/references', 'projects/:name/references/:system/:externalId', // #640
   'projects/:name/traceability',
   'projects/:name/baselines',
   'projects/:name/domains',

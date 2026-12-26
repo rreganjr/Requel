@@ -28,7 +28,7 @@ import java.util.Date;
  *
  * @param id                the link's id
  * @param source            the source
- * @param relation          DERIVED_FROM
+ * @param relation          DERIVED_FROM, or CITES (#273)
  * @param entityType        the entity's type, e.g. Goal
  * @param entityId          the entity's id
  * @param entityName        the entity's name, or null if it can't be read
@@ -37,6 +37,7 @@ import java.util.Date;
  * @param notInLatestSource the source has a newer version than the one this fragment was last
  *                          seen in: the fragment may have been removed or renamed upstream
  * @param editedSinceIngest the entity changed in Requel since the last ingest
+ * @param entityKey         the entity's key (#640), or null if it can't be read
  */
 public record EntitySourceLinkDto(
         Long id,
@@ -48,6 +49,7 @@ public record EntitySourceLinkDto(
         String fragment,
         Date ingestedAt,
         boolean notInLatestSource,
-        boolean editedSinceIngest
+        boolean editedSinceIngest,
+        String entityKey
 ) {
 }

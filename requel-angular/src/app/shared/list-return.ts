@@ -35,6 +35,7 @@ const LIST_LABELS: ReadonlyMap<string, string> = new Map([
   ['reports', 'Documents'],
   ['baselines', 'Baseline history'],
   ['open-issues', 'Open issues'],
+  ['references', 'References'],
   // #638: the Assistants page's AI definitions tab.
   ['assistants', 'AI definitions'],
   ['definitions', 'AI definitions'],
