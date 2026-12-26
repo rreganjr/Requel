@@ -24,7 +24,7 @@ import { DatePipe } from '@angular/common';
 import { AppCardComponent } from './app-card';
 import { AppTagComponent } from './app-tag';
 import { ProvenanceService } from '../core/provenance.service';
-import { EntitySourceLinkDto } from '../models/provenance';
+import { DOMAIN_SOURCE_SYSTEM, EntitySourceLinkDto } from '../models/provenance';
 import { DomainService } from '../core/domain.service';
 import { DomainDto, DomainOptionDto, DomainQuestionDto } from '../models/domain';
 import { RouterLink } from '@angular/router';
@@ -137,13 +137,9 @@ export class SourcesSectionComponent implements OnChanges {
    * system, key and fragment show, when the domain isn't loaded here or no longer has the option.
    */
   domainLabel(link: EntitySourceLinkDto): { name: string; version: string; option: string } | null {
-    if (link.source.system !== DOMAIN_SOURCE_SYSTEM || !link.fragment) return null;
-    const domain = this.domains()[link.source.externalId];
-    const [version, ref] = link.fragment.split('/', 2);
-    if (!domain || !version || !ref) return null;
-    if (ref === 'base') return { name: domain.name, version, option: 'base set' };
-    const option = findOption(domain.questions, ref);
-    return option ? { name: domain.name, version, option: option.text } : null;
+    const domain = link.source.system === DOMAIN_SOURCE_SYSTEM ? this.domains()[link.source.externalId] : null;
+    const part = domain && domainPart(domain, link.fragment);
+    return part ? { name: domain.name, ...part } : null;
   }
 
   private loadDomains(links: EntitySourceLinkDto[]): void {
@@ -181,8 +177,13 @@ export class SourcesSectionComponent implements OnChanges {
   }
 }
 
-/** #609: the source system of the entities a domain added. */
-export const DOMAIN_SOURCE_SYSTEM = 'requel-domain';
+/** #609: the version and the answer that a link's fragment names, or null when the domain no longer has it. */
+export function domainPart(domain: DomainDto, fragment: string | null): { version: string; option: string } | null {
+  const [version, ref] = (fragment ?? '').split('/', 2);
+  if (!version || !ref) return null;
+  const option = ref === 'base' ? 'base set' : findOption(domain.questions, ref)?.text;
+  return option ? { version, option } : null;
+}
 
 /** #609: the option with this ref anywhere in the question tree. */
 function findOption(questions: DomainQuestionDto[], ref: string): DomainOptionDto | null {

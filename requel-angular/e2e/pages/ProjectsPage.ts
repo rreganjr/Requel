@@ -54,7 +54,7 @@ export class ProjectsPage extends BaseListPage {
   }
 
   /** #615: open one of the overview's in-page tools, such as `annotations`, if it's closed. */
-  async openTool(tool: 'references' | 'annotations'): Promise<void> {
+  async openTool(tool: 'annotations'): Promise<void> {
     const entry = this.page.getByTestId(`workspace-tool-${tool}`);
     await expect(entry).toBeVisible();
     if (await entry.getAttribute('aria-expanded') !== 'true') {

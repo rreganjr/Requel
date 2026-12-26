@@ -36,7 +36,6 @@ import { ProjectDto } from '../../models/project';
 import { AnnotationsSectionComponent } from '../../shared/annotations-section';
 import { projectApiUrl } from '../../core/api-url';
 import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-project-dialog';
-import { ProjectReferencesComponent } from './project-references';
 import { ProjectCoverageComponent } from './project-coverage';
 import { ProjectReviewStatusComponent } from './project-review-status';
 import { ProjectSearchBoxComponent } from '../search/project-search-box';
@@ -64,7 +63,7 @@ export interface AttentionRow {
   testid: string;
 }
 
-type ToolPanel = 'references' | 'annotations';
+type ToolPanel = 'annotations';
 
 /**
  * One entry of Project tools. It goes to a page ({@link segment}), opens a panel under itself
@@ -98,7 +97,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
   { label: 'Consistency review', hint: 'Find requirements that repeat, disagree, or need a link.',
     icon: 'pi pi-objects-column', testid: 'workspace-tool-consistency', segment: CONSISTENCY_REVIEW },
   { label: 'References', hint: 'See source documents and their precedence.',
-    icon: 'pi pi-link', testid: 'workspace-tool-references', panel: 'references' },
+    icon: 'pi pi-link', testid: 'workspace-tool-references', segment: 'references' },
   { label: 'Project notes & issues', hint: 'Read or add project-level annotations.',
     icon: 'pi pi-comment', testid: 'workspace-tool-annotations', panel: 'annotations' },
 ];
@@ -116,7 +115,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
   selector: 'app-project-workspace',
   standalone: true,
   imports: [RouterLink, ProjectSearchBoxComponent, AnnotationsSectionComponent, ButtonModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
-    ProjectReferencesComponent, ProjectCoverageComponent, ProjectReviewStatusComponent],
+    ProjectCoverageComponent, ProjectReviewStatusComponent],
   template: `
     <div class="project-workspace" data-testid="project-workspace">
       <header class="ws-header">
@@ -237,7 +236,6 @@ const PROJECT_TOOLS: ProjectTool[] = [
               @if (t.panel && isMounted(t.panel)) {
                 <li class="tool-panel" [id]="'tool-panel-' + t.panel" [hidden]="!isOpen(t.panel)">
                   @switch (t.panel) {
-                    @case ('references') { <app-project-references [projectName]="projectName" /> }
                     @case ('annotations') {
                       @if (project()?.id; as id) {
                         <!-- #516: notes and issues on the project itself, such as a domain's questions

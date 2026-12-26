@@ -22,7 +22,9 @@ package com.rreganjr.requel.project.impl.repository.jpa;
 
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -44,6 +46,7 @@ import com.rreganjr.requel.project.SourceAuthorityEdge;
 import com.rreganjr.requel.project.SourceLinkRelation;
 import com.rreganjr.requel.project.impl.EntitySourceLinkImpl;
 import com.rreganjr.requel.project.impl.ExternalSourceImpl;
+import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
 import com.rreganjr.requel.project.impl.SourceAuthorityEdgeImpl;
 
 /**
@@ -232,6 +235,41 @@ public class JpaProvenanceStore implements ProvenanceStore {
 				+ "where l.source.id = :sourceId and l.relation = :relation", Long.class)
 				.setParameter("sourceId", sourceId).setParameter("relation", relation)
 				.getSingleResult();
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.REQUIRED, readOnly = true)
+	public Map<Long, ItemCounts> countItems(Long projectId) {
+		Map<Long, ItemCounts> counts = new HashMap<>();
+		if (projectId == null) {
+			return counts;
+		}
+		// One query for each type of entity the project has linked. An entity is a type and an id, so
+		// the types' distinct ids add up.
+		List<String> types = entityManager.createQuery("select distinct l.targetType "
+				+ "from EntitySourceLinkImpl l where l.projectId = :projectId", String.class)
+				.setParameter("projectId", projectId).getResultList();
+		for (String type : types) {
+			if (!ProvenanceEntityTypes.BY_NAME.containsKey(type)) {
+				continue; // the reads leave such a link out too
+			}
+			// The type is one of the names in that map; each one's entity is called <name>Impl.
+			for (Object[] row : entityManager.createQuery(
+					"select l.source.id, l.relation, count(distinct l.targetId) "
+							+ "from EntitySourceLinkImpl l, " + type + "Impl e "
+							+ "where l.projectId = :projectId and l.targetType = :type "
+							+ "and e.id = l.targetId and e.projectOrDomain.id = :projectId "
+							+ "group by l.source.id, l.relation", Object[].class)
+					.setParameter("projectId", projectId).setParameter("type", type)
+					.getResultList()) {
+				long items = (Long) row[2];
+				ItemCounts more = row[1] == SourceLinkRelation.CITES ? new ItemCounts(0, items)
+						: new ItemCounts(items, 0);
+				counts.merge((Long) row[0], more, (a, b) -> new ItemCounts(
+						a.derived() + b.derived(), a.citing() + b.citing()));
+			}
+		}
+		return counts;
 	}
 
 	@Override

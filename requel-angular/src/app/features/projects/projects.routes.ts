@@ -269,6 +269,19 @@ export const projectRoutes: Routes = [
     loadComponent: () => import('../baselines/baseline-list').then(m => m.BaselineListComponent),
   },
   {
+    // #640: the project's sources, and one of them by its system and external id (`toSegment`).
+    path: 'projects/:name/references',
+    title: 'References',
+    data: routeData({ section: 'project', breadcrumb: 'References' }),
+    loadComponent: () => import('../references/reference-list').then(m => m.ReferenceListComponent),
+  },
+  {
+    path: 'projects/:name/references/:system/:externalId',
+    title: 'Reference',
+    data: routeData({ section: 'project', breadcrumb: 'Reference' }),
+    loadComponent: () => import('../references/reference-detail').then(m => m.ReferenceDetailComponent),
+  },
+  {
     // #644: the project's domains, and one of them (or one it could add) previewed.
     path: 'projects/:name/domains',
     title: 'Project Domains',

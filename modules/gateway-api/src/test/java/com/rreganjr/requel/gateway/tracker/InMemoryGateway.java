@@ -160,7 +160,7 @@ class InMemoryGateway implements CommandGateway, QueryGateway {
                 .filter(l -> l.system().equals(system) && l.externalId().equals(externalId)
                         && (fragment == null || fragment.equals(l.fragment())))
                 .map(l -> new EntitySourceLinkDto(null, null, "DERIVED_FROM", "Goal", l.goalId(),
-                        goals.get(l.goalId()).name(), l.fragment(), null, false, false))
+                        goals.get(l.goalId()).name(), l.fragment(), null, false, false, null))
                 .toList();
         return found.isEmpty() ? null
                 : new SourceEntitiesDto(new ExternalSourceDto(null, system, externalId, null, null,

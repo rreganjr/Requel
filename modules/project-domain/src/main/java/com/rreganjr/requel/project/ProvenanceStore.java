@@ -108,6 +108,18 @@ public interface ProvenanceStore {
 	/** Issue #273: how many links of one relation a source has. */
 	long countLinks(Long sourceId, SourceLinkRelation relation);
 
+	/** Issue #640: how many of a project's entities were derived from a source, and how many cite it. */
+	record ItemCounts(long derived, long citing) {
+		public static final ItemCounts NONE = new ItemCounts(0, 0);
+	}
+
+	/**
+	 * Issue #640: the {@link ItemCounts} of each of a project's sources that has any, by source id.
+	 * An entity counts once for a relation, however many fragments it is linked to, and a link whose
+	 * entity is gone doesn't count, as it isn't listed either.
+	 */
+	java.util.Map<Long, ItemCounts> countItems(Long projectId);
+
 	/**
 	 * Issue #273: delete a source with its links and authority edges. The command refuses a
 	 * source something was derived from; the store does not check.
