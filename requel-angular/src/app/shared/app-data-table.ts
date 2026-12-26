@@ -64,8 +64,8 @@ export interface DataTableColumn<T = unknown> {
   link?: (row: T) => unknown[] | null | undefined;
   /** Navigation state the link carries. A `[list]` table's links carry the list's address instead. */
   linkState?: Record<string, unknown>;
-  /** #632: an icon beside the value and a line beneath it, for the column that names the item. */
-  icon?: string;
+  /** #632: an icon beside the value and a line beneath it, for the column that names the item. #631: or an icon for each row. */
+  icon?: string | ((row: T) => string);
   description?: (row: T) => string | null | undefined;
   /** #635: keeps the header for assistive tech only, for a column that shows what it is, as a button does. */
   headerHidden?: boolean;
@@ -241,7 +241,7 @@ export interface RowAction<T = unknown> {
                               [ngTemplateOutletContext]="{ $implicit: row }" />
               } @else if (col.icon) {
                 <div class="dt-item">
-                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="col.icon"></i></span>
+                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(row, col)"></i></span>
                   <div class="dt-item-text">
                     @if (col.link && col.link(row); as link) {
                       <a class="rq-item-link" [routerLink]="link" [state]="list ? list.linkState() : col.linkState"
@@ -648,6 +648,10 @@ export class AppDataTableComponent<T = Record<string, unknown>> {
   /** #622: puts the focus on the filter box, for when what had it is gone. */
   focusFilter(): void {
     this.filterBox?.nativeElement.focus();
+  }
+
+  iconOf(row: T, col: DataTableColumn<T>): string {
+    return typeof col.icon === 'function' ? col.icon(row) : col.icon ?? '';
   }
 
   /** The start of a row's description on one line, or null without one. */

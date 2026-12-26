@@ -290,6 +290,15 @@ public interface ProjectRepository extends Repository {
 	public Set<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission);
 
 	/**
+	 * #631: how many goals each of a project's stakeholders is linked to, in one query, so the list
+	 * doesn't load every stakeholder's goals to count them.
+	 *
+	 * @param projectOrDomain
+	 * @return the counts by stakeholder id; a stakeholder with no goals isn't in it.
+	 */
+	public java.util.Map<Long, Integer> countGoalsByStakeholder(ProjectOrDomain projectOrDomain);
+
+	/**
 	 * TODO: is this needed because the project or domain already holds its
 	 * terms. Get a glossary term for the given project or domain.
 	 * 

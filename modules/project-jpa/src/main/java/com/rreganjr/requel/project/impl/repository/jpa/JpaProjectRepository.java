@@ -240,6 +240,16 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 	}
 
 	@Override
+	public java.util.Map<Long, Integer> countGoalsByStakeholder(ProjectOrDomain projectOrDomain) {
+		java.util.Map<Long, Integer> counts = new java.util.HashMap<>();
+		getEntityManager().createQuery("select s.id, count(distinct g.id) from AbstractStakeholder s"
+				+ " join s.goals g where s.projectOrDomain = :projectOrDomain group by s.id", Object[].class)
+				.setParameter("projectOrDomain", projectOrDomain).getResultList()
+				.forEach(row -> counts.put((Long) row[0], ((Long) row[1]).intValue()));
+		return counts;
+	}
+
+	@Override
 	public Set<Step> findStepsByProjectOrDomain(ProjectOrDomain projectOrDomain) {
 		try {
 			Query query = getEntityManager().createQuery(

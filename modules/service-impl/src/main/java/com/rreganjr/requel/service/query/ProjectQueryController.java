@@ -446,15 +446,17 @@ public class ProjectQueryController {
     }
 
     /**
-     * GET /api/projects/{name}/stakeholders — list all stakeholders for a project.
+     * GET /api/projects/{name}/stakeholders — list all stakeholders for a project, each with how
+     * many goals it is linked to (#631).
      */
     @GetMapping("/{name}/stakeholders")
     public ResponseEntity<?> listStakeholders(@PathVariable String name) {
         try {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
+            Map<Long, Integer> goalCounts = projectRepository.countGoalsByStakeholder(project);
             List<StakeholderDto> dtos = project.getStakeholders().stream()
-                    .map(ProjectQueryController::toStakeholderDto)
+                    .map(s -> toStakeholderDto(s, null, goalCounts.getOrDefault(s.getId(), 0)))
                     .sorted(Comparator.comparing(StakeholderDto::name))
                     .toList();
             return ResponseEntity.ok(dtos);
@@ -1002,6 +1004,11 @@ public class ProjectQueryController {
     }
 
     public static StakeholderDto toStakeholderDto(Stakeholder stakeholder) {
+        return toStakeholderDto(stakeholder, null, null);
+    }
+
+    private static StakeholderDto toStakeholderDto(Stakeholder stakeholder, List<EntityReferenceDto> goals,
+                                                   Integer goalCount) {
         UserStakeholderDetails userDetails = null;
         NonUserStakeholderDetails nonUserDetails = null;
 
@@ -1029,22 +1036,18 @@ public class ProjectQueryController {
                 stakeholder.getCreatedBy() != null ? stakeholder.getCreatedBy().getDisplayName() : null,
                 userDetails,
                 nonUserDetails,
-                null,
-                keyOf(stakeholder)
+                goals,
+                keyOf(stakeholder),
+                goalCount
         );
     }
 
     public static StakeholderDto toStakeholderDetailDto(Stakeholder stakeholder) {
-        StakeholderDto summary = toStakeholderDto(stakeholder);
         List<EntityReferenceDto> goals = stakeholder.getGoals().stream()
                 .map(g -> new EntityReferenceDto("Goal", g.getId(), g.getName(), keyOf(g)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
-        return new StakeholderDto(
-                summary.id(), summary.version(), summary.name(), summary.type(),
-                summary.createdBy(), summary.userDetails(), summary.nonUserDetails(),
-                goals, summary.entityKey()
-        );
+        return toStakeholderDto(stakeholder, goals, goals.size());
     }
 
     /**

@@ -31,6 +31,20 @@ export interface StakeholderDto {
   goals?: EntityReferenceDto[];
   /** #648: the key the stakeholder is cited and linked by, such as SH-7Q2K9M. */
   entityKey?: string | null;
+  /** #631: how many goals it is linked to; not in a command's result. */
+  goalCount?: number;
+}
+
+/** #631: what the app calls each type of stakeholder. */
+export const STAKEHOLDER_TYPE_LABELS: Readonly<Record<StakeholderDto['type'], string>> = {
+  user: 'Project user',
+  'non-user': 'No linked account',
+};
+
+/** #392: a project user's name is "Display Name [username]"; the pages show just the display name. */
+export function userLabel(stakeholderName: string, username: string): string {
+  const suffix = ` [${username}]`;
+  return stakeholderName.endsWith(suffix) ? stakeholderName.slice(0, -suffix.length) : stakeholderName;
 }
 
 /** #390: a user who could be added as a user stakeholder (GET /projects/{name}/stakeholder-candidates). */

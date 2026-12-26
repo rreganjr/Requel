@@ -78,6 +78,8 @@ const VISITS: Visit[] = [
   { page: 'project-editor', state: 'populated', url: t => p(t, '/edit') },
   ...LISTS.map(list => ({ page: list, state: 'populated' as State, url: (t: Targets) => p(t, `/${list}`) })),
   { page: 'stakeholder-editor', state: 'populated', url: detail('stakeholder', 'stakeholders') },
+  { page: 'stakeholder-access', state: 'populated', url: detail('stakeholder', 'stakeholders', '?tab=access') },
+  { page: 'stakeholder-goals', state: 'populated', url: detail('stakeholder', 'stakeholders', '?tab=goals') },
   { page: 'goal-editor', state: 'populated', url: detail('goal', 'goals') },
   { page: 'goal-related', state: 'populated', url: detail('goal', 'goals', '?tab=related') },
   { page: 'goal-graph', state: 'populated', url: detail('goal', 'goals', '?tab=related&view=graph') },
