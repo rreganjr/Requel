@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { ReportRunError, ReportService } from './report.service';
+import { ReportRunError, ReportService, runFailure } from './report.service';
 
 describe('ReportService', () => {
   let service: ReportService;
@@ -85,5 +85,48 @@ describe('ReportService', () => {
     expect(ReportService.query({})).toBe('');
     expect(ReportService.query({ tag: '  ' })).toBe('');
     expect(ReportService.query({ tag: ' smoke test ', lang: 'en&x' })).toBe('?tag=smoke+test&lang=en%26x');
+  });
+
+  describe('generate() (#636)', () => {
+    afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+    const answer = (response: Response) => {
+      const fetch = vi.fn().mockResolvedValue(response);
+      vi.stubGlobal('fetch', fetch);
+      return fetch;
+    };
+
+    it('gives back the file under the name the server gave it, and downloads nothing', async () => {
+      const fetch = answer(new Response('Feature: Tap', { headers: { 'Content-Disposition': 'attachment; filename="Gherkin_Features.feature"' } }));
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      const report = await service.generate('Harbor Transit', { id: 5, name: 'Gherkin Features' }, { tag: ' fare ', other: ' ' });
+      expect(fetch.mock.calls[0][0]).toBe('/api/projects/Harbor%20Transit/reports/5/run?tag=fare');
+      expect(report.fileName).toBe('Gherkin_Features.feature');
+      expect(report.blob.size).toBe('Feature: Tap'.length);
+      expect(click).not.toHaveBeenCalled();
+    });
+
+    it('save() downloads that file, as often as it is asked, without another run', async () => {
+      const fetch = answer(new Response('x'));
+      const names: string[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }));
+      const report = await service.generate('P', { id: 5, name: 'My report' });
+      service.save(report);
+      service.save(report);
+      expect(names).toEqual(['My_report.html', 'My_report.html']);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails with the reason the server gave', async () => {
+      answer(new Response(JSON.stringify({ message: 'Report "X" failed: no goal named Y' }), { status: 422 }));
+      await expect(service.generate('P', { id: 5, name: 'X' })).rejects.toMatchObject({ status: 422, serverMessage: 'Report "X" failed: no goal named Y' });
+    });
+  });
+
+  it('runFailure() says why a run failed, or that nothing said why (#636)', () => {
+    expect(runFailure(new ReportRunError(422, 'Report "X (2)" failed: no goal named Y'), 'X (2)')).toBe('no goal named Y');
+    expect(runFailure(new ReportRunError(400, 'The parameter tag must be given once.'), 'X')).toBe('The parameter tag must be given once.');
+    expect(runFailure(new ReportRunError(500, null), 'X')).toContain("didn't say why");
+    expect(runFailure(new TypeError('Failed to fetch'), 'X')).toContain("didn't get an answer");
   });
 });

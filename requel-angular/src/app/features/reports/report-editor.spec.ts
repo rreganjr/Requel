@@ -11,6 +11,8 @@ const MOCK_REPORT = {
   id: 7, version: 0, name: 'Requirements Doc', text: '<xsl:stylesheet>...</xsl:stylesheet>'
 };
 
+const FILE = { blob: new Blob(['x']), fileName: 'Requirements_Doc.html' };
+
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('ReportEditorComponent', () => {
@@ -19,7 +21,8 @@ describe('ReportEditorComponent', () => {
     getReport: ReturnType<typeof vi.fn>;
     saveReport: ReturnType<typeof vi.fn>;
     deleteReport: ReturnType<typeof vi.fn>;
-    downloadReport: ReturnType<typeof vi.fn>;
+    generate: ReturnType<typeof vi.fn>;
+    save: ReturnType<typeof vi.fn>;
   };
   let permissionServiceMock: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn>; canDelete: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,7 +37,8 @@ describe('ReportEditorComponent', () => {
       getReport: vi.fn().mockResolvedValue(MOCK_REPORT),
       saveReport: vi.fn().mockResolvedValue({ success: true, entity: MOCK_REPORT }),
       deleteReport: vi.fn().mockResolvedValue({ success: true }),
-      downloadReport: vi.fn().mockResolvedValue(undefined)
+      generate: vi.fn().mockResolvedValue(FILE),
+      save: vi.fn()
     };
     permissionServiceMock = {
       loadForProject: vi.fn().mockResolvedValue(undefined),
@@ -96,7 +100,7 @@ describe('ReportEditorComponent', () => {
     expect(reportServiceMock.getReport).toHaveBeenLastCalledWith('proj1', 7);
   });
 
-  it('#648: a new document goes to its key once saved', async () => {
+  it('#648: a new report goes to its key once saved', async () => {
     reportServiceMock.saveReport.mockResolvedValue({ success: true, entity: { ...MOCK_REPORT, entityKey: 'RP-7Q2K9M' } });
     fixture.detectChanges();
     await flush();
@@ -114,7 +118,7 @@ describe('ReportEditorComponent', () => {
       fixture.detectChanges();
       await flush();
       fixture.detectChanges();
-      expect(el.querySelector('h1')!.textContent).toContain('Document not found');
+      expect(el.querySelector('h1')!.textContent).toContain('Report not found');
       expect(el.querySelector('[data-testid="report-editor-not-found-list"]')!.getAttribute('href'))
         .toBe('/projects/proj1/reports');
       expect(el.querySelector('[data-testid="report-run"]')).toBeNull();
@@ -132,13 +136,101 @@ describe('ReportEditorComponent', () => {
     );
   });
 
-  it('onRun calls reportService.downloadReport', async () => {
-    paramMap$.next(convertToParamMap({ name: 'proj1', reportId: '7' }));
-    fixture.detectChanges();
-    await flush();
-    await comp.onRun();
-    expect(reportServiceMock.downloadReport).toHaveBeenCalledWith('proj1', 7, 'Requirements Doc');
-    expect(comp.running()).toBe(false);
+  // #636: the editor runs reports as the list does.
+  describe('running the saved template (#636)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const find = (testid: string) => document.querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+    async function open(over = {}): Promise<void> {
+      reportServiceMock.getReport.mockResolvedValue({ ...MOCK_REPORT, ...over });
+      document.body.appendChild(el());
+      paramMap$.next(convertToParamMap({ name: 'proj1', reportId: '7' }));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+    }
+    async function run(): Promise<void> {
+      find('report-run')!.querySelector('button')!.click();
+      await flush();
+      fixture.detectChanges();
+    }
+    afterEach(() => el().remove());
+
+    it('downloads a report without parameters at once, and leaves unsaved edits as they are', async () => {
+      await open();
+      expect(find('report-run')!.textContent).toContain('Run & download');
+      expect(find('report-saved-note')).toBeNull();
+      fill('Not saved yet', '<xsl:edited/>');
+      fixture.componentRef.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      expect(find('report-saved-note')!.textContent).toContain('uses the saved template');
+      await run();
+      expect(reportServiceMock.generate).toHaveBeenCalledExactlyOnceWith('proj1', expect.objectContaining({ id: 7, name: 'Requirements Doc' }));
+      expect(reportServiceMock.save).toHaveBeenCalledExactlyOnceWith(FILE);
+      expect(comp.form.getRawValue()).toEqual({ name: 'Not saved yet', text: '<xsl:edited/>' });
+      expect(comp.form.dirty).toBe(true);
+      expect(reportServiceMock.saveReport).not.toHaveBeenCalled();
+      expect(comp.running()).toBe(false);
+    });
+
+    it('asks for the parameters of one that has them, in the same drawer as the list', async () => {
+      await open({ parameters: ['audience'] });
+      expect(find('report-run')!.textContent).toContain('Configure run');
+      fill('Not saved yet');
+      await run();
+      expect(reportServiceMock.generate).not.toHaveBeenCalled();
+      expect(find('report-run-name')!.textContent).toBe('Requirements Doc');
+      expect(find('report-run-saved-note')).not.toBeNull();
+      find('report-run-cancel')!.querySelector('button')!.click();
+      await flush();
+      fixture.detectChanges();
+      expect(find('report-run-drawer')).toBeNull();
+    });
+
+    it('says why a run failed, and tries again', async () => {
+      reportServiceMock.generate.mockRejectedValueOnce(new ReportRunError(422,
+        'Report "Requirements Doc" failed: The report references step STP_9, which is not in the project.'));
+      await open();
+      await run();
+      expect(find('report-run-failed')!.textContent).toContain('The report references step STP_9, which is not in the project.');
+      expect(comp.errorMessage()).toBeNull();
+      find('report-run-failed-retry')!.querySelector('button')!.click();
+      await flush();
+      fixture.detectChanges();
+      expect(find('report-run-failed')).toBeNull();
+      expect(reportServiceMock.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('drops why a run failed once the template is saved', async () => {
+      reportServiceMock.generate.mockRejectedValueOnce(new ReportRunError(422, 'The template is not valid.'));
+      await open();
+      await run();
+      expect(find('report-run-failed')).not.toBeNull();
+      fill('Requirements Doc', '<xsl:fixed/>');
+      await comp.onSave();
+      fixture.detectChanges();
+      expect(find('report-run-failed')).toBeNull();
+    });
+
+    it("doesn't save a file for a project that was left, and still does for one that wasn't", async () => {
+      let answer!: (file: unknown) => void;
+      reportServiceMock.generate.mockImplementation(() => new Promise(r => { answer = r; }));
+      await open();
+      await run();
+      paramMap$.next(convertToParamMap({ name: 'proj1', reportId: 'new' }));
+      await flush();
+      answer(FILE);
+      await flush();
+      expect(reportServiceMock.save).toHaveBeenCalledTimes(1);
+      paramMap$.next(convertToParamMap({ name: 'proj1', reportId: '7' }));
+      await flush();
+      fixture.detectChanges();
+      await run();
+      paramMap$.next(convertToParamMap({ name: 'proj2', reportId: 'new' }));
+      await flush();
+      answer(FILE);
+      await flush();
+      expect(reportServiceMock.save).toHaveBeenCalledTimes(1);
+    });
   });
 
   // #185: the edit route renders before the detail GET resolves, so the reset had a window to
@@ -163,7 +255,7 @@ describe('ReportEditorComponent', () => {
 
     expect(comp.form.controls.name.value).toBe('Typed while loading');
     expect(comp.form.dirty).toBe(true);
-    // Server state still landed, so the editor knows which document it is holding.
+    // Server state still landed, so the editor knows which report it is holding.
     expect(comp.report()?.id).toBe(7);
     expect(comp.reportId()).toBe(7);
   });
@@ -171,7 +263,7 @@ describe('ReportEditorComponent', () => {
   // Guards the ordering inside onSave: the post-save refetch has to run against a form already
   // marked pristine, or the #185 guard makes loadReport skip its own result. term-editor had a
   // test for this; report-editor did not.
-  it('marks the form pristine after a successful save of an existing document', async () => {
+  it('marks the form pristine after a successful save of an existing report', async () => {
     paramMap$.next(convertToParamMap({ name: 'proj1', reportId: '7' }));
     fixture.detectChanges();
     await flush();
@@ -235,28 +327,8 @@ describe('ReportEditorComponent', () => {
       expect(el().querySelector('[data-testid="report-bundled-hint"]')).toBeNull();
     });
 
-    it('keeps the generic message when the server gave no reason', async () => {
-      reportServiceMock.downloadReport.mockRejectedValue(new ReportRunError(500, null));
-      paramMap$.next(convertToParamMap({ name: 'proj1', reportId: '7' }));
-      fixture.detectChanges();
-      await flush();
-      await comp.onRun();
-      expect(comp.errorMessage()).toBe('Failed to generate report.');
-    });
-
-    it('shows the server\'s reason when a run fails', async () => {
-      reportServiceMock.downloadReport.mockRejectedValue(new ReportRunError(422,
-        'Report "Requirements Doc" failed: The report references step STP_9, which is not in the project.'));
-      paramMap$.next(convertToParamMap({ name: 'proj1', reportId: '7' }));
-      fixture.detectChanges();
-      await flush();
-      await comp.onRun();
-      expect(comp.errorMessage()).toBe(
-        'Report "Requirements Doc" failed: The report references step STP_9, which is not in the project.');
-    });
-
     // The create route never loads, so the gate has to be resolved synchronously in ngOnInit -
-    // otherwise a new document sits behind the skeleton forever.
+    // otherwise a new report sits behind the skeleton forever.
     it('renders the create form immediately, with no skeleton', async () => {
       fixture.detectChanges();
       await flush();
@@ -312,7 +384,7 @@ describe('ReportEditorComponent', () => {
   });
 
   describe('reactive form (issue #132)', () => {
-    it('loads the document into the form and leaves it pristine', async () => {
+    it('loads the report into the form and leaves it pristine', async () => {
       paramMap$.next(convertToParamMap({ name: 'proj1', reportId: '7' }));
       fixture.detectChanges();
       await flush();

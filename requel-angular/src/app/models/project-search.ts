@@ -68,8 +68,8 @@ export const SEARCH_TYPES: readonly { type: string; label: string; one: string }
   { type: 'SolutionElement', label: 'Solution elements', one: 'element' },
   { type: 'ModelRelationship', label: 'Relationships', one: 'relationship' },
   { type: 'Stakeholder', label: 'Stakeholders', one: 'stakeholder' },
-  // #648: a document is found only by its key.
-  { type: 'ReportGenerator', label: 'Documents', one: 'document' },
+  // #648: a report is found only by its key.
+  { type: 'ReportGenerator', label: 'Reports', one: 'report' },
   { type: 'Issue', label: 'Issues', one: 'issue' },
 ];
 

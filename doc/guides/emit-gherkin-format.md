@@ -80,7 +80,7 @@ as Gherkin (starting with `Feature:`, `Rule:`, `Background:`, `Scenario:`, `Scen
 
 ## Running it
 
-- **UI:** the project's Documents page; **Run** on Gherkin Features asks for the tag.
+- **UI:** the project's Reports page; **Configure run** on Gherkin Features asks for the tag.
 - **REST:** `GET /api/projects/{name}/reports/{id}/run?tag=smoke`, with the report's id or key
   (`RP-...`).
 - **Gateway, MCP and CLI:** the `runReport` read, by id, key (`RP-...`), built-in key or name:

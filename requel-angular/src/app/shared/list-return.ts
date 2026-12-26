@@ -32,7 +32,7 @@ const LIST_LABELS: ReadonlyMap<string, string> = new Map([
   ['scenarios', 'Scenarios'],
   ['steps', 'Steps'],
   ['terms', 'Terms'],
-  ['reports', 'Documents'],
+  ['reports', 'Reports'],
   ['baselines', 'Baseline history'],
   ['open-issues', 'Open issues'],
   // #638: the Assistants page's AI definitions tab.

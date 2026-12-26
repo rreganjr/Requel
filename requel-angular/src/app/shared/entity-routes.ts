@@ -62,7 +62,7 @@ const ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
   UserStakeholder: 'Stakeholder',
   NonUserStakeholder: 'Stakeholder',
   GlossaryTerm: 'Glossary term',
-  ReportGenerator: 'Document',
+  ReportGenerator: 'Report',
   SolutionElement: 'Solution element',
   ModelRelationship: 'Relationship',
 };

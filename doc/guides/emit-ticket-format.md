@@ -102,7 +102,7 @@ external documents.
   ([#496](https://github.com/rreganjr/Requel/issues/496)), except the two Requel sets:
   `projectVersion` and `generatedAt` (the run time, ISO-8601 UTC, #512). Callers set them
   with the run URL's query parameters, the MCP `runReport` tool's `parameters` and the CLI's
-  `--param name=value`. The report list shows each one in the run dialog. A run with one the template doesn't declare, one
+  `--param name=value`. The Reports page asks for each one in the Configure run drawer. A run with one the template doesn't declare, one
   given twice, more than 16, or a value over 200 characters is a 400 naming it.
 - **Stale.** An exported annotation carries `staleOn`: the ids of the entities it is stale on
   ([#270](https://github.com/rreganjr/Requel/issues/270)). It is export-only, and import ignores

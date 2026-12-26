@@ -50,7 +50,7 @@ const ITEMS: Readonly<Record<string, PermissionItem>> = {
   Project: { one: 'Project', many: 'Project', group: 'project' },
   Stakeholder: { one: 'Stakeholder', many: 'Stakeholders', group: 'project' },
   Annotation: { one: 'Note or issue', many: 'Notes and issues', group: 'project' },
-  ReportGenerator: { one: 'Document', many: 'Documents', group: 'project' },
+  ReportGenerator: { one: 'Report', many: 'Reports', group: 'project' },
   // #264
   AssistantDefinition: { one: 'AI definition', many: 'AI definitions', group: 'project' },
 };

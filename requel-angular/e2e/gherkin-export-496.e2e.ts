@@ -21,10 +21,10 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures/auth';
 import { createProject, deleteProject } from './fixtures/api-helper';
-import { ReportListPage } from './pages/ReportEditorPage';
+import { ReportListPage, ReportRunDrawer } from './pages/ReportEditorPage';
 
-// #496: every project has the Gherkin Features generator. Running it from the document list asks
-// for its tag parameter, passes it on the run URL, and downloads a .feature file.
+// #496: every project has the Gherkin Features generator. Running it from the report list asks for its tag
+// parameter, passes it on the run URL, and gives a .feature file. #636: the file is downloaded from the drawer.
 
 const PROJECT_NAME = `e2e-gherkin-${Date.now()}`;
 const enc = encodeURIComponent(PROJECT_NAME);
@@ -45,27 +45,27 @@ test.describe('Gherkin export (#496)', () => {
     await listPage.goto(PROJECT_NAME);
 
     await listPage.runFromList('Gherkin Features');
-    const dialog = page.getByTestId('report-run-dialog');
-    await expect(dialog).toBeVisible();
-    await page.getByTestId('report-run-param-tag').fill('Smoke Test');
+    const drawer = new ReportRunDrawer(page);
+    await expect(page.getByLabel('Use case tag')).toBeVisible();
+    await drawer.fill('tag', 'Smoke Test');
 
     // The run's response gives the status and headers; the browser download is the file the
     // user gets, so its content is read from there (Playwright can't always read back the body
     // of a response the page consumed as a blob).
-    const [response, download] = await Promise.all([
+    const [response] = await Promise.all([
       page.waitForResponse(r => r.url().includes(`/api/projects/${enc}/reports/`)
         && r.url().includes('/run?tag=Smoke+Test')),
-      page.waitForEvent('download'),
-      page.getByTestId('report-run-submit').click(),
+      drawer.submit(),
     ]);
     expect(response.status()).toBe(200);
     const headers = await response.allHeaders();
     expect(headers['content-type'] ?? '', JSON.stringify(headers)).toContain('text/x-gherkin');
+    await expect(page.getByTestId('report-run-file')).toHaveText('Gherkin_Features.feature');
+    await expect(page.getByTestId('report-run-sent')).toContainText('Smoke Test');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('report-run-download').click()]);
     expect(download.suggestedFilename()).toBe('Gherkin_Features.feature');
     const feature = readFileSync(await download.path(), 'utf-8');
     expect(feature, JSON.stringify(feature)).toContain('@smoke-test\nFeature: ');
-    await expect(dialog).not.toBeVisible();
-    await expect(page.getByTestId('report-list-run-error')).not.toBeVisible();
 
     await page.close();
   });
@@ -81,7 +81,7 @@ test.describe('Gherkin export (#496)', () => {
       listPage.runFromList('Ticket (Markdown)'),
     ]);
     expect(response.status()).toBe(200);
-    await expect(page.getByTestId('report-run-dialog')).not.toBeVisible();
+    await expect(page.getByTestId('report-run-drawer')).not.toBeVisible();
 
     await page.close();
   });

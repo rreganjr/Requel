@@ -20,11 +20,13 @@
  */
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { ReportGeneratorDto } from '../models/report';
 import { CommandService } from './command.service';
 import { AuthService } from './auth.service';
 import { projectApiUrl } from './api-url';
+import { saveBlob } from './download';
 import { ItemRef } from '../shared/entity-routes';
 
 /**
@@ -37,6 +39,30 @@ export class ReportRunError extends Error {
     super(serverMessage ?? `Report generation failed: ${status}`);
     this.name = 'ReportRunError';
   }
+}
+
+/** #636: a report as it was generated: the file and the name the server gave it. */
+export interface GeneratedReport {
+  blob: Blob;
+  fileName: string;
+}
+
+/**
+ * #636: why a run failed, for the user: the server's reason when it gave one, without the "Report X failed:"
+ * it starts with, since the message is shown with its report.
+ */
+export function runFailure(error: unknown, reportName: string): string {
+  if (!(error instanceof ReportRunError)) return "Requel didn't get an answer. Check your connection, then try again.";
+  const reason = error.serverMessage;
+  const prefix = `Report "${reportName}" failed: `;
+  return !reason ? "The server didn't say why. Try again."
+    : reason.startsWith(prefix) ? reason.slice(prefix.length) : reason;
+}
+
+/** #636: whether a page of this project is open, for a file that is ready after the page it was asked from was left. */
+export function isInProject(router: Router, projectName: string): boolean {
+  const [section, name] = router.parseUrl(router.url).root.children['primary']?.segments ?? [];
+  return section?.path === 'projects' && name?.path === projectName;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -64,8 +90,7 @@ export class ReportService {
   }
 
   /**
-   * Trigger a browser download of the generated report.
-   * Uses native fetch to include the Bearer token, then creates a Blob URL.
+   * Runs a report and gives back the file, without saving it. Uses native fetch with the Bearer token.
    *
    * #275: the file name (and so its extension — `.md` for the ticket generator, `.html` for the
    * HTML one) comes from the server's Content-Disposition. A failed run throws an Error carrying
@@ -74,23 +99,23 @@ export class ReportService {
    * #496: `params` are the generator's own parameters (the Gherkin generator's `tag`); blank ones
    * are left off, so the generator's default applies.
    */
-  async downloadReport(projectName: string, reportId: number, reportName: string,
-                       params: Record<string, string> = {}): Promise<void> {
+  async generate(projectName: string, report: Pick<ReportGeneratorDto, 'id' | 'name'>,
+                 params: Record<string, string> = {}): Promise<GeneratedReport> {
     const token = this.authService.token();
-    const url = projectApiUrl(projectName, 'reports', reportId, 'run') + ReportService.query(params);
+    const url = projectApiUrl(projectName, 'reports', report.id, 'run') + ReportService.query(params);
     const response = await fetch(url, {
       headers: token ? { 'Authorization': `Bearer ${token}` } : {}
     });
     if (!response.ok) {
       throw new ReportRunError(response.status, await ReportService.failureMessage(response));
     }
-    const blob = await response.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = ReportService.fileName(response.headers.get('Content-Disposition'), reportName);
-    a.click();
-    URL.revokeObjectURL(blobUrl);
+    return { blob: await response.blob(),
+      fileName: ReportService.fileName(response.headers.get('Content-Disposition'), report.name) };
+  }
+
+  /** #636: starts the browser's download of a report already generated. */
+  save(report: GeneratedReport): void {
+    saveBlob(report.blob, report.fileName);
   }
 
   /** #496: the non-blank parameters as a query string, "" for none. */

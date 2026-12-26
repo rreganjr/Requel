@@ -24,7 +24,7 @@ import { createActor, createProject, deleteProject } from './fixtures/api-helper
 import { ReportListPage } from './pages/ReportEditorPage';
 
 
-// #579: every project has the AGENTS generator. It takes no parameters, so Run downloads
+// #579: every project has the AGENTS generator. It takes no parameters, so Run & download gives
 // AGENTS.md at once, ready to drop in a code repository.
 
 const PROJECT_NAME = `e2e-agents-${Date.now()}`;
