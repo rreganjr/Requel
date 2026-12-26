@@ -31,9 +31,11 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.rreganjr.requel.project.DomainAddResult;
 import com.rreganjr.requel.project.DomainApplier;
+import com.rreganjr.requel.project.DomainDrafts;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.service.api.dto.AddDomainInput;
 import com.rreganjr.requel.service.api.dto.AddDomainResultDto;
+import com.rreganjr.requel.service.api.dto.DiscardDomainDraftInput;
 import com.rreganjr.requel.service.api.dto.HideDomainInput;
 import com.rreganjr.requel.service.api.dto.HideDomainResultDto;
 import com.rreganjr.requel.project.DomainLoadResult;
@@ -41,6 +43,9 @@ import com.rreganjr.requel.project.DomainLoader;
 import com.rreganjr.requel.service.api.CommandRegistry;
 import com.rreganjr.requel.service.api.dto.DomainLoadResultDto;
 import com.rreganjr.requel.service.api.dto.LoadDomainInput;
+import com.rreganjr.requel.service.api.dto.PublishDomainDraftInput;
+import com.rreganjr.requel.service.api.dto.RebaseDomainDraftInput;
+import com.rreganjr.requel.service.api.dto.SaveDomainDraftInput;
 
 /**
  * #514: registers LoadDomain.
@@ -55,13 +60,15 @@ public class DomainCommandRegistrar {
 	private final DomainLoader loader;
 	private final DomainApplier applier;
 	private final ProjectRepository projectRepository;
+	private final DomainDrafts drafts;
 
 	public DomainCommandRegistrar(CommandRegistry registry, DomainLoader loader, DomainApplier applier,
-			ProjectRepository projectRepository) {
+			ProjectRepository projectRepository, DomainDrafts drafts) {
 		this.registry = registry;
 		this.loader = loader;
 		this.applier = applier;
 		this.projectRepository = projectRepository;
+		this.drafts = drafts;
 	}
 
 	@PostConstruct
@@ -89,6 +96,31 @@ public class DomainCommandRegistrar {
 					HideDomainCommand hide = (HideDomainCommand) cmd;
 					return new HideDomainResultDto(hide.getDomainKey(), hide.isHidden(), hide.isChanged());
 				});
+
+		// #646: a domain's draft
+		registry.registerWithBuilder("SaveDomainDraft", SaveDomainDraftInput.class,
+				(SaveDomainDraftInput input) -> new DomainDraftCommand(input.domainKey(), input.revision(),
+						user -> DomainDraftQueryService.toDto(drafts.save(input.domainKey(), input.revision(),
+								input.baseVersion(), input.content(), user))),
+				DomainCommandRegistrar::draftResult);
+		registry.registerWithBuilder("DiscardDomainDraft", DiscardDomainDraftInput.class,
+				(DiscardDomainDraftInput input) -> new DomainDraftCommand(input.domainKey(), input.revision(), user -> {
+					drafts.discard(input.domainKey(), input.revision());
+					return null;
+				}), DomainCommandRegistrar::draftResult);
+		registry.registerWithBuilder("RebaseDomainDraft", RebaseDomainDraftInput.class,
+				(RebaseDomainDraftInput input) -> new DomainDraftCommand(input.domainKey(), input.revision(),
+						user -> DomainDraftQueryService.toDto(drafts.rebase(input.domainKey(), input.revision(),
+								input.version(), user))),
+				DomainCommandRegistrar::draftResult);
+		registry.registerWithBuilder("PublishDomainDraft", PublishDomainDraftInput.class,
+				(PublishDomainDraftInput input) -> new DomainDraftCommand(input.domainKey(), input.revision(),
+						user -> toDto(drafts.publish(input.domainKey(), input.revision(), input.decisions(), user))),
+				DomainCommandRegistrar::draftResult);
+	}
+
+	private static Object draftResult(Object command) {
+		return ((DomainDraftCommand) command).getResult();
 	}
 
 	static AddDomainResultDto toDto(DomainAddResult result) {

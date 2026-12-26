@@ -53,6 +53,9 @@ import javax.xml.stream.XMLStreamReader;
  * file), and a ref to a step is refused: a step comes with its scenario; so is a ref to an
  * option's {@code id} (#515);</li>
  * <li>a use case needs a {@code primaryActorRef};</li>
+ * <li>every entity but a relationship needs a name, and no two of one type share it, whatever its
+ * case; steps and scenarios count as one type. A question and an option need text, and their ids fit
+ * the column they are kept in (#646): the server couldn't store the file otherwise;</li>
  * <li>a step whose actor role is {@code NAMED} names an actor that each use case reaching its
  * scenario has as its primary actor or lists in its {@code actors} (#609): otherwise a project
  * started from the domain gets an "actor not associated to the use case" issue on the step;</li>
@@ -91,6 +94,13 @@ public final class DomainFileChecker {
 			"CONTAINER", Set.of("SYSTEM"),
 			"COMPONENT", Set.of("CONTAINER"),
 			"MODULE", Set.of("COMPONENT", "MODULE"));
+
+	/** #646: what each entity element is called, and the ones that can't share a name. */
+	private static final Map<String, String> NAMED = Map.of("term", "glossary term", "goal", "goal", "actor",
+			"actor", "story", "story", "scenario", "scenario", "step", "step", "usecase", "use case");
+
+	/** #646: the length of the column a question's or an option's id is kept in. */
+	private static final int REF_MAX = 100;
 
 	/** #645: the length of the technology columns, which the schema doesn't limit. */
 	private static final int TECHNOLOGY_MAX = 255;
@@ -164,6 +174,8 @@ public final class DomainFileChecker {
 		final int line;
 		String text;
 		int options;
+		int optionLine;
+		boolean optionHasText = true;
 
 		Question(int line) {
 			this.line = line;
@@ -190,6 +202,8 @@ public final class DomainFileChecker {
 		Map<String, ElementRead> elements = new HashMap<>(); // #645
 		Set<String> systemNames = new HashSet<>();
 		Set<String> stakeholderNames = new HashSet<>();
+		// #646: each name's element, by table: steps are in the scenarios' one
+		Map<String, Map<String, String>> names = new HashMap<>();
 		List<RelationshipRead> relationships = new ArrayList<>();
 		boolean wellFormed = true;
 		try {
@@ -208,6 +222,8 @@ public final class DomainFileChecker {
 				int stakeholderLine = 0;
 				String stakeholderId = null;
 				boolean stakeholderNamed = false;
+				int entityLine = 0; // #646
+				boolean entityNamed = false;
 				while (reader.hasNext()) {
 					int event = reader.next();
 					if (event == XMLStreamConstants.START_ELEMENT) {
@@ -225,6 +241,8 @@ public final class DomainFileChecker {
 								entityTypes.put(id.trim(), name);
 							}
 							entity = id == null ? null : id.trim();
+							entityLine = line;
+							entityNamed = false;
 							stepRole = name.equals("step") ? reader.getAttributeValue(null, "actorRole") : null;
 							if (name.equals("usecase") && entity != null) {
 								useCase = new UseCaseRead(entity);
@@ -237,6 +255,17 @@ public final class DomainFileChecker {
 								useCaseLine = line;
 								useCaseHasActor = false;
 							}
+						}
+						if (name.equals("name") && NAMED.containsKey(parent) && path.size() == 3) {
+							String entityName = reader.getElementText().trim();
+							entityNamed = !entityName.isEmpty();
+							String other = !entityNamed ? null : names.computeIfAbsent(parent.equals("step") ? "scenario"
+									: parent, k -> new HashMap<>()).putIfAbsent(entityName.toLowerCase(Locale.ROOT), parent);
+							if (other != null) {
+								problems.add(new DomainProblem(entityLine, "there is already a " + NAMED.get(other)
+										+ " named \"" + entityName + "\" in the domain"));
+							}
+							continue;
 						}
 						// #645: solution elements nest, so they are read at any depth of their section.
 						if (name.equals("solutionElement") && path.contains("solutionElements")) {
@@ -318,13 +347,17 @@ public final class DomainFileChecker {
 						if (name.equals("question")
 								&& ("questions".equals(parent) || "option".equals(parent))) {
 							questions.push(new Question(line));
+							checkRefLength(reader.getAttributeValue(null, "id"), line, "a question", problems);
 						}
 						if (name.equals("option") && "question".equals(parent) && !questions.isEmpty()) {
 							questions.peek().options++;
+							questions.peek().optionLine = line;
+							questions.peek().optionHasText = false;
 							optionText = null;
 							String id = reader.getAttributeValue(null, "id");
 							if (id != null) {
 								optionIds.add(id.trim()); // #515
+								checkRefLength(id, line, "an option", problems);
 							}
 						}
 						if (name.equals("text") && "question".equals(parent) && !questions.isEmpty()) {
@@ -335,6 +368,9 @@ public final class DomainFileChecker {
 						}
 						if (name.equals("text") && "option".equals(parent)) {
 							optionText = reader.getElementText().trim();
+							if (!questions.isEmpty()) {
+								questions.peek().optionHasText = !optionText.isEmpty();
+							}
 							continue;
 						}
 						if (name.equals("ref") && "adds".equals(parent)) {
@@ -353,6 +389,16 @@ public final class DomainFileChecker {
 							}
 							useCaseName = null;
 						}
+						if (NAMED.containsKey(name) && path.size() == 2 && !entityNamed
+								&& SECTIONS.getOrDefault(path.peek(), Set.of()).contains(name)) {
+							problems.add(new DomainProblem(entityLine, "the " + NAMED.get(name)
+									+ (entity == null ? "" : " '" + entity + "'") + " has no name"));
+						}
+						if (name.equals("option") && "question".equals(path.peek()) && !questions.isEmpty()
+								&& !questions.peek().optionHasText) {
+							problems.add(new DomainProblem(questions.peek().optionLine, "an option of the question \""
+									+ questions.peek().text + "\" has no text"));
+						}
 						if (name.equals("solutionElement") && element != null) {
 							checkElement(element, systemNames, problems);
 							element = element.parent;
@@ -364,6 +410,9 @@ public final class DomainFileChecker {
 						if (name.equals("question") && !questions.isEmpty()
 								&& ("questions".equals(path.peek()) || "option".equals(path.peek()))) {
 							Question question = questions.pop();
+							if (question.text == null || question.text.isEmpty()) {
+								problems.add(new DomainProblem(question.line, "a question has no text"));
+							}
 							if (question.options == 0) {
 								problems.add(new DomainProblem(question.line, "the question \""
 										+ question.text + "\" has no options; a question needs at least one"));
@@ -531,6 +580,12 @@ public final class DomainFileChecker {
 		}
 	}
 
+	private static void checkRefLength(String id, int line, String what, List<DomainProblem> problems) {
+		if (id != null && id.trim().length() > REF_MAX) {
+			problems.add(new DomainProblem(line, what + " has an id longer than " + REF_MAX + " characters"));
+		}
+	}
+
 	private static String trim(String value) {
 		return value == null ? null : value.trim();
 	}
@@ -539,6 +594,9 @@ public final class DomainFileChecker {
 	private static void checkRepeated(Question question, Deque<Question> questions,
 			List<DomainProblem> problems) {
 		String text = normalize(question.text);
+		if (text.isEmpty()) {
+			return; // reported as a question with no text
+		}
 		boolean first = true;
 		for (Question ancestor : questions) {
 			if (first) {

@@ -128,6 +128,9 @@
       <xs:element name="option" type="tns:domainOption" form="qualified" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="severity" type="tns:issueSeverity" use="required"/>
+    <!-- #646: names the question across versions, as an option's id names it. The domain editor
+         gives every question one. -->
+    <xs:attribute name="id" type="xs:ID" use="optional"/>
   </xs:complexType>
 
   <!-- An option: the entities it adds, by the id of their element above, and the questions it

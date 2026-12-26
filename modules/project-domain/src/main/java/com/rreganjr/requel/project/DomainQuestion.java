@@ -49,6 +49,13 @@ public interface DomainQuestion {
 	IssueSeverity getSeverity();
 
 	/**
+	 * #646: the question's {@code id} in the file, which names it across versions.
+	 *
+	 * @return the id, or null when the file gives it none
+	 */
+	String getQuestionRef();
+
+	/**
 	 * @return the question's options, in file order
 	 */
 	List<DomainOption> getOptions();

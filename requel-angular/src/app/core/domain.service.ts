@@ -21,13 +21,15 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { AnswerDecision, DomainContent, DomainDraftDto, DomainDraftReviewDto } from '../models/domain-draft';
 import { AddDomainResultDto, DomainDto, DomainSummaryDto, ProjectDomainDto } from '../models/domain';
 import { CommandService } from './command.service';
 import { CommandResult } from '../models/command';
 
 /**
- * #514: domains, browse-only. Loading one is the LoadDomain command (SystemAdmin, REST and CLI).
+ * #514: domains. Loading one from a file is the LoadDomain command (SystemAdmin, REST and CLI).
  * #516: adding one to a project, a project's domains, and hiding one (SystemAdmin).
+ * #646: editing one as a draft and publishing it (SystemAdmin).
  */
 @Injectable({ providedIn: 'root' })
 export class DomainService {
@@ -60,5 +62,44 @@ export class DomainService {
   /** #516: hide a domain from the project wizard and Add domain, or show it again (SystemAdmin). */
   setHidden(domainKey: string, hidden: boolean): Promise<CommandResult<unknown>> {
     return this.commands.execute('HideDomain', { domainKey, hidden });
+  }
+
+  /** #646: the domain's draft or, when it has none, what one would start from. */
+  draft(key: string): Promise<DomainDraftDto> {
+    return firstValueFrom(this.http.get<DomainDraftDto>(this.draftUrl(key)));
+  }
+
+  /** #646: the saved draft as the domain's page would show it. */
+  previewDraft(key: string): Promise<DomainDto> {
+    return firstValueFrom(this.http.get<DomainDto>(`${this.draftUrl(key)}/preview`));
+  }
+
+  /** #646: what publishing the saved draft would do. */
+  reviewDraft(key: string): Promise<DomainDraftReviewDto> {
+    return firstValueFrom(this.http.get<DomainDraftReviewDto>(`${this.draftUrl(key)}/review`));
+  }
+
+  /** #646: saves all of the draft. `revision` is the one the changes were made to; null makes the draft. */
+  saveDraft(domainKey: string, revision: string | null, baseVersion: number,
+            content: DomainContent): Promise<CommandResult<DomainDraftDto>> {
+    return this.commands.execute<DomainDraftDto>('SaveDomainDraft', { domainKey, revision, baseVersion, content });
+  }
+
+  discardDraft(domainKey: string, revision: string): Promise<CommandResult<unknown>> {
+    return this.commands.execute('DiscardDomainDraft', { domainKey, revision });
+  }
+
+  /** #646: keeps the draft after another version was loaded, to replace that one. */
+  rebaseDraft(domainKey: string, revision: string, version: number): Promise<CommandResult<DomainDraftDto>> {
+    return this.commands.execute<DomainDraftDto>('RebaseDomainDraft', { domainKey, revision, version });
+  }
+
+  publishDraft(domainKey: string, revision: string,
+               decisions: Record<string, AnswerDecision>): Promise<CommandResult<{ version: number }>> {
+    return this.commands.execute<{ version: number }>('PublishDomainDraft', { domainKey, revision, decisions });
+  }
+
+  private draftUrl(key: string): string {
+    return `/api/domains/${encodeURIComponent(key)}/draft`;
   }
 }

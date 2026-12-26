@@ -17,6 +17,12 @@
     <description>Project domain interfaces and value objects without persistence.</description>
 
     <dependencies>
+        <!-- #646: DomainDrafts reads and writes a domain file's content -->
+        <dependency>
+            <groupId>com.rreganjr.requel</groupId>
+            <artifactId>domain-format</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.rreganjr.requel</groupId>
             <artifactId>platform-core</artifactId>

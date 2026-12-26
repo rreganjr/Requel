@@ -60,15 +60,17 @@ public class DomainQuestionImpl implements DomainQuestion, Serializable {
 	private int ordinal;
 	private String text;
 	private IssueSeverity severity;
+	private String questionRef;
 	private List<DomainOption> options = new ArrayList<>();
 
 	public DomainQuestionImpl(DomainImpl domain, DomainOptionImpl parentOption, int ordinal,
-			String text, IssueSeverity severity) {
+			String text, IssueSeverity severity, String questionRef) {
 		this.domain = domain;
 		this.parentOption = parentOption;
 		this.ordinal = ordinal;
 		this.text = text;
 		this.severity = severity;
+		this.questionRef = questionRef;
 		domain.getQuestions().add(this);
 		if (parentOption != null) {
 			parentOption.getRaisedQuestions().add(this);
@@ -142,6 +144,16 @@ public class DomainQuestionImpl implements DomainQuestion, Serializable {
 
 	protected void setSeverity(IssueSeverity severity) {
 		this.severity = severity;
+	}
+
+	@Override
+	@Column(name = "question_ref", length = 100)
+	public String getQuestionRef() {
+		return questionRef;
+	}
+
+	protected void setQuestionRef(String questionRef) {
+		this.questionRef = questionRef;
 	}
 
 	@Override

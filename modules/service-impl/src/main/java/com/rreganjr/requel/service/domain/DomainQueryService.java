@@ -22,6 +22,7 @@ package com.rreganjr.requel.service.domain;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -131,7 +132,7 @@ public class DomainQueryService {
 		return result;
 	}
 
-	private boolean isSystemAdmin() {
+	boolean isSystemAdmin() {
 		CurrentUserResolver resolver = currentUser.getIfAvailable();
 		try {
 			User user = resolver == null ? null : resolver.resolveOrNull();
@@ -193,43 +194,22 @@ public class DomainQueryService {
 	}
 
 	private DomainEntitiesDto group(List<ProjectOrDomainEntity> entities) {
-		List<DomainEntityDto> goals = new ArrayList<>();
-		List<DomainEntityDto> actors = new ArrayList<>();
-		List<DomainEntityDto> stories = new ArrayList<>();
-		List<DomainEntityDto> useCases = new ArrayList<>();
-		List<DomainEntityDto> scenarios = new ArrayList<>();
-		List<DomainEntityDto> terms = new ArrayList<>();
-		List<DomainEntityDto> stakeholders = new ArrayList<>();
-		List<DomainEntityDto> elements = new ArrayList<>();
-		List<DomainEntityDto> relationships = new ArrayList<>();
-		for (ProjectOrDomainEntity entity : entities) {
-			DomainEntityDto dto = entity(entity);
-			if (entity instanceof Goal) {
-				goals.add(dto);
-			} else if (entity instanceof Actor) {
-				actors.add(dto);
-			} else if (entity instanceof Story) {
-				stories.add(dto);
-			} else if (entity instanceof UseCase) {
-				useCases.add(dto);
-			} else if (entity instanceof Scenario) {
-				scenarios.add(dto);
-			} else if (entity instanceof GlossaryTerm) {
-				terms.add(dto);
-			} else if (entity instanceof NonUserStakeholder) {
-				stakeholders.add(dto);
-			} else if (entity instanceof SolutionElement) {
-				elements.add(dto);
-			} else if (entity instanceof ModelRelationship) {
-				relationships.add(dto);
-			}
+		return byType(entities.stream().map(this::entity).toList());
+	}
+
+	/** Entities in a list for each type, each by name. */
+	static DomainEntitiesDto byType(List<DomainEntityDto> entities) {
+		Map<DomainEntityType, List<DomainEntityDto>> lists = new EnumMap<>(DomainEntityType.class);
+		for (DomainEntityType type : DomainEntityType.values()) {
+			lists.put(type, new ArrayList<>());
 		}
-		for (List<DomainEntityDto> list : List.of(goals, actors, stories, useCases, scenarios, terms,
-				stakeholders, elements, relationships)) {
-			list.sort(Comparator.comparing(DomainEntityDto::name, String.CASE_INSENSITIVE_ORDER));
-		}
-		return new DomainEntitiesDto(goals, actors, stories, useCases, scenarios, terms, stakeholders,
-				elements, relationships);
+		entities.forEach(entity -> lists.get(DomainEntityType.valueOf(entity.type())).add(entity));
+		lists.values().forEach(list -> list.sort(Comparator.comparing(DomainEntityDto::name, String.CASE_INSENSITIVE_ORDER)));
+		return new DomainEntitiesDto(lists.get(DomainEntityType.GOAL), lists.get(DomainEntityType.ACTOR),
+				lists.get(DomainEntityType.STORY), lists.get(DomainEntityType.USE_CASE),
+				lists.get(DomainEntityType.SCENARIO), lists.get(DomainEntityType.GLOSSARY_TERM),
+				lists.get(DomainEntityType.STAKEHOLDER), lists.get(DomainEntityType.SOLUTION_ELEMENT),
+				lists.get(DomainEntityType.MODEL_RELATIONSHIP));
 	}
 
 	private DomainEntityDto entity(ProjectOrDomainEntity entity) {

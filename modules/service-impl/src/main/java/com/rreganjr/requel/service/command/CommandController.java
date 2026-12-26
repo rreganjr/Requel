@@ -157,6 +157,10 @@ public class CommandController {
                     .body(ErrorResponse.of(
                             com.rreganjr.requel.project.DomainVersionChangedException.CODE,
                             e.getMessage()));
+        } catch (com.rreganjr.requel.project.DomainDraftConflictException e) {
+            // #646: its own codes, so the domain editor can say what to look at first.
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of(e.getCode(), e.getMessage()));
         } catch (EntityValidationException e) {
             // Entity-flush violations carry JPA entity property names; translate them to the input
             // DTO's field names so the Angular form can route them to the right control (#176).

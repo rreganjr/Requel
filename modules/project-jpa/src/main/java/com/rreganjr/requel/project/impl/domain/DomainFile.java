@@ -40,8 +40,8 @@ final class DomainFile {
 
 	static final String NS = "http://www.rreganjr.com/requel";
 
-	/** A question as written: its severity, text and options. */
-	record QuestionDraft(String severity, String text, List<OptionDraft> options) {
+	/** A question as written: its id (#646, null when it has none), severity, text and options. */
+	record QuestionDraft(String id, String severity, String text, List<OptionDraft> options) {
 	}
 
 	/**
@@ -142,6 +142,8 @@ final class DomainFile {
 	}
 
 	private static QuestionDraft readQuestion(XMLStreamReader reader) throws XMLStreamException {
+		String id = reader.getAttributeValue(null, "id");
+		id = id == null || id.isBlank() ? null : id.trim();
 		String severity = reader.getAttributeValue(null, "severity");
 		String text = null;
 		List<OptionDraft> options = new ArrayList<>();
@@ -159,7 +161,7 @@ final class DomainFile {
 			default -> skip(reader);
 			}
 		}
-		return new QuestionDraft(severity, text, options);
+		return new QuestionDraft(id, severity, text, options);
 	}
 
 	private static OptionDraft readOption(XMLStreamReader reader) throws XMLStreamException {

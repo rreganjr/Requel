@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { AuthService } from '../../core/auth.service';
 import { DomainService } from '../../core/domain.service';
 import { webDomain } from './testing/domains';
 import { DomainViewComponent } from './domain-view';
@@ -56,5 +58,22 @@ describe('DomainViewComponent (#514, #644)', () => {
     harness.detectChanges();
     expect(find('domain-error')).toBeNull();
     expect(find('domain-preview')).not.toBeNull();
+  });
+
+  it('offers a system administrator the editor, and says when a version was just published (#646)', async () => {
+    const roles = signal(['ProjectUserRole']);
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: 'domains/:key', component: DomainViewComponent }]),
+      { provide: DomainService, useValue: { get: () => Promise.resolve(webDomain()) } },
+      { provide: AuthService, useValue: { user: () => ({ username: 'u', roles: roles() }) } }] });
+    const harness = await RouterTestingHarness.create();
+    await TestBed.inject(Router).navigate(['/domains/web'], { state: { publishedVersion: 3 } });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const find = (testid: string) => harness.routeNativeElement!.querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+    expect(find('domain-edit')).toBeNull();
+    expect(find('domain-published')?.textContent).toBe('Version 3 is published.');
+    roles.set(['SystemAdminUserRole']);
+    harness.detectChanges();
+    expect(find('domain-edit')?.getAttribute('href')).toBe('/domains/web/edit');
   });
 });

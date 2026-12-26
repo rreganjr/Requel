@@ -155,6 +155,9 @@ public class GatewayPolicyConfig {
             // with the risk said where they do it; never driven by an external client.
             "CreateAssistantDefinition", "EditAssistantDefinition", "ForkAssistantDefinition",
             "RevertAssistantDefinition", "DeleteAssistantDefinition",
+            // Domain drafts (#646): the app's editor for a domain. An external client writes the
+            // file and loads it with LoadDomain.
+            "SaveDomainDraft", "DiscardDomainDraft", "RebaseDomainDraft", "PublishDomainDraft",
             // File transfer / generation (not plain JSON commands)
             "ImportProject", "ExportProject", "GenerateReport",
             // Assistant and structural-internal commands: authorized (by inheritance, or as

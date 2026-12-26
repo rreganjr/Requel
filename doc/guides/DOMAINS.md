@@ -2,9 +2,11 @@
 
 A **domain** is a starter for a kind of project, such as a web shop: the goals, actors, stories,
 use cases and glossary terms most projects of that kind need, the solution they usually have and the
-people it concerns, and questions whose answers each add more of them. Domains are written as XML files and loaded into Requel; in the app they are
-browse-only (Domains, in the sidebar). This guide is enough to write one, by hand or with an AI,
-without reading the code.
+people it concerns, and questions whose answers each add more of them. Domains are written as XML
+files and loaded into Requel. Everyone can browse the loaded ones in the app (Domains, in the
+sidebar), and a system administrator can change one there and publish it as its next version (see
+"Editing a domain in the app"). This guide is enough to write a file, by hand or with an AI, without
+reading the code.
 
 The schema is [`doc/samples/domain.xsd`](../samples/domain.xsd), published at
 `https://rreganjr.github.io/Requel/integration/2.1/domain.xsd`. It includes `project.xsd` and
@@ -17,7 +19,8 @@ a project export.
 2. Check it: `requel domain validate my-domain.xml` (offline; no server or login).
 3. Load it: a system administrator runs `requel domain load my-domain.xml`, or puts it in
    `domains/` on the server's classpath to load at startup.
-4. To change it, raise its version and load it again: the new version replaces the old.
+4. To change it, raise its version and load it again: the new version replaces the old. Or edit it in
+   the app and publish.
 5. Use it: start from it in the New project wizard, or **Add a domain** on a project's overview
    (`AddDomain`).
 
@@ -130,6 +133,7 @@ keys and start as drafts.
 | Part | Meaning |
 |---|---|
 | `severity` attribute | `LOW`, `MEDIUM` or `HIGH`: the severity of the issue it becomes. |
+| `id` attribute (optional) | Names the question across versions, as an option's `id` names it: unique in the file, and at most 100 characters. The app's editor gives every question one. (#646) |
 | `<text>` | The question. |
 | `<option>` (one or more) | The answers. |
 
@@ -300,14 +304,16 @@ applies, without a server, and prints `FILE:LINE: message` for each problem (exi
 | A relationship in the base set with an end an answer adds | `the relationship 'ID' is in the base set, but an answer adds its end 'ID'; …` |
 | A relationship between two actors, an element and itself or one inside it, or a second one in the same direction | `the relationship 'ID' joins two actors`, `… to itself`, `… one of which is inside the other`, `… there is one per direction` |
 | A solution element in the wrong place, with a name beside it already, or external but not a system | `the solution element "…" is a CONTAINER, which sits in a SYSTEM` and the like |
-| A stakeholder or solution element with no name | `the stakeholder 'ID' has no name` |
-| Two stakeholders with the same name | `there is already a stakeholder named "…" in the domain` |
+| An entity with no name (a relationship has none to give) | `the stakeholder 'ID' has no name` |
+| Two entities of one type with the same name, whatever its case; a step and a scenario count as one type | `there is already a stakeholder named "…" in the domain` |
 | A `<technology>` over 255 characters | `the solution element "…": its technology is longer than 255 characters` |
 | A ref to a step | `the option "…" adds the step 'ID'; add its scenario instead` |
 | A ref to an option's `id` | `the option "…" adds the option 'ID'` |
 | A use case with no primary actor | `the use case 'ID' has no primaryActorRef` |
 | A step with a named actor that its use case doesn't have | `the step 'ID' names the actor 'ID', which the use case 'ID' … neither has as its primary actor nor lists in its actors` (at the step's `actorRef`). A step whose `actorRole` is `NAMED` must name the primary actor or one of the `<actors>` of every use case that reaches its scenario; otherwise a project started from the domain gets an "actor … is not associated to the use case" issue on the step. (#609) |
 | A question with no options | `the question "…" has no options` |
+| A question or an option with no text | `a question has no text`, `an option of the question "…" has no text` |
+| A question's or an option's `id` over 100 characters | `an option has an id longer than 100 characters` |
 | A follow-on cycle | `the question "…" is raised again further down its own branch (first asked on line N)`: a question whose text an enclosing question on the same branch already asks. An interactive Q&A would ask it forever. The same question on another branch is fine. |
 
 Loading checks two more things, which depend on what the server has: another domain can't have the
@@ -393,6 +399,44 @@ A system administrator can hide a domain (`HideDomain`, or **Hide** on the Domai
 domain isn't listed for other users or offered in the wizard or under **Add a domain**, and `AddDomain`
 refuses it. Projects that have it, and their questions, keep working, and it can still be read by
 its key. Loading a later version keeps it hidden. **Show** offers it again.
+
+## Editing a domain in the app
+
+A system administrator opens a domain and chooses **Edit domain** (#646). What is edited is a draft,
+kept on the server from the first save. There is one per domain, and the administrators share it. The
+published version stays in use, and nobody else sees the draft.
+
+- **Details** holds the name and description. The key can't change.
+- **Starter items** are the base set: what every project gets.
+- **Questions** holds the question tree. A question is **Yes / No**, which is a question with exactly
+  the two options "Yes" and "No", or **Multiple choice**. Each answer has its own items and follow-up
+  questions. An item belongs to the starter items until an answer adds it. When the last answer that
+  adds it lets it go, the editor asks whether to delete it or make it a starter item.
+
+**Save draft** takes an unfinished draft. **Preview** shows it as **Add a domain** would, and **Review &
+publish** lists what changed and what has to be fixed first, by the same checks as `requel domain
+validate`. Publishing loads the draft as the next version, as an uploaded file is loaded, and removes it.
+What the editor doesn't show, such as a use case's other actors, is kept as it was.
+
+Two things stop one person's work from overwriting another's:
+
+- **Another administrator saved the draft first.** The save is refused (409, `STALE_VERSION`), and the
+  editor offers their draft or yours.
+- **A newer version was loaded since the draft was started,** with the CLI, say. Publishing is refused
+  (409, `DOMAIN_DRAFT_OUTDATED`) until you start again from that version or say to keep the draft.
+
+If a project still has an open question with an answer the draft removes or rewords, the review names the
+answer and asks what to do with it. Publishing is refused (409, `DOMAIN_DRAFT_UNDECIDED`) until each has a
+choice:
+
+- **Reworded, and it means the same:** the open questions take the new version's items for it.
+- **Reworded, and it is a different answer now:** it gets a new `id`, so an open question can't
+  apply it by mistake.
+- **Removed:** the open questions can't use it any more, and choosing it there is refused, with both versions named.
+
+The draft commands (`SaveDomainDraft`, `RebaseDomainDraft`, `DiscardDomainDraft`, `PublishDomainDraft`)
+are the app's own. The gateway doesn't offer them to the CLI or MCP clients: those load a whole file with
+`LoadDomain`.
 
 ## Loading
 

@@ -74,6 +74,34 @@ class DomainFileCheckerTest {
 		});
 	}
 
+	/** #646: what the server's tables can't hold, which failed the load with the database's own error. */
+	@Test
+	void anEntityWithNoNameOrTheNameOfAnotherIsReportedAtIt() throws IOException {
+		String xml = example().replace("<name>Card data never touches the shop</name>", "<name>meet pci dss</name>")
+				.replace("<name>Sign in with a password</name>", "<name>The customer opens the sign-in page</name>")
+				.replace("<name>Quick checkout</name>", "");
+		assertThat(problems(xml)).satisfiesExactlyInAnyOrder(goal -> {
+			assertThat(goal.line()).isEqualTo(lineOf(xml, "<goal id=\"g-pci\""));
+			assertThat(goal.message()).contains("already a goal named \"Meet PCI DSS\"");
+		}, scenario -> {
+			assertThat(scenario.line()).isEqualTo(lineOf(xml, "<scenario id=\"sc-sign-in\""));
+			assertThat(scenario.message()).contains("already a step named \"The customer opens the sign-in page\"");
+		}, story -> {
+			assertThat(story.line()).isEqualTo(lineOf(xml, "<story id=\"s-checkout\""));
+			assertThat(story.message()).isEqualTo("the story 's-checkout' has no name");
+		});
+	}
+
+	@Test
+	void aQuestionAndAnOptionNeedTextAndIdsThatFit() throws IOException {
+		String longId = "o-" + "x".repeat(100);
+		String xml = example().replace("<text>Do customers need accounts?</text>", "<text> </text>")
+				.replace("<text>The shop itself</text>", "<text/>").replace("id=\"o-guest\"", "id=\"" + longId + "\"");
+		assertThat(messages(xml)).containsExactlyInAnyOrder("a question has no text",
+				"an option of the question \"Who takes the card payments: a payment provider, or the shop itself?\" has no text",
+				"an option has an id longer than 100 characters");
+	}
+
 	/** #645: the example with a stakeholder, a small solution tree and relationships before its tags. */
 	private static String withModel(String relationships, String... answerRefs) throws IOException {
 		StringBuilder refs = new StringBuilder("<ref id=\"g-no-card-data\"/>");
