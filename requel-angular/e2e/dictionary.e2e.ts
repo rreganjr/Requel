@@ -1,14 +1,15 @@
 import { test, expect } from './fixtures/auth';
 import {
-  createProject, deleteProject, addUserStakeholder, addProjectDictionaryWord,
-  removeInstallDictionaryWordByLemma,
+  createGoal, createProject, deleteProject, addUserStakeholder, addProjectDictionaryWord,
+  exportProjectXml, importProjectXml, removeInstallDictionaryWordByLemma,
 } from './fixtures/api-helper';
 import { SidebarPage } from './pages/SidebarPage';
 import { gotoAndWaitForGet } from './helpers/navigation';
 
 /**
  * Issue #319: a project's Dictionary page (left nav, add, remove, read-only without
- * Project[Edit]) and the admin Installation dictionary page.
+ * Project[Edit]) and the admin Installation dictionary page. #634: its two tabs, and what stopping
+ * an ignore clears.
  */
 const nonce = Date.now();
 const PROJECT_NAME = `e2e-dictionary-${nonce}`;
@@ -53,12 +54,14 @@ test.describe('Project dictionary', () => {
     await expect(page.getByTestId('project-dictionary-lemma').filter({ hasText: PROJECT_WORD }))
       .toBeVisible();
     await expect(page.getByTestId('project-dictionary-word')).toHaveValue('');
+    await expect(page.getByTestId('dictionary-tab-words')).toHaveText(/Accepted words\s*2/);
     await sidebar.expectEntityGroup(PROJECT_NAME, /^Dictionary \(2\)$/);
 
     await page.getByRole('button', { name: `Remove ${PROJECT_WORD}` }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     await expect(page.getByTestId('project-dictionary-lemma').filter({ hasText: PROJECT_WORD }))
       .toHaveCount(0);
+    await expect(page.getByTestId('data-table-search')).toBeFocused();
     await sidebar.expectEntityGroup(PROJECT_NAME, /^Dictionary \(1\)$/);
 
     await page.close();
@@ -83,6 +86,95 @@ test.describe('Project dictionary', () => {
       .toBeVisible();
     await expect(page.getByTestId('project-dictionary-add-form')).toHaveCount(0);
     await expect(page.getByTestId('project-dictionary-remove')).toHaveCount(0);
+    await page.getByTestId('dictionary-tab-ignored').click();
+    await expect(page.getByText('Nothing ignored')).toBeVisible();
+    await page.close();
+  });
+});
+
+test.describe('Ignored findings (#634)', () => {
+  const IGNORED_PROJECT = `e2e-ignored-${nonce}`;
+  const SOURCE_PROJECT = `${IGNORED_PROJECT}-source`;
+  const URL_ = `/projects/${encodeURIComponent(IGNORED_PROJECT)}/dictionary`;
+
+  test.beforeAll(async ({ request }) => {
+    // CI has no WordNet, so the assistants find nothing there: the ignores come in with an import.
+    await createProject(request, SOURCE_PROJECT, 'Ignored findings E2E test project');
+    await createGoal(request, SOURCE_PROJECT, 'Open the gate', 'The gate opens quickly after the daily cap.');
+    await createGoal(request, SOURCE_PROJECT, 'Settle the fare', 'The rider pays quickly up to the daily cap.');
+    const xml = await exportProjectXml(request, SOURCE_PROJECT);
+    const refs = [...xml.matchAll(/<goal [^>]*\bid="(\w+)"/g)].map(m => m[1]);
+    expect(refs).toHaveLength(2);
+    const ignored = refs.flatMap(ref => [
+      `<ignoredFinding entityType="Goal" entityRef="${ref}" assistant="legacy-lexical-vague-word" findingType="vague-word" property="Text"
+        keySuffix="vague-word:Text:quickly" subject="quickly" createdBy="admin"/>`,
+      `<ignoredFinding entityType="Goal" entityRef="${ref}" assistant="legacy-lexical-glossary-term" findingType="glossary-term"
+        keySuffix="glossary-term:daily cap" subject="daily cap" createdBy="admin"/>`]);
+    const withIgnores = xml.replace(/<ignoredFindings\s*\/>/, `<ignoredFindings>${ignored.join('')}</ignoredFindings>`);
+    expect(withIgnores).not.toBe(xml);
+    await importProjectXml(request, withIgnores, IGNORED_PROJECT);
+    await addUserStakeholder(request, IGNORED_PROJECT, 'project', []);
+  });
+
+  test.afterAll(async ({ request }) => {
+    await deleteProject(request, IGNORED_PROJECT);
+    await deleteProject(request, SOURCE_PROJECT);
+  });
+
+  test('stops one ignore, keeping the same wording ignored on another item', async ({ adminContext }) => {
+    const page = await adminContext.newPage();
+    await page.goto(URL_);
+    await page.getByTestId('dictionary-tab-ignored').click();
+    await expect(page).toHaveURL(/\?tab=ignored$/);
+    await page.getByTestId('data-table-search').fill('quickly');
+    const rows = page.getByTestId('ignored-findings-row');
+    await expect(rows).toHaveCount(2);
+
+    // The item opens, and Back finds the list as it was.
+    await rows.filter({ hasText: 'Settle the fare' }).getByTestId('ignored-findings-entity').click();
+    await page.waitForURL(/\/goals\/GO-/);
+    await page.goBack();
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('data-table-search')).toHaveValue('quickly');
+
+    const gate = rows.filter({ hasText: 'Open the gate' });
+    await expect(gate).toContainText('Vague word');
+    await expect(gate).toContainText('Goal · Text');
+    await gate.getByRole('button', { name: 'Stop ignoring quickly on Open the gate' }).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('That item is checked again, and the finding returns if it still applies.');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(rows).toHaveCount(2);
+    await gate.getByRole('button', { name: 'Stop ignoring quickly on Open the gate' }).click();
+    await dialog.getByRole('button', { name: 'Stop ignoring' }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText('Settle the fare');
+    await expect(page.getByTestId('data-table-search')).toBeFocused();
+    await page.close();
+  });
+
+  test('stopping a glossary term clears it in the whole project', async ({ adminContext }) => {
+    const page = await adminContext.newPage();
+    await page.goto(`${URL_}?tab=ignored&type=glossary-term`);
+    const rows = page.getByTestId('ignored-findings-row').filter({ hasText: 'daily cap' });
+    await expect(rows.first()).toContainText('Ignored in the whole project');
+    await expect(rows).toHaveCount(2);
+    await rows.first().getByTestId('ignored-findings-remove').locator('button').click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('Stop ignoring “daily cap” in the whole project?');
+    await dialog.getByRole('button', { name: 'Stop ignoring' }).click();
+    await expect(rows).toHaveCount(0);
+    // The other ignores stay.
+    await expect(page.getByTestId('ignored-findings-row').filter({ hasText: 'quickly' }).first()).toBeVisible();
+    await page.close();
+  });
+
+  test('a stakeholder without Project[Edit] reads them in a narrow window', async ({ projectContext }) => {
+    const page = await projectContext.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${URL_}?tab=ignored`);
+    await expect(page.getByTestId('ignored-findings-entity').first()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId('ignored-findings-remove')).toHaveCount(0);
     await page.close();
   });
 });

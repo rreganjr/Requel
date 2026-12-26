@@ -30,6 +30,7 @@ const LIST_LABELS: ReadonlyMap<string, string> = new Map([
   ['actors', 'Actors'],
   ['stakeholders', 'Stakeholders'],
   ['scenarios', 'Scenarios'],
+  ['dictionary', 'Dictionary'],
   ['steps', 'Steps'],
   ['terms', 'Terms'],
   ['reports', 'Documents'],
