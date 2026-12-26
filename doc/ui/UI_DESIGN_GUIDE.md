@@ -529,12 +529,12 @@ a reusable component attached to editor views.
 
 ## 10. Login Page
 
-- Centered card layout on a full-page background
-- Logo prominently displayed above the form
-- Username and password fields
-- Login button (primary)
-- Error message for invalid credentials
-- No registration link (admin creates accounts)
+- The Requel bar over one centered card, `app-auth-page`, shared with the password change page (#642)
+- Username and password fields, each with its label above it, and a button that shows the password
+- **Sign in** button (primary)
+- One message over the form when it fails. Wrong credentials, too many attempts and a server that didn't
+  answer read differently, and none says which of the two fields was wrong
+- No registration or recovery link: a line under the card points to the Requel administrator
 
 ---
 

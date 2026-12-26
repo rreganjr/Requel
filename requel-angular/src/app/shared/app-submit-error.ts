@@ -48,7 +48,10 @@ import { ButtonModule } from '@openng/optimus-ui/button';
     @if (message) {
       <div class="submit-error" role="alert" [attr.data-testid]="testid">
         <i class="submit-error__icon pi pi-times-circle" aria-hidden="true"></i>
-        <p class="submit-error__message">{{ message }}</p>
+        <div class="submit-error__text">
+          @if (heading) { <p class="submit-error__heading">{{ heading }}</p> }
+          <p class="submit-error__message">{{ message }}</p>
+        </div>
         @if (retryable) {
           <p-button [label]="retryLabel" icon="pi pi-refresh" size="small" [text]="true"
                     severity="secondary" [attr.data-testid]="testid + '-retry'"
@@ -67,15 +70,16 @@ import { ButtonModule } from '@openng/optimus-ui/button';
       color: var(--rq-tag-danger-fg);
     }
     .submit-error__icon { margin-top: 0.15rem; flex: 0 0 auto; }
-    .submit-error__message {
-      margin: 0; flex: 1 1 auto; min-width: 0;
-      font-weight: var(--rq-font-weight-medium);
-    }
+    .submit-error__text { flex: 1 1 auto; min-width: 0; }
+    .submit-error__message { margin: 0; font-weight: var(--rq-font-weight-medium); }
+    .submit-error__heading { margin: 0 0 2px; font-weight: var(--rq-font-weight-bold); }
   `]
 })
 export class SubmitErrorComponent {
   /** The blocking error message; when null/empty the banner does not render. */
   @Input() message: string | null = null;
+  /** #642: what failed, in bold over the message, where the message is about what to do. */
+  @Input() heading: string | null = null;
   /** Whether to show the Retry button (used for retryable network failures). */
   @Input() retryable = false;
   /** Label for the Retry button. */

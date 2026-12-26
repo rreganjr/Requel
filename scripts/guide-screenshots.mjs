@@ -92,8 +92,8 @@ async function logIn({ shoot = false } = {}) {
   await page.goto(`${BASE}/login`);
   if (shoot) await page.screenshot({ path: path.join(OUT, 'login.png') });
   await page.locator('#username').fill(USER);
-  await page.locator('p-password input').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Login' }).click();
+  await page.locator('#password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL(u => !u.pathname.endsWith('/login'));
   if (page.url().endsWith('/change-password')) {
     // #381: a fresh install's admin must choose a new password before anything else opens.
@@ -117,10 +117,9 @@ if (!(await projectExists(token))) {
   if (!(await projectExists(token))) throw new Error(`the import didn't create ${PROJECT}`);
 }
 
-// Setup 2: manageApiTokens, so Settings shows Personal Access Tokens.
-await open(`/users/${encodeURIComponent(USER)}`);
-const tokens = page.locator('[data-testid="user-role-group"] label.checkbox-label', { hasText: 'manageApiTokens' })
-  .locator('input[type="checkbox"]');
+// Setup 2: manageApiTokens, so My account has API access.
+await open(`/users/${encodeURIComponent(USER)}?tab=roles`);
+const tokens = page.locator('#permission-ProjectUserRole-manageApiTokens');
 if (!(await tokens.isChecked())) {
   console.log(`granting ${USER} manageApiTokens`);
   await tokens.check();
@@ -143,7 +142,7 @@ const shots = [
   {
     // One issue with its positions: what resolving looks like.
     name: 'issue',
-    route: `/projects/${P}/goals/${await idOf(token, 'goals', 'Automatted Assistance')}`,
+    route: `/projects/${P}/goals/${await idOf(token, 'goals', 'Automatted Assistance')}?tab=notes`,
     element: '[data-testid="annotation-issue"]',
     hasText: 'The word "Automatted"',
   },
@@ -153,7 +152,7 @@ const shots = [
   { name: 'stakeholders', route: `/projects/${P}/stakeholders` },
   {
     name: 'stakeholder-permissions',
-    route: `/projects/${P}/stakeholders/${await idOf(token, 'stakeholders', 'Builtin Project User')}`,
+    route: `/projects/${P}/stakeholders/${await idOf(token, 'stakeholders', 'Builtin Project User')}?tab=access`,
     full: true,
     // Tick Use case Edit and Delete (not saved) to show what comes with them.
     before: async page => {
@@ -167,9 +166,10 @@ const shots = [
   { name: 'definition-editor', route: `/projects/${P}/definitions/ai-review-goal`, full: true },
   { name: 'project-settings', route: `/projects/${P}/edit`, full: true },
   { name: 'reports', route: `/projects/${P}/reports` },
-  { name: 'user-editor', route: `/users/${encodeURIComponent(USER)}` },
+  { name: 'user-editor', route: `/users/${encodeURIComponent(USER)}?tab=roles` },
   { name: 'account', route: '/account' },
   { name: 'settings', route: '/settings', full: true },
+  { name: 'api-access', route: '/account/api-access' },
 ];
 
 
