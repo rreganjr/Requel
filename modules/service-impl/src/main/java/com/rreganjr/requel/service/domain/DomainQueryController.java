@@ -27,21 +27,25 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.rreganjr.requel.service.api.dto.DomainDraftDto;
+import com.rreganjr.requel.service.api.dto.DomainDraftReviewDto;
 import com.rreganjr.requel.service.api.dto.DomainDto;
 import com.rreganjr.requel.service.api.dto.DomainSummaryDto;
 
 /**
- * #514: domains, browse-only, for anyone signed in. A domain is loaded with the LoadDomain
- * command.
+ * #514: domains, read by anyone signed in, and their drafts (#646). A domain is loaded with the LoadDomain
+ * command, or published from its draft.
  */
 @RestController
 @RequestMapping("/api/domains")
 public class DomainQueryController {
 
 	private final DomainQueryService service;
+	private final DomainDraftQueryService drafts;
 
-	public DomainQueryController(DomainQueryService service) {
+	public DomainQueryController(DomainQueryService service, DomainDraftQueryService drafts) {
 		this.service = service;
+		this.drafts = drafts;
 	}
 
 	@GetMapping
@@ -52,5 +56,21 @@ public class DomainQueryController {
 	@GetMapping("/{key}")
 	public DomainDto getDomain(@PathVariable String key) {
 		return service.getDomain(key);
+	}
+
+	/** #646: SystemAdmin only, as the reads below. */
+	@GetMapping("/{key}/draft")
+	public DomainDraftDto getDraft(@PathVariable String key) {
+		return drafts.draft(key);
+	}
+
+	@GetMapping("/{key}/draft/preview")
+	public DomainDto previewDraft(@PathVariable String key) {
+		return drafts.preview(key);
+	}
+
+	@GetMapping("/{key}/draft/review")
+	public DomainDraftReviewDto reviewDraft(@PathVariable String key) {
+		return drafts.review(key);
 	}
 }

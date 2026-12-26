@@ -366,7 +366,7 @@ public class DomainLoaderImpl implements DomainLoader {
 		String questionPath = parentPath + "q" + (ordinal + 1);
 		IssueSeverity severity = IssueSeverity.parse(draft.severity()).orElse(IssueSeverity.MEDIUM);
 		DomainQuestionImpl question = new DomainQuestionImpl(domain, parent, ordinal, draft.text(),
-				severity);
+				severity, draft.id());
 		entityManager.persist(question);
 		int optionOrdinal = 0;
 		for (DomainFile.OptionDraft optionDraft : draft.options()) {

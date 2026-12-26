@@ -43,6 +43,7 @@ const EXPECTED = [
   'projects/:name',
   // #514
   'domains', 'domains/:key',
+  'domains/:key/edit', // #646
 ];
 
 const ADMIN = ['users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
@@ -68,6 +69,11 @@ describe('app routes (#142)', () => {
 
   it('covers every expected child path exactly once', () => {
     expect([...children.map(c => c.path)].sort()).toEqual([...EXPECTED].sort());
+  });
+
+  it('opens a domain\'s editor only to an administrator, and asks before changes are left (#646)', () => {
+    expect(byPath('domains/:key/edit')?.canActivate).toContain(adminGuard);
+    expect(byPath('domains/:key/edit')?.canDeactivate).toContain(dirtyCheckGuard);
   });
 
   it('leaves the domain pages open to anyone signed in (#514)', () => {

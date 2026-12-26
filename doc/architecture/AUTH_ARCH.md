@@ -433,6 +433,11 @@ clients can load domains; the role check is still the command's. No project read
 reaches a domain's entities: project commands look entities up within the named project, and
 `ProjectRepository.findById` treats an entity a domain owns as not found.
 
+A domain's draft (#646) is closed to read as well. `GET /api/domains/{key}/draft`, `/draft/preview` and
+`/draft/review` answer 403 to anyone but a SystemAdmin, and `SaveDomainDraft`, `RebaseDomainDraft`,
+`DiscardDomainDraft` and `PublishDomainDraft` return the same `RequiresSystemRole` as `LoadDomain`. They
+are on the gateway denylist: an outside client loads a whole file with `LoadDomain`.
+
 ## 4. Angular Permission Exposure
 
 The Angular app needs permission information to configure the UI (show/hide edit buttons, delete buttons, etc.).

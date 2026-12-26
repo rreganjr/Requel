@@ -26,7 +26,7 @@ import java.util.List;
  * A starter (#513, #514): goals, actors, stories, use cases with scenarios, glossary terms,
  * stakeholders without accounts, solution elements and their relationships (#645),
  * plus a tree of questions whose options each name a bundle of those entities. A domain is
- * written as a file and loaded, never edited in the app; it has no users, teams,
+ * written as a file and loaded, or edited in the app as a draft of that file (#646); it has no users, teams,
  * permissions or organization, and no project read, list or command returns it or its entities.
  */
 public interface Domain extends ProjectOrDomain {

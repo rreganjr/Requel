@@ -19,9 +19,11 @@
  *
  */
 import { Routes } from '@angular/router';
+import { adminGuard } from '../../core/admin.guard';
+import { dirtyCheckGuard } from '../../core/dirty-check.guard';
 import { routeData } from '../../core/route-data';
 
-/** #514: domains, browse-only, for anyone signed in. */
+/** #514: domains, for anyone signed in to browse; #646: and for a system administrator to edit. */
 export const domainRoutes: Routes = [
   {
     path: 'domains',
@@ -34,5 +36,23 @@ export const domainRoutes: Routes = [
     title: 'Domain',
     data: routeData({ section: 'domain', breadcrumb: 'Domain' }),
     loadComponent: () => import('./domain-view').then(m => m.DomainViewComponent),
+  },
+  {
+    // The pages of one draft: they share it, and only leaving all of them asks about unsaved changes.
+    path: 'domains/:key/edit',
+    title: 'Edit domain',
+    data: routeData({ section: 'domain', breadcrumb: 'Edit domain' }),
+    canActivate: [adminGuard],
+    canDeactivate: [dirtyCheckGuard],
+    loadComponent: () => import('./editor/domain-draft-shell').then(m => m.DomainDraftShellComponent),
+    children: [
+      { path: '', loadComponent: () => import('./editor/domain-editor').then(m => m.DomainEditorComponent) },
+      { path: 'questions/:question', title: 'Edit question',
+        loadComponent: () => import('./editor/domain-question-editor').then(m => m.DomainQuestionEditorComponent) },
+      { path: 'preview', title: 'Preview domain draft',
+        loadComponent: () => import('./editor/domain-draft-preview').then(m => m.DomainDraftPreviewComponent) },
+      { path: 'publish', title: 'Publish domain',
+        loadComponent: () => import('./editor/domain-draft-review').then(m => m.DomainDraftReviewComponent) },
+    ],
   },
 ];
