@@ -41,7 +41,7 @@ describe('LoginComponent accessibility (issue #132)', () => {
 
   it('has no axe-core violations with a page-level login failure showing', async () => {
     const { el, comp, detect } = render();
-    comp.errorMessage.set('Invalid credentials');
+    comp.error.set({ heading: "Couldn't sign in", message: 'Check your username and password, then try again.', credentials: true });
     detect();
     await expectNoAxeViolations(el);
   });
@@ -57,7 +57,7 @@ describe('LoginComponent accessibility (issue #132)', () => {
     const describedBy = username.getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
     expect(el.querySelector(`#${describedBy}`)?.textContent?.trim()).toBe(
-      'This field is required.'
+      'Enter your username.'
     );
   });
 });

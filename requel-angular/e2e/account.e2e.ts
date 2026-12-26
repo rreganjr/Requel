@@ -46,7 +46,7 @@ test.describe('Edit account', () => {
     await pg1.goto('/login');
     await pg1.locator('#username').fill(username);
     await pg1.locator('#password').fill(initialPassword);
-    await pg1.getByRole('button', { name: 'Login' }).click();
+    await pg1.getByRole('button', { name: 'Sign in' }).click();
     await pg1.waitForURL('**/');
     const oldToken = await pg1.evaluate(() => localStorage.getItem('requel_token'));
     expect(oldToken).toBeTruthy();

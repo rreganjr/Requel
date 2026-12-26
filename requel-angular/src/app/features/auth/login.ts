@@ -18,165 +18,68 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, signal, ChangeDetectionStrategy, AfterViewInit, ViewChild, ElementRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { InputText } from '@openng/optimus-ui/inputtext';
-import { Password } from '@openng/optimus-ui/password';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { AuthService } from '../../core/auth.service';
-import { AppCardComponent } from '../../shared/app-card';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
+import { SubmitErrorComponent } from '../../shared/app-submit-error';
+import { AuthPageComponent, focusOnOpen } from '../../shared/auth-page';
+import { PasswordRevealComponent } from '../../shared/password-reveal';
 
+/** Why a sign-in didn't work: what to say, and whether it was the username or password. */
+interface SignInError { heading: string; message: string; credentials: boolean }
+
+/** Signed in, but the page after it couldn't be fetched. */
+const NOT_OPENED: SignInError = { heading: "Requel didn't open", credentials: false,
+  message: 'Your username and password are right. Check your connection, then try again.' };
+
+/**
+ * Sign in (#642). A failure is about the username and password together, or about neither, so it is one
+ * message over the form and never says which of the two was wrong.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-login',
   standalone: true,
-  imports: [
-    ReactiveFormsModule,
-    InputText,
-    Password,
-    ButtonModule,
-    SubmitErrorComponent,
-    AppCardComponent,
-    AppFieldComponent,
-    AppFieldControlDirective,
-  ],
+  imports: [ReactiveFormsModule, InputText, ButtonModule, AuthPageComponent, PasswordRevealComponent, SubmitErrorComponent,
+    AppFieldComponent, AppFieldControlDirective],
   template: `
-    <main class="login-container">
-      <app-card class="login-card">
-        <div class="login-brand">
-          <img class="login-logo" src="images/logo_robot.png" alt="" />
-          <h1 class="login-wordmark">Requel</h1>
-        </div>
-        <p class="login-tagline">Requirements Elicitation System</p>
-
-        <app-submit-error [message]="errorMessage()" testid="login-error" />
-
-        <form [formGroup]="form" (ngSubmit)="onLogin()">
-          <!--
-            No dividers: two rows in a login card read as one block, and a hairline
-            between them is chrome this form does not need. The card is 400px, under
-            app-field's 30rem container query, so each row stacks label above control
-            on its own — which is what a login form should look like.
-          -->
-          <app-field
-            label="Username"
-            controlId="username"
-            [control]="form.controls.username"
-            [submitted]="submitted()"
-            [divider]="false"
-          >
-            <input
-              #usernameInput
-              pInputText
-              appFieldControl
-              id="username"
-              formControlName="username"
-              autocomplete="username"
-            />
-          </app-field>
-
-          <app-field
-            label="Password"
-            controlId="password"
-            [control]="form.controls.password"
-            [submitted]="submitted()"
-            [divider]="false"
-          >
-            <p-password
-              appFieldControl
-              inputId="password"
-              formControlName="password"
-              [feedback]="false"
-              [toggleMask]="true"
-              autocomplete="current-password"
-            />
-          </app-field>
-
-          <p-button
-            type="submit"
-            label="Login"
-            data-testid="login-submit"
-            [loading]="loading()"
-            [disabled]="form.invalid || loading()"
-            styleClass="w-full"
-          />
-        </form>
-      </app-card>
-    </main>
+    <app-auth-page title="Sign in">
+      <app-submit-error [heading]="error()?.heading ?? null" [message]="error()?.message ?? null" testid="login-error" />
+      <form [formGroup]="form" (ngSubmit)="onLogin()">
+        <app-field label="Username" controlId="username" [control]="form.controls.username" [submitted]="submitted()"
+                   [stacked]="true" [divider]="false" [errorMessages]="{ required: 'Enter your username.' }">
+          <input pInputText appFieldControl id="username" formControlName="username" autocomplete="username" autocapitalize="none"
+                 spellcheck="false" />
+        </app-field>
+        <app-field label="Password" controlId="password" [control]="form.controls.password" [submitted]="submitted()"
+                   [stacked]="true" [divider]="false" [errorMessages]="{ required: 'Enter your password.' }">
+          <app-password-reveal>
+            <input pInputText appFieldControl type="password" id="password" formControlName="password"
+                   autocomplete="current-password" />
+          </app-password-reveal>
+        </app-field>
+        <!-- Not disabled while a field is empty: a browser that filled them in may not have told the form yet. -->
+        <p-button type="submit" label="Sign in" data-testid="login-submit" [loading]="loading()" [disabled]="loading()"
+                  [fluid]="true" [buttonProps]="{ autofocus: false }" />
+      </form>
+      <p below class="help"><strong>Need help signing in?</strong> Contact your Requel administrator.</p>
+    </app-auth-page>
   `,
-  styles: [
-    `
-      .login-container {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        box-sizing: border-box;
-        /* Center in the viewport with breathing room. dvh (not vh) so mobile browser
-           chrome doesn't push the content past the viewport and force a stray
-           scrollbar (L1, L2); border-box keeps the padding inside that height.
-           overflow:auto so once the window is shorter/narrower than the card + its
-           min-width floor, the viewport scrolls instead of the card distorting (L3). */
-        min-height: 100dvh;
-        padding: var(--rq-space-6);
-        overflow: auto;
-        /* Muted, editor-style canvas so the white card reads as raised (L8). */
-        background: var(--rq-canvas-bg);
-      }
-      /* The surface (bg, padding, border, radius, shadow) comes from app-card
-         (issue #156); only the login-specific width constraints stay here. The
-         min-width floor stops the card collapsing as the window shrinks (L3). */
-      .login-card {
-        display: block;
-        width: 100%;
-        min-width: 20rem;
-        max-width: 400px;
-      }
-      /* Robot logo + "Requel" wordmark on one line, tagline beneath (L5, L7). */
-      .login-brand {
-        display: flex;
-        /* baseline so the logo's bottom sits on the wordmark's baseline (its
-           feet line up with the bottom of the letters), not floating centered. */
-        align-items: baseline;
-        justify-content: center;
-        gap: var(--rq-space-3);
-        margin-bottom: var(--rq-space-1);
-      }
-      .login-logo {
-        height: 2.5rem;
-        width: auto;
-      }
-      .login-wordmark {
-        margin: 0;
-        font-size: 2.75rem;
-        font-weight: 700;
-        line-height: 1;
-        letter-spacing: 0.02em;
-        color: var(--p-text-color);
-      }
-      .login-tagline {
-        text-align: center;
-        color: var(--p-text-muted-color);
-        margin: 0 0 var(--rq-space-6);
-      }
-      /* The controls are this component's own nodes, projected through app-field, so
-         they still carry this component's encapsulation attribute and an ordinary
-         rule reaches them. app-field owns the row; the caller owns control width. */
-      input,
-      p-password {
-        width: 100%;
-      }
-    `,
-  ],
+  styles: [`
+    app-submit-error:has(*) { margin-bottom: var(--rq-space-2); }
+    input { width: 100%; }
+    p-button { display: block; margin-top: var(--rq-space-3); }
+    .help { margin: var(--rq-space-4) 0 0; text-align: center; color: var(--p-text-secondary-color); }
+    .help strong { color: var(--p-text-color); }
+  `],
 })
-export class LoginComponent implements AfterViewInit {
-  /**
-   * Both fields are required, which is the whole client-side contract — the server
-   * decides whether the credentials are *correct*, and that answer arrives as a
-   * page-level error rather than a field one (see {@link onLogin}).
-   */
+export class LoginComponent {
+  /** Both are needed, which is all the page can know; the server decides whether they are right. */
   readonly form = new FormGroup({
     username: new FormControl('', { validators: Validators.required, nonNullable: true }),
     password: new FormControl('', { validators: Validators.required, nonNullable: true }),
@@ -184,50 +87,68 @@ export class LoginComponent implements AfterViewInit {
 
   readonly submitted = signal(false);
   readonly loading = signal(false);
-  readonly errorMessage = signal<string | null>(null);
+  readonly error = signal<SignInError | null>(null);
 
-  @ViewChild('usernameInput') private usernameInput?: ElementRef<HTMLInputElement>;
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** Land the cursor in the username field on load so a user can type straight away. */
-  ngAfterViewInit(): void {
-    this.usernameInput?.nativeElement.focus();
+  constructor() {
+    if (focusOnOpen()) this.focusLater('#username');
   }
 
-  constructor(
-    private authService: AuthService,
-    private router: Router
-  ) {}
-
   async onLogin(): Promise<void> {
+    if (this.loading()) return;
     this.submitted.set(true);
+    this.error.set(null);
     if (this.form.invalid) {
-      // Submit can still fire on Enter even with the button disabled.
       this.form.markAllAsTouched();
+      this.focusLater('input.ng-invalid');
       return;
     }
 
     this.loading.set(true);
-    this.errorMessage.set(null);
-    // Disabled rather than left editable mid-request, matching the previous
-    // `[disabled]="loading()"` on each input. Done here instead of in the template
-    // because binding `disabled` on a reactive control is what Angular warns about.
+    // Here rather than in the template, where Angular warns about a disabled reactive control.
     this.form.disable({ emitEvent: false });
+    let signedIn = false;
     try {
-      const { username, password } = this.form.getRawValue();
-      await this.authService.login({ username, password });
+      await this.authService.login(this.form.getRawValue());
+      signedIn = true;
       // #381: a user who must change their password goes straight to that page.
       await this.router.navigate([this.authService.mustChangePassword() ? '/change-password' : '/']);
     } catch (err: unknown) {
-      // A failed login is about the credential *pair*, not about one field — there is
-      // no field to attach it to, so it stays page-level. This is also why login does
-      // not use applyCommandErrors: /auth/login is not a command endpoint and returns
-      // no field violations.
-      this.errorMessage.set(
-        err instanceof Error ? err.message : 'Login failed. Check your credentials.'
-      );
+      const error = signedIn ? NOT_OPENED : signInError(err);
+      this.error.set(error);
+      if (error.credentials) {
+        // An empty password isn't an error of its own until the next try.
+        this.submitted.set(false);
+        this.form.controls.password.reset();
+      }
+      this.focusLater(error.credentials ? '#password' : '[data-testid="login-submit"] button');
     } finally {
       this.form.enable({ emitEvent: false });
       this.loading.set(false);
     }
   }
+
+  /** After the next render: a field that was just enabled can't take the focus before that. */
+  private focusLater(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+}
+
+/** #642: a rejected pair, too many attempts (#448) and a server that didn't answer the question read differently. */
+function signInError(err: unknown): SignInError {
+  if (err instanceof HttpErrorResponse) {
+    if (err.status === 401) {
+      return { heading: "Couldn't sign in", message: 'Check your username and password, then try again.', credentials: true };
+    }
+    return { heading: 'Sign-in is unavailable', credentials: false, message: err.status === 0
+      ? "Requel can't be reached. Check your connection, then try again."
+      : "The server couldn't check your username and password. Try again in a few minutes." };
+  }
+  // AuthService gives the server's own words for too many attempts.
+  return { heading: "Couldn't sign in", credentials: false,
+    message: err instanceof Error && err.message ? err.message : 'Something went wrong. Try again.' };
 }

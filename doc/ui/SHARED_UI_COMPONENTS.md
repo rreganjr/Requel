@@ -80,6 +80,7 @@ introduced it.
 | `AppFieldGroupComponent` | `app-field-group` | A two-column row layout for `app-field`s (label/control grid). | #172 (3.1a) |
 | `ChoiceCardsComponent` | `app-choice-cards` | A choice of one as cards, each with an icon, a name and a line about it. Native radio buttons. `[across]` sets them side by side. | #619 |
 | `StagedFileComponent` | `app-staged-file` | A file chosen but not sent, with its name and Change file. The page's own button sends it. | #619 |
+| `PasswordRevealComponent` | `app-password-reveal` | Goes around a plain password input and adds a button that shows it, which works by keyboard. | #642 |
 | `SettingRowComponent` | `app-setting-row` | A setting that applies as soon as its switch is flipped: name, what it does, On or Off in words, and Saving…, Saved or why it failed. The page sends the change; `SettingWrites` (`features/assistants`) does the optimistic change and the undo. | #638 |
 | `AppWizardStepComponent` / form wizard | `app-wizard-step` | Multi-step create flows (details → tags → relations). Steps commit as the user advances. | #158 (N5) |
 | `form-errors` (util) | — | Maps reactive-form validation errors to display messages; used by the field components. | #132/#133 |
@@ -93,6 +94,7 @@ introduced it.
 | `ListNoMatchComponent` | `app-list-no-match` | What a project list shows when its filters match nothing: clear them, or search the project for the text. Rendered by `app-data-table`. | #632 |
 | `RelationshipSectionComponent` | `app-relationship-section` | An add/list/remove block for linked entities in an editor (header + Add + row list + remove). Owns focus return + status announce. `layout="rows"` is the look of the redesigned item pages: a panel with one link per item, from `rowText`, `rowLink`, `rowMeta` and `rowIcon` (one icon, or a function for one each) instead of a `#row` template, and a `headerAction` slot. | #130 (2.3), #625, #627 |
 | `AppCardComponent` | `app-card` | The content-surface/card wrapper for a panel or form section. | #156 (N3) |
+| `AuthPageComponent` | `app-auth-page` | The frame of a page outside the signed-in app: the Requel bar and one card with the page's title and form. | #642 |
 | `AppTagComponent` / `AppChipComponent` | `app-tag` / `app-chip` | Status tags and value chips with the shared severity system. | #155 (N2) |
 | `severity` (util) | — | Maps a domain status/tone to a tag/chip severity. | #155 (N2) |
 | `CoverageBarComponent` / `CoverageLegendComponent` | `app-coverage-bar` / `app-coverage-legend` | A two-part traceability coverage bar and its key. The bar is hidden from assistive technology, so always show the count in words beside it. | #617 |
@@ -211,7 +213,7 @@ layout; use these for what should look the same on every page.
 | `EmptyStateComponent` | `app-empty-state` | The "nothing here yet" state — title, guidance, optional primary action. | #131 (2.4) |
 | `LoadingStateComponent` | `app-loading-state` | The skeleton/loading state for a panel or list. | #131 (2.4) |
 | `ErrorStateComponent` | `app-error-state` | The retryable "failed to load" state (replaces the content). | #131 (2.4) |
-| `SubmitErrorComponent` | `app-submit-error` | The inline save/API error surface at the top of an editor, with retry. | #133 (3.2) |
+| `SubmitErrorComponent` | `app-submit-error` | The inline save/API error surface at the top of an editor, with retry. `[heading]` says what failed, over a message about what to do (#642). | #133 (3.2) |
 | `InlineErrorComponent` | `app-inline-error` | A small inline error message (e.g. under a control or mini-form). | #133/#134 |
 | `UpdateBannerComponent` | `app-update-banner` | Non-modal "a newer version is available" banner when a background update lands on unsaved edits. | #140 (4.6) |
 | `AnnouncerService` (core) | — service — | Polite live-region announcer for async/SSE status (wraps CDK `LiveAnnouncer`); `announce` + coalescing `announceThrottled`. | #140 (4.6) |

@@ -19,7 +19,7 @@ async function signIn(page: Page, username: string, password: string): Promise<v
   await page.goto('/login');
   await page.locator('#username').fill(username);
   await page.locator('#password').fill(password);
-  await page.getByRole('button', { name: 'Login' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
 test.describe('Forced password change (#381)', () => {
@@ -55,6 +55,7 @@ test.describe('Forced password change (#381)', () => {
     await type(page, 'confirmPassword', second);
     await page.getByTestId('change-password-submit').click();
     await expect(page.getByText('Current password is incorrect.')).toBeVisible();
+    await expect(page.locator('#currentPassword')).toBeFocused();
 
     // The right one goes through to the dashboard.
     await type(page, 'currentPassword', first);
@@ -77,12 +78,40 @@ test.describe('Forced password change (#381)', () => {
     const username = `e2e-pwc-out-${Date.now()}`;
     await createUser(request, username, 'Must Change User', 'FirstPass123!', 'ProjectUserRole', true);
 
-    const ctx = await browser.newContext();
+    // #642: on a phone with the keyboard open, where this is off the screen until it is scrolled to.
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 360 }, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
     await signIn(page, username, 'FirstPass123!');
     await page.waitForURL('**/change-password');
-    await page.getByTestId('change-password-sign-out').click();
+    await expect(page.locator('#currentPassword')).toBeVisible();
+    expect(await page.evaluate(() => [document.activeElement === document.body, document.documentElement.scrollWidth])).toEqual([true, 390]);
+    await page.getByTestId('change-password-sign-out').tap();
     await page.waitForURL('**/login');
+    await ctx.close();
+  });
+
+  test('from My account it is a choice, with a way back (#642)', async ({ browser, request }) => {
+    const username = `e2e-pwc-own-${Date.now()}`;
+    await createUser(request, username, 'Own Change User', 'FirstPass123!');
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await signIn(page, username, 'FirstPass123!');
+    await page.waitForURL(url => !url.pathname.endsWith('/login'));
+    await page.goto('/account');
+    await page.getByTestId('account-change-password').click();
+    await page.waitForURL('**/change-password');
+    await expect(page.getByTestId('change-password-required')).toHaveCount(0);
+    await expect(page.getByTestId('change-password-sign-out')).toHaveCount(0);
+
+    await type(page, 'currentPassword', 'FirstPass123!');
+    await type(page, 'newPassword', 'SecondPass456!');
+    await type(page, 'confirmPassword', 'SecondPass457!');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#confirmPassword')).toBeFocused();
+    await expect(page.getByTestId('field-error')).toHaveCount(1);
+
+    await page.getByTestId('change-password-cancel').click();
+    await page.waitForURL('**/account');
     await ctx.close();
   });
 });
