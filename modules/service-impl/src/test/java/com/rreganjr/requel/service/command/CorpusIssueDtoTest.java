@@ -85,14 +85,14 @@ class CorpusIssueDtoTest {
 
 	@Test
 	void eachAssistantGroupReadsAsItsKind() {
-		catalog(new SwitchableAssistant("corpus-finder", "Find overlaps",
+		catalog(new SwitchableAssistant("corpus-finder", "Wording scan",
 				SwitchableAssistantCatalog.CORPUS),
 				new SwitchableAssistant("p", "Policy", SwitchableAssistantCatalog.POLICIES),
 				new SwitchableAssistant("r", "Review", SwitchableAssistantCatalog.AI_REVIEW),
 				new SwitchableAssistant("l", "Lexical"));
 
 		assertThat(AnnotationSources.kind("ASSISTANT:corpus-finder")).isEqualTo("CORPUS");
-		assertThat(AnnotationSources.name("ASSISTANT:corpus-finder")).isEqualTo("Find overlaps");
+		assertThat(AnnotationSources.name("ASSISTANT:corpus-finder")).isEqualTo("Wording scan");
 		assertThat(AnnotationSources.kind("ASSISTANT:p")).isEqualTo("POLICY");
 		assertThat(AnnotationSources.kind("ASSISTANT:r")).isEqualTo("REVIEW");
 		assertThat(AnnotationSources.kind("ASSISTANT:l")).isEqualTo("LEXICAL");
@@ -116,7 +116,7 @@ class CorpusIssueDtoTest {
 
 	@Test
 	void anIssueOnSeveralEntitiesNamesThemAllInTypeAndIdOrder() {
-		catalog(new SwitchableAssistant("corpus-finder", "Find overlaps",
+		catalog(new SwitchableAssistant("corpus-finder", "Wording scan",
 				SwitchableAssistantCatalog.CORPUS));
 		Goal trackLoans = entity(Goal.class, 9L, "Track loans");
 		when(trackLoans.getEntityKey()).thenReturn("GO-7Q2K9M"); // #648

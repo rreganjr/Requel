@@ -72,7 +72,7 @@ public class AssistantRunEntity {
 	@Column(name = "locale", length = 40)
 	private String locale;
 
-	@Column(name = "attributes_json")
+	@Column(name = "attributes_json", length = 65535)
 	private String attributesJson;
 
 	@Column(name = "provider", length = 80)

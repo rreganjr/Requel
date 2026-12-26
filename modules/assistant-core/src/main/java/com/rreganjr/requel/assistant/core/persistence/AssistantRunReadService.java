@@ -23,7 +23,10 @@ package com.rreganjr.requel.assistant.core.persistence;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -37,6 +40,9 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 public class AssistantRunReadService {
+
+	/** What the task types of the corpus runs (#266) start with. */
+	private static final String CORPUS_TASK = "CORPUS";
 
 	private final AssistantRunRepository runRepository;
 	private final AssistantFindingRepository findingRepository;
@@ -60,7 +66,42 @@ public class AssistantRunReadService {
 		return runRepository
 				.findFirstByTargetTypeAndTargetIdAndTaskTypeOrderByCreatedAtDescIdDesc(targetType,
 						targetId, taskType)
-				.map(run -> toView(run, targetType, targetId, taskType.startsWith("CORPUS")));
+				.map(run -> toView(run, targetType, targetId, taskType.startsWith(CORPUS_TASK)));
+	}
+
+	/**
+	 * Issue #639: one corpus run by its id, with what it covered, or empty when there is no such
+	 * run. The caller checks the project.
+	 */
+	@Transactional(readOnly = true)
+	public Optional<CorpusRun> corpusRun(String runId) {
+		Objects.requireNonNull(runId, "runId");
+		return runRepository.findById(runId)
+				.filter(run -> run.getTaskType() != null && run.getTaskType().startsWith(CORPUS_TASK))
+				.map(run -> new CorpusRun(run.getProjectId(), run.getTargetType(), run.getTargetId(),
+						run.getTaskType(), toView(run, run.getTargetType(), run.getTargetId(), true),
+						ReportedAnnotations.kept(run) ? ReportedAnnotations.of(run).size() : null));
+	}
+
+	/**
+	 * Every finding a corpus run reported: those it saw last, and (#639) those a later run has seen
+	 * since, by the issues kept with the run.
+	 */
+	private List<AssistantFindingEntity> corpusFindings(AssistantRunEntity run) {
+		Map<String, AssistantFindingEntity> rows = new LinkedHashMap<>();
+		for (AssistantFindingEntity row : findingRepository
+				.findByLastSeenRunIdOrderByCreatedAtAscIdAsc(run.getId())) {
+			rows.put(row.getId(), row);
+		}
+		List<Long> reported = ReportedAnnotations.of(run);
+		if (!reported.isEmpty()) {
+			for (AssistantFindingEntity row : findingRepository.findByAppliedAnnotationIdIn(reported)) {
+				rows.put(row.getId(), row);
+			}
+		}
+		List<AssistantFindingEntity> findings = new ArrayList<>(rows.values());
+		findings.sort(Comparator.comparing(AssistantFindingEntity::getCreatedAt));
+		return findings;
 	}
 
 	/**
@@ -70,8 +111,7 @@ public class AssistantRunReadService {
 	private RunView toView(AssistantRunEntity run, String targetType, Long targetId,
 			boolean anyTarget) {
 		List<FindingView> findings = new ArrayList<FindingView>();
-		List<AssistantFindingEntity> rows = anyTarget
-				? findingRepository.findByLastSeenRunIdOrderByCreatedAtAscIdAsc(run.getId())
+		List<AssistantFindingEntity> rows = anyTarget ? corpusFindings(run)
 				: findingRepository.findByLastSeenRunIdAndTargetTypeAndTargetIdOrderByCreatedAtAscIdAsc(
 						run.getId(), targetType, targetId);
 		for (AssistantFindingEntity finding : rows) {
@@ -133,6 +173,17 @@ public class AssistantRunReadService {
 					errorSummary, resultSummary, redactionCount, findings, evidenceUnverified,
 					definitionKeys, definitionVersions, vocabularyMisses, null);
 		}
+	}
+
+	/**
+	 * Issue #639: a corpus run and what it covered.
+	 *
+	 * @param targetType {@code Project}, {@code Goal} or {@code UseCase}, the root of its set
+	 * @param reported how many issues it reported, whatever became of them; null for a run that
+	 *        didn't keep them: one that applied no result, or one from before #639
+	 */
+	public record CorpusRun(Long projectId, String targetType, Long targetId, String taskType,
+			RunView run, Integer reported) {
 	}
 
 	/** One finding a run reported. {@code text} is the issue or note text, up to 500 characters. */

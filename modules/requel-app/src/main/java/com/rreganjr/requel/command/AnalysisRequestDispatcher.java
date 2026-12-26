@@ -136,12 +136,13 @@ public class AnalysisRequestDispatcher {
 	 * Issue #266: dispatch a corpus run rooted at {@code targetRef} (a project, a goal or a use
 	 * case) of {@code projectId}, for {@code taskType}. Only ever called from an explicit request;
 	 * the post-edit path dispatches with no task type.
+	 *
+	 * @return #639: the id of the run queued, or null when the dispatcher refused it (it is then
+	 *         recorded as failed)
 	 */
-	public void dispatchCorpus(EntityRef targetRef, Long projectId, User triggeringUser,
+	public String dispatchCorpus(EntityRef targetRef, Long projectId, User triggeringUser,
 			String taskType) {
-		UserRef triggeringUserRef = new UserRef(triggeringUser.getId(), triggeringUser.getUsername());
-		assistantDispatcher.dispatch(new AnalysisRequest(targetRef, EntityRef.of("Project", projectId),
-				triggeringUserRef, assistantUserRef(), taskType, Locale.getDefault(), Map.of()));
+		return dispatchTo(targetRef, projectId, triggeringUser, taskType);
 	}
 
 	/**

@@ -246,4 +246,15 @@ public interface AnnotationRepository extends Repository {
 	 * @return the number of link rows deleted.
 	 */
 	int unlinkAnnotation(Long annotationId);
+
+	/**
+	 * #639: {@link #merge(Object)} for an annotation, leaving one that this transaction has already
+	 * loaded as it is. Merging such a one saves nothing, since it is managed, but it looks each of
+	 * its annotatables up again. For one with a proxy in the session, such as the scenario of a use
+	 * case that was read before, that finds the proxy instead of the object in the set. Hibernate
+	 * takes that for a removal, and it can't remove a row from this set.
+	 *
+	 * @return the managed annotation.
+	 */
+	<T extends Annotation> T mergeAnnotation(T annotation);
 }

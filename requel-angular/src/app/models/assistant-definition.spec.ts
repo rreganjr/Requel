@@ -27,7 +27,7 @@ describe('assistant definition kinds', () => {
   it('labels each kind', () => {
     expect(kindLabel('REVIEW')).toBe('AI review');
     expect(kindLabel('POLICY')).toBe('Policy');
-    expect(kindLabel('CORPUS')).toBe('Corpus analysis');
+    expect(kindLabel('CORPUS')).toBe('Consistency review');
     expect(kindLabel('EXTRACT')).toBe('Document import');
     expect(kindLabel('PROPOSE')).toBe('Drafting from an idea');
   });

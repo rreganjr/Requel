@@ -42,6 +42,7 @@ import com.rreganjr.requel.assistant.api.EntityRef;
 import com.rreganjr.requel.assistant.api.RequelAssistant;
 import com.rreganjr.requel.assistant.api.UserRef;
 import com.rreganjr.requel.assistant.core.corpus.CorpusFinderAssistant;
+import com.rreganjr.requel.assistant.core.corpus.CorpusMembers.SetKind;
 import com.rreganjr.requel.assistant.core.corpus.WordRelations;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinition;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinitionStore;
@@ -158,6 +159,28 @@ class DefinitionRegistryTest {
 		when(store.definitionsFor(1L, corpus)).thenReturn(List.of(overlaps));
 		registry.setExecutorFactory(null);
 		assertThat(registry.anyCorpusReview(1L)).isFalse();
+	}
+
+	/** #639: a project's own definition can be for one kind of set, and then covers only that. */
+	@Test
+	void corpusReviewCoversAsksAboutOneKindOfSet() {
+		String corpus = AssistantDefinition.CORPUS_REVIEW;
+		when(store.definitionsFor(1L, corpus)).thenReturn(List.of(corpus("goals", Set.of("GOAL"))));
+		registry.setSettingsStore(disabling());
+		assertThat(registry.anyCorpusReview(1L)).isTrue();
+		assertThat(registry.corpusReviewCovers(1L, SetKind.GOAL)).isTrue();
+		assertThat(registry.corpusReviewCovers(1L, SetKind.PROJECT)).isFalse();
+
+		// the bundled one covers what no other does
+		when(store.definitionsFor(1L, corpus)).thenReturn(List.of(corpus("any", Set.of()),
+				corpus("goals", Set.of("GOAL"))));
+		assertThat(registry.corpusReviewCovers(1L, SetKind.USE_CASE)).isTrue();
+		registry.setSettingsStore(disabling("goals"));
+		assertThat(registry.corpusReviewCovers(1L, SetKind.GOAL))
+				.as("switched off, not handed to the other").isFalse();
+
+		registry.setExecutorFactory(null);
+		assertThat(registry.corpusReviewCovers(1L, SetKind.USE_CASE)).isFalse();
 	}
 
 	@Test
@@ -284,7 +307,7 @@ class DefinitionRegistryTest {
 
 		assertThat(beans.describe(CorpusFinderAssistant.ASSISTANT_ID)).contains(
 				new SwitchableAssistantCatalog.SwitchableAssistant("corpus-finder",
-						"Find overlaps", SwitchableAssistantCatalog.CORPUS));
+						"Wording scan", SwitchableAssistantCatalog.CORPUS));
 		assertThat(beans.describe("plain")).map(SwitchableAssistantCatalog.SwitchableAssistant::group)
 				.contains(SwitchableAssistantCatalog.LEXICAL_CHECKS);
 		assertThat(beans.describe("c-any")).map(SwitchableAssistantCatalog.SwitchableAssistant::group)

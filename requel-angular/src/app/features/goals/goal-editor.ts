@@ -69,6 +69,7 @@ import { paragraphsOf } from '../../shared/paragraphs';
 import { GoalRelatedComponent } from './goal-related';
 import { GoalTraceabilityComponent, goalReferences, referenceType } from './goal-traceability';
 import { relatedGoals } from './related-goals';
+import { ReviewConsistencyLinkComponent } from '../consistency/review-consistency-link';
 
 /** Wording for the stale-version recovery path, so the 409 case reads as recoverable. */
 const STALE_VERSION_MESSAGE =
@@ -88,7 +89,7 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-goal-editor',
   standalone: true,
-  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, ReviewStatusComponent,
+  imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, ReviewStatusComponent, ReviewConsistencyLinkComponent,
             TermsUsedComponent, AiReviewButtonComponent, RouterLink, FormsModule, ReactiveFormsModule, NgTemplateOutlet,
             ButtonModule, InputText, TextareaModule, SelectModule,
             DialogModule, ConfirmDialogModule, EntitySelectorDialogComponent,
@@ -116,6 +117,7 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
         </ng-container>
         <ng-container ngProjectAs="[actions]">
           @if (!isNew()) {
+            @if (entityKey(); as key) { <app-review-consistency-link [projectName]="projectName" [itemKey]="key" /> }
             @if (canEdit()) {
               <p-button label="Copy" icon="pi pi-copy" severity="secondary" data-testid="goal-copy"
                         [outlined]="true" (onClick)="onCopy()" />

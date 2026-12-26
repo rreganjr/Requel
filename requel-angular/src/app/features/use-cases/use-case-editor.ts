@@ -74,6 +74,7 @@ import { ArtifactNameService } from '../../core/artifact-name.service';
 import { readsAs } from '../../shared/actor-role';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { UseCaseScenariosComponent } from './use-case-scenarios';
+import { ReviewConsistencyLinkComponent } from '../consistency/review-consistency-link';
 import { AutoGrowDirective } from '../../shared/auto-grow';
 import { ItemRef, entityRoute, itemRef } from '../../shared/entity-routes';
 import { RelationshipSummaryDto } from '../../models/model-relationship';
@@ -90,7 +91,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-use-case-editor',
   standalone: true,
-  imports: [AutoGrowDirective, UseCaseScenariosComponent, EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
+  imports: [AutoGrowDirective, UseCaseScenariosComponent, EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, ReviewStatusComponent, ReviewConsistencyLinkComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
             ButtonModule, InputText, TextareaModule, ConfirmDialogModule, TableModule, TooltipModule, SelectModule, RelationshipSectionComponent,
             EntitySelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
             AppFormWizardComponent, AppWizardStepComponent],
@@ -140,6 +141,7 @@ const STALE_VERSION_MESSAGE =
             @if (useCase()?.text && !editing()) {
               <p class="rq-display-text uc-text" data-testid="use-case-description">{{ useCase()!.text }}</p>
             }
+            @if (!editing() && entityKey(); as key) { <app-review-consistency-link class="uc-review" [projectName]="projectName" [itemKey]="key" /> }
           }
         </ng-container>
         <ng-template rqEditorBody>
@@ -485,6 +487,7 @@ const STALE_VERSION_MESSAGE =
     .step-count { color: var(--p-text-muted-color); font-size: 0.875rem; }
     .back-link { margin-bottom: var(--rq-space-3); }
     .uc-summary-form { margin-bottom: var(--rq-space-4); }
+    .uc-review { margin-top: var(--rq-space-3); }
     .uc-text { white-space: pre-line; }
   `]
 })

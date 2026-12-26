@@ -162,7 +162,7 @@ public class CorpusAnalysisAssistant
 		}
 		Project project = projectOf(target);
 		if (project == null || runtime.corpusPackBuilder == null) {
-			throw new AssistantException("A corpus analysis runs on a project, a goal or a use case"
+			throw new AssistantException("A consistency review runs on a project, a goal or a use case"
 					+ (runtime.corpusPackBuilder == null ? " (no corpus pack builder)" : ""));
 		}
 		CorpusMembers.SetKind kind = CorpusMembers.SetKind.of(target);
@@ -209,7 +209,7 @@ public class CorpusAnalysisAssistant
 			} catch (AiAnalysisException e) {
 				log.warn("Corpus analysis {} failed for run {}: {}", definition.key(),
 						context.runId(), e.getMessage(), e);
-				throw new AssistantException("AI corpus analysis failed: " + e.getMessage(), e);
+				throw new AssistantException("AI consistency review failed: " + e.getMessage(), e);
 			}
 			base.persistUsage(context.runId(), response.usage());
 			return List.of(map(context, set, pack, sentText, candidates, response));
@@ -305,7 +305,7 @@ public class CorpusAnalysisAssistant
 		if (pack.notes().partial()) {
 			result.message(AssistantMessage.warning("Sent " + pack.notes().candidatesSent() + " of "
 					+ pack.notes().candidatesFound() + " candidate pairs; the rest were not"
-					+ " analysed (requel.ai.corpus.max-input-chars)"));
+					+ " reviewed (requel.ai.corpus.max-input-chars)"));
 		}
 		if (unresolved + dropped > 0) {
 			result.message(AssistantMessage.warning(unresolved + " participant(s) not in the set; "

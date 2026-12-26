@@ -317,6 +317,14 @@ describe('GoalEditorComponent', () => {
     });
   });
 
+  it('#639: leads to a consistency review of what hangs from it, once it is saved', async () => {
+    await renderNew();
+    expect(q('review-consistency')).toBeNull();
+    goalServiceMock.getGoal.mockResolvedValue({ ...MOCK_GOAL, entityKey: 'GO-7Q2K9M' });
+    await renderExisting('related');
+    expect(q('review-consistency')!.getAttribute('href')).toMatch(/^\/projects\/proj1\/consistency-review\?root=GO-7Q2K9M&from=/);
+  });
+
   describe('review status (#501)', () => {
     it('shows the goal\'s review status under the header, not in the create wizard', async () => {
       (permissionServiceMock as Record<string, unknown>)['canApprove'] = vi.fn().mockReturnValue(true);

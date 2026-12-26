@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -83,6 +84,7 @@ import com.rreganjr.requel.assistant.core.persistence.AssistantFindingEntity;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingRepository;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingState;
 import com.rreganjr.requel.assistant.core.persistence.AssistantRunRepository;
+import com.rreganjr.requel.assistant.core.persistence.ReportedAnnotations;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
@@ -322,6 +324,9 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		// stale findings on each target can be reconciled afterward.
 		Map<EntityRef, Set<String>> producedKeysByTarget = new HashMap<EntityRef, Set<String>>();
 		int newFindings = 0;
+		// #639: the issues a corpus run reports, kept with the run; null for any other run
+		Set<EntityRef> corpusScope = corpusScope(result);
+		Set<Long> reportedIssues = corpusScope == null ? null : new LinkedHashSet<Long>();
 		Set<String> ignoredKeys = ignoredKeys(context);
 		Set<String> ignoredShareKeys = ignoredShareKeys(ignoredKeys);
 		// Issue #268: an assistant that failed on part of the entity says so. Its findings still
@@ -369,6 +374,10 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 						action.actionKey());
 				if (applied.annotationId() != null) {
 					annotationIds.add(applied.annotationId());
+					if (reportedIssues != null && action.actionType()
+							== AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE) {
+						reportedIssues.add(applied.annotationId());
+					}
 				}
 				if (action.targetRef() != null) {
 					producedKeysByTarget
@@ -387,14 +396,13 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 			}
 		}
 
-		bumpFindingsCount(context.runId(), newFindings);
+		recordFindings(context.runId(), newFindings, reportedIssues);
 		if (incomplete) {
 			log.info("Result of {} for run {} is incomplete (failed: {}); not reconciling stale"
 					+ " findings", result.assistantId(), context.runId(),
 					result.metadata().get("failedProperties"));
 		} else {
 			prunePositionsNotReported(result, createdByActionKey, editedBy);
-			Set<EntityRef> corpusScope = corpusScope(result);
 			if (corpusScope != null) {
 				reconcileCorpusFindings(result.assistantId(), cleanupPolicy, corpusScope,
 						producedKeysByTarget, editedBy, context);
@@ -1337,12 +1345,16 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		return annotation instanceof Note;
 	}
 
-	private void bumpFindingsCount(UUID runId, int newFindings) {
-		if (newFindings <= 0) {
+	/** Count the run's new findings, and keep the issues a corpus run reported (#639). */
+	private void recordFindings(UUID runId, int newFindings, Set<Long> reportedIssues) {
+		if (newFindings <= 0 && reportedIssues == null) {
 			return;
 		}
 		runRepository.findById(runId.toString()).ifPresent(run -> {
 			run.setFindingsCount(run.getFindingsCount() + newFindings);
+			if (reportedIssues != null) {
+				ReportedAnnotations.add(run, reportedIssues);
+			}
 			runRepository.save(run);
 		});
 	}

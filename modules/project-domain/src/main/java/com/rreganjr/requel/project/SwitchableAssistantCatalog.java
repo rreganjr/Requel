@@ -38,8 +38,8 @@ public interface SwitchableAssistantCatalog {
 	/** #265: cross-cutting policy definitions. */
 	String POLICIES = "Policies";
 
-	/** #266: corpus runs, findings about relationships between entities. */
-	String CORPUS = "Corpus analysis";
+	/** #266: corpus runs, findings about relationships between entities; named in #639. */
+	String CORPUS = "Consistency review";
 
 	/**
 	 * An assistant a project can switch off. {@code group} is the heading its switch shows

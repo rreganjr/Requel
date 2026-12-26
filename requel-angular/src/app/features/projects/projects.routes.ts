@@ -201,6 +201,13 @@ export const projectRoutes: Routes = [
   },
 
   {
+    // #639: requirements that repeat, disagree or need a link; `root` reviews one goal or use case.
+    path: 'projects/:name/consistency-review',
+    title: 'Consistency review',
+    data: routeData({ section: 'project', breadcrumb: 'Consistency review' }),
+    loadComponent: () => import('../consistency/consistency-review').then(m => m.ConsistencyReviewComponent),
+  },
+  {
     // #638: checks, AI definitions and data handling, one tab each.
     path: 'projects/:name/assistants',
     title: 'Assistants',

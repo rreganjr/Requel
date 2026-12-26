@@ -104,6 +104,8 @@ const VISITS: Visit[] = [
   { page: 'definitions', state: 'populated', url: t => p(t, '/assistants?tab=definitions') },
   { page: 'data-handling', state: 'populated', url: t => p(t, '/assistants?tab=data-handling') },
   { page: 'definition-editor', state: 'populated', url: detail('definition', 'definitions') },
+  { page: 'consistency-review', state: 'populated', url: t => p(t, '/consistency-review') },
+  { page: 'consistency-results', state: 'populated', url: t => p(t, '/consistency-review?tab=results') },
   { page: 'project-workspace', state: 'empty', url: t => e(t) },
   ...LISTS.map(list => ({ page: list, state: 'empty' as State, url: (t: Targets) => e(t, `/${list}`) })),
   { page: 'goal-editor', state: 'error', url: t => p(t, '/goals/999999999') },

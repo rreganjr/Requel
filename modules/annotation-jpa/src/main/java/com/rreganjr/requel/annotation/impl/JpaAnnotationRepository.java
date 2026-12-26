@@ -578,4 +578,8 @@ public class JpaAnnotationRepository extends AbstractJpaRepository implements An
 		}
 	}
 
+	@Override
+	public <T extends Annotation> T mergeAnnotation(T annotation) {
+		return getEntityManager().contains(annotation) ? annotation : merge(annotation);
+	}
 }

@@ -33,7 +33,6 @@ import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
 import { saveProjectXml } from '../../core/download';
 import { ProjectDto } from '../../models/project';
-import { ProjectCorpusPanelComponent } from './project-corpus-panel';
 import { AnnotationsSectionComponent } from '../../shared/annotations-section';
 import { projectApiUrl } from '../../core/api-url';
 import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-project-dialog';
@@ -41,6 +40,7 @@ import { ProjectReferencesComponent } from './project-references';
 import { ProjectCoverageComponent } from './project-coverage';
 import { ProjectReviewStatusComponent } from './project-review-status';
 import { ProjectSearchBoxComponent } from '../search/project-search-box';
+import { CONSISTENCY_REVIEW } from '../consistency/review-return';
 
 interface CountLink {
   label: string;
@@ -64,7 +64,7 @@ export interface AttentionRow {
   testid: string;
 }
 
-type ToolPanel = 'corpus' | 'references' | 'annotations';
+type ToolPanel = 'references' | 'annotations';
 
 /**
  * One entry of Project tools. It goes to a page ({@link segment}), opens a panel under itself
@@ -95,8 +95,8 @@ const PROJECT_TOOLS: ProjectTool[] = [
     icon: 'pi pi-history', testid: 'workspace-baselines', segment: 'baselines' },
   { label: 'Assistants', hint: 'Manage checks, AI definitions, and data handling.',
     icon: 'pi pi-sparkles', testid: 'workspace-tool-assistants', segment: 'assistants' },
-  { label: 'Corpus analysis', hint: 'Find overlapping or conflicting requirements.',
-    icon: 'pi pi-objects-column', testid: 'workspace-tool-corpus', panel: 'corpus' },
+  { label: 'Consistency review', hint: 'Find requirements that repeat, disagree, or need a link.',
+    icon: 'pi pi-objects-column', testid: 'workspace-tool-consistency', segment: CONSISTENCY_REVIEW },
   { label: 'References', hint: 'See source documents and their precedence.',
     icon: 'pi pi-link', testid: 'workspace-tool-references', panel: 'references' },
   { label: 'Project notes & issues', hint: 'Read or add project-level annotations.',
@@ -115,7 +115,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-workspace',
   standalone: true,
-  imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, AnnotationsSectionComponent, ButtonModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
+  imports: [RouterLink, ProjectSearchBoxComponent, AnnotationsSectionComponent, ButtonModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
     ProjectReferencesComponent, ProjectCoverageComponent, ProjectReviewStatusComponent],
   template: `
     <div class="project-workspace" data-testid="project-workspace">
@@ -237,12 +237,6 @@ const PROJECT_TOOLS: ProjectTool[] = [
               @if (t.panel && isMounted(t.panel)) {
                 <li class="tool-panel" [id]="'tool-panel-' + t.panel" [hidden]="!isOpen(t.panel)">
                   @switch (t.panel) {
-                    @case ('corpus') {
-                      @if (project()?.id; as id) {
-                        <app-project-corpus-panel [projectName]="projectName" [projectId]="id"
-                                                  [canAnalyze]="canAnalyze()" />
-                      }
-                    }
                     @case ('references') { <app-project-references [projectName]="projectName" /> }
                     @case ('annotations') {
                       @if (project()?.id; as id) {
@@ -343,10 +337,8 @@ export class ProjectWorkspaceComponent implements OnInit {
   // _permissions() stays null and this reads false, hiding the action rather than blanking the
   // workspace.
   readonly canDelete = computed(() => this.permissionService.canDelete('Project'));
-  // Adding a domain or running a corpus analysis writes issues, so it needs Annotation[Edit]. Both
-  // read false until permissions load.
+  // Reads false until permissions load.
   readonly canEditProject = computed(() => this.permissionService.canEdit('Project'));
-  readonly canAnalyze = computed(() => this.permissionService.canEdit('Annotation'));
   readonly deleteTarget = signal<DeleteProjectTarget | null>(null);
   readonly deleteVisible = signal(false);
   readonly exporting = signal(false);

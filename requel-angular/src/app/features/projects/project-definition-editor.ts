@@ -320,7 +320,7 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
   readonly kinds = [
     { label: 'Policy (a rule checked on every entity it applies to)', value: 'POLICY' },
     { label: 'Review (one per entity type)', value: 'REVIEW' },
-    { label: 'Corpus analysis (relationships across a set)', value: 'CORPUS' },
+    { label: 'Consistency review (relationships across a set)', value: 'CORPUS' },
   ];
   readonly risk = DEFINITION_RISK;
   readonly instructionChars = INSTRUCTION_CHARS;

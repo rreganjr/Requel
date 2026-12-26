@@ -216,7 +216,7 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
               }
               @if (issue.sourceKind === 'CORPUS') {
                 <app-tag data-testid="annotation-corpus-badge" [tone]="'neutral'" icon="pi pi-sitemap"
-                         [label]="issue.sourceName ?? 'Corpus analysis'" />
+                         [label]="issue.sourceName ?? 'Consistency review'" />
               }
               <span class="annotation-text">{{ issue.text }}</span>
               <span class="annotation-creator">{{ issue.createdBy }}</span>
