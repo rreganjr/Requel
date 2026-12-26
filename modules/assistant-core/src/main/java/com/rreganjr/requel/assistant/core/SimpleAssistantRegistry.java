@@ -37,6 +37,7 @@ import com.rreganjr.requel.assistant.api.AnalysisRequest;
 import com.rreganjr.requel.assistant.api.AssistantContext;
 import com.rreganjr.requel.assistant.api.AssistantRegistry;
 import com.rreganjr.requel.assistant.api.RequelAssistant;
+import com.rreganjr.requel.assistant.core.corpus.CorpusMembers;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinition;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinitionStore;
 import com.rreganjr.requel.assistant.core.definition.DefinitionExecutorFactory;
@@ -251,6 +252,20 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 	}
 
 	/**
+	 * Issue #639: whether a {@code CORPUS_REVIEW} definition would run on a set of kind
+	 * {@code setKind} in {@code projectId}: a project's own definition can be for goals alone.
+	 */
+	public boolean corpusReviewCovers(Long projectId, CorpusMembers.SetKind setKind) {
+		if (definitionStore == null || executorFactory == null) {
+			return false;
+		}
+		Set<String> disabled = settingsStore == null || projectId == null ? Set.of()
+				: settingsStore.disabledAssistants(projectId);
+		return !definitionsCovering(setKind.name(), projectId, AssistantDefinition.CORPUS_REVIEW,
+				disabled).isEmpty();
+	}
+
+	/**
 	 * #503: whether a {@code REQUIREMENTS_EXTRACT} definition is enabled in {@code projectId}.
 	 * False when no AI analysis can run there (no executor).
 	 */
@@ -278,9 +293,13 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 		}
 		// #266: a corpus definition's scope names the set kind its root makes
 		String entityType = scopeKey(target, taskType);
-		if (entityType == null) {
-			return List.of();
-		}
+		return entityType == null ? List.of()
+				: definitionsCovering(entityType, projectId, taskType, disabled);
+	}
+
+	/** The definitions for {@code entityType}, an entity type or a corpus set kind. */
+	private List<AssistantDefinition> definitionsCovering(String entityType, Long projectId,
+			String taskType, Set<String> disabled) {
 		// #263: coverage is decided before the switches. A type with its own definition is never
 		// reviewed by the fallback, so switching that definition off stops its reviews rather
 		// than handing them to the generic one.
@@ -306,8 +325,7 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 	/** What a definition's scope names for {@code target}: its entity type, or its set kind. */
 	private static String scopeKey(Object target, String taskType) {
 		if (AssistantDefinition.CORPUS_REVIEW.equals(taskType)) {
-			com.rreganjr.requel.assistant.core.corpus.CorpusMembers.SetKind kind =
-					com.rreganjr.requel.assistant.core.corpus.CorpusMembers.SetKind.of(target);
+			CorpusMembers.SetKind kind = CorpusMembers.SetKind.of(target);
 			return kind == null ? null : kind.name();
 		}
 		if (AssistantDefinition.REQUIREMENTS_EXTRACT.equals(taskType)

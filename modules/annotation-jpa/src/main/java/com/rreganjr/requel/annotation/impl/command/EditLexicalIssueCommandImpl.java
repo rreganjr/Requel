@@ -104,7 +104,7 @@ public class EditLexicalIssueCommandImpl extends EditIssueCommandImpl implements
 				issue.setWord(getWord());
 			}
 			applySeverity(issue);
-			issue = getRepository().merge(issue);
+			issue = getAnnotationRepository().mergeAnnotation(issue);
 		}
 		if (annotatable != null) {
 			issue.getAnnotatables().add(annotatable);

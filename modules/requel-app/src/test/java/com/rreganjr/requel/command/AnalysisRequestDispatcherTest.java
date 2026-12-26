@@ -142,7 +142,13 @@ class AnalysisRequestDispatcherTest {
 	/** #266: a corpus run is dispatched for its root with the explicit request's task type. */
 	@Test
 	void aCorpusRunIsDispatchedForItsRootAndTask() {
-		dispatcher.dispatchCorpus(EntityRef.of("Goal", 4L), 7L, ron, "CORPUS_CANDIDATES");
+		UUID runId = UUID.randomUUID();
+		when(assistantDispatcher.dispatch(any())).thenReturn(
+				CompletableFuture.completedFuture(new AssistantRunHandle(runId)));
+
+		// #639: the run to follow
+		assertThat(dispatcher.dispatchCorpus(EntityRef.of("Goal", 4L), 7L, ron,
+				"CORPUS_CANDIDATES")).isEqualTo(runId.toString());
 
 		ArgumentCaptor<AnalysisRequest> request = ArgumentCaptor.forClass(AnalysisRequest.class);
 		verify(assistantDispatcher).dispatch(request.capture());

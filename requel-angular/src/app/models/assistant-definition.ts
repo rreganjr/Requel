@@ -57,7 +57,7 @@ export interface ProjectDefinitionDto {
   bundledVersion: number | null;
   /** Send back on edit, revert and delete. */
   lockVersion: number;
-  /** The entity types (set kinds for a corpus analysis) it covers in the project. */
+  /** The entity types (set kinds for a consistency review) it covers in the project. */
   inEffectFor: string[];
   /** The project's switch (#268); null where not read. */
   enabled: boolean | null;
@@ -150,7 +150,7 @@ export interface DefinitionDetailDto {
   revertsTo?: ProjectDefinitionDto | null;
 }
 
-/** What a definition covers, in words: entity types, a corpus analysis's sets, or an import session. */
+/** What a definition covers, in words: entity types, a consistency review's sets, or an import session. */
 const COVERAGE_LABELS: Readonly<Record<string, string>> = {
   Goal: 'Goals', Story: 'Stories', Actor: 'Actors', UseCase: 'Use cases', Scenario: 'Scenarios', Step: 'Steps',
   GlossaryTerm: 'Glossary terms', SolutionElement: 'Solution elements', ModelRelationship: 'Model relationships',
@@ -213,7 +213,7 @@ export const EXTRACT_TARGETS = ['ImportSession'];
 /** #503: the context an extraction reads (server: EXTRACT_PROVIDERS). */
 export const EXTRACT_PROVIDERS = ['import-document', 'import-existing-names'];
 
-/** The set kinds a corpus analysis may name (server: CORPUS_SET_KINDS). */
+/** The set kinds a consistency review may name (server: CORPUS_SET_KINDS). */
 export const CORPUS_SET_KINDS = ['PROJECT', 'GOAL', 'USE_CASE'];
 
 /** The context a review or policy may read (server: the context provider registry). */
@@ -221,12 +221,12 @@ export const CONTEXT_PROVIDERS = ['entity', 'goal-relations', 'goal-siblings', '
   'usecase-scenarios', 'scenario-usecases', 'step-sequence', 'story-actors', 'actor-references',
   'glossary-related', 'project-names', 'project-glossary'];
 
-/** The context a corpus analysis reads. */
+/** The context a consistency review reads. */
 export const CORPUS_PROVIDERS = ['corpus-index', 'corpus-candidates'];
 
 /** A definition's kind: the list's filter, and the line under its name. */
 export function kindLabel(kind: DefinitionKind): string {
-  return kind === 'POLICY' ? 'Policy' : kind === 'CORPUS' ? 'Corpus analysis'
+  return kind === 'POLICY' ? 'Policy' : kind === 'CORPUS' ? 'Consistency review'
     : kind === 'EXTRACT' ? 'Document import' : kind === 'PROPOSE' ? 'Drafting from an idea'
     : 'AI review';
 }

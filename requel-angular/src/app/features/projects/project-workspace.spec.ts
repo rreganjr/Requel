@@ -6,7 +6,6 @@ import { HttpClient } from '@angular/common/http';
 import { ProjectWorkspaceComponent } from './project-workspace';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
-import { CorpusService } from '../../core/corpus.service';
 import { ProjectDto } from '../../models/project';
 import { Component, Input, output } from '@angular/core';
 import { AnnotationsSectionComponent } from '../../shared/annotations-section';
@@ -101,10 +100,6 @@ describe('ProjectWorkspaceComponent (#154)', () => {
           loadForProject: vi.fn().mockResolvedValue(undefined),
           canDelete: canDeleteFn,
           canEdit: canEditFn,
-        } },
-        { provide: CorpusService, useValue: {
-          latest: vi.fn().mockResolvedValue(null),
-          request: vi.fn(),
         } },
       ],
     });
@@ -259,41 +254,42 @@ describe('ProjectWorkspaceComponent (#154)', () => {
   it('starts Project tools with the three ways to add content, then the other tools in order (#615, #619)', async () => {
     const { el, at } = await shown();
     expect(Array.from(el.querySelectorAll('.tool-name')).map(n => n.textContent)).toEqual(['Import from a document',
-      'Expand from an idea', 'Add a domain', 'Export project XML', 'Baseline history', 'Assistants', 'Corpus analysis',
+      'Expand from an idea', 'Add a domain', 'Export project XML', 'Baseline history', 'Assistants', 'Consistency review',
       'References', 'Project notes & issues']);
     expect(at('workspace-import')!.getAttribute('href')).toBe('/projects/Acme/imports');
     expect(at('workspace-import-idea')!.getAttribute('href')).toBe('/projects/Acme/imports?mode=idea');
     expect(at('workspace-tool-domains')!.getAttribute('href')).toBe('/projects/Acme/domains'); // #644
     expect(at('workspace-baselines')!.getAttribute('href')).toBe('/projects/Acme/baselines');
+    expect(at('workspace-tool-consistency')!.getAttribute('href')).toBe('/projects/Acme/consistency-review'); // #639
   });
 
   it('opens a tool under its entry, and only hides it when closed (#615)', async () => {
     const { fixture, at } = await shown();
-    const entry = at('workspace-tool-corpus')!;
+    const entry = at('workspace-tool-annotations')!;
     expect(entry.getAttribute('aria-expanded')).toBe('false');
-    expect(at('workspace-corpus')).toBeNull();
+    expect(at('workspace-project-annotations')).toBeNull();
     entry.click();
     fixture.detectChanges();
     expect(entry.getAttribute('aria-expanded')).toBe('true');
-    const panel = document.getElementById(entry.getAttribute('aria-controls')!) ?? at('workspace-corpus')!.closest('li')!;
-    expect(panel.contains(at('workspace-corpus'))).toBe(true);
+    const panel = document.getElementById(entry.getAttribute('aria-controls')!) ?? at('workspace-project-annotations')!.closest('li')!;
+    expect(panel.contains(at('workspace-project-annotations'))).toBe(true);
     expect(panel.hidden).toBe(false);
     entry.click();
     fixture.detectChanges();
     expect(entry.getAttribute('aria-expanded')).toBe('false');
-    expect(at('workspace-corpus')).not.toBeNull();
+    expect(at('workspace-project-annotations')).not.toBeNull();
     expect(panel.hidden).toBe(true);
   });
 
   it('closes the tools when another project is opened (#615)', async () => {
     const { fixture, at } = await shown();
-    at('workspace-tool-corpus')!.click();
+    at('workspace-tool-annotations')!.click();
     fixture.detectChanges();
     paramMap$.next(convertToParamMap({ name: 'Other' }));
     await flush();
     fixture.detectChanges();
-    expect(at('workspace-corpus')).toBeNull();
-    expect(at('workspace-tool-corpus')!.getAttribute('aria-expanded')).toBe('false');
+    expect(at('workspace-project-annotations')).toBeNull();
+    expect(at('workspace-tool-annotations')!.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('ignores a project that arrives after another was opened (#615)', async () => {

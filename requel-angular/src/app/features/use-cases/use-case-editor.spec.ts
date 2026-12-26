@@ -671,6 +671,13 @@ describe('UseCaseEditorComponent', () => {
       expect(scenarioServiceMock.getScenario).toHaveBeenCalledTimes(2);
     });
 
+    it('#639: leads to a consistency review of it, but not from the form', async () => {
+      await open();
+      expect(q('review-consistency')!.getAttribute('href')).toMatch(/^\/projects\/proj1\/consistency-review\?root=UC-7Q2K9M&from=/);
+      await open({ edit: 'details' });
+      expect(q('review-consistency')).toBeNull();
+    });
+
     it('still opens when its scenario cannot be read', async () => {
       scenarioServiceMock.getScenario.mockRejectedValue(new Error('down'));
       await open();

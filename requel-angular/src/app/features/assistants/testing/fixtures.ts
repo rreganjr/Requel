@@ -31,7 +31,7 @@ export function assistants(): ProjectAssistantDto[] {
     check('legacy-lexical-complexity', 'Complex sentences', false),
     onDemand('ai-policy-terminology', 'Terminology', 'Policies'),
     onDemand('ai-review-goal', 'AI goal review', 'AI review'),
-    onDemand('ai-corpus', 'AI corpus analysis', 'Corpus analysis')];
+    onDemand('ai-corpus', 'AI consistency review', 'Consistency review')];
 }
 
 export function definition(over: Partial<ProjectDefinitionDto> = {}): ProjectDefinitionDto {

@@ -62,6 +62,9 @@ public class CorpusPackBuilder {
 	public record Built(CorpusPack pack, Map<EntityRef, String> sentText) {
 	}
 
+	/** The setting with the limit; the refusal names it, which is how a reader can tell (#639). */
+	public static final String LIMIT_PROPERTY = "requel.ai.corpus.max-input-chars";
+
 	/** The index alone is over the budget: nothing is analysed. */
 	public static class CorpusTooLargeException extends RuntimeException {
 		private static final long serialVersionUID = 1L;
@@ -131,12 +134,12 @@ public class CorpusPackBuilder {
 			indexChars += size(entry.ref(), entry.name(), entry.text()) + 16 * linked.size();
 		}
 		if (indexChars > maxChars) {
-			throw new CorpusTooLargeException("The corpus index for " + rootLabel + " is "
-					+ String.format(java.util.Locale.ROOT, "%,d", indexChars)
-					+ " characters; the limit is "
-					+ String.format(java.util.Locale.ROOT, "%,d", maxChars)
-					+ " (requel.ai.corpus.max-input-chars). Analyse a goal or use case instead, or"
-					+ " raise the limit. Nothing was analysed.", indexChars, maxChars);
+			throw new CorpusTooLargeException("Too much for one AI review: the items of " + rootLabel
+					+ " come to " + String.format(java.util.Locale.ROOT, "%,d", indexChars)
+					+ " characters and the limit is "
+					+ String.format(java.util.Locale.ROOT, "%,d", maxChars) + " (" + LIMIT_PROPERTY
+					+ "). Review a goal or a use case instead, or raise the limit. Nothing was"
+					+ " reviewed.", indexChars, maxChars);
 		}
 
 		int fieldMax = limits.getMaxTextCharsPerField();

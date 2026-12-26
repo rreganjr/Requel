@@ -124,7 +124,7 @@ describe('AssistantsPageComponent (#638)', () => {
       expect(texts('[data-testid="automatic-checks"] .description')[0]).toBe('About Spelling.');
       expect(texts('[data-testid="automatic-checks"] .value')).toEqual(['On', 'On', 'Off']);
       expect(texts('[data-testid="on-demand-reviews"] label')).toEqual(['AI goal review', 'Terminology']);
-      expect(texts('[data-testid="on-demand-corpus"] label')).toEqual(['AI corpus analysis']);
+      expect(texts('[data-testid="on-demand-corpus"] label')).toEqual(['AI consistency review']);
       expect(at('assistants-open-issues')!.getAttribute('href')).toBe('/projects/Harbor%20Transit/open-issues');
     });
 

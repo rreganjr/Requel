@@ -45,7 +45,7 @@ import jakarta.validation.constraints.NotBlank;
  * @param executorBean never accepted from a project; present so naming one is refused
  */
 @CommandDescription("Creates one of the project's own AI assistant definitions: a review, a"
-        + " policy or a corpus analysis, with its instructions, scope and finding vocabulary."
+        + " policy or a consistency review, with its instructions, scope and finding vocabulary."
         + " With organizationName instead of projectName (SystemAdmin only, #370) it is the"
         + " organization's, and every project in the organization sees it.")
 public record CreateAssistantDefinitionInput(

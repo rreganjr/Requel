@@ -1,9 +1,9 @@
 {
   "key": "ai-corpus-relationships",
-  "displayName": "AI corpus analysis",
+  "displayName": "AI consistency review",
   "kind": "CORPUS",
   "taskType": "CORPUS_REVIEW",
-  "version": 1,
+  "version": 2,
   "scope": [],
   "contextProviders": [
     "corpus-index",

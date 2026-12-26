@@ -30,7 +30,7 @@ import { SettingWrites } from './setting-writes';
 
 /** The server's group names (SwitchableAssistantCatalog). */
 const POLICIES = 'Policies';
-const CORPUS = 'Corpus analysis';
+const CONSISTENCY = 'Consistency review';
 
 /** The assistants that run only when asked, in one panel by where they are run from. */
 interface OnDemandGroup {
@@ -42,7 +42,7 @@ interface OnDemandGroup {
 
 /**
  * #638: the Project checks tab. The checks that run by themselves, each with what it does and its
- * switch for the project; then the AI reviews, policies and corpus analyses, which run only when asked,
+ * switch for the project; then the AI reviews, policies and consistency reviews, which run only when asked,
  * grouped by where that is.
  */
 @Component({
@@ -170,9 +170,9 @@ export class ProjectChecksComponent implements OnInit {
     const rest = this.assistants().filter(a => !a.automatic);
     return [
       { key: 'reviews', title: 'AI review and policies', hint: 'Run from individual project items.',
-        assistants: [...rest.filter(a => a.group !== CORPUS && a.group !== POLICIES), ...rest.filter(a => a.group === POLICIES)] },
-      { key: 'corpus', title: 'Corpus analysis', hint: 'Run on demand for the project, a goal, or a use case.',
-        assistants: rest.filter(a => a.group === CORPUS) },
+        assistants: [...rest.filter(a => a.group !== CONSISTENCY && a.group !== POLICIES), ...rest.filter(a => a.group === POLICIES)] },
+      { key: 'corpus', title: CONSISTENCY, hint: 'Run on demand for the project, a goal, or a use case.',
+        assistants: rest.filter(a => a.group === CONSISTENCY) },
     ];
   });
 

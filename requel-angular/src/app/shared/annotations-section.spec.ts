@@ -168,7 +168,7 @@ describe('AnnotationsSectionComponent', () => {
       issues: [
         { id: 4, version: 0, text: 'Possible conflict', mustBeResolved: false, severity: 'LOW', resolved: false,
           resolvedBy: null, resolvedByPosition: null, createdBy: 'assistant', positions: [],
-          source: 'ASSISTANT:corpus-finder', sourceKind: 'CORPUS', sourceName: 'Find overlaps',
+          source: 'ASSISTANT:corpus-finder', sourceKind: 'CORPUS', sourceName: 'Wording scan',
           subjects: [
             { type: 'Goal', id: 1, name: 'Two-week loans' },
             { type: 'Step', id: 5, name: 'The system adds 7 days' },
@@ -183,7 +183,7 @@ describe('AnnotationsSectionComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('[data-testid="annotation-corpus-badge"]')!.textContent!.trim()).toBe('Find overlaps');
+    expect(el.querySelector('[data-testid="annotation-corpus-badge"]')!.textContent!.trim()).toBe('Wording scan');
     const alsoOn = el.querySelector('[data-testid="annotation-also-on"]')!.textContent!;
     expect(alsoOn).toContain('Step "The system adds 7 days"');
     expect(alsoOn).not.toContain('Two-week loans');

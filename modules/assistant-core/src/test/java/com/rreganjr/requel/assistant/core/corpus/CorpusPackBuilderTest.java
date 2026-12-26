@@ -110,8 +110,8 @@ class CorpusPackBuilderTest {
 		assertThatThrownBy(() -> builder.build(set, "PROJECT", ROOT, "Project 9", 9L, candidates,
 				100, 40))
 				.isInstanceOf(CorpusTooLargeException.class)
-				.hasMessageContaining("The corpus index for Project 9 is")
-				.hasMessageContaining("the limit is 100 (requel.ai.corpus.max-input-chars)")
-				.hasMessageContaining("Nothing was analysed.");
+				.hasMessageStartingWith("Too much for one AI review: the items of Project 9 come to ")
+				.hasMessageContaining("the limit is 100 (" + CorpusPackBuilder.LIMIT_PROPERTY + ")")
+				.hasMessageContaining("Nothing was reviewed.");
 	}
 }

@@ -191,7 +191,7 @@ public class CorpusAnalysisIT extends AbstractLexicalAssistantTest {
 		try {
 			AssistantRunEntity run = analyse(project);
 			assertEquals("FAILED", run.getStatus());
-			assertTrue(run.getErrorSummary().contains("The corpus index for Project")
+			assertTrue(run.getErrorSummary().contains("the items of Project")
 					&& run.getErrorSummary().contains("requel.ai.corpus.max-input-chars"),
 					run.getErrorSummary());
 			assertFalse(Files.exists(FAKE_CLI_DIR.resolve("last-corpus-prompt")),
@@ -207,7 +207,7 @@ public class CorpusAnalysisIT extends AbstractLexicalAssistantTest {
 		Goal twoWeeks = loanGoal(project, "Two-week loans", 14);
 		Goal threeWeeks = loanGoal(project, "Three-week loans", 21);
 
-		// Find overlaps first: an advisory issue on the pair
+		// a wording scan first: an advisory issue on the pair
 		findOverlaps(project);
 		List<AssistantFindingEntity> finder = findingRepository.findByAssistantIdAndProjectIdAndState(
 				CorpusFinderAssistant.ASSISTANT_ID, project.getId(), "ACTIVE");

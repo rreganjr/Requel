@@ -307,7 +307,7 @@ class CorpusAnalysisAssistantTest {
 		assertThat(result.metadata()).containsEntry("partial", true)
 				.containsEntry(CommandBackedAssistantResultApplicator.RETIRES_FINDINGS, List.of());
 		assertThat(warnings(result)).containsExactly("Sent 1 of 3 candidate pairs; the rest were"
-				+ " not analysed (requel.ai.corpus.max-input-chars)");
+				+ " not reviewed (requel.ai.corpus.max-input-chars)");
 		assertThat(CorpusAnalysisAssistant.summary(null, new CorpusPack.Notes(0, 0, 0, false, 0, 0,
 				List.of()))).isEmpty();
 	}
@@ -321,10 +321,10 @@ class CorpusAnalysisAssistantTest {
 
 		assertThatThrownBy(() -> assistant().analyze(context(), useCase))
 				.isInstanceOf(AssistantException.class)
-				.hasMessageContaining("The corpus index for Use case 40 is")
+				.hasMessageContaining("the items of Use case 40 come to ")
 				.hasMessageContaining("requel.ai.corpus.max-input-chars");
 		assertThatThrownBy(() -> assistant().analyze(context(), goal1))
-				.hasMessageContaining("The corpus index for Goal 1 is");
+				.hasMessageContaining("the items of Goal 1 come to ");
 		assertThat(aiClient.calls).isZero();
 	}
 
@@ -335,7 +335,7 @@ class CorpusAnalysisAssistantTest {
 
 		assertThatThrownBy(() -> assistant().analyze(context(), "a string"))
 				.isInstanceOf(AssistantException.class)
-				.hasMessage("A corpus analysis runs on a project, a goal or a use case");
+				.hasMessage("A consistency review runs on a project, a goal or a use case");
 		assertThatThrownBy(() -> assistant().analyze(context(), inADomain))
 				.isInstanceOf(AssistantException.class);
 		factory.setCorpus(null, null, null);
@@ -363,7 +363,7 @@ class CorpusAnalysisAssistantTest {
 
 		assertThatThrownBy(() -> assistant().analyze(context(), project))
 				.isInstanceOf(AssistantException.class)
-				.hasMessage("AI corpus analysis failed: provider down");
+				.hasMessage("AI consistency review failed: provider down");
 		verify(runStore).recordRedactions(any(), eq(1), anyList());
 	}
 

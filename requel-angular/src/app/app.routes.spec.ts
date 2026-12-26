@@ -27,6 +27,7 @@ const EXPECTED = [
   'projects/:name/model/relationships/:relationshipId',
   'projects/:name/terms', 'projects/:name/terms/:termId',
   'projects/:name/dictionary',
+  'projects/:name/consistency-review', // #639
   'projects/:name/assistants', // #638
   'projects/:name/definitions', 'projects/:name/definitions/:key',
   'projects/:name/reports', 'projects/:name/reports/:reportId',
