@@ -232,7 +232,8 @@ public class DomainDraftsImpl implements DomainDrafts {
 		return questions.stream().map(question -> new Question(question.id(), question.text(), question.severity(),
 				question.options().stream().map(option -> new Option(
 						retired.contains(option.ref()) ? "answer-" + Long.toString(RANDOM.nextLong() >>> 1, 36) : option.id(),
-						null, option.text(), option.adds(), withNewIds(option.questions(), retired))).toList())).toList();
+						null, option.text(), option.adds(), withNewIds(option.questions(), retired))).toList(),
+				question.openText())).toList();
 	}
 
 	private static String words(String text) {

@@ -22,6 +22,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AnnotationService } from '../../core/annotation.service';
+import { PermissionService } from '../../core/permission.service';
+import { StakeholderService } from '../../core/stakeholder.service';
 import { IssueDto } from '../../models/annotation';
 import { OpenIssueDto } from '../../models/open-issue';
 import { IssueDiscussionComponent } from './issue-discussion';
@@ -48,7 +50,9 @@ describe('IssueDiscussionComponent (#622)', () => {
 
   async function create(row: Partial<OpenIssueDto> = {}) {
     TestBed.configureTestingModule({ imports: [IssueDiscussionComponent],
-      providers: [provideRouter([]), { provide: AnnotationService, useValue: { getAnnotations } }] });
+      providers: [provideRouter([]), { provide: AnnotationService, useValue: { getAnnotations } },
+        { provide: PermissionService, useValue: { loadForProject: () => Promise.resolve(), canEdit: () => true } },
+        { provide: StakeholderService, useValue: { listStakeholders: () => Promise.resolve([]) } }] });
     const fixture = TestBed.createComponent(IssueDiscussionComponent);
     fixture.componentRef.setInput('projectName', 'P');
     fixture.componentRef.setInput('issue', { ...ROW, ...row });
@@ -121,6 +125,35 @@ describe('IssueDiscussionComponent (#622)', () => {
     el.remove();
     expect(text('issue-discussion-context')).toBe('Raised by Maya Chen');
     expect(gone).not.toHaveBeenCalled();
+  });
+
+  it('asks for the answer to an open-text question, with what people said about it under it (#647)', async () => {
+    const answer = { id: 20, version: 0, text: 'Answer in your own words.', createdBy: null, positionType: 'AnswerDomainQuestionPosition',
+      arguments: [], domainAnswer: { fills: null, item: null } };
+    const aside = { ...answer, id: 21, text: 'This question doesn\'t apply to this project.', positionType: 'IgnorePosition', domainAnswer: null };
+    const { fixture, el, texts, gone } = await show({ positions: [answer, aside] });
+    expect(el.querySelector('app-issue-answer')).not.toBeNull();
+    expect(texts('issue-discussion-position')).toEqual([]);
+    const answered = vi.fn();
+    fixture.componentInstance.answered.subscribe(answered);
+    const form = fixture.debugElement.query(d => d.name === 'app-issue-answer').componentInstance;
+    form.answered.emit('Answer saved.');
+    expect(answered).toHaveBeenCalledExactlyOnceWith('Answer saved.');
+    form.overtaken.emit('Too late.');
+    expect(gone).toHaveBeenCalledExactlyOnceWith('Too late.');
+
+    // what is written outlives a reload of the discussion, which another issue's doesn't
+    form.text.set('Customer Oper');
+    getAnnotations.mockResolvedValue({ notes: [], issues: [{ ...ISSUE, positions: [answer, { ...aside, arguments: ISSUE.positions[0].arguments }, ISSUE.positions[1]] }] });
+    fixture.componentRef.setInput('issue', { ...ROW });
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.answer()).toBe('Customer Oper');
+    expect(texts('issue-discussion-position')).toHaveLength(2);
+    fixture.componentRef.setInput('issue', { ...ROW, issueId: 8 });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.answer()).toBe('');
   });
 
   it('reports an issue that is resolved, or not there any more', async () => {

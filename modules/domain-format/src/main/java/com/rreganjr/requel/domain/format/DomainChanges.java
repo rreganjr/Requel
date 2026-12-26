@@ -63,7 +63,8 @@ public record DomainChanges(List<String> details, List<ItemChange> items, List<Q
 
 	/**
 	 * @param previousText its text before, when that changed
-	 * @param fields what changed in it: question, severity, order
+	 * @param fields what changed in it: question, severity, place, answer type, and use of the answer for
+	 *        what an open-text question's answer fills
 	 */
 	public record QuestionChange(Action action, String id, String text, String previousText, List<String> fields,
 			List<AnswerChange> answers) {
@@ -182,6 +183,11 @@ public record DomainChanges(List<String> details, List<ItemChange> items, List<Q
 			compare(fields, "question", was.text(), question.text());
 			compare(fields, "severity", was.severity(), question.severity());
 			compare(fields, "place", oldParents.get(was.id()), newParents.get(question.id()));
+			boolean written = question.openText() != null;
+			compare(fields, "answer type", was.openText() != null, written);
+			if (written && was.openText() != null) {
+				compare(fields, "use of the answer", was.openText(), question.openText());
+			}
 			List<AnswerChange> answers = answers(was, question, oldNames, newNames);
 			if (!fields.isEmpty() || !answers.isEmpty()) {
 				changes.add(new QuestionChange(Action.CHANGED, question.id(), question.text(),

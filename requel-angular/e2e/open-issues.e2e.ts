@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import * as path from 'path';
 import { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import {
@@ -5,7 +7,9 @@ import {
   createGoal, deleteGoal, GoalFixture,
   createStory, deleteStory, getStoryVersion, StoryFixture,
   createActor, deleteActor, getActorVersion, ActorFixture,
+  addDomain, loadDomain,
   addIssue,
+  addUserStakeholder, createNonUserStakeholder,
   itemKey,
 } from './fixtures/api-helper';
 
@@ -252,4 +256,57 @@ test.describe('Open Issues', () => {
     await page.close();
   });
 
+
+  test('an open-text question is answered in its row, with the stakeholder that is there (#647)', async ({ adminContext, projectContext, request }) => {
+    const name = `Open issues 647 ${Date.now()}`;
+    const url = `/projects/${encodeURIComponent(name)}/open-issues`;
+    await createProject(request, name, '');
+    const page = await adminContext.newPage();
+    try {
+      await loadDomain(request, readFileSync(path.resolve(process.cwd(), 'e2e', 'fixtures', 'domain-647.xml'), 'utf-8'));
+      await addDomain(request, name, 'e2e-domain-647');
+      await addUserStakeholder(request, name, 'project', ['com.rreganjr.requel.annotation.Annotation[Edit]']);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(url);
+      const toggle = page.getByRole('button', { name: 'Open issue: Who approves refunds?' });
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      const text = page.getByTestId('issue-answer-text');
+      await expect(text).toBeVisible();
+      await text.focus();
+      await page.keyboard.type('Finance Team');
+      await expect(page.getByTestId('issue-answer-save')).toContainText('add stakeholder');
+      const box = (await page.getByTestId('issue-answer').boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+
+      // someone adds that stakeholder meanwhile
+      await createNonUserStakeholder(request, name, 'Finance Team');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('issue-answer-error')).toContainText('already has a stakeholder named "Finance Team"');
+      await expect(text).toHaveValue('Finance Team');
+      await expect(page.getByTestId('issue-answer-existing')).toContainText('Finance Team');
+      await text.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('open-issues-notice')).toHaveText('Answer saved and linked to the stakeholder “Finance Team”.');
+
+      // without permission to edit stakeholders an answer is only kept
+      const other = await projectContext.newPage();
+      await other.goto(url);
+      await other.getByRole('button', { name: 'Open issue: What makes this shop different?' }).click();
+      await expect(other.getByTestId('issue-answer-save')).toHaveText('Save answer');
+      // the admin answers it first
+      await page.getByRole('button', { name: 'Open issue: What makes this shop different?' }).click();
+      await page.getByTestId('issue-answer-text').fill('Made to order');
+      await page.getByTestId('issue-answer-save').click();
+      await expect(page.getByTestId('open-issues-empty')).toBeVisible();
+      await other.getByTestId('issue-answer-text').fill('Fast delivery');
+      await other.getByTestId('issue-answer-save').click();
+      await expect(other.getByTestId('open-issues-notice')).toHaveText('This question was answered since: "Made to order".');
+      await expect(other.getByTestId('open-issues-empty')).toBeVisible();
+      await other.close();
+    } finally {
+      await page.close();
+      await deleteProject(request, name).catch(() => undefined);
+    }
+  });
 });

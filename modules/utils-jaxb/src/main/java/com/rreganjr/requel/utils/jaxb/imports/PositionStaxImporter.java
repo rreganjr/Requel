@@ -71,7 +71,8 @@ public class PositionStaxImporter {
                             || "setStepActorPosition".equals(local)
                             || "addActorToUseCasePosition".equals(local)
                             || "applyDomainOptionPosition".equals(local)
-                            || "useDomainStepsPosition".equals(local)) {
+                            || "useDomainStepsPosition".equals(local)
+                            || "answerDomainQuestionPosition".equals(local)) {
                         PositionImportXml xml = unmarshaller.unmarshal(reader, PositionImportXml.class).getValue();
                         drafts.add(mapper.toDraft(xml, local));
                         continue;

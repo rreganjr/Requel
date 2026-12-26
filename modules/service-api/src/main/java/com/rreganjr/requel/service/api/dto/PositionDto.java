@@ -29,11 +29,15 @@ import java.util.List;
  * "Impl" removed — "Position" for a plain position, otherwise its subtype ("AddActorPosition",
  * "AddGlossaryTermPosition", "AddWordToDictionaryPosition", "ChangeSpellingPosition",
  * "RewriteNamePosition", "MergeStepsPosition", "MergeAllStepsPosition", "SetStepActorPosition",
- * "AddActorToUseCasePosition") — so the UI
+ * "AddActorToUseCasePosition", "ApplyDomainOptionPosition", "UseDomainStepsPosition",
+ * "AnswerDomainQuestionPosition") — so the UI
  * can label and dispatch the correct ResolveIssue command variant. It is stable across runs and
  * builds, and never carries a generated proxy class name; see PositionTypes (issue #253).
  * <p>
  * merges is what a "MergeAllStepsPosition" does, in order (#613); empty for every other type.
+ * <p>
+ * domainAnswer is what an "AnswerDomainQuestionPosition" does with the written answer (#647), which is its
+ * text once the issue is resolved with it; null for every other type.
  */
 public record PositionDto(
         Long id,
@@ -42,10 +46,19 @@ public record PositionDto(
         String createdBy,
         String positionType,
         List<ArgumentDto> arguments,
-        List<StepMergeDto> merges
+        List<StepMergeDto> merges,
+        DomainAnswerDto domainAnswer
 ) {
 
     /** One merge of two steps in a row: the first takes mergedName and the second is removed. */
     public record StepMergeDto(String firstName, String secondName, String mergedName) {
+    }
+
+    /**
+     * What a written answer fills: STAKEHOLDER_NAME, or null when it is only kept with the question.
+     *
+     * @param item the project item it filled, or null before that and once that item is deleted
+     */
+    public record DomainAnswerDto(String fills, EntityReferenceDto item) {
     }
 }

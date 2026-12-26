@@ -56,6 +56,18 @@ public interface DomainQuestion {
 	String getQuestionRef();
 
 	/**
+	 * #647: whether the question is answered in writing. It then has no options.
+	 */
+	boolean isOpenText();
+
+	/**
+	 * #647: what an open-text question's answer fills in an item offered for review.
+	 *
+	 * @return the field, or null when the answer is only kept with the question
+	 */
+	DomainAnswerField getAnswerField();
+
+	/**
 	 * @return the question's options, in file order
 	 */
 	List<DomainOption> getOptions();

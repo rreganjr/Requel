@@ -65,6 +65,10 @@ public class PositionCommandRegistration {
 		AnnotationCommandFactoryImpl.addPositionResolverCommand(
 				com.rreganjr.requel.project.impl.ApplyDomainOptionPosition.class,
 				com.rreganjr.requel.project.impl.command.ResolveIssueWithApplyDomainOptionPositionCommandImpl.class);
+		// #647: answer an open-text domain question
+		AnnotationCommandFactoryImpl.addPositionResolverCommand(
+				com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition.class,
+				com.rreganjr.requel.project.impl.command.ResolveIssueWithAnswerDomainQuestionPositionCommandImpl.class);
 		// #581: give a scenario its domain's (changed) steps
 		AnnotationCommandFactoryImpl.addPositionResolverCommand(
 				com.rreganjr.requel.project.impl.UseDomainStepsPosition.class,

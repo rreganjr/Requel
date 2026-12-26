@@ -55,6 +55,7 @@ import com.rreganjr.requel.imports.project.UseCaseImportDraft;
 import com.rreganjr.requel.project.Domain;
 import com.rreganjr.requel.project.DomainOption;
 import com.rreganjr.requel.project.DomainQuestion;
+import com.rreganjr.requel.project.DomainAnswerField;
 import com.rreganjr.requel.project.DomainBundleMember;
 import com.rreganjr.requel.project.DomainBundleMember.DomainEntityType;
 import com.rreganjr.requel.project.DomainLoadResult;
@@ -367,6 +368,9 @@ public class DomainLoaderImpl implements DomainLoader {
 		IssueSeverity severity = IssueSeverity.parse(draft.severity()).orElse(IssueSeverity.MEDIUM);
 		DomainQuestionImpl question = new DomainQuestionImpl(domain, parent, ordinal, draft.text(),
 				severity, draft.id());
+		if (draft.openText()) {
+			question.answeredInWriting(draft.fills() == null ? null : DomainAnswerField.valueOf(draft.fills()));
+		}
 		entityManager.persist(question);
 		int optionOrdinal = 0;
 		for (DomainFile.OptionDraft optionDraft : draft.options()) {

@@ -113,7 +113,7 @@ public final class DomainContentCheck {
 		named = named.replace("has no primaryActorRef; a use case needs a primary actor", "has no primary actor")
 				.replace("is in the base set", "is a starter item").replace("the option \"", "the answer \"")
 				.replace("an option of the question", "an answer to the question")
-				.replace("has no options; a question needs at least one", "has no answers").trim();
+				.replace("has no options; a question needs at least one, or an openText", "has no answers").trim();
 		return Character.toUpperCase(named.charAt(0)) + named.substring(1) + (named.endsWith(".") ? "" : ".");
 	}
 

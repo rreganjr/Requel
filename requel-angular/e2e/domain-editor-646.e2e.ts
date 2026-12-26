@@ -229,4 +229,29 @@ test.describe('Editing a domain (#646)', () => {
     await expect(page).toHaveURL(/\/$/);
     await page.close();
   });
+
+  test('a question answered in writing is added, given a use, and published (#647)', async ({ adminContext, request }) => {
+    const key = `e2e-edit-647-${Date.now()}`;
+    await load(request, key);
+    const page = await adminContext.newPage();
+    await page.goto(`/domains/${key}/edit?tab=questions`);
+    await page.getByTestId('draft-question-add').click();
+    await page.getByTestId('draft-question-open-text').check();
+    await page.getByTestId('draft-question-continue').click();
+    await page.getByTestId('draft-question-text').fill('Who approves refunds?');
+    await expect(page.getByTestId('draft-use-context')).toBeChecked();
+    await page.getByTestId('draft-use-field').check();
+    await expect(page.getByTestId('draft-fills-type')).toContainText('Stakeholder without an account');
+    await saved(page, () => page.getByTestId('draft-question-save').click());
+    await expect(page.getByTestId('draft-questions')).toContainText('Can fill a stakeholder name');
+
+    await page.getByTestId('draft-review').click();
+    await expect(page.getByTestId('draft-review-changes')).toContainText('the answer can fill a stakeholder’s name');
+    await page.getByTestId('draft-publish').click();
+    await expect(page.getByTestId('domain-published')).toHaveText('Version 2 is published.');
+    await page.getByTestId('domain-tab-questions').click();
+    await page.getByTestId('domain-questions').getByRole('button', { name: 'Who approves refunds?' }).click();
+    await expect(page.getByText('The answer can name a stakeholder to add.')).toBeVisible();
+    await page.close();
+  });
 });

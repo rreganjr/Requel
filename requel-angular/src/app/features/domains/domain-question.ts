@@ -43,6 +43,10 @@ import { issueSeverityTone } from '../../shared/severity';
         @else { <h3 class="rq-heading">{{ question().text }}</h3> }
         <app-tag [label]="severity()" [tone]="tone()" />
       </div>
+      @if (question().openText) {
+        <p class="nothing" [attr.data-testid]="'domain-question-' + question().id + '-open-text'">Answered in your own words.
+          @if (question().fills) { The answer can name a stakeholder to add. }</p>
+      } @else {
       <ul class="answers">
         @for (option of question().options; track option.id) {
           <li [attr.data-testid]="'domain-option-' + option.id">
@@ -78,6 +82,7 @@ import { issueSeverityTone } from '../../shared/severity';
           </li>
         }
       </ul>
+      }
     </div>
   `,
   styles: [`

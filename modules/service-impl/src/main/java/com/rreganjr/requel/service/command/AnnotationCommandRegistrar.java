@@ -52,14 +52,17 @@ import com.rreganjr.requel.service.api.dto.DeleteNoteInput;
 import com.rreganjr.requel.service.api.dto.DeletePositionInput;
 import com.rreganjr.requel.service.api.dto.EditArgumentInput;
 import com.rreganjr.requel.service.api.dto.BulkResolveIssuesInput;
+import com.rreganjr.requel.project.command.AnswerDomainQuestionCommand;
 import com.rreganjr.requel.service.api.dto.EditIssueInput;
 import com.rreganjr.requel.service.api.dto.EditNoteInput;
 import com.rreganjr.requel.service.api.dto.EditPositionInput;
+import com.rreganjr.requel.service.api.dto.EntityReferenceDto;
 import com.rreganjr.requel.service.api.dto.IssueDto;
 import com.rreganjr.requel.service.api.dto.NoteDto;
 import com.rreganjr.requel.service.api.dto.PositionDto;
 import com.rreganjr.requel.service.api.dto.ResolveIssueInput;
 import com.rreganjr.requel.service.query.ProjectQueryController;
+import com.rreganjr.validator.EntityValidationException;
 import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
@@ -249,6 +252,13 @@ public class AnnotationCommandRegistrar {
                     var cmd = factory.newResolveIssueCommand(position);
                     cmd.setPosition(position);
                     cmd.setIssue(issue);
+                    if (cmd instanceof AnswerDomainQuestionCommand answer) { // #647
+                        answer.setAnswer(input.answer());
+                        answer.setItem(answerItem(input.answerItem()));
+                    } else if (input.answer() != null || input.answerItem() != null) {
+                        throw EntityValidationException.validationFailed(Issue.class, "answer",
+                                "Position " + input.positionId() + " takes no answer.");
+                    }
                     return cmd;
                 },
                 null);
@@ -264,6 +274,19 @@ public class AnnotationCommandRegistrar {
         registry.register("RemoveAnnotationFromAnnotatable", factory::newRemoveAnnotationFromAnnotatableCommand);
 
         log.info("Registered {} annotation command types", 14);
+    }
+
+    private static AnswerDomainQuestionCommand.Item answerItem(String name) {
+        if (name == null || name.isBlank()) {
+            return null;
+        }
+        for (AnswerDomainQuestionCommand.Item item : AnswerDomainQuestionCommand.Item.values()) {
+            if (item.name().equals(name)) {
+                return item;
+            }
+        }
+        throw EntityValidationException.validationFailed(Issue.class, "answerItem", "\"" + name
+                + "\" is not one of " + List.of(AnswerDomainQuestionCommand.Item.values()) + ".");
     }
 
     private Annotatable loadAnnotatable(String entityType, Long entityId) {
@@ -460,8 +483,29 @@ public class AnnotationCommandRegistrar {
                 position.getCreatedBy() != null ? position.getCreatedBy().getDisplayName() : null,
                 positionType,
                 arguments,
-                mergesOf(position)
+                mergesOf(position),
+                domainAnswerOf(position)
         );
+    }
+
+    /** #647: what an open-text question's answer fills and the item it filled; null for any other position. */
+    private static PositionDto.DomainAnswerDto domainAnswerOf(Position position) {
+        if (!(org.hibernate.Hibernate.unproxy(position)
+                instanceof com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition answer)) {
+            return null;
+        }
+        return new PositionDto.DomainAnswerDto(
+                answer.getAnswerField() == null ? null : answer.getAnswerField().name(),
+                answer.getItemKey() == null ? null : answer.getIssues().stream()
+                        .map(Issue::getGroupingObject)
+                        .filter(com.rreganjr.requel.project.Project.class::isInstance)
+                        .map(com.rreganjr.requel.project.Project.class::cast)
+                        .flatMap(project -> project.getStakeholders().stream())
+                        .filter(stakeholder -> answer.getItemKey().equals(ProjectQueryController.keyOf(stakeholder)))
+                        .findFirst()
+                        .map(stakeholder -> new EntityReferenceDto("NonUserStakeholder", stakeholder.getId(),
+                                stakeholder.getName(), answer.getItemKey()))
+                        .orElse(null));
     }
 
     /** #613: what a Merge all position does, in order; empty for any other. */

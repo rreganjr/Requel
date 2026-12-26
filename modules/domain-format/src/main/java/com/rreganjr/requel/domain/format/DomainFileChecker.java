@@ -56,6 +56,7 @@ import javax.xml.stream.XMLStreamReader;
  * <li>every entity but a relationship needs a name, and no two of one type share it, whatever its
  * case; steps and scenarios count as one type. A question and an option need text, and their ids fit
  * the column they are kept in (#646): the server couldn't store the file otherwise;</li>
+ * <li>an open-text question has an id (#647), since it has no options to be known by;</li>
  * <li>a step whose actor role is {@code NAMED} names an actor that each use case reaching its
  * scenario has as its primary actor or lists in its {@code actors} (#609): otherwise a project
  * started from the domain gets an "actor not associated to the use case" issue on the step;</li>
@@ -176,9 +177,12 @@ public final class DomainFileChecker {
 		int options;
 		int optionLine;
 		boolean optionHasText = true;
+		final boolean hasId;
+		boolean openText; // #647
 
-		Question(int line) {
+		Question(int line, boolean hasId) {
 			this.line = line;
+			this.hasId = hasId;
 		}
 	}
 
@@ -346,8 +350,12 @@ public final class DomainFileChecker {
 						}
 						if (name.equals("question")
 								&& ("questions".equals(parent) || "option".equals(parent))) {
-							questions.push(new Question(line));
-							checkRefLength(reader.getAttributeValue(null, "id"), line, "a question", problems);
+							String id = reader.getAttributeValue(null, "id");
+							questions.push(new Question(line, id != null && !id.isBlank()));
+							checkRefLength(id, line, "a question", problems);
+						}
+						if (name.equals("openText") && "question".equals(parent) && !questions.isEmpty()) {
+							questions.peek().openText = true;
 						}
 						if (name.equals("option") && "question".equals(parent) && !questions.isEmpty()) {
 							questions.peek().options++;
@@ -413,9 +421,14 @@ public final class DomainFileChecker {
 							if (question.text == null || question.text.isEmpty()) {
 								problems.add(new DomainProblem(question.line, "a question has no text"));
 							}
-							if (question.options == 0) {
+							if (question.openText && !question.hasId) {
+								problems.add(new DomainProblem(question.line, "the open-text question \""
+										+ question.text + "\" has no id; projects know it by its id"));
+							}
+							if (question.options == 0 && !question.openText) {
 								problems.add(new DomainProblem(question.line, "the question \""
-										+ question.text + "\" has no options; a question needs at least one"));
+										+ question.text + "\" has no options; a question needs at least one"
+										+ ", or an openText"));
 							}
 						}
 					}

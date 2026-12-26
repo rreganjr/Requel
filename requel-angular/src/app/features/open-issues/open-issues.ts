@@ -186,7 +186,7 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
         <ng-template #rowExpansion let-issue>
           <app-issue-discussion [projectName]="list.projectName()" [issue]="issue" [panelId]="panelId(issue)"
                                 [linkState]="list.linkState()" (followed)="list.remember(rowName(issue))"
-                                (settled)="onSettled(issue)" (gone)="onGone(issue)" />
+                                (settled)="onSettled(issue)" (gone)="onGone(issue, $event)" (answered)="onGone(issue, $event)" />
         </ng-template>
       </app-data-table>
     </app-list-page>
@@ -537,9 +537,9 @@ export class OpenIssuesComponent implements OnInit {
     }, { injector: this.injector });
   }
 
-  /** The issue was resolved or removed elsewhere since the list was loaded. */
-  async onGone(row: OpenIssueRow): Promise<void> {
-    this.notice.set(`“${row.issueText}” is no longer open.`);
+  /** The issue was resolved or removed elsewhere since the list was loaded, or answered here (#647). */
+  async onGone(row: OpenIssueRow, why: string | null): Promise<void> {
+    this.notice.set(why ?? `“${row.issueText}” is no longer open.`);
     this.setOpen(null);
     await this.loadIssues();
     this.keepFocus();

@@ -111,12 +111,32 @@ public record DomainContent(String name, String description, List<Item> items, L
 	public record Relation(String type, String goal) {
 	}
 
-	/** A question. */
-	public record Question(String id, String text, String severity, List<Option> options) {
+	/** The one field a written answer can fill so far: the name of a stakeholder without an account. */
+	public static final String STAKEHOLDER_NAME = "STAKEHOLDER_NAME";
+
+	/**
+	 * A question.
+	 *
+	 * @param openText how its written answer is used, or null when it is answered with an option (#647)
+	 */
+	public record Question(String id, String text, String severity, List<Option> options, OpenText openText) {
 
 		public Question {
 			options = copy(options);
 		}
+
+		public Question(String id, String text, String severity, List<Option> options) {
+			this(id, text, severity, options, null);
+		}
+	}
+
+	/**
+	 * #647: a written answer.
+	 *
+	 * @param fills the field it fills in an item offered for review ({@link #STAKEHOLDER_NAME}), or null
+	 *        when it is only kept with the question
+	 */
+	public record OpenText(String fills) {
 	}
 
 	/**

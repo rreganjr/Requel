@@ -30,9 +30,10 @@ import { InputText } from '@openng/optimus-ui/inputtext';
 import { SelectModule } from '@openng/optimus-ui/select';
 import { AnnouncerService } from '../../../core/announcer.service';
 import { ISSUE_SEVERITY_OPTIONS, IssueSeverity } from '../../../models/annotation';
-import { ANSWER_TYPE_LABELS, AnswerType, DraftItem, DraftOption, DraftQuestion, answerTypeOf, answersAdding, draftItemName, newDraftOption,
-  newDraftQuestion, optionKey, withItem, withOption, withQuestion, withoutItem } from '../../../models/domain-draft';
+import { ANSWER_TYPE_LABELS, AnswerType, DraftItem, DraftOption, DraftQuestion, answerTypeOf, answersAdding, draftItemName, draftItemType,
+  newAnswers, newDraftOption, newDraftQuestion, optionKey, withItem, withOption, withQuestion, withoutItem } from '../../../models/domain-draft';
 import { AppFieldComponent, AppFieldControlDirective } from '../../../shared/app-field';
+import { ChoiceCard, ChoiceCardsComponent } from '../../../shared/choice-cards';
 import { ErrorStateComponent } from '../../../shared/error-state';
 import { PageHeaderComponent } from '../../../shared/page-header';
 import { NAMED_CLOSE } from './domain-confirm';
@@ -53,7 +54,7 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
   selector: 'app-domain-question-editor',
   standalone: true,
   imports: [FormsModule, RouterLink, ButtonModule, ConfirmDialogModule, InputText, SelectModule, AppFieldComponent, AppFieldControlDirective,
-    ErrorStateComponent, PageHeaderComponent, DomainDraftItemRowComponent, DomainDraftNoticesComponent, DomainItemDialogComponent,
+    ChoiceCardsComponent, ErrorStateComponent, PageHeaderComponent, DomainDraftItemRowComponent, DomainDraftNoticesComponent, DomainItemDialogComponent,
     DomainItemPickerComponent, DomainItemRemovalComponent, DomainQuestionTypeDialogComponent],
   providers: [ConfirmationService],
   template: `
@@ -88,6 +89,26 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
                         [ngModel]="q.severity" (ngModelChange)="change({ severity: $event })" data-testid="draft-severity" />
             </app-field>
           </section>
+          @if (q.openText; as openText) {
+            <section class="rq-panel use" aria-labelledby="draft-use-title" data-testid="draft-open-text">
+              <h2 id="draft-use-title" class="rq-heading">How to use the answer</h2>
+              <app-choice-cards legend="How to use the answer" [options]="uses" [value]="openText.fills ? 'FIELD' : 'CONTEXT'"
+                                (valueChange)="changeUse($event)" />
+              @if (openText.fills) {
+                <div class="field">
+                  <app-field label="Item type" controlId="draftFillsType" [stacked]="true" [divider]="false">
+                    <p-select appFieldControl inputId="draftFillsType" [options]="fillTypes" optionLabel="label" optionValue="value" appendTo="body"
+                              [ngModel]="openText.fills" data-testid="draft-fills-type" />
+                  </app-field>
+                  <app-field label="Field to fill" controlId="draftFillsField" [stacked]="true" [divider]="false">
+                    <p-select appFieldControl inputId="draftFillsField" [options]="fillFields" optionLabel="label" optionValue="value" appendTo="body"
+                              [ngModel]="openText.fills" data-testid="draft-fills-field" />
+                  </app-field>
+                </div>
+                <p class="rq-strip note"><i class="pi pi-info-circle" aria-hidden="true"></i> The original answer is kept with the question.</p>
+              }
+            </section>
+          } @else {
           <div class="answers">
             <section class="rq-panel list" aria-labelledby="draft-answers-title">
               <header>
@@ -146,6 +167,7 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
               </section>
             }
           </div>
+          }
         } @else {
           <app-error-state message="The draft doesn't have this question." [retryable]="false" testid="draft-question-missing" />
         }
@@ -173,6 +195,10 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
     .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-3) var(--rq-space-6); }
     .ask { display: grid; grid-template-columns: minmax(0, 3fr) minmax(10rem, 1fr) minmax(8rem, 1fr); gap: 0 var(--rq-space-4); padding: var(--rq-space-2) var(--rq-space-4); }
     .ask input, .ask p-select, .words input { width: 100%; }
+    .use { display: grid; gap: var(--rq-space-3); grid-template-columns: minmax(0, 1fr); max-width: 56rem; padding: var(--rq-space-4); }
+    .field { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 var(--rq-space-4); }
+    .field p-select { width: 100%; }
+    .note { padding: var(--rq-space-2) var(--rq-space-3); }
     .answers { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr); align-items: start; gap: var(--rq-space-4); }
     .list header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4); }
     .pick { display: flex; justify-content: space-between; align-items: center; gap: var(--rq-space-2); width: 100%; padding: var(--rq-space-3) var(--rq-space-4);
@@ -198,6 +224,9 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
       .ask { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .ask .wide { grid-column: 1 / -1; }
     }
+    @media (max-width: 40rem) {
+      .field { grid-template-columns: minmax(0, 1fr); }
+    }
   `],
 })
 export class DomainQuestionEditorComponent {
@@ -212,7 +241,16 @@ export class DomainQuestionEditorComponent {
   readonly key = optionKey;
   readonly namedClose = NAMED_CLOSE;
   readonly severities: { label: string; value: IssueSeverity }[] = ISSUE_SEVERITY_OPTIONS;
-  readonly answerTypes = (['YES_NO', 'CHOICE'] as const).map(value => ({ value, label: ANSWER_TYPE_LABELS[value] }));
+  readonly answerTypes = (['YES_NO', 'CHOICE', 'TEXT'] as const).map(value => ({ value, label: ANSWER_TYPE_LABELS[value] }));
+
+  /** #647: a written answer is kept, or fills a field; so far that is one field of one type. */
+  readonly uses: ChoiceCard[] = [
+    { value: 'CONTEXT', label: 'Save as context', hint: 'Keep the answer with the question in the project.', icon: 'pi pi-comment', testid: 'draft-use-context' },
+    { value: 'FIELD', label: 'Fill a field', hint: 'Use the answer in a project item the user can review before adding.', icon: 'pi pi-pen-to-square',
+      testid: 'draft-use-field' },
+  ];
+  readonly fillTypes = [{ value: 'STAKEHOLDER_NAME', label: draftItemType('STAKEHOLDER').label }];
+  readonly fillFields = [{ value: 'STAKEHOLDER_NAME', label: 'Name' }];
 
   readonly question = computed(() => {
     this.store.content();
@@ -293,27 +331,34 @@ export class DomainQuestionEditorComponent {
     this.confirm(`Delete the answer “${option.text || 'No text yet'}”?`, this.whatGoes([option]), 'Delete', remove);
   }
 
-  /** Yes / No has its own two answers. One of these that already says Yes or No stays that answer. */
+  changeUse(use: string | null): void {
+    this.change({ openText: { fills: use === 'FIELD' ? 'STAKEHOLDER_NAME' : null } });
+  }
+
+  /** Yes / No has its own two answers; one of these that already says Yes or No stays that answer. Open text has none. */
   changeType(type: AnswerType): void {
     const was = this.type();
     if (type === was) return;
     this.type.set(type);
-    if (type === 'CHOICE') return;
+    if (type === 'CHOICE' && was === 'YES_NO') return;
     const options = this.question()!.options;
-    const fixed = ['Yes', 'No'].map(text => {
-      const same = options.find(o => o.text?.trim().toLowerCase() === text.toLowerCase());
-      return same ? { ...same, text } : newDraftOption(text);
-    });
-    const lost = options.filter(o => !fixed.some(f => optionKey(f) === optionKey(o)));
+    const answers = newAnswers(type);
+    if (type === 'YES_NO') {
+      answers.options = answers.options.map(fixed => {
+        const same = options.find(o => o.text?.trim().toLowerCase() === fixed.text!.toLowerCase());
+        return same ? { ...same, text: fixed.text } : fixed;
+      });
+    }
+    const lost = options.filter(o => !answers.options.some(kept => optionKey(kept) === optionKey(o)));
     const change = () => {
-      this.change({ options: fixed });
+      this.change(answers);
       this.answerKey.set(null);
     };
     if (lost.every(o => !o.text?.trim() && o.adds.length === 0 && o.questions.length === 0)) {
       change();
       return;
     }
-    this.confirm('Change the answers to Yes and No?', `This deletes ${lost.map(o => `“${o.text || 'No text yet'}”`).join(', ')}. ${this.whatGoes(lost)}`,
+    this.confirm(type === 'TEXT' ? 'Change this to a written answer?' : 'Change the answers to Yes and No?', `This deletes ${lost.map(o => `“${o.text || 'No text yet'}”`).join(', ')}. ${this.whatGoes(lost)}`,
       'Change', change, () => this.type.set(was));
   }
 

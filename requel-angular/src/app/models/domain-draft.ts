@@ -19,7 +19,7 @@
  *
  */
 import { ActorRole } from '../shared/actor-role';
-import { IssueSeverity } from './annotation';
+import { DomainAnswerField, IssueSeverity } from './annotation';
 
 /** #646: an item's type in a domain's draft, as DomainEntityDto names it. */
 export type DraftItemType = 'GOAL' | 'ACTOR' | 'STORY' | 'USE_CASE' | 'SCENARIO' | 'GLOSSARY_TERM' | 'STAKEHOLDER'
@@ -78,6 +78,8 @@ export interface DraftQuestion {
   text: string | null;
   severity: IssueSeverity;
   options: DraftOption[];
+  /** #647: how its written answer is used; null for a question answered with an option. */
+  openText?: { fills: DomainAnswerField | null } | null;
 }
 
 export interface DomainContent {
@@ -209,17 +211,23 @@ export function newDraftOption(text: string | null = null): DraftOption {
   return { id: newDraftId('answer'), ref: null, text, adds: [], questions: [] };
 }
 
-export type AnswerType = 'YES_NO' | 'CHOICE';
+export type AnswerType = 'YES_NO' | 'CHOICE' | 'TEXT';
 
-export const ANSWER_TYPE_LABELS: Record<AnswerType, string> = { YES_NO: 'Yes / No', CHOICE: 'Multiple choice' };
+export const ANSWER_TYPE_LABELS: Record<AnswerType, string> = { YES_NO: 'Yes / No', CHOICE: 'Multiple choice', TEXT: 'Open text' };
+
+/** What a new question of the type is answered with. A written answer is only kept until the author says more. */
+export function newAnswers(type: AnswerType): Pick<DraftQuestion, 'options' | 'openText'> {
+  return type === 'TEXT' ? { options: [], openText: { fills: null } }
+    : { options: type === 'YES_NO' ? [newDraftOption('Yes'), newDraftOption('No')] : [newDraftOption(), newDraftOption()], openText: null };
+}
 
 export function newDraftQuestion(type: AnswerType): DraftQuestion {
-  const options = type === 'YES_NO' ? [newDraftOption('Yes'), newDraftOption('No')] : [newDraftOption(), newDraftOption()];
-  return { id: newDraftId('question'), text: null, severity: 'MEDIUM', options };
+  return { id: newDraftId('question'), text: null, severity: 'MEDIUM', ...newAnswers(type) };
 }
 
 /** A question whose only answers are Yes and No is a Yes / No question. The file has no other mark for one. */
 export function answerTypeOf(question: DraftQuestion): AnswerType {
+  if (question.openText) return 'TEXT';
   const texts = question.options.map(o => (o.text ?? '').trim().toLowerCase()).sort();
   return texts.length === 2 && texts[0] === 'no' && texts[1] === 'yes' ? 'YES_NO' : 'CHOICE';
 }

@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import com.rreganjr.requel.domain.format.DomainChanges.Action;
 import com.rreganjr.requel.domain.format.DomainChanges.Place;
 import com.rreganjr.requel.domain.format.DomainContent.Item;
+import com.rreganjr.requel.domain.format.DomainContent.OpenText;
 import com.rreganjr.requel.domain.format.DomainContent.Option;
 import com.rreganjr.requel.domain.format.DomainContent.Question;
 import com.rreganjr.requel.domain.format.DomainContent.Relation;
@@ -324,6 +325,30 @@ class DomainDocumentTest {
 			assertThat(removed.action()).isEqualTo(Action.REMOVED);
 			assertThat(removed.text()).isEqualTo("Do customers need accounts?");
 		});
+	}
+
+	/** #647. */
+	@Test
+	void aQuestionAnsweredInWritingIsReadWrittenAndCompared() {
+		DomainContent before = example().content();
+		assertThat(before.questions().get(0).openText()).isNull();
+		Question refunds = new Question("q-refunds", "Who approves refunds?", "MEDIUM", List.of(),
+				new OpenText(DomainContent.STAKEHOLDER_NAME));
+		Question why = new Question("q-why", "What is it for?", "LOW", List.of(), new OpenText(null));
+		DomainDocument document = example();
+		document.apply(new DomainContent(before.name(), before.description(), before.items(),
+				List.of(before.questions().get(0), refunds, why)));
+		DomainDocument written = parse(text(document));
+		assertThat(DomainContentCheck.check(written)).isEmpty();
+		assertThat(written.content().questions().subList(1, 3)).containsExactly(refunds, why);
+
+		DomainContent after = new DomainContent(before.name(), before.description(), before.items(), List.of(
+				new Question("q-pays", before.questions().get(0).text(), "HIGH", List.of(), new OpenText(null)),
+				new Question("q-refunds", "Who approves refunds?", "MEDIUM", List.of(), new OpenText(null)), why));
+		assertThat(DomainChanges.between(written.content(), after).questions())
+				.filteredOn(change -> change.action() == Action.CHANGED)
+				.extracting(DomainChanges.QuestionChange::id, DomainChanges.QuestionChange::fields)
+				.containsExactly(tuple("q-pays", List.of("answer type")), tuple("q-refunds", List.of("use of the answer")));
 	}
 
 	// ---- the file ----

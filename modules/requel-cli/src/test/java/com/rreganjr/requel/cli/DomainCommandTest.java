@@ -309,6 +309,17 @@ class DomainCommandTest {
 		return root;
 	}
 
+	/** #647: a question answered in writing has no options to list. */
+	@Test
+	void aQuestionAnsweredInWritingSaysSo() {
+		StringBuilder shown = new StringBuilder();
+		DomainCommand.Show.question(shown, new DomainQuestionDto(1L, "Who approves refunds?", "LOW", List.of(), true,
+				"STAKEHOLDER_NAME"), "");
+		DomainCommand.Show.question(shown, new DomainQuestionDto(2L, "What is it for?", "LOW", List.of(), true, null), "");
+		assertThat(shown.toString()).isEqualTo("\n? [LOW] Who approves refunds?\n  = answered in writing, can fill a stakeholder's name"
+				+ "\n? [LOW] What is it for?\n  = answered in writing");
+	}
+
 	private static DomainDto domain() {
 		DomainEntitiesDto none = new DomainEntitiesDto(List.of(), List.of(), List.of(), List.of(),
 				List.of(), List.of());

@@ -393,6 +393,58 @@ describe('the domain editor', () => {
     expect(page.question()!.options.map(o => o.id), 'the same answers').toEqual(ids);
   });
 
+  it('asks for a written answer, which is kept or fills a stakeholder\'s name (#647)', async () => {
+    await open('?tab=questions');
+    await click('draft-question-add');
+    (find('draft-question-open-text') as HTMLInputElement).click();
+    await click('draft-question-continue');
+    expect(find('draft-answer-panel')).toBeNull();
+    expect((find('draft-use-context') as HTMLInputElement).checked).toBe(true);
+    expect(find('draft-fills-type')).toBeNull();
+    await type('draft-question-text', 'Who approves refunds?');
+    await click('draft-use-field');
+    expect(text('draft-fills-type')).toContain('Stakeholder without an account');
+    expect(text('draft-fills-field')).toContain('Name');
+    expect(text('draft-open-text')).toContain('The original answer is kept with the question.');
+    await expectNoAxeViolations(harness.routeNativeElement!);
+    await click('draft-question-save');
+    expect(saved().questions.at(-1)).toMatchObject({ text: 'Who approves refunds?', options: [], openText: { fills: 'STAKEHOLDER_NAME' } });
+    const id = saved().questions.at(-1)!.id;
+    expect(text(`draft-question-${id}`)).toContain('Can fill a stakeholder name');
+    expect(text(`draft-question-${id}`)).toContain('Open text');
+
+    await click(`draft-question-edit-${id}`);
+    await click('draft-use-context');
+    await click('draft-question-save');
+    expect(saved().questions.at(-1)!.openText).toEqual({ fills: null });
+    expect(text(`draft-question-${id}`)).toContain('The answer is kept with the question');
+  });
+
+  it('changes between a written answer and ones to choose from', async () => {
+    await open('/questions/q-pay');
+    const page = harness.fixture.debugElement.query(d => d.componentInstance instanceof DomainQuestionEditorComponent).componentInstance as DomainQuestionEditorComponent;
+    page.changeType('TEXT');
+    await settle();
+    expect(document.querySelector('.p-confirmdialog')?.textContent).toContain('This deletes “Hosted checkout”, “Pay on invoice”.');
+    await confirm('Cancel');
+    expect(page.type()).toBe('CHOICE');
+    page.changeType('TEXT');
+    await settle();
+    await confirm('Change');
+    expect(page.question()).toMatchObject({ options: [], openText: { fills: null } });
+    page.changeType('YES_NO');
+    await settle();
+    expect(page.question()!.openText).toBeNull();
+    expect(page.question()!.options.map(o => o.text)).toEqual(['Yes', 'No']);
+    page.changeType('TEXT');
+    await settle();
+    await confirm('Change');
+    page.changeType('CHOICE');
+    await settle();
+    expect(page.question()!.options.map(o => o.text)).toEqual([null, null]);
+    expect(find('draft-answer-panel')).not.toBeNull();
+  });
+
   it('says so when the draft has no such question', async () => {
     await open('/questions/gone');
     expect(find('draft-question-missing')).not.toBeNull();
@@ -436,6 +488,18 @@ describe('the domain editor', () => {
     await click('draft-publish');
     expect(service.publishDraft).toHaveBeenCalledExactlyOnceWith('web-shop', '7-0', {});
     expect(url()).toBe('/domains/web-shop');
+  });
+
+  it('says what changed about a written answer (#647)', async () => {
+    const draft = shopDraft({ revision: '7-0' });
+    const written = (id: string, fills: 'STAKEHOLDER_NAME' | null) => ({ id, text: id, severity: 'LOW' as const, options: [], openText: { fills } });
+    draft.content.questions = [written('new', 'STAKEHOLDER_NAME'), written('was-choice', null), written('kept', 'STAKEHOLDER_NAME'), ...draft.content.questions];
+    const change = (id: string, action: 'ADDED' | 'CHANGED' | 'REMOVED', ...fields: string[]) => ({ action, id, text: id, previousText: null, fields, answers: [] });
+    await openReview(shopReview({ draft, changes: { details: [], items: [], questions: [change('new', 'ADDED'), change('was-choice', 'CHANGED', 'answer type'),
+      change('kept', 'CHANGED', 'use of the answer'), change('q-pay', 'CHANGED', 'answer type'), change('gone', 'REMOVED')] } }));
+    const lines = [...find('draft-review-changes')!.querySelectorAll('.change p')].map(p => p.textContent);
+    expect(lines).toEqual(['It’s answered in writing, and the answer can fill a stakeholder’s name.', 'It’s answered in writing, and the answer is only kept with the question.',
+      'Its answer can fill a stakeholder’s name now.', 'It has answers to choose from now.']);
   });
 
   it('does not publish a draft with problems, or with nothing changed', async () => {

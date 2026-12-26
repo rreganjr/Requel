@@ -18,6 +18,8 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { DomainAnswerField } from './annotation';
+
 /** #514: a domain in the list of domains. */
 export interface DomainSummaryDto {
   key: string;
@@ -100,6 +102,10 @@ export interface DomainQuestionDto {
   text: string;
   severity: 'LOW' | 'MEDIUM' | 'HIGH';
   options: DomainOptionDto[];
+  /** #647: it is answered in writing, and has no options. */
+  openText?: boolean;
+  /** What its written answer can fill, or null when that is only kept. */
+  fills?: DomainAnswerField | null;
 }
 
 /** #514: a domain, browse-only: its base set and its question tree. */

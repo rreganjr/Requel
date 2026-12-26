@@ -42,6 +42,7 @@
   <xs:element name="addActorToUseCasePosition" type="tns:addActorToUseCasePosition"/>
   <xs:element name="applyDomainOptionPosition" type="tns:applyDomainOptionPosition"/>
   <xs:element name="useDomainStepsPosition" type="tns:useDomainStepsPosition"/>
+  <xs:element name="answerDomainQuestionPosition" type="tns:answerDomainQuestionPosition"/>
 
   <xs:element name="argument" type="tns:argument"/>
 
@@ -275,6 +276,24 @@
         <xs:attribute name="domainKey" type="xs:string"/>
         <xs:attribute name="domainVersion" type="xs:int"/>
         <xs:attribute name="domainScenarioName" type="xs:string"/>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <!-- #647: the written answer to a domain's open-text question; its text is the answer once the
+       issue is resolved with it. domainKey, domainVersion and questionRef are the domain, the
+       version the question was raised from and the question's id in the domain file. fills is the
+       field the answer fills, if any (STAKEHOLDER_NAME), and itemKey the key of the item it
+       filled. -->
+  <xs:complexType name="answerDomainQuestionPosition">
+    <xs:complexContent>
+      <xs:extension base="tns:position">
+        <xs:sequence/>
+        <xs:attribute name="domainKey" type="xs:string"/>
+        <xs:attribute name="domainVersion" type="xs:int"/>
+        <xs:attribute name="questionRef" type="xs:string"/>
+        <xs:attribute name="fills" type="xs:string"/>
+        <xs:attribute name="itemKey" type="xs:string"/>
       </xs:extension>
     </xs:complexContent>
   </xs:complexType>
@@ -911,6 +930,7 @@
                     <xs:element ref="tns:addActorToUseCasePosition"/>
                     <xs:element ref="tns:applyDomainOptionPosition"/>
                     <xs:element ref="tns:useDomainStepsPosition"/>
+                    <xs:element ref="tns:answerDomainQuestionPosition"/>
                   </xs:choice>
                 </xs:sequence>
               </xs:complexType>
