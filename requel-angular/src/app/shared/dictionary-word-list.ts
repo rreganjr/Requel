@@ -18,6 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, TemplateRef,
   ViewChild, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
@@ -30,6 +31,7 @@ import { FieldViolation } from '../models/command';
 import { AppDataTableComponent, DataTableColumn } from './app-data-table';
 import { InlineErrorComponent } from './app-inline-error';
 import { applyCommandErrors, clearServerErrors, notBlank } from './form-errors';
+import { ListState } from './list-state';
 
 /** The width of the server's lemma columns; the command refuses anything longer. */
 export const MAX_DICTIONARY_WORD_LENGTH = 80;
@@ -49,53 +51,71 @@ export function singleWord(): ValidatorFn {
  * Presentational: it validates and emits, and the page runs the command. On success the page
  * calls {@link clearAdd}; on failure {@link showAddErrors}, which routes a `lemma` violation to
  * the field and returns anything else for the page-level error. Remove asks first.
+ * <p>
+ * #634: with a `[list]` it has the project lists' layout (#632), with a filter on the left, the add
+ * row beside it and the state in the URL. Without one, as on the admin page, it is as it was.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-dictionary-word-list',
   standalone: true,
-  imports: [ReactiveFormsModule, AppDataTableComponent, ButtonModule, InputText,
+  imports: [NgTemplateOutlet, ReactiveFormsModule, AppDataTableComponent, ButtonModule, InputText,
             InlineErrorComponent, ConfirmDialogModule],
   providers: [ConfirmationService],
   template: `
-    @if (canAdd) {
+    @if (!list && canAdd) {
       <fieldset class="rq-fieldset" [attr.data-testid]="testid + '-add-form'" [formGroup]="addForm">
         <legend>Add word</legend>
-        <div class="add-row">
-          <input pInputText formControlName="lemma" placeholder="word"
-                 aria-label="Word to add" [attr.data-testid]="testid + '-word'" class="word-input"
-                 [attr.aria-invalid]="lemmaErr.message() ? 'true' : null"
-                 [attr.aria-describedby]="lemmaErr.message() ? errorId : null"
-                 (keyup.enter)="submit()" />
-          <p-button label="Add Word" icon="pi pi-plus" [attr.data-testid]="testid + '-add'"
-                    [loading]="adding" (onClick)="submit()" />
-          <app-inline-error #lemmaErr [control]="addForm.controls.lemma" [id]="errorId"
-                            [submitted]="submitted()" [overrides]="messages"
-                            [testid]="testid + '-word-error'" />
-        </div>
+        <div class="add-row"><ng-container [ngTemplateOutlet]="addRow" [ngTemplateOutletContext]="{ placeholder: 'word', label: 'Add Word' }" /></div>
       </fieldset>
     }
 
-    <app-data-table [value]="words" [columns]="columns" [loading]="loading"
+    <app-data-table [list]="list" [noun]="['word', 'words']" [loadError]="loadError" (retry)="retry.emit()"
+                    [value]="words" [columns]="columns" [loading]="loading"
                     [showToolbar]="false" [rowClickable]="false" [defaultActions]="false"
                     [testid]="testid" [rowTestid]="testid + '-row'"
                     emptyTitle="No words yet" [emptyMessage]="emptyMessage" emptyIcon="pi-language">
+      @if (list && canAdd) {
+        <div toolbarActions class="add-row add-beside" role="group" aria-label="Add a word" [attr.data-testid]="testid + '-add-form'">
+          <ng-container [ngTemplateOutlet]="addRow" [ngTemplateOutletContext]="{ placeholder: 'Enter one word', label: 'Add word' }" />
+        </div>
+      }
       @if (canRemove) {
         <ng-template #rowActions let-w>
-          <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small"
-                    [attr.data-testid]="testid + '-remove'" [ariaLabel]="'Remove ' + w.lemma"
-                    (onClick)="confirmRemove(w)" />
+          @if (list) {
+            <p-button label="Remove" [outlined]="true" size="small" [attr.data-testid]="testid + '-remove'"
+                      [ariaLabel]="'Remove ' + w.lemma" [loading]="removing === w.id" [disabled]="removing !== null"
+                      (onClick)="confirmRemove(w)" />
+          } @else {
+            <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small"
+                      [attr.data-testid]="testid + '-remove'" [ariaLabel]="'Remove ' + w.lemma"
+                      (onClick)="confirmRemove(w)" />
+          }
         </ng-template>
       }
     </app-data-table>
 
-    <ng-template #lemmaCell let-w><span [attr.data-testid]="testid + '-lemma'">{{ w.lemma }}</span></ng-template>
+    <ng-template #addRow let-placeholder="placeholder" let-label="label">
+      <input pInputText [formControl]="addForm.controls.lemma" [placeholder]="placeholder"
+             aria-label="Word to add" [attr.data-testid]="testid + '-word'" class="word-input" autocomplete="off"
+             [attr.aria-invalid]="lemmaErr.message() ? 'true' : null"
+             [attr.aria-describedby]="lemmaErr.message() ? errorId : null"
+             (keyup.enter)="submit()" />
+      <p-button [label]="label" icon="pi pi-plus" [attr.data-testid]="testid + '-add'"
+                [loading]="adding" (onClick)="submit()" />
+      <app-inline-error #lemmaErr [control]="addForm.controls.lemma" [id]="errorId"
+                        [submitted]="submitted()" [overrides]="messages"
+                        [testid]="testid + '-word-error'" />
+    </ng-template>
+    <ng-template #lemmaCell let-w><span [class.lemma]="list" [attr.data-testid]="testid + '-lemma'">{{ w.lemma }}</span></ng-template>
     <p-confirmDialog />
   `,
   styles: [`
     .add-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
     .word-input { max-width: 260px; }
     .add-row .rq-field-error { flex-basis: 100%; margin: 0; }
+    .add-beside { margin-bottom: 0; }
+    .lemma { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
   `]
 })
 export class DictionaryWordListComponent implements OnInit {
@@ -108,11 +128,18 @@ export class DictionaryWordListComponent implements OnInit {
   @Input() emptyMessage = '';
   /** True while the page's add command is in flight. */
   @Input() adding = false;
+  /** #634: the list's URL state, for the project lists' layout; the inputs below go with it. */
+  @Input() list: ListState | null = null;
+  /** Why the words could not be loaded, shown in place of them with a Retry. */
+  @Input() loadError: string | null = null;
+  /** The id of the word being removed; no other can be meanwhile. */
+  @Input() removing: number | null = null;
 
   /** The trimmed word, once it passes the client-side rule. */
   @Output() add = new EventEmitter<string>();
   /** The word to remove, once the user confirmed. */
   @Output() remove = new EventEmitter<DictionaryWordDto>();
+  @Output() retry = new EventEmitter<void>();
 
   readonly addForm = new FormGroup({
     lemma: new FormControl('', { nonNullable: true, validators: [
@@ -125,6 +152,7 @@ export class DictionaryWordListComponent implements OnInit {
     maxlength: `At most ${MAX_DICTIONARY_WORD_LENGTH} characters.`,
   };
 
+  @ViewChild(AppDataTableComponent) private table?: AppDataTableComponent<DictionaryWordDto>;
   @ViewChild('lemmaCell', { static: true }) lemmaCell!: TemplateRef<{ $implicit: DictionaryWordDto }>;
   columns: DataTableColumn<DictionaryWordDto>[] = [];
 
@@ -139,6 +167,7 @@ export class DictionaryWordListComponent implements OnInit {
   }
 
   submit(): void {
+    if (this.adding) return;
     this.submitted.set(true);
     clearServerErrors(this.addForm);
     const control = this.addForm.controls.lemma;
@@ -160,6 +189,11 @@ export class DictionaryWordListComponent implements OnInit {
   /** The page's add failed: show a `lemma` violation on the field, return the rest. */
   showAddErrors(violations: FieldViolation[] | null | undefined): string[] {
     return applyCommandErrors(this.addForm, violations);
+  }
+
+  /** #634: a word was removed, and the button that had the focus with it. */
+  focusFilter(): void {
+    this.table?.focusFilter();
   }
 
   confirmRemove(word: DictionaryWordDto): void {

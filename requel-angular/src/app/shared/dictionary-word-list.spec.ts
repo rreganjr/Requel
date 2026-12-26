@@ -128,6 +128,15 @@ describe('DictionaryWordListComponent (#319)', () => {
     expect(el.querySelectorAll('[data-testid="dict-lemma"]').length).toBe(2);
   });
 
+  it('is as it was without a list state: its own add form, no filter (#634)', async () => {
+    const { fixture, el } = render();
+    await flush();
+    fixture.detectChanges();
+    expect(el.querySelector('fieldset[data-testid="dict-add-form"] legend')?.textContent).toBe('Add word');
+    expect(el.querySelector('[data-testid="data-table-search"]')).toBeNull();
+    expect(el.querySelector('[data-testid="dict-remove"] .pi-trash')).not.toBeNull();
+  });
+
   it('has no axe-core violations in the add form', async () => {
     const { el } = render();
     await expectNoAxeViolations(el.querySelector('[data-testid="dict-add-form"]') as HTMLElement);

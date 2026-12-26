@@ -1,85 +1,114 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { ConfirmationService } from '@openng/optimus-ui/api';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { IgnoredFindingDto } from '../models/dictionary';
-import { IgnoredFindingListComponent } from './ignored-finding-list';
+import { IgnoredFindingListComponent, findingTypeLabel } from './ignored-finding-list';
+import { listState } from './list-state';
+import { expectNoAxeViolations } from './testing/a11y';
 
-const FINDINGS: IgnoredFindingDto[] = [
-  { id: 7, subject: 'groal', findingType: 'unknown-word', entityType: 'Goal', entityId: 3,
-    entityName: 'groal intake', propertyName: 'Name', createdBy: 'project', dateCreated: null },
-  { id: 8, subject: 'fast', findingType: 'vague-word', entityType: 'Step', entityId: 9,
-    entityName: null, propertyName: 'Text', createdBy: 'project', dateCreated: null },
-];
-const flush = () => new Promise(r => setTimeout(r, 0));
+const GROAL: IgnoredFindingDto = { id: 7, subject: 'groal', findingType: 'unknown-word', entityType: 'Goal', entityId: 3,
+  entityName: 'groal intake', entityKey: 'GL-000003', propertyName: 'Name', createdBy: 'project', dateCreated: null };
+const FAST: IgnoredFindingDto = { id: 8, subject: 'fast', findingType: 'vague-word', entityType: 'Step', entityId: 9,
+  entityName: 'Board fast', entityKey: 'STP-000009', propertyName: 'Text', createdBy: 'maya', dateCreated: null };
+/** As old records can be: no wording, no field, nobody, and its item is gone. */
+const OLD: IgnoredFindingDto = { id: 9, subject: null, findingType: 'something-new', entityType: 'UseCase', entityId: 4,
+  entityName: null, propertyName: null, createdBy: null, dateCreated: null };
 
-describe('IgnoredFindingListComponent (#320)', () => {
-  async function render(inputs: Partial<IgnoredFindingListComponent> = {}) {
-    TestBed.configureTestingModule({
-      imports: [IgnoredFindingListComponent],
-      providers: [provideRouter([])],
-    });
-    const fixture = TestBed.createComponent(IgnoredFindingListComponent);
-    const comp = fixture.componentInstance;
-    comp.findings = FINDINGS;
-    comp.projectName = 'Proj A';
-    comp.canRemove = true;
-    comp.testid = 'ign';
-    Object.assign(comp, inputs);
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    return { fixture, comp, el: fixture.nativeElement as HTMLElement };
+const findings = signal<IgnoredFindingDto[]>([]);
+const canRemove = signal(true);
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush, standalone: true, imports: [IgnoredFindingListComponent],
+  template: `<app-ignored-finding-list [list]="list" [findings]="findings()" [canRemove]="canRemove()" projectName="Proj A" testid="ign" />`,
+})
+class HostComponent {
+  readonly list = listState('dictionary', { sort: 'wording', filters: ['type'] });
+  readonly findings = findings;
+  readonly canRemove = canRemove;
+}
+
+describe('IgnoredFindingListComponent (#320, #634)', () => {
+  let harness: RouterTestingHarness;
+
+  async function open(url = '/projects/Proj%20A/dictionary') {
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([{ path: 'projects/:name/dictionary', component: HostComponent }, { path: '**', children: [] }])] });
+    harness = await RouterTestingHarness.create(url);
+    await settle();
   }
+  async function settle() {
+    await harness.fixture.whenStable();
+    await new Promise(r => setTimeout(r));
+    harness.detectChanges();
+  }
+  const el = () => harness.routeNativeElement as HTMLElement;
+  const cells = (testid: string) => [...el().querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`)];
+  const texts = (testid: string) => cells(testid).map(e => e.textContent!.replace(/\s+/g, ' ').trim());
 
-  it('renders one row per ignored finding with a readable type', async () => {
-    const { el, comp } = await render();
-    const subjects = Array.from(el.querySelectorAll('[data-testid="ign-subject"]')).map(e => e.textContent);
-    expect(subjects).toEqual(['groal', 'fast']);
-    expect(comp.findingTypeLabel('unknown-word')).toBe('Spelling');
-    expect(comp.findingTypeLabel('something-new')).toBe('something-new');
+  beforeEach(() => {
+    findings.set([GROAL, FAST]);
+    canRemove.set(true);
   });
 
-  it('links the entity to its page, a step included (#476)', async () => {
-    const { el, comp } = await render();
-    expect(comp.entityLink(FINDINGS[0])).toEqual(['/projects', 'Proj A', 'goals', '3']);
-    expect(comp.entityLink(FINDINGS[1])).toEqual(['/projects', 'Proj A', 'steps', '9']);
-    const entities = Array.from(el.querySelectorAll('[data-testid="ign-entity"]'));
-    expect(entities[0].tagName).toBe('A');
-    expect(entities[0].textContent).toContain('groal intake');
-    expect(entities[1].tagName).toBe('A');
-    expect(entities[1].textContent).toContain('Step 9');
+  it('names the finding types, and one it does not know by its own name', () => {
+    expect(findingTypeLabel('unknown-word')).toBe('Spelling');
+    expect(findingTypeLabel('something-new')).toBe('Something new');
   });
 
-  it('shows an entity with no page as plain text', async () => {
-    const { el, comp } = await render({ findings: [{ ...FINDINGS[1], entityType: 'Mystery' }] });
-    expect(comp.entityLink(comp.findings[0])).toBeNull();
-    const entity = el.querySelector('[data-testid="ign-entity"]');
-    expect(entity?.tagName).toBe('SPAN');
-    expect(entity?.textContent).toContain('Mystery 9');
+  it('shows what was ignored, on which item and field, with a link to it', async () => {
+    await open();
+    expect(texts('ign-subject')).toEqual(['fast', 'groal']);
+    expect(texts('ign-place')).toEqual(['Step · Text', 'Goal · Name']);
+    expect(cells('ign-entity').map(a => a.getAttribute('href')))
+      .toEqual(['/projects/Proj%20A/steps/STP-000009', '/projects/Proj%20A/goals/GL-000003']);
+    expect(cells('ign-remove').map(b => b.querySelector('button')!.getAttribute('aria-label')))
+      .toEqual(['Stop ignoring fast on Board fast', 'Stop ignoring groal on groal intake']);
+    expect(cells('ign-scope')).toEqual([]);
+    await expectNoAxeViolations(el());
   });
 
-  it('emits remove only after the user confirms', async () => {
-    const { fixture, comp } = await render();
-    const cs = fixture.debugElement.injector.get(ConfirmationService);
-    let accept = false;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    vi.spyOn(cs, 'confirm').mockImplementation((conf: any) => { if (accept) conf.accept?.(); return cs; });
-    const emitted: IgnoredFindingDto[] = [];
-    comp.remove.subscribe(f => emitted.push(f));
-    comp.confirmRemove(FINDINGS[0]);
-    expect(emitted).toEqual([]);
-    accept = true;
-    comp.confirmRemove(FINDINGS[0]);
-    expect(emitted).toEqual([FINDINGS[0]]);
+  it('shows an old record without the parts it has not got', async () => {
+    findings.set([OLD, { ...FAST, id: 10, entityType: 'Mystery', entityName: 'Something' }]);
+    await open();
+    expect(texts('ign-subject')).toEqual(['Not recorded', 'fast']);
+    expect(texts('ign-entity')).toEqual(['Deleted use case', 'Something']);
+    // Neither has a page to go to.
+    expect(cells('ign-entity').map(e => e.tagName)).toEqual(['SPAN', 'SPAN']);
+    expect(texts('ign-place')[0]).toBe('Use case');
+    expect(texts('ign-row')[0]).toContain('—');
+    await expectNoAxeViolations(el());
   });
 
-  it('hides remove buttons without canRemove', async () => {
-    const { el } = await render({ canRemove: false });
-    expect(el.querySelector('[data-testid="ign-remove"]')).toBeNull();
+  it.each([['groal', ['groal']], ['board', ['fast']], ['maya', ['fast']], ['spelling', []]])(
+    'filters by wording, item and person: %s', async (q, expected) => {
+      await open(`/projects/Proj%20A/dictionary?q=${q}`);
+      expect(texts('ign-subject')).toEqual(expected);
+    });
+
+  it('filters by finding type, and passes over one that is not there', async () => {
+    await open('/projects/Proj%20A/dictionary?type=vague-word');
+    expect(texts('ign-subject')).toEqual(['fast']);
+    expect(texts('ign-count')).toEqual(['1 of 2 ignored findings']);
+    expect(texts('ign-type')).toEqual(['Vague word']);
+    await harness.navigateByUrl('/projects/Proj%20A/dictionary?type=nope');
+    await settle();
+    expect(texts('ign-subject')).toEqual(['fast', 'groal']);
+    expect(texts('ign-type')).toEqual(['All finding types']);
   });
 
-  it('shows remove buttons with canRemove', async () => {
-    const { el } = await render();
-    expect(el.querySelectorAll('[data-testid="ign-remove"]').length).toBe(2);
+  it('an item opened from it can come back to it', async () => {
+    await open('/projects/Proj%20A/dictionary?tab=ignored&q=fast');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    cells('ign-entity')[0].click();
+    expect(navigate.mock.lastCall![1]).toEqual(expect.objectContaining(
+      { state: { listUrl: '/projects/Proj%20A/dictionary?tab=ignored&q=fast' } }));
+  });
+
+  it('has no Stop ignoring without canRemove', async () => {
+    canRemove.set(false);
+    await open();
+    expect(texts('ign-subject')).toHaveLength(2);
+    expect(cells('ign-remove')).toEqual([]);
   });
 });
