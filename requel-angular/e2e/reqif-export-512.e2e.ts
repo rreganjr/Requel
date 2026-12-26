@@ -23,7 +23,7 @@ import { test, expect } from './fixtures/auth';
 import { createProject, deleteProject } from './fixtures/api-helper';
 import { ReportListPage } from './pages/ReportEditorPage';
 
-// #512: every project has the ReqIF generator. It takes no parameters, so Run downloads the
+// #512: every project has the ReqIF generator. It takes no parameters, so Run & download gives the
 // .reqif file at once.
 
 const PROJECT_NAME = `e2e-reqif-${Date.now()}`;
@@ -59,7 +59,7 @@ test.describe('ReqIF export (#512)', () => {
     const reqif = readFileSync(await download.path(), 'utf-8');
     expect(reqif, reqif.slice(0, 400)).toContain('<REQ-IF ');
     expect(reqif, reqif.slice(0, 600)).toContain(`<TITLE>${PROJECT_NAME}</TITLE>`);
-    await expect(page.getByTestId('report-run-dialog')).not.toBeVisible();
+    await expect(page.getByTestId('report-run-drawer')).not.toBeVisible();
     await expect(page.getByTestId('report-list-run-error')).not.toBeVisible();
 
     await page.close();

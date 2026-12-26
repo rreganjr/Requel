@@ -18,119 +18,146 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit, TemplateRef, ViewChild, computed, inject, signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MenuItem } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { DialogModule } from '@openng/optimus-ui/dialog';
-import { InputTextModule } from '@openng/optimus-ui/inputtext';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { ReportGeneratorDto } from '../../models/report';
-import { ReportRunError, ReportService } from '../../core/report.service';
+import { Menu, MenuModule } from '@openng/optimus-ui/menu';
+import { ReportGeneratorDto, bundledReport, hasParameters, reportIcon } from '../../models/report';
+import { ReportService, isInProject, runFailure } from '../../core/report.service';
 import { PermissionService } from '../../core/permission.service';
-import { ENTITY_ICONS } from '../../shared/entity-routes';
 import { ListPageComponent } from '../../shared/list-page';
 import { listState } from '../../shared/list-state';
 import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
+import { AppTagComponent } from '../../shared/app-tag';
+import { returnFocus } from '../../shared/return-focus';
+import { ReportRunDrawerComponent } from './report-run-drawer';
 
+/** A report as the list shows, filters and sorts it. */
+interface ReportRow extends ReportGeneratorDto {
+  icon: string;
+  description: string;
+  /** The extension of what a bundled report produces; blank for a template of the project's own. */
+  fileType: string;
+  configurable: boolean;
+}
+
+/**
+ * The project's reports (#636): what each one is and the file it gives, with one button to run it. A report
+ * without parameters is generated and downloaded at once; one with them asks for them in a drawer
+ * ({@link ReportRunDrawerComponent}). Anyone who can read the project can run them.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-report-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, ButtonModule, DialogModule, InputTextModule,
-            SubmitErrorComponent],
+  imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, ButtonModule, MenuModule, RouterLink, ReportRunDrawerComponent],
   template: `
-    <app-list-page title="Documents" layout="open" [fill]="true" [showSearch]="false">
+    <app-list-page title="Reports" layout="open" [fill]="true" [showSearch]="false">
       @if (canEdit()) {
-        <p-button actions label="New document" icon="pi pi-plus" data-testid="report-list-new" (onClick)="onNew()" />
+        <p-button actions label="New report template" icon="pi pi-plus" [outlined]="true" data-testid="report-list-new" (onClick)="onNew()" />
       }
-      <app-submit-error [message]="errorMessage()" testid="report-list-run-error" />
 
-      <app-data-table scrollHeight="flex" [list]="list" [noun]="['document', 'documents']"
-                      [value]="reports()" [columns]="columns" [loading]="loading()"
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['report', 'reports']"
+                      [value]="rows()" [columns]="columns" [loading]="loading()"
                       [loadError]="loadError()" (retry)="loadReports()"
                       [rowClickable]="false" rowTestid="report-list-row"
-                      [globalFilterFields]="['name', 'createdBy', 'entityKey']" testid="report-list"
-                      emptyTitle="No documents yet"
-                      emptyMessage="Create a document generator to produce reports from this project."
-                      emptyIcon="pi-file" emptyActionLabel="New document"
+                      [globalFilterFields]="['name', 'description', 'fileType', 'createdBy', 'entityKey']" testid="report-list"
+                      emptyTitle="No reports yet"
+                      emptyMessage="Add a report template to generate files from this project."
+                      emptyIcon="pi-file" emptyActionLabel="New report template"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNew()">
         <ng-template #rowActions let-r>
           <div class="action-cell">
-            <p-button label="Edit" icon="pi pi-pencil" size="small" [text]="true"
-                      data-testid="report-list-edit" (onClick)="onEdit(r)" />
-            <p-button label="Run" icon="pi pi-play" size="small" [text]="true"
-                      data-testid="report-list-run" severity="success"
-                      (onClick)="onRun(r)" [loading]="runningId() === r.id" />
+            @if (r.configurable) {
+              <p-button label="Configure run" icon="pi pi-sliders-h" size="small" [ariaLabel]="'Configure run: ' + r.name"
+                        data-testid="report-list-run" (onClick)="configure(r)" />
+            } @else {
+              <p-button label="Run & download" icon="pi pi-download" size="small" [outlined]="true" [ariaLabel]="'Run & download: ' + r.name"
+                        data-testid="report-list-run" [loading]="running().has(r.id)" (onClick)="run(r, $event)" />
+            }
+            <p-button icon="pi pi-ellipsis-h" size="small" severity="secondary" [text]="true" [rounded]="true"
+                      [ariaLabel]="'More actions for ' + r.name" data-testid="report-list-menu" (onClick)="openMenu(r, $event)" />
           </div>
         </ng-template>
       </app-data-table>
     </app-list-page>
 
-    <!-- #496: a generator with parameters asks for them before it runs. -->
-    <p-dialog [visible]="paramsFor() !== null" (visibleChange)="$event || closeParams()"
-              [modal]="true" [focusOnShow]="true" closeAriaLabel="Close"
-              [style]="{ width: '28rem' }" appendTo="body"
-              [header]="'Run ' + (paramsFor()?.name ?? '')">
-      @if (paramsFor(); as r) {
-        <!-- The test id is on the form: p-dialog renders its panel elsewhere, not in its host. -->
-        <form class="rrd-body" data-testid="report-run-dialog"
-              (submit)="$event.preventDefault(); runWithParams()">
-          @for (param of r.parameters ?? []; track param) {
-            <div class="rrd-field">
-              <label [for]="'rrd-' + param">{{ param }}</label>
-              <input pInputText [id]="'rrd-' + param" [value]="paramValue(param)"
-                     (input)="setParam(param, $any($event.target).value)"
-                     [attr.data-testid]="'report-run-param-' + param" maxlength="200" />
-              @if (hintFor(param); as hint) {
-                <small class="rrd-hint">{{ hint }}</small>
-              }
-            </div>
+    <p-menu #rowMenu [popup]="true" [model]="menu()" appendTo="body" />
+
+    @if (configuring(); as r) {
+      <app-report-run-drawer [projectName]="projectName" [report]="r" (closed)="configuring.set(null)" />
+    }
+
+    <ng-template #nameCell let-r>
+      <div class="report">
+        <span class="rq-icon-tile" aria-hidden="true"><i [class]="r.icon"></i></span>
+        <div class="report-text">
+          <a class="rq-item-link" [routerLink]="templateOf(r)" [state]="list.linkState()" [attr.data-row]="r.id"
+             (click)="list.remember(r.id)" data-testid="report-list-name">{{ r.name }}</a>
+          @if (r.description) { <p>{{ r.description }}</p> }
+          @if (failures()[r.id]; as reason) {
+            <p class="failed" role="alert" data-testid="report-list-run-error"><strong>Report generation failed.</strong> {{ reason }}</p>
           }
-          <div class="rrd-actions">
-            <p-button label="Cancel" [text]="true" type="button" data-testid="report-run-cancel"
-                      (onClick)="closeParams()" />
-            <p-button label="Run" icon="pi pi-play" type="submit" severity="success"
-                      data-testid="report-run-submit" />
-          </div>
-        </form>
-      }
-    </p-dialog>
+        </div>
+      </div>
+    </ng-template>
+    <ng-template #typeCell let-r>
+      @if (r.fileType) { <app-tag tone="neutral" [label]="r.fileType" data-testid="report-list-type" /> }
+      @else { <span class="quiet" data-testid="report-list-type">Template-defined</span> }
+    </ng-template>
   `,
   styles: [`
     /* Fill mode (#221): claim main-content's height so the data-table body
        scrolls between a pinned header and the paginator. */
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .action-cell { display: flex; gap: 0.25rem; justify-content: flex-end; }
-    .rrd-body { display: flex; flex-direction: column; gap: var(--rq-space-3); }
-    .rrd-field { display: flex; flex-direction: column; gap: var(--rq-space-1); }
-    .rrd-hint { color: var(--p-text-secondary-color); }
-    .rrd-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); }
+    p { margin: 2px 0 0; color: var(--p-text-secondary-color); }
+    .action-cell { display: flex; align-items: center; justify-content: flex-end; gap: var(--rq-space-1); white-space: nowrap; }
+    .report { display: flex; align-items: center; gap: var(--rq-space-3); min-width: 14rem; }
+    .report-text { min-width: 0; overflow-wrap: anywhere; }
+    .failed { color: var(--rq-tag-danger-fg); }
+    .quiet { color: var(--p-text-secondary-color); }
+    /* What a report is and the buttons that run it fit side by side: the buttons keep their icons, and the key goes. */
+    app-data-table { container-type: inline-size; }
+    @container (max-width: 44rem) {
+      .report { min-width: 0; }
+      .report .rq-icon-tile { display: none; }
+      .action-cell ::ng-deep .p-button-label:not(:only-child), :host ::ng-deep .report-key { display: none; }
+    }
   `]
 })
 export class ReportListComponent implements OnInit {
   /** #632: the filter text, sort and page, kept in the URL. */
   readonly list = listState('reports', { sort: 'name' });
-  reports = signal<ReportGeneratorDto[]>([]);
-  loading = signal(true);
-  loadError = signal<string | null>(null);
-  /** Why the last run failed. */
-  errorMessage = signal<string | null>(null);
-  runningId = signal<number | null>(null);
-  /** #496: the generator whose parameters are being asked for, and the values typed so far. */
-  paramsFor = signal<ReportGeneratorDto | null>(null);
-  paramValues = signal<Record<string, string>>({});
+  readonly reports = signal<ReportGeneratorDto[]>([]);
+  readonly rows = computed<ReportRow[]>(() => this.reports().map(r => {
+    const bundled = bundledReport(r);
+    return { ...r, icon: reportIcon(r), description: bundled?.description ?? '', fileType: bundled?.extension ?? '',
+      configurable: hasParameters(r) };
+  }));
+  readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
+  /** The reports being generated from their row, and why the last run of each failed. */
+  readonly running = signal<ReadonlySet<number>>(new Set());
+  readonly failures = signal<Readonly<Record<number, string>>>({});
+  /** The report whose run is being configured in the drawer. */
+  readonly configuring = signal<ReportGeneratorDto | null>(null);
+  readonly menu = signal<MenuItem[]>([]);
   // #276: derived from the service signal rather than snapshotted after the load.
-  canEdit = computed(() => this.permissionService.canEdit('ReportGenerator'));
+  readonly canEdit = computed(() => this.permissionService.canEdit('ReportGenerator'));
 
-  columns: DataTableColumn<ReportGeneratorDto>[] = [
-    { field: 'name', header: 'Document', sortable: true, icon: ENTITY_ICONS['ReportGenerator'], link: r => this.linkTo(r) },
-    { field: 'entityKey', header: 'Key', sortable: true }, // #648
-    { field: 'createdBy', header: 'Created by', sortable: true }
-  ];
+  @ViewChild('nameCell', { static: true }) nameCell!: TemplateRef<{ $implicit: ReportRow }>;
+  @ViewChild('typeCell', { static: true }) typeCell!: TemplateRef<{ $implicit: ReportRow }>;
+  @ViewChild('rowMenu', { static: true }) private rowMenu!: Menu;
+  columns: DataTableColumn<ReportRow>[] = [];
 
-  private projectName = '';
+  protected projectName = '';
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly router = inject(Router);
 
   constructor(
     private route: ActivatedRoute,
@@ -139,93 +166,79 @@ export class ReportListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.columns = [
+      { field: 'name', header: 'Report', sortable: true, cellTemplate: this.nameCell },
+      { field: 'entityKey', header: 'Key', sortable: true, class: 'report-key' }, // #648
+      { field: 'fileType', header: 'File type', sortable: true, cellTemplate: this.typeCell },
+    ];
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       const name = params.get('name') ?? '';
       if (name !== this.projectName) {
         this.projectName = name;
+        this.reports.set([]);
+        this.loading.set(true);
+        this.loadError.set(null);
+        this.running.set(new Set());
+        this.failures.set({});
+        this.configuring.set(null);
         await this.permissionService.loadForProject(name);
-        this.loadReports();
+        void this.loadReports();
       }
     });
   }
 
   async loadReports(): Promise<void> {
+    const project = this.projectName;
     this.loading.set(true);
     this.loadError.set(null);
     try {
-      this.reports.set(await this.reportService.listReports(this.projectName));
+      const reports = await this.reportService.listReports(project);
+      if (project !== this.projectName) return;
+      this.reports.set(reports);
     } catch {
-      this.loadError.set('Failed to load documents.');
-    } finally {
-      this.loading.set(false);
+      if (project !== this.projectName) return;
+      this.loadError.set('Failed to load the reports.');
     }
+    this.loading.set(false);
   }
 
-  onEdit(r: ReportGeneratorDto): void {
-    this.list.open(this.linkTo(r), r.id);
+  openMenu(r: ReportGeneratorDto, event: Event): void {
+    this.menu.set([{
+      ...(this.canEdit() ? { label: 'Edit template', icon: 'pi pi-pencil' } : { label: 'View template', icon: 'pi pi-eye' }),
+      routerLink: this.templateOf(r), state: this.list.linkState(),
+      command: () => this.list.remember(r.id),
+    }]);
+    this.rowMenu.toggle(event);
   }
 
-  private linkTo(r: ReportGeneratorDto): unknown[] {
+  /** Its template's page, by its key (#648). */
+  templateOf(r: ReportGeneratorDto): unknown[] {
     return ['/projects', this.projectName, 'reports', r.entityKey ?? r.id];
   }
 
-  /** #496: a generator with parameters asks for them first; one without runs at once. */
-  async onRun(r: ReportGeneratorDto): Promise<void> {
-    if (r.parameters && r.parameters.length > 0) {
-      this.paramValues.set({});
-      this.paramsFor.set(r);
-      return;
-    }
-    await this.run(r, {});
+  configure(r: ReportGeneratorDto): void {
+    this.configuring.set(r);
   }
 
   /**
-   * A parameter's value so far, or empty before anything is typed. In TypeScript rather than the
-   * template: the record's type says every key has a string, so the template's `?? ''` drew
-   * NG8102, but a parameter not yet typed in is undefined.
+   * Generates a report without parameters and downloads it. The file still comes when another page of the project
+   * is open by then, and not when the project was left.
    */
-  paramValue(name: string): string {
-    return this.paramValues()[name] ?? '';
-  }
-
-  setParam(name: string, value: string): void {
-    this.paramValues.update(values => ({ ...values, [name]: value }));
-  }
-
-  closeParams(): void {
-    this.paramsFor.set(null);
-  }
-
-  async runWithParams(): Promise<void> {
-    const r = this.paramsFor();
-    if (!r) {
-      return;
-    }
-    const params = this.paramValues();
-    this.paramsFor.set(null);
-    await this.run(r, params);
-  }
-
-  /** What a parameter does, for the ones the bundled generators declare. */
-  hintFor(param: string): string | null {
-    return param === 'tag'
-      ? 'Only the use cases with this tag (any case, with or without its category). Leave empty for all.'
-      : null;
-  }
-
-  private async run(r: ReportGeneratorDto, params: Record<string, string>): Promise<void> {
-    this.errorMessage.set(null);
-    this.runningId.set(r.id);
+  async run(r: ReportGeneratorDto, event?: Event): Promise<void> {
+    if (this.running().has(r.id)) return;
+    const project = this.projectName;
+    const button = (event?.target as HTMLElement | undefined)?.closest('button');
+    this.running.update(ids => new Set(ids).add(r.id));
+    this.failures.update(({ [r.id]: _, ...others }) => others);
     try {
-      await this.reportService.downloadReport(this.projectName, r.id, r.name, params);
+      const report = await this.reportService.generate(project, r);
+      if (this.destroyRef.destroyed ? isInProject(this.router, project) : project === this.projectName) this.reportService.save(report);
     } catch (e) {
-      // #275: a failed run the server explained names its cause; anything else keeps the
-      // generic message.
-      this.errorMessage.set(e instanceof ReportRunError && e.serverMessage
-        ? e.serverMessage : `Failed to generate report "${r.name}".`);
-    } finally {
-      this.runningId.set(null);
+      if (project === this.projectName) this.failures.update(all => ({ ...all, [r.id]: runFailure(e, r.name) }));
     }
+    if (project !== this.projectName || this.destroyRef.destroyed) return;
+    this.running.update(ids => new Set([...ids].filter(id => id !== r.id)));
+    returnFocus(() => button, this.injector);
   }
 
   onNew(): void {

@@ -18,7 +18,9 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal, effect } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, Injector, OnInit, signal, effect, viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppCardComponent } from '../../shared/app-card';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -30,8 +32,8 @@ import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { isNetworkError, refusalMessage } from '../../core/command.service';
 import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
-import { ReportGeneratorDto } from '../../models/report';
-import { ReportRunError, ReportService } from '../../core/report.service';
+import { ReportGeneratorDto, hasParameters } from '../../models/report';
+import { ReportService, isInProject, runFailure } from '../../core/report.service';
 import { isNotFound } from '../../core/http-errors';
 import { returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
@@ -42,6 +44,9 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { ItemRef, itemRef } from '../../shared/entity-routes';
+import { SubmitErrorComponent } from '../../shared/app-submit-error';
+import { returnFocus } from '../../shared/return-focus';
+import { ReportRunDrawerComponent } from './report-run-drawer';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,12 +64,14 @@ import { ItemRef, itemRef } from '../../shared/entity-routes';
     FileUploadButtonComponent,
     AppFieldComponent,
     AppFieldControlDirective,
+    SubmitErrorComponent,
+    ReportRunDrawerComponent,
   ],
   providers: [ConfirmationService],
   template: `
     <div class="report-editor" data-testid="report-editor">
-      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Document' : reportName()"
-                         entityLabel="Document" [state]="editorState()" [loadError]="loadError()"
+      <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New report template' : reportName()"
+                         entityLabel="Report" [state]="editorState()" [loadError]="loadError()"
                          [listLink]="['/projects', projectName, 'reports']"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="report-error"
                          [projectName]="projectName" entityType="ReportGenerator" [entityId]="reportId()"
@@ -78,8 +85,21 @@ import { ItemRef, itemRef } from '../../shared/entity-routes';
                       [outlined]="true" (onClick)="onDelete()" />
           }
           @if (!isNew()) {
-            <p-button label="Run" icon="pi pi-play" severity="success" data-testid="report-run"
-                      [outlined]="true" (onClick)="onRun()" [loading]="running()" />
+            <!-- #636: as on the list: a report with parameters asks for them, one without downloads at once. -->
+            @if (configurable()) {
+              <p-button label="Configure run" icon="pi pi-sliders-h" data-testid="report-run"
+                        [outlined]="true" (onClick)="onRun()" />
+            } @else {
+              <p-button #runButton label="Run & download" icon="pi pi-download" data-testid="report-run"
+                        [outlined]="true" (onClick)="onRun()" [loading]="running()" />
+            }
+          }
+        </ng-container>
+        <ng-container ngProjectAs="[status]">
+          <app-submit-error class="run-error" heading="Report generation failed" [message]="runError()" testid="report-run-failed"
+                            [retryable]="true" retryLabel="Try again" (retry)="onRun()" />
+          @if (!isNew() && form.dirty) {
+            <p class="rq-strip saved-note" data-testid="report-saved-note">A run uses the saved template, without your unsaved changes.</p>
           }
         </ng-container>
         <ng-template rqEditorBody>
@@ -150,6 +170,10 @@ import { ItemRef, itemRef } from '../../shared/entity-routes';
       </app-entity-editor>
     </div>
 
+    @if (configuring(); as r) {
+      <app-report-run-drawer [projectName]="projectName" [report]="r" [unsaved]="form.dirty" (closed)="configuring.set(null)" />
+    }
+
     <p-confirmDialog />
   `,
   styles: [`
@@ -160,6 +184,8 @@ import { ItemRef, itemRef } from '../../shared/entity-routes';
     .upload-row { display: flex; align-items: center; gap: var(--rq-space-3); }
     .upload-hint { font-size: var(--rq-font-size-xs); color: var(--p-text-secondary-color); }
     .bundled-hint { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-3); }
+    .run-error:has(*), .saved-note { margin-bottom: var(--rq-space-4); }
+    .saved-note { margin-top: 0; }
     .form-actions { margin-block: var(--rq-space-4) var(--rq-space-6); }
   `]
 })
@@ -178,6 +204,11 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
   saving = signal(false);
   submitted = signal(false);
   running = signal(false);
+  /** #636: why the last run from here failed; one with parameters says so in the drawer. */
+  readonly runError = signal<string | null>(null);
+  /** The saved report whose run is being configured in the drawer. */
+  readonly configuring = signal<ReportGeneratorDto | null>(null);
+  readonly configurable = computed(() => hasParameters(this.report() ?? {}));
   errorMessage = signal<string | null>(null);
   retryable = signal(false);
   /**
@@ -219,6 +250,8 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
   canDelete = computed(() => this.permissionService.canDelete('ReportGenerator'));
 
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly runButton = viewChild('runButton', { read: ElementRef<HTMLElement> });
 
   constructor(
     private route: ActivatedRoute,
@@ -236,6 +269,8 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
+      this.runError.set(null);
+      this.configuring.set(null);
       const idParam = params.get('reportId');
       const newIsNew = !idParam || idParam === 'new';
 
@@ -272,7 +307,7 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
   }
 
   /**
-   * Reads the document and applies it in two parts: server state always, form state only when the
+   * Reads the report and applies it in two parts: server state always, form state only when the
    * user has nothing unsaved.
    *
    * The patch/`markAsPristine()` pair used to run unconditionally. `page.goto()` on the edit route
@@ -320,9 +355,9 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
       if (skeleton && isNotFound(e)) {
         this.notFound.set(true);
       } else if (skeleton) {
-        this.loadError.set('Failed to load document.');
+        this.loadError.set('Failed to load the report.');
       } else {
-        this.errorMessage.set('Failed to load document.');
+        this.errorMessage.set('Failed to load the report.');
       }
     } finally {
       if (skeleton) {
@@ -360,7 +395,9 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
     this.saving.set(false);
 
     if (result.success) {
-      this.messageService.add({ severity: 'success', summary: 'Document saved', life: 3000 });
+      // It was about the template as it was.
+      this.runError.set(null);
+      this.messageService.add({ severity: 'success', summary: 'Report template saved', life: 3000 });
       const saved = result.entity as ReportGeneratorDto | null;
       if (this.isNew() && saved?.id) {
         this.form.patchValue({ name: trimmedName });
@@ -389,13 +426,13 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
 
   onDelete(): void {
     this.confirmationService.confirm({
-      message: `Delete document "${this.reportName()}"? This cannot be undone.`,
+      message: `Delete report "${this.reportName()}"? This cannot be undone.`,
       header: 'Confirm Delete',
       icon: 'pi pi-exclamation-triangle',
       accept: async () => {
         const result = await this.reportService.deleteReport(this.projectName, this.reportId()!);
         if (result.success) {
-          this.messageService.add({ severity: 'success', summary: 'Document deleted', life: 3000 });
+          this.messageService.add({ severity: 'success', summary: 'Report deleted', life: 3000 });
           returnToList(this.router, this.projectName, 'reports');
         } else {
           this.errorMessage.set(refusalMessage(result, 'Delete failed.'));
@@ -404,18 +441,27 @@ export class ReportEditorComponent implements OnInit, DirtyCheckable {
     });
   }
 
+  /**
+   * Runs the saved template (#636): what is typed here and not saved stays as it is, and isn't in the report. The
+   * file still comes when another page of the project is open by then, and not when the project was left.
+   */
   async onRun(): Promise<void> {
+    const [report, project] = [this.report(), this.projectName];
+    if (!report || this.running()) return;
+    this.runError.set(null);
+    if (hasParameters(report)) {
+      this.configuring.set(report);
+      return;
+    }
     this.running.set(true);
-    this.errorMessage.set(null);
     try {
-      await this.reportService.downloadReport(this.projectName, this.reportId()!, this.reportName());
+      const generated = await this.reportService.generate(project, report);
+      if (this.destroyRef.destroyed ? isInProject(this.router, project) : project === this.projectName) this.reportService.save(generated);
     } catch (e) {
-      // #275: a failed run the server explained names its cause (e.g. the reference the template
-      // could not resolve); anything else keeps the generic message.
-      this.errorMessage.set(e instanceof ReportRunError && e.serverMessage
-        ? e.serverMessage : 'Failed to generate report.');
+      if (this.reportId() === report.id) this.runError.set(runFailure(e, report.name));
     } finally {
       this.running.set(false);
+      if (!this.destroyRef.destroyed) returnFocus(() => this.runButton()?.nativeElement.querySelector('button'), this.injector);
     }
   }
 

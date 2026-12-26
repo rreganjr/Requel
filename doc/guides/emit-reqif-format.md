@@ -95,7 +95,7 @@ A step used in two places gets a node in each, pointing to the same spec object.
 
 ## Running it
 
-- **UI:** the project's Documents page, **Run** on ReqIF.
+- **UI:** the project's Reports page, **Run & download** on ReqIF.
 - **REST:** `GET /api/projects/{name}/reports/{id}/run`, with the report's id or key (`RP-...`).
 - **Gateway, MCP and CLI:** the `runReport` read (#496). That is
   `GET /api/gateway/query/projects/{name}/reports/reqif/run`, the MCP `runReport` tool, or
