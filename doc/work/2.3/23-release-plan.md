@@ -7,8 +7,8 @@ retro.
 
 ## Summary
 
-This plan covers 35 delivery tickets and the #606 UI library spike. Issue #624
-tracks the release. The planned work totals 230 provisional points, including the spike.
+This plan covers 36 delivery tickets and the #606 UI library spike. Issue #624
+tracks the release. The planned work totals 233 provisional points, including the spike.
 All of it ships in 2.3. The release has no date and ships when the work is done. Confirm
 estimates during ticket review.
 
@@ -85,12 +85,13 @@ deep links, and permissions to preserve. Start shared UI work from the #643 migr
 
 ### Phase 4 — before the release candidate
 
-Cleanup that needs the redesigns finished first.
+Cleanup that needs the redesigns finished first, and #678, which only has to land before #653.
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
-| 36 | #655 Make headings, labels and body text consistent, and correct the design guide | 5 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat into shared styles. |
-| 37 | #653 Bring 2.3's new code back over the 80% coverage floor | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. |
+| 36 | #678 Sidebar: make Maximum projects and Hide inactive projects work | 3 *est.* | Bug found in #641, older than 2.3. Server and frontend, no migration: the project list reads each project's last activity. Any time before #653. |
+| 37 | #655 Make headings, labels and body text consistent, and correct the design guide | 5 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat into shared styles. |
+| 38 | #653 Bring 2.3's new code back over the 80% coverage floor | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. |
 
 ## Scope
 
@@ -99,8 +100,8 @@ Cleanup that needs the redesigns finished first.
 | Phase 1 UI library, including the completed spike | 7 |
 | Phase 2 model and backend follow-ons, item links, and #659 | 34 |
 | Phase 3 filed redesigns, and #660 | 182 |
-| Phase 4 cleanup before the release candidate | 7 |
-| **Total planned work** | **230** |
+| Phase 4 cleanup before the release candidate, and #678 | 10 |
+| **Total planned work** | **233** |
 
 References, Admin and My account, and sign-in add 16 provisional points. Domains (#637) is an epic
 of four tickets totalling 34 points, so the catalog, the new bundle item types, versioned
@@ -137,6 +138,7 @@ None are open. Every ticket's decisions were settled at review on December 21, 2
 | #646 | A domain draft is a domain XML document in a `domain_drafts` table, one per domain. Saves check the draft revision, and publishing checks the published version it started from |
 | #637 | Split into four tickets: #644, #645, #646, and #647 |
 | #643, #619, #628 | 5, 13, and 13 points |
+| #678 | Defaults stay at 10 projects and 3 months. The sidebar sorts by latest activity, and the project list page by name. Every change counts as activity. Settled December 26, 2026 |
 
 ## Parallel work
 
@@ -176,6 +178,7 @@ A ticket is ready when everything in its second column is merged.
 | #639 Consistency review | #622, #627, #638 | |
 | #646 Domain authoring | #644, #645 | #647 |
 | #647 Open-text domain questions | #622, #631, #646 | |
+| #678 Sidebar project settings | Nothing | #653 |
 | #655 Consistent headings and text | Every redesign | #653 |
 | #653 Coverage back over the floor | Everything else | `2.3.0-rc1` |
 
@@ -201,6 +204,7 @@ the same time.
 | Any time | #645, #622, #621, #640, #636, #634, #642 | 34 |
 | After #625 | #628 | 13 |
 | After #626 | #660, #631, #633, #630 | 21, plus #660 |
+| Any time before #653 | #678 | 3 |
 | Last | #655, #653 | |
 
 - **Start with #619 and #659.** #619 begins the longest chain, 42 points. #659 clears the way for
@@ -218,7 +222,7 @@ These don't set an order. Whichever ticket merges second refreshes its patch fir
 | `project-workspace.ts`, the Project tools list and the brief's links | #619, #622, #638, #639, #640, #644 |
 | `propose-model-587` Playwright spec | #619, #621 |
 | `ProjectCommandRegistrar` and the gateway classes | Any ticket that adds a command or a read |
-| `db/migration/` | #646, #647, and #649, and #619 if its review finds it needs one. `V63` is the next number |
+| `db/migration/` | #646, #647, and #649, and #619 if its review finds it needs one. `V66` is the next number, after #647's `V65` |
 
 ## Conventions the redesigns share
 
