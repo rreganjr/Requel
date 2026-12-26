@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <!--
   Issue #514: a domain file. A domain is a starter: goals, actors, stories, use cases with
-  scenarios and steps, and glossary terms, written in the same elements a project file uses, plus
-  a tree of questions. Each option of a question names the entities it adds (its bundle) by id,
+  scenarios and steps, glossary terms and, since #645, stakeholders without accounts, solution
+  elements and the relationships between them, written in the same elements a project file uses,
+  plus a tree of questions. Each option of a question names the entities it adds (its bundle) by id,
   and can raise further questions. The domain's base set is the entities in no option's bundle.
 
   Entity elements are project.xsd's, unchanged, so their revision attribute is required as it is
@@ -69,6 +70,32 @@
         <xs:complexType>
           <xs:sequence>
             <xs:element ref="tns:usecase" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- #645: people and organizations with an interest in the project, never a user account. -->
+      <xs:element name="stakeholders" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element ref="tns:nonuser-stakeholder" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- #645: the solution tree, each system with its descendants nested, as in a project file. -->
+      <xs:element name="solutionElements" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="solutionElement" type="tns:solutionElement" form="qualified"
+                        minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+      <!-- #645: the relationships between the domain's actors and solution elements. -->
+      <xs:element name="relationships" form="qualified" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="relationship" type="tns:relationship" form="qualified"
+                        minOccurs="0" maxOccurs="unbounded"/>
           </xs:sequence>
         </xs:complexType>
       </xs:element>

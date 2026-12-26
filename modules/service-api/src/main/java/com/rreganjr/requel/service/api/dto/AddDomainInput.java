@@ -28,7 +28,8 @@ import jakarta.validation.constraints.NotBlank;
  * #516: AddDomain input.
  */
 @CommandDescription(value = "Adds a loaded domain (see listDomains) to a project: copies the domain's"
-        + " base set of goals, actors, stories, use cases with scenarios and glossary terms (an"
+        + " base set of goals, actors, stories, use cases with scenarios, glossary terms,"
+        + " stakeholders without accounts, solution elements and their relationships (an"
         + " entity whose name the project already has is linked and its blank parts filled, never"
         + " overwritten), and raises the domain's first questions as issues on the project, each with"
         + " a position per answer. Choosing an answer (ResolveIssue) adds that answer's entities and"

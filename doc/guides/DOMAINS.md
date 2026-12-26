@@ -1,8 +1,8 @@
 # Domains: the file format
 
 A **domain** is a starter for a kind of project, such as a web shop: the goals, actors, stories,
-use cases and glossary terms most projects of that kind need, and questions whose answers each add
-more of them. Domains are written as XML files and loaded into Requel; in the app they are
+use cases and glossary terms most projects of that kind need, the solution they usually have and the
+people it concerns, and questions whose answers each add more of them. Domains are written as XML files and loaded into Requel; in the app they are
 browse-only (Domains, in the sidebar). This guide is enough to write one, by hand or with an AI,
 without reading the code.
 
@@ -53,6 +53,9 @@ The root. Its children come in this order, and all but `name` are optional.
 | `<stories>` | `<story>` elements. |
 | `<scenarios>` | `<step>` and `<scenario>` elements; a scenario lists its steps. |
 | `<usecases>` | `<usecase>` elements. |
+| `<stakeholders>` | `<nonuser-stakeholder>` elements: people and organizations without an account. (2.3) |
+| `<solutionElements>` | `<solutionElement>` elements for the systems, each with what is in it nested. (2.3) |
+| `<relationships>` | `<relationship>` elements between actors and solution elements. (2.3) |
 | `<tags>` | `<tagAssignment>` elements, for the constraint tag and any other tags. |
 | `<questions>` | The top-level `<question>` elements. |
 
@@ -76,6 +79,41 @@ By type:
 | `<step>` | A step, in `<scenarios>`, with `scenarioType="Primary"` (or `PreCondition`, `Optional`, `Alternative`, `Exception`). It is only used through a scenario. |
 | `<scenario>` | A scenario: `<name>`, then `<steps>` with a `<stepRef>ID</stepRef>` per step, in order. |
 | `<usecase>` | A use case: `<text>`, `<name>`, then `<primaryActorRef>ID</primaryActorRef>` (required) and `<scenarioRef>ID</scenarioRef>`. |
+| `<nonuser-stakeholder>` | Someone with an interest in the project who has no account. Unlike the others, `<name>` (required) comes before `<text>`. `<goals><goalRef>ID</goalRef></goals>`, before the name, links it to goals. Adding one never creates a user or grants a permission; a domain can't hold a user. No two share a name. |
+| `<solutionElement>` | A part of the solution. `kind` is `SYSTEM`, `CONTAINER` (in a system), `COMPONENT` (in a container) or `MODULE` (in a component or a module); what is in an element is written inside it, after its `<name>` and `<technology>`. `external="true"` marks a system someone else runs. No two elements in the same place share a name. |
+| `<relationship>` | An arrow: `from` and `to` are the ids of an actor or solution element each, not two actors, and not an element and one inside it. `<text>` says what it does ("Sends the payment to"), `<technology>` how, and `<useCases><useCaseRef>ID</useCaseRef></useCases>` which use cases it realizes: a use case the project doesn't have when the relationship is added is left out. It has no name, and there is one per direction. One that no answer adds needs both its ends to be in no answer either. |
+
+For example, a payment provider and the shop's side of it:
+
+```xml
+<stakeholders>
+    <nonuser-stakeholder id="st-finance" revision="1">
+        <name>Finance Team</name>
+        <text>Reconciles the payments.</text>
+    </nonuser-stakeholder>
+</stakeholders>
+<solutionElements>
+    <solutionElement id="e-shop" kind="SYSTEM" revision="1">
+        <name>Shop</name>
+        <solutionElement id="e-web" kind="CONTAINER" revision="1">
+            <text>What customers use.</text>
+            <name>Web App</name>
+            <technology>Angular</technology>
+        </solutionElement>
+    </solutionElement>
+    <solutionElement id="e-provider" kind="SYSTEM" external="true" revision="1">
+        <name>Payment Provider</name>
+    </solutionElement>
+</solutionElements>
+<relationships>
+    <relationship id="r-pay" from="e-web" to="e-provider" revision="1">
+        <text>Sends the payment to</text>
+        <technology>HTTPS</technology>
+    </relationship>
+</relationships>
+```
+
+An answer that brings the provider lists both `e-provider` and `r-pay` in its `<adds>`, in any order.
 
 A `createdBy`, `key` or review attribute on an entity is ignored: a domain's entities get their own
 keys and start as drafts.
@@ -83,7 +121,8 @@ keys and start as drafts.
 ### `<tags>`
 
 `<tagAssignment entityType="Goal" entityRef="ID" token="constraint"/>` tags an entity.
-`entityType` is `Goal`, `Actor`, `Story`, `UseCase` or `Scenario`; `token` is a tag such as
+`entityType` is `Goal`, `Actor`, `Story`, `UseCase`, `Scenario`, `NonUserStakeholder`, `SolutionElement` or
+`ModelRelationship`; `token` is a tag such as
 `constraint` or `category:value`.
 
 ### `<question>`
@@ -100,7 +139,7 @@ keys and start as drafts.
 |---|---|
 | `id` attribute (optional) | Names the option across versions: unique in the file, and not an entity's id. A question raised from version 1 can still be answered after version 2 loads when an option there has the same `id` (#515). Without one, the option is named by its place in the file, and a later version must keep that place and the question's and the option's text. Give options ids. |
 | `<text>` | The answer. |
-| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario or term. Not a step: add its scenario, which brings its steps. List a use case's scenario with it: the use case brings its scenario when it is copied, but a scenario no option lists is in the base set. |
+| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario, term, stakeholder, solution element or relationship. Not a step: add its scenario, which brings its steps. A solution element brings the ones it sits in, but not the ones inside it: list those too. A relationship brings neither end: list any end the project won't already have. List a use case's scenario with it: the use case brings its scenario when it is copied, but a scenario no option lists is in the base set. |
 | `<question>` (any number) | The follow-on questions this answer raises, written here, inside it. |
 
 Because a follow-on question is written inside the option that raises it, the questions form a
@@ -256,7 +295,14 @@ applies, without a server, and prints `FILE:LINE: message` for each problem (exi
 | Check | Message, in short |
 |---|---|
 | The schema | The parser's message, e.g. a missing `revision`, a severity that isn't `LOW`, `MEDIUM` or `HIGH`, or elements out of order. |
-| A ref to an id the file doesn't have | `the option "…" adds 'ID', which no goal, actor, story, use case, scenario or glossary term in the file has` (at the ref) |
+| A ref to an id the file doesn't have | `the option "…" adds 'ID', which no goal, actor, story, use case, scenario, glossary term, stakeholder, solution element or relationship in the file has` (at the ref) |
+| A relationship with an end the file doesn't have, or that is a goal, say | `the relationship 'ID' has the end 'ID', which no actor or solution element in the file has` |
+| A relationship in the base set with an end an answer adds | `the relationship 'ID' is in the base set, but an answer adds its end 'ID'; …` |
+| A relationship between two actors, an element and itself or one inside it, or a second one in the same direction | `the relationship 'ID' joins two actors`, `… to itself`, `… one of which is inside the other`, `… there is one per direction` |
+| A solution element in the wrong place, with a name beside it already, or external but not a system | `the solution element "…" is a CONTAINER, which sits in a SYSTEM` and the like |
+| A stakeholder or solution element with no name | `the stakeholder 'ID' has no name` |
+| Two stakeholders with the same name | `there is already a stakeholder named "…" in the domain` |
+| A `<technology>` over 255 characters | `the solution element "…": its technology is longer than 255 characters` |
 | A ref to a step | `the option "…" adds the step 'ID'; add its scenario instead` |
 | A ref to an option's `id` | `the option "…" adds the option 'ID'` |
 | A use case with no primary actor | `the use case 'ID' has no primaryActorRef` |
@@ -277,7 +323,9 @@ options, it isn't raised again.
 Choosing an option resolves the issue and:
 
 1. **Copies the option's bundle into the project.** This includes what each entity needs: a use
-   case's primary actor and scenario, a scenario's steps, and a story's primary actor.
+   case's primary actor and scenario, a scenario's steps, a story's primary actor, and the elements a
+   solution element sits in. A relationship's ends must be in the bundle or already in the project;
+   if one isn't, the whole answer is refused with its name, and nothing changes.
 2. **Matches by name.** An entity whose name the project already has (of the same type) is linked,
    not copied, and its gaps are filled. Filling only adds: a blank description, an actor's kind when
    nobody has set one, the actors, goals and stories it lacks, goal relations between goals the
@@ -289,6 +337,11 @@ Choosing an option resolves the issue and:
    version N's steps** and **Keep this scenario's steps**. It is raised once per scenario and
    domain version. Using the domain's steps gives the scenario the domain's steps in order, with
    their roles; steps that drop out stay in the project. (#581)
+   A solution element is matched by its name inside the element it sits in, so moving one in the
+   project means it is no longer matched. A stakeholder is matched by name among those without an
+   account. A relationship has no name, and a project has one per direction, so it is matched by its two
+   ends: one that goes the same way is the match whatever its text says, and it keeps that text. Their
+   gaps are a blank description or technology, and use cases the relationship doesn't list. (#645)
 3. **Keeps tags.** A goal tagged `constraint` in the domain is tagged `constraint` in the project.
 4. **Records the source.** Each entity it creates records the domain as its source (provenance
    system `requel-domain`, the domain's key, and the fragment `<version>/<option id or place>`).

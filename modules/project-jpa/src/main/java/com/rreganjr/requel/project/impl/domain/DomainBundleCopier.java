@@ -51,11 +51,15 @@ import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.GoalContainer;
 import com.rreganjr.requel.project.GoalRelation;
+import com.rreganjr.requel.project.ModelRelationship;
+import com.rreganjr.requel.project.ModelRelationshipEnds;
+import com.rreganjr.requel.project.NonUserStakeholder;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.ProvenanceStore;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.SourceLinkRelation;
 import com.rreganjr.requel.project.SourceLinks;
 import com.rreganjr.requel.project.Step;
@@ -70,8 +74,11 @@ import com.rreganjr.requel.project.command.EditActorCommand;
 import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
 import com.rreganjr.requel.project.command.EditGoalCommand;
 import com.rreganjr.requel.project.command.EditGoalRelationCommand;
+import com.rreganjr.requel.project.command.EditModelRelationshipCommand;
+import com.rreganjr.requel.project.command.EditNonUserStakeholderCommand;
 import com.rreganjr.requel.project.command.EditScenarioCommand;
 import com.rreganjr.requel.project.command.EditScenarioStepCommand;
+import com.rreganjr.requel.project.command.EditSolutionElementCommand;
 import com.rreganjr.requel.project.command.EditStoryCommand;
 import com.rreganjr.requel.project.command.EditUseCaseCommand;
 import com.rreganjr.requel.project.command.ProjectCommandFactory;
@@ -79,11 +86,15 @@ import com.rreganjr.requel.project.command.SetPrimaryScenarioOnUseCaseCommand;
 import com.rreganjr.requel.project.impl.ActorImpl;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.requel.project.impl.GoalImpl;
+import com.rreganjr.requel.project.impl.ModelRelationshipImpl;
+import com.rreganjr.requel.project.impl.NonUserStakeholderImpl;
 import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
 import com.rreganjr.requel.project.impl.ScenarioImpl;
+import com.rreganjr.requel.project.impl.SolutionElementImpl;
 import com.rreganjr.requel.project.impl.StoryImpl;
 import com.rreganjr.requel.project.impl.UseCaseImpl;
 import com.rreganjr.requel.tagging.TagImportHandler;
+import com.rreganjr.validator.EntityValidationException;
 
 /**
  * #515: copies a domain bundle (an option's entities, or #516's base set) into a project.
@@ -105,6 +116,12 @@ import com.rreganjr.requel.tagging.TagImportHandler;
  * the domain's steps ({@link #replaceSteps}).
  *
  * <p>
+ * #645: a solution element is matched by name under its parent, and brings the elements it sits in; a
+ * stakeholder without an account by name; a relationship by its two ends, since a project has one per
+ * direction. A relationship brings no end: one the project hasn't, after the rest is copied, refuses the
+ * whole bundle.
+ *
+ * <p>
  * Each entity it creates is linked, through #272's provenance, to the source
  * {@value #SOURCE_SYSTEM}/{@code <domain key>} with the caller's fragment.
  *
@@ -120,12 +137,16 @@ public class DomainBundleCopier {
 
 	/** The tagging registry's names for the taggable types. */
 	private static final Map<Class<?>, String> TAGGABLE = Map.of(Goal.class, "Goal", Actor.class,
-			"Actor", Story.class, "Story", Scenario.class, "Scenario", UseCase.class, "UseCase");
+			"Actor", Story.class, "Story", Scenario.class, "Scenario", UseCase.class, "UseCase",
+			NonUserStakeholder.class, "NonUserStakeholder", SolutionElement.class, "SolutionElement",
+			ModelRelationship.class, "ModelRelationship");
 
 	private static final Map<DomainEntityType, Class<?>> IMPL = Map.of(DomainEntityType.GOAL,
 			GoalImpl.class, DomainEntityType.ACTOR, ActorImpl.class, DomainEntityType.STORY,
 			StoryImpl.class, DomainEntityType.USE_CASE, UseCaseImpl.class, DomainEntityType.SCENARIO,
-			ScenarioImpl.class, DomainEntityType.GLOSSARY_TERM, GlossaryTermImpl.class);
+			ScenarioImpl.class, DomainEntityType.GLOSSARY_TERM, GlossaryTermImpl.class,
+			DomainEntityType.STAKEHOLDER, NonUserStakeholderImpl.class, DomainEntityType.SOLUTION_ELEMENT,
+			SolutionElementImpl.class, DomainEntityType.MODEL_RELATIONSHIP, ModelRelationshipImpl.class);
 
 	/**
 	 * What a copy did: the project entities it created and the existing ones it linked, each in
@@ -161,12 +182,13 @@ public class DomainBundleCopier {
 
 	/**
 	 * The entity types a copy of {@code members} may create, with what they bring: a use case its
-	 * primary actor and scenario, a scenario its steps' actors, a story its primary actor.
+	 * primary actor and scenario, a scenario its steps' actors, a story its primary actor. As the class
+	 * their {@code Edit} permission is on: a stakeholder's is Stakeholder (#645).
 	 */
 	public static Set<Class<?>> typesCreatedBy(Collection<DomainBundleMember> members) {
 		Set<Class<?>> types = new LinkedHashSet<>();
 		for (DomainBundleMember member : members) {
-			types.add(member.entityType().entityClass());
+			types.add(ProvenanceEntityTypes.permissionType(member.entityType().entityClass()));
 			switch (member.entityType()) {
 			case USE_CASE -> {
 				types.add(Actor.class);
@@ -234,6 +256,22 @@ public class DomainBundleCopier {
 		for (Object source : sources) {
 			if (source instanceof UseCase useCase) {
 				copy.useCase(useCase);
+			}
+		}
+		for (Object source : sources) {
+			if (source instanceof NonUserStakeholder stakeholder) {
+				copy.stakeholder(stakeholder);
+			}
+		}
+		for (Object source : sources) {
+			if (source instanceof SolutionElement element) {
+				copy.element(element);
+			}
+		}
+		// Last: a relationship names actors, elements and use cases.
+		for (Object source : sources) {
+			if (source instanceof ModelRelationship relationship) {
+				copy.relationship(relationship);
 			}
 		}
 		copy.links();
@@ -636,6 +674,172 @@ public class DomainBundleCopier {
 			return copy;
 		}
 
+		/** #645: a record of someone with an interest in the project; it never makes a user. */
+		NonUserStakeholder stakeholder(NonUserStakeholder source) throws Exception {
+			if (copies.get(source) instanceof NonUserStakeholder done) {
+				return done;
+			}
+			NonUserStakeholder existing = find(() -> projectRepository
+					.findStakeholderByProjectOrDomainAndName(project, source.getName()));
+			EditNonUserStakeholderCommand command = commands.newEditNonUserStakeholderCommand();
+			command.setEditedBy(by);
+			command.setProjectOrDomain(project);
+			command.setText(textOf(source));
+			if (existing == null) {
+				command.setName(source.getName());
+			} else if (fills(existing, source)) {
+				command.setStakeholder(existing);
+			} else {
+				record(source, existing, false);
+				return existing;
+			}
+			NonUserStakeholder copy = commandHandler.execute(command).getStakeholder();
+			record(source, copy, existing == null);
+			return copy;
+		}
+
+		/** #645: an element, after the ones it sits in. */
+		SolutionElement element(SolutionElement source) throws Exception {
+			if (copies.get(source) instanceof SolutionElement done) {
+				return done;
+			}
+			SolutionElement parent = source.getParent() == null ? null : element(real(source.getParent()));
+			SolutionElement existing = childNamed(parent, source.getName());
+			if (existing != null && existing.getKind() != source.getKind()) {
+				throw refused(SolutionElement.class, "the project already has " + existing.getName() + ", a "
+						+ existing.getKind() + (parent == null ? "" : " in " + parent.getName())
+						+ ", so the domain's " + source.getKind() + " of that name can't be added");
+			}
+			EditSolutionElementCommand command = commands.newEditSolutionElementCommand();
+			command.setEditedBy(by);
+			if (existing == null) {
+				command.setProjectOrDomain(project);
+				command.setParent(parent);
+				command.setKind(source.getKind());
+				command.setName(source.getName());
+				command.setText(textOf(source));
+				command.setTechnology(source.getTechnology());
+				command.setExternal(source.isExternal());
+			} else {
+				boolean text = fills(existing, source);
+				boolean technology = blank(existing.getTechnology()) && !blank(source.getTechnology());
+				if (!text && !technology) {
+					record(source, existing, false);
+					return existing;
+				}
+				command.setSolutionElement(existing);
+				if (text) {
+					command.setText(textOf(source));
+				}
+				if (technology) {
+					command.setTechnology(source.getTechnology());
+				}
+			}
+			SolutionElement copy = commandHandler.execute(command).getSolutionElement();
+			record(source, copy, existing == null);
+			return copy;
+		}
+
+		/** The project's element of that name in {@code parent}, any case; with no parent, its system. */
+		private SolutionElement childNamed(SolutionElement parent, String name) {
+			for (SolutionElement element : managedProject().getSolutionElements()) {
+				boolean sibling = parent == null ? element.getParent() == null
+						: element.getParent() != null && sameEntity(element.getParent(), parent);
+				if (sibling && normalize(element.getName()).equals(normalize(name))) {
+					return EntityProxyInterceptor.unwrap(element);
+				}
+			}
+			return null;
+		}
+
+		/**
+		 * #645: the arrow between two of the project's actors and elements. A project has one per
+		 * direction, so one with the same ends is the match whatever it says: its gaps are filled, and
+		 * it is linked to the domain's use cases that the project has.
+		 */
+		ModelRelationship relationship(ModelRelationship source) throws Exception {
+			if (copies.get(source) instanceof ModelRelationship done) {
+				return done;
+			}
+			ProjectOrDomainEntity from = end(source, source.getFrom());
+			ProjectOrDomainEntity to = end(source, source.getTo());
+			ModelRelationship existing = null;
+			for (ModelRelationship candidate : managedProject().getModelRelationships()) {
+				if (sameEnd(candidate.getFrom(), from) && sameEnd(candidate.getTo(), to)) {
+					existing = EntityProxyInterceptor.unwrap(candidate);
+				}
+			}
+			List<UseCase> useCases = existing == null ? new ArrayList<>() : new ArrayList<>(existing.getUseCases());
+			boolean realizesMore = false;
+			for (UseCase useCase : source.getUseCases()) {
+				UseCase match = match(useCase, () -> projectRepository
+						.findUseCaseByProjectOrDomainAndName(project, useCase.getName()));
+				if (match != null && !containsReal(useCases, match)) {
+					useCases.add(match);
+					realizesMore = true;
+				}
+			}
+			EditModelRelationshipCommand command = commands.newEditModelRelationshipCommand();
+			command.setEditedBy(by);
+			if (existing == null) {
+				command.setProjectOrDomain(project);
+				command.setFrom(from);
+				command.setTo(to);
+				command.setText(textOf(source));
+				command.setTechnology(source.getTechnology());
+			} else {
+				boolean text = fills(existing, source);
+				boolean technology = blank(existing.getTechnology()) && !blank(source.getTechnology());
+				if (!text && !technology && !realizesMore) {
+					record(source, existing, false);
+					return existing;
+				}
+				command.setModelRelationship(existing);
+				if (text) {
+					command.setText(textOf(source));
+				}
+				if (technology) {
+					command.setTechnology(source.getTechnology());
+				}
+			}
+			if (realizesMore) {
+				command.setUseCases(useCases);
+			}
+			ModelRelationship copy = commandHandler.execute(command).getModelRelationship();
+			record(source, copy, existing == null);
+			return copy;
+		}
+
+		/** The project's entity for an end of a relationship: copied in this run, or there already. */
+		private ProjectOrDomainEntity end(ModelRelationship relationship, ProjectOrDomainEntity end) {
+			ProjectOrDomainEntity source = real(end);
+			ProjectOrDomainEntity copy = copies.get(source);
+			if (copy == null) {
+				copy = source instanceof SolutionElement element ? existingElement(element)
+						: find(() -> projectRepository.findActorByProjectOrDomainAndName(project, source.getName()));
+			}
+			if (copy == null) {
+				throw refused(ModelRelationship.class, "the domain's relationship " + relationship.getName()
+						+ " needs " + source.getName() + ", which this project doesn't have yet; add it, or choose the"
+						+ " answer that adds it, first");
+			}
+			return copy;
+		}
+
+		/** The project's element at the same place in the tree as the domain's, or null. */
+		private SolutionElement existingElement(SolutionElement source) {
+			if (source.getParent() == null) {
+				return childNamed(null, source.getName());
+			}
+			SolutionElement parent = existingElement(real(source.getParent()));
+			return parent == null ? null : childNamed(parent, source.getName());
+		}
+
+		/** The project as it is now, with what this copy has created. */
+		private Project managedProject() {
+			return EntityProxyInterceptor.unwrap(projectRepository.get(project));
+		}
+
 		/**
 		 * The links between the copied entities: each container's goals, actors and stories, and
 		 * goal relations both ways, to the project's entities of the same name. One that the
@@ -862,7 +1066,29 @@ public class DomainBundleCopier {
 	}
 
 	private static String textOf(Object entity) {
-		return entity instanceof TextEntity text ? text.getText() : null;
+		return entity instanceof TextEntity text ? text.getText()
+				: entity instanceof NonUserStakeholder stakeholder ? stakeholder.getText() : null;
+	}
+
+	private static boolean blank(String text) {
+		return text == null || text.isBlank();
+	}
+
+	/** An actor and an element can have the same id, so the type counts too. */
+	private static boolean sameEnd(ProjectOrDomainEntity a, ProjectOrDomainEntity b) {
+		return java.util.Objects.equals(ModelRelationshipEnds.typeOf(real(a)), ModelRelationshipEnds.typeOf(real(b)))
+				&& sameEntity(real(a), real(b));
+	}
+
+	/** The entity itself, whether it is a lazy proxy or a repository's wrapper. */
+	@SuppressWarnings("unchecked")
+	private static <T> T real(T entity) {
+		return (T) org.hibernate.Hibernate.unproxy(EntityProxyInterceptor.unwrap(entity));
+	}
+
+	/** A bundle that can't be copied into this project: a refusal, with the reason, not a failure. */
+	private static EntityValidationException refused(Class<?> type, String message) {
+		return EntityValidationException.validationFailed(type, "name", message);
 	}
 
 	private static String normalize(String name) {

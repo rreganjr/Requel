@@ -84,6 +84,30 @@ class DomainCommandTest {
 	}
 
 	@Test
+	void showPrintsStakeholdersElementsAndRelationships() {
+		var base = new DomainEntitiesDto(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+				List.of(new DomainEntityDto(1L, "STAKEHOLDER", "Finance Team", null, List.of(), List.of())),
+				List.of(new DomainEntityDto(2L, "SOLUTION_ELEMENT", "Shop", null, List.of(), List.of(), "SYSTEM", null, null),
+						new DomainEntityDto(3L, "SOLUTION_ELEMENT", "Web App", null, List.of(), List.of(), "CONTAINER", "Angular", "Shop")),
+				List.of(new DomainEntityDto(4L, "MODEL_RELATIONSHIP", "Customer → Web App", null, List.of(), List.of())));
+
+		assertThat(DomainCommand.Show.render(new DomainDto("shop", "Shop", null, 1, base, List.of())))
+				.contains("Stakeholder: Finance Team", "Element: Shop (SYSTEM)", "Element: Web App (CONTAINER in Shop)",
+						"Relationship: Customer → Web App");
+	}
+
+	/** #645: a server from before the three lists leaves them out. */
+	@Test
+	void showReadsAnOlderServersDomain() throws Exception {
+		DomainDto older = new com.fasterxml.jackson.databind.ObjectMapper().readValue("""
+				{"key":"shop","name":"Shop","version":1,"questions":[],"base":{"goals":[{"id":1,"type":"GOAL",
+				"name":"Sell online","tags":[],"steps":[]}],"actors":[],"stories":[],"useCases":[],"scenarios":[],
+				"glossaryTerms":[]}}""", DomainDto.class);
+
+		assertThat(DomainCommand.Show.render(older)).contains("Goal: Sell online").doesNotContain("Stakeholder");
+	}
+
+	@Test
 	void showPrintsTheBaseSetAndTheQuestionTree() {
 		QueryGateway gw = mock(QueryGateway.class);
 		when(gw.getDomain("web-application")).thenReturn(domain());
@@ -169,7 +193,35 @@ class DomainCommandTest {
 
 		String out = capture(() -> assertThat(validate.call()).isEqualTo(ExitCode.REQUEST_ERROR));
 		assertThat(out.strip()).isEqualTo(file + ":12: the option \"This\" adds 'g9', which no goal,"
-				+ " actor, story, use case, scenario or glossary term in the file has");
+				+ " actor, story, use case, scenario, glossary term, stakeholder, solution element or"
+				+ " relationship in the file has");
+	}
+
+	/** #645: the new sections are checked offline too, each problem at its line. */
+	@Test
+	void validateChecksElementsAndRelationships() throws Exception {
+		Path file = Files.writeString(dir.resolve("model.xml"), """
+				<?xml version="1.0" encoding="UTF-8"?>
+				<domain xmlns="http://www.rreganjr.com/requel" key="model" version="1">
+				    <name>Model</name>
+				    <solutionElements>
+				        <solutionElement id="e1" kind="CONTAINER" revision="1"><name>Web App</name></solutionElement>
+				    </solutionElements>
+				    <relationships>
+				        <relationship id="r1" from="e1" to="e9" revision="1"/>
+				    </relationships>
+				</domain>
+				""");
+		DomainCommand.Validate validate = new DomainCommand.Validate();
+		validate.parent = command(request -> {
+			throw new AssertionError("validate never contacts the server");
+		});
+		validate.file = file;
+
+		String out = capture(() -> assertThat(validate.call()).isEqualTo(ExitCode.REQUEST_ERROR));
+		assertThat(out.strip().lines()).containsExactly(
+				file + ":5: the solution element \"Web App\" is a CONTAINER, which sits in a SYSTEM",
+				file + ":8: the relationship 'r1' has the end 'e9', which no actor or solution element in the file has");
 	}
 
 	@Test

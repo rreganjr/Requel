@@ -49,6 +49,7 @@ import com.rreganjr.requel.imports.project.ActorImportDraft;
 import com.rreganjr.requel.imports.project.GlossaryTermImportDraft;
 import com.rreganjr.requel.imports.project.GoalImportDraft;
 import com.rreganjr.requel.imports.project.ScenarioImportDraft;
+import com.rreganjr.requel.imports.project.StakeholderImportDraft;
 import com.rreganjr.requel.imports.project.StoryImportDraft;
 import com.rreganjr.requel.imports.project.UseCaseImportDraft;
 import com.rreganjr.requel.project.Domain;
@@ -70,7 +71,10 @@ import com.rreganjr.requel.project.impl.DomainOptionImpl;
 import com.rreganjr.requel.project.impl.DomainQuestionImpl;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.requel.project.impl.GoalImpl;
+import com.rreganjr.requel.project.impl.ModelRelationshipImpl;
+import com.rreganjr.requel.project.impl.NonUserStakeholderImpl;
 import com.rreganjr.requel.project.impl.ScenarioImpl;
+import com.rreganjr.requel.project.impl.SolutionElementImpl;
 import com.rreganjr.requel.project.impl.StepImpl;
 import com.rreganjr.requel.project.impl.StoryImpl;
 import com.rreganjr.requel.project.impl.UseCaseImpl;
@@ -78,7 +82,9 @@ import com.rreganjr.requel.project.imports.ActorAssembler;
 import com.rreganjr.requel.project.imports.DefaultImportUnitOfWork;
 import com.rreganjr.requel.project.imports.GlossaryTermAssembler;
 import com.rreganjr.requel.project.imports.GoalAssembler;
+import com.rreganjr.requel.project.imports.RelationshipAssembler;
 import com.rreganjr.requel.project.imports.ScenarioAssembler;
+import com.rreganjr.requel.project.imports.SolutionElementAssembler;
 import com.rreganjr.requel.project.imports.StoryAssembler;
 import com.rreganjr.requel.project.imports.UseCaseAssembler;
 import com.rreganjr.requel.tagging.TagImportHandler;
@@ -88,7 +94,10 @@ import com.rreganjr.requel.user.UserRepository;
 import com.rreganjr.requel.utils.jaxb.imports.ActorStaxImporter;
 import com.rreganjr.requel.utils.jaxb.imports.GlossaryTermStaxImporter;
 import com.rreganjr.requel.utils.jaxb.imports.GoalStaxImporter;
+import com.rreganjr.requel.utils.jaxb.imports.RelationshipStaxImporter;
 import com.rreganjr.requel.utils.jaxb.imports.ScenarioStaxImporter;
+import com.rreganjr.requel.utils.jaxb.imports.SolutionElementStaxImporter;
+import com.rreganjr.requel.utils.jaxb.imports.StakeholderStaxImporter;
 import com.rreganjr.requel.utils.jaxb.imports.StoryStaxImporter;
 import com.rreganjr.requel.utils.jaxb.imports.TagAssignmentImportXml;
 import com.rreganjr.requel.utils.jaxb.imports.TagStaxImporter;
@@ -112,7 +121,8 @@ public class DomainLoaderImpl implements DomainLoader {
 	/** The classes an option's ref is looked up as, in this order. */
 	private static final List<Class<?>> REFERABLE = List.of(GoalImpl.class, ActorImpl.class,
 			StoryImpl.class, UseCaseImpl.class, ScenarioImpl.class, GlossaryTermImpl.class,
-			StepImpl.class);
+			StepImpl.class, NonUserStakeholderImpl.class, SolutionElementImpl.class,
+			ModelRelationshipImpl.class);
 
 	private final DomainRepository domainRepository;
 	private final DomainRemover remover;
@@ -123,6 +133,9 @@ public class DomainLoaderImpl implements DomainLoader {
 	private final StoryStaxImporter storyImporter;
 	private final ScenarioStaxImporter scenarioImporter;
 	private final UseCaseStaxImporter useCaseImporter;
+	private final StakeholderStaxImporter stakeholderImporter;
+	private final SolutionElementStaxImporter solutionElementImporter;
+	private final RelationshipStaxImporter relationshipImporter;
 	private final TagStaxImporter tagImporter;
 	private final TaggableTypeRegistry taggableTypes;
 	private final TagImportHandler tagImportHandler;
@@ -135,7 +148,9 @@ public class DomainLoaderImpl implements DomainLoader {
 			UserRepository userRepository, GlossaryTermStaxImporter termImporter,
 			GoalStaxImporter goalImporter, ActorStaxImporter actorImporter,
 			StoryStaxImporter storyImporter, ScenarioStaxImporter scenarioImporter,
-			UseCaseStaxImporter useCaseImporter, TagStaxImporter tagImporter,
+			UseCaseStaxImporter useCaseImporter, StakeholderStaxImporter stakeholderImporter,
+			SolutionElementStaxImporter solutionElementImporter,
+			RelationshipStaxImporter relationshipImporter, TagStaxImporter tagImporter,
 			TaggableTypeRegistry taggableTypes, TagImportHandler tagImportHandler) {
 		this.domainRepository = domainRepository;
 		this.remover = remover;
@@ -146,6 +161,9 @@ public class DomainLoaderImpl implements DomainLoader {
 		this.storyImporter = storyImporter;
 		this.scenarioImporter = scenarioImporter;
 		this.useCaseImporter = useCaseImporter;
+		this.stakeholderImporter = stakeholderImporter;
+		this.solutionElementImporter = solutionElementImporter;
+		this.relationshipImporter = relationshipImporter;
 		this.tagImporter = tagImporter;
 		this.taggableTypes = taggableTypes;
 		this.tagImportHandler = tagImportHandler;
@@ -273,6 +291,35 @@ public class DomainLoaderImpl implements DomainLoader {
 
 		List<UseCaseImportDraft> useCaseDrafts = useCaseImporter.readUseCases(in(xml));
 		useCaseDrafts.forEach(draft -> useCases.assemble(draft, unitOfWork));
+
+		assembleModel(xml, domain, unitOfWork, loadedBy);
+	}
+
+	/**
+	 * #645: the stakeholders without accounts, the solution tree and its relationships, which name
+	 * goals, actors and use cases, so they come after them. domain.xsd has no user stakeholder.
+	 */
+	private void assembleModel(byte[] xml, DomainImpl domain, ImportUnitOfWork unitOfWork, User loadedBy) {
+		for (StakeholderImportDraft draft : stakeholderImporter.readStakeholders(in(xml)).stakeholders()) {
+			NonUserStakeholderImpl stakeholder = new NonUserStakeholderImpl(domain, loadedBy, draft.getName());
+			stakeholder.setText(draft.getText());
+			for (String goalId : draft.getGoalExternalIds()) {
+				unitOfWork.resolve(GoalImpl.class, goalId).ifPresent(goal -> {
+					stakeholder.getGoals().add(goal);
+					goal.getReferers().add(stakeholder);
+				});
+			}
+			domain.getStakeholders().add(stakeholder);
+			if (StringUtils.hasText(draft.getExternalId())) {
+				unitOfWork.register(NonUserStakeholderImpl.class, draft.getExternalId(), stakeholder);
+			}
+		}
+		new SolutionElementAssembler(domain, userRepository, loadedBy)
+				.assemble(solutionElementImporter.readSolutionElements(in(xml)), unitOfWork, (element, notes) -> {
+				});
+		new RelationshipAssembler(domain, userRepository, loadedBy)
+				.assemble(relationshipImporter.readRelationships(in(xml)), unitOfWork, (relationship, notes) -> {
+				});
 	}
 
 	/**
@@ -289,7 +336,7 @@ public class DomainLoaderImpl implements DomainLoader {
 					Object entity = resolve(ref, unitOfWork);
 					if (entity == null) {
 						problems.add("the option \"" + option.text() + "\" adds '" + ref
-								+ "', which is not a goal, actor, story, use case, scenario or term in the file");
+								+ "', which is not an item a bundle can hold in the file");
 					} else if (DomainEntityType.of(entity).isEmpty()) {
 						problems.add("the option \"" + option.text() + "\" adds the step '" + ref
 								+ "'; add its scenario instead");

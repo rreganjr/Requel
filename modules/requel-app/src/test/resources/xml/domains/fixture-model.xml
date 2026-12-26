@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  #645: the three item types a bundle can hold besides the requirements: stakeholders without
+  accounts, solution elements and relationships, in the base set and in answers. Sections and refs
+  are out of dependency order on purpose. Not loaded at startup.
+-->
+<domain xmlns="http://www.rreganjr.com/requel" key="fixture-model" version="1">
+    <name>Fixture Model</name>
+    <goals>
+        <goal id="g-sell" revision="1">
+            <name>Sell online</name>
+        </goal>
+    </goals>
+    <actors>
+        <actor id="a-customer" revision="1" kind="PERSON">
+            <text>Buys from the shop.</text>
+            <name>Customer</name>
+        </actor>
+        <actor id="a-carrier" revision="1" kind="SYSTEM">
+            <text>Delivers the orders.</text>
+            <name>Carrier</name>
+        </actor>
+    </actors>
+    <usecases>
+        <usecase id="uc-buy" revision="1">
+            <text>A customer buys something.</text>
+            <name>Buy a product</name>
+            <primaryActorRef>a-customer</primaryActorRef>
+        </usecase>
+    </usecases>
+    <stakeholders>
+        <nonuser-stakeholder id="st-finance" revision="1">
+            <goals>
+                <goalRef>g-sell</goalRef>
+            </goals>
+            <name>Finance Team</name>
+            <text>Reconciles the payments.</text>
+        </nonuser-stakeholder>
+        <nonuser-stakeholder id="st-auditor" revision="1">
+            <name>Card Auditor</name>
+            <text>Checks how card data is handled.</text>
+        </nonuser-stakeholder>
+    </stakeholders>
+    <solutionElements>
+        <solutionElement id="e-provider" kind="SYSTEM" external="true" revision="1">
+            <text>Takes the card payments.</text>
+            <name>Payment Provider</name>
+        </solutionElement>
+        <solutionElement id="e-shop" kind="SYSTEM" revision="1">
+            <text>The shop itself.</text>
+            <name>Shop</name>
+            <solutionElement id="e-vault" kind="CONTAINER" revision="1">
+                <name>Card Vault</name>
+                <solutionElement id="e-tokens" kind="COMPONENT" revision="1">
+                    <name>Token Service</name>
+                    <technology>Java</technology>
+                </solutionElement>
+            </solutionElement>
+            <solutionElement id="e-web" kind="CONTAINER" revision="1">
+                <text>What customers use.</text>
+                <name>Web App</name>
+                <technology>Angular</technology>
+            </solutionElement>
+        </solutionElement>
+    </solutionElements>
+    <relationships>
+        <relationship id="r-web-provider" from="e-web" to="e-provider" revision="1">
+            <text>Sends the payment to</text>
+            <technology>HTTPS</technology>
+        </relationship>
+        <relationship id="r-buys" from="a-customer" to="e-web" revision="1">
+            <text>Buys products with</text>
+            <technology>HTTPS</technology>
+            <useCases>
+                <useCaseRef>uc-buy</useCaseRef>
+            </useCases>
+        </relationship>
+        <relationship id="r-web-tokens" from="e-web" to="e-tokens" revision="1">
+            <text>Stores cards in</text>
+        </relationship>
+        <relationship id="r-provider-refunds" from="e-provider" to="e-web" revision="1">
+            <text>Reports refunds to</text>
+        </relationship>
+    </relationships>
+    <tags>
+        <tagAssignment entityType="SolutionElement" entityRef="e-web" token="frontend"/>
+    </tags>
+    <questions>
+        <question severity="HIGH">
+            <text>Who takes the card payments?</text>
+            <option id="o-provider">
+                <text>A payment provider</text>
+                <adds>
+                    <ref id="r-web-provider"/>
+                    <ref id="e-provider"/>
+                </adds>
+            </option>
+            <option id="o-self">
+                <text>The shop itself</text>
+                <adds>
+                    <ref id="r-web-tokens"/>
+                    <ref id="e-tokens"/>
+                    <ref id="e-vault"/>
+                    <ref id="st-auditor"/>
+                </adds>
+            </option>
+        </question>
+        <question severity="LOW">
+            <text>Are refunds automatic?</text>
+            <option id="o-refunds">
+                <text>Yes</text>
+                <adds>
+                    <ref id="a-carrier"/>
+                    <ref id="r-provider-refunds"/>
+                </adds>
+            </option>
+        </question>
+    </questions>
+</domain>

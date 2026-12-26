@@ -1462,6 +1462,36 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(byName.get("Web App \u2192 API").getUseCases()).isEmpty();
 	}
 
+	/** #645: a name is only unique in one place, so an import keeps both, and the arrows to each. */
+	@Test
+	@Transactional
+	void elementsOfOneNameInDifferentPlacesRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Actor customer = createActor(originalProject, "Customer " + UUID.randomUUID(), "Buys things.", projectUser);
+		for (String system : List.of("Shop", "Back Office")) {
+			com.rreganjr.requel.project.SolutionElement parent = solutionElement(originalProject, projectUser,
+					system, com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+			relationship(originalProject, projectUser, customer, solutionElement(originalProject, projectUser,
+					"API", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, parent, null, null),
+					"Calls the one in " + system, null, List.of());
+		}
+		entityManager.flush();
+
+		Project reimported = importProject(exportProject(originalProject), projectUser,
+				originalProject.getName() + " Same Name " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		assertThat(reimported.getSolutionElements())
+				.extracting(e -> e.getName() + (e.getParent() == null ? "" : " in " + e.getParent().getName()))
+				.containsExactlyInAnyOrder("Shop", "Back Office", "API in Shop", "API in Back Office");
+		assertThat(reimported.getModelRelationships())
+				.extracting(r -> r.getText() + ": "
+						+ ((com.rreganjr.requel.project.SolutionElement) r.getTo()).getParent().getName())
+				.containsExactlyInAnyOrder("Calls the one in Shop: Shop", "Calls the one in Back Office: Back Office");
+	}
+
 	/** Issue #583: a file whose relationship joins two actors is refused, saying why. */
 	@Test
 	@Transactional

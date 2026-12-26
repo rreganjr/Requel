@@ -38,7 +38,10 @@ public record DomainBundleMember(DomainEntityType entityType, Long entityId) {
 	 */
 	public enum DomainEntityType {
 		GOAL(Goal.class), ACTOR(Actor.class), STORY(Story.class), USE_CASE(UseCase.class),
-		SCENARIO(Scenario.class), GLOSSARY_TERM(GlossaryTerm.class);
+		SCENARIO(Scenario.class), GLOSSARY_TERM(GlossaryTerm.class),
+		/** #645: a stakeholder without an account; a domain never holds a user's. */
+		STAKEHOLDER(NonUserStakeholder.class), SOLUTION_ELEMENT(SolutionElement.class),
+		MODEL_RELATIONSHIP(ModelRelationship.class);
 
 		private final Class<? extends ProjectOrDomainEntity> entityClass;
 
@@ -51,7 +54,7 @@ public record DomainBundleMember(DomainEntityType entityType, Long entityId) {
 		}
 
 		/**
-		 * @return the type of an entity, or empty for one a bundle can't hold (a step)
+		 * @return the type of an entity, or empty for one a bundle can't hold (a step, a user's stakeholder)
 		 */
 		public static Optional<DomainEntityType> of(Object entity) {
 			if (entity instanceof Step && !(entity instanceof Scenario)) {

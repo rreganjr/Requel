@@ -174,6 +174,9 @@ public class DomainImpl extends AbstractProjectOrDomain implements Domain {
 		entities.addAll(getStories());
 		entities.addAll(getScenarios());
 		entities.addAll(getUseCases());
+		entities.addAll(getStakeholders()); // #645
+		entities.addAll(getSolutionElements());
+		entities.addAll(getModelRelationships());
 		for (ProjectOrDomainEntity entity : entities) {
 			DomainBundleMember.DomainEntityType.of(entity).ifPresent(type -> {
 				DomainBundleMember member = new DomainBundleMember(type, entity.getId());

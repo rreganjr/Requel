@@ -140,10 +140,15 @@ public class DomainCommand implements Runnable {
         static void entities(StringBuilder sb, DomainEntitiesDto entities, String indent) {
             for (List<DomainEntityDto> list : List.of(entities.goals(), entities.actors(),
                     entities.stories(), entities.useCases(), entities.scenarios(),
-                    entities.glossaryTerms())) {
+                    entities.glossaryTerms(), entities.stakeholders(), entities.solutionElements(),
+                    entities.modelRelationships())) {
                 for (DomainEntityDto entity : list) {
                     sb.append('\n').append(indent).append(label(entity.type())).append(' ')
                             .append(entity.name());
+                    if ("SOLUTION_ELEMENT".equals(entity.type())) { // #645
+                        sb.append(" (").append(entity.kind())
+                                .append(entity.parent() == null ? "" : " in " + entity.parent()).append(')');
+                    }
                     if (!entity.tags().isEmpty()) {
                         sb.append("  ").append(entity.tags());
                     }
@@ -159,6 +164,9 @@ public class DomainCommand implements Runnable {
                 case "USE_CASE" -> "Use case:";
                 case "SCENARIO" -> "Scenario:";
                 case "GLOSSARY_TERM" -> "Term:";
+                case "STAKEHOLDER" -> "Stakeholder:";
+                case "SOLUTION_ELEMENT" -> "Element:";
+                case "MODEL_RELATIONSHIP" -> "Relationship:";
                 default -> type + ":";
             };
         }

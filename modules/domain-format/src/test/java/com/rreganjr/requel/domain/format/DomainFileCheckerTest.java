@@ -74,6 +74,134 @@ class DomainFileCheckerTest {
 		});
 	}
 
+	/** #645: the example with a stakeholder, a small solution tree and relationships before its tags. */
+	private static String withModel(String relationships, String... answerRefs) throws IOException {
+		StringBuilder refs = new StringBuilder("<ref id=\"g-no-card-data\"/>");
+		for (String ref : answerRefs) {
+			refs.append("<ref id=\"").append(ref).append("\"/>");
+		}
+		return example().replace("    <tags>", """
+				    <stakeholders>
+				        <nonuser-stakeholder id="st-finance" revision="1">
+				            <name>Finance Team</name>
+				        </nonuser-stakeholder>
+				    </stakeholders>
+				    <solutionElements>
+				        <solutionElement id="e-shop" kind="SYSTEM" revision="1">
+				            <name>Shop</name>
+				            <solutionElement id="e-web" kind="CONTAINER" revision="1">
+				                <name>Web App</name>
+				            </solutionElement>
+				            <solutionElement id="e-db" kind="CONTAINER" revision="1">
+				                <name>Database</name>
+				            </solutionElement>
+				        </solutionElement>
+				    </solutionElements>
+				    <relationships>
+				""" + relationships + """
+				    </relationships>
+				    <tags>""").replace("<ref id=\"g-no-card-data\"/>", refs);
+	}
+
+	private static String relationship(String id, String from, String to) {
+		return "<relationship id=\"" + id + "\" from=\"" + from + "\" to=\"" + to + "\" revision=\"1\"/>\n";
+	}
+
+	@Test
+	void stakeholdersElementsAndRelationshipsAreFineInTheBaseSetAndInAnAnswer() throws IOException {
+		assertThat(problems(withModel(relationship("r1", "a-customer", "e-web")
+				+ relationship("r2", "e-web", "e-db"), "r2", "e-db", "st-finance"))).isEmpty();
+	}
+
+	@Test
+	void aRelationshipsDanglingEndIsReportedOnceAtTheRelationship() throws IOException {
+		String xml = withModel(relationship("r1", "a-customer", "e-nothing"));
+		assertThat(problems(xml)).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "<relationship id=\"r1\""));
+			assertThat(problem.message()).contains("'r1'").contains("'e-nothing'");
+		});
+	}
+
+	@Test
+	void aBaseSetRelationshipNeedsItsEndsInTheBaseSet() throws IOException {
+		String xml = withModel(relationship("r1", "a-customer", "e-web"), "e-web");
+		assertThat(problems(xml)).singleElement().satisfies(problem -> assertThat(problem.message())
+				.contains("'r1' is in the base set").contains("an answer adds its end 'e-web'"));
+	}
+
+	@Test
+	void relationshipsKeepTheProjectsRulesForEnds() throws IOException {
+		assertThat(messages(withModel(relationship("r1", "g-sell", "e-web")))).singleElement().asString()
+				.contains("'g-sell', a goal");
+		assertThat(messages(withModel(relationship("r1", "e-shop", "e-web")))).singleElement().asString()
+				.contains("inside the other");
+		assertThat(messages(withModel(relationship("r1", "e-web", "e-web")))).singleElement().asString()
+				.contains("to itself");
+		assertThat(messages(withModel(relationship("r1", "a-customer", "a-provider"), "r1"))).singleElement()
+				.asString().contains("two actors");
+		assertThat(messages(withModel(relationship("r1", "e-web", "e-db") + relationship("r2", "e-web", "e-db"))))
+				.singleElement().asString().contains("one per direction");
+		assertThat(messages(withModel(relationship("r1", "e-web", "e-db").replace("/>",
+				"><useCases><useCaseRef>g-sell</useCaseRef></useCases></relationship>")))).singleElement().asString()
+				.contains("not a use case");
+	}
+
+	@Test
+	void elementsKeepTheProjectsRulesForPlaceNameAndExternal() throws IOException {
+		String xml = withModel("");
+		assertThat(messages(xml.replace("id=\"e-web\" kind=\"CONTAINER\"", "id=\"e-web\" kind=\"MODULE\"")))
+				.singleElement().asString().contains("\"Web App\" is a MODULE").contains("sits in a COMPONENT or a MODULE");
+		assertThat(messages(xml.replace("id=\"e-shop\" kind=\"SYSTEM\"", "id=\"e-shop\" kind=\"CONTAINER\"")))
+				.hasSize(3).first().asString().contains("\"Shop\" is a CONTAINER").contains("sits in a SYSTEM");
+		assertThat(messages(xml.replace("<name>Database</name>", "<name>web app</name>"))).singleElement().asString()
+				.contains("already a solution element named \"web app\" in Shop");
+		assertThat(messages(xml.replace("id=\"e-db\"", "id=\"e-db\" external=\"true\""))).singleElement().asString()
+				.contains("only a SYSTEM can be external");
+	}
+
+	@Test
+	void aStakeholderAndAnElementNeedNames() throws IOException {
+		assertThat(messages(withModel("").replace("<name>Finance Team</name>", ""))).singleElement().asString()
+				.contains("the stakeholder 'st-finance' has no name");
+		assertThat(messages(withModel("").replace("<name>Database</name>", ""))).singleElement().asString()
+				.contains("the solution element 'e-db' has no name");
+	}
+
+	@Test
+	void anElementWithNoKindIsReportedByTheSchemaAndTheRestIsStillChecked() throws IOException {
+		assertThat(messages(withModel("").replace("id=\"e-shop\" kind=\"SYSTEM\"", "id=\"e-shop\"")
+				.replace("<name>Database</name>", ""))).hasSize(2)
+				.anySatisfy(message -> assertThat(message).contains("kind"))
+				.anySatisfy(message -> assertThat(message).contains("'e-db' has no name"));
+	}
+
+	@Test
+	void twoStakeholdersCantShareAName() throws IOException {
+		String xml = withModel("").replace("    </stakeholders>", """
+				        <nonuser-stakeholder id="st-other" revision="1">
+				            <name>finance team</name>
+				        </nonuser-stakeholder>
+				    </stakeholders>""");
+		assertThat(problems(xml)).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(xml, "id=\"st-other\""));
+			assertThat(problem.message()).contains("already a stakeholder named \"finance team\"");
+		});
+	}
+
+	@Test
+	void aTechnologyLongerThanTheColumnIsReported() throws IOException {
+		String technology = "<technology>" + "x".repeat(256) + "</technology>";
+		assertThat(messages(withModel("").replace("<name>Database</name>", "<name>Database</name>" + technology)))
+				.singleElement().asString().contains("\"Database\"").contains("technology is longer than 255");
+		assertThat(messages(withModel(relationship("r1", "e-web", "e-db").replace("/>", ">" + technology
+				+ "</relationship>")))).singleElement().asString().contains("'r1'")
+				.contains("technology is longer than 255");
+	}
+
+	private static List<String> messages(String xml) {
+		return problems(xml).stream().map(DomainProblem::message).toList();
+	}
+
 	/** #609: the sign-in step made the Payment Provider's, which the use case doesn't list. */
 	private static String withNamedStep() throws IOException {
 		return example().replace("""

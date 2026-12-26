@@ -231,6 +231,111 @@ public class AddDomainIT extends AbstractIntegrationTestCase {
 		assertThat(projectDomains(project)).isEmpty();
 	}
 
+	/** #645: the base set's stakeholder, elements and relationship, and nothing for a user. */
+	@Test
+	void theBaseSetsModelAndStakeholderAreAddedOnceAndNoAccountIsMade() throws Exception {
+		String key = loadModel();
+		Project project = createProject("model");
+		int users = count("SELECT COUNT(*) FROM users");
+		int permissions = count("SELECT COUNT(*) FROM stakeholders_permissions");
+
+		AddDomainResultDto result = addDomain("admin", project, key);
+
+		assertThat(result.created()).isEqualTo(7);
+		assertThat(result.linked()).isZero();
+		assertThat(elements(project)).containsExactly("Shop|SYSTEM|null|null", "Web App|CONTAINER|Angular|Shop");
+		assertThat(relationships(project)).containsExactly("Customer > Web App: Buys products with (HTTPS)");
+		assertThat(count("SELECT COUNT(*) FROM model_relationship_use_cases mu JOIN model_relationships r"
+				+ " ON r.id = mu.relationship_id WHERE r.projectordomain_id = " + project.getId())).isEqualTo(1);
+		assertThat(accountlessStakeholders(project)).containsExactly("Finance Team");
+		assertThat(count("SELECT COUNT(*) FROM stakeholders_goals sg JOIN stakeholders s ON s.id = sg.abstract_stakeholder_id"
+				+ " WHERE s.name = 'Finance Team' AND s.projectordomain_id = " + project.getId())).isEqualTo(1);
+		assertThat(count("SELECT COUNT(*) FROM users")).isEqualTo(users);
+		assertThat(count("SELECT COUNT(*) FROM stakeholders_permissions")).isEqualTo(permissions);
+
+		// the same content as a later version matches all of it and adds nothing
+		loader.load(new String(model(key), StandardCharsets.UTF_8).replace("version=\"1\">", "version=\"2\">")
+				.getBytes(StandardCharsets.UTF_8), assistant());
+		AddDomainResultDto again = addDomain("admin", project, key);
+		assertThat(again.outcome()).isEqualTo("UPDATED");
+		assertThat(again.created()).isZero();
+		assertThat(again.linked()).isEqualTo(7);
+		assertThat(elements(project)).hasSize(2);
+		assertThat(relationships(project)).hasSize(1);
+	}
+
+	/** #645: what the project says stays; only what it left blank is filled in. */
+	@Test
+	void aMatchingElementRelationshipAndStakeholderKeepWhatTheProjectSays() throws Exception {
+		String key = loadModel();
+		Project project = createProject("model-match");
+		asUser("admin", () -> {
+			run("EditNonUserStakeholder", project, Map.of("name", "Finance Team", "text", "Our own words."));
+			run("EditSolutionElement", project, Map.of("name", "SHOP", "kind", "SYSTEM"));
+			Long shop = id("solution_elements", project, "SHOP");
+			run("EditSolutionElement", project, Map.of("name", "Web App", "kind", "CONTAINER", "parentId", shop,
+					"technology", "React"));
+			run("EditActor", project, Map.of("name", "Customer"));
+			return run("EditModelRelationship", project, Map.of("fromType", "Actor", "fromId",
+					id("actors", project, "Customer"), "toType", "SolutionElement", "toId",
+					id("solution_elements", project, "Web App"), "description", "Shops with"));
+		});
+
+		AddDomainResultDto result = addDomain("admin", project, key);
+
+		assertThat(result.created()).isEqualTo(2); // the goal and the use case
+		assertThat(result.linked()).isEqualTo(5);
+		assertThat(elements(project)).containsExactly("SHOP|SYSTEM|null|null", "Web App|CONTAINER|React|SHOP");
+		assertThat(jdbcTemplate.queryForObject("SELECT text FROM solution_elements WHERE id = ?", String.class,
+				id("solution_elements", project, "SHOP"))).isEqualTo("The shop itself.");
+		assertThat(relationships(project)).containsExactly("Customer > Web App: Shops with (HTTPS)");
+		assertThat(jdbcTemplate.queryForObject("SELECT text FROM stakeholders WHERE id = ?", String.class,
+				id("stakeholders", project, "Finance Team"))).isEqualTo("Our own words.");
+	}
+
+	/** #645: each is created, counted and linked to the domain, though they share a name. */
+	@Test
+	void elementsOfOneNameInDifferentPlacesAreAllAdded() throws Exception {
+		String key = "fixture-model-same-" + ts;
+		loader.load(DomainLoaderIT.withSecondWebApp(DomainLoaderIT.rekey(DomainLoaderIT.read(
+				DomainLoaderIT.MODEL_FIXTURE), key, "Fixture Model Same " + ts)), assistant());
+		Project project = createProject("model-same");
+
+		assertThat(addDomain("admin", project, key).created()).isEqualTo(10);
+
+		assertThat(elements(project)).containsExactlyInAnyOrder("Back Office|SYSTEM|null|null",
+				"Shop|SYSTEM|null|null", "Web App|CONTAINER|Angular|Shop", "Web App|CONTAINER|null|Back Office");
+		assertThat(relationships(project)).hasSize(2);
+		assertThat(count("SELECT COUNT(*) FROM entity_source_links l JOIN solution_elements e ON e.id = l.target_id"
+				+ " WHERE l.target_type = 'SolutionElement' AND e.projectordomain_id = " + project.getId())).isEqualTo(4);
+		assertThat(count("SELECT COUNT(*) FROM entity_source_links l JOIN model_relationships r ON r.id = l.target_id"
+				+ " WHERE l.target_type = 'ModelRelationship' AND r.projectordomain_id = " + project.getId())).isEqualTo(2);
+	}
+
+	/**
+	 * #645: a stakeholder in the base set needs Edit on Stakeholder. The base set has an actor, and editing
+	 * actors grants editing elements and relationships, so those are refused in DomainOptionApplyIT.
+	 */
+	@Test
+	void withoutStakeholderEditAddingAStakeholderIsRefusedAndNothingChanges() throws Exception {
+		String key = loadModel();
+		Project project = createProject("model-refused");
+		String username = "model-nostake-" + ts;
+		createProjectUser(username);
+		Set<String> permissions = new HashSet<>();
+		for (Class<?> type : List.of(Annotation.class, com.rreganjr.requel.project.Goal.class, UseCase.class)) {
+			permissions.add(StakeholderPermissionImpl.generatePermissionKey(type, StakeholderPermissionType.Edit));
+		}
+		addStakeholder(project, username, permissions);
+
+		assertThatThrownBy(() -> addDomain(username, project, key)).isInstanceOf(GatewayException.class)
+				.satisfies(e -> assertThat(((GatewayException) e).getKind())
+						.isEqualTo(GatewayException.Kind.UNAUTHORIZED));
+		assertThat(names(project, "goals")).isEmpty();
+		assertThat(elements(project)).isEmpty();
+		assertThat(accountlessStakeholders(project)).isEmpty();
+	}
+
 	@Test
 	void anUnknownDomainIsRefused() throws Exception {
 		Project project = createProject("unknown");
@@ -300,6 +405,52 @@ public class AddDomainIT extends AbstractIntegrationTestCase {
 	}
 
 	// ---- helpers --------------------------------------------------------------------------------
+
+	private byte[] model(String key) throws Exception {
+		return DomainLoaderIT.rekey(DomainLoaderIT.read(DomainLoaderIT.MODEL_FIXTURE), key, "Fixture Model " + ts);
+	}
+
+	private String loadModel() throws Exception {
+		String key = "fixture-model-" + ts;
+		loader.load(model(key), assistant());
+		return key;
+	}
+
+	private Object run(String command, Project project, Map<String, Object> values) throws GatewayException {
+		Map<String, Object> input = new HashMap<>(values);
+		input.put("projectName", project.getName());
+		return commandGateway.execute(new GatewayRequest(command, input, "add-it")).result();
+	}
+
+	private int count(String sql) {
+		return jdbcTemplate.queryForObject(sql, Integer.class);
+	}
+
+	private Long id(String table, Project project, String name) {
+		return jdbcTemplate.queryForObject("SELECT id FROM " + table
+				+ " WHERE projectordomain_id = ? AND name = ?", Long.class, project.getId(), name);
+	}
+
+	/** Each as name|kind|technology|parent. */
+	private List<String> elements(Project project) {
+		return jdbcTemplate.query("SELECT e.name, e.kind, e.technology, p.name FROM solution_elements e"
+				+ " LEFT JOIN solution_elements p ON p.id = e.parent_id WHERE e.projectordomain_id = ? ORDER BY e.name",
+				(row, n) -> row.getString(1) + "|" + row.getString(2) + "|" + row.getString(3) + "|"
+						+ row.getString(4), project.getId());
+	}
+
+	/** Each as from > to: text (technology), for relationships from an actor to an element. */
+	private List<String> relationships(Project project) {
+		return jdbcTemplate.query("SELECT a.name, e.name, r.text, r.technology FROM model_relationships r"
+				+ " JOIN actors a ON a.id = r.from_actor_id JOIN solution_elements e ON e.id = r.to_element_id"
+				+ " WHERE r.projectordomain_id = ?", (row, n) -> row.getString(1) + " > " + row.getString(2) + ": "
+						+ row.getString(3) + " (" + row.getString(4) + ")", project.getId());
+	}
+
+	private List<String> accountlessStakeholders(Project project) {
+		return jdbcTemplate.queryForList("SELECT name FROM stakeholders WHERE projectordomain_id = ?"
+				+ " AND user_id IS NULL ORDER BY name", String.class, project.getId());
+	}
 
 	private AddDomainResultDto addDomain(String username, Project project, String key) throws GatewayException {
 		return addDomain(username, project, key, null);
