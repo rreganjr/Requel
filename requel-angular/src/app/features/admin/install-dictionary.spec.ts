@@ -37,14 +37,14 @@ describe('InstallDictionaryComponent (#319)', () => {
     const { comp, el } = await render();
     expect(dictionary.listInstallWords).toHaveBeenCalled();
     expect(comp.words()).toEqual(WORDS);
-    expect(el.textContent).toContain('Installation Dictionary');
+    expect(el.textContent).toContain('Installation dictionary');
     expect(el.querySelector('[data-testid="install-dictionary-add-form"]')).not.toBeNull();
   });
 
-  it('renders in the shared list frame, the word list in the card (#528)', async () => {
+  it('renders in the open list frame, the word list in its panel (#528, #641)', async () => {
     const { el } = await render();
-    expect(el.querySelector('app-list-page h1')?.textContent).toContain('Installation Dictionary');
-    expect(el.querySelector('app-list-page app-card app-dictionary-word-list')).not.toBeNull();
+    expect(el.querySelector('app-list-page h1')?.textContent).toContain('Installation dictionary');
+    expect(el.querySelector('app-list-page .rq-panel app-dictionary-word-list')).not.toBeNull();
   });
 
   it('adds and removes words, reloading each time', async () => {

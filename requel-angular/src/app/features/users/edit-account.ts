@@ -19,8 +19,7 @@
  *
  */
 import { Component, OnInit, signal, computed, ChangeDetectionStrategy } from '@angular/core';
-import { PageHeaderComponent } from '../../shared/page-header';
-import { AppCardComponent } from '../../shared/app-card';
+import { AccountPageComponent } from './account-page';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { InputText } from '@openng/optimus-ui/inputtext';
@@ -33,6 +32,8 @@ import { AuthService } from '../../core/auth.service';
 import { CommandService, isNetworkError } from '../../core/command.service';
 import { UserService } from '../../core/user.service';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
+import { AppFieldGroupComponent } from '../../shared/app-field-group';
+import { UserDto } from '../../models/user';
 import { applyCommandErrors, clearServerErrors, notBlank } from '../../shared/form-errors';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 
@@ -46,7 +47,7 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 const SEPARATOR = '; ';
 
 /**
- * Edit Account page — allows the current user to update their own profile.
+ * My account's Profile tab (#641), at /account: the current user updates their own profile.
  * Non-admin users can only change name, email, phone and organization.
  * Role/permission editing is restricted to the admin user editor.
  *
@@ -58,8 +59,7 @@ const SEPARATOR = '; ';
   selector: 'app-edit-account',
   standalone: true,
   imports: [
-    AppCardComponent,
-    PageHeaderComponent,
+    AccountPageComponent,
     ReactiveFormsModule,
     InputText,
     RouterLink,
@@ -69,102 +69,90 @@ const SEPARATOR = '; ';
     SubmitErrorComponent,
     AppFieldComponent,
     AppFieldControlDirective,
+    AppFieldGroupComponent,
   ],
   template: `
-    <div class="edit-account" data-testid="account-editor">
-      <app-page-header title="Edit Account" />
+    <app-account-page tab="profile">
+      <div class="edit-account" data-testid="account-editor">
+        <app-submit-error
+          [message]="errorMessage()"
+          [retryable]="retryable()"
+          (retry)="onSave()"
+          testid="account-editor-error" />
+        <div role="status" aria-live="polite">
+          @if (successMessage()) {
+            <p-message severity="success" [text]="successMessage()!" />
+          }
+        </div>
 
-      <app-submit-error
-        [message]="errorMessage()"
-        [retryable]="retryable()"
-        (retry)="onSave()"
-        testid="account-editor-error" />
-      <div role="status" aria-live="polite">
-        @if (successMessage()) {
-          <p-message severity="success" [text]="successMessage()!" />
-        }
-      </div>
+        <form class="rq-panel" [formGroup]="form" (ngSubmit)="onSave()" aria-labelledby="profileTitle">
+          <div class="rq-panel-head"><h2 id="profileTitle" class="rq-heading">Profile details</h2></div>
+          <!--
+            controlId values match the ids the e2e page objects locate (#username, #name,
+            #email).
+          -->
+          <app-field-group class="rq-panel-body rq-panel-fields" [columns]="2">
+            <app-field label="Username" controlId="username" [control]="form.controls.username" [stacked]="true">
+              <input pInputText appFieldControl id="username" formControlName="username" autocomplete="username" />
+            </app-field>
 
-      <!-- #519: in a card, like every other form (it sat straight on the canvas). -->
-      <app-card>
-      <form [formGroup]="form" (ngSubmit)="onSave()">
-        <!--
-          controlId values match the ids the e2e page objects locate (#username, #name,
-          #email).
-        -->
-        <app-field label="Username" controlId="username" [control]="form.controls.username">
-          <input pInputText appFieldControl id="username" formControlName="username" autocomplete="username" />
-        </app-field>
+            <app-field label="Name" controlId="name" [control]="form.controls.name" [stacked]="true"
+                       [submitted]="submitted()">
+              <input pInputText appFieldControl id="name" formControlName="name" autocomplete="name"
+                     [attr.maxlength]="nameMaxLength" />
+            </app-field>
 
-        <app-field
-          label="Name"
-          controlId="name"
-          [control]="form.controls.name"
-          [submitted]="submitted()"
-        >
-          <input pInputText appFieldControl id="name" formControlName="name" autocomplete="name"
-                 [attr.maxlength]="nameMaxLength" />
-        </app-field>
+            <app-field label="Email" controlId="email" [control]="form.controls.emailAddress" [stacked]="true"
+                       [submitted]="submitted()">
+              <input pInputText appFieldControl id="email" type="email" formControlName="emailAddress"
+                     autocomplete="email" />
+            </app-field>
 
-        <app-field
-          label="Email"
-          controlId="email"
-          [control]="form.controls.emailAddress"
-          [submitted]="submitted()"
-        >
-          <input pInputText appFieldControl id="email" type="email" formControlName="emailAddress"
-                 autocomplete="email" />
-        </app-field>
+            <app-field label="Phone" controlId="phone" [control]="form.controls.phoneNumber" [stacked]="true"
+                       [submitted]="submitted()">
+              <input pInputText appFieldControl id="phone" formControlName="phoneNumber" autocomplete="tel" />
+            </app-field>
 
-        <app-field
-          label="Phone"
-          controlId="phone"
-          [control]="form.controls.phoneNumber"
-          [submitted]="submitted()"
-        >
-          <input pInputText appFieldControl id="phone" formControlName="phoneNumber" autocomplete="tel" />
-        </app-field>
-
-        <app-field
-          label="Organization"
-          controlId="account-org-input"
-          [control]="form.controls.organizationName"
-          [submitted]="submitted()"
-        >
-          <p-select
-            appFieldControl
-            inputId="account-org-input"
-            data-testid="account-organization"
-            formControlName="organizationName"
-            [options]="orgOptions()"
-            [editable]="true"
-            placeholder="Select or type organization"
-          />
-        </app-field>
+            <app-field label="Organization" controlId="account-org-input" [control]="form.controls.organizationName"
+                       [stacked]="true" [submitted]="submitted()">
+              <p-select
+                appFieldControl
+                inputId="account-org-input"
+                data-testid="account-organization"
+                formControlName="organizationName"
+                [options]="orgOptions()"
+                [editable]="true"
+                appendTo="body"
+                placeholder="Select or type organization"
+              />
+            </app-field>
+          </app-field-group>
+          <div class="rq-panel-foot">
+            <p-button type="submit" label="Save profile" icon="pi pi-check" data-testid="account-save"
+                      [loading]="saving()"
+                      [disabled]="form.invalid || form.pristine || saving()" />
+          </div>
+        </form>
 
         <!-- #446: your own password changes on its own page, which asks for the current one. -->
-        <div class="password-row">
-          <span class="password-label">Password</span>
-          <a routerLink="/change-password" data-testid="account-change-password">Change password</a>
-        </div>
-
-        <div class="actions">
-          <p-button type="submit" label="Save" icon="pi pi-check" data-testid="account-save"
-                    [loading]="saving()"
-                    [disabled]="form.invalid || form.pristine || saving()" />
-        </div>
-      </form>
-      </app-card>
-    </div>
+        <section class="rq-panel password" aria-labelledby="passwordTitle">
+          <div>
+            <h2 id="passwordTitle" class="rq-subheading">Password</h2>
+            <p>Have your current password ready to change it.</p>
+          </div>
+          <a class="p-button p-button-outlined p-button-secondary" routerLink="/change-password"
+             data-testid="account-change-password">Change password <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+        </section>
+      </div>
+    </app-account-page>
   `,
   styles: [`
-    .edit-account { max-width: 500px; }
-    /* app-field owns the rows (issue #132); the caller keeps control width. */
-    app-field input, app-field p-select { width: 100%; }
-    .password-row { display: flex; justify-content: space-between; align-items: center;
-                    padding: var(--rq-space-3) 0; }
-    .password-label { font-weight: 600; }
-    .actions { margin-top: var(--rq-space-4); }
+    .edit-account { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: var(--rq-account-max, 64rem); }
+    .edit-account > :empty, [role='status']:empty { display: none; }
+    .password { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-3);
+      padding: var(--rq-space-4) var(--rq-space-6); }
+    @media (max-width: 40rem) { .password { padding-inline: var(--rq-space-4); } }
+    .password p { margin: var(--rq-space-1) 0 0; color: var(--p-text-secondary-color); }
   `]
 })
 export class EditAccountComponent implements OnInit, DirtyCheckable {
@@ -243,6 +231,10 @@ export class EditAccountComponent implements OnInit, DirtyCheckable {
 
   async onSave(): Promise<void> {
     this.submitted.set(true);
+    // Also when nothing is sent: what the last save said isn't true of this one.
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.retryable.set(false);
     // Before the validity check: a server error from the last attempt makes its control
     // invalid, so clearing afterwards would leave the form permanently unsubmittable.
     clearServerErrors(this.form);
@@ -253,9 +245,6 @@ export class EditAccountComponent implements OnInit, DirtyCheckable {
     }
 
     this.saving.set(true);
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-    this.retryable.set(false);
 
     try {
       const value = this.form.getRawValue();
@@ -267,8 +256,9 @@ export class EditAccountComponent implements OnInit, DirtyCheckable {
         organizationName: value.organizationName || null
       };
 
-      const result = await this.commandService.execute('EditUser', input);
+      const result = await this.commandService.execute<UserDto>('EditUser', input);
       if (result.success) {
+        this.authService.accountSaved(result.entity);
         this.successMessage.set('Account updated.');
         this.form.markAsPristine();
         this.submitted.set(false);

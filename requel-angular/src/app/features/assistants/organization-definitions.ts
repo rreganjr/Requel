@@ -20,10 +20,11 @@
  */
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { definitionsPath } from '../../models/assistant-definition';
 import { ListPageComponent } from '../../shared/list-page';
+import { listCommands, openedFromList } from '../../shared/list-return';
 import { DefinitionListComponent } from './definition-list';
 
 /**
@@ -37,7 +38,8 @@ import { DefinitionListComponent } from './definition-list';
   imports: [ListPageComponent, DefinitionListComponent, RouterLink],
   template: `
     <app-list-page title="AI definitions" layout="open" [showSearch]="false">
-      <a before class="rq-action-link back" routerLink="/organizations">
+      <a before class="rq-action-link back" [routerLink]="back.commands" [queryParams]="back.queryParams" [state]="{ returning: true }"
+         data-testid="organization-definitions-back">
         <i class="pi pi-arrow-left" aria-hidden="true"></i> Organizations
       </a>
       <p summary class="rq-display-text" data-testid="definitions-organization">
@@ -58,5 +60,8 @@ import { DefinitionListComponent } from './definition-list';
 })
 export class OrganizationDefinitionsComponent {
   readonly name = toSignal(inject(ActivatedRoute).paramMap.pipe(map(params => params.get('name') ?? '')), { initialValue: '' });
+  /** #641: the organizations as they were filtered when this one was opened. */
+  protected readonly back: { commands: string[]; queryParams?: Params } =
+    openedFromList(inject(Router), '', 'organizations', '') ?? { commands: listCommands('', 'organizations', '') };
   readonly newDefinition = computed(() => [...definitionsPath({ kind: 'organization', name: this.name() }), 'new']);
 }

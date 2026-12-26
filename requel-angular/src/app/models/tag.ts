@@ -52,3 +52,49 @@ export interface TagCategoryDto {
 export function tagLabel(tag: Pick<TagDto, 'category' | 'value'>): string {
   return tag.category ? `${tag.category}=${tag.value}` : (tag.value ?? '');
 }
+
+/**
+ * #641: what the server stores for a category or value: trimmed, lower-cased, and each run of anything but
+ * letters and digits as one hyphen. Blank when nothing is left, which the server refuses. The same rules as
+ * its `TagNormalizer.slug`.
+ */
+export function tagSlug(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+/** #641: the types of item a tag can be on, as the server names them, and what the pages call several. */
+export const TAGGABLE_TYPES: readonly { value: string; label: string }[] = [
+  { value: 'Goal', label: 'Goals' },
+  { value: 'Story', label: 'Stories' },
+  { value: 'Actor', label: 'Actors' },
+  { value: 'UseCase', label: 'Use cases' },
+  { value: 'Scenario', label: 'Scenarios' },
+  { value: 'UserStakeholder', label: 'Stakeholders with an account' },
+  { value: 'NonUserStakeholder', label: 'Stakeholders without an account' },
+  { value: 'SolutionElement', label: 'Model elements' },
+  { value: 'ModelRelationship', label: 'Model relationships' },
+  { value: 'Project', label: 'Projects' },
+];
+
+export function taggableTypeLabel(type: string): string {
+  return TAGGABLE_TYPES.find(t => t.value === type)?.label ?? type;
+}
+
+/** #641: the colors a category can have. The value is a CSS color, which is what the server keeps and a tag shows. */
+export const TAG_COLORS: readonly { value: string; label: string }[] = [
+  { value: 'cornflowerblue', label: 'Blue' },
+  { value: 'lightseagreen', label: 'Teal' },
+  { value: 'mediumseagreen', label: 'Green' },
+  { value: 'goldenrod', label: 'Yellow' },
+  { value: 'darkorange', label: 'Orange' },
+  { value: 'indianred', label: 'Red' },
+  { value: 'palevioletred', label: 'Pink' },
+  { value: 'mediumpurple', label: 'Purple' },
+  { value: 'slategray', label: 'Gray' },
+];
+
+/** Who made a tag, from the "Maya Chen [maya.chen]" the server gives: the name, or the username without one. */
+export function tagCreator(tag: Pick<TagDto, 'createdBy'>): string {
+  const [, name, username] = /^(.*?)\s*\[([^\]]*)\]$/.exec(tag.createdBy ?? '') ?? [null, tag.createdBy ?? '', ''];
+  return name || username;
+}

@@ -13,8 +13,10 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 const SIGNED_IN: any = { username: 'admin' };
 
 const MOCK_ROLES = [
-  { roleName: 'ProjectUserRole', displayName: 'Project User',
-    availablePermissions: [{ name: 'editGoals' }, { name: 'deleteGoals' }] },
+  { roleName: 'AssistantUserRole', displayName: 'Assistant', availablePermissions: [] },
+  { roleName: 'AuditorUserRole', displayName: 'Auditor', availablePermissions: [] },
+  { roleName: 'ProjectUserRole', displayName: 'Project',
+    availablePermissions: [{ name: 'editGoals' }, { name: 'createProjects' }] },
   { roleName: 'SystemAdminUserRole', displayName: 'System Admin', availablePermissions: [] }
 ];
 
@@ -31,6 +33,8 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('UserEditorComponent', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let accountSaved: ReturnType<typeof vi.fn>;
   let userServiceMock: {
     listRoles: ReturnType<typeof vi.fn>;
     listOrganizations: ReturnType<typeof vi.fn>;
@@ -44,6 +48,8 @@ describe('UserEditorComponent', () => {
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ username: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
+    accountSaved = vi.fn();
 
     userServiceMock = {
       listRoles: vi.fn().mockResolvedValue(MOCK_ROLES),
@@ -58,8 +64,8 @@ describe('UserEditorComponent', () => {
       imports: [UserEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { user: signal(SIGNED_IN) } },
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: AuthService, useValue: { user: signal(SIGNED_IN), accountSaved } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$, queryParamMap: queryParamMap$ } },
         { provide: UserService, useValue: userServiceMock },
         { provide: CommandService, useValue: commandServiceMock }
       ]
@@ -96,7 +102,7 @@ describe('UserEditorComponent', () => {
     await flush();
     expect(userServiceMock.listRoles).toHaveBeenCalled();
     expect(userServiceMock.listOrganizations).toHaveBeenCalled();
-    expect(comp.availableRoles().length).toBe(2);
+    expect(comp.availableRoles().length).toBe(4);
     expect(comp.orgOptions().length).toBe(1);
   });
 
@@ -203,11 +209,11 @@ describe('UserEditorComponent', () => {
     await flush();
     fillNewUser({ username: 'brandnewuser' });
     await comp.onSave();
-    expect(router.navigate).toHaveBeenCalledWith(['/users', 'brandnewuser']);
+    expect(router.navigate).toHaveBeenCalledWith(['/users', 'brandnewuser'], expect.objectContaining({ replaceUrl: true }));
   });
 
   describe('reactive form (issue #132)', () => {
-    it('starts invalid on create, so Save is disabled', async () => {
+    it('starts invalid and untouched on create, so Save is disabled', async () => {
       fixture.detectChanges();
       await flush();
       expect(comp.form.invalid).toBe(true);
@@ -383,7 +389,7 @@ describe('UserEditorComponent', () => {
       expect(comp.form.dirty).toBe(false);
 
       const permissions = comp.permissionsControl('ProjectUserRole');
-      permissions.setValue(['editGoals', 'deleteGoals']);
+      permissions.setValue(['editGoals', 'createProjects']);
       permissions.markAsDirty();
 
       expect(comp.form.dirty).toBe(true);
@@ -476,8 +482,8 @@ describe('UserEditorComponent', () => {
       const el = fixture.nativeElement as HTMLElement;
 
       expect(el.querySelector('[data-testid="user-roles-section"]')).not.toBeNull();
-      expect(el.querySelectorAll('[data-testid="user-role-group"]').length).toBe(2);
-      expect(el.querySelectorAll('[data-testid="user-role-label"]').length).toBe(2);
+      expect(el.querySelectorAll('[data-testid="user-role-group"]').length).toBe(4);
+      expect(el.querySelectorAll('[data-testid="user-role-label"]').length).toBe(4);
     });
   });
 
@@ -491,20 +497,20 @@ describe('UserEditorComponent', () => {
       const group = el.querySelector<HTMLElement>('.app-field-group');
       expect(group).not.toBeNull();
       expect(group?.style.getPropertyValue('--rq-field-group-columns')).toBe('2');
-      expect(el.querySelectorAll('.app-field-group > app-field').length).toBe(7);
+      expect(group?.querySelectorAll(':scope > app-field').length).toBe(5);
     });
 
-    /** Seven rows over two columns: the final row holds one cell and draws no divider. */
+    /** Five rows over two columns: the final row holds one cell and draws no divider. */
     it('suppresses the divider on the partial final row', async () => {
       fixture.detectChanges();
       await flush();
       fixture.detectChanges();
       const rows = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.app-field-group > app-field')
+        (fixture.nativeElement as HTMLElement).querySelector('.app-field-group')!.querySelectorAll(':scope > app-field')
       );
 
       const lastRow = rows.map(r => r.classList.contains('rq-field-cell-last-row'));
-      expect(lastRow).toEqual([false, false, false, false, false, false, true]);
+      expect(lastRow).toEqual([false, false, false, false, true]);
     });
   });
 
@@ -586,6 +592,180 @@ describe('UserEditorComponent', () => {
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('[data-testid="user-editor-load-error"]')
       ).not.toBeNull();
+    });
+  });
+
+  describe('three tabs over one form (#641)', () => {
+    const el = () => fixture.nativeElement as HTMLElement;
+    const shown = () => Array.from(el().querySelectorAll<HTMLElement>('form section')).filter(p => !p.hidden).map(p => p.dataset['testid']);
+    const tabs = () => Array.from(el().querySelectorAll('[data-testid="user-tabs"] a')).map(a => a.textContent?.trim());
+
+    async function open(username: string, tab?: string): Promise<void> {
+      paramMap$.next(convertToParamMap({ username }));
+      queryParamMap$.next(convertToParamMap(tab ? { tab } : {}));
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+    }
+
+    it('shows the tab in the address, and Details without one or with one it does not know', async () => {
+      await open('bob');
+      expect(tabs()).toEqual(['Details', 'Roles and access', 'Password']);
+      expect(shown()).toEqual(['user-panel-details']);
+      queryParamMap$.next(convertToParamMap({ tab: 'roles' }));
+      fixture.detectChanges();
+      expect(shown()).toEqual(['user-roles-section']);
+      expect(el().querySelector('[data-testid="user-tab-roles"]')?.getAttribute('aria-current')).toBe('page');
+      queryParamMap$.next(convertToParamMap({ tab: 'nonsense' }));
+      fixture.detectChanges();
+      expect(shown()).toEqual(['user-panel-details']);
+    });
+
+    it('is named for the user, and keeps that while the name is being typed', async () => {
+      await open('bob');
+      comp.form.controls.name.setValue('Robert');
+      fixture.detectChanges();
+      expect(el().querySelector('h1')?.textContent).toBe('Bob Smith');
+      expect(el().querySelector('[data-testid="user-subtitle"]')?.textContent).toBe('bob · Acme');
+    });
+
+    it('keeps what was typed on one tab while another is open, and saves both', async () => {
+      await open('bob');
+      comp.form.controls.name.setValue('Robert');
+      comp.form.markAsDirty();
+      queryParamMap$.next(convertToParamMap({ tab: 'roles' }));
+      fixture.detectChanges();
+      comp.permissionsControl('ProjectUserRole').setValue(['editGoals', 'createProjects']);
+      await comp.onSave();
+      expect(commandServiceMock.execute).toHaveBeenCalledTimes(1);
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('EditUser', expect.objectContaining({
+        name: 'Robert', userRolePermissionNames: { ProjectUserRole: ['editGoals', 'createProjects'] } }));
+    });
+
+    it('opens the first tab with an error and puts the focus on it', async () => {
+      await open('new', 'password');
+      document.body.appendChild(el());
+      fillNewUser({ emailAddress: 'nope', userRoleNames: [], password: '', repassword: '' });
+      await comp.onSave();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(shown()).toEqual(['user-panel-details']);
+      expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { tab: null } }));
+      expect(document.activeElement?.id).toBe('email');
+
+      comp.form.controls.emailAddress.setValue('new@example.com');
+      await comp.onSave();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(shown()).toEqual(['user-roles-section']);
+      expect(document.activeElement?.id).toBe('role-ProjectUserRole');
+
+      comp.form.controls.userRoleNames.setValue(['ProjectUserRole']);
+      await comp.onSave();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(shown()).toEqual(['user-panel-password']);
+      expect(document.activeElement?.id).toBe('password');
+      expect(commandServiceMock.execute).not.toHaveBeenCalled();
+    });
+
+    it("goes to the tab of the server's field error as well", async () => {
+      await open('bob', 'roles');
+      comp.form.markAsDirty();
+      commandServiceMock.execute.mockResolvedValue({ success: false, error: 'Validation failed',
+        violations: [{ field: 'emailAddress', message: 'Taken.' }] });
+      await comp.onSave();
+      fixture.detectChanges();
+      expect(shown()).toEqual(['user-panel-details']);
+    });
+
+    it('can save an invalid form, which is how the error is found', async () => {
+      await open('bob');
+      const save = () => el().querySelector<HTMLButtonElement>('[data-testid="user-save"] button')!;
+      expect(save().disabled).toBe(true);
+      comp.form.controls.name.setValue('');
+      comp.form.controls.name.markAsDirty();
+      fixture.detectChanges();
+      expect(save().disabled).toBe(false);
+    });
+
+    it('names the roles and permissions, people first, and one it does not know by the server', async () => {
+      await open('bob', 'roles');
+      const labels = Array.from(el().querySelectorAll('[data-testid="user-role-label"]')).map(l => l.textContent?.trim());
+      expect(labels).toEqual(['Project user', 'System administrator', 'Auditor', 'Assistant']);
+      expect(el().querySelector('[data-testid="user-permission-createProjects"]')?.textContent).toBe('Create projects');
+      expect(el().querySelector('[data-testid="user-permission-editGoals"]')?.textContent).toBe('Edit goals');
+      expect(el().querySelector('[data-testid="user-roles-section"]')?.textContent).toContain('managed under Stakeholders');
+    });
+
+    it('sends the version each save gives it, and clears the password', async () => {
+      await open('bob');
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...MOCK_USER, version: 1, name: 'Robert' } });
+      comp.form.patchValue({ name: 'Robert', password: 'hunter2', repassword: 'hunter2' });
+      comp.form.markAsDirty();
+      await comp.onSave();
+      expect(comp.title()).toBe('Robert');
+      expect(comp.form.controls.password.value).toBe('');
+      expect(comp.form.pristine).toBe(true);
+      expect(accountSaved).toHaveBeenCalledWith(expect.objectContaining({ version: 1 }));
+
+      comp.form.controls.phoneNumber.setValue('555');
+      comp.form.markAsDirty();
+      await comp.onSave();
+      const input = commandServiceMock.execute.mock.calls[1][1] as Record<string, unknown>;
+      expect(input['version']).toBe(1);
+      expect('password' in input).toBe(false);
+    });
+
+    it('keeps what was typed while a save was on its way, as not saved yet', async () => {
+      await open('bob');
+      let answer!: (result: unknown) => void;
+      commandServiceMock.execute.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+      comp.form.patchValue({ name: 'Robert', password: 'hunter2', repassword: 'hunter2' });
+      comp.form.markAsDirty();
+      const saving = comp.onSave();
+      comp.form.controls.phoneNumber.setValue('617-555-0641');
+      answer({ success: true, entity: { ...MOCK_USER, version: 1, name: 'Robert' } });
+      await saving;
+      expect(comp.title()).toBe('Robert');
+      expect(comp.form.controls.phoneNumber.value).toBe('617-555-0641');
+      expect(comp.form.controls.password.value).toBe('');
+      expect(comp.hasUnsavedChanges()).toBe(true);
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...MOCK_USER, version: 2 } });
+      await comp.onSave();
+      expect(commandServiceMock.execute.mock.calls[1][1]).toEqual(expect.objectContaining({ version: 1, phoneNumber: '617-555-0641' }));
+    });
+
+    it('drops the message of the last save when the next one cannot be sent', async () => {
+      await open('bob');
+      comp.form.markAsDirty();
+      await comp.onSave();
+      expect(comp.successMessage()).not.toBeNull();
+      comp.form.controls.name.setValue('');
+      await comp.onSave();
+      expect(comp.successMessage()).toBeNull();
+      expect(commandServiceMock.execute).toHaveBeenCalledTimes(1);
+    });
+
+    it('says that a username is taken, on its field, whichever tab is open', async () => {
+      await open('new', 'password');
+      fillNewUser({ username: 'bob' });
+      commandServiceMock.execute.mockResolvedValue({ success: false, status: 409, code: 'STALE_VERSION', error: 'The User is out of date.' });
+      await comp.onSave();
+      fixture.detectChanges();
+      expect(comp.form.controls.username.errors).toEqual({ server: 'There is already a user with that username.' });
+      expect(comp.errorMessage()).toBeNull();
+      expect(shown()).toEqual(['user-panel-details']);
+      expect(comp.form.controls.name.value).toBe('New User');
+    });
+
+    it('says what to do when the user was changed elsewhere', async () => {
+      await open('bob');
+      comp.form.markAsDirty();
+      commandServiceMock.execute.mockResolvedValue({ success: false, status: 409, code: 'STALE_VERSION', error: 'The User is out of date.' });
+      await comp.onSave();
+      expect(comp.errorMessage()).toContain('changed elsewhere');
+      expect(comp.form.dirty).toBe(true);
     });
   });
 

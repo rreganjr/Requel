@@ -18,11 +18,13 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, OnInit, signal, computed, ChangeDetectionStrategy, inject, DestroyRef } from '@angular/core';
+import {
+  Component, ElementRef, Injector, OnInit, afterNextRender, signal, computed, ChangeDetectionStrategy, inject, DestroyRef,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { PageHeaderComponent } from '../../shared/page-header';
 import { AppCardComponent } from '../../shared/app-card';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { InputText } from '@openng/optimus-ui/inputtext';
@@ -33,14 +35,16 @@ import { SelectModule } from '@openng/optimus-ui/select';
 import { MessageModule } from '@openng/optimus-ui/message';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { UserDto } from '../../models/user';
-import { RoleDto } from '../../models/role';
+import { RoleDto, compareRoles, permissionLabel, roleDescription, roleLabel } from '../../models/role';
 import { UserService } from '../../core/user.service';
 import { AuthService } from '../../core/auth.service';
-import { CommandService, isNetworkError } from '../../core/command.service';
+import { ArtifactNameService } from '../../core/artifact-name.service';
+import { CommandService, isNetworkError, isStaleVersion } from '../../core/command.service';
 import { LoadingStateComponent } from '../../shared/loading-state';
 import { ErrorStateComponent } from '../../shared/error-state';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
 import { AppFieldGroupComponent } from '../../shared/app-field-group';
+import { carriedListState, listCommands, openedFromList, returnToList } from '../../shared/list-return';
 import {
   applyCommandErrors,
   atLeastOne,
@@ -59,6 +63,21 @@ import { ARTIFACT_NAME_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '../../shared/vali
  */
 const SEPARATOR = '; ';
 
+type UserTab = 'details' | 'roles' | 'password';
+
+/** #641: the page's tabs, in the order a failed save looks through them. The first leaves `tab` off the URL. */
+const TABS: readonly { key: UserTab; label: string; controls: readonly string[] }[] = [
+  { key: 'details', label: 'Details', controls: ['username', 'name', 'emailAddress', 'phoneNumber', 'organizationName'] },
+  { key: 'roles', label: 'Roles and access', controls: ['userRoleNames', 'permissions'] },
+  { key: 'password', label: 'Password', controls: ['password', 'repassword', 'mustChangePassword'] },
+];
+
+/**
+ * A user's page, and the one that makes a new user, at /users/:username (administrators only).
+ *
+ * #641: Details, Roles and access, and Password are three tabs of one form with one Save. When a save finds
+ * something wrong it opens the first tab with an error and puts the focus on it. The tab is in the URL.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-user-editor',
@@ -83,119 +102,103 @@ const SEPARATOR = '; ';
   ],
   template: `
     <div class="user-editor" data-testid="user-editor">
-      <app-page-header [title]="isNew() ? 'New User' : 'Edit User: ' + form.controls.username.value" />
+      <a class="rq-action-link back" [routerLink]="back.commands" [queryParams]="back.queryParams" [state]="{ returning: true }"
+         data-testid="user-back"><i class="pi pi-arrow-left" aria-hidden="true"></i> Users</a>
+      <div class="rq-display">
+        <app-page-header [title]="title()" />
+        @if (subtitle()) { <p class="rq-display-text" data-testid="user-subtitle">{{ subtitle() }}</p> }
+      </div>
 
-      <app-submit-error
-        [message]="errorMessage()"
-        [retryable]="retryable()"
-        (retry)="onSave()"
-        testid="user-editor-error" />
-      <div role="status" aria-live="polite">
+      <!-- Outside what loading replaces: a new user is loaded again after it is made, and this is announced. -->
+      <div class="saved" role="status" aria-live="polite">
         @if (successMessage()) {
           <p-message severity="success" [text]="successMessage()!" />
         }
       </div>
 
       @if (loading()) {
-        <app-card>
+        <app-card class="state">
           <app-loading-state label="Loading user…" [lines]="5" testid="user-editor-loading" />
         </app-card>
       } @else if (loadError()) {
-        <app-error-state [message]="loadError()!" testid="user-editor-load-error"
+        <app-error-state class="state" [message]="loadError()!" testid="user-editor-load-error"
                          (retry)="retryLoad()" />
       } @else {
-      <app-card>
-        <form [formGroup]="form" (ngSubmit)="onSave()">
-          <!--
-            The two-column group from issue #172 keeps this form dense; migrating seven
-            fields to single-column rows would have turned it into a long scroll. Seven
-            rows over two columns leaves a partial final row, which is exactly the case
-            app-field-group suppresses the trailing divider for.
+      <nav class="rq-tabs" aria-label="User views" data-testid="user-tabs">
+        @for (t of tabs; track t.key; let first = $first) {
+          <a [routerLink]="[]" [queryParams]="{ tab: first ? null : t.key }" queryParamsHandling="merge" [state]="listState"
+             [attr.aria-current]="tab() === t.key ? 'page' : null" [attr.data-testid]="'user-tab-' + t.key">{{ t.label }}</a>
+        }
+      </nav>
 
+      <div class="content">
+      <app-submit-error
+        [message]="errorMessage()"
+        [retryable]="retryable()"
+        (retry)="onSave()"
+        testid="user-editor-error" />
+      <!-- #641: one form over the three tabs. They stay built, so each keeps what was typed in it. -->
+      <form class="rq-panel" [formGroup]="form" (ngSubmit)="onSave()">
+          <!--
             controlId values match the ids the e2e page objects locate. For #password and
-            #repassword the id now lands on the INNER input rather than the p-password
-            host, so UserEditorPage's .locator('#password').locator('input') became
-            .locator('#password').
+            #repassword the id lands on the INNER input rather than the p-password host.
           -->
-          <app-field-group [columns]="2">
-            <app-field label="Username" controlId="username" [control]="form.controls.username"
+          <section [hidden]="tab() !== 'details'" aria-labelledby="detailsTitle" data-testid="user-panel-details">
+          <div class="rq-panel-head"><h2 id="detailsTitle" class="rq-heading">Details</h2></div>
+          <app-field-group class="rq-panel-body rq-panel-fields" [columns]="2">
+            <app-field label="Username" controlId="username" [control]="form.controls.username" [stacked]="true"
                        [submitted]="submitted()">
-              <input pInputText appFieldControl id="username" formControlName="username"
+              <input pInputText appFieldControl id="username" formControlName="username" autocomplete="off"
                      [attr.maxlength]="nameMaxLength" />
             </app-field>
 
-            <app-field label="Name" controlId="name" [control]="form.controls.name"
+            <app-field label="Name" controlId="name" [control]="form.controls.name" [stacked]="true"
                        [submitted]="submitted()">
               <input pInputText appFieldControl id="name" formControlName="name"
                      [attr.maxlength]="nameMaxLength" />
             </app-field>
 
-            <app-field label="Email" controlId="email" [control]="form.controls.emailAddress"
+            <app-field label="Email" controlId="email" [control]="form.controls.emailAddress" [stacked]="true"
                        [submitted]="submitted()">
               <input pInputText appFieldControl id="email" type="email" formControlName="emailAddress" />
             </app-field>
 
-            <app-field label="Phone" controlId="phone" [control]="form.controls.phoneNumber"
+            <app-field label="Phone" controlId="phone" [control]="form.controls.phoneNumber" [stacked]="true"
                        [submitted]="submitted()">
               <input pInputText appFieldControl id="phone" formControlName="phoneNumber" />
             </app-field>
 
-            <app-field label="Organization" controlId="userOrgInput"
+            <app-field label="Organization" controlId="userOrgInput" [stacked]="true"
                        [control]="form.controls.organizationName" [submitted]="submitted()">
               <p-select appFieldControl inputId="userOrgInput" data-testid="user-organization"
                         formControlName="organizationName"
                         [options]="orgOptions()" [editable]="true" appendTo="body"
                         placeholder="Select or type organization" />
             </app-field>
-
-            <!-- #446: an admin's own password changes on the Change Password page, which asks
-                 for the current one; resetting someone else's stays here. -->
-            @if (isSelf()) {
-              <div class="password-row">
-                <span class="password-label">Password</span>
-                <a routerLink="/change-password" data-testid="user-change-own-password">Change password</a>
-              </div>
-            } @else {
-            <app-field label="Password" controlId="password" [control]="form.controls.password"
-                       [submitted]="submitted()"
-                       [helper]="isNew() ? '' : 'Leave blank to keep the current password.'">
-              <p-password appFieldControl inputId="password" formControlName="password"
-                          [feedback]="false" [toggleMask]="true" autocomplete="new-password" />
-            </app-field>
-
-            <app-field label="Confirm Password" controlId="repassword"
-                       [control]="form.controls.repassword" [submitted]="submitted()">
-              <p-password appFieldControl inputId="repassword" formControlName="repassword"
-                          [feedback]="false" [toggleMask]="true" autocomplete="new-password" />
-            </app-field>
-            }
           </app-field-group>
+          </section>
 
-          <!-- #381: the user can sign in, but must choose a new password before anything else. -->
-          <label class="checkbox-label must-change-password">
-            <p-checkbox formControlName="mustChangePassword" [binary]="true"
-                        data-testid="user-must-change-password" />
-            Must change password at next sign-in
-          </label>
-
-          <div class="roles-section" data-testid="user-roles-section">
-            <!-- h2, not h3: sibling of the section headings #158 standardised, and an h3
-                 straight after the page h1 is an axe heading-order violation. -->
-            <h2 class="rq-section-title">Roles &amp; Permissions</h2>
-
+          <section [hidden]="tab() !== 'roles'" aria-labelledby="rolesTitle" data-testid="user-roles-section">
+            <div class="rq-panel-head">
+              <h2 id="rolesTitle" class="rq-heading">System roles</h2>
+              <p>Set access across this Requel installation. Access to individual projects is managed under Stakeholders.</p>
+            </div>
             @for (role of availableRoles(); track role.roleName) {
-              <div class="role-group" data-testid="user-role-group" [attr.data-role-name]="role.roleName">
-                <label class="checkbox-label" data-testid="user-role-label">
-                  <p-checkbox [formControl]="form.controls.userRoleNames" [value]="role.roleName" />
-                  {{ role.displayName }}
-                </label>
-                @if (isRoleSelected(role.roleName)) {
-                  <div class="permissions">
+              <div class="role" data-testid="user-role-group" [attr.data-role-name]="role.roleName">
+                <div class="choice">
+                  <p-checkbox [formControl]="form.controls.userRoleNames" [value]="role.roleName" [inputId]="'role-' + role.roleName" />
+                  <label class="role-name" [for]="'role-' + role.roleName" data-testid="user-role-label">{{ label(role) }}</label>
+                </div>
+                @if (description(role); as text) { <p class="role-description">{{ text }}</p> }
+                @if (isRoleSelected(role.roleName) && role.availablePermissions.length) {
+                  <div class="permissions rq-strip" role="group" [attr.aria-label]="label(role) + ' permissions'">
                     @for (perm of role.availablePermissions; track perm.name) {
-                      <label class="checkbox-label">
-                        <p-checkbox [formControl]="permissionsControl(role.roleName)" [value]="perm.name" />
-                        {{ perm.name }}
-                      </label>
+                      <div class="choice">
+                        <p-checkbox [formControl]="permissionsControl(role.roleName)" [value]="perm.name"
+                                    [inputId]="'permission-' + role.roleName + '-' + perm.name" />
+                        <label [for]="'permission-' + role.roleName + '-' + perm.name"
+                               [attr.data-testid]="'user-permission-' + perm.name">{{ permission(perm.name) }}</label>
+                      </div>
                     }
                   </div>
                 }
@@ -212,41 +215,80 @@ const SEPARATOR = '; ';
                 {{ rolesErrorMessage() }}
               </p>
             }
-          </div>
+          </section>
 
-          <div class="actions">
-            <p-button type="submit" label="Save" icon="pi pi-check" data-testid="user-save"
-                      [loading]="saving()"
-                      [disabled]="form.invalid || form.pristine || saving()" />
-            <p-button type="button" label="Cancel" icon="pi pi-times" severity="secondary"
+          <section [hidden]="tab() !== 'password'" aria-labelledby="passwordTitle" data-testid="user-panel-password">
+            <div class="rq-panel-head">
+              <h2 id="passwordTitle" class="rq-heading">Password</h2>
+              <p>{{ passwordIntro() }}</p>
+            </div>
+            <div class="rq-panel-body">
+            <!-- #446: an admin's own password changes on the Change Password page, which asks
+                 for the current one; resetting someone else's stays here. -->
+            @if (isSelf()) {
+              <a class="p-button p-button-outlined p-button-secondary" routerLink="/change-password"
+                 data-testid="user-change-own-password">Change password <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+            } @else {
+            <app-field-group class="rq-panel-fields" [columns]="2">
+              <app-field [label]="isNew() ? 'Password' : 'New password'" controlId="password" [control]="form.controls.password"
+                         [stacked]="true" [submitted]="submitted()">
+                <p-password appFieldControl inputId="password" formControlName="password"
+                            [feedback]="false" [toggleMask]="true" autocomplete="new-password" />
+              </app-field>
+
+              <app-field label="Confirm password" controlId="repassword" [stacked]="true"
+                         [control]="form.controls.repassword" [submitted]="submitted()">
+                <p-password appFieldControl inputId="repassword" formControlName="repassword"
+                            [feedback]="false" [toggleMask]="true" autocomplete="new-password" />
+              </app-field>
+            </app-field-group>
+            }
+
+            <!-- #381: the user can sign in, but must choose a new password before anything else. -->
+            <div class="choice must-change-password">
+              <p-checkbox formControlName="mustChangePassword" [binary]="true" inputId="mustChangePassword"
+                          data-testid="user-must-change-password" />
+              <label for="mustChangePassword">Must change password at next sign-in</label>
+            </div>
+            </div>
+          </section>
+
+          <div class="rq-panel-foot">
+            <p-button type="button" label="Cancel" severity="secondary" data-testid="user-cancel"
                       (onClick)="onCancel()" [outlined]="true" />
+            <!-- Not disabled by an invalid form: the field at fault may be on another tab, and saving shows it. -->
+            <p-button type="submit" [label]="isNew() ? 'Create user' : 'Save user'" icon="pi pi-check" data-testid="user-save"
+                      [loading]="saving()" [disabled]="form.pristine || saving()" />
           </div>
-        </form>
-      </app-card>
+      </form>
+      </div>
       }
     </div>
   `,
   styles: [`
-    .user-editor { max-width: 800px; }
-    /* The local .form-grid { 1fr 1fr } is gone — app-field-group owns the columns now
-       (issue #172), and app-field owns each row. */
-    app-field input, app-field p-password, app-field p-select { width: 100%; }
-    .password-row { display: flex; justify-content: space-between; align-items: center;
-                    padding: var(--rq-space-3) 0; }
-    .password-label { font-weight: 600; }
-    .must-change-password { display: flex; width: fit-content; margin-block-start: var(--rq-space-4); }
-    .roles-section { margin-block: var(--rq-space-6); }
-    .roles-section h2 { margin: 0 0 var(--rq-space-3); }
-    .role-group { margin-bottom: var(--rq-space-3); }
-    .checkbox-label { display: inline-flex; align-items: center; gap: var(--rq-space-2); cursor: pointer; }
-    .permissions { margin-left: var(--rq-space-8); margin-top: var(--rq-space-1); display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
+    .back { margin-bottom: var(--rq-space-3); }
+    .state { display: block; margin-top: var(--rq-space-6); }
+    .content { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: 64rem; }
+    .content > app-submit-error:empty { display: none; }
+    .saved:not(:empty) { max-width: 64rem; margin-top: var(--rq-space-4); }
+    .role { padding: var(--rq-space-4) var(--rq-space-6); }
+    .role + .role { border-top: 1px solid var(--rq-card-border); }
+    .choice { display: flex; align-items: center; gap: var(--rq-space-3); min-height: var(--rq-target-min); }
+    .choice label { cursor: pointer; }
+    .role-name { font-size: var(--rq-font-size-lg); font-weight: var(--rq-font-weight-bold); }
+    .role-description, .permissions { margin: var(--rq-space-1) 0 0 calc(1.25rem + var(--rq-space-3)); }
+    .role-description { color: var(--p-text-secondary-color); }
+    .permissions { display: flex; flex-direction: column; gap: var(--rq-space-2); margin-top: var(--rq-space-3);
+      font-weight: var(--rq-font-weight-semibold); }
+    .must-change-password { margin-top: var(--rq-space-4); }
     .roles-error {
-      margin: var(--rq-space-1) 0 0;
+      margin: 0;
+      padding: 0 var(--rq-space-6) var(--rq-space-4);
       color: var(--rq-field-error-fg);
       font-size: var(--rq-text-helper-size);
       line-height: var(--rq-text-helper-line);
     }
-    .actions { display: flex; gap: var(--rq-space-2); }
+    @media (max-width: 40rem) { .role { padding-inline: var(--rq-space-4); } }
   `]
 })
 export class UserEditorComponent implements OnInit, DirtyCheckable {
@@ -264,6 +306,24 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
   private lastUsernameParam: string | null = null;
 
   private readonly authService = inject(AuthService);
+  private readonly artifactName = inject(ArtifactNameService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  protected readonly tabs = TABS;
+  readonly tab = signal<UserTab>('details');
+  /** The user as last read or saved, for the title; what is being typed stays in the form. */
+  readonly saved = signal<UserDto | null>(null);
+  readonly title = computed(() => this.isNew() ? 'New user' : this.saved()?.name || this.editedUsername() || 'User');
+  readonly subtitle = computed(() => this.isNew() ? ''
+    : [this.saved()?.username, this.saved()?.organizationName].filter(Boolean).join(' · '));
+  readonly passwordIntro = computed(() =>
+    this.isSelf() ? 'Your own password changes on its own page, which asks for the current one.'
+      : this.isNew() ? 'Choose the password they first sign in with.'
+      : 'Set a new password for this user, or leave both fields blank to keep the current one.');
+  /** The list this page was opened from, with its filters (#632), and what keeps it over the page's own links. */
+  protected readonly listState = carriedListState();
+  protected readonly back: { commands: string[]; queryParams?: Params };
   /** The username in the route, as a signal so {@link isSelf} follows it. */
   private readonly editedUsername = signal<string | null>(null);
   /** #446: the admin is editing their own account, so the password rows give way to a link. */
@@ -330,9 +390,13 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
     private router: Router,
     private userService: UserService,
     private commandService: CommandService
-  ) {}
+  ) {
+    this.back = openedFromList(router, '', 'users', '') ?? { commands: listCommands('', 'users', '') };
+  }
 
   ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params =>
+      this.tab.set(TABS.find(t => t.key === params.get('tab'))?.key ?? 'details'));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const usernameParam = params.get('username');
       this.isNew.set(usernameParam === 'new' || !usernameParam);
@@ -398,6 +462,7 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
     this.editedUsername.set(usernameParam);
     this.userId = null;
     this.userVersion = 0;
+    this.saved.set(null);
 
     // Username is the identity of an existing user and cannot be changed; disabling the
     // control both matches the previous [disabled]="!isNew()" markup and keeps it out of
@@ -408,6 +473,7 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
       this.form.controls.username.disable({ emitEvent: false });
     }
     this.applyPasswordRules();
+    if (this.isNew()) this.artifactName.set('New user');
 
     try {
       // Load reference data in parallel
@@ -415,7 +481,7 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
         this.userService.listRoles(),
         this.userService.listOrganizations()
       ]);
-      this.availableRoles.set(roles);
+      this.availableRoles.set([...roles].sort((a, b) => compareRoles(a.roleName, b.roleName)));
       this.organizations.set(orgs.map(o => ({ label: o.name, value: o.name })));
 
       // A control per role, so a permission tick is a form change like any other.
@@ -440,28 +506,41 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
     }
   }
 
+  protected label(role: RoleDto): string {
+    return roleLabel(role.roleName, role.displayName);
+  }
+
+  protected description(role: RoleDto): string | null {
+    return roleDescription(role.roleName);
+  }
+
+  protected readonly permission = permissionLabel;
+
   isRoleSelected(roleName: string): boolean {
     return this.form.controls.userRoleNames.value.includes(roleName);
   }
 
   async onSave(): Promise<void> {
     this.submitted.set(true);
+    // Also when nothing is sent: what the last save said isn't true of this one.
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
+    this.retryable.set(false);
     // Before the validity check — see term-editor: a standing server error would
     // otherwise make the form permanently unsubmittable.
     clearServerErrors(this.form);
 
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.showFirstError();
       return;
     }
 
     this.saving.set(true);
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
-    this.retryable.set(false);
 
     try {
       const value = this.form.getRawValue();
+      const sent = JSON.stringify(value);
       const input: Record<string, unknown> = {
         id: this.userId,
         version: this.userVersion,
@@ -484,14 +563,34 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
         input['repassword'] = value.repassword;
       }
 
-      const result = await this.commandService.execute('EditUser', input);
+      const result = await this.commandService.execute<UserDto>('EditUser', input);
       if (result.success) {
         this.successMessage.set('User saved successfully.');
-        this.form.markAsPristine();
         this.submitted.set(false);
+        this.authService.accountSaved(result.entity);
         if (this.isNew()) {
-          await this.router.navigate(['/users', value.username]);
+          this.form.markAsPristine();
+          // Back then goes to the list, not to an empty form for another user.
+          await this.router.navigate(['/users', value.username], { state: this.listState, replaceUrl: true });
+        } else if (JSON.stringify(this.form.getRawValue()) === sent) {
+          if (result.entity) this.populateForm(result.entity);
+          this.form.markAsPristine();
+        } else {
+          // What was typed while the save was on its way isn't saved yet, so it stays; the password that went doesn't.
+          if (result.entity) this.takeSaved(result.entity);
+          if (this.form.controls.password.value === value.password) this.form.patchValue({ password: '', repassword: '' });
         }
+        return;
+      }
+      if (isStaleVersion(result) && this.isNew()) {
+        // The command looks the username up, and takes a new user with one there already is as an old edit of that one.
+        applyCommandErrors(this.form, [{ field: 'username', message: 'There is already a user with that username.' }]);
+        this.showFirstError();
+        return;
+      }
+      if (isStaleVersion(result)) {
+        this.errorMessage.set('This user was changed elsewhere, so nothing was saved. Reload the page to see the latest, '
+          + 'then make your changes again.');
         return;
       }
 
@@ -502,11 +601,32 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
       } else if (!result.violations?.length) {
         this.errorMessage.set(result.error ?? 'Save failed.');
       }
+      this.showFirstError();
     } catch (err: unknown) {
       this.errorMessage.set(err instanceof Error ? err.message : 'Save failed.');
     } finally {
       this.saving.set(false);
     }
+  }
+
+  /**
+   * #641: opens the first tab with an error on it and puts the focus on the first field at fault, or on the
+   * first role when none was picked. Nothing when the form itself has no error.
+   */
+  private showFirstError(): void {
+    const tab = TABS.find(t => t.controls.some(name => this.form.get(name)?.invalid));
+    if (!tab) return;
+    if (tab.key !== this.tab()) {
+      this.tab.set(tab.key);
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: tab === TABS[0] ? null : tab.key },
+        queryParamsHandling: 'merge', state: this.listState, replaceUrl: true });
+    }
+    afterNextRender(() => {
+      const field = this.host.nativeElement.querySelector<HTMLElement>(tab.key === 'roles'
+        ? '[data-testid="user-role-group"] input' : `section:not([hidden]) [aria-invalid="true"]`);
+      field?.focus();
+      field?.scrollIntoView?.({ block: 'nearest' });
+    }, { injector: this.injector });
   }
 
   /** `{ roleName: permissionName[] }` for the selected roles only. */
@@ -519,12 +639,19 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
   }
 
   onCancel(): void {
-    this.router.navigate(['/users']);
+    returnToList(this.router, '', 'users', '');
+  }
+
+  /** The user as it is on the server. Each save moves the version, and the next one has to send the new one. */
+  private takeSaved(user: UserDto): void {
+    this.userId = user.id ?? null;
+    this.userVersion = user.version ?? 0;
+    this.saved.set(user);
+    this.artifactName.set(user.name || user.username);
   }
 
   private populateForm(user: UserDto): void {
-    this.userId = user.id ?? null;
-    this.userVersion = user.version ?? 0;
+    this.takeSaved(user);
     this.form.patchValue(
       {
         username: user.username,
@@ -532,6 +659,8 @@ export class UserEditorComponent implements OnInit, DirtyCheckable {
         emailAddress: user.emailAddress ?? '',
         phoneNumber: user.phoneNumber ?? '',
         organizationName: user.organizationName ?? '',
+        password: '',
+        repassword: '',
         mustChangePassword: user.mustChangePassword === true,
         userRoleNames: [...user.roles],
       },

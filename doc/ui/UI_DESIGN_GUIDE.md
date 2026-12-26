@@ -38,8 +38,8 @@ The application uses a fixed **header + sidebar + main content** layout.
   - Logo: `logo_fembot_demun_mini.png` (robot figure + styled text)
   - Clicking logo/app name navigates to the default landing page
 - **Right**: Account menu button
-  - Shows a compact trigger (user icon + "Menu" label or hamburger icon)
-  - Dropdown contains: Edit Account, separator, Logout
+  - Its trigger is the signed-in user's name (#641)
+  - Dropdown contains: My account, separator, Sign out
   - Future: Help link in dropdown
 
 ### Design Notes
@@ -61,8 +61,8 @@ Visible when the user has `SystemAdminUserRole`.
 
 - **Header**: "Admin" with a settings/cog icon
 - **Content**:
-  - **List Users** link — opens the user list table in main content
-  - **Create User** link — opens the user editor in create mode
+  - One link for each page: **Users**, **Tags**, **Installation dictionary**, **Organizations** and
+    **Maintenance** (#641). A page's own main button makes a new one, such as **New user**.
 
 #### 3.2 Projects Panel (project users only)
 Visible when the user has `ProjectUserRole`.

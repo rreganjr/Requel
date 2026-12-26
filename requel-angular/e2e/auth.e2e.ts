@@ -47,7 +47,7 @@ test.describe('Authentication', () => {
     await page.goto('/projects');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.getByRole('link', { name: 'List users' })).toBeVisible();
+    await expect(page.getByTestId('sidebar-admin-users')).toBeVisible();
     await page.close();
   });
 
@@ -56,7 +56,9 @@ test.describe('Authentication', () => {
     await page.goto('/projects');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.getByRole('link', { name: 'List users' })).not.toBeVisible();
+    // The sidebar is there, without the Admin section.
+    await expect(page.getByTestId('sidebar-domains')).toBeVisible();
+    await expect(page.getByTestId('sidebar-admin-users')).toHaveCount(0);
     await page.close();
   });
 

@@ -18,173 +18,190 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, OnInit, TemplateRef, ViewChild, signal, ChangeDetectionStrategy } from '@angular/core';
-import { ListPageComponent } from '../../shared/list-page';
-import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Component, ElementRef, OnInit, TemplateRef, ViewChild, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ButtonModule } from '@openng/optimus-ui/button';
-import { InputText } from '@openng/optimus-ui/inputtext';
-import { CheckboxModule } from '@openng/optimus-ui/checkbox';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
-import { MessageService } from '@openng/optimus-ui/api';
-import { TagCategoryDto } from '../../models/tag';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { refusalMessage } from '../../core/command.service';
 import { TagService } from '../../core/tag.service';
-import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
-import { notBlank } from '../../shared/form-errors';
-import { InlineErrorComponent } from '../../shared/app-inline-error';
+import { TagCategoryDto, taggableTypeLabel } from '../../models/tag';
+import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
+import { SubmitErrorComponent } from '../../shared/app-submit-error';
+import { AppTagComponent } from '../../shared/app-tag';
+import { ListPageComponent } from '../../shared/list-page';
+import { listState } from '../../shared/list-state';
+import { TagCategoryDialogComponent } from './tag-category-dialog';
+import { TAGS_DESCRIPTION, TagsTabsComponent } from './tags-tabs';
+
+/** A category as the list shows, filters and sorts it. */
+type CategoryRow = TagCategoryDto & { types: string[]; typesText: string; valuesText: string };
 
 /**
- * Admin surface for the global typed-category set (Phase 6): categories with no owning project,
- * shared across all projects. Reached at /tag-categories behind the adminGuard; create/delete are
- * additionally gated server-side by SystemAdminUserRole.
+ * Admin surface for the global typed-category set (Phase 6): categories with no owning project, shared
+ * across all projects. At /tag-categories behind the adminGuard; create and delete are additionally gated
+ * server-side by SystemAdminUserRole. #641: the second tab of Tags. A category's rules can be edited, which
+ * used to be done by adding one with the same name again.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-tag-categories',
   standalone: true,
-  imports: [ListPageComponent, ReactiveFormsModule, AppDataTableComponent, ButtonModule, InputText, CheckboxModule, SubmitErrorComponent, InlineErrorComponent],
+  imports: [ListPageComponent, TagsTabsComponent, AppDataTableComponent, AppTagComponent, SubmitErrorComponent, TagCategoryDialogComponent,
+    ButtonModule, ConfirmDialogModule],
+  providers: [ConfirmationService],
   template: `
-    <!-- #528: the shared list frame (header and card), like every other list page. -->
-    <app-list-page title="Global Tag Categories" [showSearch]="false" data-testid="tag-categories">
-
+    <app-list-page title="Tags" layout="open" [fill]="true" [showSearch]="false" [description]="description" data-testid="tag-categories">
+      <p-button actions label="New category" icon="pi pi-plus" data-testid="tag-category-new" (onClick)="openDialog(null)" />
+      <app-tags-tabs tab="categories" />
       <app-submit-error [message]="errorMessage()" testid="tag-categories-error" />
 
-      <fieldset class="rq-fieldset" data-testid="tag-category-add-form" [formGroup]="addForm">
-        <legend>Add tag category</legend>
-        <p class="hint" id="tag-category-slug-hint" data-testid="tag-category-slug-hint">
-          Names and values are saved as slugs: lower-cased, with runs of spaces or punctuation
-          collapsed to single hyphens. 'Source' is saved as 'source', and 'PROJ-1234' as 'proj-1234'.
-        </p>
-        <div class="add-row">
-        <input pInputText formControlName="name" placeholder="category name"
-               aria-label="Category name" data-testid="tag-category-name" class="name-input"
-               [attr.aria-invalid]="nameErr.message() ? 'true' : null"
-               [attr.aria-describedby]="nameErr.message()
-                   ? 'tag-category-slug-hint tag-category-name-error'
-                   : 'tag-category-slug-hint'" />
-        <span class="excl">
-          <p-checkbox formControlName="exclusive" [binary]="true" inputId="excl" />
-          <label for="excl">Exclusive</label>
-        </span>
-        <input pInputText formControlName="allowedTypes" placeholder="allowed types (comma-sep)"
-               aria-label="Allowed entity types" data-testid="tag-category-allowed" class="wide-input" />
-        <input pInputText formControlName="values" placeholder="values (comma-sep)"
-               aria-label="Controlled values" data-testid="tag-category-values" class="wide-input"
-               aria-describedby="tag-category-slug-hint" />
-        <input pInputText formControlName="color" placeholder="color"
-               aria-label="Category color" data-testid="tag-category-color" class="color-input" />
-        <p-button label="Add Category" icon="pi pi-plus" data-testid="tag-category-add"
-                  (onClick)="addCategory()" />
-        <app-inline-error #nameErr [control]="addForm.controls.name" id="tag-category-name-error"
-                          [submitted]="submitted()" [overrides]="{ required: 'Name is required.' }"
-                          testid="tag-category-name-error" />
-      </div>
-      </fieldset>
-
-      <app-data-table [value]="categories()" [columns]="columns" [loading]="loading()"
-                      [showToolbar]="false" [rowClickable]="false" testid="tag-category"
-                      emptyTitle="No global categories" emptyIcon="pi-tags">
-        <ng-template #rowActions let-c>
-          <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small"
-                    data-testid="tag-category-delete" [ariaLabel]="'Delete category ' + c.name"
-                    (onClick)="deleteCategory(c)" />
-        </ng-template>
-      </app-data-table>
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['tag category', 'tag categories']" [value]="categories()"
+                      [columns]="columns" [loading]="loading()" [loadError]="loadError()" (retry)="load()"
+                      [globalFilterFields]="['name', 'typesText', 'valuesText']" [rowActions]="rowActions" [rowClickable]="false"
+                      actionsAriaLabel="Actions" [rowLabel]="rowLabel" testid="tag-category" rowTestid="tag-category-row"
+                      emptyTitle="No tag categories yet" emptyMessage="A category sets which tags can go on which items." emptyIcon="pi-tags"
+                      emptyActionLabel="New category" [showEmptyAction]="true" (emptyAction)="openDialog(null)" />
     </app-list-page>
 
-    <ng-template #exclusiveCell let-c>{{ c.exclusive ? 'yes' : '—' }}</ng-template>
-    <ng-template #allowedCell let-c>{{ c.allowedEntityTypes.length ? c.allowedEntityTypes.join(', ') : 'any' }}</ng-template>
-    <ng-template #valuesCell let-c>{{ c.values.length ? c.values.join(', ') : 'any' }}</ng-template>
-    <ng-template #colorCell let-c>{{ c.color ?? '—' }}</ng-template>
+    @if (dialog(); as open) {
+      <app-tag-category-dialog [category]="open.category" [categories]="categories()" (saved)="onSaved()" (cancelled)="closeDialog()" />
+    }
+    <p-confirmDialog />
+
+    <ng-template #nameCell let-c>
+      <span class="name">
+        @if (c.color) { <span class="swatch" [style.background]="c.color" aria-hidden="true"></span> }
+        <strong data-testid="tag-category-row-name">{{ c.name }}</strong>
+      </span>
+      <span class="rule">{{ c.exclusive ? 'One per item' : 'Multiple allowed' }}</span>
+    </ng-template>
+    <ng-template #typesCell let-c>
+      <span class="chips">
+        @for (type of c.types; track type) { <app-tag tone="neutral" [label]="type" /> } @empty { <app-tag tone="neutral" label="Every item type" /> }
+      </span>
+    </ng-template>
+    <ng-template #valuesCell let-c>
+      <span class="chips">
+        @for (value of c.values; track value) { <app-tag tone="neutral" [label]="value" /> } @empty { <app-tag tone="neutral" label="Any value" /> }
+      </span>
+    </ng-template>
   `,
   styles: [`
-    .add-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
-    .excl { display: inline-flex; align-items: center; gap: 0.35rem; }
-    .hint { color: var(--p-text-muted-color); margin: 0.25rem 0 0.75rem; max-width: 60ch; }
-    .name-input, .color-input { max-width: 160px; }
-    .wide-input { max-width: 220px; }
-    .add-row .rq-field-error { flex-basis: 100%; margin: 0; }
+    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    app-submit-error:has(*) { margin-bottom: var(--rq-space-4); }
+    .name { display: flex; align-items: center; gap: var(--rq-space-2); overflow-wrap: anywhere; }
+    .swatch { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 50%; }
+    .rule { display: block; color: var(--p-text-secondary-color); }
+    .chips { display: flex; flex-wrap: wrap; gap: var(--rq-space-1); }
   `]
 })
 export class TagCategoriesComponent implements OnInit {
-  categories = signal<TagCategoryDto[]>([]);
-  loading = signal(true);
-  errorMessage = signal<string | null>(null);
+  protected readonly description = TAGS_DESCRIPTION;
+  readonly list = listState('tag-categories', { base: '', sort: 'name' });
+  readonly categories = signal<CategoryRow[]>([]);
+  readonly loading = signal(true);
+  readonly loadError = signal<string | null>(null);
+  /** Why the last delete failed. */
+  readonly errorMessage = signal<string | null>(null);
+  /** The open dialog, with the category it changes, or null in it for a new one. */
+  readonly dialog = signal<{ category: TagCategoryDto | null } | null>(null);
 
-  readonly addForm = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [notBlank()] }),
-    exclusive: new FormControl(false, { nonNullable: true }),
-    allowedTypes: new FormControl('', { nonNullable: true }),
-    values: new FormControl('', { nonNullable: true }),
-    color: new FormControl('', { nonNullable: true }),
-  });
-  protected readonly submitted = signal(false);
+  @ViewChild('nameCell', { static: true }) nameCell!: TemplateRef<{ $implicit: CategoryRow }>;
+  @ViewChild('typesCell', { static: true }) typesCell!: TemplateRef<{ $implicit: CategoryRow }>;
+  @ViewChild('valuesCell', { static: true }) valuesCell!: TemplateRef<{ $implicit: CategoryRow }>;
+  columns: DataTableColumn<CategoryRow>[] = [];
+  readonly rowActions: RowAction<CategoryRow>[] = [
+    { label: 'Edit category', icon: 'pi pi-pencil', command: c => this.openDialog(c) },
+    { label: 'Delete category', icon: 'pi pi-trash', command: c => this.askDelete(c) }
+  ];
+  protected readonly rowLabel = (c: CategoryRow) => c.name;
 
-  @ViewChild('exclusiveCell', { static: true }) exclusiveCell!: TemplateRef<{ $implicit: TagCategoryDto }>;
-  @ViewChild('allowedCell', { static: true }) allowedCell!: TemplateRef<{ $implicit: TagCategoryDto }>;
-  @ViewChild('valuesCell', { static: true }) valuesCell!: TemplateRef<{ $implicit: TagCategoryDto }>;
-  @ViewChild('colorCell', { static: true }) colorCell!: TemplateRef<{ $implicit: TagCategoryDto }>;
-  columns: DataTableColumn<TagCategoryDto>[] = [];
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  constructor(private tagService: TagService, private messageService: MessageService) {}
+  constructor(private tagService: TagService, private messageService: MessageService, private confirmation: ConfirmationService) {}
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'name', header: 'Name', sortable: true },
-      { field: 'exclusive', header: 'Exclusive', cellTemplate: this.exclusiveCell },
-      { field: 'allowedEntityTypes', header: 'Allowed Types', cellTemplate: this.allowedCell },
-      { field: 'values', header: 'Values', cellTemplate: this.valuesCell },
-      { field: 'color', header: 'Color', cellTemplate: this.colorCell }
+      { field: 'name', header: 'Category', sortable: true, cellTemplate: this.nameCell },
+      { field: 'typesText', header: 'Item types', cellTemplate: this.typesCell },
+      { field: 'valuesText', header: 'Allowed values', cellTemplate: this.valuesCell }
     ];
     void this.load();
   }
 
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
     this.loading.set(true);
+    this.loadError.set(null);
     try {
       // No projectName => global categories only.
-      this.categories.set(await this.tagService.getTypedCategories());
+      this.categories.set((await this.tagService.getTypedCategories()).map(toRow));
     } catch {
-      this.errorMessage.set('Failed to load categories.');
+      this.loadError.set('Failed to load the tag categories.');
     } finally {
       this.loading.set(false);
     }
   }
 
-  async addCategory(): Promise<void> {
-    this.submitted.set(true);
-    if (this.addForm.invalid) {
-      this.addForm.controls.name.markAsTouched();
-      return;
-    }
-    const raw = this.addForm.getRawValue();
-    const result = await this.tagService.editTagCategory({
-      projectName: null,
-      name: raw.name.trim(),
-      exclusive: raw.exclusive,
-      color: raw.color.trim() || null,
-      allowedEntityTypes: splitList(raw.allowedTypes),
-      values: splitList(raw.values),
+  openDialog(category: TagCategoryDto | null): void {
+    this.dialog.set({ category });
+  }
+
+  closeDialog(): void {
+    const name = this.dialog()?.category?.name;
+    this.dialog.set(null);
+    this.focusOpener(name);
+  }
+
+  async onSaved(): Promise<void> {
+    this.errorMessage.set(null);
+    const name = this.dialog()?.category?.name;
+    this.messageService.add({ severity: 'success', summary: name ? 'Category saved' : 'Category created', life: 3000 });
+    this.dialog.set(null);
+    // The rows are new after this, and their buttons with them.
+    await this.load();
+    this.focusOpener(name);
+  }
+
+  private focusOpener(name: string | undefined): void {
+    this.focusLater(name ? this.actionsOf(name) : '[data-testid="tag-category-new"] button');
+  }
+
+  askDelete(category: CategoryRow): void {
+    this.confirmation.confirm({
+      header: 'Delete this category?',
+      message: `The rules of ${category.name} stop applying in every project. Tags in it stay as they are.`,
+      acceptLabel: 'Delete', rejectLabel: 'Cancel', acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => void this.deleteCategory(category),
+      reject: () => this.focusLater(this.actionsOf(category.name)),
     });
-    if (result.success) {
-      this.messageService.add({ severity: 'success', summary: 'Category saved', life: 3000 });
-      this.addForm.reset({ name: '', exclusive: false, allowedTypes: '', values: '', color: '' });
-      this.submitted.set(false);
-      await this.load();
-    } else {
-      this.errorMessage.set(result.error ?? 'Failed to save category.');
-    }
   }
 
   async deleteCategory(category: TagCategoryDto): Promise<void> {
+    this.errorMessage.set(null);
     const result = await this.tagService.deleteTagCategory(category.id);
     if (result.success) {
+      this.messageService.add({ severity: 'success', summary: 'Category deleted', life: 3000 });
       await this.load();
     } else {
-      this.errorMessage.set(result.error ?? 'Failed to delete category.');
+      this.errorMessage.set(refusalMessage(result, 'Failed to delete the category.'));
     }
+    this.focusLater('[data-testid="data-table-search"]');
+  }
+
+  private actionsOf(name: string): string {
+    return `button[aria-label="Actions for ${name}"]`;
+  }
+
+  /** Once the dialog is gone, the focus goes back into the page. */
+  private focusLater(selector: string): void {
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus());
   }
 }
 
-function splitList(raw: string): string[] {
-  return raw.split(',').map(s => s.trim()).filter(s => s.length > 0);
+function toRow(category: TagCategoryDto): CategoryRow {
+  // The server keeps both as sets, in no order of its own.
+  const types = category.allowedEntityTypes.map(taggableTypeLabel).sort();
+  const values = [...category.values].sort();
+  return { ...category, types, typesText: types.join(', '), values, valuesText: values.join(', ') };
 }

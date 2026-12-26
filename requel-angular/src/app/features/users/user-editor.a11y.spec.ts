@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, convertToParamMap, Router } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { UserEditorComponent } from './user-editor';
 import { UserService } from '../../core/user.service';
 import { AuthService } from '../../core/auth.service';
@@ -32,14 +32,14 @@ describe('UserEditorComponent accessibility (issue #132)', () => {
   let fixture: any;
   let comp: UserEditorComponent;
 
-  async function render(username = 'new'): Promise<HTMLElement> {
+  async function render(username = 'new', tab = 'details'): Promise<HTMLElement> {
     const paramMap$ = new BehaviorSubject(convertToParamMap({ username }));
     TestBed.configureTestingModule({
       imports: [UserEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { user: signal(SIGNED_IN) } },
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: AuthService, useValue: { user: signal(SIGNED_IN), accountSaved: vi.fn() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$, queryParamMap: of(convertToParamMap({ tab })) } },
         {
           provide: UserService,
           useValue: {
@@ -65,10 +65,16 @@ describe('UserEditorComponent accessibility (issue #132)', () => {
   });
 
   it('has no axe-core violations on the edit form, with a role expanded', async () => {
-    const el = await render('bob');
+    const el = await render('bob', 'roles');
     // A selected role reveals its permission checkboxes, which is the denser state.
     expect(el.querySelectorAll('.permissions p-checkbox').length).toBeGreaterThan(0);
     await expectNoAxeViolations(el);
+  });
+
+  it('has no axe-core violations on the password tab, for someone else and for yourself (#641)', async () => {
+    await expectNoAxeViolations(await render('bob', 'password'));
+    TestBed.resetTestingModule();
+    await expectNoAxeViolations(await render('admin', 'password'));
   });
 
   it('has no axe-core violations with every field in its error state', async () => {
@@ -114,7 +120,7 @@ describe('UserEditorComponent accessibility (issue #132)', () => {
       'Phone',
       'Organization',
       'Password',
-      'Confirm Password',
+      'Confirm password',
     ]);
   });
 
@@ -136,7 +142,7 @@ describe('UserEditorComponent accessibility (issue #132)', () => {
    * the page-level message where it would lose its association with the checkbox list.
    */
   it('announces the roles error as an alert beside the checkboxes', async () => {
-    const el = await render('new');
+    const el = await render('new', 'roles');
     comp.submitted.set(true);
     comp.form.controls.userRoleNames.setValue([]);
     fixture.detectChanges();

@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { routes } from './app.routes';
 import { authGuard } from './core/auth.guard';
 import { adminGuard } from './core/admin.guard';
+import { apiTokensGuard } from './core/api-tokens.guard';
 import { dirtyCheckGuard } from './core/dirty-check.guard';
 
 const layout = routes.find(r => r.path === '' && r.children) as Route;
@@ -9,7 +10,7 @@ const children = layout?.children ?? [];
 const byPath = (p: string) => children.find(c => c.path === p);
 
 const EXPECTED = [
-  '', 'account', 'settings',
+  '', 'account', 'settings', 'account/api-access',
   'users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
   'organizations', 'organizations/:name/definitions', 'organizations/:name/definitions/:key',
   'projects', 'projects/new',
@@ -46,7 +47,7 @@ const EXPECTED = [
 const ADMIN = ['users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
   'organizations', 'organizations/:name/definitions', 'organizations/:name/definitions/:key'];
 const EDITORS = [
-  'account', 'users/:username', 'projects/new', 'projects/:name/edit',
+  'account', 'settings', 'users/:username', 'projects/new', 'projects/:name/edit',
   'projects/:name/stakeholders/:stakeholderId', 'projects/:name/goals/:goalId',
   'projects/:name/stories/:storyId', 'projects/:name/actors/:actorId',
   'projects/:name/scenarios/:scenarioId', 'projects/:name/use-cases/:useCaseId',
@@ -74,6 +75,10 @@ describe('app routes (#142)', () => {
 
   it('gates admin routes with adminGuard', () => {
     for (const p of ADMIN) expect(byPath(p)?.canActivate, p).toContain(adminGuard);
+  });
+
+  it('opens API access only with the token permission (#641)', () => {
+    expect(byPath('account/api-access')?.canActivate).toContain(apiTokensGuard);
   });
 
   it('keeps the dirty-check canDeactivate guard on every editor', () => {

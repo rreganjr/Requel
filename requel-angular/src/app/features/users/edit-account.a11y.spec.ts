@@ -24,7 +24,7 @@ describe('EditAccountComponent accessibility (issue #132)', () => {
       imports: [EditAccountComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { user: signal(MOCK_USER) } },
+        { provide: AuthService, useValue: { user: signal(MOCK_USER), accountSaved: vi.fn() } },
         { provide: CommandService, useValue: { execute: vi.fn().mockResolvedValue({ success: true }) } },
         {
           provide: UserService,

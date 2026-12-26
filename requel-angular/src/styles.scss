@@ -448,6 +448,32 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   background: var(--rq-card-bg);
   border-bottom: 1px solid var(--rq-card-border);
 }
+// #641: a panel in three parts: what it is, its form or facts, and its buttons at the foot.
+.rq-panel-head,
+.rq-panel-foot { padding: var(--rq-space-4) var(--rq-space-6); }
+.rq-panel-head {
+  border-bottom: 1px solid var(--rq-card-border);
+  p { max-width: 70ch; margin: var(--rq-space-1) 0 0; color: var(--p-text-secondary-color); }
+}
+.rq-panel-body { padding: var(--rq-space-4) var(--rq-space-6); }
+.rq-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--rq-space-2);
+  border-top: 1px solid var(--rq-card-border);
+  background: color-mix(in srgb, var(--p-primary-color) 3%, var(--rq-card-bg));
+}
+// Its fields: labels above the controls, two across where there is room, with no lines between them.
+.rq-panel-fields {
+  --rq-field-divider-base: transparent;
+  app-field > .app-field { padding-block: var(--rq-space-2); }
+  input, p-select, p-password, p-multiselect { width: 100%; }
+}
+@media (max-width: 40rem) {
+  .rq-panel-head, .rq-panel-body, .rq-panel-foot { padding-inline: var(--rq-space-4); }
+}
 // The line being edited, or the field the focus goes to, is scrolled to below the head, not under it.
 .main-content:has(.rq-form-head) { scroll-padding-top: 6rem; }
 // #626, #627: an item's own text to read: a paragraph for each of its `paragraphsOf`, with the line
@@ -547,9 +573,14 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
 // lives here as ordinary global rules so no encapsulation-piercing is needed.
 // -------------------------------------------------------------------------
 
-// Account menu trigger in the header brand bar inherits the header foreground.
+// Account menu trigger in the header brand bar inherits the header foreground. It is the user's name
+// (#641), which gives way to the rest of the bar when it is long.
 .account-trigger .p-button {
+  max-width: 16rem;
   color: var(--rq-header-fg);
+  .p-button-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .p-button-icon { font-size: 0.75em; }
+  @media (max-width: 767.98px) { max-width: 9rem; }
 }
 
 // Icon buttons in the header brand bar.

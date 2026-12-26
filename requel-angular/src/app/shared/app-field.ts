@@ -102,12 +102,15 @@ export class AppFieldControlDirective {
           {{ label }}@if (required) {<span class="app-field-required" aria-hidden="true">*</span>}
         </label>
         @if (optional) { <span class="app-field-optional">Optional</span> }
-        @if (helper) {
+        @if (helper && !helperBelow) {
           <p class="app-field-helper" [id]="helperId">{{ helper }}</p>
         }
       </div>
       <div class="app-field-control-col">
         <ng-content />
+        @if (helper && helperBelow) {
+          <p class="app-field-helper" [id]="helperId">{{ helper }}</p>
+        }
         @if (showError) {
           <p class="app-field-error" [id]="errorId" data-testid="field-error">
             {{ errorMessage }}
@@ -171,6 +174,9 @@ export class AppFieldComponent implements AfterContentInit, AfterContentChecked,
 
   /** Optional helper text under the label; linked via `aria-describedby`. */
   @Input() helper = '';
+
+  /** #641: the helper text under the control rather than under the label. */
+  @Input() helperBelow = false;
 
   /**
    * The reactive control backing this row. Drives the error message, the required

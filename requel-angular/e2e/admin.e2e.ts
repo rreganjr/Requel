@@ -44,17 +44,12 @@ test.describe('Admin user management', () => {
     await listPage.goto();
     await listPage.clickNewUser();
 
-    // Wait for loadData() to finish — roles are fetched async; ngModel bindings aren't
-    // active until the component is fully initialized
-    await expect(page.getByTestId('user-roles-section')).toBeVisible();
-
     await editorPage.fillUsername(username);
     await editorPage.fillName('E2E Test User');
     await editorPage.fillEmail(`${username}@example.com`);
     await editorPage.fillOrganization('E2E Test Org');
     await editorPage.fillPassword('e2ePass123!');
-    // /Project/ matches the displayName for ProjectUserRole
-    await editorPage.selectRole(/Project/);
+    await editorPage.selectRole('Project user');
     await editorPage.save();
 
     // After a successful save the component navigates to /users/:username
@@ -95,7 +90,7 @@ test.describe('Admin user management', () => {
     await loginPage.expectRedirectedToDashboard();
 
     // Admin-only navigation link must not be visible to a project-only user
-    await expect(page.getByRole('link', { name: 'List users' })).not.toBeVisible();
+    await expect(page.getByTestId('sidebar-admin-users')).toHaveCount(0);
 
     await ctx.close();
   });

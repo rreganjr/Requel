@@ -50,6 +50,15 @@ const SIDEBAR_EXPANDED_PROJECTS_KEY = 'requel_sidebar_expanded_projects';
 const SIDEBAR_GROUPS_KEY = 'requel_sidebar_groups';
 const DEFAULT_OPEN_GROUPS = ['admin', 'projects'];
 
+/** #641: Admin's pages. `also` is another address of the same one. */
+const ADMIN_LINKS: readonly { path: string; label: string; icon: string; also?: string }[] = [
+  { path: '/users', label: 'Users', icon: 'pi pi-users' },
+  { path: '/global-tags', label: 'Tags', icon: 'pi pi-tags', also: '/tag-categories' },
+  { path: '/dictionary', label: 'Installation dictionary', icon: 'pi pi-book' },
+  { path: '/organizations', label: 'Organizations', icon: 'pi pi-building' },
+  { path: '/maintenance', label: 'Maintenance', icon: 'pi pi-wrench' },
+];
+
 function loadOpenGroups(): string[] {
   try {
     const raw = localStorage.getItem(SIDEBAR_GROUPS_KEY);
@@ -115,28 +124,15 @@ function persistExpandedProjectNames(names: Set<string>): void {
             <span class="panel-header"><i class="pi pi-cog"></i> Admin</span>
           </p-accordion-header>
           <p-accordion-content>
-            <div class="panel-actions">
-              <a routerLink="/users" routerLinkActive="active" class="sidebar-link" aria-label="List users">
-                <i class="pi pi-list"></i> List Users
-              </a>
-              <a routerLink="/users/new" routerLinkActive="active" class="sidebar-link" aria-label="Create user">
-                <i class="pi pi-plus"></i> Create User
-              </a>
-              <a routerLink="/global-tags" routerLinkActive="active" class="sidebar-link" aria-label="Manage global tags">
-                <i class="pi pi-tags"></i> Global Tags
-              </a>
-              <a routerLink="/tag-categories" routerLinkActive="active" class="sidebar-link" aria-label="Manage tag categories">
-                <i class="pi pi-sitemap"></i> Tag Categories
-              </a>
-              <a routerLink="/dictionary" routerLinkActive="active" class="sidebar-link" aria-label="Manage the installation dictionary">
-                <i class="pi pi-language"></i> Installation Dictionary
-              </a>
-              <a routerLink="/organizations" routerLinkActive="active" class="sidebar-link" aria-label="Manage organizations' AI definitions">
-                <i class="pi pi-building"></i> Organizations
-              </a>
-              <a routerLink="/maintenance" routerLinkActive="active" class="sidebar-link" aria-label="Run maintenance tasks">
-                <i class="pi pi-wrench"></i> Maintenance
-              </a>
+            <!-- #641: one entry for each of Admin's five pages; Tags has two addresses. -->
+            <div class="panel-actions admin-links">
+              @for (link of adminLinks; track link.path) {
+                <a [routerLink]="link.path" class="sidebar-link" [class.active]="adminPage() === link.path"
+                   [attr.aria-current]="adminPage() === link.path ? 'page' : null"
+                   [attr.data-testid]="'sidebar-admin' + link.path.replace('/', '-')">
+                  <i [class]="link.icon" aria-hidden="true"></i> {{ link.label }}
+                </a>
+              }
             </div>
           </p-accordion-content>
         </p-accordion-panel>
@@ -204,6 +200,8 @@ function persistExpandedProjectNames(names: Set<string>): void {
       border-bottom: 1px solid var(--p-surface-200);
       margin-bottom: 0.5rem;
     }
+
+    .admin-links { flex-direction: column; align-items: stretch; }
 
     .sidebar-link {
       display: flex;
@@ -336,6 +334,13 @@ export class SidebarNavComponent implements OnInit {
   private readonly url = toSignal(
     this.urlRouter.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.urlRouter.url)),
     { initialValue: this.urlRouter.url });
+
+  readonly adminLinks = ADMIN_LINKS;
+  /** #641: the Admin entry the page shown is under, by its path. */
+  readonly adminPage = computed(() => {
+    const first = '/' + this.url().split(/[?#]/)[0].split('/')[1];
+    return ADMIN_LINKS.find(link => link.path === first || link.also === first)?.path ?? null;
+  });
 
   /**
    * #609: the node for the page shown: a project's section for its list and the entities in it

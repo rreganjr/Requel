@@ -64,6 +64,7 @@ test.describe('Organization AI definitions (#370)', () => {
 
     // Admin → Organizations → the organization's definitions
     await page.goto('/organizations');
+    await page.getByTestId('data-table-search').fill(ORGANIZATION);
     await page.getByTestId(`organization-definitions-${ORGANIZATION}`).click();
     await expect(page.getByTestId('definitions-organization')).toContainText(ORGANIZATION);
     await expect(source(page)).toContainText('Bundled');
@@ -74,6 +75,10 @@ test.describe('Organization AI definitions (#370)', () => {
     await page.getByTestId('definition-instructions').fill('Organization goal rules for #370.');
     await page.getByTestId('definition-save').locator('button').click();
     await expect(page.getByTestId('definition-revert')).toBeVisible();
+
+    // Another organization keeps the bundled one
+    await page.goto('/organizations/Requel/definitions');
+    await expect(source(page)).toContainText('Bundled');
 
     // The project sees it as the organization's; the list's address from before #638 still works
     await page.goto(`/projects/${encodeURIComponent(PROJECT_NAME)}/definitions`);

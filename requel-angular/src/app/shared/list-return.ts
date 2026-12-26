@@ -38,6 +38,9 @@ const LIST_LABELS: ReadonlyMap<string, string> = new Map([
   // #638: the Assistants page's AI definitions tab.
   ['assistants', 'AI definitions'],
   ['definitions', 'AI definitions'],
+  // #641: the Admin lists, which have no owner: `base` is '' for them.
+  ['users', 'Users'],
+  ['organizations', 'Organizations'],
 ]);
 
 /** The key in the navigation state under which a list tells an item's page its own URL (#632). */
@@ -63,16 +66,23 @@ export function projectNameOf(router: Router, url: string): string | null {
  * from a query parameter or the history entry, so it is never followed as given: the link is built
  * again from the parts that were recognised, and a path outside the project or on another site has
  * none. `base` is for a list outside the projects (#638), and `projectName` is then its owner's name.
+ * With a `base` of '' it is a list with no owner, such as /users (#641).
  */
 export function listReturn(router: Router, url: unknown, projectName: string, base = 'projects'): ListReturn | null {
   if (typeof url !== 'string') return null;
   const segments = segmentsOf(router, url);
-  if (segments?.length !== 3 || segments[0] !== base || segments[1] !== projectName) return null;
-  const label = LIST_LABELS.get(segments[2]);
+  const owner = base ? [base, projectName] : [];
+  if (segments?.length !== owner.length + 1 || owner.some((segment, i) => segment !== segments[i])) return null;
+  const section = segments[owner.length];
+  const label = LIST_LABELS.get(section);
   return label
-    ? { section: segments[2], label, commands: [`/${base}`, projectName, segments[2]],
-      queryParams: router.parseUrl(url).queryParams }
+    ? { section, label, commands: listCommands(projectName, section, base), queryParams: router.parseUrl(url).queryParams }
     : null;
+}
+
+/** The router link to a list, without its state. */
+export function listCommands(projectName: string, section: string, base = 'projects'): string[] {
+  return base ? [`/${base}`, projectName, section] : [`/${section}`];
 }
 
 /** The list an item was opened from, when it was opened from this one. */
@@ -93,12 +103,12 @@ export function carriedListState(): Record<string, unknown> | undefined {
 }
 
 /** #632: an item's page goes back to its list, as the list was when the item was opened from it. */
-export function returnToList(router: Router, projectName: string, section: string): void {
-  const list = openedFromList(router, projectName, section);
+export function returnToList(router: Router, projectName: string, section: string, base = 'projects'): void {
+  const list = openedFromList(router, projectName, section, base);
   if (list) {
     void router.navigate(list.commands, { queryParams: list.queryParams, state: { returning: true } });
   } else {
-    void router.navigate(['/projects', projectName, section]);
+    void router.navigate(listCommands(projectName, section, base));
   }
 }
 

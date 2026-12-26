@@ -134,10 +134,11 @@ function persistSidebarCollapsed(collapsed: boolean): void {
             </a>
           }
           <app-appearance-menu />
-          <p-button [text]="true" icon="pi pi-bars"
-                    [label]="'Menu'" class="account-trigger"
+          <!-- #641: named for who is signed in, as the approved pages show it. -->
+          <p-button [text]="true" icon="pi pi-chevron-down" iconPos="right" [label]="accountName()"
+                    [ariaLabel]="accountName() + ', account menu'" class="account-trigger" data-testid="account-menu"
                     (onClick)="accountMenu.toggle($event)" />
-          <p-menu #accountMenu [model]="accountMenuItems()" [popup]="true" />
+          <p-menu #accountMenu [model]="accountMenuItems" [popup]="true" />
         </div>
       </header>
 
@@ -338,20 +339,16 @@ export class LayoutComponent implements OnInit {
     };
   });
 
-  readonly accountMenuItems = computed<MenuItem[]>(() => {
+  readonly accountName = computed(() => {
     const user = this.authService.user();
-    return [
-      {
-        label: user?.name ?? user?.username ?? 'Account',
-        items: [
-          { label: 'Settings', icon: 'pi pi-cog', routerLink: '/settings' },
-          { label: 'Edit Account', icon: 'pi pi-user-edit', routerLink: '/account' },
-          { separator: true },
-          { label: 'Logout', icon: 'pi pi-sign-out', command: () => this.authService.logout() }
-        ]
-      }
-    ];
+    return user?.name || user?.username || 'Account';
   });
+
+  readonly accountMenuItems: MenuItem[] = [
+    { label: 'My account', icon: 'pi pi-user', routerLink: '/account' },
+    { separator: true },
+    { label: 'Sign out', icon: 'pi pi-sign-out', command: () => this.authService.logout() },
+  ];
 
   constructor(
     authService: AuthService,

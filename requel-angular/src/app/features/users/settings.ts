@@ -19,7 +19,6 @@
  *
  */
 import { Component, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
-import { PageHeaderComponent } from '../../shared/page-header';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { InputNumberModule } from '@openng/optimus-ui/inputnumber';
@@ -27,9 +26,9 @@ import { SelectModule } from '@openng/optimus-ui/select';
 import { MessageModule } from '@openng/optimus-ui/message';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { PreferencesService } from '../../core/preferences.service';
-import { AuthService } from '../../core/auth.service';
+import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { UserPreferencesDto, STALENESS_OPTIONS } from '../../models/preferences';
-import { ApiTokensComponent } from './api-tokens';
+import { AccountPageComponent } from './account-page';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
 import { integer } from '../../shared/form-errors';
 
@@ -39,128 +38,117 @@ const PROJECT_LIMIT_MIN = 1;
 const PROJECT_LIMIT_MAX = 100;
 const STALENESS_DEFAULT = 'THREE_MONTHS';
 
+/** My account's Preferences tab (#641), at /settings: what the project sidebar shows this user. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-settings',
   standalone: true,
   imports: [
-    PageHeaderComponent,
+    AccountPageComponent,
     ReactiveFormsModule,
     ButtonModule,
     InputNumberModule,
     SelectModule,
     MessageModule,
     SubmitErrorComponent,
-    ApiTokensComponent,
     AppFieldComponent,
     AppFieldControlDirective,
   ],
   template: `
-    <div class="settings" data-testid="settings-page">
-      <div class="page-header">
-        <app-page-header title="Settings" />
-      </div>
-
-      <div role="status" aria-live="polite">
-        @if (successMessage()) {
-          <p-message severity="success" [text]="successMessage()" />
-        }
-      </div>
-      <app-submit-error [message]="errorMessage()" testid="settings-error" />
-
-      <form class="settings-form" [formGroup]="form" (ngSubmit)="onSave()">
-        <app-field
-          label="Sidebar Project Limit"
-          helper="Maximum number of projects shown in the sidebar."
-          controlId="settings-project-limit-input"
-          [control]="form.controls.sidebarProjectLimit"
-          [submitted]="submitted()"
-        >
-          <p-inputNumber
-            appFieldControl
-            inputId="settings-project-limit-input"
-            data-testid="settings-project-limit"
-            formControlName="sidebarProjectLimit"
-            [min]="projectLimitMin"
-            [max]="projectLimitMax"
-            [showButtons]="true"
-          />
-        </app-field>
-
-        <app-field
-          label="Project Staleness Threshold"
-          helper="Hide projects with no activity older than this threshold."
-          controlId="settings-staleness-input"
-          [control]="form.controls.sidebarProjectStaleness"
-          [submitted]="submitted()"
-          [divider]="false"
-        >
-          <p-select
-            appFieldControl
-            inputId="settings-staleness-input"
-            data-testid="settings-staleness"
-            formControlName="sidebarProjectStaleness"
-            [options]="stalenessOptions"
-            optionLabel="label"
-            optionValue="value"
-            placeholder="Select staleness threshold"
-          />
-        </app-field>
-
-        <div class="form-actions">
-          <p-button
-            type="submit"
-            label="Save"
-            icon="pi pi-check"
-            data-testid="settings-save"
-            [loading]="saving()"
-            [disabled]="form.invalid || form.pristine || saving()"
-          />
-          <p-button
-            type="button"
-            label="Reset to Defaults"
-            icon="pi pi-refresh"
-            severity="secondary"
-            data-testid="settings-reset"
-            [outlined]="true"
-            (onClick)="onReset()"
-            [loading]="saving()"
-          />
+    <app-account-page tab="preferences">
+      <div class="settings" data-testid="settings-page">
+        <div role="status" aria-live="polite">
+          @if (successMessage()) {
+            <p-message severity="success" [text]="successMessage()" />
+          }
         </div>
-      </form>
+        <app-submit-error [message]="errorMessage()" testid="settings-error" />
 
-      @if (canManageTokens()) {
-        <app-api-tokens />
-      }
-    </div>
+        <form class="rq-panel" [formGroup]="form" (ngSubmit)="onSave()" aria-labelledby="sidebarTitle">
+          <div class="rq-panel-head"><h2 id="sidebarTitle" class="rq-heading">Project sidebar</h2></div>
+          <app-field
+            label="Maximum projects"
+            helper="Choose how many projects appear in the sidebar."
+            controlId="settings-project-limit-input"
+            [control]="form.controls.sidebarProjectLimit"
+            [submitted]="submitted()"
+          >
+            <p-inputNumber
+              appFieldControl
+              inputId="settings-project-limit-input"
+              data-testid="settings-project-limit"
+              formControlName="sidebarProjectLimit"
+              [min]="projectLimitMin"
+              [max]="projectLimitMax"
+              [showButtons]="true"
+            />
+          </app-field>
+
+          <app-field
+            label="Hide inactive projects after"
+            helper="Based on the last activity in each project."
+            controlId="settings-staleness-input"
+            [control]="form.controls.sidebarProjectStaleness"
+            [submitted]="submitted()"
+            [divider]="false"
+          >
+            <p-select
+              appFieldControl
+              inputId="settings-staleness-input"
+              data-testid="settings-staleness"
+              formControlName="sidebarProjectStaleness"
+              [options]="stalenessOptions"
+              optionLabel="label"
+              optionValue="value"
+              placeholder="Select a time"
+            />
+          </app-field>
+
+          <div class="rq-panel-foot">
+            <p-button
+              type="button"
+              label="Restore defaults"
+              icon="pi pi-refresh"
+              severity="secondary"
+              data-testid="settings-reset"
+              [outlined]="true"
+              (onClick)="onReset()"
+              [disabled]="saving()"
+            />
+            <p-button
+              type="submit"
+              label="Save preferences"
+              icon="pi pi-check"
+              data-testid="settings-save"
+              [loading]="saving()"
+              [disabled]="form.invalid || form.pristine || saving()"
+            />
+          </div>
+        </form>
+      </div>
+    </app-account-page>
   `,
   styles: [
     `
-      .settings {
-        max-width: 600px;
-      }
-      .page-header {
-        margin-bottom: var(--rq-space-6);
-      }
-      /* app-field owns each row's internal layout and the hairline between rows, so
-         the form only needs to space the action bar off the last row. */
-      .settings-form {
-        display: block;
-      }
-      .form-actions {
-        margin-top: var(--rq-space-4);
-        display: flex;
-        gap: var(--rq-space-2);
-      }
+      .settings { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: var(--rq-account-max, 64rem); }
+      .settings > :empty, [role='status']:empty { display: none; }
+      /* Each preference is a row: what it does, then its control at the right edge. app-field puts the
+         label above the control on a narrow window. */
+      app-field { --rq-field-label-w: calc(100% - 14rem); padding-inline: var(--rq-space-6); }
+      app-field + app-field { border-top: 1px solid var(--rq-card-border); }
+      app-field ::ng-deep .app-field { align-items: center; border-bottom: 0; }
+      app-field ::ng-deep .app-field-label { font-size: var(--rq-text-body-size); }
       /* Projected through app-field, so still this component's nodes to size. */
       p-inputnumber,
       p-select {
         width: 100%;
       }
+      p-inputnumber ::ng-deep input { width: 100%; min-width: 0; }
+      @media (max-width: 40rem) { app-field { padding-inline: var(--rq-space-4); } }
     `,
   ],
 })
-export class SettingsComponent implements OnInit {
+export class SettingsComponent implements OnInit, DirtyCheckable {
   readonly stalenessOptions = STALENESS_OPTIONS;
   readonly projectLimitMin = PROJECT_LIMIT_MIN;
   readonly projectLimitMax = PROJECT_LIMIT_MAX;
@@ -192,17 +180,10 @@ export class SettingsComponent implements OnInit {
     }),
   });
 
-  constructor(
-    private preferencesService: PreferencesService,
-    private authService: AuthService
-  ) {}
+  constructor(private preferencesService: PreferencesService) {}
 
-  /**
-   * The PAT section is gated on the per-user manageApiTokens permission (#85), not the role.
-   * An admin who is granted the permission (via their ProjectUserRole) qualifies too.
-   */
-  canManageTokens(): boolean {
-    return this.authService.user()?.permissions?.includes('manageApiTokens') ?? false;
+  hasUnsavedChanges(): boolean {
+    return this.form.dirty;
   }
 
   async ngOnInit(): Promise<void> {
@@ -235,14 +216,14 @@ export class SettingsComponent implements OnInit {
 
   async onSave(): Promise<void> {
     this.submitted.set(true);
+    this.successMessage.set('');
+    this.errorMessage.set('');
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
     this.saving.set(true);
-    this.successMessage.set('');
-    this.errorMessage.set('');
     try {
       const value = this.form.getRawValue();
       const prefs: UserPreferencesDto = {

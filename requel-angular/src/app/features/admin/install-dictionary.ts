@@ -38,12 +38,10 @@ import { DictionaryWordListComponent } from '../../shared/dictionary-word-list';
   standalone: true,
   imports: [ListPageComponent, SubmitErrorComponent, DictionaryWordListComponent],
   template: `
-    <!-- #528: the shared list frame (header and card), like every other list page. -->
-    <app-list-page title="Installation Dictionary" [showSearch]="false" data-testid="install-dictionary">
-      <p class="intro">
-        Words the spell checker accepts in every project, in addition to the standard
-        dictionaries. Project-specific words belong on that project's Dictionary page.
-      </p>
+    <!-- #641: the Admin pages' layout; the word list keeps its own controls. -->
+    <app-list-page title="Installation dictionary" layout="open" [showSearch]="false" data-testid="install-dictionary"
+                   description="Words the spell checker accepts in every project, in addition to the standard dictionaries. Project-specific words belong on that project's Dictionary page.">
+      <div class="rq-panel words">
       <app-submit-error [message]="errorMessage()" testid="install-dictionary-error"
                         [retryable]="loadFailed()" (retry)="load()" />
       <app-dictionary-word-list #list [words]="words()" [loading]="loading()"
@@ -51,10 +49,12 @@ import { DictionaryWordListComponent } from '../../shared/dictionary-word-list';
                                 testid="install-dictionary"
                                 emptyMessage="No installation-wide words have been added."
                                 (add)="addWord($event)" (remove)="removeWord($event)" />
+      </div>
     </app-list-page>
   `,
   styles: [`
-    .intro { margin: 0 0 1rem; color: var(--p-text-muted-color); }
+    .words { padding: var(--rq-space-4); }
+    app-submit-error:has(*) { margin-bottom: var(--rq-space-4); }
   `]
 })
 export class InstallDictionaryComponent implements OnInit {

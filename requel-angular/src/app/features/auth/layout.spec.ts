@@ -68,6 +68,47 @@ describe('LayoutComponent accessibility (issue #135)', () => {
 // ----- #154 top bar + sidebar collapse -------------------------------------
 const SIDEBAR_COLLAPSED_KEY = 'requel_sidebar_collapsed';
 
+describe('LayoutComponent account menu (#641)', () => {
+  function render(user: { name?: string; username: string } | null) {
+    const logout = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [LayoutComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user: signal(user), logout } },
+        { provide: EventStreamService, useValue: { connect: vi.fn(), isConnected: () => false, connectionState: () => 'idle', events$: EMPTY } }
+      ]
+    });
+    TestBed.overrideComponent(LayoutComponent, {
+      remove: { imports: [SidebarNavComponent, AppearanceMenuComponent] },
+      add: { imports: [SidebarNavStubComponent, AppearanceMenuStubComponent] }
+    });
+    const fixture = TestBed.createComponent(LayoutComponent);
+    fixture.detectChanges();
+    return { logout, comp: fixture.componentInstance,
+      button: (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="account-menu"] button')! };
+  }
+
+  it.each([
+    [{ name: 'Maya Chen', username: 'maya.chen' }, 'Maya Chen'],
+    [{ name: '', username: 'maya.chen' }, 'maya.chen'],
+    [null, 'Account'],
+  ])('is named for who is signed in (%j)', (user, name) => {
+    const { button } = render(user);
+    expect(button.textContent?.trim()).toBe(name);
+    expect(button.getAttribute('aria-label')).toBe(`${name}, account menu`);
+  });
+
+  it('leads to My account, and signs out', () => {
+    const { comp, logout } = render({ username: 'maya.chen' });
+    const [account, , signOut] = comp.accountMenuItems;
+    expect(comp.accountMenuItems.map(i => i.label)).toEqual(['My account', undefined, 'Sign out']);
+    expect(account.routerLink).toBe('/account');
+    signOut.command!({});
+    expect(logout).toHaveBeenCalledOnce();
+  });
+});
+
 describe('LayoutComponent top bar (issue #154)', () => {
   function createFixture() {
     TestBed.configureTestingModule({
