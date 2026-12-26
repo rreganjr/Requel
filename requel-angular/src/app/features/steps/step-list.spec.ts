@@ -66,21 +66,36 @@ describe('StepListComponent (#505)', () => {
     expect(r).toHaveLength(3);
     const text = r.map(row => row.textContent!.replace(/\s+/g, ' '));
     // By name.
-    expect(text[1]).toContain('enters the order');
+    expect(text[1]).toContain('Enters the order');
     expect(text[1]).toContain('Primary actor');
-    expect(text[1]).toContain('2');
+    expect(text[1]).toContain('2 scenarios');
+    expect(text[0]).toContain('1 scenario');
     expect(text[2]).toContain('Printer');
-    const severity = r[2].querySelector('[data-testid="step-severity"]')!;
-    expect(severity.textContent).toContain('High');
-    expect(r[2].querySelector('[data-testid="step-open-issues"]')!.textContent).toContain('2');
-    expect(r[1].querySelector('[data-testid="step-severity"]')).toBeNull();
+    const issues = r.map(row => row.querySelector('[data-testid="step-open-issues"]')!.textContent!.trim());
+    expect(issues).toEqual(['0', '0', '2 open, High']);
+    expect(fixture.nativeElement.querySelector('[data-testid="step-list-summary"]')!.textContent).toBe('3 steps · 1 shared across scenarios');
+  });
+
+  it('a shared step\'s count goes to where it is used, and Open step to its page (#628)', async () => {
+    const fixture = await open({ shared: '1' });
+    const row = rows(fixture)[0];
+    expect(rows(fixture)).toHaveLength(1);
+    const count = row.querySelector<HTMLAnchorElement>('[data-testid="step-shared"]')!;
+    expect(count.getAttribute('href')).toBe('/projects/proj1/steps/1#used-in');
+    expect(row.querySelector('[data-testid="step-open"]')!.getAttribute('href')).toBe('/projects/proj1/steps/1');
+    // The link opens the page; the row under it doesn't open it a second time, without the place on it.
+    const follow = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    vi.mocked(router.navigate).mockClear();
+    count.click();
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('"Has open issues" shows only the step with issues, and goes in the URL', async () => {
     const fixture = await open();
     fixture.componentInstance.setWithIssues(true);
     fixture.detectChanges();
-    expect(names(fixture)).toEqual(['prints a receipt']);
+    expect(names(fixture)).toEqual(['Prints a receipt']);
     expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
       replaceUrl: true, queryParams: { issues: '1', page: null } }));
     expect(route.query).toEqual({ issues: '1' });
@@ -89,7 +104,7 @@ describe('StepListComponent (#505)', () => {
   it('"Shared" shows only the step used by more than one scenario', async () => {
     const fixture = await open();
     fixture.componentInstance.setShared(true);
-    expect(names(fixture)).toEqual(['enters the order']);
+    expect(names(fixture)).toEqual(['Enters the order']);
   });
 
   it('filters by type and by name, including the name as it reads', async () => {
@@ -100,14 +115,14 @@ describe('StepListComponent (#505)', () => {
     fixture.componentInstance.setType(null);
     await flush();
     type(fixture, 'printer');
-    expect(names(fixture)).toEqual(['prints a receipt']);
+    expect(names(fixture)).toEqual(['Prints a receipt']);
     await flush();
     expect(route.query).toEqual({ q: 'printer' });
   });
 
   it('restores its filters from the URL', async () => {
     const fixture = await open({ q: 'order', type: 'Primary', shared: '1' });
-    expect(names(fixture)).toEqual(['enters the order']);
+    expect(names(fixture)).toEqual(['Enters the order']);
     const search = fixture.nativeElement.querySelector('[data-testid="data-table-search"]') as HTMLInputElement;
     expect(search.value).toBe('order');
     expect(fixture.componentInstance.shared()).toBe(true);

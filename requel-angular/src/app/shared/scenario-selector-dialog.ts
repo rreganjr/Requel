@@ -31,20 +31,13 @@ import { CommandService } from '../core/command.service';
 import { SubmitErrorComponent } from './app-submit-error';
 import { InlineErrorComponent } from './app-inline-error';
 import { notBlank } from './form-errors';
+import { SCENARIO_TYPE_OPTIONS } from './scenario-type';
 
 export interface ScenarioRef {
   id: number;
   name: string;
   scenarioType: string | null;
 }
-
-const SCENARIO_TYPE_OPTIONS = [
-  { label: 'Primary', value: 'Primary' },
-  { label: 'PreCondition', value: 'PreCondition' },
-  { label: 'Optional', value: 'Optional' },
-  { label: 'Alternative', value: 'Alternative' },
-  { label: 'Exception', value: 'Exception' },
-];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,

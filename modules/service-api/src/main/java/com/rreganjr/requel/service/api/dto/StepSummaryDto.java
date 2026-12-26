@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.service.api.dto;
 
+import java.util.List;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
@@ -46,10 +48,12 @@ public record StepSummaryDto(
     /** #468: the name as it reads with the actor filled in (the name itself when no role). */
     String displayName,
     /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
-    String entityKey
+    String entityKey,
+    /** #628: the names of the scenarios that use the step, in order; {@code usedIn} counts them. */
+    List<String> usedInNames
 ) {
     /** Without the #542 key. */
     public StepSummaryDto(Long id, String name, String text, String scenarioType, int usedIn, int openIssues, String highestOpenSeverity, String actorRole, Long actorId, String actorName, String displayName) {
-        this(id, name, text, scenarioType, usedIn, openIssues, highestOpenSeverity, actorRole, actorId, actorName, displayName, null);
+        this(id, name, text, scenarioType, usedIn, openIssues, highestOpenSeverity, actorRole, actorId, actorName, displayName, null, null);
     }
 }

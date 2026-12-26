@@ -73,10 +73,10 @@ test.describe('Use case reader (#625)', () => {
     await useCase.selectScenario(EXCEPTION);
     await useCase.editStep('Shows a red light');
 
-    const field = page.getByTestId('scenario-step-name').first();
-    await expect(field).toBeFocused();
-    await expect(field).toHaveValue('shows a red light');
-    await scenario.fillStepName(0, 'shows a red cross');
+    const step = page.getByTestId('scenario-step-name').first();
+    await expect(step).toBeFocused();
+    await expect(step).toHaveText('Shows a red light');
+    await scenario.editStepName(0, 'shows a red cross');
     await scenario.saveAndReturn();
 
     await useCase.expectScenario(EXCEPTION);
@@ -89,7 +89,7 @@ test.describe('Use case reader (#625)', () => {
 
     // From the diagram, it comes back to the diagram, drawn from what was saved.
     await useCase.editScenario();
-    await scenario.fillStepName(0, 'shows a red light');
+    await scenario.editStepName(0, 'shows a red light');
     // Save alone stays; the way back is still there.
     await scenario.save();
     await expect(page.getByTestId('scenario-back-to-use-case')).toHaveText('Back to Tap in');
@@ -105,7 +105,7 @@ test.describe('Use case reader (#625)', () => {
     const scenario = new ScenarioEditorPage(page);
     await page.goto(useCaseUrl);
     await useCase.editStep('Taps the card on the reader');
-    await scenario.fillStepName(0, 'waves the card');
+    await scenario.editStepName(0, 'waves the card');
 
     await page.route('**/api/commands/EditScenario', route => route.fulfill({
       status: 409, contentType: 'application/json',
@@ -113,11 +113,11 @@ test.describe('Use case reader (#625)', () => {
     }));
     await page.getByTestId('scenario-save-return').click();
     await expect(page.getByText('This item is being updated. Try again in a moment.')).toBeVisible();
-    await scenario.expectStepName(0, 'waves the card');
+    await scenario.expectStepName(0, 'Waves the card');
 
     page.once('dialog', dialog => dialog.dismiss());
     await page.getByTestId('scenario-back-to-use-case').click();
-    await scenario.expectStepName(0, 'waves the card');
+    await scenario.expectStepName(0, 'Waves the card');
     page.once('dialog', dialog => dialog.accept());
     await page.getByTestId('scenario-back-to-use-case').click();
     await useCase.expectScenario(PRIMARY);
@@ -198,7 +198,7 @@ test.describe('Use case reader (#625)', () => {
     await page.goto(`/projects/${enc}/use-cases/${useCase.id}`);
     await reader.selectScenario(extra.name);
     await reader.editScenario();
-    await scenario.fillStepName(0, `Clerk ${ts} opens the gate`);
+    await scenario.editStepName(0, `Clerk ${ts} opens the gate`);
     await scenario.saveAndReturn();
     // Opened without a step, it still shows which one was changed.
     await expect(page.getByTestId('use-case-scenario-saved')).toBeVisible();

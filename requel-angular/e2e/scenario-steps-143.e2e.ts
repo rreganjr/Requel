@@ -4,9 +4,8 @@ import { createProject, deleteProject, createScenario, deleteScenario, getScenar
 import { ScenarioListPage, ScenarioEditorPage } from './pages/ScenarioEditorPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
 
-// Coverage for #143 (scenario step-state → FormArray) that unit tests only approximate:
-// real CDK drag-reorder, and the native-confirm unsaved-changes guard (dirtyCheckGuard).
-// These must stay green across the FormArray refactor — behavior is unchanged.
+// Coverage for #143 that unit tests only approximate: a real drag with the mouse, and the
+// native-confirm unsaved-changes guard (dirtyCheckGuard).
 
 const PROJECT_NAME = `e2e-scenario-143-${Date.now()}`;
 let scenarioToCleanup: ScenarioFixture | null = null;
@@ -64,15 +63,12 @@ test.describe('Scenario steps — reorder & unsaved guard (#143)', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickScenario(name);
 
-    await editor.addStep();
-    await editor.fillStepName(0, 'Step A');
-    await editor.addStep();
-    await editor.fillStepName(1, 'Step B');
+    await editor.addStep('Step A');
+    await editor.addStep('Step B');
     await editor.save();
 
     await reorderStep(page, 1, 0); // drag Step B above Step A
-    await expect(page.getByTestId('scenario-step-row').nth(0).getByTestId('scenario-step-name'))
-      .toHaveValue('Step B');
+    await editor.expectStepName(0, 'Step B');
     await editor.save();
 
     await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
@@ -82,7 +78,7 @@ test.describe('Scenario steps — reorder & unsaved guard (#143)', () => {
     await page.close();
   });
 
-  test('unsaved inline step edit → Back prompts; cancelling keeps the edit', async ({ adminContext, request }) => {
+  test('unsaved step edit → Back prompts; cancelling keeps the edit', async ({ adminContext, request }) => {
     const name = `e2e-scenario-guard-${Date.now()}`;
     const scenario = await createScenario(request, PROJECT_NAME, name);
     scenarioToCleanup = { ...scenario, name };
@@ -94,12 +90,10 @@ test.describe('Scenario steps — reorder & unsaved guard (#143)', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickScenario(name);
 
-    await editor.addStep();
-    await editor.fillStepName(0, 'Original');
+    await editor.addStep('Original');
     await editor.save();
 
-    // Make an unsaved change (fillStepName tabs out → (blur) → stepsSaveNeeded = true).
-    await editor.fillStepName(0, 'Edited but not saved');
+    await editor.editStepName(0, 'Edited but not saved');
 
     // dirtyCheckGuard uses a native confirm(); cancelling it must keep us on the editor.
     let dialogMessage = '';

@@ -88,4 +88,9 @@ describe('entityRoute (#609)', () => {
     expect(entityNotesParams('Actor')).toBeUndefined();
     expect(entityNotesParams('Project')).toBeUndefined();
   });
+
+  it('#628: opens a scenario and a step at theirs', () => {
+    expect(entityNotesParams('Scenario')).toEqual({ tab: 'notes' });
+    expect(entityNotesParams('Step')).toEqual({ tab: 'notes' });
+  });
 });

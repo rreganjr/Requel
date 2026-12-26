@@ -33,6 +33,7 @@ import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SharedStepChangedException;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.command.DeleteScenarioStepCommand;
 import com.rreganjr.requel.project.command.EditScenarioCommand;
@@ -94,6 +95,11 @@ public class EditScenarioCommandImpl extends EditScenarioStepCommandImpl impleme
 				getStepCommands() != null ? getStepCommands() : java.util.Collections.emptyList());
 		for (int index = 0; index < stepEditCommands.size(); index++) {
 			EditScenarioStepCommand stepCommand = stepEditCommands.get(index);
+			if (stepCommand.isReferenceOnly()) {
+				// #628: only its place in the list is this scenario's; the step is left as it is.
+				stepCommand.setStep(getProjectRepository().get(stepCommand.getStep()));
+				continue;
+			}
 			// disable analysis of the steps as they will get analyzed
 			// when the whole scenario is analyzed.
 			stepCommand.setAnalysisEnabled(false);
@@ -149,6 +155,7 @@ public class EditScenarioCommandImpl extends EditScenarioStepCommandImpl impleme
 		List<Step> droppedSteps = new ArrayList<Step>();
 		if (creating || (getStepCommands() != null)) {
 			List<Step> previousSteps = new ArrayList<Step>(scenarioImpl.getSteps());
+			refuseChangedCopies(stepEditCommands, previousSteps, scenarioImpl);
 			scenarioImpl.getSteps().clear();
 			for (EditScenarioStepCommand executedCommand : stepEditCommands) {
 				Step step = executedCommand.getStep();
@@ -181,6 +188,29 @@ public class EditScenarioCommandImpl extends EditScenarioStepCommandImpl impleme
 			setStepSequenceTargets(scenariosUsing(involved, scenario));
 		} else {
 			setStepSequenceTargets(List.of());
+		}
+	}
+
+	/**
+	 * #628: a new step that takes the place of a shared one was offered because other scenarios keep
+	 * the original. That is checked again here, in the transaction that replaces it: if the step has
+	 * left this scenario, or this is the last scenario that uses it (so replacing it would delete it),
+	 * nothing is saved. A copy whose original is also kept in this scenario replaces nothing.
+	 */
+	private void refuseChangedCopies(List<EditScenarioStepCommand> stepCommands,
+			List<Step> previousSteps, Scenario scenario) {
+		List<Step> steps = stepCommands.stream().map(EditScenarioStepCommand::getStep).toList();
+		for (EditScenarioStepCommand stepCommand : stepCommands) {
+			Step original = stepCommand.getCopiedStep();
+			if (original == null || steps.contains(original)) {
+				continue;
+			}
+			if (!previousSteps.contains(original)) {
+				throw SharedStepChangedException.notInTheScenario(original.getName());
+			}
+			if (!getProjectRepository().isStepUsedByAnotherScenario(original, scenario)) {
+				throw SharedStepChangedException.onlyUsedHere(original.getName());
+			}
 		}
 	}
 

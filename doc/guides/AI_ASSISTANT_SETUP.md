@@ -414,8 +414,8 @@ Open a goal, story, actor, use case, scenario or glossary term. **Review with AI
 - Pressing it while a review of the item is still queued or running follows that review rather
   than starting (and paying for) another.
 
-Steps have no editor of their own (they are edited in the scenario editor), so a step is reviewed
-from an agent or the command line below.
+A step's page has no **Review with AI** button, so a step is reviewed from an agent or the command line
+below.
 
 ### From an agent (MCP)
 

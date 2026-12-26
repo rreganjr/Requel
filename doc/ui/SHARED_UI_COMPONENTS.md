@@ -67,7 +67,8 @@ introduced it.
 | `ReviewFilterComponent` | `app-review-filter` | A list toolbar's review-status filter (a status, or changed since approval), kept in the `review` query parameter; pair with `matchesReviewFilter`. | #501 |
 | `ListState` / `listState()` | — | A project list's filter text, own filters, sort and page, held in the URL. See "Project lists" below. | #632 |
 | `list-return` (util) | — | The way back to a list: `returnToList` for an item's page, `listReturn` to check a list address that came from outside. `carriedListState()` goes on every link inside the page, so its history entries keep the list. | #632, #625 |
-| `use-case-return` (util) | — | The way from a use case to its scenario's editor and back: what the editor's address carries, the check that the scenario is one of the use case's, and the link back. | #625 |
+| `use-case-return` (util) | — | The way from a use case to its scenario's editor and back: what the editor's address carries, the check that the scenario is one of the use case's, and the link back. The same from a scenario to a step's page, which takes the use case along. | #625, #628 |
+| `rebaseForm` (util) | — | Takes what the server has now into a form with unsaved changes: the fields the user left alone get the new values. Says when both changed the same one. | #628 |
 | `EditorActionsComponent` | `app-editor-actions` | The standard Save/Cancel (and friends) action row for editors. | app shell #154/#128 |
 | `BreadcrumbComponent` | `app-breadcrumb` | The top-bar breadcrumb trail resolved from the route. A page whose address doesn't show where it belongs names its `parents` in the route's data (#641). | app shell #154/#128 |
 | `SidebarNavComponent` | `app-sidebar-nav` | The grouped, collapsible project/entity navigation tree. | app shell #154/#128 |
@@ -174,6 +175,12 @@ There are two places for the form:
   the page with `edit` in the URL, so Back leaves it: pass no tabs, and the shell shows `rqEditorBody`.
   Give the route `runGuardsAndResolvers: whenLeavingTheForm` beside `dirtyCheckGuard`, or leaving the form
   won't ask about unsaved changes. Ignore `edit` for someone who can't edit.
+
+**One save for the whole page** (#628, a scenario's steps and details): Save is in the page's header, on every tab. The
+steps are a list of links to records that other scenarios may use, so a row that is only moved or linked is sent as
+its id. Say on the row that it is shared, and edit a shared one on its own page, which lists what the edit changes.
+When the item changes elsewhere, put the unsaved changes on top of it, by field (`rebaseForm`) and by row
+(`rebaseRows` in `features/scenarios/step-sequence.ts`), so that saving again undoes nobody's change.
 
 **A form on each of two tabs** (#631, a project user's details and access): each tab has its own save button and
 its own draft, and a save commits only what is on its tab. Allow one save at a time, since both move the item's

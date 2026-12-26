@@ -67,8 +67,8 @@ test.describe('Story acceptance criteria (#578)', () => {
     await completeCreateWizard(page, /\/api\/commands\/EditScenario/);
     expect((await linked).ok()).toBe(true);
     await expect(page).toHaveURL(/\/scenarios\/[A-Z]{2}-\w{6}$/);
-    const storyRow = page.getByTestId('scenario-referrer-row').filter({ hasText: STORY });
-    await expect(storyRow.getByTestId('scenario-referrer-type')).toHaveText('Story');
+    await page.getByTestId('scenario-editor-tab-used').click();
+    await expect(page.getByTestId('scenario-referrer-row').filter({ hasText: STORY })).toContainText('Story');
 
     // Back on the story, it lists that scenario; add the project's Card declined after it.
     await page.goto(`/projects/${enc}/stories/${storyId}?tab=traceability`);
@@ -84,7 +84,8 @@ test.describe('Story acceptance criteria (#578)', () => {
     // Its order is the story's, and a scenario opens in its own editor.
     await expect(page.getByTestId('story-editor-count-traceability')).toHaveText('2');
     await page.getByTestId('story-scenario-link').nth(1).click();
-    await expect(page.locator('#name')).toHaveValue(DECLINED);
+    await expect(page.getByTestId('scenario-sequence')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(DECLINED);
     await page.goBack();
     await expect(page.getByTestId('story-scenario-row')).toContainText(['Pay for the order', DECLINED]);
     await page.close();

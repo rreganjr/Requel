@@ -43,13 +43,25 @@ export class ScenarioService {
     );
   }
 
-  /** #476: a plain step and the scenarios that use it. */
-  /** #483: the project's plain steps, by name, for the scenario editor's suggestions. */
+  /** #483: the project's plain steps, by name, and how many scenarios use each. */
   listSteps(projectName: string): Promise<StepSummaryDto[]> {
     return firstValueFrom(this.http.get<StepSummaryDto[]>(
       `${this.base}/projects/${encodeURIComponent(projectName)}/steps`));
   }
 
+  /**
+   * #628: what else in the project has a name, or null: names are unique across its steps and scenarios.
+   *
+   * @param id the step or scenario that is to have the name; they share their ids too
+   */
+  async nameTakenBy(projectName: string, name: string, id: number | null): Promise<'step' | 'scenario' | null> {
+    const [steps, scenarios] = await Promise.all([this.listSteps(projectName), this.listScenarios(projectName)]);
+    const wanted = name.trim().toLowerCase();
+    const has = (item: { id: number; name: string }) => item.id !== id && item.name.trim().toLowerCase() === wanted;
+    return steps.some(has) ? 'step' : scenarios.some(has) ? 'scenario' : null;
+  }
+
+  /** #476: a plain step and the scenarios that use it. */
   getStep(projectName: string, stepId: ItemRef): Promise<StepDetailDto> {
     return firstValueFrom(
       this.http.get<StepDetailDto>(`${this.base}/projects/${encodeURIComponent(projectName)}/steps/${stepId}`)

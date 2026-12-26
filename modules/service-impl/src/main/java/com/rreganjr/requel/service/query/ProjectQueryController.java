@@ -85,6 +85,7 @@ import com.rreganjr.requel.project.exception.ReportGenerationException;
 import com.rreganjr.requel.project.NonUserStakeholder;
 import com.rreganjr.requel.service.api.dto.ActorDto;
 import com.rreganjr.requel.service.api.dto.ScenarioDto;
+import com.rreganjr.requel.service.api.dto.ScenarioUseDto;
 import com.rreganjr.requel.service.api.dto.StepDetailDto;
 import com.rreganjr.requel.service.api.dto.StepSummaryDto;
 import com.rreganjr.requel.service.api.dto.UseCaseReadingDto;
@@ -695,8 +696,8 @@ public class ProjectQueryController {
 
     /**
      * GET /api/projects/{name}/steps — the project's plain steps, by name, with how many scenarios
-     * use each (#483). The scenario editor suggests them when a new step is named, so an existing
-     * step can be reused. Scenarios used as steps aren't listed: they have their own list.
+     * use each and their names (#483, #628). Add step in the scenario editor offers them, so that an
+     * existing step is reused. Scenarios used as steps aren't listed: they have their own list.
      */
     @GetMapping("/{name}/steps")
     public ResponseEntity<?> listSteps(@PathVariable String name) {
@@ -775,7 +776,8 @@ public class ProjectQueryController {
                 step.getType() != null ? step.getType().name() : null,
                 step.getUsingScenarios().size(),
                 open.count(), open.highestSeverity(),
-                actorRoleOf(step), actorIdOf(step), actorNameOf(step), StepNames.display(step), keyOf(step));
+                actorRoleOf(step), actorIdOf(step), actorNameOf(step), StepNames.display(step), keyOf(step),
+                step.getUsingScenarios().stream().map(Scenario::getName).sorted().toList());
     }
 
     /**
@@ -810,9 +812,10 @@ public class ProjectQueryController {
 
     /** #476: a step and the scenarios that use it, by name. */
     public static StepDetailDto toStepDetailDto(Step step) {
-        List<EntityReferenceDto> usedIn = step.getUsingScenarios().stream()
-                .map(s -> new EntityReferenceDto("Scenario", s.getId(), s.getName(), keyOf(s)))
-                .sorted(Comparator.comparing(EntityReferenceDto::name))
+        List<ScenarioUseDto> usedIn = step.getUsingScenarios().stream()
+                .map(s -> new ScenarioUseDto("Scenario", s.getId(), s.getName(), keyOf(s),
+                        s.getType() != null ? s.getType().name() : null))
+                .sorted(Comparator.comparing(ScenarioUseDto::name))
                 .toList();
         return new StepDetailDto(step.getId(), step.getVersion(), step.getName(), step.getText(),
                 step.getType() != null ? step.getType().name() : null,

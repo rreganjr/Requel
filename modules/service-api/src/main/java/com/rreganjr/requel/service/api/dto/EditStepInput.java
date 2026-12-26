@@ -34,6 +34,12 @@ import jakarta.validation.constraints.Size;
  * #468: {@code actorRole} says who does the step: PRIMARY_ACTOR (the use case's primary actor),
  * SYSTEM, NAMED (with {@code actorName}, an actor in the project), or NONE when the wording names
  * the actor. With a role, {@code name} is only the action ("ends the room"). Null leaves it as it is.
+ * <p>
+ * #628: an entry with a {@code stepId} and none of the content fields ({@code name}, {@code text},
+ * {@code scenarioTypeName}, {@code actorRole}, {@code actorName}) is a reference: it puts that step or
+ * sub-scenario in its place in the list and writes nothing to it. {@code copyOfStepId} is for a new
+ * step that takes the place of a shared one: the save is refused (409 {@code SHARED_STEP_CHANGED})
+ * when that step has left the scenario or no other scenario uses it any more.
  */
 public record EditStepInput(
     Long stepId,
@@ -43,5 +49,18 @@ public record EditStepInput(
     String scenarioTypeName,
     boolean isScenario,
     String actorRole,
-    String actorName
-) {}
+    String actorName,
+    Long copyOfStepId
+) {
+    /** Without the #628 copy. */
+    public EditStepInput(Long stepId, String name, String text, String scenarioTypeName, boolean isScenario,
+            String actorRole, String actorName) {
+        this(stepId, name, text, scenarioTypeName, isScenario, actorRole, actorName, null);
+    }
+
+    /** #628: whether this only puts an existing step in its place, with nothing to write to it. */
+    public boolean referenceOnly() {
+        return stepId != null && name == null && text == null && scenarioTypeName == null
+                && actorRole == null && actorName == null;
+    }
+}

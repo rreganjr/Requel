@@ -3,10 +3,11 @@ import {
   createProject, deleteProject, createScenario, setScenarioSteps, addIssue, addPosition,
   itemKey,
 } from './fixtures/api-helper';
+import { ScenarioEditorPage } from './pages/ScenarioEditorPage';
 
-// #476 (rc1): a saved step's pencil opens the step's own page, where its issues can be seen and
-// resolved; a row whose step has open issues shows a warning icon (#478: in the pencil's place);
-// Open Issues links step issues.
+// #476: a step's own page, where its issues can be seen and resolved. A row whose step has open issues
+// has a warning triangle that opens them, and Open Issues links them too. Since #628 they are on the
+// page's Notes & issues tab.
 // The issues are added through the API so the test doesn't depend on analysis timing.
 
 const PROJECT_NAME = `e2e-step-page-${Date.now()}`;
@@ -38,17 +39,13 @@ test.describe('Step page (#476)', () => {
     ]);
 
     const rows = page.getByTestId('scenario-step-row');
-    // #478: the triangle takes the pencil's place on a row with open issues.
     const icon = rows.nth(0).getByTestId('scenario-step-issues');
     await expect(icon).toBeVisible();
     await expect(icon).toHaveAttribute('data-severity', 'HIGH');
-    await expect(icon.locator('button')).toHaveAttribute('aria-label', /open issue/);
-    await expect(rows.nth(0).getByTestId('scenario-step-edit')).toHaveCount(0);
+    await expect(icon).toHaveAttribute('aria-label', /Step 1: \d+ open issues?, highest HIGH/i);
 
-    await icon.locator('button').click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${await itemKey(request, PROJECT_NAME, 'steps', stepId)}$`));
-    await expect(page.getByTestId('step-name')).toHaveValue(`Member fills in the form ${ts}`);
-    await expect(page.getByTestId('step-used-in-row')).toHaveCount(1);
+    await icon.click();
+    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${await itemKey(request, PROJECT_NAME, 'steps', stepId)}\\?.*tab=notes`));
 
     const issueItem = page.getByTestId('annotation-issue').filter({ hasText: issueText });
     const positionItem = issueItem.getByTestId('annotation-position').filter({ hasText: 'Leave it as it is' });
@@ -60,6 +57,9 @@ test.describe('Step page (#476)', () => {
     await expect(page.locator('[data-testid="annotation-issue"][data-resolved="true"]', { hasText: issueText }))
       .toBeVisible();
 
+    await page.getByTestId('step-editor-tab-step').click();
+    await expect(page.getByTestId('step-name')).toHaveValue(`Member fills in the form ${ts}`);
+    await expect(page.getByTestId('step-used-in-row')).toHaveCount(1);
     await page.getByTestId('step-name').fill(`Member completes the form ${ts}`);
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/api/commands/EditScenarioStep') && r.status() === 200),
@@ -70,7 +70,7 @@ test.describe('Step page (#476)', () => {
       page.waitForResponse(r => /\/scenarios\/SC-\w{6}$/.test(r.url()) && r.status() === 200),
       page.getByTestId('step-used-in-link').first().click(),
     ]);
-    await expect(rows.nth(0).getByTestId('scenario-step-name')).toHaveValue(`Member completes the form ${ts}`);
+    await expect(rows.nth(0).getByTestId('scenario-step-name')).toHaveText(`Member completes the form ${ts}`);
     // The HIGH issue is resolved; anything left on the step comes from analysis, never HIGH.
     await expect(rows.nth(0).locator('[data-testid="scenario-step-issues"][data-severity="HIGH"]'))
       .toHaveCount(0);
@@ -78,25 +78,22 @@ test.describe('Step page (#476)', () => {
     await page.close();
   });
 
-  test('the step button is disabled while the scenario has unsaved changes', async ({ adminContext, request }) => {
+  test('leaving a scenario with unsaved changes for a step\'s page asks first', async ({ adminContext, request }) => {
     const ts = Date.now();
     const scenario = await createScenario(request, PROJECT_NAME, `e2e-step-page-dirty-${ts}`);
-    await setScenarioSteps(request, scenario, [`Member signs in ${ts}`]);
+    await setScenarioSteps(request, scenario, [`Member signs in ${ts}`, `Member signs out ${ts}`]);
 
     const page = await adminContext.newPage();
-    await Promise.all([
-      page.waitForResponse(r => /\/scenarios\/\d+$/.test(r.url()) && r.status() === 200),
-      page.goto(`/projects/${enc}/scenarios/${scenario.id}`),
-    ]);
-    const row = page.getByTestId('scenario-step-row').nth(0);
-    // #478: analysis may have put an issue on the step, so the row shows the pencil or the
-    // triangle; both follow the same rule.
-    const pencil = row.locator('[data-testid="scenario-step-edit"], [data-testid="scenario-step-issues"]')
-      .locator('button');
-    await expect(pencil).toBeEnabled();
+    const editor = new ScenarioEditorPage(page);
+    await page.goto(`/projects/${enc}/scenarios/${scenario.id}`);
+    await editor.stepAction(editor.stepRows().nth(0), 'Move down');
 
-    await page.getByTestId('scenario-name').fill(`e2e-step-page-dirty-renamed-${ts}`);
-    await expect(pencil).toBeDisabled();
+    page.once('dialog', dialog => dialog.dismiss());
+    await editor.stepAction(editor.stepRows().nth(0), 'Open step page');
+    await editor.expectSteps([`Member signs out ${ts}`, `Member signs in ${ts}`]);
+    page.once('dialog', dialog => dialog.accept());
+    await editor.stepAction(editor.stepRows().nth(0), 'Open step page');
+    await expect(page.getByTestId('step-name')).toHaveValue(`Member signs out ${ts}`);
 
     await page.close();
   });
@@ -115,8 +112,8 @@ test.describe('Step page (#476)', () => {
     ]);
     const row = page.getByRole('row', { name: new RegExp(issueText) });
     await row.getByTestId('open-issue-entity-link').click();
-    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${await itemKey(request, PROJECT_NAME, 'steps', stepId)}$`));
-    await expect(page.getByTestId('step-name')).toHaveValue(`Member pays the fine ${ts}`);
+    await page.waitForURL(new RegExp(`/projects/${enc}/steps/${await itemKey(request, PROJECT_NAME, 'steps', stepId)}\\?tab=notes$`));
+    await expect(page.getByTestId('annotation-issue').filter({ hasText: issueText })).toBeVisible();
 
     await page.close();
   });

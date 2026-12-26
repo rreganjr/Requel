@@ -186,7 +186,8 @@ the same dispatch path, not a second write path.
 - **Allowlist:** project + entity `Edit*`; `Add*/Remove*` association commands;
   `SetPrimaryScenarioOnUseCase`; `EditGoalRelation`; `ConvertStepToScenario`; `Copy*`; entity
   `Delete*`; `EditScenarioStep` (#476), which edits one step in place and so in every scenario
-  that uses it, where `EditScenario` would need every step resent and drops any left out.
+  that uses it. `EditScenario` takes the whole list of steps and drops any left out; a row that has
+  only a `stepId` keeps or links that step as it is, and writes nothing to it (#628).
   `CopyScenarioStep` and `DeleteScenarioStep` stay off; a step is removed from a scenario through
   `EditScenario`; `EditGlossaryTerm`; `EditNonUserStakeholder`; annotation commands (`EditNote`,
   `EditIssue`, …); report commands if desired; `EditSolutionElement`, `MoveSolutionElement` and
