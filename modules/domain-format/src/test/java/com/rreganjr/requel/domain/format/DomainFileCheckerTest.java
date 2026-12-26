@@ -303,6 +303,27 @@ class DomainFileCheckerTest {
 		assertThat(problems).allMatch(problem -> problem.line() > 0);
 	}
 
+	/** #647: answered in writing instead. Projects know it by its id, so it needs one. */
+	@Test
+	void anOpenTextQuestionNeedsAnIdAndNoOptions() throws IOException {
+		String last = "        <question severity=\"MEDIUM\">\n            <text>Do customers need accounts?</text>";
+		String asked = "        <question%s severity=\"MEDIUM\">\n            <text>Who approves refunds?</text>\n            %s\n"
+				+ "        </question>\n";
+		assertThat(problems(example().replace(last, asked.formatted(" id=\"q-refunds\"", "<openText fills=\"STAKEHOLDER_NAME\"/>")
+				+ last))).isEmpty();
+		assertThat(problems(example().replace(last, asked.formatted(" id=\"q-why\"", "<openText/>") + last))).isEmpty();
+
+		String noId = example().replace(last, asked.formatted("", "<openText/>") + last);
+		assertThat(problems(noId)).singleElement().satisfies(problem -> {
+			assertThat(problem.line()).isEqualTo(lineOf(noId, "<text>Who approves refunds?</text>") - 1);
+			assertThat(problem.message()).contains("the open-text question \"Who approves refunds?\" has no id");
+		});
+		assertThat(problems(example().replace(last, asked.formatted(" id=\"q-refunds\"", "<openText fills=\"GOAL_NAME\"/>") + last)))
+				.anySatisfy(problem -> assertThat(problem.message()).contains("GOAL_NAME"));
+		assertThat(problems(example().replace(last, asked.formatted(" id=\"q-refunds\"",
+				"<openText/>\n            <option><text>Yes</text></option>") + last))).as("one or the other").isNotEmpty();
+	}
+
 	@Test
 	void aRefToAnOptionIsReportedAtTheRef() throws IOException {
 		String xml = example().replace("<ref id=\"sc-sign-in\"/>", "<ref id=\"o-guest\"/>");

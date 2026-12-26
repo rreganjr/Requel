@@ -20,29 +20,37 @@
  */
 import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AnnotationService } from '../../core/annotation.service';
-import { AnnotationSubjectDto, IssueDto, STALE_TOOLTIP, SUPPORT_LEVEL_OPTIONS } from '../../models/annotation';
+import { ANSWER_POSITION, AnnotationSubjectDto, IssueDto, STALE_TOOLTIP, SUPPORT_LEVEL_OPTIONS } from '../../models/annotation';
 import { OpenIssueDto } from '../../models/open-issue';
 import { AppTagComponent } from '../../shared/app-tag';
 import { entityFragment, entityNotesParams, entityRoute, entityTypeLabel } from '../../shared/entity-routes';
 import { ErrorStateComponent } from '../../shared/error-state';
 import { LoadingStateComponent } from '../../shared/loading-state';
 import { supportLevelIcon, supportLevelTone } from '../../shared/severity';
+import { IssueAnswerComponent } from './issue-answer';
 
 /** What the panel shows for an issue; each kind has its own template in {@link IssueDiscussionComponent}. */
-export type IssueKind = 'discussion';
+export type IssueKind = 'discussion' | 'open-text';
 
-/** #647 tells a domain's open-text question apart here, and adds its template to the panel's switch. */
-export function issueKind(_issue: IssueDto): IssueKind {
-  return 'discussion';
+/** #647: a domain's open-text question is answered here; every other issue is for reading. */
+export function issueKind(issue: IssueDto): IssueKind {
+  return issue.positions.some(p => p.positionType === ANSWER_POSITION) ? 'open-text' : 'discussion';
+}
+
+/** #647: what people added to an open-text question, beside the answer and the way to set it aside it came with. */
+function addedTo(issue: IssueDto): IssueDto {
+  return { ...issue, positions: issue.positions.filter(p => p.arguments.length > 0
+    || (p.positionType !== ANSWER_POSITION && p.positionType !== 'IgnorePosition')) };
 }
 
 /**
  * #622: an open issue's discussion, shown under its row on Open Issues: who raised it, the positions
  * taken and the arguments for and against each. It is for reading; positions, arguments and the
- * resolution are added on the item's own page, which it links to.
+ * resolution are added on the item's own page, which it links to. A domain's open-text question is the
+ * exception: it is answered here (#647).
  *
  * The read returns every annotation on the item, so it is made when the panel opens and not before.
  */
@@ -50,7 +58,7 @@ export function issueKind(_issue: IssueDto): IssueKind {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-issue-discussion',
   standalone: true,
-  imports: [NgTemplateOutlet, RouterLink, AppTagComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [NgTemplateOutlet, RouterLink, IssueAnswerComponent, AppTagComponent, ErrorStateComponent, LoadingStateComponent],
   template: `
     <section #panel class="discussion" tabindex="-1" [id]="panelId()" [attr.aria-labelledby]="panelId() + '-title'"
              [attr.aria-busy]="state() === 'loading'" data-testid="issue-discussion">
@@ -91,6 +99,15 @@ export function issueKind(_issue: IssueDto): IssueKind {
             @switch (kind(issue)) {
               @case ('discussion') {
                 <ng-container [ngTemplateOutlet]="positions" [ngTemplateOutletContext]="{ $implicit: issue }" />
+              }
+              @case ('open-text') {
+                <app-issue-answer [projectName]="projectName()" [issue]="issue" [(text)]="answer" (answered)="answered.emit($event)"
+                                  (overtaken)="gone.emit($event)" />
+                @if (added(issue); as discussed) {
+                  @if (discussed.positions.length) {
+                    <ng-container [ngTemplateOutlet]="positions" [ngTemplateOutletContext]="{ $implicit: discussed }" />
+                  }
+                }
               }
             }
           }
@@ -169,13 +186,18 @@ export class IssueDiscussionComponent {
   readonly followed = output<void>();
   /** The discussion is showing, or the reason it isn't. */
   readonly settled = output<void>();
-  /** The issue was resolved or removed since the list was loaded. */
-  readonly gone = output<void>();
+  /** The issue was resolved or removed since the list was loaded, with the reason when there is one to show. */
+  readonly gone = output<string | null>();
+  /** #647: the question was answered here, with what to say about it. */
+  readonly answered = output<string>();
 
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   readonly state = signal<'loading' | 'failed' | 'ready'>('loading');
   readonly detail = signal<IssueDto | null>(null);
   readonly kind = issueKind;
+  readonly added = addedTo;
+  /** #647: an answer being written to this issue; the discussion may load again meanwhile. */
+  readonly answer = linkedSignal({ source: computed(() => this.issue().issueId), computation: () => '' });
   readonly staleText = STALE_TOOLTIP;
 
   readonly route = computed(() => {
@@ -217,7 +239,7 @@ export class IssueDiscussionComponent {
     }
     if (load !== this.latest) return;
     if (!found) {
-      this.gone.emit();
+      this.gone.emit(null);
       return;
     }
     this.detail.set(found);

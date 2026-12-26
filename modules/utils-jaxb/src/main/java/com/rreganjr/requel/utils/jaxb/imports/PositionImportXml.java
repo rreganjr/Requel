@@ -84,6 +84,16 @@ public class PositionImportXml {
     @XmlAttribute(name = "domainScenarioName")
     private String domainScenarioName;
 
+    /** #647: answerDomainQuestionPosition. */
+    @XmlAttribute(name = "questionRef")
+    private String questionRef;
+
+    @XmlAttribute(name = "fills")
+    private String fills;
+
+    @XmlAttribute(name = "itemKey")
+    private String itemKey;
+
     @XmlElementWrapper(name = "arguments", namespace = "http://www.rreganjr.com/requel")
     @XmlElement(name = "argument", namespace = "http://www.rreganjr.com/requel")
     private List<ArgumentImportXml> arguments = new ArrayList<>();
@@ -100,6 +110,9 @@ public class PositionImportXml {
     public Integer getDomainVersion() { return domainVersion; }
     public String getOptionRef() { return optionRef; }
     public String getDomainScenarioName() { return domainScenarioName; }
+    public String getQuestionRef() { return questionRef; }
+    public String getFills() { return fills; }
+    public String getItemKey() { return itemKey; }
     public String getActorRole() { return actorRole; }
     public String getActorName() { return actorName; }
     public String getUseCaseName() { return useCaseName; }

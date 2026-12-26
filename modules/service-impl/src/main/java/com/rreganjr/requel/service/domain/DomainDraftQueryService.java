@@ -139,7 +139,8 @@ public class DomainDraftQueryService {
 						questions(option.questions(), items, last), option.ref()));
 			}
 			dtos.add(new DomainQuestionDto(id, question.text() == null ? "" : question.text(),
-					question.severity() == null ? "MEDIUM" : question.severity(), options));
+					question.severity() == null ? "MEDIUM" : question.severity(), options, question.openText() != null,
+					question.openText() == null ? null : question.openText().fills()));
 		}
 		return dtos;
 	}

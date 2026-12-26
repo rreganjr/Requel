@@ -56,6 +56,7 @@ import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
 import com.rreganjr.requel.domain.format.DomainContent.Item;
+import com.rreganjr.requel.domain.format.DomainContent.OpenText;
 import com.rreganjr.requel.domain.format.DomainContent.Option;
 import com.rreganjr.requel.domain.format.DomainContent.Question;
 import com.rreganjr.requel.domain.format.DomainContent.Relation;
@@ -319,6 +320,7 @@ public final class DomainDocument {
 			}
 			String place = path + "q" + (questions.size() + 1);
 			List<Option> options = new ArrayList<>();
+			Element openText = child(element, "openText");
 			for (Element option : children(element)) {
 				if ("option".equals(option.getLocalName())) {
 					String optionPlace = place + "/o" + (options.size() + 1);
@@ -332,7 +334,8 @@ public final class DomainDocument {
 							questions(option, optionPlace + "/")));
 				}
 			}
-			questions.add(new Question(id(element), text(element, "text"), attribute(element, "severity"), options));
+			questions.add(new Question(id(element), text(element, "text"), attribute(element, "severity"), options,
+					openText == null ? null : new OpenText(attribute(openText, "fills"))));
 		}
 		return questions;
 	}
@@ -621,6 +624,10 @@ public final class DomainDocument {
 			setAttribute(element, "id", question.id());
 			setAttribute(element, "severity", question.severity());
 			append(element, "text").setTextContent(clean(question.text()).trim());
+			if (question.openText() != null) {
+				setAttribute(append(element, "openText"), "fills", question.openText().fills());
+				continue; // it has no answers to choose from
+			}
 			for (Option option : question.options()) {
 				Element answer = append(element, "option");
 				setAttribute(answer, "id", option.id());

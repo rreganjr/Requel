@@ -68,6 +68,15 @@ describe('DomainPreviewComponent (#644)', () => {
     expect(find('domain-option-31')?.textContent).toContain('Adds nothing.');
   });
 
+  it('says that a question is answered in writing, and what for (#647)', async () => {
+    const written = (id: number, fills: 'STAKEHOLDER_NAME' | null) => ({ id, text: 'Who approves refunds?', severity: 'LOW' as const, options: [], openText: true, fills });
+    const { el, find, click } = await open(webDomain({ questions: [written(40, null), written(41, 'STAKEHOLDER_NAME')] }), '/preview?tab=questions');
+    expect(find('domain-question-40-open-text')?.textContent?.trim()).toBe('Answered in your own words.');
+    await click(find('domain-pick-41'));
+    expect(find('domain-question-41-open-text')?.textContent).toContain('can name a stakeholder to add');
+    await expectNoAxeViolations(el);
+  });
+
   it('keeps the tab in the URL, and moves between the two with the arrow keys', async () => {
     const { find, harness } = await open();
     find('domain-tab-items')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  #647: a domain that asks two questions answered in writing: one whose answer names a stakeholder, and one
+  whose answer is only kept.
+-->
+<domain xmlns="http://www.rreganjr.com/requel" key="e2e-domain-647" version="1">
+    <name>E2E Open Text Domain</name>
+    <questions>
+        <question id="q-refunds" severity="MEDIUM">
+            <text>Who approves refunds?</text>
+            <openText fills="STAKEHOLDER_NAME"/>
+        </question>
+        <question id="q-different" severity="LOW">
+            <text>What makes this shop different?</text>
+            <openText/>
+        </question>
+    </questions>
+</domain>

@@ -96,6 +96,7 @@ export class DomainQuestionListComponent {
     return placedQuestions(this.store.content()!.questions).map(({ question, depth, raisedBy }) => ({
       question, depth, type: ANSWER_TYPE_LABELS[answerTypeOf(question)],
       about: raisedBy ? `Follow-up for ${raisedBy.text || 'an answer with no text yet'}`
+        : question.openText ? (question.openText.fills ? 'Can fill a stakeholder name' : 'The answer is kept with the question')
         : `${question.options.length} ${question.options.length === 1 ? 'answer' : 'answers'}`,
       problems: problems.filter(p => p.questionId === question.id).map(p => p.message),
     }));

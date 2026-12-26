@@ -45,6 +45,7 @@ import com.rreganjr.requel.project.DomainOption;
 import com.rreganjr.requel.project.DomainQuestion;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition;
 import com.rreganjr.requel.project.impl.ApplyDomainOptionPosition;
 import com.rreganjr.requel.project.impl.UseDomainStepsPosition;
 
@@ -53,13 +54,17 @@ import com.rreganjr.requel.project.impl.UseDomainStepsPosition;
  * {@link ApplyDomainOptionPosition} per option, and an Ignore position for a question that doesn't
  * apply. #516 raises a domain's first questions through it; applying an option raises its
  * follow-on questions. #581 raises, on a project scenario whose steps differ from the domain's, the
- * question whether to use the domain's steps.
+ * question whether to use the domain's steps. #647: an open-text question gets one
+ * {@link AnswerDomainQuestionPosition} in place of the options.
  */
 @Component
 public class DomainQuestionRaiser {
 
 	/** The Ignore position's text. */
 	public static final String IGNORE_TEXT = "This question doesn't apply to this project.";
+
+	/** #647: an open-text position's text until it is answered, when it becomes the answer. */
+	public static final String ANSWER_TEXT = "Answer in your own words.";
 
 	/** #581: the Keep position's text on a differing-steps issue. */
 	public static final String KEEP_STEPS_TEXT = "Keep this scenario's steps.";
@@ -81,7 +86,8 @@ public class DomainQuestionRaiser {
 
 	/**
 	 * Raise {@code question} on {@code project}, unless an issue on the project already offers one
-	 * of its options (open or resolved): a question is raised once per project.
+	 * of its options (open or resolved): a question is raised once per project. #647: an open-text
+	 * question is known by its id.
 	 *
 	 * @return the new issue, or null when the question was raised before
 	 */
@@ -95,7 +101,8 @@ public class DomainQuestionRaiser {
 				refs.add(option.getOptionRef());
 			}
 		}
-		if (raisedBefore(project, domain.getKey(), refs)) {
+		if (question.isOpenText() ? raisedBefore(project, domain.getKey(), "domain_question_ref",
+				List.of(question.getQuestionRef())) : raisedBefore(project, domain.getKey(), "domain_option_ref", refs)) {
 			return null;
 		}
 		project = EntityProxyInterceptor.unwrap(annotationRepository.get(project));
@@ -113,6 +120,10 @@ public class DomainQuestionRaiser {
 		User author = EntityProxyInterceptor.unwrap(annotationRepository.get(by));
 		Issue managed = EntityProxyInterceptor.unwrap(annotationRepository.get(issue));
 		List<PositionImpl> positions = new ArrayList<>();
+		if (question.isOpenText()) {
+			positions.add(new AnswerDomainQuestionPosition(ANSWER_TEXT, author, domain.getKey(),
+					domain.getDomainVersion(), question.getQuestionRef(), question.getAnswerField()));
+		}
 		for (DomainOption option : options) {
 			positions.add(new ApplyDomainOptionPosition(option.getText(), author, domain.getKey(),
 					domain.getDomainVersion(), option.getOptionRef()));
@@ -177,8 +188,8 @@ public class DomainQuestionRaiser {
 		return annotationRepository.get(issue);
 	}
 
-	/** Whether an issue on the project already has a position for one of the options. */
-	private boolean raisedBefore(Project project, String domainKey, List<String> refs) {
+	/** Whether an issue on the project already has a position with one of the refs in {@code column}. */
+	private boolean raisedBefore(Project project, String domainKey, String column, List<String> refs) {
 		if (refs.isEmpty()) {
 			return false;
 		}
@@ -186,7 +197,7 @@ public class DomainQuestionRaiser {
 				+ " JOIN position_issue pi ON pi.position_id = p.id"
 				+ " JOIN annotations a ON a.id = pi.issue_id"
 				+ " WHERE a.grouping_object_id = :project AND p.domain_key = :key"
-				+ " AND p.domain_option_ref IN (:refs)")
+				+ " AND p." + column + " IN (:refs)")
 				.setParameter("project", project.getId()).setParameter("key", domainKey)
 				.setParameter("refs", refs).getSingleResult();
 		return count.longValue() > 0;

@@ -190,7 +190,8 @@ public class DomainQueryService {
 					option.getOptionRef()));
 		}
 		return new DomainQuestionDto(question.getId(), question.getText(),
-				question.getSeverity().name(), options);
+				question.getSeverity().name(), options, question.isOpenText(),
+				question.getAnswerField() == null ? null : question.getAnswerField().name());
 	}
 
 	private DomainEntitiesDto group(List<ProjectOrDomainEntity> entities) {

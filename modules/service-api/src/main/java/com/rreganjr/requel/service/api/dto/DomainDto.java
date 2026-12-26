@@ -103,13 +103,22 @@ public record DomainDto(
      * A question and its options.
      *
      * @param severity LOW, MEDIUM or HIGH
+     * @param openText whether it is answered in writing instead, with no options (#647)
+     * @param fills    what a written answer fills in an item offered for review: STAKEHOLDER_NAME, or
+     *                 null when it is only kept with the question
      */
     public record DomainQuestionDto(
             Long id,
             String text,
             String severity,
-            List<DomainOptionDto> options
+            List<DomainOptionDto> options,
+            boolean openText,
+            String fills
     ) {
+        /** One answered with an option. */
+        public DomainQuestionDto(Long id, String text, String severity, List<DomainOptionDto> options) {
+            this(id, text, severity, options, false, null);
+        }
     }
 
     /**

@@ -245,7 +245,9 @@ public class DomainExporter {
 								.filter(java.util.Objects::nonNull).toList(),
 						questions(raised, members, taken)));
 			}
-			content.add(new DomainContent.Question(id, question.getText(), question.getSeverity().name(), options));
+			content.add(new DomainContent.Question(id, question.getText(), question.getSeverity().name(), options,
+					!question.isOpenText() ? null : new DomainContent.OpenText(
+							question.getAnswerField() == null ? null : question.getAnswerField().name())));
 		}
 		return content;
 	}

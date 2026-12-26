@@ -26,6 +26,16 @@ import { answerTypeOf, answersAdding, draftItemName, newDraftId, newDraftItem, n
 describe('a domain draft\'s content (#646)', () => {
   const content = () => shopDraft().content;
 
+  it('has a question answered in writing, which adds nothing and is only kept at first (#647)', () => {
+    const question = newDraftQuestion('TEXT');
+    expect(question).toMatchObject({ options: [], openText: { fills: null } });
+    expect(answerTypeOf(question)).toBe('TEXT');
+    expect(newDraftQuestion('CHOICE').openText).toBeNull();
+    const all = { ...content(), questions: [...content().questions, question] };
+    expect(withQuestion(withoutItem(all, 'a-provider'), question.id, q => ({ ...q, text: 'Who?' })).questions.at(-1))
+      .toEqual({ ...question, text: 'Who?' });
+  });
+
   it('has as starter items the ones no answer adds, also not a follow-up\'s', () => {
     expect(starterItems(content()).map(i => i.id)).toEqual(['g-sell', 'a-customer', 'u-pay', 's-pay', 'e-shop', 'e-web', 'r-buys']);
     expect(answersAdding(content(), 'g-pci').map(a => a.option.text)).toEqual(['Hosted checkout', 'No']);

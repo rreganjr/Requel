@@ -1073,6 +1073,62 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(imported.getDomainScenarioName()).isEqualTo("Pay for an order");
 	}
 
+	/** #647: a written answer round-trips with its question, what it fills and the item it filled. */
+	@Test
+	@Transactional
+	void answerDomainQuestionPositionRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(originalProject);
+		issueCommand.setText("Who approves refunds? " + ts);
+		com.rreganjr.requel.annotation.Issue issue = com.rreganjr.repository.jpa.EntityProxyInterceptor
+				.unwrap(commandHandler.execute(issueCommand).getIssue());
+		issue = entityManager.find(com.rreganjr.requel.annotation.impl.IssueImpl.class, issue.getId());
+		com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition answer =
+				new com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition("Customer Operations",
+						entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, projectUser.getId()),
+						"web-shop", 2, "q-refunds", com.rreganjr.requel.project.DomainAnswerField.STAKEHOLDER_NAME);
+		answer.setItemKey("SH-7Q2K9M");
+		entityManager.persist(answer);
+		answer.getIssues().add(issue);
+		issue.getPositions().add(answer);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<answerDomainQuestionPosition ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Answer " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition imported = reimported
+				.getAnnotations().stream().map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Who approves refunds? " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no AnswerDomainQuestionPosition imported"));
+		assertThat(imported.getText()).isEqualTo("Customer Operations");
+		assertThat(imported.getDomainKey()).isEqualTo("web-shop");
+		assertThat(imported.getDomainVersion()).isEqualTo(2);
+		assertThat(imported.getQuestionRef()).isEqualTo("q-refunds");
+		assertThat(imported.getAnswerField())
+				.isEqualTo(com.rreganjr.requel.project.DomainAnswerField.STAKEHOLDER_NAME);
+		assertThat(imported.getItemKey()).isEqualTo("SH-7Q2K9M");
+	}
+
 	/** #468: the two new positions round-trip with what they change. */
 	@Test
 	@Transactional

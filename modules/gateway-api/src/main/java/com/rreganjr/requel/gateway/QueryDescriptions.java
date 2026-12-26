@@ -76,7 +76,9 @@ public final class QueryDescriptions {
     public static final String GET_DOMAIN = "Reads one domain by its key (from listDomains):"
             + " its base set (the entities no option adds, by type, each with its text and tags; a"
             + " goal tagged constraint is a constraint) and its questions as a tree, each option"
-            + " with the entities it adds and the questions it raises. A domain is browse-only; no"
+            + " with the entities it adds and the questions it raises. A question with openText has no"
+            + " options: it is answered in writing, and fills names the field its answer can fill in a"
+            + " new item (STAKEHOLDER_NAME). A domain is browse-only; no"
             + " project tool reads or changes it.";
 
     /** #514. */

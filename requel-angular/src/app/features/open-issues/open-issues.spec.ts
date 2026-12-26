@@ -23,6 +23,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Params, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
+import { By } from '@angular/platform-browser';
+import { IssueDiscussionComponent } from './issue-discussion';
 import { OpenIssuesComponent } from './open-issues';
 import { FakeListRoute } from '../../shared/testing/list-route';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
@@ -411,6 +413,19 @@ describe('OpenIssuesComponent', () => {
       expect(text('bulk-count')).toBe('1 selected');
       expect(document.activeElement).toBe(at('data-table-search'));
     });
+  });
+
+  it('says what an answer did, and lists what is still open (#647)', async () => {
+    await load();
+    await open(1);
+    fixture.debugElement.query(By.directive(IssueDiscussionComponent)).componentInstance.answered.emit('Answer saved.');
+    await settle();
+    listRequest().flush(ISSUES.slice(1));
+    await settle();
+    expect(text('open-issues-notice')).toBe('Answer saved.');
+    expect(shown()).toEqual([2, 3, 4]);
+    expect(route.query).toEqual({});
+    expect(document.activeElement).toBe(at('data-table-search'));
   });
 
   describe('a link to an issue', () => {

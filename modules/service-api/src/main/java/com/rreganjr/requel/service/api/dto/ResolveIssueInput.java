@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.service.api.dto;
 
+import com.rreganjr.requel.project.command.AnswerDomainQuestionCommand;
+import com.rreganjr.requel.service.api.AllowedValues;
 import com.rreganjr.requel.service.api.CommandDescription;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -28,6 +30,9 @@ import jakarta.validation.constraints.NotNull;
  * Input DTO for resolving an issue by choosing one of its positions.
  * The correct ResolveIssueCommand subtype is selected at runtime based on
  * the concrete position type loaded from the database.
+ *
+ * @param answer the answer to a domain's open-text question (#647); null for any other position
+ * @param answerItem what to do with the item that answer names, or null to save the answer only
  */
 @CommandDescription(value = "Resolves the issue issueId by accepting one of its positions, positionId (an"
         + " issue's positions come from getAnnotations or getOpenIssues, each with a positionType)."
@@ -44,19 +49,29 @@ import jakarta.validation.constraints.NotNull;
         + " the name has changed since it was proposed or the action is another step's name;"
         + " AddActorToUseCasePosition adds an actor to a use case; AddWordToDictionaryPosition"
         + " adds the word to the project's dictionary; AddActorPosition adds the phrase as an actor"
-        + " in the entities the issue is on; AddGlossaryTermPosition adds it to the glossary."
+        + " in the entities the issue is on; AddGlossaryTermPosition adds it to the glossary;"
+        + " AnswerDomainQuestionPosition answers a domain's open-text question with answer, which it"
+        + " needs, and, when the position's domainAnswer has a fills, can add the item the answer names"
+        + " (answerItem ADD) or link the one the project has of that name (answerItem LINK); leave"
+        + " answerItem out to save the answer only. No other position takes answer or answerItem."
         + " Needs Annotation[Edit] on the project, plus Edit on what the position changes. A"
         + " position that isn't one of the issue's, or an issue in another project, is refused."
-        + " Resolving an issue that is already resolved records the new position.",
+        + " Resolving an issue that is already resolved records the new position; a written answer is"
+        + " refused then.",
         authorization = "Annotation[Edit], plus Edit on what the accepted position changes:"
                 + " ChangeSpellingPosition and RewriteNamePosition, every entity the issue is on;"
                 + " AddActorPosition,"
                 + " Actor[Edit]; AddGlossaryTermPosition, GlossaryTerm[Edit]; MergeStepsPosition,"
                 + " MergeAllStepsPosition and SetStepActorPosition, Scenario[Edit]; AddActorToUseCasePosition,"
-                + " Actor[Edit]")
+                + " Actor[Edit]; AnswerDomainQuestionPosition with an answerItem, Stakeholder[Edit]")
 public record ResolveIssueInput(
         @NotBlank String projectName,
         @NotNull Long issueId,
-        @NotNull Long positionId
+        @NotNull Long positionId,
+        String answer,
+        @AllowedValues(AnswerDomainQuestionCommand.Item.class) String answerItem
 ) {
+    public ResolveIssueInput(String projectName, Long issueId, Long positionId) {
+        this(projectName, issueId, positionId, null, null);
+    }
 }

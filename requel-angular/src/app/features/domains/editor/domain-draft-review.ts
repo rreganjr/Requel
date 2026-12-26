@@ -22,7 +22,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { Router, RouterLink } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
 import { DomainService } from '../../../core/domain.service';
-import { AffectedAnswer, AnswerDecision, ChangeAction, DomainDraftReviewDto, ItemChange, QuestionChange, draftItemType }
+import { AffectedAnswer, AnswerDecision, ChangeAction, DomainDraftReviewDto, ItemChange, QuestionChange, draftItemType, placedQuestions }
   from '../../../models/domain-draft';
 import { AppTagComponent } from '../../../shared/app-tag';
 import { ErrorStateComponent } from '../../../shared/error-state';
@@ -219,11 +219,23 @@ export class DomainDraftReviewComponent {
     return parts.filter(Boolean).join(' ');
   }
 
+  /** #647: whether it is answered in writing, and what for. */
+  private aboutOpenText(question: QuestionChange): string {
+    if (question.action === 'REMOVED') return '';
+    const openText = placedQuestions(this.review()!.draft.content.questions).find(p => p.question.id === question.id)?.question.openText;
+    const typeChanged = question.fields.includes('answer type');
+    if (!openText) return typeChanged ? 'It has answers to choose from now.' : '';
+    const use = openText.fills ? 'can fill a stakeholder’s name' : 'is only kept with the question';
+    return question.action === 'ADDED' || typeChanged ? `It’s answered in writing, and the answer ${use}.`
+      : question.fields.includes('use of the answer') ? `Its answer ${use} now.` : '';
+  }
+
   aboutQuestion(question: QuestionChange): string[] {
     const lines = [
       question.previousText ? `Was “${question.previousText}”.` : '',
       question.fields.includes('severity') ? 'Its severity changed.' : '',
       question.fields.includes('place') ? 'Another answer raises it now, or none.' : '',
+      this.aboutOpenText(question),
     ];
     for (const answer of question.answers) {
       const adds = answer.adds.length > 0 ? ` adds ${answer.adds.join(', ')}` : '';

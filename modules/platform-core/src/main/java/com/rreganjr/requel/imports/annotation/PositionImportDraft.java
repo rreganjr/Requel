@@ -46,6 +46,10 @@ public class PositionImportDraft {
     private final String optionRef;
     /** #581: useDomainStepsPosition's domain scenario (with domainKey and domainVersion). */
     private final String domainScenarioName;
+    /** #647: answerDomainQuestionPosition's question, what its answer fills and the item it filled. */
+    private final String questionRef;
+    private final String fills;
+    private final String itemKey;
     private final Set<String> argumentExternalIds;
     private final java.util.List<ArgumentDraft> arguments;
 
@@ -66,6 +70,9 @@ public class PositionImportDraft {
         this.domainVersion = builder.domainVersion;
         this.optionRef = builder.optionRef;
         this.domainScenarioName = builder.domainScenarioName;
+        this.questionRef = builder.questionRef;
+        this.fills = builder.fills;
+        this.itemKey = builder.itemKey;
         this.argumentExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.argumentExternalIds));
         this.arguments = java.util.List.copyOf(builder.arguments);
     }
@@ -142,6 +149,18 @@ public class PositionImportDraft {
         return domainScenarioName;
     }
 
+    public String getQuestionRef() {
+        return questionRef;
+    }
+
+    public String getFills() {
+        return fills;
+    }
+
+    public String getItemKey() {
+        return itemKey;
+    }
+
     public Set<String> getArgumentExternalIds() {
         return argumentExternalIds;
     }
@@ -169,6 +188,9 @@ public class PositionImportDraft {
         private Integer domainVersion;
         private String optionRef;
         private String domainScenarioName;
+        private String questionRef;
+        private String fills;
+        private String itemKey;
         private Set<String> argumentExternalIds = new HashSet<>();
         private java.util.List<ArgumentDraft> arguments = new java.util.ArrayList<>();
 
@@ -219,6 +241,18 @@ public class PositionImportDraft {
         }
         public Builder domainScenarioName(String domainScenarioName) {
             this.domainScenarioName = domainScenarioName; return this;
+        }
+
+        public Builder questionRef(String questionRef) {
+            this.questionRef = questionRef; return this;
+        }
+
+        public Builder fills(String fills) {
+            this.fills = fills; return this;
+        }
+
+        public Builder itemKey(String itemKey) {
+            this.itemKey = itemKey; return this;
         }
         public Builder argumentExternalIds(Set<String> ids) {
             if (ids != null) this.argumentExternalIds.addAll(ids);

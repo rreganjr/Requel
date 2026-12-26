@@ -125,13 +125,30 @@
   <xs:complexType name="domainQuestion">
     <xs:sequence>
       <xs:element name="text" type="xs:string" form="qualified"/>
-      <xs:element name="option" type="tns:domainOption" form="qualified" maxOccurs="unbounded"/>
+      <xs:choice>
+        <xs:element name="option" type="tns:domainOption" form="qualified" maxOccurs="unbounded"/>
+        <!-- #647: instead of options, the question is answered in writing. It needs an id. -->
+        <xs:element name="openText" type="tns:domainOpenText" form="qualified"/>
+      </xs:choice>
     </xs:sequence>
     <xs:attribute name="severity" type="tns:issueSeverity" use="required"/>
     <!-- #646: names the question across versions, as an option's id names it. The domain editor
          gives every question one. -->
     <xs:attribute name="id" type="xs:ID" use="optional"/>
   </xs:complexType>
+
+  <!-- #647: how a written answer is used. It is always kept with the question. With fills, whoever
+       answers is also offered a project item with that field filled, to review before it is added. -->
+  <xs:complexType name="domainOpenText">
+    <xs:attribute name="fills" type="tns:domainAnswerField" use="optional"/>
+  </xs:complexType>
+
+  <xs:simpleType name="domainAnswerField">
+    <xs:restriction base="xs:string">
+      <!-- the name of a stakeholder without an account -->
+      <xs:enumeration value="STAKEHOLDER_NAME"/>
+    </xs:restriction>
+  </xs:simpleType>
 
   <!-- An option: the entities it adds, by the id of their element above, and the questions it
        raises. -->

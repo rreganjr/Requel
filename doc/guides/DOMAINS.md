@@ -31,6 +31,7 @@ a project export.
   question").
 - **Options:** the answers to a question. Each lists the entities it **adds** (its bundle) and the
   follow-on questions it raises. An entity can be in more than one option's bundle.
+- **Open text:** a question can be answered in writing instead of with an option (2.3).
 - **Constraints:** a goal tagged `constraint`. There is no separate constraint element.
 
 ## The format, element by element
@@ -136,6 +137,25 @@ keys and start as drafts.
 | `id` attribute (optional) | Names the question across versions, as an option's `id` names it: unique in the file, and at most 100 characters. The app's editor gives every question one. (#646) |
 | `<text>` | The question. |
 | `<option>` (one or more) | The answers. |
+| `<openText>` instead of options (2.3) | The question is answered in writing. The `id` is then required: it is what projects know the question by. |
+
+### `<openText>`
+
+The answer is always kept with the question in the project. With `fills` it can also fill a field of
+a project item, which whoever answers sees before it is added:
+
+| Part | Meaning |
+|---|---|
+| `fills` attribute (optional) | `STAKEHOLDER_NAME`: the answer is the name of a stakeholder without an account. There are no other values yet. |
+
+```xml
+<question id="q-refunds" severity="MEDIUM">
+    <text>Who approves refunds?</text>
+    <openText fills="STAKEHOLDER_NAME"/>
+</question>
+```
+
+It raises no follow-on questions, but an option can raise it as one.
 
 ### `<option>`
 
@@ -311,7 +331,8 @@ applies, without a server, and prints `FILE:LINE: message` for each problem (exi
 | A ref to an option's `id` | `the option "…" adds the option 'ID'` |
 | A use case with no primary actor | `the use case 'ID' has no primaryActorRef` |
 | A step with a named actor that its use case doesn't have | `the step 'ID' names the actor 'ID', which the use case 'ID' … neither has as its primary actor nor lists in its actors` (at the step's `actorRef`). A step whose `actorRole` is `NAMED` must name the primary actor or one of the `<actors>` of every use case that reaches its scenario; otherwise a project started from the domain gets an "actor … is not associated to the use case" issue on the step. (#609) |
-| A question with no options | `the question "…" has no options` |
+| A question with neither options nor `<openText>` | `the question "…" has no options` |
+| An open-text question with no `id` | `the open-text question "…" has no id` |
 | A question or an option with no text | `a question has no text`, `an option of the question "…" has no text` |
 | A question's or an option's `id` over 100 characters | `an option has an id longer than 100 characters` |
 | A follow-on cycle | `the question "…" is raised again further down its own branch (first asked on line N)`: a question whose text an enclosing question on the same branch already asks. An interactive Q&A would ask it forever. The same question on another branch is fine. |
@@ -357,6 +378,26 @@ Choosing an option resolves the issue and:
 Choosing the same option again changes nothing. It needs `Edit` on each kind of entity the option
 adds, as well as on annotations, and without it nothing changes.
 
+### In writing
+
+An open-text question has one position for the answer, and the Ignore position. It is answered in the
+project's Open Issues, where the question opens to a box for it (#647), or with the `ResolveIssue`
+command's `answer` (at most 4000 characters). The answer becomes the position's text, and the issue is
+resolved with it.
+
+When the question's answer fills a stakeholder's name, **Save answer & add stakeholder** also adds that
+stakeholder, and **Save answer only** doesn't. If the project already has a stakeholder without an account of that
+name, it is shown and linked instead, so there is never a second. In the command that is `answerItem`:
+`ADD`, `LINK`, or nothing. Adding or linking needs `Edit` on stakeholders as well as on annotations; without
+it only the answer can be saved. It all happens or none of it does: if the stakeholder can't be added, the question
+stays open.
+
+The question is raised once per project, known by the domain's key and the question's `id`. It keeps the
+words and the use it had in the version it was raised from, so it can still be answered after a later
+version changes or drops it. A project's export has the answer and the key of the stakeholder it named.
+
+### After a new version
+
 If a later version of the domain has been loaded since the question was raised, the option is
 taken from the loaded version: by its `id`, or, for an option without one, by its place in the
 file, provided the question's and the option's text are unchanged. Otherwise choosing it is
@@ -391,7 +432,7 @@ kind of entity the base set adds.
 
 The project's domains are part of its XML export (`<appliedDomains>`). A project imported into a
 server that doesn't have one of its domains keeps the record and shows the domain as not loaded;
-its questions can be answered once an administrator loads the domain.
+its questions with options can be answered once an administrator loads the domain.
 
 ### Hiding a domain
 
@@ -409,9 +450,10 @@ published version stays in use, and nobody else sees the draft.
 - **Details** holds the name and description. The key can't change.
 - **Starter items** are the base set: what every project gets.
 - **Questions** holds the question tree. A question is **Yes / No**, which is a question with exactly
-  the two options "Yes" and "No", or **Multiple choice**. Each answer has its own items and follow-up
-  questions. An item belongs to the starter items until an answer adds it. When the last answer that
-  adds it lets it go, the editor asks whether to delete it or make it a starter item.
+  the two options "Yes" and "No", **Multiple choice**, or **Open text** (#647), whose answer is saved
+  as context or fills a field. Each answer to choose from has its own items and follow-up questions. An
+  item belongs to the starter items until an answer adds it. When the last answer that adds it lets it
+  go, the editor asks whether to delete it or make it a starter item.
 
 **Save draft** takes an unfinished draft. **Preview** shows it as **Add a domain** would, and **Review &
 publish** lists what changed and what has to be fixed first, by the same checks as `requel domain
@@ -433,6 +475,8 @@ choice:
 - **Reworded, and it is a different answer now:** it gets a new `id`, so an open question can't
   apply it by mistake.
 - **Removed:** the open questions can't use it any more, and choosing it there is refused, with both versions named.
+
+An open-text question needs no choice: a project that was asked it can still answer it.
 
 The draft commands (`SaveDomainDraft`, `RebaseDomainDraft`, `DiscardDomainDraft`, `PublishDomainDraft`)
 are the app's own. The gateway doesn't offer them to the CLI or MCP clients: those load a whole file with

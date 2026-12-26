@@ -40,8 +40,12 @@ final class DomainFile {
 
 	static final String NS = "http://www.rreganjr.com/requel";
 
-	/** A question as written: its id (#646, null when it has none), severity, text and options. */
-	record QuestionDraft(String id, String severity, String text, List<OptionDraft> options) {
+	/**
+	 * A question as written: its id (#646, null when it has none), severity, text and options; or, for
+	 * one answered in writing (#647), openText and what the answer fills (null for nothing).
+	 */
+	record QuestionDraft(String id, String severity, String text, List<OptionDraft> options, boolean openText,
+			String fills) {
 	}
 
 	/**
@@ -147,6 +151,8 @@ final class DomainFile {
 		String severity = reader.getAttributeValue(null, "severity");
 		String text = null;
 		List<OptionDraft> options = new ArrayList<>();
+		boolean openText = false;
+		String fills = null;
 		while (reader.hasNext()) {
 			int event = reader.next();
 			if (event == XMLStreamConstants.END_ELEMENT && reader.getLocalName().equals("question")) {
@@ -158,10 +164,15 @@ final class DomainFile {
 			switch (reader.getLocalName()) {
 			case "text" -> text = reader.getElementText().trim();
 			case "option" -> options.add(readOption(reader));
+			case "openText" -> {
+				openText = true;
+				fills = reader.getAttributeValue(null, "fills");
+				skip(reader);
+			}
 			default -> skip(reader);
 			}
 		}
-		return new QuestionDraft(id, severity, text, options);
+		return new QuestionDraft(id, severity, text, options, openText, fills);
 	}
 
 	private static OptionDraft readOption(XMLStreamReader reader) throws XMLStreamException {

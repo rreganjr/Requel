@@ -28,7 +28,7 @@ import { CheckboxModule } from '@openng/optimus-ui/checkbox';
 import { SelectModule } from '@openng/optimus-ui/select';
 import { MessageService } from '@openng/optimus-ui/api';
 import { RouterLink } from '@angular/router';
-import { AnnotationSubjectDto, AnnotationsDto, ISSUE_SEVERITY_OPTIONS, IssueDto, IssueSeverity, NoteDto, PositionDto, STALE_LABEL, STALE_TOOLTIP, SUPPORT_LEVEL_OPTIONS, severityLabel, severityRank } from '../models/annotation';
+import { ANSWER_POSITION, AnnotationSubjectDto, AnnotationsDto, ISSUE_SEVERITY_OPTIONS, IssueDto, IssueSeverity, NoteDto, PositionDto, STALE_LABEL, STALE_TOOLTIP, SUPPORT_LEVEL_OPTIONS, severityLabel, severityRank } from '../models/annotation';
 import { AiReviewService } from '../core/ai-review.service';
 import { AnnotationService } from '../core/annotation.service';
 import { PermissionService } from '../core/permission.service';
@@ -37,7 +37,7 @@ import { AppTagComponent } from './app-tag';
 import { ErrorStateComponent } from './error-state';
 import { SubmitErrorComponent } from './app-submit-error';
 import { InlineErrorComponent } from './app-inline-error';
-import { entityNotesParams } from './entity-routes';
+import { entityNotesParams, entityRoute } from './entity-routes';
 import { notBlank } from './form-errors';
 import { RqTone, issueSeverityIcon, issueSeverityTone, supportLevelIcon, supportLevelTone } from './severity';
 
@@ -249,6 +249,10 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
                 @if (issue.resolvedBy) {
                   <span class="annotation-creator">by {{ issue.resolvedBy }}</span>
                 }
+                @if (answeredItem(issue); as item) {
+                  <span class="answered-item" data-testid="annotation-answered-item">Stakeholder:
+                    <a class="rq-item-link" [routerLink]="item.route">{{ item.name }}</a></span>
+                }
               </div>
             }
 
@@ -259,7 +263,11 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
                   <app-tag data-testid="annotation-position-badge" [tone]="'neutral'" icon="pi pi-flag" label="Position" />
                   <span class="annotation-text">{{ pos.text }}</span>
                   <span class="annotation-creator">{{ pos.createdBy }}</span>
-                  @if (canEditAnnotations() && !issue.resolved) {
+                  @if (canEditAnnotations() && !issue.resolved && pos.positionType === answerPosition) {
+                    <a class="p-button p-button-sm p-button-outlined p-button-success" data-testid="annotation-answer"
+                       [routerLink]="['/projects', projectName, 'open-issues']" [queryParams]="{ issue: issue.id }">
+                      <i class="pi pi-pencil" aria-hidden="true"></i> Answer</a>
+                  } @else if (canEditAnnotations() && !issue.resolved) {
                     <p-button [label]="resolveLabel(pos.positionType)" icon="pi pi-check-circle"
                               data-testid="annotation-resolve-issue"
                               size="small" severity="success" [outlined]="true"
@@ -726,6 +734,16 @@ export class AnnotationsSectionComponent implements OnChanges {
 
   formatSupportLevel(level: string): string {
     return SUPPORT_LEVEL_OPTIONS.find(o => o.value === level)?.label ?? level;
+  }
+
+  /** #647: an open-text question is answered on Open Issues, which has the form for it. */
+  readonly answerPosition = ANSWER_POSITION;
+
+  /** #647: the item a written answer named, while the project has it. */
+  answeredItem(issue: IssueDto): { name: string; route: string[] } | null {
+    const item = issue.positions.find(p => p.positionType === ANSWER_POSITION)?.domainAnswer?.item;
+    const route = item ? entityRoute(this.projectName, item.entityType, item.id, item.entityKey) : null;
+    return item && route ? { name: item.name, route } : null;
   }
 
   resolveLabel(positionType: string): string {

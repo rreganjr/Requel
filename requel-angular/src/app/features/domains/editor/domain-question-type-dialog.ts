@@ -52,6 +52,8 @@ export class DomainQuestionTypeDialogComponent {
       icon: 'pi pi-check-square', testid: 'draft-question-yes-no' },
     { value: 'CHOICE', label: ANSWER_TYPE_LABELS.CHOICE, hint: 'Choose one answer from a list you define.', icon: 'pi pi-list',
       testid: 'draft-question-choice' },
+    { value: 'TEXT', label: ANSWER_TYPE_LABELS.TEXT, hint: 'Keep the answer with the question, or fill a field with it.', icon: 'pi pi-align-left',
+      testid: 'draft-question-open-text' },
   ];
 
   choose(type: string | null): void {

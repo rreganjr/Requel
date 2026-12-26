@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  #647: a domain with questions answered in writing: one that fills a stakeholder's name, one that is only
+  kept, and one an answer raises.
+-->
+<domain xmlns="http://www.rreganjr.com/requel" key="fixture-open-text" version="1">
+    <name>Open Text Fixture</name>
+    <goals>
+        <goal id="g-sell" revision="1">
+            <name>Sell products online</name>
+        </goal>
+    </goals>
+    <questions>
+        <question id="q-refunds" severity="MEDIUM">
+            <text>Who approves refunds?</text>
+            <openText fills="STAKEHOLDER_NAME"/>
+        </question>
+        <question id="q-why" severity="LOW">
+            <text>What makes this shop different?</text>
+            <openText/>
+        </question>
+        <question id="q-accounts" severity="MEDIUM">
+            <text>Do customers need accounts?</text>
+            <option id="o-accounts-yes">
+                <text>Yes</text>
+                <question id="q-owner" severity="LOW">
+                    <text>Who looks after the accounts?</text>
+                    <openText fills="STAKEHOLDER_NAME"/>
+                </question>
+            </option>
+            <option id="o-accounts-no">
+                <text>No</text>
+            </option>
+        </question>
+    </questions>
+</domain>
