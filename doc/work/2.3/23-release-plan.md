@@ -7,8 +7,8 @@ retro.
 
 ## Summary
 
-This plan covers 36 delivery tickets and the #606 UI library spike. Issue #624
-tracks the release. The planned work totals 233 provisional points, including the spike.
+This plan covers 37 delivery tickets and the #606 UI library spike. Issue #624
+tracks the release. The planned work totals 238 provisional points, including the spike.
 All of it ships in 2.3. The release has no date and ships when the work is done. Confirm
 estimates during ticket review.
 
@@ -92,6 +92,7 @@ Cleanup that needs the redesigns finished first, and #678, which only has to lan
 | 36 | #678 Sidebar: make Maximum projects and Hide inactive projects work | 3 *est.* | Bug found in #641, older than 2.3. Server and frontend, no migration: the project list reads each project's last activity. Any time before #653. |
 | 37 | #655 Make headings, labels and body text consistent, and correct the design guide | 5 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat into shared styles. |
 | 38 | #653 Bring 2.3's new code back over the 80% coverage floor | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. |
+| 39 | #683 Update the user guide for 2.3 | 5 *est.* | Written after #655. Its PR stays open through the release candidates and merges with `2.3.0`, because a change to `website/` on `release/2.3` is published at once. Text, screenshots, a page for the Model page, and "What's new in 2.3". |
 
 ## Scope
 
@@ -100,8 +101,8 @@ Cleanup that needs the redesigns finished first, and #678, which only has to lan
 | Phase 1 UI library, including the completed spike | 7 |
 | Phase 2 model and backend follow-ons, item links, and #659 | 34 |
 | Phase 3 filed redesigns, and #660 | 182 |
-| Phase 4 cleanup before the release candidate, and #678 | 10 |
-| **Total planned work** | **233** |
+| Phase 4 cleanup before the release candidate, #678, and the user guide | 15 |
+| **Total planned work** | **238** |
 
 References, Admin and My account, and sign-in add 16 provisional points. Domains (#637) is an epic
 of four tickets totalling 34 points, so the catalog, the new bundle item types, versioned
@@ -180,7 +181,8 @@ A ticket is ready when everything in its second column is merged.
 | #647 Open-text domain questions | #622, #631, #646 | |
 | #678 Sidebar project settings | Nothing | #653 |
 | #655 Consistent headings and text | Every redesign | #653 |
-| #653 Coverage back over the floor | Everything else | `2.3.0-rc1` |
+| #653 Coverage back over the floor | Everything else except #683 | `2.3.0-rc1` |
+| #683 User guide | #655 | `2.3.0` |
 
 This differs from the ticket plans in three places, and this table is the later one:
 
@@ -206,6 +208,7 @@ the same time.
 | After #626 | #660, #631, #633, #630 | 21, plus #660 |
 | Any time before #653 | #678 | 3 |
 | Last | #655, #653 | |
+| After #655, merged with `2.3.0` | #683 | 5 |
 
 - **Start with #619 and #659.** #619 begins the longest chain, 42 points. #659 clears the way for
   #625, which eight other tickets wait for, directly or through another ticket.
@@ -243,7 +246,7 @@ These don't set an order. Whichever ticket merges second refreshes its patch fir
   #611, #645, and #647 change the domain format and `doc/guides/DOMAINS.md`.
 - **Hotfixes during 2.3:** branch from `master`, then merge `master` forward into `release/2.3`
   with a merge commit (`RELEASE_PROCESS.md`, "Forward merges").
-- **Release candidates:** `2.3.0-rc1` once every issue is closed or moved. Acceptance findings go
-  in one ticket per rc. Retake the guide screenshots on the last rc.
+- **Release candidates:** `2.3.0-rc1` once every issue except #683 is closed or moved. Acceptance
+  findings go in one ticket per rc. Retake the guide screenshots on the last rc, on #683's branch.
 - **Promotion:** `release/2.3` merges into `master` with a merge commit at `2.3.0`.
 - **Release issue:** #624 tracks the checklist and carries the version-bump commits.
