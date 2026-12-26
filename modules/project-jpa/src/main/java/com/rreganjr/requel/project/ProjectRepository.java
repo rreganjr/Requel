@@ -299,6 +299,17 @@ public interface ProjectRepository extends Repository {
 	public java.util.Map<Long, Integer> countGoalsByStakeholder(ProjectOrDomain projectOrDomain);
 
 	/**
+	 * #630: the use cases and stories that actors take part in, read from what each use case and story
+	 * says its primary and additional actors are. {@link Actor#getReferers()} can't answer that: it
+	 * doesn't say which of the two an actor is, and it can lack an item or keep one it shouldn't.
+	 *
+	 * @param projectOrDomain
+	 * @param actor one actor, or null for all of the project's
+	 * @return one use for each actor and item: use cases, then stories, each by name
+	 */
+	public java.util.List<ActorUse> findActorUses(ProjectOrDomain projectOrDomain, Actor actor);
+
+	/**
 	 * TODO: is this needed because the project or domain already holds its
 	 * terms. Get a glossary term for the given project or domain.
 	 * 

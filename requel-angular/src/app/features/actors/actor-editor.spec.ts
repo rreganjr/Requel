@@ -18,13 +18,18 @@ const MOCK_ACTOR = {
   id: 5, version: 0, name: 'Customer', text: 'End user of the system.',
   goals: [{ id: 1, name: 'Purchase item', entityType: 'Goal' }],
   referencedByUseCases: [{ id: 30, name: 'Place order', entityType: 'UseCase' }],
-  referencedByStories: [{ id: 40, name: 'Order arrives', entityType: 'Story' }]
+  referencedByStories: [{ id: 40, name: 'Order arrives', entityType: 'Story' }],
+  uses: [
+    { entityType: 'UseCase', id: 30, name: 'Place order', entityKey: 'UC-7Q2K9M', primary: true, additional: false },
+    { entityType: 'Story', id: 40, name: 'Order arrives', entityKey: null, primary: false, additional: true },
+  ],
 };
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('ActorEditorComponent', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let events$: Subject<any>;
   let actorServiceMock: { getActor: ReturnType<typeof vi.fn> };
@@ -41,6 +46,7 @@ describe('ActorEditorComponent', () => {
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', actorId: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
     events$ = new Subject();
 
     actorServiceMock = { getActor: vi.fn().mockResolvedValue(MOCK_ACTOR) };
@@ -64,7 +70,7 @@ describe('ActorEditorComponent', () => {
       imports: [ActorEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: ActorService, useValue: actorServiceMock },
         { provide: CommandService, useValue: commandServiceMock },
         { provide: ProjectService, useValue: projectServiceMock },
@@ -78,6 +84,19 @@ describe('ActorEditorComponent', () => {
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
   });
+
+  /** The page of the saved actor, on a tab. */
+  async function renderExisting(tab?: string): Promise<HTMLElement> {
+    if (tab) queryParamMap$.next(convertToParamMap({ tab }));
+    paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+  const q = (testid: string) => (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${testid}"]`);
+  const textsOf = (testid: string) => [...(fixture.nativeElement as HTMLElement).querySelectorAll(`[data-testid="${testid}"]`)]
+    .map(e => e.textContent!.replace(/\s+/g, ' ').trim());
 
   it('feeds the Terms used row the name and text as typed (#506)', async () => {
     fixture.detectChanges();
@@ -202,14 +221,17 @@ describe('ActorEditorComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors']);
   });
 
-  it('loads existing actor: referencedByUseCases() and referencedByStories() populated', async () => {
+  it('says how many stories a delete leaves without a primary actor (#630)', async () => {
+    const story = (id: number, primary: boolean) => ({ entityType: 'Story', id, name: `Story ${id}`, primary, additional: !primary });
+    actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, uses: [story(1, true), story(2, false), story(3, true)] });
     paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
     fixture.detectChanges();
     await flush();
-    expect(comp.referencedByUseCases().length).toBe(1);
-    expect(comp.referencedByUseCases()[0].name).toBe('Place order');
-    expect(comp.referencedByStories().length).toBe(1);
-    expect(comp.referencedByStories()[0].name).toBe('Order arrives');
+    const confirm = vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm').mockReturnThis();
+    comp.onDelete();
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      message: 'Are you sure you want to delete this actor? 2 stories will have no primary actor.',
+    }));
   });
 
   it('onSave (existing actor) updates originalName/version and shows success message', async () => {
@@ -520,52 +542,6 @@ describe('ActorEditorComponent', () => {
     expect(comp.errorMessage()).toBe('Not allowed');
   });
 
-  it('renders the goal link as a routerLink anchor', async () => {
-    paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const a = fixture.nativeElement.querySelector('[data-testid="actor-goal-link"]');
-    expect(a.tagName).toBe('A');
-    expect(a.getAttribute('href')).toBe('/projects/proj1/goals/1');
-  });
-
-  it('renders referenced-by links as routerLink anchors', async () => {
-    paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const links = Array.from(
-      fixture.nativeElement.querySelectorAll('[data-testid="actor-referrer-link"]')
-    ) as HTMLAnchorElement[];
-    const hrefs = links.map(a => a.getAttribute('href'));
-    expect(hrefs).toContain('/projects/proj1/use-cases/30');
-    expect(hrefs).toContain('/projects/proj1/stories/40');
-  });
-
-  it('referencedByAll() combines the use-case and story referrers into one list', async () => {
-    paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    expect(comp.referencedByAll().map(r => r.id)).toEqual([30, 40]);
-  });
-
-  it('reverse-add: adds this actor into the picked container, then reloads', async () => {
-    paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    actorServiceMock.getActor.mockClear();
-    // The reverse command merges the CONTAINER, not the actor, so the handler must reload the actor.
-    commandServiceMock.execute.mockResolvedValue({ success: true, entity: { id: 999 } });
-    await comp.onReferrerSelected({ entityType: 'UseCase', id: 8, name: 'Checkout' });
-    expect(commandServiceMock.execute).toHaveBeenCalledWith('AddActorToActorContainer', expect.objectContaining({
-      projectName: 'proj1', actorContainerId: 8, actorId: 5, containerType: 'UseCase'
-    }));
-    expect(actorServiceMock.getActor).toHaveBeenCalledWith('proj1', 5);
-  });
-
   it('onBack navigates back to actor list', () => {
     comp.projectName = 'proj1';
     comp.onBack();
@@ -848,16 +824,337 @@ describe('ActorEditorComponent', () => {
     expect(button.dirty()).toBe(true);
   });
 
-  // #387: the Save row now shows without Actor[Edit], since a review needs project access only.
-  it('shows Review with AI to a user who cannot edit the actor', async () => {
-    permissionServiceMock.canEdit.mockReturnValue(false);
-    paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
-    fixture.detectChanges();
-    await flush();
-    fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-testid="actor-save"]')).toBeNull();
-    const de = fixture.debugElement.query(By.directive(AiReviewButtonComponent));
-    expect(de?.nativeElement.closest('.form-actions')).not.toBeNull();
+  describe('the page by permission (#630)', () => {
+    it('lands someone who can edit on the form, with Save actor in its head', async () => {
+      await renderExisting();
+      expect(q('actor-edit-form')!.querySelector('h2')!.textContent).toBe('Edit actor');
+      expect(q('actor-save')!.textContent).toContain('Save actor');
+      expect(q('actor-reader')).toBeNull();
+      expect(q('actor-header-kind')!.textContent!.trim()).toBe('Person');
+    });
+
+    it('shows a reader the description in paragraphs, the kind, and the way to Traceability', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      permissionServiceMock.canDelete.mockReturnValue(false);
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, kind: 'SYSTEM', text: 'Takes the payment.\n\nAnswers in a second.' });
+      await renderExisting();
+      expect([...q('actor-reader')!.querySelectorAll('.rq-prose > p')].map(p => p.textContent))
+        .toEqual(['Takes the payment.', 'Answers in a second.']);
+      expect(q('actor-header-kind')!.textContent!.trim()).toBe('System');
+      expect(textsOf('actor-reader-usage')).toEqual(['1 goal · 1 use case · 1 story']);
+      expect(q('actor-view-traceability')!.getAttribute('href')).toBe('/?tab=traceability');
+      for (const hidden of ['actor-edit-form', 'actor-save', 'actor-copy', 'actor-delete']) expect(q(hidden)).toBeNull();
+    });
+
+    it('says so when there is no description, or nothing uses the actor', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, text: null, goals: [], uses: [] });
+      await renderExisting();
+      expect(q('actor-reader-empty')!.textContent).toBe('This actor has no description yet.');
+      expect(textsOf('actor-reader-usage')).toEqual(['No goals, use cases or stories yet']);
+      expect(q('actor-editor-count-traceability')).toBeNull();
+    });
+
+    it('counts what Traceability lists, and keeps the form while another tab is open', async () => {
+      await renderExisting();
+      expect(textsOf('actor-editor-count-traceability')).toEqual(['3']);
+      comp.detailsForm.controls.text.setValue('Reworded');
+      comp.detailsForm.controls.text.markAsDirty();
+      queryParamMap$.next(convertToParamMap({ tab: 'traceability' }));
+      fixture.detectChanges();
+      expect((q('actor-editor-panel-actor') as HTMLElement).hidden).toBe(true);
+      queryParamMap$.next(convertToParamMap({}));
+      fixture.detectChanges();
+      expect((q('actor-text') as HTMLTextAreaElement).value).toBe('Reworded');
+    });
+  });
+
+  describe('Traceability (#630)', () => {
+    const use = (over: object) => ({ entityType: 'UseCase', id: 30, name: 'Place order', entityKey: 'UC-7Q2K9M',
+      primary: false, additional: false, ...over });
+
+    it('groups the goals, use cases and stories, with the role in each and a link to it', async () => {
+      await renderExisting('traceability');
+      expect(textsOf('actor-goal-row')).toEqual(['Purchase item Open']);
+      expect(textsOf('actor-use-case-row')).toEqual(['Place order Primary actor Open']);
+      expect(textsOf('actor-story-row')).toEqual(['Order arrives Additional actor Open']);
+      expect(q('actor-goal-link')!.getAttribute('href')).toBe('/projects/proj1/goals/1');
+      expect(q('actor-use-case-link')!.getAttribute('href')).toBe('/projects/proj1/use-cases/UC-7Q2K9M');
+      expect(q('actor-story-link')!.getAttribute('href')).toBe('/projects/proj1/stories/40');
+    });
+
+    it('removes only the additional actor, also where the actor is the primary one as well', async () => {
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, uses: [
+        use({ primary: true }), use({ id: 31, name: 'Track order', primary: true, additional: true }),
+        use({ id: 32, name: 'Return order', additional: true }),
+      ] });
+      await renderExisting('traceability');
+      expect(textsOf('actor-use-case-row')).toEqual(['Place order Primary actor Open',
+        'Track order Primary actor Also an additional actor Open', 'Return order Additional actor Open']);
+      const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="actor-remove-from-use-case"] button')];
+      expect(buttons.map(b => b.getAttribute('aria-label')))
+        .toEqual(['Remove as an additional actor of Track order', 'Remove as an additional actor of Return order']);
+
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, uses: [use({ id: 31, name: 'Track order', primary: true })] });
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { id: 31 } });
+      (buttons[0] as HTMLButtonElement).click();
+      await flush();
+      fixture.detectChanges();
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('RemoveActorFromActorContainer',
+        { projectName: 'proj1', actorContainerId: 31, actorId: 5, containerType: 'UseCase' });
+      expect(textsOf('actor-use-case-row')).toEqual(['Track order Primary actor Open']);
+      expect(q('actor-use-cases-status')!.textContent).toBe('Removed Track order');
+    });
+
+    it('keeps a use case and a story with the same id apart', async () => {
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR,
+        uses: [use({ id: 8, additional: true }), use({ entityType: 'Story', id: 9, name: 'Order arrives', additional: true })] });
+      await renderExisting('traceability');
+      expect(comp.idsOf(comp.useCases())).toEqual([8]);
+      expect(comp.idsOf(comp.stories())).toEqual([9]);
+
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { id: 999 } });
+      actorServiceMock.getActor.mockClear();
+      (q('actor-add-to-story')!.querySelector('button') as HTMLButtonElement).click();
+      expect(comp.addingTo()).toBe('Story');
+      await comp.onContainerSelected({ entityType: 'Story', id: 8, name: 'Late order' }, 'Story');
+      expect(comp.addingTo()).toBeNull();
+      expect(commandServiceMock.execute).toHaveBeenCalledWith('AddActorToActorContainer',
+        { projectName: 'proj1', actorContainerId: 8, actorId: 5, containerType: 'Story' });
+      // The command answers with the story, so the actor is read again.
+      expect(actorServiceMock.getActor).toHaveBeenCalledWith('proj1', 5);
+      expect(q('actor-stories-status')!.textContent).toBe('');
+      fixture.detectChanges();
+      expect(q('actor-stories-status')!.textContent).toBe('Added Late order');
+    });
+
+    it('leaves the lists alone and says why when a change is refused', async () => {
+      await renderExisting('traceability');
+      actorServiceMock.getActor.mockClear();
+      commandServiceMock.execute.mockResolvedValue({ success: false, error: 'You may not edit actors.' });
+      await comp.onRemoveUse(comp.stories()[0]);
+      expect(comp.errorMessage()).toBe('You may not edit actors.');
+      commandServiceMock.execute.mockResolvedValue({ success: false });
+      await comp.onContainerSelected({ entityType: 'UseCase', id: 8, name: 'Checkout' }, 'UseCase');
+      expect(comp.errorMessage()).toBe('Failed to add the actor to the use case.');
+      commandServiceMock.execute.mockRejectedValue(new Error('down'));
+      await comp.onRemoveUse(comp.stories()[0]);
+      expect(comp.errorMessage()).toBe('Failed to remove the actor from the story.');
+      expect(actorServiceMock.getActor).not.toHaveBeenCalled();
+      expect(comp.stories()).toHaveLength(1);
+
+      // The next one that works clears it, but not a failed save's message, which has the Retry.
+      commandServiceMock.execute.mockResolvedValue({ success: true });
+      await comp.onRemoveUse(comp.stories()[0]);
+      expect(comp.errorMessage()).toBeNull();
+      commandServiceMock.execute.mockResolvedValueOnce({ success: false, status: 0, error: 'Could not reach the server.' });
+      await comp.onSave();
+      await comp.onRemoveUse(comp.stories()[0]);
+      expect(comp.errorMessage()).toBe('Could not reach the server.');
+    });
+
+    it('keeps the later of two reads that answer out of order', async () => {
+      await renderExisting('traceability');
+      const answers: ((actor: unknown) => void)[] = [];
+      actorServiceMock.getActor.mockImplementation(() => new Promise(resolve => { answers.push(resolve); }));
+      const removals = [comp.onRemoveUse(comp.stories()[0]), comp.onRemoveUse(comp.stories()[0])];
+      await flush();
+      answers[1]({ ...MOCK_ACTOR, uses: [] });
+      answers[0](MOCK_ACTOR);
+      await Promise.all(removals);
+      expect(comp.stories()).toEqual([]);
+    });
+
+    it('shows a reader the same links, with nothing to add or remove', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      await renderExisting('traceability');
+      expect(textsOf('actor-story-row')).toEqual(['Order arrives Additional actor Open']);
+      for (const hidden of ['actor-add-goal', 'actor-add-to-use-case', 'actor-add-to-story', 'actor-remove-goal',
+        'actor-remove-from-use-case', 'actor-remove-from-story', 'actor-goals-hint']) expect(q(hidden)).toBeNull();
+    });
+
+    it('says when a group is empty', async () => {
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, goals: [], uses: [] });
+      await renderExisting('traceability');
+      expect(textsOf('actor-goals-empty')).toEqual(['No goals linked yet.']);
+      expect(textsOf('actor-use-cases-empty')).toEqual(['No use case has this actor yet.']);
+      expect(textsOf('actor-stories-empty')).toEqual(['No story has this actor yet.']);
+    });
+  });
+
+  describe('unsaved changes and changes elsewhere (#630)', () => {
+    const changed = () => events$.next({ eventType: 'Data', targetType: 'Actor', targetId: 5, payload: null });
+    function type(text: string): void {
+      comp.detailsForm.controls.text.setValue(text);
+      comp.detailsForm.controls.text.markAsDirty();
+    }
+
+    it('shows a use added elsewhere without a warning, since a save would not undo it', async () => {
+      await renderExisting('traceability');
+      type('Reworded');
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, uses: [] });
+      changed();
+      await flush();
+      fixture.detectChanges();
+      expect(textsOf('actor-use-case-row')).toEqual([]);
+      expect(comp.updateAvailable()).toBe(false);
+      expect(comp.detailsForm.controls.text.value).toBe('Reworded');
+    });
+
+    it('warns when the description changed elsewhere, and keeps what was typed until Reload', async () => {
+      await renderExisting();
+      type('Reworded');
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, version: 1, text: 'Someone else wrote this.' });
+      changed();
+      await flush();
+      fixture.detectChanges();
+      expect(q('actor-update-banner')).not.toBeNull();
+      expect(comp.detailsForm.controls.text.value).toBe('Reworded');
+
+      comp.keepDraft();
+      changed();
+      await flush();
+      expect(comp.updateAvailable()).toBe(false);
+
+      await comp.reloadFromExternalChange();
+      expect(comp.detailsForm.controls.text.value).toBe('Someone else wrote this.');
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('takes a kind picked elsewhere, unless one was picked here', async () => {
+      await renderExisting();
+      type('Reworded');
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, version: 1, kind: 'SYSTEM' });
+      changed();
+      await flush();
+      expect(comp.detailsForm.controls.kind.value).toBe('SYSTEM');
+      expect(comp.updateAvailable()).toBe(false);
+
+      comp.detailsForm.controls.kind.setValue('PERSON');
+      comp.detailsForm.controls.kind.markAsDirty();
+      comp.keepDraft();
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, version: 2, kind: 'PERSON' });
+      changed();
+      await flush();
+      expect(comp.updateAvailable()).toBe(true);
+      expect(comp.detailsForm.controls.kind.value).toBe('PERSON');
+    });
+
+    it('keeps the text and offers Reload when a save finds the actor changed elsewhere', async () => {
+      await renderExisting();
+      type('Reworded');
+      commandServiceMock.execute.mockResolvedValue({ success: false, status: 409, code: 'STALE_VERSION', error: 'stale' });
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, version: 1, text: 'Someone else wrote this.' });
+      await comp.onSave();
+      expect(comp.errorMessage()).toContain('nothing was saved. Your changes are still here.');
+      expect(comp.updateAvailable()).toBe(true);
+      expect(comp.detailsForm.controls.text.value).toBe('Reworded');
+      actorServiceMock.getActor.mockRejectedValue(new Error('down'));
+      await comp.onSave();
+      expect(comp.errorMessage()).toContain('could not be loaded');
+    });
+
+    it('warns when resolving an issue changed the actor, and only then', async () => {
+      await renderExisting();
+      type('Reworded');
+      await comp.onIssueResolved();
+      expect(comp.updateAvailable()).toBe(false);
+      actorServiceMock.getActor.mockResolvedValue({ ...MOCK_ACTOR, version: 1, name: 'Shopper' });
+      await comp.onIssueResolved();
+      expect(comp.updateAvailable()).toBe(true);
+    });
+
+    it('keeps what was typed while a save was on its way as unsaved', async () => {
+      await renderExisting();
+      type('Reworded');
+      let saved: (result: unknown) => void = () => {};
+      commandServiceMock.execute.mockImplementation(() => new Promise(resolve => { saved = resolve; }));
+      const saving = comp.onSave();
+      comp.detailsForm.controls.text.setValue('Reworded. And more.');
+      saved({ success: true, entity: { ...MOCK_ACTOR, version: 1, text: 'Reworded' } });
+      await saving;
+      expect(comp.hasUnsavedChanges()).toBe(true);
+      expect(comp.detailsForm.controls.text.value).toBe('Reworded. And more.');
+      expect(comp.updateAvailable()).toBe(false);
+    });
+
+    it('does not go back to the actor from before a save, when a read of it answers late', async () => {
+      await renderExisting();
+      type('Reworded');
+      let answer: (actor: unknown) => void = () => {};
+      actorServiceMock.getActor.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+      changed();
+      commandServiceMock.execute.mockResolvedValue({ success: true, entity: { ...MOCK_ACTOR, version: 1, text: 'Reworded' } });
+      await comp.onSave();
+      answer(MOCK_ACTOR);
+      await flush();
+      expect(comp.detailsForm.controls.text.value).toBe('Reworded');
+      expect(comp.actor()?.version).toBe(1);
+    });
+  });
+
+  describe('another actor opened in the same page (#630)', () => {
+    const OTHER = { ...MOCK_ACTOR, id: 6, version: 0, name: 'Courier', text: 'Brings the order.' };
+
+    async function openOther(): Promise<void> {
+      actorServiceMock.getActor.mockResolvedValue(OTHER);
+      paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '6' }));
+      await flush();
+      fixture.detectChanges();
+    }
+
+    it('gets the live updates in place of the last one, and none of its changes, errors or answers', async () => {
+      await renderExisting();
+      comp.detailsForm.controls.text.setValue('Not saved');
+      comp.detailsForm.controls.text.markAsDirty();
+      const answers: ((result: unknown) => void)[] = [];
+      commandServiceMock.execute.mockImplementation(() => new Promise(resolve => { answers.push(resolve); }));
+      const pending = [comp.onSave(), comp.onGoalSelected({ entityType: 'Goal', id: 7, name: 'Avoid late fees' }),
+        comp.onRemoveUse(comp.stories()[0]), comp.onRemoveGoal(comp.goals()[0])];
+      const close = vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'close');
+      await openOther();
+      expect(close).toHaveBeenCalled();
+      expect(eventStreamServiceMock.removeSubscription).toHaveBeenCalledWith('Actor', 5);
+      expect(eventStreamServiceMock.addSubscription).toHaveBeenLastCalledWith('Actor', 6);
+      answers[0]({ success: false, status: 0, error: 'Could not reach the server.' });
+      answers[1]({ success: true, entity: { ...MOCK_ACTOR, version: 6 } });
+      answers[2]({ success: false, error: 'No.' });
+      answers[3]({ success: false, error: 'No.' });
+      await Promise.all(pending);
+      comp.onReviewChanged({ id: 5, version: 12, review: { status: 'Approved', changedSinceApproval: false } });
+      expect(comp.actor()).toEqual(OTHER);
+      expect(comp.version).toBe(0);
+      expect(comp.errorMessage()).toBeNull();
+      expect(comp.detailsForm.getRawValue()).toEqual({ name: 'Courier', kind: 'PERSON', text: 'Brings the order.' });
+      expect(comp.hasUnsavedChanges()).toBe(false);
+    });
+
+    it('offers a retry when what it needs could not be loaded', async () => {
+      await renderExisting();
+      permissionServiceMock.loadForProject.mockRejectedValueOnce(new Error('down'));
+      await openOther();
+      expect(q('actor-editor-load-error')).not.toBeNull();
+      comp.retryLoad();
+      await flush();
+      fixture.detectChanges();
+      expect((q('actor-name') as HTMLInputElement).value).toBe('Courier');
+    });
+  });
+
+  it('goes back to the list as it was, or to the Model page, by a link (#630)', async () => {
+    history.replaceState({ listUrl: '/projects/proj1/actors?q=cust&review=Draft' }, '');
+    try {
+      await renderExisting();
+      expect(textsOf('actor-back')).toEqual(['Actors']);
+      expect(q('actor-back')!.getAttribute('href')).toBe('/projects/proj1/actors?q=cust&review=Draft');
+      history.replaceState({ listUrl: '/projects/proj1/model?item=AC-7Q2K9M' }, '');
+      paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
+      await flush();
+      fixture.detectChanges();
+      expect(textsOf('actor-back')).toEqual(['Model']);
+      expect(q('actor-back')!.getAttribute('href')).toBe('/projects/proj1/model?item=AC-7Q2K9M');
+    } finally {
+      history.replaceState(null, '');
+    }
   });
 });

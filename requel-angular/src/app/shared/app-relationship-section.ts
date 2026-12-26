@@ -25,6 +25,11 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from '@openng/optimus-ui/button';
+import { AppTagComponent } from './app-tag';
+import { RqTone } from './severity';
+
+/** #630: a word about a row's link to the item, such as an actor's role in a use case. */
+export interface RelationshipTag { label: string; tone: RqTone }
 
 /**
  * Shared relationship-section pattern (issue #130, 2.3). Renders one
@@ -52,7 +57,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
 @Component({
   selector: 'app-relationship-section',
   standalone: true,
-  imports: [ButtonModule, NgTemplateOutlet, RouterLink],
+  imports: [AppTagComponent, ButtonModule, NgTemplateOutlet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rq-rel-section" [class.rq-panel]="layout === 'rows'" [attr.data-testid]="testid">
@@ -92,6 +97,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
                   <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
                   <span class="rq-rel-row-text">
                     <span class="rq-rel-row-name">{{ rowText(item) }}</span>&ngsp;
+                    @if (rowTag(item); as tag) { <app-tag [label]="tag.label" [tone]="tag.tone" />&ngsp; }
                     @if (rowMeta(item); as meta) { <span class="rq-rel-row-meta">{{ meta }}</span> }
                   </span>&ngsp;
                   <span class="rq-rel-row-open" aria-hidden="true">Open <i class="pi pi-arrow-right"></i></span>
@@ -106,6 +112,8 @@ import { ButtonModule } from '@openng/optimus-ui/button';
                 <p-button icon="pi pi-trash" [text]="true" [rounded]="true" severity="danger" size="small"
                           [attr.data-testid]="removeTestid" [ariaLabel]="removeAriaLabel(item)"
                           (onClick)="remove.emit(item)" />
+              } @else if (canRemove) {
+                <span class="rq-rel-no-remove" aria-hidden="true"></span>
               }
             </li>
           }
@@ -188,6 +196,8 @@ import { ButtonModule } from '@openng/optimus-ui/button';
       display: flex; align-items: center; gap: var(--rq-space-2); padding-right: var(--rq-space-2);
       border-top: 1px solid var(--rq-card-border);
     }
+    /* As wide as the remove button, so that "Open" lines up with the rows that have one. */
+    .rq-rel-no-remove { flex: none; width: 2rem; }
     .rq-rel-row {
       flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--rq-space-3);
       padding: var(--rq-space-3) var(--rq-space-4); text-decoration: none; color: inherit;
@@ -215,6 +225,8 @@ export class RelationshipSectionComponent<T = unknown> {
   @Input() rowText: (row: T) => string = () => '';
   @Input() rowLink: (row: T) => unknown[] | null = () => null;
   @Input() rowMeta: (row: T) => string | null = () => null;
+  /** `rows`: a tag after an item's name (#630). */
+  @Input() rowTag: (row: T) => RelationshipTag | null = () => null;
   @Input() rowIcon: string | ((row: T) => string) = '';
   /** `rows`: data-testid for each row's link. */
   @Input() linkTestid?: string;

@@ -266,7 +266,8 @@ public final class QueryDescriptions {
 
     public static final String GET_ENTITY = "Reads one entity's full detail by type and id,"
             + " including its relationships: a goal's relations and their types, a story's or use"
-            + " case's primary actor, actors, goals and stories, a use case's scenarios, a"
+            + " case's primary actor, actors, goals and stories, an actor's uses (each use case and"
+            + " story it is in, as primary or additional actor), a use case's scenarios, a"
             + " scenario's steps, a glossary term's alternate terms and referring entities, and a"
             + " solution element's kind, technology, parent and children, and a relationship's"
             + " from and to (each an actor or element), technology and cited use cases."

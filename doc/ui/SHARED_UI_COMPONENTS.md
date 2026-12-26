@@ -93,7 +93,7 @@ introduced it.
 |-----------|----------|-------------|--------|
 | `AppDataTableComponent` | `app-data-table` | Any list/table surface: sortable columns, client search, paginator, row actions, empty state, and real name links (`link` column). Used by all list pages. With `[list]` it takes on the project lists' layout and URL state, and with a `#rowExpansion` template its rows open in place (see below for both). `[currentRow]` marks the link of the row the page has selected. | #157 (N4), links #129, #632, #621, #622 |
 | `ListNoMatchComponent` | `app-list-no-match` | What a project list shows when its filters match nothing: clear them, or search the project for the text. Rendered by `app-data-table`. | #632 |
-| `RelationshipSectionComponent` | `app-relationship-section` | An add/list/remove block for linked entities in an editor (header + Add + row list + remove). Owns focus return + status announce. `layout="rows"` is the look of the redesigned item pages: a panel with one link per item, from `rowText`, `rowLink`, `rowMeta` and `rowIcon` (one icon, or a function for one each) instead of a `#row` template, and a `headerAction` slot. | #130 (2.3), #625, #627 |
+| `RelationshipSectionComponent` | `app-relationship-section` | An add/list/remove block for linked entities in an editor (header + Add + row list + remove). Owns focus return + status announce. `layout="rows"` is the look of the redesigned item pages: a panel with one link per item, from `rowText`, `rowLink`, `rowMeta`, `rowTag` (a tag after the name) and `rowIcon` (one icon, or a function for one each) instead of a `#row` template, and a `headerAction` slot. | #130 (2.3), #625, #627, #630 |
 | `AppCardComponent` | `app-card` | The content-surface/card wrapper for a panel or form section. | #156 (N3) |
 | `AuthPageComponent` | `app-auth-page` | The frame of a page outside the signed-in app: the Requel bar and one card with the page's title and form. | #642 |
 | `AppTagComponent` / `AppChipComponent` | `app-tag` / `app-chip` | Status tags and value chips with the shared severity system. | #155 (N2) |
@@ -114,7 +114,8 @@ A list page adds:
   (retry)="…">`, with the page's own filters in the `toolbarActions` slot. `value` is the rows those filters
   leave; the table applies the text, the sort and the page. Give the first column an `icon`, a `link` and,
   when there is one, a `description`. When a list has two kinds of row, `icon` can be a function of the row
-  (#631, a stakeholder with an account and one without).
+  (#631, a stakeholder with an account and one without), and `tag` names the kind beside the name (#630, an
+  actor that is a person or a system).
 
 Read and write the page's own filters with `list.param('tag')` and `list.set({ tag: '7' })`, which also goes
 back to the first page. Open items with `list.open(commands, id)`: the item's page then returns to the list as
@@ -165,12 +166,12 @@ so the tab's count and its content agree.
 
 There are two places for the form:
 
-- **On the first tab, by permission** (#626, the story; #627, the goal), when the item is its own text. Pass `[canEdit]`
+- **On the first tab, by permission** (#626, the story; #627, the goal; #630, the actor), when the item is its own text. Pass `[canEdit]`
   and give the tab two templates, `rqEditorTab="story" rqEditorTabFor="edit"` with the form and
   `rqEditorTab="story" rqEditorTabFor="read"` with the static page. Someone who can edit starts on the
   form. A tab stays built, so what was typed is kept while another is open, and `dirtyCheckGuard` asks
   when the page is left. Links added on another tab change the item too: warn that it changed elsewhere
-  only when a field of the form did (`warnIfDraftIsBehind` in `story-editor.ts` and `goal-editor.ts`).
+  only when a field of the form did (`warnIfDraftIsBehind` in `story-editor.ts`, `goal-editor.ts` and `actor-editor.ts`).
 - **Behind an Edit link** (#625, the use case), when the item is mostly what is linked to it. The form is
   the page with `edit` in the URL, so Back leaves it: pass no tabs, and the shell shows `rqEditorBody`.
   Give the route `runGuardsAndResolvers: whenLeavingTheForm` beside `dirtyCheckGuard`, or leaving the form

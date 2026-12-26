@@ -40,8 +40,25 @@ export class ActorListPage extends BaseListPage {
   }
 }
 
+/**
+ * An actor's page. Since #630 a saved actor has tabs: it opens on its form for someone who can edit it, or on
+ * its description for anyone else (`reader`), and its goals, use cases and stories are on `openTab('traceability')`.
+ */
 export class ActorEditorPage {
   constructor(private page: Page) {}
+
+  async openTab(tab: 'actor' | 'traceability' | 'notes'): Promise<void> {
+    await this.page.getByTestId(`actor-editor-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`actor-editor-panel-${tab}`)).toBeVisible();
+  }
+
+  reader() {
+    return this.page.getByTestId('actor-reader');
+  }
+
+  saveButton() {
+    return this.page.getByTestId('actor-save').getByRole('button');
+  }
 
   async fillName(name: string): Promise<void> {
     const input = this.page.locator('#name');
@@ -55,7 +72,6 @@ export class ActorEditorPage {
     await ta.fill(text);
   }
 
-  /** New actors show "Create"; existing actors show "Save" */
   /** #611 */
   async selectKind(label: 'Person' | 'System'): Promise<void> {
     await this.page.getByTestId('actor-kind').click();
@@ -67,19 +83,17 @@ export class ActorEditorPage {
   }
 
   async save(): Promise<void> {
-    // Create is a wizard since #173; edit still has a Save button.
+    // Create is a wizard since #173; a saved actor has Save actor.
     if (await completeCreateWizard(this.page, /\/api\/commands\/EditActor/)) {
       return;
     }
-    // Edit mode shows "Save"; a pre-#173 build shows "Create" on the new-actor form. Keeping
-    // the fallback means this page object still works against an older build instead of
-    // failing on a missing testid, which is otherwise a confusing way to discover you are
-    // running the wrong jar.
-    const createBtn = this.page.getByTestId('actor-create');
-    const saveBtn = this.page.getByTestId('actor-save');
-    const btn = (await createBtn.count()) > 0 ? createBtn : saveBtn;
-    await btn.click();
-    await this.page.waitForLoadState('domcontentloaded');
+    const [response] = await Promise.all([
+      this.page.waitForResponse(r => r.url().includes('/api/commands/EditActor')),
+      this.saveButton().click(),
+    ]);
+    if (!response.ok()) {
+      throw new Error(`EditActor failed: ${response.status()} ${await response.text()}`);
+    }
   }
 
   async copy(): Promise<void> {
@@ -113,7 +127,7 @@ export class ActorEditorPage {
     return this.page.url();
   }
 
-  // ── Goals sub-table helpers ──
+  // ── Goals ──
 
   private goalRow(goalName: string) {
     return this.page.getByTestId('actor-goal-row').filter({ hasText: goalName });
@@ -155,38 +169,51 @@ export class ActorEditorPage {
     await expect(this.goalRow(goalName)).toHaveCount(0);
   }
 
-  // ── Referenced By helpers ──
+  // ── Use cases and stories ──
 
-  // #24 replaced the two read-only referenced-by tables (actor-refby-usecase / -story) with one
-  // combined, editable "Referenced By" section, so both rows now share actor-referrer-row /
-  // actor-referrer-link and are matched by the (unique, timestamped) entity name.
-  async clickReferencedByUseCase(name: string): Promise<void> {
-    await this.clickReferrer(name);
+  private useRow(type: 'use-case' | 'story', name: string) {
+    return this.page.getByTestId(`actor-${type}-row`).filter({ hasText: name });
   }
 
-  async clickReferencedByStory(name: string): Promise<void> {
-    await this.clickReferrer(name);
+  /** The item is listed once, with the role this actor has in it. */
+  async expectUse(type: 'use-case' | 'story', name: string, role: 'Primary actor' | 'Additional actor'): Promise<void> {
+    await expect(this.useRow(type, name)).toHaveCount(1);
+    await expect(this.useRow(type, name).locator('app-tag')).toHaveText(role);
   }
 
-  private async clickReferrer(name: string): Promise<void> {
-    await this.page.getByTestId('actor-referrer-row')
-      .filter({ hasText: name })
-      .getByTestId('actor-referrer-link')
-      .first()
-      .click();
+  async expectNoUse(type: 'use-case' | 'story', name: string): Promise<void> {
+    await expect(this.useRow(type, name)).toHaveCount(0);
   }
 
-  async expectReferencedByUseCase(name: string): Promise<void> {
-    await this.expectReferrer(name);
+  async openUse(type: 'use-case' | 'story', name: string): Promise<void> {
+    await this.useRow(type, name).getByTestId(`actor-${type}-link`).click();
   }
 
-  async expectReferencedByStory(name: string): Promise<void> {
-    await this.expectReferrer(name);
+  /** Makes it an additional actor of the use case or story. */
+  async addTo(type: 'use-case' | 'story', name: string): Promise<void> {
+    await this.page.getByTestId(`actor-add-to-${type}`).click();
+    const dialog = this.page.getByRole('dialog', { name: type === 'story' ? 'Add to Story' : 'Add to Use Case' });
+    await dialog.getByTestId('entity-selector-search').fill(name);
+    const [response] = await Promise.all([
+      this.page.waitForResponse(r => r.url().includes('/api/commands/AddActorToActorContainer')),
+      dialog.getByTestId('entity-selector-row').filter({ hasText: name }).first().click(),
+    ]);
+    if (!response.ok()) {
+      throw new Error(`AddActorToActorContainer failed: ${response.status()} ${await response.text()}`);
+    }
   }
 
-  private async expectReferrer(name: string): Promise<void> {
-    await expect(
-      this.page.getByTestId('actor-referrer-row').filter({ hasText: name }).first()
-    ).toBeVisible();
+  removeButton(type: 'use-case' | 'story', name: string) {
+    return this.useRow(type, name).getByTestId(`actor-remove-from-${type}`).getByRole('button');
+  }
+
+  async removeFrom(type: 'use-case' | 'story', name: string): Promise<void> {
+    const [response] = await Promise.all([
+      this.page.waitForResponse(r => r.url().includes('/api/commands/RemoveActorFromActorContainer')),
+      this.removeButton(type, name).click(),
+    ]);
+    if (!response.ok()) {
+      throw new Error(`RemoveActorFromActorContainer failed: ${response.status()} ${await response.text()}`);
+    }
   }
 }

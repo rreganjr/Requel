@@ -92,6 +92,7 @@ const VISITS: Visit[] = [
   { page: 'story-traceability', state: 'populated', url: detail('story', 'stories', '?tab=traceability') },
   { page: 'story-actors', state: 'populated', url: detail('story', 'stories', '?tab=actors') },
   { page: 'actor-editor', state: 'populated', url: detail('actor', 'actors') },
+  { page: 'actor-traceability', state: 'populated', url: detail('actor', 'actors', '?tab=traceability') },
   { page: 'scenario-editor', state: 'populated', url: detail('scenario', 'scenarios') },
   { page: 'step-editor', state: 'populated', url: detail('step', 'steps') },
   { page: 'use-case-editor', state: 'populated', url: detail('useCase', 'use-cases') },

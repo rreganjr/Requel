@@ -133,6 +133,7 @@ test.describe('SSE live refresh', () => {
     await subscriptionPromise;
 
     // No goal on the actor yet.
+    await page.getByTestId('actor-editor-tab-traceability').click();
     await expect(page.getByTestId('actor-goal-link')).toHaveCount(0);
 
     await page.evaluate(() => {
@@ -145,8 +146,8 @@ test.describe('SSE live refresh', () => {
     // Now the merged container's detail DTO is the result, so the editor gets a targeted event.
     await addGoalToActor(request, projectName, actor.id, goal.id);
 
-    // The actor editor's events$ handler calls loadActor(false); the goals table now shows the goal.
-    await expect(page.getByTestId('actor-goal-link')).toHaveText(goalName, { timeout: 10_000 });
+    // The actor editor's events$ handler calls loadActor(false); its goals now show the goal.
+    await expect(page.getByTestId('actor-goal-link')).toContainText(goalName, { timeout: 10_000 });
 
     // Sentinel still set ⇒ no full page reload occurred — the update was SSE-driven change detection.
     const sentinelStillSet = await page.evaluate(() => {
@@ -198,11 +199,12 @@ test.describe('SSE live refresh', () => {
     });
 
     // Add the goal through the UI so the command carries this context's X-Session-Id.
+    await page.getByTestId('actor-editor-tab-traceability').click();
     await page.getByTestId('actor-add-goal').click();
     await page.getByTestId('entity-selector-row').first().click();
 
-    // The goal lands in the table from result.entity...
-    await expect(page.getByTestId('actor-goal-link')).toHaveText(goalName, { timeout: 10_000 });
+    // The goal lands in the list from result.entity...
+    await expect(page.getByTestId('actor-goal-link')).toContainText(goalName, { timeout: 10_000 });
 
     // ...and the acting context issued no follow-up actor GET to get there.
     expect(followUpActorGets, 'originating context must not re-read the actor after its own association').toBe(0);

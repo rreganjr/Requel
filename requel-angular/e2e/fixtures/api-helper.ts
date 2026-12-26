@@ -534,6 +534,22 @@ export async function createActor(
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
 }
 
+/** #630 */
+export async function updateActor(
+  api: APIRequestContext,
+  actor: ActorFixture,
+  change: { name?: string; text?: string; kind?: 'PERSON' | 'SYSTEM' }
+): Promise<ActorFixture> {
+  const version = await getActorVersion(api, actor);
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditActor', {
+    projectName: actor.projectName, actorId: actor.id, version, name: change.name ?? actor.name,
+    ...(change.text != null ? { description: change.text } : {}), ...(change.kind ? { kind: change.kind } : {}),
+  });
+  const entity = result['entity'] as { id: number; version: number; name: string };
+  return { ...actor, version: entity.version, name: entity.name };
+}
+
 /** #584: a solution element; kind is SYSTEM, CONTAINER, COMPONENT or MODULE, and parentId is required below a system. */
 export async function createSolutionElement(
   api: APIRequestContext,
