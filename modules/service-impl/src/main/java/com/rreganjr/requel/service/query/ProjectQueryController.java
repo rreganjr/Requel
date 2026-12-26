@@ -1548,8 +1548,8 @@ public class ProjectQueryController {
     }
 
     /**
-     * GET /api/projects/{name}/sources — the project's sources and references, with link counts
-     * and the precedence between them (issue #273), for the read-only References card.
+     * GET /api/projects/{name}/sources — the project's sources and references, with counts of what
+     * is linked to them and the precedence between them (issue #273), for the References page.
      */
     @GetMapping("/{name}/sources")
     public ResponseEntity<?> listSources(@PathVariable String name) {
@@ -1563,6 +1563,50 @@ public class ProjectQueryController {
             return ResponseEntity.notFound().build();
         } catch (AuthorizationException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
+     * GET /api/projects/{name}/sources/items?system=&externalId= — one source with every link to it
+     * (issue #640), for its page. 404 when the project has no such source. The source is named in
+     * the query because an external id can hold a slash, which the server refuses in a path.
+     */
+    @GetMapping("/{name}/sources/items")
+    public ResponseEntity<?> getSourceItems(@PathVariable String name, @RequestParam String system,
+            @RequestParam String externalId) {
+        if (provenanceQueryService == null) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            return ResponseEntity.of(
+                    provenanceQueryService.findEntitiesBySource(name, system, externalId, null));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+    }
+
+    /**
+     * GET /api/projects/{name}/sources/comparison — which of two of the project's sources to follow
+     * where they disagree, and the chain between them (issue #640). 404 when it lacks either one.
+     */
+    @GetMapping("/{name}/sources/comparison")
+    public ResponseEntity<?> compareSources(@PathVariable String name, @RequestParam String system,
+            @RequestParam String externalId, @RequestParam String otherSystem,
+            @RequestParam String otherExternalId) {
+        if (provenanceQueryService == null) {
+            return ResponseEntity.notFound().build();
+        }
+        try {
+            return ResponseEntity.ok(provenanceQueryService.compareSources(name, system, externalId,
+                    otherSystem, otherExternalId));
+        } catch (NoSuchProjectException e) {
+            return ResponseEntity.notFound().build();
+        } catch (AuthorizationException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
         }
     }
 

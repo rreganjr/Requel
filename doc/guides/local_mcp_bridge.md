@@ -341,8 +341,9 @@ disagree the second wins, and both stay current. This is precedence, not replace
 carry a `note` ("operational detail"), which is shown and never evaluated. Precedence is
 transitive. A self-edge or an edge that would make a cycle is refused. `compareSources` answers
 which of two sources wins (`A`, `B` or `NONE`, with the chain between them), and `listSources`
-returns every source with its kind, note, link counts and direct precedence, plus every edge.
-`RemoveSourceAuthority` removes an edge.
+returns every source with its kind, note, item and link counts and direct precedence, plus every edge.
+`RemoveSourceAuthority` removes an edge. A project's **References** page shows the same sources, what is
+linked to each, and the comparison.
 
 **Removing a reference.** `DeleteSource` removes a source with its citations and edges. It is
 refused while any entity was derived from the source, so provenance is never lost by tidying the

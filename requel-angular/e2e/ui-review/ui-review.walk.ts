@@ -58,7 +58,7 @@ const detail = (key: string, segment: string, query = '') => (t: Targets) =>
 
 /** The lists that have an empty state worth seeing, by route segment. */
 const LISTS = ['stakeholders', 'goals', 'stories', 'actors', 'scenarios', 'use-cases', 'terms',
-  'reports', 'assistants', 'open-issues', 'dictionary'];
+  'reports', 'assistants', 'open-issues', 'dictionary', 'references'];
 
 const VISITS: Visit[] = [
   { page: 'login', state: 'populated', url: () => '/login', signedOut: true },

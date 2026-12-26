@@ -261,6 +261,7 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(at('workspace-tool-domains')!.getAttribute('href')).toBe('/projects/Acme/domains'); // #644
     expect(at('workspace-baselines')!.getAttribute('href')).toBe('/projects/Acme/baselines');
     expect(at('workspace-tool-consistency')!.getAttribute('href')).toBe('/projects/Acme/consistency-review'); // #639
+    expect(at('workspace-tool-references')!.getAttribute('href')).toBe('/projects/Acme/references'); // #640
   });
 
   it('opens a tool under its entry, and only hides it when closed (#615)', async () => {

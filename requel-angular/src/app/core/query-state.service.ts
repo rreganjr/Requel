@@ -20,6 +20,7 @@
  */
 import { Injectable, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Params, Router } from '@angular/router';
+import { carriedListState } from '../shared/list-return';
 
 /** Query parameters to set; null removes one. */
 export type QueryPatch = Record<string, string | null>;
@@ -37,14 +38,14 @@ export class QueryStateService {
   /** What was written and is not in the URL yet; it overrides the route's own parameters. */
   readonly pending = this.pendingPatch.asReadonly();
 
-  /** Merges the parameters into the current URL, replacing the history entry. */
+  /** Merges the parameters into the current URL, replacing the history entry, and keeps the list the page was opened from (#640). */
   async update(route: ActivatedRoute, patch: QueryPatch): Promise<void> {
     const next = { ...untracked(this.pendingPatch), ...patch };
     this.pendingPatch.set(next);
     const queryParams: Params = next;
     try {
       await this.router.navigate([], {
-        relativeTo: route, queryParams, queryParamsHandling: 'merge', replaceUrl: true,
+        relativeTo: route, queryParams, queryParamsHandling: 'merge', replaceUrl: true, state: carriedListState(),
       });
     } finally {
       if (untracked(this.pendingPatch) === next) this.pendingPatch.set({});

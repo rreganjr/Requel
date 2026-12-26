@@ -71,10 +71,12 @@ import com.rreganjr.requel.project.StakeholderPermissionType;
 import com.rreganjr.requel.project.UseCase;
 import com.rreganjr.requel.project.command.DeleteGoalCommand;
 import com.rreganjr.requel.project.command.DeleteProjectCommand;
+import com.rreganjr.requel.project.command.EditActorCommand;
 import com.rreganjr.requel.project.command.EditGoalCommand;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.EditUserStakeholderCommand;
 import com.rreganjr.requel.project.command.GenerateReportCommand;
+import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
 import com.rreganjr.requel.project.impl.StakeholderPermissionImpl;
 import com.rreganjr.requel.service.api.dto.EntitySourceLinkDto;
 import com.rreganjr.requel.service.api.dto.ExternalSourceDto;
@@ -602,6 +604,77 @@ public class EntityProvenanceIT extends AbstractIntegrationTestCase {
 		assertEquals("runbook", citation.source().kind());
 	}
 
+	/** #640: an entity counts once for a relation, and one that is gone counts for nothing. */
+	@Test
+	void theItemCountsAreOfDistinctEntitiesThatAreStillThere() throws Exception {
+		authenticate(editorUsername);
+		String key = source("counts");
+		UpsertFromSourceResultDto first = upsertGoal(key, "AC-1", "Cap the daily fare", null);
+		linkWith("Goal", first.entityId(), "jira", key, "AC-2", null, "DERIVED_FROM");
+		linkWith("Goal", first.entityId(), "jira", key, "AC-1", null, "CITES");
+		Long citing = createGoal("Refunds " + key, "Refund a double tap");
+		linkWith("Goal", citing, "jira", key, null, null, "CITES");
+		linkWith("Goal", citing, "jira", key, "AC-2", null, "CITES");
+		User admin = getUserRepository().findUserByUsername("admin");
+		Long actor = createActor("Rider " + key, admin);
+		linkWith("Actor", actor, "jira", key, "AC-2", null, "DERIVED_FROM");
+		inTransaction(() -> provenanceStore.link(new ProvenanceStore.LinkSpec(
+				provenanceStore.findSource(project.getId(), "jira", key).orElseThrow(),
+				SourceLinkRelation.DERIVED_FROM, "Goal", Long.MAX_VALUE, "AC-9", null, null, null),
+				admin));
+
+		ProjectSourceDto counted = projectSource(queryGateway.listSources(projectName), key);
+		assertEquals(2, counted.derivedItemCount(), "a goal with two fragments, and an actor");
+		assertEquals(2, counted.citingItemCount(), "the first goal cites the source too");
+		assertEquals(4, counted.derivedCount(), "the links are still counted as links");
+		assertEquals(3, counted.citedByCount());
+
+		List<EntitySourceLinkDto> links = queryGateway.findEntitiesBySource(projectName, "jira", key,
+				null).links();
+		for (String relation : List.of("DERIVED_FROM", "CITES")) {
+			assertEquals(2, links.stream().filter(l -> relation.equals(l.relation()))
+					.map(l -> l.entityType() + l.entityId()).distinct().count(),
+					"the count is of what the source's page lists: " + relation);
+		}
+		assertTrue(links.stream().allMatch(l -> l.entityKey() != null), "each link has its key");
+	}
+
+	/** #640: the counts are read by entity type, and one that failed would take the page with it. */
+	@Test
+	void theItemCountsCanBeReadForEveryTypeOfEntityThatCarriesASource() throws Exception {
+		authenticate(editorUsername);
+		String key = source("every-type");
+		upsertGoal(key, "AC-1", "Read every type", null);
+		User admin = getUserRepository().findUserByUsername("admin");
+		for (String type : ProvenanceEntityTypes.BY_NAME.keySet()) {
+			inTransaction(() -> provenanceStore.link(new ProvenanceStore.LinkSpec(
+					provenanceStore.findSource(project.getId(), "jira", key).orElseThrow(),
+					SourceLinkRelation.CITES, type, Long.MAX_VALUE, type, null, null, null), admin));
+		}
+		ProjectSourceDto counted = projectSource(queryGateway.listSources(projectName), key);
+		assertEquals(1, counted.derivedItemCount());
+		assertEquals(0, counted.citingItemCount(), "none of them is there");
+	}
+
+	/** #640: a step reads with its actor on its source's page, as it does wherever else it is listed. */
+	@Test
+	void aLinkedStepReadsWithItsActor() throws Exception {
+		authenticate(editorUsername);
+		String key = source("step-actor");
+		Map<String, Object> scenario = new HashMap<>();
+		scenario.put("name", "Board " + key);
+		scenario.put("text", "");
+		scenario.put("steps", List.of(Map.of("name", "opens the gate", "text", "", "isScenario", false,
+				"actorRole", "SYSTEM")));
+		Long scenarioId = upsert("EditScenario", scenario, key, "UC-1", "Board", null).entityId();
+		Long stepId = inTransaction(() -> getProjectRepository().findById(Scenario.class, scenarioId)
+				.getSteps().get(0).getId());
+		linkWith("Step", stepId, "jira", key, "UC-1.1", null, "DERIVED_FROM");
+		assertEquals("The system opens the gate",
+				queryGateway.findEntitiesBySource(projectName, "jira", key, "UC-1.1").links().get(0)
+						.entityName());
+	}
+
 	@Test
 	void kindAndNoteFollowThePartialUpdateContract() throws Exception {
 		authenticate(editorUsername);
@@ -1077,6 +1150,15 @@ public class EntityProvenanceIT extends AbstractIntegrationTestCase {
 		goalCmd.setName(name);
 		goalCmd.setText(text);
 		return getCommandHandler().execute(goalCmd).getGoal().getId();
+	}
+
+	private Long createActor(String name, User by) throws Exception {
+		EditActorCommand actorCmd = getProjectCommandFactory().newEditActorCommand();
+		actorCmd.setEditedBy(by);
+		actorCmd.setActorContainer(getProjectRepository().findById(Project.class, project.getId()));
+		actorCmd.setName(name);
+		actorCmd.setText("");
+		return getCommandHandler().execute(actorCmd).getActor().getId();
 	}
 
 	private void editGoalText(Long goalId, String text) throws Exception {

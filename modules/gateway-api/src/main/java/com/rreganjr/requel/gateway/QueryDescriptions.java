@@ -435,9 +435,10 @@ public final class QueryDescriptions {
     public static final String LIST_SOURCES = "Lists every source and reference recorded in a"
             + " project — tickets, guides, reviews, runbooks, matrices — whether or not an entity"
             + " was built from it, each with its kind, note, how many entities were derived from"
-            + " it and cite it, and which sources it defers to and outranks directly. authority"
-            + " lists every defers-to edge: where the two disagree the superior wins, and both"
-            + " remain current.";
+            + " it (derivedItemCount) and cite it (citingItemCount), and which sources it defers to"
+            + " and outranks directly. derivedCount and citedByCount count links, of which an entity"
+            + " has one for each fragment. authority lists every defers-to edge: where the two"
+            + " disagree the superior wins, and both remain current.";
 
     public static final String COMPARE_SOURCES = "Says which of two recorded sources wins where they"
             + " disagree: A (the first), B (the second) or NONE when no chain of defers-to edges"
