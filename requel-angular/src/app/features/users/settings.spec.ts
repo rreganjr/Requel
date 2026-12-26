@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { SettingsComponent } from './settings';
 import { PreferencesService } from '../../core/preferences.service';
 
@@ -12,6 +15,8 @@ describe('SettingsComponent', () => {
     TestBed.configureTestingModule({
       imports: [SettingsComponent],
       providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ username: 'nina.patel', name: 'Nina Patel', permissions: [] }) } },
         { provide: PreferencesService, useValue: preferencesServiceMock },
       ],
     });
@@ -148,7 +153,16 @@ describe('SettingsComponent', () => {
       expect(button?.disabled).toBe(true);
     });
 
-    it('keeps Reset enabled while the form is pristine', async () => {
+    it('asks before unsaved preferences are left (#641)', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(comp.hasUnsavedChanges()).toBe(false);
+      limit().setValue(12);
+      limit().markAsDirty();
+      expect(comp.hasUnsavedChanges()).toBe(true);
+    });
+
+    it('keeps Restore defaults enabled while the form is pristine', async () => {
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();

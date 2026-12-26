@@ -69,14 +69,14 @@ introduced it.
 | `list-return` (util) | — | The way back to a list: `returnToList` for an item's page, `listReturn` to check a list address that came from outside. `carriedListState()` goes on every link inside the page, so its history entries keep the list. | #632, #625 |
 | `use-case-return` (util) | — | The way from a use case to its scenario's editor and back: what the editor's address carries, the check that the scenario is one of the use case's, and the link back. | #625 |
 | `EditorActionsComponent` | `app-editor-actions` | The standard Save/Cancel (and friends) action row for editors. | app shell #154/#128 |
-| `BreadcrumbComponent` | `app-breadcrumb` | The top-bar breadcrumb trail resolved from the route. | app shell #154/#128 |
+| `BreadcrumbComponent` | `app-breadcrumb` | The top-bar breadcrumb trail resolved from the route. A page whose address doesn't show where it belongs names its `parents` in the route's data (#641). | app shell #154/#128 |
 | `SidebarNavComponent` | `app-sidebar-nav` | The grouped, collapsible project/entity navigation tree. | app shell #154/#128 |
 
 ### Form primitives
 
 | Component | Selector | When to use | Origin |
 |-----------|----------|-------------|--------|
-| `AppFieldComponent` (+ `appFieldControl` directive) | `app-field` / `[appFieldControl]` | One labelled form field with consistent label/hint/error wiring. Wrap the control; put `appFieldControl` on the input. `[stacked]` puts the label above the control and `[optional]` marks it (#619). | #158 (N5) |
+| `AppFieldComponent` (+ `appFieldControl` directive) | `app-field` / `[appFieldControl]` | One labelled form field with consistent label/hint/error wiring. Wrap the control; put `appFieldControl` on the input. `[stacked]` puts the label above the control and `[optional]` marks it (#619). `[helperBelow]` puts the helper text under the control (#641). | #158 (N5) |
 | `AppFieldGroupComponent` | `app-field-group` | A two-column row layout for `app-field`s (label/control grid). | #172 (3.1a) |
 | `ChoiceCardsComponent` | `app-choice-cards` | A choice of one as cards, each with an icon, a name and a line about it. Native radio buttons. `[across]` sets them side by side. | #619 |
 | `StagedFileComponent` | `app-staged-file` | A file chosen but not sent, with its name and Change file. The page's own button sends it. | #619 |
@@ -119,7 +119,8 @@ it was through `returnToList(router, projectName, 'goals')`. Add a new list to `
 `shared/list-return.ts`.
 
 A list outside the projects gives `listState` its `base`, such as `/organizations` (#638). It then has no project
-search to offer when nothing matches.
+search to offer when nothing matches. An Admin list, such as `/users`, has nothing it belongs to, so its `base` is
+`''`, and its items' pages return to it with `returnToList(router, '', 'users', '')` (#641).
 
 **Rows that open in place** (#622, Open issues): project `<ng-template #rowExpansion let-row>` and pass the open
 row, one of `value`'s own objects, as `[expandedRow]`. It shows in a full-width row under that one, and stays
@@ -192,6 +193,8 @@ layout; use these for what should look the same on every page.
 | `rq-subheading` | A section inside a panel or strip. |
 | `rq-action-link` | A link or button that leads somewhere, such as "View gaps →". |
 | `rq-panel` / `rq-strip` | A bordered panel / a tinted one. |
+| `rq-panel-head` / `rq-panel-body` / `rq-panel-foot` | A panel in parts: its heading, its form or facts, and its buttons (#641). |
+| `rq-panel-fields` | The fields in one, with their labels above them and no lines between (#641). |
 | `rq-form-panel` / `rq-form-head` | A panel with a form in it, and its bar with the heading and Save, which stays in view (#626). |
 | `rq-prose` | An item's own text to read, with a `<p>` for each of its `paragraphsOf` (`shared/paragraphs.ts`) (#626, #627). |
 | `rq-key` | An entity's key, such as `GO-7Q2K9M`. |

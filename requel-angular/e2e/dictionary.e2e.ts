@@ -8,7 +8,7 @@ import { gotoAndWaitForGet } from './helpers/navigation';
 
 /**
  * Issue #319: a project's Dictionary page (left nav, add, remove, read-only without
- * Project[Edit]) and the admin Installation Dictionary page.
+ * Project[Edit]) and the admin Installation dictionary page.
  */
 const nonce = Date.now();
 const PROJECT_NAME = `e2e-dictionary-${nonce}`;
@@ -94,10 +94,10 @@ test.describe('Installation dictionary', () => {
     await page.goto('/');
     const listLoaded = page.waitForResponse(r => r.request().method() === 'GET'
       && r.url().includes('/api/admin/dictionary') && r.status() === 200);
-    await page.getByRole('link', { name: 'Manage the installation dictionary' }).click();
+    await page.getByTestId('sidebar-admin-dictionary').click();
     await page.waitForURL('**/dictionary');
     await listLoaded;
-    await expect(page.getByRole('heading', { name: 'Installation Dictionary' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Installation dictionary' })).toBeVisible();
 
     await page.getByTestId('install-dictionary-word').fill(INSTALL_WORD);
     await page.getByTestId('install-dictionary-add').click();
@@ -115,7 +115,7 @@ test.describe('Installation dictionary', () => {
     const page = await projectContext.newPage();
     await page.goto('/dictionary');
     await expect(page).not.toHaveURL(/\/dictionary$/);
-    await expect(page.getByRole('link', { name: 'Manage the installation dictionary' })).toHaveCount(0);
+    await expect(page.getByTestId('sidebar-admin-dictionary')).toHaveCount(0);
     await page.close();
   });
 });

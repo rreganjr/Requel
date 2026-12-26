@@ -140,6 +140,7 @@ describe('DefinitionListComponent (#264, #638)', () => {
     await open('/organizations/Acme/definitions', [copy, definition({ key: 'ai-review-story', displayName: 'Story', enabled: null })]);
     expect(service['list']).toHaveBeenCalledWith({ kind: 'organization', name: 'Acme' });
     expect(text('definitions-organization')).toContain('every project in Acme');
+    expect(at('organization-definitions-back')!.getAttribute('href')).toBe('/organizations');
     expect(at('definitions-new')!.getAttribute('href')).toBe('/organizations/Acme/definitions/new');
     expect(text('definition-source-ai-review-goal')).toBe('Organization override v3');
     expect(text('definition-newer-ai-review-goal')).toBe('Bundled v2 available');

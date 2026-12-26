@@ -23,7 +23,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Params, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { QueryPatch, QueryStateService } from '../core/query-state.service';
-import { LIST_URL_STATE } from './list-return';
+import { LIST_URL_STATE, listCommands } from './list-return';
 
 const PROJECTS = '/projects';
 
@@ -33,7 +33,7 @@ export interface ListStateOptions {
   sort?: string;
   /** The page's own filter parameters, such as `review`; "Clear filters" removes them. */
   filters?: readonly string[];
-  /** #638: where the list is, for one outside the projects, such as `/organizations`. */
+  /** #638: where the list is, for one outside the projects, such as `/organizations`; '' for one with no owner, such as /users (#641). */
   base?: string;
 }
 
@@ -81,7 +81,7 @@ export class ListState {
 
   /** This list's address with its state, for a link back to it. */
   readonly url = computed(() => this.router.serializeUrl(this.router.createUrlTree(
-    [this.base, this.owner(), this.section], { queryParams: this.params() as Params })));
+    listCommands(this.owner(), this.section, this.base.slice(1)), { queryParams: this.params() as Params })));
 
   /** The navigation state an item's link carries, so its page can come back here. */
   readonly linkState = computed(() => ({ [LIST_URL_STATE]: this.url() }));

@@ -11,41 +11,41 @@ export class UserListPage {
   }
 
   async searchFor(text: string): Promise<void> {
-    const input = this.page.getByPlaceholder('Search users...');
-    await input.clear();
-    await input.fill(text);
+    await this.page.getByTestId('data-table-search').fill(text);
   }
 
   async clickNewUser(): Promise<void> {
-    await this.page.locator('app-list-page').getByRole('button', { name: 'New User' }).click();
+    await this.page.getByTestId('user-list-new').click();
     await this.page.waitForURL('**/users/new');
+  }
+
+  /** The user's row, by the username under the name (#641): a search finds names and emails too. */
+  private row(username: string) {
+    return this.page.getByTestId('user-list-row').filter({ has: this.page.getByText(username, { exact: true }) });
   }
 
   async clickUser(username: string): Promise<void> {
     await this.searchFor(username);
-    // Optimus UI table rows have an accessible name built from all their cell content.
-    // The username is always the first column, so /^username/ matches only that row.
-    // Waiting for visibility here also ensures the filter has applied before we click.
-    const row = this.page.getByRole('row', { name: new RegExp(`^${username}`, 'i') });
-    await expect(row).toBeVisible({ timeout: 5000 });
-    await row.click();
-    await this.page.waitForURL(`**/users/${encodeURIComponent(username)}`);
-    // Wait for the form to be populated by loadData(), not just rendered.
-    // The URL changes as soon as Angular navigates, but loadData() is async — fillName()
-    // called immediately after clickUser() can race with populateForm() and get overwritten.
+    await this.row(username).first().click();
+    await this.page.waitForURL(url => url.pathname === `/users/${encodeURIComponent(username)}`);
+    // The URL changes before the form has its values; anything typed before that would be overwritten.
     await expect(this.page.locator('#name')).not.toHaveValue('');
   }
 
   async expectUserInTable(username: string): Promise<void> {
     await this.searchFor(username);
-    await expect(
-      this.page.getByRole('row', { name: new RegExp(`^${username}`, 'i') })
-    ).toBeVisible();
+    await expect(this.row(username).first()).toBeVisible();
   }
 }
 
 export class UserEditorPage {
   constructor(private page: Page) {}
+
+  /** #641: the form is on three tabs. */
+  async openTab(tab: 'details' | 'roles' | 'password'): Promise<void> {
+    await this.page.getByTestId(`user-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`user-tab-${tab}`)).toHaveAttribute('aria-current', 'page');
+  }
 
   private organizationSelect() {
     return this.page.getByTestId('user-organization');
@@ -89,6 +89,7 @@ export class UserEditorPage {
     // Playwright's overlay intercept check.
     // #password / #repassword are now the real inputs: app-field puts the caller's
     // controlId on the inner input rather than the p-password host (issue #132).
+    await this.openTab('password');
     const pwInput = this.page.locator('#password');
     await pwInput.focus();
     await pwInput.pressSequentially(password);
@@ -97,16 +98,10 @@ export class UserEditorPage {
     await rpwInput.pressSequentially(password);
   }
 
-  /**
-   * Click the role checkbox by its displayName label.
-   * Role displayNames: ProjectUserRole → "Project", SystemAdminUserRole → "System Admin"
-   * Waits for the roles section to be visible first — roles are loaded async in loadData().
-   */
-  async selectRole(displayName: string | RegExp): Promise<void> {
-    const label = this.page.getByTestId('user-role-label').filter({ hasText: displayName });
-    await expect(label).toBeVisible({ timeout: 5000 });
-    await this.page.keyboard.press('Escape');
-    await label.click();
+  /** Click the role's checkbox by its label, such as "Project user". */
+  async selectRole(label: string): Promise<void> {
+    await this.openTab('roles');
+    await this.page.getByTestId('user-role-label').filter({ hasText: label }).click();
   }
 
   async save(): Promise<void> {

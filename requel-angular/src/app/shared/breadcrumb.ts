@@ -22,12 +22,13 @@ import { Component, ChangeDetectionStrategy, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Route, Router, RouterLink } from '@angular/router';
 import { ArtifactNameService } from '../core/artifact-name.service';
+import { RequelRouteData } from '../core/route-data';
 import { filter, map, startWith } from 'rxjs';
 
 interface Crumb {
   label: string;
-  /** routerLink command array of DECODED segments (router encodes once). */
-  commands: string[];
+  /** routerLink command array of DECODED segments (router encodes once); null for a crumb with no page (#641). */
+  commands: string[] | null;
   url: string;
   current: boolean;
 }
@@ -62,8 +63,10 @@ interface Crumb {
             <li class="breadcrumb-item">
               @if (crumb.current) {
                 <span class="breadcrumb-current" aria-current="page">{{ crumb.label }}</span>
-              } @else {
+              } @else if (crumb.commands) {
                 <a class="breadcrumb-link" [routerLink]="crumb.commands">{{ crumb.label }}</a>
+              } @else {
+                <span class="breadcrumb-group">{{ crumb.label }}</span>
               }
               @if (!last) {
                 <span class="breadcrumb-sep" aria-hidden="true">›</span>
@@ -94,6 +97,7 @@ interface Crumb {
       min-width: 0;
     }
     .breadcrumb-link,
+    .breadcrumb-group,
     .breadcrumb-current {
       white-space: nowrap;
       overflow: hidden;
@@ -101,7 +105,8 @@ interface Crumb {
       max-width: 16ch;
       font-size: var(--rq-font-size-sm, 0.875rem);
     }
-    .breadcrumb-link {
+    .breadcrumb-link,
+    .breadcrumb-group {
       color: var(--rq-header-fg);
       opacity: 0.85;
       text-decoration: none;
@@ -163,6 +168,12 @@ export class BreadcrumbComponent {
       const decoded = prefix.map(safeDecode);
       const value = decoded[i - 1];
       const staticLabel = this.staticLabel(route);
+
+      const parents = (route.data as Partial<RequelRouteData> | undefined)?.parents;
+      if (parents) {
+        crumbs.splice(0, crumbs.length, ...parents.map(p => ({
+          label: p.label, commands: p.link ? [p.link] : null, url: p.link ?? `group:${p.label}`, current: false })));
+      }
 
       let label: string;
       if (lastPattern.startsWith(':')) {

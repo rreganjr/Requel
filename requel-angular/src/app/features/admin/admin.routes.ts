@@ -23,13 +23,16 @@ import { adminGuard } from '../../core/admin.guard';
 import { dirtyCheckGuard } from '../../core/dirty-check.guard';
 import { routeData } from '../../core/route-data';
 
+/** #641: the first crumb of every Admin page. Admin is a group in the sidebar, with no page of its own. */
+const ADMIN = { label: 'Admin' };
+
 /** Admin-only management pages. Every route is gated by `adminGuard`. */
 export const adminRoutes: Routes = [
   {
     path: 'users',
     canActivate: [adminGuard],
     title: 'Users',
-    data: routeData({ section: 'admin', artifactType: 'user', breadcrumb: 'Users' }),
+    data: routeData({ section: 'admin', artifactType: 'user', breadcrumb: 'Users', parents: [ADMIN] }),
     loadComponent: () => import('../users/user-list').then(m => m.UserListComponent),
   },
   {
@@ -40,25 +43,26 @@ export const adminRoutes: Routes = [
     loadComponent: () => import('../users/user-editor').then(m => m.UserEditorComponent),
     canDeactivate: [dirtyCheckGuard],
   },
+  // #641: the two tabs of Tags, each at the address it had as a page of its own
   {
     path: 'global-tags',
     canActivate: [adminGuard],
     title: 'Global tags',
-    data: routeData({ section: 'admin', breadcrumb: 'Global tags' }),
+    data: routeData({ section: 'admin', breadcrumb: 'Tags', parents: [ADMIN] }),
     loadComponent: () => import('./global-tags').then(m => m.GlobalTagsComponent),
   },
   {
     path: 'tag-categories',
     canActivate: [adminGuard],
     title: 'Tag categories',
-    data: routeData({ section: 'admin', breadcrumb: 'Tag categories' }),
+    data: routeData({ section: 'admin', breadcrumb: 'Tag categories', parents: [ADMIN, { label: 'Tags', link: '/global-tags' }] }),
     loadComponent: () => import('./tag-categories').then(m => m.TagCategoriesComponent),
   },
   {
     path: 'dictionary',
     canActivate: [adminGuard],
     title: 'Installation dictionary',
-    data: routeData({ section: 'admin', breadcrumb: 'Installation dictionary' }),
+    data: routeData({ section: 'admin', breadcrumb: 'Installation dictionary', parents: [ADMIN] }),
     loadComponent: () => import('./install-dictionary').then(m => m.InstallDictionaryComponent),
   },
   // #370: organizations and their AI definitions; the list and editor are the project ones,
@@ -67,7 +71,7 @@ export const adminRoutes: Routes = [
     path: 'organizations',
     canActivate: [adminGuard],
     title: 'Organizations',
-    data: routeData({ section: 'admin', breadcrumb: 'Organizations' }),
+    data: routeData({ section: 'admin', breadcrumb: 'Organizations', parents: [ADMIN] }),
     loadComponent: () => import('./organizations').then(m => m.OrganizationsComponent),
   },
   {
@@ -93,7 +97,7 @@ export const adminRoutes: Routes = [
     path: 'maintenance',
     canActivate: [adminGuard],
     title: 'Maintenance',
-    data: routeData({ section: 'admin', breadcrumb: 'Maintenance' }),
+    data: routeData({ section: 'admin', breadcrumb: 'Maintenance', parents: [ADMIN] }),
     loadComponent: () => import('./maintenance').then(m => m.MaintenanceComponent),
   },
 ];

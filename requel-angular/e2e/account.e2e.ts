@@ -104,8 +104,12 @@ test.describe('Edit account', () => {
     await page.waitForLoadState('domcontentloaded');
 
     // Save marks form pristine and shows success message; the field retains the new value
-    // Note: reloading shows the old name because edit-account doesn't update authService.user()
     await expect(page.getByText('Account updated.', { exact: true })).toBeVisible({ timeout: 5000 });
+    await expect(nameInput).toHaveValue(newName);
+    // #641: the page and the menu show the new name at once, and still do after a reload.
+    await expect(page.getByTestId('account-menu')).toContainText(newName);
+    await page.reload();
+    await expect(page.getByTestId('account-menu')).toContainText(newName);
     await expect(nameInput).toHaveValue(newName);
 
     await page.close();

@@ -88,7 +88,7 @@ describe('SidebarNavComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const link = (fixture.nativeElement as HTMLElement)
-      .querySelector('a[aria-label="Manage the installation dictionary"]');
+      .querySelector('[data-testid="sidebar-admin-dictionary"]');
     expect(link?.getAttribute('href')).toBe('/dictionary');
   });
 
@@ -98,7 +98,30 @@ describe('SidebarNavComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement)
-      .querySelector('a[aria-label="Manage the installation dictionary"]')).toBeNull();
+      .querySelector('[data-testid^="sidebar-admin"]')).toBeNull();
+  });
+
+  it('has one entry for each of the five Admin pages, and marks the one shown (#641)', async () => {
+    const fixture = setup(makeUser(['SystemAdminUserRole']));
+    const router = TestBed.inject(Router);
+    router.resetConfig(['users/:username', 'tag-categories', 'organizations/:name/definitions', 'settings']
+      .map(path => ({ path, component: BlankPage })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const links = () => {
+      fixture.detectChanges();
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.admin-links a'));
+    };
+    expect(links().map(a => a.textContent?.trim())).toEqual(
+      ['Users', 'Tags', 'Installation dictionary', 'Organizations', 'Maintenance']);
+    const current = async (url: string) => {
+      await router.navigateByUrl(url);
+      return links().filter(a => a.getAttribute('aria-current') === 'page').map(a => a.textContent?.trim());
+    };
+    expect(await current('/users/new?tab=roles')).toEqual(['Users']);
+    expect(await current('/tag-categories')).toEqual(['Tags']);
+    expect(await current('/organizations/Acme/definitions')).toEqual(['Organizations']);
+    expect(await current('/settings')).toEqual([]);
   });
 
   it('hasProjectRole() is true for ProjectUserRole', () => {

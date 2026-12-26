@@ -1,4 +1,7 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
 import { SettingsComponent } from './settings';
 import { PreferencesService } from '../../core/preferences.service';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
@@ -12,6 +15,8 @@ describe('SettingsComponent accessibility (issue #132)', () => {
     TestBed.configureTestingModule({
       imports: [SettingsComponent],
       providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user: signal({ username: 'nina.patel', name: 'Nina Patel', permissions: [] }) } },
         {
           provide: PreferencesService,
           useValue: {
@@ -71,7 +76,7 @@ describe('SettingsComponent accessibility (issue #132)', () => {
     expect(ids).toHaveLength(2);
 
     const texts = ids.map(id => el.querySelector(`#${id}`)?.textContent?.trim());
-    expect(texts).toContain('Maximum number of projects shown in the sidebar.');
+    expect(texts).toContain('Choose how many projects appear in the sidebar.');
     expect(texts).toContain('Must be 1 or more.');
   });
 });

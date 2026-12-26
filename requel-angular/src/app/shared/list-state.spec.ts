@@ -30,10 +30,14 @@ class ProjectListPage { readonly list = listState('goals', { filters: ['tag'] })
 @Component({ selector: 'app-organization-list-page', template: '' })
 class OrganizationListPage { readonly list = listState('definitions', { base: '/organizations', filters: ['kind'] }); }
 
+@Component({ selector: 'app-user-list-page', template: '' })
+class UserListPage { readonly list = listState('users', { base: '', filters: ['role'] }); }
+
 describe('ListState (#632)', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([
     { path: 'projects/:name/goals', component: ProjectListPage },
     { path: 'organizations/:name/definitions', component: OrganizationListPage },
+    { path: 'users', component: UserListPage },
   ])] }));
 
   it('knows its project and its own address', async () => {
@@ -49,6 +53,13 @@ describe('ListState (#632)', () => {
     expect(list.projectName()).toBe('');
     expect(list.param('kind')).toBe('POLICY');
     expect(list.url()).toBe('/organizations/Acme/definitions?kind=POLICY');
+  });
+
+  it('can have no owner at all (#641)', async () => {
+    const harness = await RouterTestingHarness.create();
+    const { list } = await harness.navigateByUrl('/users?role=x&q=nina', UserListPage);
+    expect(list.projectName()).toBe('');
+    expect(list.url()).toBe('/users?role=x&q=nina');
   });
 
   it('offers no project search where there is no project (#638)', () => {

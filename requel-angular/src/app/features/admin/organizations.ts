@@ -21,57 +21,63 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UserService } from '../../core/user.service';
+import { definitionsPath } from '../../models/assistant-definition';
 import { OrganizationDto } from '../../models/user';
+import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
 import { ListPageComponent } from '../../shared/list-page';
-import { SubmitErrorComponent } from '../../shared/app-submit-error';
+import { listState } from '../../shared/list-state';
 
 /**
  * #370: the organizations, at /organizations, each linking to its AI definitions: the ones every
- * project in it starts from. SystemAdmin only.
+ * project in it starts from. SystemAdmin only. #641: laid out as the project lists are (#632).
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-organizations',
   standalone: true,
-  imports: [ListPageComponent, SubmitErrorComponent, RouterLink],
+  imports: [ListPageComponent, AppDataTableComponent, RouterLink],
   template: `
-    <app-list-page title="Organizations" [showSearch]="false" data-testid="organizations">
-      <p class="intro">An organization's AI definitions are what each of its projects starts from,
-        between the bundled definitions and the project's own.</p>
-      <app-submit-error [message]="errorMessage()" testid="organizations-error"
-                        [retryable]="errorMessage() != null" (retry)="load()" />
-      @if (!loading() && organizations().length === 0 && errorMessage() == null) {
-        <p class="ws-empty" data-testid="organizations-empty">No organizations yet. One is created
-          when a project or user names it.</p>
-      }
-      <ul class="organization-list">
-        @for (o of organizations(); track o.id) {
-          <li [attr.data-testid]="'organization-' + o.name">
-            <span class="name">{{ o.name }}</span>
-            <a [routerLink]="['/organizations', o.name, 'definitions']"
-               [attr.data-testid]="'organization-definitions-' + o.name">AI definitions</a>
-          </li>
-        }
-      </ul>
+    <app-list-page title="Organizations" layout="open" [fill]="true" [showSearch]="false" data-testid="organizations"
+                   description="Manage the AI definitions projects inherit from their organization. A project starts from them and can customize its own.">
+      <app-data-table scrollHeight="flex" [list]="list" [noun]="['organization', 'organizations']" [value]="organizations()"
+                      [columns]="columns" [loading]="loading()" [loadError]="errorMessage()" (retry)="load()" [rowClickable]="false"
+                      testid="organizations" rowTestid="organization-row" emptyIcon="pi-building"
+                      emptyTitle="No organizations yet" emptyMessage="One is created when a user or project names it.">
+        <ng-template #rowActions let-o>
+          <a class="p-button p-button-outlined p-button-sm" [routerLink]="definitions(o)" [state]="list.linkState()"
+             [attr.data-row]="o.id" [attr.aria-label]="'AI definitions of ' + o.name" (click)="list.remember(o.id)"
+             [attr.data-testid]="'organization-definitions-' + o.name">AI definitions <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+        </ng-template>
+        <p tableNote class="note"><i class="pi pi-info-circle" aria-hidden="true"></i> Organizations are created when a user or project
+          names one.</p>
+      </app-data-table>
     </app-list-page>
   `,
   styles: [`
-    .intro { margin: 0 0 1rem; color: var(--p-text-muted-color); }
-    .ws-empty { color: var(--p-text-secondary-color); }
-    .organization-list { list-style: none; margin: 0; padding: 0; display: flex;
-      flex-direction: column; gap: 0.5rem; }
-    .organization-list li { display: flex; gap: 1rem; align-items: baseline; }
-    .name { min-width: 12rem; }
+    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .note { margin: var(--rq-space-3) 0 0; color: var(--p-text-secondary-color); }
+    .note i { margin-right: var(--rq-space-1); }
+    a.p-button { white-space: nowrap; }
+    /* So that the button beside the name stays in a narrow window. */
+    :host ::ng-deep .dt-item { min-width: 7rem; }
   `]
 })
 export class OrganizationsComponent implements OnInit {
+  readonly list = listState('organizations', { base: '', sort: 'name' });
   readonly organizations = signal<OrganizationDto[]>([]);
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly columns: DataTableColumn<OrganizationDto>[] = [
+    { field: 'name', header: 'Organization', sortable: true, icon: 'pi pi-building' },
+  ];
   private readonly userService = inject(UserService);
 
   ngOnInit(): void {
     void this.load();
+  }
+
+  protected definitions(organization: OrganizationDto): string[] {
+    return definitionsPath({ kind: 'organization', name: organization.name });
   }
 
   async load(): Promise<void> {

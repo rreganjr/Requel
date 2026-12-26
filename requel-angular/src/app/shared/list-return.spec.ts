@@ -20,7 +20,7 @@
  */
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { LIST_URL_STATE, carriedListState, listReturn, projectNameOf } from './list-return';
+import { LIST_URL_STATE, carriedListState, listCommands, listReturn, projectNameOf } from './list-return';
 
 describe('The way back to a list (#632)', () => {
   let router: Router;
@@ -43,6 +43,17 @@ describe('The way back to a list (#632)', () => {
       queryParams: { tab: 'findings', item: 'SE-7Q2K9M' },
     });
     expect(listReturn(router, '/projects/P/model/elements/SE-7Q2K9M', 'P')).toBeNull();
+  });
+
+  it('is an Admin list too, which has no owner (#641)', () => {
+    expect(listReturn(router, '/users?role=x&q=a%20b', '', '')).toEqual({
+      section: 'users', label: 'Users', commands: ['/users'], queryParams: { role: 'x', q: 'a b' },
+    });
+    for (const url of ['/users/nina', '/projects/P/goals', '/tags', '//evil.example/users', '/']) {
+      expect(listReturn(router, url, '', ''), url).toBeNull();
+    }
+    expect(listCommands('P', 'goals')).toEqual(['/projects', 'P', 'goals']);
+    expect(listCommands('', 'users', '')).toEqual(['/users']);
   });
 
   it.each([
