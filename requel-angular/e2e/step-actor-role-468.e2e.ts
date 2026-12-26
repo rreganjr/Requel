@@ -3,6 +3,7 @@ import {
   createProject, deleteProject, createActor, createUseCase, createScenario, setScenarioSteps,
   setPrimaryScenarioOnUseCase,
 } from './fixtures/api-helper';
+import { ScenarioEditorPage } from './pages/ScenarioEditorPage';
 
 // #468: a step's actor as a role. One step, "ends the room" with the primary-actor role, reads
 // with each use case's own primary actor and stays one step.
@@ -36,17 +37,18 @@ test.describe('A step\'s actor as a role (#468)', () => {
       page.waitForResponse(r => /\/scenarios\/\d+$/.test(r.url()) && r.status() === 200),
       page.goto(`/projects/${enc}/scenarios/${scenario.id}`),
     ]);
-    await page.getByTestId('scenario-step-row').nth(0).getByTestId('scenario-step-who').click();
+    const editor = new ScenarioEditorPage(page);
+    await editor.openStepEdit(0);
+    await editor.editStepDialog().getByTestId('step-form-who').click();
     await page.getByRole('option', { name: 'Primary actor', exact: true }).click();
-    await Promise.all([
-      page.waitForResponse(r => r.url().includes('/api/commands/EditScenario') && r.status() === 200),
-      page.getByTestId('scenario-save').click(),
-    ]);
+    await editor.applyStepEdit();
+    await editor.save();
+    await editor.expectStepName(0, `Ends the room ${ts}`);
 
     await page.goto(`/projects/${enc}/steps/${stepId}`);
     await expect(page.getByTestId('step-reads-as-row')).toHaveText([
-      `Engineer ${ts} ends the room ${ts} in Respond to an alarm ${ts}`,
-      `Operator ${ts} ends the room ${ts} in Run a session ${ts}`,
+      `Reads as in Respond to an alarm ${ts} Engineer ${ts} ends the room ${ts}`,
+      `Reads as in Run a session ${ts} Operator ${ts} ends the room ${ts}`,
     ]);
     await expect(page.getByTestId('step-used-in-row')).toHaveCount(1);
 

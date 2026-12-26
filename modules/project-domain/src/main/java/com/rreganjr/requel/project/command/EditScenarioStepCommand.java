@@ -59,4 +59,21 @@ public interface EditScenarioStepCommand extends EditTextEntityCommand {
 	 * it is.
 	 */
 	public void setActorName(String actorName);
+
+	/**
+	 * #628: in a scenario's list of steps, only puts the step in its place. Nothing is written to the
+	 * step, so a caller with an old copy of it can't undo a newer edit.
+	 */
+	public void setReferenceOnly(boolean referenceOnly);
+
+	public boolean isReferenceOnly();
+
+	/**
+	 * #628: in a scenario's list of steps, the shared step this new one takes the place of. The save is
+	 * refused with {@link com.rreganjr.requel.project.SharedStepChangedException} when that step has
+	 * left the scenario, or no other scenario uses it any more. Null for any other step.
+	 */
+	public void setCopiedStep(Step copiedStep);
+
+	public Step getCopiedStep();
 }

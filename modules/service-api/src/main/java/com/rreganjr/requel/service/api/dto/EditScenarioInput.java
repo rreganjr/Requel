@@ -42,11 +42,15 @@ import jakarta.validation.constraints.Size;
  * is; an empty {@code text} clears it (issue #316). An absent {@code steps} leaves the step list
  * as it is; a list, even an empty one, replaces it, and a plain step dropped from it is deleted
  * unless another scenario uses it (issue #325).
+ * <p>
+ * An entry in {@code steps} with only an id links that step without writing to it, and a new entry with
+ * {@code copyOfStepId} is a copy that takes a shared step's place (#628; {@link EditStepInput}).
  */
 @CommandDescription("Creates or edits a scenario and its list of steps. Pass scenarioId to edit an"
         + " existing scenario, or leave it null to create one."
         + " The steps array is the entire step list and replaces what the scenario had: an entry"
-        + " with no stepId creates a step, an entry with a stepId edits or links that one, and a"
+        + " with no stepId creates a step, an entry with a stepId and any other field edits that one,"
+        + " an entry with only a stepId (and isScenario) keeps or links it without changing it, and a"
         + " step you leave out is removed from this scenario, and deleted unless another scenario"
         + " also uses it. Leave steps out altogether to keep the step list as it is."
         + " Step and scenario names are unique together within a project. A new entry whose name is"
@@ -54,6 +58,9 @@ import jakarta.validation.constraints.Size;
         + " editing one through the wrong scenario would change it everywhere. Link the existing"
         + " one instead: send its stepId for a step, or its id as stepId with isScenario true to"
         + " nest an existing scenario. The refusal names the id to use."
+        + " To give this scenario its own version of a step that other scenarios share, put a new entry"
+        + " with a different name in its place, with copyOfStepId set to the shared step's id: the"
+        + " others keep the original, and the save is refused if none of them uses it any more."
         + " A step's (or scenario's) actor can be a role: actorRole PRIMARY_ACTOR (the primary actor of the use case it is shown in), SYSTEM, or NAMED with actorName (an actor in the project); with a role, name is only the action (\"ends the room\") and reads with the actor filled in. NONE clears the role so the wording names the actor; null leaves it as it is. The scenario's own name and each steps entry take actorRole and"
         + " actorName the same way."
         + CommandDescriptions.PARTIAL_UPDATE)

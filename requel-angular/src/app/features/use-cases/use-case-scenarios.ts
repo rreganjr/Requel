@@ -33,11 +33,12 @@ import { ScenarioService } from '../../core/scenario.service';
 import { ScenarioDiagramType } from '../../models/diagram';
 import { ScenarioDto, StepDto } from '../../models/scenario';
 import { UseCaseDto } from '../../models/use-case';
-import { readsAs } from '../../shared/actor-role';
+import { actionOf, actorOf, readsAs } from '../../shared/actor-role';
 import { AppTagComponent } from '../../shared/app-tag';
 import { ErrorStateComponent } from '../../shared/error-state';
 import { carriedListState } from '../../shared/list-return';
 import { LoadingStateComponent } from '../../shared/loading-state';
+import { scenarioTypeTone } from '../../shared/scenario-type';
 import { RqTone, issueSeverityTone } from '../../shared/severity';
 import { ScenarioSaved, ScenarioView, scenarioView, useCaseReturnParams } from '../../shared/use-case-return';
 import { UseCaseDiagramsComponent } from './use-case-diagrams';
@@ -58,10 +59,6 @@ interface ScenarioRead {
   scenario: ScenarioDto | null;
   state: 'loading' | 'ready' | 'failed';
 }
-
-const TYPE_TONES: Readonly<Record<string, RqTone>> = {
-  Primary: 'primary', Alternative: 'success', Optional: 'info', Exception: 'warning',
-};
 
 /**
  * #625: a use case's scenarios to read: the list on the left, and the selected one's steps or diagram
@@ -174,7 +171,7 @@ const TYPE_TONES: Readonly<Record<string, RqTone>> = {
                         }
                       </span>
                       @if ((step.openIssues ?? 0) > 0) {
-                        <a [class]="'step-issues tone-' + issueTone(step)" [routerLink]="stepRoute(step)"
+                        <a [class]="'step-issues tone-' + issueTone(step)" [routerLink]="stepRoute(step)" [queryParams]="{ tab: 'notes' }"
                            [attr.aria-label]="issuesLabel(step, $index)" [title]="issuesLabel(step, $index)"
                            data-testid="use-case-step-issues">
                           <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
@@ -496,18 +493,14 @@ export class UseCaseScenariosComponent implements OnInit {
 
   /** Who does the step in this use case; null when the wording says. */
   actorOf(step: StepDto): string | null {
-    return step.actorRole ? readsAs('', step, this.useCase().primaryActorName) : null;
+    return actorOf(step, this.useCase().primaryActorName);
   }
 
-  /** The step's action. With an actor it is written as "taps the card"; here it stands on its own. */
   actionOf(step: StepDto): string {
-    const name = step.name.trim();
-    return step.actorRole ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+    return actionOf(step.name, step);
   }
 
-  tone(type: string): RqTone {
-    return TYPE_TONES[type] ?? 'neutral';
-  }
+  readonly tone = scenarioTypeTone;
 
   stepCount(steps: number): string {
     return count(steps, 'step', 'steps');

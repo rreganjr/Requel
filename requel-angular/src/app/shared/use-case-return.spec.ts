@@ -1,8 +1,8 @@
 import { convertToParamMap } from '@angular/router';
 import { EntityReferenceDto } from '../models/entity-reference';
 import {
-  SCENARIO_SAVED_STATE, readUseCaseReturn, returnUseCase, scenarioSaved, scenarioView, takeScenarioSaved, useCaseReturnLink,
-  useCaseReturnParams,
+  SCENARIO_SAVED_STATE, readOpenedStep, readScenarioReturn, readUseCaseReturn, returnScenario, returnUseCase, scenarioReturnLink,
+  scenarioReturnParams, scenarioSaved, scenarioView, takeScenarioSaved, useCaseReturnLink, useCaseReturnParams,
 } from './use-case-return';
 
 const useCase = (id: number, entityKey: string | null = null) =>
@@ -49,6 +49,46 @@ describe('use-case-return (#625)', () => {
   it('links to the same scenario and view', () => {
     expect(useCaseReturnLink('P', { useCase: 30, view: 'diagram', step: null }, useCase(30, 'UC-7Q2K9M'), 'SC-1'))
       .toEqual({ commands: ['/projects', 'P', 'use-cases', 'UC-7Q2K9M'], queryParams: { scenario: 'SC-1', view: 'diagram' } });
+  });
+
+  describe('from a step\'s page to its scenario (#628)', () => {
+    const from = { useCase: 'UC-7Q2K9M', view: 'diagram', step: 'SP-ABC123' } as const;
+    const usedIn = [{ id: 7, name: 'Pay', entityType: 'Scenario', entityKey: 'SC-PAY001' }, { id: 8, name: 'Ride', entityType: 'Scenario' }];
+
+    it('takes the use case along, and leaves the step to the page', () => {
+      expect(scenarioReturnParams('SC-PAY001', null)).toEqual({ scenario: 'SC-PAY001' });
+      const params = scenarioReturnParams('SC-PAY001', from);
+      expect(params).toEqual({ scenario: 'SC-PAY001', useCase: 'UC-7Q2K9M', view: 'diagram', step: null });
+      expect(readScenarioReturn(convertToParamMap(params))).toEqual({ scenario: 'SC-PAY001', from: { ...from, step: null } });
+    });
+
+    it('is null without a scenario, or with something that is not one', () => {
+      expect(readScenarioReturn(convertToParamMap({ useCase: '30' }))).toBeNull();
+      expect(readScenarioReturn(convertToParamMap({ scenario: '../x' }))).toBeNull();
+      expect(readScenarioReturn(null)).toBeNull();
+    });
+
+    it('goes back only to a scenario that uses the step', () => {
+      const back = (scenario: number | string) => returnScenario({ scenario, from: null }, { usedIn })?.id;
+      expect(back('sc-pay001')).toBe(7);
+      expect(back(8)).toBe(8);
+      expect(back('SC-GONE01')).toBeUndefined();
+      expect(returnScenario({ scenario: 7, from: null }, null)).toBeNull();
+      expect(returnScenario(null, { usedIn })).toBeNull();
+    });
+
+    it('links to the scenario on the step, and on to the use case', () => {
+      expect(scenarioReturnLink('P', { scenario: 'SC-PAY001', from }, usedIn[0] as EntityReferenceDto, 'SP-ONE001')).toEqual({
+        commands: ['/projects', 'P', 'scenarios', 'SC-PAY001'], queryParams: { useCase: 'UC-7Q2K9M', view: 'diagram', step: 'SP-ONE001' } });
+      expect(scenarioReturnLink('P', { scenario: 8, from: null }, usedIn[1] as EntityReferenceDto, null))
+        .toEqual({ commands: ['/projects', 'P', 'scenarios', 8], queryParams: { step: null } });
+    });
+
+    it('reads the step a scenario opens on, by key only', () => {
+      expect(readOpenedStep(convertToParamMap({ step: 'SP-ABC123' }))).toBe('SP-ABC123');
+      expect(readOpenedStep(convertToParamMap({ step: '12' }))).toBeNull();
+      expect(readOpenedStep(null)).toBeNull();
+    });
   });
 
   it('tells a page that a scenario was just saved, and nothing else', () => {

@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.service.command;
 
+import com.rreganjr.platform.exception.EntityExceptionActionType;
+import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.nlp.dictionary.DictionaryRepository;
 import com.rreganjr.nlp.dictionary.InstallDictionaryWord;
 import com.rreganjr.nlp.dictionary.ProjectDictionaryWord;
@@ -53,6 +55,7 @@ import com.rreganjr.requel.project.NonUserStakeholder;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SharedStepChangedException;
 import com.rreganjr.requel.project.Stakeholder;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
@@ -863,8 +866,10 @@ public class ProjectCommandRegistrar {
                     EditScenarioInput i = (EditScenarioInput) input;
                     Project project = projectRepository.findProjectByName(i.projectName());
                     c.setProjectOrDomain(project);
-                    if (i.scenarioId() != null) {
-                        c.setScenario(findScenarioById(project, i.scenarioId()));
+                    Scenario scenario = i.scenarioId() == null ? null
+                            : findScenarioById(project, i.scenarioId());
+                    if (scenario != null) {
+                        c.setScenario(scenario);
                         c.setExpectedVersion(i.version());
                     }
                     if (i.name() != null) c.setName(i.name());
@@ -874,7 +879,17 @@ public class ProjectCommandRegistrar {
                     c.setActorName(i.actorName());
 
                     // Absent steps leave the list as it is; [] removes them all (#325).
-                    c.setStepCommands(i.steps() != null ? stepCommands(project, i.steps()) : null);
+                    try {
+                        c.setStepCommands(i.steps() != null ? stepCommands(project, i.steps()) : null);
+                    } catch (NotFoundInputException | SharedStepChangedException e) {
+                        // #628: the step went in the change that made the caller's version old, and
+                        // that is what the caller can act on.
+                        if (scenario != null && i.version() != null && i.version() != scenario.getVersion()) {
+                            throw EntityLockException.staleEntity(Scenario.class, scenario,
+                                    EntityExceptionActionType.Updating);
+                        }
+                        throw e;
+                    }
                 },
                 null,
                 cmd -> ProjectQueryController.toScenarioDetailDto(((EditScenarioCommand) cmd).getScenario()));
@@ -1446,7 +1461,19 @@ public class ProjectCommandRegistrar {
     private List<EditScenarioStepCommand> stepCommands(Project project, List<EditStepInput> steps) {
         List<EditScenarioStepCommand> stepCmds = new ArrayList<>();
         for (EditStepInput si : steps) {
-            if (si.isScenario() && si.stepId() == null) {
+            if (si.copyOfStepId() != null && (si.stepId() != null || si.isScenario())) {
+                throw EntityValidationException.validationFailed(Step.class, "copyOfStepId",
+                        "only a new step can be a copy of another one");
+            }
+            if (si.referenceOnly()) {
+                // #628: only its place in the list
+                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
+                stepCmd.setProjectOrDomain(project);
+                stepCmd.setStep(si.isScenario() ? findScenarioById(project, si.stepId())
+                        : findStepByIdAcrossScenarios(project, si.stepId()));
+                stepCmd.setReferenceOnly(true);
+                stepCmds.add(stepCmd);
+            } else if (si.isScenario() && si.stepId() == null) {
                 // New sub-scenario — create inline
                 EditScenarioCommand subCmd = (EditScenarioCommand) factory.newEditScenarioCommand();
                 subCmd.setProjectOrDomain(project);
@@ -1480,6 +1507,13 @@ public class ProjectCommandRegistrar {
                 stepCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
                 stepCmd.setActorRoleName(si.actorRole());
                 stepCmd.setActorName(si.actorName());
+                if (si.copyOfStepId() != null) {
+                    Step original = ProjectQueryController.findPlainStep(project, si.copyOfStepId());
+                    if (original == null) {
+                        throw SharedStepChangedException.notInTheProject(si.copyOfStepId());
+                    }
+                    stepCmd.setCopiedStep(original);
+                }
                 stepCmds.add(stepCmd);
             } else {
                 // Existing plain step

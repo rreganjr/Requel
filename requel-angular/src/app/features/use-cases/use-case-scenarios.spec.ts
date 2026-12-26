@@ -268,7 +268,7 @@ describe('UseCaseScenariosComponent (#625)', () => {
     expect(all('use-case-edit-step')).toHaveLength(1);
     const issues = q('use-case-step-issues')!;
     expect(issues.getAttribute('aria-label')).toBe('Step 2: 2 open issues, highest Warning');
-    expect(issues.getAttribute('href')).toBe('/projects/Harbor/steps/SP-STEP02');
+    expect(issues.getAttribute('href')).toBe('/projects/Harbor/steps/SP-STEP02?tab=notes');
   });
 
   describe('editing', () => {

@@ -100,8 +100,11 @@ const TABBED_TYPES: ReadonlySet<string> = new Set(['UseCase', 'Story', 'Goal']);
 
 /** #625: the query parameters that open an entity's page at its annotations; none for a page without tabs. */
 export function entityNotesParams(entityType: string): { tab: string } | undefined {
-  return TABBED_TYPES.has(entityType) ? { tab: 'notes' } : undefined;
+  return TABBED_TYPES.has(entityType) || SEQUENCE_TYPES.has(entityType) ? { tab: 'notes' } : undefined;
 }
+
+/** #628: a scenario and the steps in it, whose pages have tabs too. */
+const SEQUENCE_TYPES: ReadonlySet<string> = new Set(['Scenario', 'Step']);
 
 /** #542: the entity type each key prefix stands for, as the server's EntityKeys has them. */
 const KEY_TYPES: Readonly<Record<string, string>> = {

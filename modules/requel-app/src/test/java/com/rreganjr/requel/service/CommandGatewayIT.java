@@ -40,6 +40,7 @@ import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.ScenarioType;
 import com.rreganjr.requel.service.api.dto.ScenarioDto;
 import com.rreganjr.requel.service.api.dto.GoalDto;
+import com.rreganjr.requel.service.api.dto.StepDto;
 import com.rreganjr.requel.service.api.dto.UseCaseDto;
 import com.rreganjr.requel.project.Stakeholder;
 import com.rreganjr.requel.project.StakeholderPermissionType;
@@ -534,6 +535,43 @@ public class CommandGatewayIT extends AbstractIntegrationTestCase {
                         "stakeholderId", userStakeholderId, "name", "renamed"))));
         assertEquals(GatewayException.Kind.INVALID_INPUT, ex.getKind());
         assertTrue(ex.getMessage().contains("user stakeholder"), ex.getMessage());
+    }
+
+    /**
+     * #628: an agent can keep, link and copy steps by their ids too. It needs the permission to edit
+     * scenarios for that, and a copy that would delete the step it replaces is a conflict.
+     */
+    @Test
+    void aScenariosStepsCanBeSentByTheirIds() throws Exception {
+        authenticate(editorUsername);
+        String ts = " " + System.nanoTime();
+        ScenarioDto first = editScenario(Map.of("projectName", projectName, "name", "Pay by card" + ts,
+                "steps", List.of(Map.of("name", "taps the card" + ts, "text", "On the reader."),
+                        Map.of("name", "opens the gate" + ts))));
+        Long tapId = first.steps().get(0).id();
+        Long gateId = first.steps().get(1).id();
+
+        ScenarioDto second = editScenario(Map.of("projectName", projectName, "name", "Pay by phone" + ts,
+                "steps", List.of(Map.of("stepId", gateId), Map.of("stepId", tapId))));
+        assertEquals(List.of(gateId, tapId), second.steps().stream().map(StepDto::id).toList());
+        assertEquals("On the reader.", second.steps().get(1).text());
+
+        editScenario(Map.of("projectName", projectName, "scenarioId", second.id(),
+                "steps", List.of(Map.of("stepId", gateId))));
+        GatewayException ex = assertThrows(GatewayException.class, () -> editScenario(Map.of(
+                "projectName", projectName, "scenarioId", first.id(),
+                "steps", List.of(Map.of("name", "taps the phone" + ts, "copyOfStepId", tapId),
+                        Map.of("stepId", gateId)))));
+        assertEquals(GatewayException.Kind.CONFLICT, ex.getKind(), ex.getMessage());
+
+        authenticate(noAccessUsername);
+        ex = assertThrows(GatewayException.class, () -> editScenario(Map.of("projectName", projectName,
+                "scenarioId", first.id(), "steps", List.of(Map.of("stepId", gateId)))));
+        assertEquals(GatewayException.Kind.UNAUTHORIZED, ex.getKind(), ex.getMessage());
+    }
+
+    private ScenarioDto editScenario(Map<String, Object> input) throws Exception {
+        return (ScenarioDto) gateway.execute(new GatewayRequest("EditScenario", input)).result();
     }
 
     private GoalDto editGoal(Map<String, Object> input) throws Exception {

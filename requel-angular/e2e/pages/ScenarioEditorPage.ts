@@ -1,4 +1,4 @@
-import { Page, expect } from '@playwright/test';
+import { Locator, Page, expect } from '@playwright/test';
 import { BaseListPage, listUrl } from './BaseListPage';
 import { completeCreateWizard } from './wizard';
 
@@ -16,7 +16,9 @@ export class ScenarioListPage extends BaseListPage {
   }
 
   async clickScenario(name: string): Promise<void> {
-    await this.clickTableRow(name, /\/scenarios\/[A-Z]{2}-\w{6}/);
+    // #628: a saved scenario opens on its steps; the name is on the Details tab.
+    await this.openTableRow(name, /\/scenarios\/[A-Z]{2}-\w{6}/);
+    await expect(this.page.getByTestId('scenario-sequence')).toBeVisible();
   }
 
   async expectScenarioInTable(name: string): Promise<void> {
@@ -28,6 +30,13 @@ export class ScenarioListPage extends BaseListPage {
   }
 }
 
+/**
+ * Page object for the scenario editor.
+ *
+ * `/scenarios/new` is a wizard (Details, then Steps). Since #628 a saved scenario's page has tabs and
+ * opens on its steps: the name, type and description are on Details. A step is added and edited in a
+ * dialog, and what is done to a row is in its menu; nothing is saved until Save scenario.
+ */
 export class ScenarioEditorPage {
   constructor(private page: Page) {}
 
@@ -35,47 +44,61 @@ export class ScenarioEditorPage {
     return this.page.getByTestId('scenario-save');
   }
 
-  private stepRows() {
+  stepRows(): Locator {
     return this.page.getByTestId('scenario-step-row');
   }
 
-  private waitForScenarioDetailReload(): Promise<unknown> {
-    return this.page.waitForResponse(response => {
-      if (response.request().method() !== 'GET') {
-        return false;
-      }
-      const pathname = new URL(response.url()).pathname;
-      return /\/api\/projects\/[^/]+\/scenarios\/[A-Z]{2}-\w{6}$/.test(pathname);
-    }, { timeout: 5000 }).catch(() => null);
+  /** Once it is known who uses each step, a row says so, and its name and menu have what can be done. */
+  async usageKnown(): Promise<void> {
+    await expect(this.page.getByTestId('scenario-sequence')).toBeVisible();
+    await expect(this.page.locator('[data-testid="scenario-sequence"][aria-busy]')).toHaveCount(0);
+  }
+
+  /** A row, by the name it shows. */
+  step(name: string): Locator {
+    return this.stepRows().filter({ has: this.page.getByTestId('scenario-step-name').filter({ hasText: name }) });
+  }
+
+  async openTab(tab: 'steps' | 'details' | 'used' | 'notes'): Promise<void> {
+    await this.page.getByTestId(`scenario-editor-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`scenario-editor-panel-${tab}`)).toBeVisible();
+  }
+
+  /** The fields are on the wizard's first step for a new scenario, and on the Details tab for a saved one. */
+  private async showFields(): Promise<void> {
+    const details = this.page.getByTestId('scenario-editor-tab-details');
+    await expect(details.or(this.page.getByTestId('scenario-wizard'))).toBeVisible();
+    if (await details.count()) await this.openTab('details');
+    await expect(this.page.locator('#name')).toBeVisible();
   }
 
   async fillName(name: string): Promise<void> {
-    const input = this.page.locator('#name');
-    await input.clear();
-    await input.fill(name);
+    await this.showFields();
+    await this.page.locator('#name').fill(name);
+  }
+
+  async fillText(text: string): Promise<void> {
+    await this.showFields();
+    await this.page.locator('#text').fill(text);
   }
 
   /**
    * Select a scenario type via Optimus UI p-select.
    */
   async selectType(type: 'Primary' | 'PreCondition' | 'Optional' | 'Alternative' | 'Exception'): Promise<void> {
+    await this.showFields();
     await this.page.getByTestId('scenario-type').click();
     await this.page.getByRole('option', { name: type }).click();
   }
 
   async save(): Promise<void> {
-    // Create is a wizard since #173; edit still has a Save button. The detail-reload wait is
-    // registered first either way - in the wizard it is satisfied by the refetch that follows
-    // the step-1 commit.
+    // Create is a wizard since #173; edit still has a Save button.
     if ((await this.page.getByTestId('wizard-continue').count()) > 0) {
-      const wizardReloadPromise = this.waitForScenarioDetailReload();
       await completeCreateWizard(this.page, /\/api\/commands\/EditScenario/);
-      await wizardReloadPromise;
       return;
     }
 
     await expect(this.saveButton()).toBeEnabled();
-    const scenarioReloadPromise = this.waitForScenarioDetailReload();
     const [response] = await Promise.all([
       this.page.waitForResponse(r => r.url().includes('/api/commands/EditScenario')),
       this.saveButton().click(),
@@ -87,7 +110,8 @@ export class ScenarioEditorPage {
     if (result.success === false) {
       throw new Error(`EditScenario failed: ${result.error ?? 'command returned success=false'}`);
     }
-    await scenarioReloadPromise;
+    // The page takes the saved scenario from the answer, and has nothing left to save then.
+    await expect(this.saveButton().locator('button')).toBeDisabled();
   }
 
   async copy(): Promise<void> {
@@ -120,99 +144,111 @@ export class ScenarioEditorPage {
   }
 
   async expectNameValue(name: string): Promise<void> {
+    await this.showFields();
     await expect(this.page.locator('#name')).toHaveValue(name);
   }
 
   async expectTypeValue(type: string): Promise<void> {
+    await this.showFields();
     await expect(this.page.getByTestId('scenario-type')).toContainText(type);
   }
 
-  // ── Step methods ──────────────────────────────────────────────────────────
+  // ── Steps ─────────────────────────────────────────────────────────────────
 
-  /**
-   * Append a new empty step.
-   *
-   * Uses dispatchEvent('click') instead of .click() because the .add-step-row
-   * sits inside a cdkDropList whose nested-scroll-container parent (.main-content
-   * overflow-y:auto inside overflow:hidden .layout-body) causes Playwright's
-   * elementFromPoint hit-test to return the host element rather than the div,
-   * producing a false "intercepts pointer events" failure. dispatchEvent fires
-   * the click event directly on the target element, bypassing hit-testing while
-   * still triggering Angular's (click)="addStep()" handler.
-   */
-  async addStep(): Promise<void> {
-    await this.page.getByTestId('scenario-add-step-bottom').dispatchEvent('click');
+  addStepDialog(): Locator {
+    return this.page.getByRole('dialog', { name: 'Add step' });
+  }
+
+  editStepDialog(): Locator {
+    return this.page.getByRole('dialog', { name: 'Edit step' });
+  }
+
+  /** Opens Add step for the end of the list. */
+  async openAddStep(): Promise<void> {
+    await this.page.getByTestId('scenario-add-step').click();
+    await expect(this.addStepDialog()).toBeVisible();
+  }
+
+  /** In Add step: Reuse existing or Write new. */
+  async chooseAddMode(mode: 'Reuse existing' | 'Write new'): Promise<void> {
+    await this.addStepDialog().getByTestId('add-step-mode').getByText(mode, { exact: true }).click();
+  }
+
+  /** Writes a new step in the open Add step dialog. */
+  async writeInDialog(name: string): Promise<void> {
+    await this.chooseAddMode('Write new');
+    await this.addStepDialog().getByTestId('step-form-name').fill(name);
+    await this.addStepDialog().getByTestId('add-step-add').click();
+    await expect(this.addStepDialog()).toHaveCount(0);
+  }
+
+  /** Links one of the project's steps in the open Add step dialog. */
+  async reuseInDialog(name: string): Promise<void> {
+    await this.addStepDialog().getByTestId('add-step-search').fill(name);
+    await this.addStepDialog().getByTestId('add-step-option').filter({ hasText: name }).getByTestId('add-step-reuse').click();
+    await expect(this.addStepDialog()).toHaveCount(0);
+  }
+
+  /** Adds a new step to the end of the list. */
+  async addStep(name: string): Promise<void> {
+    await this.openAddStep();
+    await this.writeInDialog(name);
   }
 
   async expectStepCount(n: number): Promise<void> {
     await expect(this.stepRows()).toHaveCount(n);
   }
 
-  async fillStepName(index: number, name: string): Promise<void> {
-    const input = this.stepRows().nth(index).getByTestId('scenario-step-name');
-    await input.clear();
-    await input.fill(name);
-    // Tab out to trigger (blur)="onStepNameChange()" → stepsSaveNeeded = true
-    await input.press('Tab');
-  }
-
   async expectStepName(index: number, name: string): Promise<void> {
-    await expect(
-      this.stepRows().nth(index).getByTestId('scenario-step-name')
-    ).toHaveValue(name);
+    await expect(this.stepRows().nth(index).getByTestId('scenario-step-name')).toHaveText(name);
   }
 
-  /**
-   * Assert that the step at `index` is a sub-scenario row (rendered as an
-   * <a class="entity-link step-name"> link, not an <input>) with the
-   * expected display text. Use this for steps where `isScenario === true`;
-   * regular text steps should still use `expectStepName()`, which asserts
-   * on the input value.
-   */
+  /** The names of all rows, in order; a sub-scenario's too. */
+  async expectSteps(names: string[]): Promise<void> {
+    await expect(this.page.locator('[data-testid="scenario-step-name"], [data-testid="scenario-step-link"]')).toHaveText(names);
+  }
+
+  /** Asserts that the row at `index` is a sub-scenario: a link to its page. */
   async expectSubScenarioStepLink(index: number, name: string): Promise<void> {
     await expect(
       this.stepRows().nth(index).getByTestId('scenario-step-link')
     ).toHaveText(name);
   }
 
-  async removeStep(index: number): Promise<void> {
-    const rows = this.stepRows();
-    const initialCount = await rows.count();
-    await rows.nth(index).getByTestId('scenario-step-remove').click();
-    await expect(rows).toHaveCount(initialCount - 1);
+  /** Runs an action from a row's menu. */
+  async stepAction(row: Locator, action: string): Promise<void> {
+    await this.usageKnown();
+    await row.getByTestId('scenario-step-menu').click();
+    await this.page.getByRole('menuitem', { name: action, exact: true }).click();
   }
 
+  /**
+   * Takes a step out of the list. A saved one asks first, and the button says whether that deletes it.
+   */
+  async removeStep(index: number, confirm: 'Remove' | 'Remove and delete' | null = 'Remove and delete'): Promise<void> {
+    const initialCount = await this.stepRows().count();
+    await this.stepAction(this.stepRows().nth(index), 'Remove from scenario');
+    if (confirm) await this.page.getByRole('alertdialog').getByRole('button', { name: confirm, exact: true }).click();
+    await expect(this.stepRows()).toHaveCount(initialCount - 1);
+  }
+
+  /** Opens the dialog for a step that only this scenario uses. */
   async openStepEdit(index: number): Promise<void> {
-    // The step rows re-render right after a save() (the post-save detail reload
-    // repopulates stepNodes). A single click on the edit button can land during
-    // that re-render, before Angular's (click)="openStepEdit(step)" handler is
-    // wired to the fresh element, so editingStep is never set and the p-dialog
-    // never opens — the flake behind scenarios.e2e "edit step via popup". Retry
-    // the click until the dialog's name field is actually visible so the open is
-    // deterministic regardless of render timing.
-    const editButton = this.stepRows().nth(index).getByTestId('scenario-step-edit');
-    const nameInput = this.page.getByTestId('scenario-step-edit-name');
-    await expect(async () => {
-      await editButton.click();
-      await expect(nameInput).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 15000 });
-  }
-
-  async fillStepEditName(name: string): Promise<void> {
-    const input = this.page.getByTestId('scenario-step-edit-name');
-    await input.clear();
-    await input.fill(name);
-  }
-
-  async fillStepEditText(text: string): Promise<void> {
-    const textarea = this.page.getByTestId('scenario-step-edit-text');
-    await textarea.clear();
-    await textarea.fill(text);
+    await this.usageKnown();
+    await this.stepRows().nth(index).getByTestId('scenario-step-name').click();
+    await expect(this.editStepDialog()).toBeVisible();
   }
 
   async applyStepEdit(): Promise<void> {
-    await this.page.getByTestId('scenario-step-edit-apply').click();
-    await expect(this.page.getByTestId('scenario-step-edit-overlay')).not.toBeVisible();
+    await this.editStepDialog().getByTestId('scenario-step-edit-apply').click();
+    await expect(this.editStepDialog()).toHaveCount(0);
+  }
+
+  /** Renames a step that only this scenario uses, in its dialog. */
+  async editStepName(index: number, name: string): Promise<void> {
+    await this.openStepEdit(index);
+    await this.editStepDialog().getByTestId('step-form-name').fill(name);
+    await this.applyStepEdit();
   }
 
   // ── Sub-scenario selector dialog ─────────────────────────────────────────
@@ -295,34 +331,14 @@ export class ScenarioEditorPage {
     await this.expectSelectorDialogClosed();
   }
 
-  /**
-   * Reorder a step using CDK DragDrop's keyboard drag mode.
-   *
-   * Mouse-based drag is unreliable in headless Playwright against CDK 21 because
-   * the nested scroll container (.main-content overflow-y:auto) causes coordinate
-   * confusion in Chromium's hit-testing. CDK's keyboard drag is fully reliable:
-   *
-   * CDK adds tabindex="0" to the cdkDragHandle element, making it focusable.
-   * Pressing Space on the focused handle calls DragRef._startKeyboardDrag(),
-   * which registers a document-level keydown listener. ArrowDown/ArrowUp move
-   * the item one slot at a time; a second Space confirms the drop.
-   */
-  async dragStepTo(fromIndex: number, toIndex: number): Promise<void> {
-    const handle = this.stepRows().nth(fromIndex).getByTestId('scenario-step-drag-handle');
-
-    // CDK sets tabindex="0" on cdkDragHandle — focus() works without click
-    await handle.focus();
-
-    // Start keyboard drag mode
-    await this.page.keyboard.press('Space');
-
-    // Move one slot at a time toward toIndex
+  /** Moves a step with the arrow keys on its drag handle. */
+  async moveStepWithKeys(fromIndex: number, toIndex: number): Promise<void> {
+    await this.stepRows().nth(fromIndex).getByTestId('scenario-step-drag-handle').focus();
     const key = toIndex > fromIndex ? 'ArrowDown' : 'ArrowUp';
-    for (let i = 0; i < Math.abs(toIndex - fromIndex); i++) {
+    for (let i = fromIndex; i !== toIndex; i += Math.sign(toIndex - fromIndex)) {
       await this.page.keyboard.press(key);
+      // The focus goes with the row, so the next key moves the same step.
+      await expect(this.stepRows().nth(i + Math.sign(toIndex - fromIndex)).getByTestId('scenario-step-drag-handle')).toBeFocused();
     }
-
-    // Confirm the drop
-    await this.page.keyboard.press('Space');
   }
 }

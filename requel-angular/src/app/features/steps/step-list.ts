@@ -19,66 +19,83 @@
  *
  */
 import { ChangeDetectionStrategy, Component, OnInit, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SelectModule } from '@openng/optimus-ui/select';
 import { CheckboxModule } from '@openng/optimus-ui/checkbox';
 import { ListPageComponent } from '../../shared/list-page';
 import { ENTITY_ICONS } from '../../shared/entity-routes';
 import { listState } from '../../shared/list-state';
-import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/app-data-table';
+import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
 import { AppTagComponent } from '../../shared/app-tag';
+import { scenarioTypeTone } from '../../shared/scenario-type';
 import { issueSeverityIcon, issueSeverityTone } from '../../shared/severity';
-import { PRIMARY_ACTOR_LABEL } from '../../shared/actor-role';
+import { PRIMARY_ACTOR_LABEL, actionOf } from '../../shared/actor-role';
 import { severityLabel } from '../../models/annotation';
 import { StepSummaryDto } from '../../models/scenario';
 import { ScenarioService } from '../../core/scenario.service';
 
 /**
- * A project's plain steps (#505): usage, open issues and who does each, filtered by name, type,
- * open issues and shared.
+ * A project's plain steps (#505, #628), each once: who does it, how many scenarios use it and its open
+ * issues, filtered by name, type, open issues and shared.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-step-list',
   standalone: true,
-  imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, FormsModule,
+  imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, FormsModule, RouterLink,
     SelectModule, CheckboxModule],
   template: `
     <app-list-page title="Steps" layout="open" [fill]="true" [showSearch]="false">
+      @if (steps().length) { <p summary class="rq-display-text" data-testid="step-list-summary">{{ summary() }}</p> }
       <app-data-table scrollHeight="flex" [list]="list" [noun]="['step', 'steps']"
                       [value]="visible()" [totalRows]="steps().length" [columns]="columns" [loading]="loading()"
-                      [loadError]="errorMessage()" (retry)="load()" [rowActions]="rowActions"
+                      [loadError]="errorMessage()" (retry)="load()"
                       [globalFilterFields]="['name', 'displayName', 'actorName', 'entityKey']"
                       testid="step-list" rowTestid="step-row" (rowClick)="open($event)"
                       emptyTitle="No steps yet" emptyMessage="Steps are added in a scenario."
                       emptyIcon="pi-step-forward">
         <div toolbarActions class="step-filters">
-          <p-select [options]="typeOptions()" [ngModel]="type()" (ngModelChange)="setType($event)"
-                    placeholder="All types" [showClear]="true" ariaLabel="Filter by type"
-                    data-testid="step-type-filter" class="type-filter" />
+          <span class="filter-check">
+            <p-checkbox inputId="step-filter-shared" [binary]="true" [ngModel]="shared()"
+                        (ngModelChange)="setShared($event)" data-testid="step-filter-shared" />
+            <label for="step-filter-shared">Shared only</label>
+          </span>
           <span class="filter-check">
             <p-checkbox inputId="step-filter-issues" [binary]="true" [ngModel]="withIssues()"
                         (ngModelChange)="setWithIssues($event)" data-testid="step-filter-issues" />
             <label for="step-filter-issues">Has open issues</label>
           </span>
-          <span class="filter-check">
-            <p-checkbox inputId="step-filter-shared" [binary]="true" [ngModel]="shared()"
-                        (ngModelChange)="setShared($event)" data-testid="step-filter-shared" />
-            <label for="step-filter-shared">Shared</label>
-          </span>
+          <p-select [options]="typeOptions()" [ngModel]="type()" (ngModelChange)="setType($event)"
+                    placeholder="All types" [showClear]="true" ariaLabel="Filter by type"
+                    data-testid="step-type-filter" class="type-filter" />
         </div>
+        <ng-template #rowActions let-step>
+          <a class="rq-action-link open-step" [routerLink]="linkTo(step)" [state]="list.linkState()" (click)="list.remember(step.id)"
+             [attr.aria-label]="'Open step ' + step.name" data-testid="step-open">
+            Open step <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+        </ng-template>
       </app-data-table>
     </app-list-page>
 
     <ng-template #whoCell let-step>{{ who(step) }}</ng-template>
+    <ng-template #typeCell let-step>
+      @if (step.scenarioType) { <app-tag [tone]="typeTone(step.scenarioType)" [label]="step.scenarioType" /> }
+    </ng-template>
+    <!-- The rest of the row opens the step; a shared one's count goes to where it is used. -->
+    <ng-template #usedInCell let-step>
+      @if (step.usedIn > 1) {
+        <a class="used-in" [routerLink]="linkTo(step)" fragment="used-in" [state]="list.linkState()" data-testid="step-shared"
+           (click)="$event.stopPropagation(); list.remember(step.id)">
+          <i class="pi pi-link" aria-hidden="true"></i> {{ step.usedIn }} scenarios</a>
+      } @else {
+        <span class="none">1 scenario</span>
+      }
+    </ng-template>
     <ng-template #issuesCell let-step>
       @if (step.openIssues > 0) {
-        <span class="issues" data-testid="step-open-issues">
-          {{ step.openIssues }}
-          <app-tag [tone]="tone(step.highestOpenSeverity)" [icon]="icon(step.highestOpenSeverity)"
-                   [label]="label(step.highestOpenSeverity)" data-testid="step-severity" />
-        </span>
+        <app-tag [tone]="tone(step.highestOpenSeverity)" [icon]="icon(step.highestOpenSeverity)" [label]="issuesLabel(step)"
+                 data-testid="step-open-issues" />
       } @else {
         <span class="none" data-testid="step-open-issues">0</span>
       }
@@ -90,8 +107,12 @@ import { ScenarioService } from '../../core/scenario.service';
     .step-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); }
     .type-filter { min-width: 10rem; }
     .filter-check { display: inline-flex; align-items: center; gap: var(--rq-space-2); }
-    .issues { display: inline-flex; align-items: center; gap: var(--rq-space-2); }
     .none { color: var(--p-text-secondary-color); }
+    .open-step { white-space: nowrap; }
+    .used-in { display: inline-flex; align-items: center; gap: var(--rq-space-2); min-height: var(--rq-target-min); padding: 0 var(--rq-space-2);
+      border: 1px solid var(--rq-tag-info-border); border-radius: var(--rq-radius-md); background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg);
+      font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); text-decoration: none; white-space: nowrap; }
+    .used-in:hover { text-decoration: underline; }
   `],
 })
 export class StepListComponent implements OnInit {
@@ -117,12 +138,16 @@ export class StepListComponent implements OnInit {
     && (!this.withIssues() || s.openIssues > 0)
     && (!this.shared() || s.usedIn > 1)));
 
+  readonly summary = computed(() => {
+    const [steps, shared] = [this.steps().length, this.steps().filter(s => s.usedIn > 1).length];
+    return `${steps} ${steps === 1 ? 'step' : 'steps'} · ${shared || 'none'} shared across scenarios`;
+  });
+
   @ViewChild('whoCell', { static: true }) whoCell!: TemplateRef<{ $implicit: StepSummaryDto }>;
   @ViewChild('issuesCell', { static: true }) issuesCell!: TemplateRef<{ $implicit: StepSummaryDto }>;
+  @ViewChild('typeCell', { static: true }) typeCell!: TemplateRef<{ $implicit: StepSummaryDto }>;
+  @ViewChild('usedInCell', { static: true }) usedInCell!: TemplateRef<{ $implicit: StepSummaryDto }>;
   columns: DataTableColumn<StepSummaryDto>[] = [];
-  readonly rowActions: RowAction<StepSummaryDto>[] = [
-    { label: 'Open', icon: 'pi pi-eye', command: step => this.open(step) },
-  ];
 
   private projectName = '';
 
@@ -132,8 +157,8 @@ export class StepListComponent implements OnInit {
       { field: 'name', header: 'Step', sortable: true, icon: ENTITY_ICONS['Step'], link: step => this.linkTo(step) },
       { field: 'entityKey', header: 'Key', sortable: true }, // #542
       { field: 'actorName', header: 'Who', cellTemplate: this.whoCell },
-      { field: 'scenarioType', header: 'Type', sortable: true },
-      { field: 'usedIn', header: 'Used in', sortable: true },
+      { field: 'scenarioType', header: 'Type', sortable: true, cellTemplate: this.typeCell },
+      { field: 'usedIn', header: 'Used in', sortable: true, cellTemplate: this.usedInCell },
       { field: 'openIssues', header: 'Open issues', sortable: true, cellTemplate: this.issuesCell },
     ];
     await this.load();
@@ -143,7 +168,9 @@ export class StepListComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      this.steps.set(await this.scenarioService.listSteps(this.projectName));
+      // Named as on a scenario's page, where the actor is apart from the action too.
+      const steps = await this.scenarioService.listSteps(this.projectName);
+      this.steps.set(steps.map(step => ({ ...step, name: actionOf(step.name, step) })));
     } catch {
       this.errorMessage.set('Failed to load steps.');
     } finally {
@@ -155,7 +182,7 @@ export class StepListComponent implements OnInit {
     this.list.open(this.linkTo(step), step.id);
   }
 
-  private linkTo(step: StepSummaryDto): unknown[] {
+  linkTo(step: StepSummaryDto): unknown[] {
     return ['/projects', this.projectName, 'steps', step.entityKey ?? step.id];
   }
 
@@ -171,7 +198,12 @@ export class StepListComponent implements OnInit {
 
   tone = issueSeverityTone;
   icon = issueSeverityIcon;
-  label = severityLabel;
+  typeTone = scenarioTypeTone;
+
+  issuesLabel(step: StepSummaryDto): string {
+    const severity = step.highestOpenSeverity ? `, ${severityLabel(step.highestOpenSeverity)}` : '';
+    return `${step.openIssues} open${severity}`;
+  }
 
   setType(value: string | null): void { this.list.set({ type: value || null }); }
   setWithIssues(value: boolean): void { this.list.set({ issues: value ? '1' : null }); }
