@@ -34,8 +34,25 @@ export class TermListPage extends BaseListPage {
   }
 }
 
+/**
+ * A glossary term's page. Since #633 a saved term has tabs: it opens on its form for someone who can edit it, or
+ * on its definition for anyone else (`reader`), and the items that use it are on `openTab('usage')`.
+ */
 export class TermEditorPage {
   constructor(private page: Page) {}
+
+  async openTab(tab: 'definition' | 'usage' | 'notes'): Promise<void> {
+    await this.page.getByTestId(`term-editor-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`term-editor-panel-${tab}`)).toBeVisible();
+  }
+
+  reader() {
+    return this.page.getByTestId('term-reader');
+  }
+
+  saveButton() {
+    return this.page.getByTestId('term-save').getByRole('button');
+  }
 
   async fillName(name: string): Promise<void> {
     const input = this.page.locator('#name');
@@ -117,51 +134,36 @@ export class TermEditorPage {
     await this.page.getByRole('option', { name, exact: true }).click();
   }
 
-  /**
-   * Wait for the alternate-terms section to appear with the given alternate listed.
-   *
-   * The section is rendered behind `@if (!isNew() && term()?.alternateTerms?.length)`,
-   * so it only materializes after loadTerm() has set the `term` signal with a
-   * non-empty alternateTerms array. Under e2e-with-coverage's Dockerized backend
-   * the cold-cache load chain (permissionService → listTerms → getTerm) can take
-   * noticeably longer than the default 5s for the first few hits, so we give the
-   * conditional render a more generous window before we conclude the data is
-   * actually missing.
-   */
-  async expectAlternateTermInTable(name: string): Promise<void> {
-    const section = this.page.getByTestId('term-alternate-terms-section');
-    await expect(section).toBeVisible({ timeout: 15_000 });
-    await expect(
-      section.getByTestId('term-alternate-row').filter({ hasText: name })
-    ).toBeVisible({ timeout: 5_000 });
+  async expectAlternateTerm(name: string): Promise<void> {
+    await expect(this.page.getByTestId('term-alternate-row').filter({ hasText: name })).toBeVisible();
   }
 
-  /**
-   * Click an alternate-term row, exercising navigateToTerm() in the editor
-   * (the only path through the alternate-terms <tr (click)> handler).
-   */
   async clickAlternateTerm(name: string): Promise<void> {
-    await this.page.getByTestId('term-alternate-terms-section')
-      .getByTestId('term-alternate-row')
-      .filter({ hasText: name })
-      .first()
-      .click();
-    await this.page.waitForURL(/\/terms\/[A-Z]{2}-\w{6}/);
+    await this.page.getByTestId('term-alternate-row').filter({ hasText: name }).click();
   }
 
-  /** #348: the "Still uses an old name" panel lists this referer under the synonym. */
-  async expectSynonymUse(synonym: string, refererName: string): Promise<void> {
-    const use = this.page.getByTestId('term-synonym-use')
-      .filter({ has: this.page.getByTestId('term-synonym-use-name').filter({ hasText: synonym }) });
-    await expect(use.getByTestId('term-synonym-use-row').filter({ hasText: refererName }))
-      .toBeVisible({ timeout: 15_000 });
+  // ── Used in ──
+
+  /** The items under one heading, such as `Uses “Transit card”` or `Other references`. */
+  usageGroup(title: string) {
+    return this.page.getByTestId('term-usage-group')
+      .filter({ has: this.page.getByRole('heading', { level: 2, name: title, exact: true }) });
   }
 
-  /** #348: Replace all for a synonym, waiting for the command and the reload. */
-  async replaceAll(): Promise<void> {
-    await Promise.all([
-      this.page.waitForResponse(r => r.url().includes('/api/commands/ReplaceTermText') && r.ok()),
-      this.page.getByTestId('term-synonym-replace-all').click(),
-    ]);
+  async expectUsage(title: string, items: string[]): Promise<void> {
+    await expect(this.usageGroup(title).getByTestId('term-usage-link')).toHaveText(items);
+  }
+
+  /** Replace wording in one item. */
+  async replaceIn(title: string, item: string): Promise<void> {
+    await this.usageGroup(title).getByTestId('term-usage-row').filter({ hasText: item }).getByTestId('term-replace').click();
+  }
+
+  /** Opens the review of a bulk replacement, which writes nothing. */
+  async reviewReplacements(title: string) {
+    await this.usageGroup(title).getByTestId('term-review-replacements').click();
+    const review = this.page.getByRole('dialog', { name: 'Review replacements' });
+    await expect(review).toBeVisible();
+    return review;
   }
 }

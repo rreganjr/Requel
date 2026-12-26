@@ -256,6 +256,32 @@ export async function importProjectXml(api: APIRequestContext, xml: string, name
   }
 }
 
+/**
+ * #633: a copy of a project in which the named items are linked to glossary terms. The glossary check makes
+ * these links, and the e2e backend has no dictionary to run it with, so they go in through an import. The
+ * last item with a name gets its links. Returns the copy's terms by name.
+ */
+export async function copyWithTermLinks(
+  api: APIRequestContext, projectName: string, copyName: string, links: Record<string, string[]>
+): Promise<Record<string, TermFixture>> {
+  let xml = await exportProjectXml(api, projectName);
+  const glossary = xml.slice(xml.indexOf('<glossary>'), xml.indexOf('</glossary>'));
+  const refTo = (term: string) => {
+    const entry = glossary.split('</term>').find(t => t.includes(`<name>${term}</name>`))!;
+    return `<glossaryTermRef>${/<term [^>]*\bid="([^"]+)"/.exec(entry)![1]}</glossaryTermRef>`;
+  };
+  const NONE = '<glossaryTerms/>';
+  for (const [item, terms] of Object.entries(links)) {
+    const at = xml.lastIndexOf(NONE, xml.lastIndexOf(`<name>${item}</name>`));
+    xml = `${xml.slice(0, at)}<glossaryTerms>${terms.map(refTo).join('')}</glossaryTerms>${xml.slice(at + NONE.length)}`;
+  }
+  await importProjectXml(api, xml, copyName);
+  const res = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(copyName)}/terms`,
+    { headers: { Authorization: `Bearer ${await getAdminToken(api)}` } });
+  const terms = await res.json() as Omit<TermFixture, 'projectName'>[];
+  return Object.fromEntries(terms.map(t => [t.name, { id: t.id, version: t.version, name: t.name, projectName: copyName }]));
+}
+
 export async function createGoal(
   api: APIRequestContext,
   projectName: string,
@@ -1008,6 +1034,11 @@ export async function createTerm(
   });
   const entity = result['entity'] as { id: number; version: number; name: string };
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
+}
+
+/** Renames a term, or changes its definition, as someone else would. */
+export async function updateTerm(api: APIRequestContext, term: TermFixture, change: { name?: string; text?: string }): Promise<void> {
+  await command(api, await getAdminToken(api), 'EditGlossaryTerm', { projectName: term.projectName, termId: term.id, ...change });
 }
 
 export async function deleteTerm(

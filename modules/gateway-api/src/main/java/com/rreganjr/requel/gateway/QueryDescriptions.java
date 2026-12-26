@@ -97,7 +97,8 @@ public final class QueryDescriptions {
 
     public static final String GET_GLOSSARY = "Lists a project's glossary terms, sorted by name,"
             + " with each term's definition and, for an alternate term, its canonical term. Read a"
-            + " single term to see its alternate terms and the entities that refer to it.";
+            + " single term to see its alternate terms, the entities that refer to it, and the ones"
+            + " whose name or text uses the term's own name (nameUses) or an alternate's (synonymUses).";
 
     /**
      * #270: what {@code stale} and {@code source} on a note or issue mean, shared by the reads

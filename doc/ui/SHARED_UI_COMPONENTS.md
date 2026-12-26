@@ -115,7 +115,8 @@ A list page adds:
   leave; the table applies the text, the sort and the page. Give the first column an `icon`, a `link` and,
   when there is one, a `description`. When a list has two kinds of row, `icon` can be a function of the row
   (#631, a stakeholder with an account and one without), and `tag` names the kind beside the name (#630, an
-  actor that is a person or a system).
+  actor that is a person or a system). `related` adds a line with a link of its own under the name (#633, an
+  alternate name's preferred term).
 
 Read and write the page's own filters with `list.param('tag')` and `list.set({ tag: '7' })`, which also goes
 back to the first page. Open items with `list.open(commands, id)`: the item's page then returns to the list as
@@ -166,12 +167,12 @@ so the tab's count and its content agree.
 
 There are two places for the form:
 
-- **On the first tab, by permission** (#626, the story; #627, the goal; #630, the actor), when the item is its own text. Pass `[canEdit]`
+- **On the first tab, by permission** (#626, the story; #627, the goal; #630, the actor; #633, the glossary term), when the item is its own text. Pass `[canEdit]`
   and give the tab two templates, `rqEditorTab="story" rqEditorTabFor="edit"` with the form and
   `rqEditorTab="story" rqEditorTabFor="read"` with the static page. Someone who can edit starts on the
   form. A tab stays built, so what was typed is kept while another is open, and `dirtyCheckGuard` asks
   when the page is left. Links added on another tab change the item too: warn that it changed elsewhere
-  only when a field of the form did (`warnIfDraftIsBehind` in `story-editor.ts`, `goal-editor.ts` and `actor-editor.ts`).
+  only when a field of the form did (`warnIfDraftIsBehind` in `story-editor.ts`, `goal-editor.ts`, `actor-editor.ts` and `term-editor.ts`).
 - **Behind an Edit link** (#625, the use case), when the item is mostly what is linked to it. The form is
   the page with `edit` in the URL, so Back leaves it: pass no tabs, and the shell shows `rqEditorBody`.
   Give the route `runGuardsAndResolvers: whenLeavingTheForm` beside `dirtyCheckGuard`, or leaving the form
@@ -189,6 +190,11 @@ version. `hasUnsavedChanges` covers both drafts. When the item changes elsewhere
 changes, and warn only when one that has them is behind (`stakeholder-editor.ts`). A form that is a set of choices,
 such as the permissions, can take in what changed and keep the unsaved choices on top, so that saving again after
 a conflict undoes nobody's change (`PermissionMatrix.rebase`).
+
+**A change to many items at once** (#633, the replacement of an old wording): show it first in a dialog that writes
+nothing, with what changes and the exact items. Confirming sends those items and the values the user saw, so the
+server refuses the whole request when they are out of date. Then list what was changed and what wasn't, and why
+(`term-usage.ts`).
 
 ### Shared page styles
 

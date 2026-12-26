@@ -32,7 +32,7 @@ const LIST_LABELS: ReadonlyMap<string, string> = new Map([
   ['scenarios', 'Scenarios'],
   ['dictionary', 'Dictionary'],
   ['steps', 'Steps'],
-  ['terms', 'Terms'],
+  ['terms', 'Glossary'],
   ['reports', 'Reports'],
   ['baselines', 'Baseline history'],
   ['open-issues', 'Open issues'],

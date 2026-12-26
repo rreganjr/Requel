@@ -32,6 +32,7 @@ import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.requel.project.impl.GoalImpl;
 import com.rreganjr.requel.project.impl.ProjectTeamImpl;
 import com.rreganjr.requel.project.impl.ScenarioImpl;
+import com.rreganjr.requel.project.impl.SolutionElementImpl;
 import com.rreganjr.requel.project.impl.StepImpl;
 import com.rreganjr.requel.project.impl.StoryImpl;
 import com.rreganjr.requel.project.impl.UseCaseImpl;
@@ -63,8 +64,8 @@ public class ProjectAnnotatableTextEditorConfigurationTest {
 	public void registersAnEditorForEveryAnalysableEntityType() throws Exception {
 		DefaultAnnotatableTextEditRegistry registry = registry();
 
-		// Exactly the types the lexical assistants analyse: goals, stories, actors, use cases,
-		// scenarios, scenario steps and glossary terms.
+		// The types the lexical assistants analyse: goals, stories, actors, use cases, scenarios,
+		// scenario steps, glossary terms and solution elements.
 		assertTrue(registry.resolveTextEditor(GoalImpl.class).isPresent(), "GoalImpl");
 		assertTrue(registry.resolveTextEditor(StoryImpl.class).isPresent(), "StoryImpl");
 		assertTrue(registry.resolveTextEditor(ActorImpl.class).isPresent(), "ActorImpl");
@@ -74,6 +75,8 @@ public class ProjectAnnotatableTextEditorConfigurationTest {
 		// #268: glossary terms are analysed, so a Fix Spelling on one needs an editor too.
 		assertTrue(registry.resolveTextEditor(GlossaryTermImpl.class).isPresent(),
 				"GlossaryTermImpl");
+		assertTrue(registry.resolveTextEditor(SolutionElementImpl.class).isPresent(), // #633
+				"SolutionElementImpl");
 	}
 
 	@Test

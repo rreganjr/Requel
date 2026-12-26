@@ -81,11 +81,12 @@ describe('entityRoute (#609)', () => {
     expect(entityRoute('P', 'Goal', null)).toBeNull();
   });
 
-  it("#625, #626, #627, #630: opens a use case, a story, a goal or an actor at its Notes & issues tab, and other pages as they are", () => {
+  it("#625, #626, #627, #630, #633: opens a use case, a story, a goal, an actor or a term at its Notes & issues tab, and other pages as they are", () => {
     expect(entityNotesParams('UseCase')).toEqual({ tab: 'notes' });
     expect(entityNotesParams('Story')).toEqual({ tab: 'notes' });
     expect(entityNotesParams('Goal')).toEqual({ tab: 'notes' });
     expect(entityNotesParams('Actor')).toEqual({ tab: 'notes' });
+    expect(entityNotesParams('GlossaryTerm')).toEqual({ tab: 'notes' });
     expect(entityNotesParams('SolutionElement')).toBeUndefined();
     expect(entityNotesParams('Project')).toBeUndefined();
   });

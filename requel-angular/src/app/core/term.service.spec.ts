@@ -37,12 +37,13 @@ describe('TermService', () => {
     const promise = service.replaceTermText('My Project', 4, 9, [
       { entityType: 'Story', id: 7, name: 'Checklist' },
       { entityType: 'Goal', id: 3, name: 'Rehearse' },
-    ]);
+    ], { synonymName: 'Dry-run event', termName: 'Dry-run webinar' });
     const req = httpMock.expectOne('/api/commands/ReplaceTermText');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       projectName: 'My Project', termId: 4, synonymId: 9,
       referers: [{ entityType: 'Story', id: 7 }, { entityType: 'Goal', id: 3 }],
+      expectedSynonymName: 'Dry-run event', expectedTermName: 'Dry-run webinar', // #633
     });
     req.flush({ success: true, entityType: null, error: null, violations: null,
       entity: { applied: [{ entityType: 'Story', id: 7, name: 'Checklist' }], refused: [], unchanged: [] } });
