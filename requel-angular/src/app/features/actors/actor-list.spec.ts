@@ -63,19 +63,57 @@ describe('ActorListComponent', () => {
     expect(comp.canEdit()).toBe(true);
   });
 
-  it('shows each kind, Person for an actor with none (#611)', async () => {
+  it('shows each kind beside the name, Person for an actor with none (#611, #630)', async () => {
     actorServiceMock.listActors.mockResolvedValue([{ ...MOCK_ACTORS[0], kind: 'SYSTEM' }, MOCK_ACTORS[1]]);
     fixture.detectChanges();
     await flush();
     fixture.detectChanges();
     const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr.dt-row')];
-    expect(rows.map(r => r.querySelectorAll('td')[2].textContent?.trim())).toEqual(['Person', 'System']);
+    expect(rows.map(r => r.querySelector('.dt-item-tag')?.textContent?.trim())).toEqual(['Person', 'System']);
+    expect(rows.map(r => r.querySelector('.rq-icon-tile i')?.className)).toEqual(['pi pi-user', 'pi pi-server']);
+  });
+
+  it('shows where each actor is used, sorts by it, and says when it is not (#630)', async () => {
+    actorServiceMock.listActors.mockResolvedValue([
+      { ...MOCK_ACTORS[0], useCaseCount: 2, storyCount: 1 }, { ...MOCK_ACTORS[1], useCaseCount: 0, storyCount: 0 },
+      { ...MOCK_ACTORS[1], id: 3, name: 'Courier', useCaseCount: 0, storyCount: 2 },
+    ]);
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const usage = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="actor-usage"]')]
+      .map(e => e.textContent);
+    expect(usage()).toEqual(['No use cases or stories', '2 stories', '2 use cases · 1 story']);
+    expect(comp.actors().map(a => a.usedIn)).toEqual([3, 0, 2]);
+  });
+
+  it('shows each actor\'s review status and filters by it (#501)', async () => {
+    actorServiceMock.listActors.mockResolvedValue([
+      { ...MOCK_ACTORS[0], review: { status: 'Approved', changedSinceApproval: true } }, MOCK_ACTORS[1],
+    ]);
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect([...el.querySelectorAll('[data-testid="review-cell"]')].map(c => c.textContent?.trim())).toEqual(['Draft', 'Approved']);
+    expect(el.querySelector('[data-testid="review-filter"]')).not.toBeNull();
+    comp.reviewFilter.set('Changed');
+    expect(comp.reviewFiltered().map(a => a.id)).toEqual([1]);
+  });
+
+  it('has an Open actor link in each row, which keeps the list to come back to (#630)', async () => {
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="actor-open"]') as HTMLAnchorElement;
+    expect(link.getAttribute('aria-label')).toBe('Open actor: Admin');
+    expect(link.getAttribute('href')).toBe('/projects/proj1/actors/2');
   });
 
   it('onRowSelect navigates to actor editor', async () => {
     fixture.detectChanges();
     await flush();
-    comp.onRowSelect({ data: MOCK_ACTORS[0] });
+    comp.onRowSelect(comp.actors()[0]);
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'actors', 1],
       { state: { listUrl: '/projects/proj1/actors' } });
   });

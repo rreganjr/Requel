@@ -206,7 +206,9 @@ public class EditStoryCommandImpl extends AbstractEditProjectOrDomainEntityComma
 			storyImpl = getProjectRepository().merge(storyImpl);
 			if (actorSupplied) {
 				Actor priorActor = storyImpl.getPrimaryActor();
-				if (priorActor != null && !priorActor.equals(resolvedPrimaryActor)) {
+				// #630: one that is also an additional actor still belongs to the story.
+				if (priorActor != null && !priorActor.equals(resolvedPrimaryActor)
+						&& !storyImpl.getActors().contains(priorActor)) {
 					// Use direct SQL to avoid loading the @ManyToAny collection, which would throw
 					// NoSuchEntityException if the collection contains stale rows for deleted
 					// entities.

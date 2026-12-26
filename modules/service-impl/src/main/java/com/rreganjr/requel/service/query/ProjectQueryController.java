@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +53,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.platform.command.AuthorizationException;
 import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorUse;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.TermTextMatcher;
 import com.rreganjr.requel.project.TextEntity;
@@ -84,6 +86,7 @@ import com.rreganjr.requel.project.exception.NoSuchProjectException;
 import com.rreganjr.requel.project.exception.ReportGenerationException;
 import com.rreganjr.requel.project.NonUserStakeholder;
 import com.rreganjr.requel.service.api.dto.ActorDto;
+import com.rreganjr.requel.service.api.dto.ActorUseDto;
 import com.rreganjr.requel.service.api.dto.ScenarioDto;
 import com.rreganjr.requel.service.api.dto.ScenarioUseDto;
 import com.rreganjr.requel.service.api.dto.StepDetailDto;
@@ -637,15 +640,18 @@ public class ProjectQueryController {
     }
 
     /**
-     * GET /api/projects/{name}/actors — list all actors (summary).
+     * GET /api/projects/{name}/actors — list all actors (summary), each with how many use cases and
+     * stories it is in (#630).
      */
     @GetMapping("/{name}/actors")
     public ResponseEntity<?> listActors(@PathVariable String name) {
         try {
             Project project = projectRepository.findProjectByName(name);
             requireProjectAccess(project);
+            Map<Long, List<ActorUse>> uses = projectRepository.findActorUses(project, null).stream()
+                    .collect(Collectors.groupingBy(ActorUse::actorId));
             List<ActorDto> dtos = project.getActors().stream()
-                    .map(ProjectQueryController::toActorSummaryDto)
+                    .map(a -> toActorSummaryDto(a, uses.getOrDefault(a.getId(), List.of())))
                     .sorted(Comparator.comparing(ActorDto::name))
                     .toList();
             return ResponseEntity.ok(dtos);
@@ -657,12 +663,13 @@ public class ProjectQueryController {
     }
 
     /**
-     * GET /api/projects/{name}/actors/{actorId} — single actor with goals.
+     * GET /api/projects/{name}/actors/{actorId} — single actor with goals, and its role in each use
+     * case and story it is in (#630).
      */
     @GetMapping("/{name}/actors/{actorId}")
     public ResponseEntity<?> getActor(@PathVariable String name, @PathVariable String actorId) {
         return readItem(name, actorId, "Actor", Project::getActors,
-                ProjectQueryController::toActorDetailDto);
+                a -> toActorDetailDto(a, projectRepository.findActorUses(a.getProjectOrDomain(), a)));
     }
 
     /**
@@ -1237,12 +1244,17 @@ public class ProjectQueryController {
 
     // ── Actor DTO mappers ─────────────────────────────────────────────
 
-    static ActorDto toActorSummaryDto(Actor actor) {
+    static ActorDto toActorSummaryDto(Actor actor, List<ActorUse> uses) {
         return new ActorDto(
                 actor.getId(), actor.getVersion(), actor.getName(), actor.getText(),
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
                 null, null, null,
-                reviewOf(actor, false), keyOf(actor), kindOf(actor));
+                reviewOf(actor, false), keyOf(actor), kindOf(actor),
+                null, usesIn(ActorUse.USE_CASE, uses).size(), usesIn(ActorUse.STORY, uses).size());
+    }
+
+    private static List<ActorUse> usesIn(String entityType, List<ActorUse> uses) {
+        return uses.stream().filter(use -> entityType.equals(use.entityType())).toList();
     }
 
     /** #611: PERSON or SYSTEM. */
@@ -1269,26 +1281,31 @@ public class ProjectQueryController {
                 reviewOf(element, withBlockers));
     }
 
-    public static ActorDto toActorDetailDto(Actor actor) {
+    /**
+     * @param uses {@link ProjectRepository#findActorUses} for the actor. The list counts the same uses
+     *             (#630), so its numbers match what the actor's page shows.
+     */
+    public static ActorDto toActorDetailDto(Actor actor, List<ActorUse> uses) {
         List<EntityReferenceDto> goals = actor.getGoals().stream()
                 .map(g -> new EntityReferenceDto("Goal", g.getId(), g.getName(), keyOf(g)))
                 .sorted(Comparator.comparing(EntityReferenceDto::name))
                 .toList();
-        List<EntityReferenceDto> referencedByUseCases = actor.getReferers().stream()
-                .filter(r -> r instanceof UseCase)
-                .map(r -> new EntityReferenceDto("UseCase", ((UseCase) r).getId(), ((UseCase) r).getName(), keyOf(r)))
-                .sorted(Comparator.comparing(EntityReferenceDto::name))
-                .toList();
-        List<EntityReferenceDto> referencedByStories = actor.getReferers().stream()
-                .filter(r -> r instanceof Story)
-                .map(r -> new EntityReferenceDto("Story", ((Story) r).getId(), ((Story) r).getName(), keyOf(r)))
-                .sorted(Comparator.comparing(EntityReferenceDto::name))
-                .toList();
+        List<EntityReferenceDto> useCases = referencesTo(ActorUse.USE_CASE, uses);
+        List<EntityReferenceDto> stories = referencesTo(ActorUse.STORY, uses);
         return new ActorDto(
                 actor.getId(), actor.getVersion(), actor.getName(), actor.getText(),
                 actor.getCreatedBy() != null ? actor.getCreatedBy().getDisplayName() : null,
-                goals, referencedByUseCases, referencedByStories,
-                reviewOf(actor, true), keyOf(actor), kindOf(actor));
+                goals, useCases, stories,
+                reviewOf(actor, true), keyOf(actor), kindOf(actor),
+                uses.stream().map(use -> new ActorUseDto(use.entityType(), use.id(), use.name(),
+                        use.entityKey(), use.primary(), use.additional())).toList(),
+                useCases.size(), stories.size());
+    }
+
+    private static List<EntityReferenceDto> referencesTo(String entityType, List<ActorUse> uses) {
+        return usesIn(entityType, uses).stream()
+                .map(use -> new EntityReferenceDto(entityType, use.id(), use.name(), use.entityKey()))
+                .toList();
     }
 
     static ScenarioDto toScenarioSummaryDto(Scenario scenario) {
@@ -2311,7 +2328,7 @@ public class ProjectQueryController {
      * {@code null} but is logged, so a future container type surfaces in the logs instead of
      * silently going quiet. See {@code doc/work/2.0/178-association-result-extractors-plan.md} §Decisions.
      */
-    public static Object toContainerDetailDto(Object container) {
+    public static Object toContainerDetailDto(Object container, Function<Actor, List<ActorUse>> usesOf) {
         if (container instanceof UseCase useCase) {
             return toUseCaseDetailDto(useCase);
         }
@@ -2319,7 +2336,7 @@ public class ProjectQueryController {
             return toStoryDetailDto(story);
         }
         if (container instanceof Actor actor) {
-            return toActorDetailDto(actor);
+            return toActorDetailDto(actor, usesOf.apply(actor));
         }
         if (container instanceof Stakeholder stakeholder) {
             return toStakeholderDetailDto(stakeholder);

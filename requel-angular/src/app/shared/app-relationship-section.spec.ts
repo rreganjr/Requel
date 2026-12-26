@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { expectNoAxeViolations } from './testing/a11y';
-import { RelationshipSectionComponent } from './app-relationship-section';
+import { RelationshipSectionComponent, RelationshipTag } from './app-relationship-section';
 
 interface Row { id: number; name: string; type: string; }
 
@@ -194,7 +194,7 @@ describe('RelationshipSectionComponent (issue #130)', () => {
   template: `
     <app-relationship-section title="Goals" layout="rows" [items]="items" [canAdd]="canEdit" [canRemove]="canEdit"
       addLabel="Add Goal" addTestid="rel-add" removeTestid="rel-remove" rowTestid="rel-row" linkTestid="rel-link" testid="rel"
-      emptyText="No goals." [rowIcon]="icon" [rowText]="text" [rowLink]="link" [rowMeta]="meta"
+      emptyText="No goals." [rowIcon]="icon" [rowText]="text" [rowLink]="link" [rowMeta]="meta" [rowTag]="tag"
       [removeAriaLabel]="removeAria" [trackBy]="trackById" (add)="added = added + 1" (remove)="removed.push($event)">
       <button headerAction type="button" data-testid="rel-extra">Change</button>
     </app-relationship-section>
@@ -208,6 +208,7 @@ class RowsHostComponent {
   text = (r: Row) => r.name;
   link = (r: Row) => r.id === 1 ? ['/projects', 'P', 'goals', r.id] : null;
   meta = (r: Row) => r.type;
+  tag: (r: Row) => RelationshipTag | null = () => null;
   icon: string | ((r: Row) => string) = 'pi pi-flag';
   removeAria = (r: Row) => 'Remove ' + r.name;
   trackById = (r: Row) => r.id;
@@ -236,6 +237,12 @@ describe('RelationshipSectionComponent as rows (#625)', () => {
     expect(icons(rows().el)).toEqual(['pi pi-flag', 'pi pi-flag']);
     TestBed.resetTestingModule();
     expect(icons(rows({ icon: r => 'pi pi-' + r.id }).el)).toEqual(['pi pi-1', 'pi pi-2']);
+  });
+
+  it('shows a tag after the name, on the rows that have one (#630)', () => {
+    const { el, all } = rows({ tag: r => r.id === 1 ? { label: 'Primary actor', tone: 'primary' } : null });
+    expect(all('rel-link')[0].textContent!.replace(/\s+/g, ' ').trim()).toBe('Alpha Primary actor Supports Open');
+    expect([...el.querySelectorAll('.rq-tag')].map(t => t.getAttribute('data-tone'))).toEqual(['primary']);
   });
 
   it('shows an item without a page as text', () => {

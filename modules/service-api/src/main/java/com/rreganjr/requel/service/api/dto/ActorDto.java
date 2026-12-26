@@ -34,8 +34,8 @@ import java.util.List;
  * @param text                 actor description/body text
  * @param createdBy            display name of creator
  * @param goals                associated goals (detail view only)
- * @param referencedByUseCases use cases that reference this actor (detail view only)
- * @param referencedByStories  stories that reference this actor (detail view only)
+ * @param referencedByUseCases use cases this actor is in, as primary or additional actor (detail view only)
+ * @param referencedByStories  stories this actor is in, as primary or additional actor (detail view only)
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ActorDto(
@@ -52,8 +52,19 @@ public record ActorDto(
         /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
         String entityKey,
         /** #611: PERSON or SYSTEM. */
-        String kind
+        String kind,
+        /** #630: the use cases, then the stories, it takes part in, with its role in each (detail only). */
+        List<ActorUseDto> uses,
+        /** #630: how many use cases it is in, on the list and the detail read. */
+        Integer useCaseCount,
+        /** #630: how many stories it is in, on the list and the detail read. */
+        Integer storyCount
 ) {
+    /** Without the #630 uses. */
+    public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories, ReviewDto review, String entityKey, String kind) {
+        this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, review, entityKey, kind, null, null, null);
+    }
+
     /** Without the #611 kind. */
     public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories, ReviewDto review, String entityKey) {
         this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, review, entityKey, null);

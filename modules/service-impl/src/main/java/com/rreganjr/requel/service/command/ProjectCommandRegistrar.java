@@ -423,7 +423,7 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((AddGoalToGoalContainerCommand) cmd).getGoalContainer()),
+                        ((AddGoalToGoalContainerCommand) cmd).getGoalContainer(), this::usesOf),
                 cmd -> ProjectQueryController.toGoalDetailDto(
                         ((AddGoalToGoalContainerCommand) cmd).getGoal()),
                 null);
@@ -440,7 +440,7 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((RemoveGoalFromGoalContainerCommand) cmd).getGoalContainer()),
+                        ((RemoveGoalFromGoalContainerCommand) cmd).getGoalContainer(), this::usesOf),
                 cmd -> ProjectQueryController.toGoalDetailDto(
                         ((RemoveGoalFromGoalContainerCommand) cmd).getGoal()),
                 null);
@@ -499,7 +499,7 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((AddStoryToStoryContainerCommand) cmd).getStoryContainer()),
+                        ((AddStoryToStoryContainerCommand) cmd).getStoryContainer(), this::usesOf),
                 cmd -> ProjectQueryController.toStoryDetailDto(
                         ((AddStoryToStoryContainerCommand) cmd).getStory()),
                 null);
@@ -515,7 +515,7 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((RemoveStoryFromStoryContainerCommand) cmd).getStoryContainer()),
+                        ((RemoveStoryFromStoryContainerCommand) cmd).getStoryContainer(), this::usesOf),
                 cmd -> ProjectQueryController.toStoryDetailDto(
                         ((RemoveStoryFromStoryContainerCommand) cmd).getStory()),
                 null);
@@ -539,7 +539,7 @@ public class ProjectCommandRegistrar {
                     c.setProjectOrDomain(project);
                 },
                 null,
-                cmd -> ProjectQueryController.toActorDetailDto(((EditActorCommand) cmd).getActor()));
+                cmd -> actorDto(((EditActorCommand) cmd).getActor()));
 
         registry.register("AddActorToActorContainer", AddActorToActorContainerInput.class,
                 factory::newAddActorToActorContainerCommand,
@@ -552,8 +552,8 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((AddActorToActorContainerCommand) cmd).getActorContainer()),
-                cmd -> ProjectQueryController.toActorDetailDto(
+                        ((AddActorToActorContainerCommand) cmd).getActorContainer(), this::usesOf),
+                cmd -> actorDto(
                         ((AddActorToActorContainerCommand) cmd).getActor()),
                 null);
 
@@ -568,8 +568,8 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((RemoveActorFromActorContainerCommand) cmd).getActorContainer()),
-                cmd -> ProjectQueryController.toActorDetailDto(
+                        ((RemoveActorFromActorContainerCommand) cmd).getActorContainer(), this::usesOf),
+                cmd -> actorDto(
                         ((RemoveActorFromActorContainerCommand) cmd).getActor()),
                 null);
         registry.register("CopyActor", CopyActorInput.class,
@@ -582,7 +582,7 @@ public class ProjectCommandRegistrar {
                     if (i.newActorName() != null) c.setNewActorName(i.newActorName());
                 },
                 null,
-                cmd -> ProjectQueryController.toActorDetailDto(((CopyActorCommand) cmd).getNewActor()));
+                cmd -> actorDto(((CopyActorCommand) cmd).getNewActor()));
 
         registry.register("DeleteActor", DeleteActorInput.class,
                 factory::newDeleteActorCommand,
@@ -1345,13 +1345,22 @@ public class ProjectCommandRegistrar {
         };
     }
 
+    /** #630: the use cases and stories the actor is in, as the actor reads have them. */
+    private java.util.List<com.rreganjr.requel.project.ActorUse> usesOf(Actor actor) {
+        return projectRepository.findActorUses(actor.getProjectOrDomain(), actor);
+    }
+
+    private com.rreganjr.requel.service.api.dto.ActorDto actorDto(Actor actor) {
+        return ProjectQueryController.toActorDetailDto(actor, usesOf(actor));
+    }
+
     /** #501: a reviewable's own detail DTO (GoalDto and so on). */
-    static Object reviewableDto(com.rreganjr.requel.project.Reviewable entity) {
+    private Object reviewableDto(com.rreganjr.requel.project.Reviewable entity) {
         if (entity instanceof Goal g) return ProjectQueryController.toGoalDetailDto(g);
         if (entity instanceof Story st) return ProjectQueryController.toStoryDetailDto(st);
         if (entity instanceof UseCase uc) return ProjectQueryController.toUseCaseDetailDto(uc);
         if (entity instanceof Scenario sc) return ProjectQueryController.toScenarioDetailDto(sc);
-        if (entity instanceof Actor a) return ProjectQueryController.toActorDetailDto(a);
+        if (entity instanceof Actor a) return actorDto(a);
         if (entity instanceof GlossaryTerm t) return ProjectQueryController.toGlossaryTermDetailDto(t);
         if (entity instanceof com.rreganjr.requel.project.SolutionElement e) {
             return ProjectQueryController.toSolutionElementDto(e, true); // #582

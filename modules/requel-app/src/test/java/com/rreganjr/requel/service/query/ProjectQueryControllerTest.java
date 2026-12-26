@@ -410,7 +410,7 @@ class ProjectQueryControllerTest {
         when(useCase.getStories()).thenReturn(Collections.emptySet());
         when(useCase.getAdditionalScenarios()).thenReturn(Collections.emptySet());
 
-        Object dto = ProjectQueryController.toContainerDetailDto(useCase);
+        Object dto = ProjectQueryController.toContainerDetailDto(useCase, a -> List.of());
 
         assertInstanceOf(com.rreganjr.requel.service.api.dto.UseCaseDto.class, dto);
         assertEquals(40L, ((com.rreganjr.requel.service.api.dto.UseCaseDto) dto).id().longValue());
@@ -423,7 +423,7 @@ class ProjectQueryControllerTest {
         when(story.getGoals()).thenReturn(Collections.emptySet());
         when(story.getActors()).thenReturn(Collections.emptySet());
 
-        Object dto = ProjectQueryController.toContainerDetailDto(story);
+        Object dto = ProjectQueryController.toContainerDetailDto(story, a -> List.of());
 
         assertInstanceOf(com.rreganjr.requel.service.api.dto.StoryDto.class, dto);
         assertEquals(41L, ((com.rreganjr.requel.service.api.dto.StoryDto) dto).id().longValue());
@@ -435,7 +435,7 @@ class ProjectQueryControllerTest {
         when(actor.getGoals()).thenReturn(Collections.emptySet());
         when(actor.getReferers()).thenReturn(Collections.emptySet());
 
-        Object dto = ProjectQueryController.toContainerDetailDto(actor);
+        Object dto = ProjectQueryController.toContainerDetailDto(actor, a -> List.of());
 
         assertInstanceOf(com.rreganjr.requel.service.api.dto.ActorDto.class, dto);
         assertEquals(42L, ((com.rreganjr.requel.service.api.dto.ActorDto) dto).id().longValue());
@@ -446,7 +446,7 @@ class ProjectQueryControllerTest {
         UserStakeholder stakeholder = stubUserStakeholder(43L, "Alice");
         when(stakeholder.getGoals()).thenReturn(Collections.emptySet());
 
-        Object dto = ProjectQueryController.toContainerDetailDto(stakeholder);
+        Object dto = ProjectQueryController.toContainerDetailDto(stakeholder, a -> List.of());
 
         assertInstanceOf(com.rreganjr.requel.service.api.dto.StakeholderDto.class, dto);
         assertEquals(43L, ((com.rreganjr.requel.service.api.dto.StakeholderDto) dto).id().longValue());
@@ -457,13 +457,13 @@ class ProjectQueryControllerTest {
         // The project itself is a GoalContainer/StoryContainer/ActorContainer, but no component
         // subscribes to a targeted Project:<id> channel — the sidebar uses the Project:0 broadcast.
         assertNull(ProjectQueryController.toContainerDetailDto(
-                mock(com.rreganjr.requel.project.ProjectOrDomain.class)));
+                mock(com.rreganjr.requel.project.ProjectOrDomain.class), a -> List.of()));
     }
 
     @Test
     void toContainerDetailDtoReturnsNullForUnknownAndNullContainer() {
-        assertNull(ProjectQueryController.toContainerDetailDto(new Object()));
-        assertNull(ProjectQueryController.toContainerDetailDto(null));
+        assertNull(ProjectQueryController.toContainerDetailDto(new Object(), a -> List.of()));
+        assertNull(ProjectQueryController.toContainerDetailDto(null, a -> List.of()));
     }
 
     // -------------------------------------------------------------------------

@@ -218,8 +218,9 @@ test.describe('Open Issues', () => {
 
     const actorRow = page.getByRole('row', { name: new RegExp(actorIssueText) });
     await actorRow.getByTestId('open-issue-entity-link').click();
-    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/actors/${await itemKey(request, PROJECT_NAME, 'actors', actorToCleanup.id)}$`));
-    await expect(page.locator('#name')).not.toHaveValue('');
+    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/actors/${await itemKey(request, PROJECT_NAME, 'actors', actorToCleanup.id)}\\?tab=notes$`));
+    // #630: an actor opens at the issue, on its Notes & issues tab.
+    await expect(page.getByTestId('annotation-issue').getByText(actorIssueText)).toBeVisible();
 
     await Promise.all([
       page.goBack(),

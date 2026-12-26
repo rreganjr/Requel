@@ -33,6 +33,7 @@ import { InputIcon } from '@openng/optimus-ui/inputicon';
 import { Menu, MenuModule } from '@openng/optimus-ui/menu';
 import { PaginatorModule } from '@openng/optimus-ui/paginator';
 import { Table, TableModule } from '@openng/optimus-ui/table';
+import { AppTagComponent } from './app-tag';
 import { EmptyStateComponent } from './empty-state';
 import { ErrorStateComponent } from './error-state';
 import { ListNoMatchComponent } from './list-no-match';
@@ -67,6 +68,8 @@ export interface DataTableColumn<T = unknown> {
   /** #632: an icon beside the value and a line beneath it, for the column that names the item. #631: or an icon for each row. */
   icon?: string | ((row: T) => string);
   description?: (row: T) => string | null | undefined;
+  /** #630: a word about what the item is, as a tag beside its name, such as an actor's kind. */
+  tag?: (row: T) => string | null | undefined;
   /** #635: keeps the header for assistive tech only, for a column that shows what it is, as a button does. */
   headerHidden?: boolean;
   /** #635: the rows always come in this column's order, which its header shows; it can't be changed. */
@@ -125,7 +128,7 @@ export interface RowAction<T = unknown> {
   host: { '[class.dt-fill]': '!!scrollHeight', '[class.dt-list]': '!!list', '[class.dt-expandable]': '!!expansionTemplate' },
   imports: [
     TableModule, MenuModule, ButtonModule, InputText, IconField, InputIcon, FormsModule, PaginatorModule,
-    NgTemplateOutlet, RouterLink, EmptyStateComponent, ErrorStateComponent, ListNoMatchComponent, LoadingStateComponent
+    NgTemplateOutlet, RouterLink, AppTagComponent, EmptyStateComponent, ErrorStateComponent, ListNoMatchComponent, LoadingStateComponent
   ],
   template: `
     @if (list; as state) {
@@ -251,6 +254,9 @@ export interface RowAction<T = unknown> {
                     } @else {
                       <span class="dt-item-name">{{ getValue(row, col.field) }}</span>
                     }
+                    @if (col.tag?.(row); as tag) {
+                      <app-tag class="dt-item-tag" tone="neutral" [label]="tag" />
+                    }
                     @if (describe(row, col); as description) {
                       <p class="dt-item-description">{{ description }}</p>
                     }
@@ -367,6 +373,7 @@ export interface RowAction<T = unknown> {
     .dt-item { display: flex; align-items: center; gap: var(--rq-space-3); min-width: 14rem; }
     .dt-item-text { min-width: 0; }
     .dt-item-name { font-weight: var(--rq-font-weight-semibold); }
+    :is(.rq-item-link, .dt-item-name):has(+ .dt-item-tag) { margin-right: var(--rq-space-2); }
     .dt-item-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
       max-width: 60ch; margin: 2px 0 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
     .dt-loading { padding: var(--rq-space-4); }

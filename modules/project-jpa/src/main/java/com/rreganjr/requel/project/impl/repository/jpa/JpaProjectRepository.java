@@ -54,6 +54,7 @@ import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.NoSuchPositionException;
 import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorUse;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.NonUserStakeholder;
@@ -247,6 +248,40 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 				.setParameter("projectOrDomain", projectOrDomain).getResultList()
 				.forEach(row -> counts.put((Long) row[0], ((Long) row[1]).intValue()));
 		return counts;
+	}
+
+	@Override
+	public List<ActorUse> findActorUses(ProjectOrDomain projectOrDomain, Actor actor) {
+		List<ActorUse> uses = new java.util.ArrayList<>();
+		uses.addAll(findActorUses(projectOrDomain, actor, "UseCaseImpl", ActorUse.USE_CASE));
+		uses.addAll(findActorUses(projectOrDomain, actor, "StoryImpl", ActorUse.STORY));
+		return uses;
+	}
+
+	private java.util.Collection<ActorUse> findActorUses(ProjectOrDomain projectOrDomain, Actor actor,
+			String entity, String entityType) {
+		record Use(Long actorId, Long itemId) {
+		}
+		java.util.Map<Use, ActorUse> uses = new java.util.LinkedHashMap<>();
+		for (String association : List.of("primaryActor", "actors")) {
+			boolean primary = association.equals("primaryActor");
+			jakarta.persistence.TypedQuery<Object[]> query = getEntityManager().createQuery(
+					"select a.id, i.id, i.name, i.entityKey from " + entity + " i join i." + association
+							+ " a where i.projectOrDomain = :projectOrDomain"
+							+ (actor == null ? "" : " and a.id = :actorId"), Object[].class)
+					.setParameter("projectOrDomain", projectOrDomain);
+			if (actor != null) {
+				query.setParameter("actorId", actor.getId());
+			}
+			for (Object[] row : query.getResultList()) {
+				ActorUse use = new ActorUse((Long) row[0], entityType, (Long) row[1], (String) row[2],
+						(String) row[3], primary, !primary);
+				uses.merge(new Use(use.actorId(), use.id()), use, (one, other) -> new ActorUse(
+						one.actorId(), entityType, one.id(), one.name(), one.entityKey(), true, true));
+			}
+		}
+		return uses.values().stream().sorted(java.util.Comparator.comparing(ActorUse::name,
+				String.CASE_INSENSITIVE_ORDER).thenComparing(ActorUse::id)).toList();
 	}
 
 	@Override

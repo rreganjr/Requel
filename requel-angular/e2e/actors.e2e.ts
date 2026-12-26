@@ -205,7 +205,7 @@ test.describe('Actor management', () => {
 
 });
 
-test.describe('Actor sub-tables', () => {
+test.describe('Actor traceability', () => {
 
   test('add goal to actor → appears in goals table', async ({ adminContext, request }) => {
     const actorName = `e2e-actor-goal-add-${Date.now()}`;
@@ -222,6 +222,7 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
+    await editorPage.openTab('traceability');
     await editorPage.addGoal(goalName);
     await editorPage.expectGoalInTable(goalName);
 
@@ -244,6 +245,7 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
+    await editorPage.openTab('traceability');
     await editorPage.expectGoalInTable(goalName);
     await editorPage.removeGoal(goalName);
     await editorPage.expectGoalNotInTable(goalName);
@@ -268,6 +270,7 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
+    await editorPage.openTab('traceability');
     await editorPage.expectGoalInTable(goalName);
     await editorPage.clickGoal(goalName);
 
@@ -277,13 +280,12 @@ test.describe('Actor sub-tables', () => {
     await page.close();
   });
 
-  test('click referenced-by use case link → navigates to use case editor', async ({ adminContext, request }) => {
+  test('click a use case the actor is in → navigates to its page', async ({ adminContext, request }) => {
     const actorName = `e2e-actor-refuc-${Date.now()}`;
     const ucName = `e2e-actor-refuc-uc-${Date.now()}`;
     const actor = await createActor(request, PROJECT_NAME, actorName);
     // The use case must reference this actor as primary or additional — the
-    // simplest path is creating the UC with this actor as primary; the backend
-    // wires up the referenced-by link automatically.
+    // simplest path is creating the UC with this actor as primary.
     const uc = await createUseCase(request, PROJECT_NAME, ucName, '', actorName);
     actorToCleanup = actor;
     ucToCleanup = uc;
@@ -296,8 +298,9 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
-    await editorPage.expectReferencedByUseCase(ucName);
-    await editorPage.clickReferencedByUseCase(ucName);
+    await editorPage.openTab('traceability');
+    await editorPage.expectUse('use-case', ucName, 'Primary actor');
+    await editorPage.openUse('use-case', ucName);
 
     await page.waitForURL(/\/use-cases\/[A-Z]{2}-\w{6}$/);
     await ucEditorPage.expectName(ucName);
@@ -305,7 +308,7 @@ test.describe('Actor sub-tables', () => {
     await page.close();
   });
 
-  test('click referenced-by story link → navigates to story editor', async ({ adminContext, request }) => {
+  test('click a story the actor is in → navigates to its page', async ({ adminContext, request }) => {
     const actorName = `e2e-actor-refstory-${Date.now()}`;
     const storyName = `e2e-actor-refstory-name-${Date.now()}`;
     const actor = await createActor(request, PROJECT_NAME, actorName);
@@ -321,8 +324,9 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
-    await editorPage.expectReferencedByStory(storyName);
-    await editorPage.clickReferencedByStory(storyName);
+    await editorPage.openTab('traceability');
+    await editorPage.expectUse('story', storyName, 'Primary actor');
+    await editorPage.openUse('story', storyName);
 
     await page.waitForURL(/\/stories\/[A-Z]{2}-\w{6}$/);
     await storyEditorPage.expectNameValue(storyName);
@@ -348,16 +352,10 @@ test.describe('Clearing the description (#316)', () => {
     await listPage.clickActor(actorName);
 
     await editorPage.fillDescription('Description that will be cleared');
-    await Promise.all([
-      page.waitForResponse(r => r.url().includes('/api/commands/EditActor')),
-      editorPage.save(),
-    ]);
+    await editorPage.save();
 
     await editorPage.fillDescription('');
-    await Promise.all([
-      page.waitForResponse(r => r.url().includes('/api/commands/EditActor')),
-      editorPage.save(),
-    ]);
+    await editorPage.save();
 
     await reloadAndWaitForGet(page, r => /\/actors\/[A-Z]{2}-\w{6}$/.test(r.url()));
     // The name check waits for the form to populate, so the empty check can't pass early.

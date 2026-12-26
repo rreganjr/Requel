@@ -344,13 +344,16 @@ public class TraceabilityService {
 	}
 
 	/**
-	 * Actors a story or use case lists, a use case has as primary actor, or a step or scenario
-	 * names as who does it (#468).
+	 * Actors a story or use case lists or has as primary actor, or a step or scenario names as who
+	 * does it (#468).
 	 */
 	private static Set<Actor> usedActors(Project project) {
 		Set<Actor> used = new HashSet<>();
 		for (Story story : project.getStories()) {
 			used.addAll(story.getActors());
+			if (story.getPrimaryActor() != null) { // #630: counted as a use on the Actors list
+				used.add(story.getPrimaryActor());
+			}
 		}
 		for (UseCase useCase : project.getUseCases()) {
 			used.addAll(useCase.getActors());

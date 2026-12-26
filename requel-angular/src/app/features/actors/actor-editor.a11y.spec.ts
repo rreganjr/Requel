@@ -14,7 +14,11 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 const CREATED = {
   id: 5, version: 1, name: 'Customer', text: 'End user of the system.',
-  goals: [], referencedByUseCases: [], referencedByStories: [],
+  goals: [{ entityType: 'Goal', id: 1, name: 'Purchase item' }], referencedByUseCases: [], referencedByStories: [],
+  uses: [
+    { entityType: 'UseCase', id: 30, name: 'Place order', entityKey: null, primary: true, additional: true },
+    { entityType: 'Story', id: 30, name: 'Order arrives', entityKey: null, primary: false, additional: true },
+  ],
 };
 
 // #173: create is now an app-form-wizard, so the create surface needs its own axe pass -
@@ -22,18 +26,22 @@ const CREATED = {
 // an unassociated error message actually show up.
 describe('ActorEditorComponent - create wizard accessibility', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let canEdit: ReturnType<typeof vi.fn>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: ActorEditorComponent;
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', actorId: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
+    canEdit = vi.fn().mockReturnValue(true);
 
     TestBed.configureTestingModule({
       imports: [ActorEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: ActorService, useValue: { getActor: vi.fn().mockResolvedValue(CREATED) } },
         { provide: CommandService, useValue: {
             execute: vi.fn().mockResolvedValue({ success: true, entity: CREATED }),
@@ -41,7 +49,7 @@ describe('ActorEditorComponent - create wizard accessibility', () => {
         { provide: ProjectService, useValue: { notifyTreeChanged: vi.fn() } },
         { provide: PermissionService, useValue: {
             loadForProject: vi.fn().mockResolvedValue(undefined),
-            canEdit: vi.fn().mockReturnValue(true),
+            canEdit,
             canDelete: vi.fn().mockReturnValue(true),
           } },
         { provide: EventStreamService, useValue: {
@@ -81,6 +89,23 @@ describe('ActorEditorComponent - create wizard accessibility', () => {
     const wizard = await renderWizard();
     expect(wizard.querySelector('nav')!.getAttribute('aria-label')).toBe('New actor steps');
     expect(wizard.querySelector('[aria-current="step"]')!.textContent).toContain('Details');
+  });
+
+  it.each([
+    ['the form', true, 'actor'],
+    ['the description of someone who cannot edit', false, 'actor'],
+    ['Traceability', true, 'traceability'],
+    ['Traceability, to read', false, 'traceability'],
+  ])('has no axe-core violations on %s (#630)', async (_page, editor, tab) => {
+    canEdit.mockReturnValue(editor);
+    queryParamMap$.next(convertToParamMap({ tab }));
+    paramMap$.next(convertToParamMap({ name: 'proj1', actorId: '5' }));
+    fixture.detectChanges();
+    await flush();
+    await settle();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector(`[data-testid="actor-editor-panel-${tab}"]`)).not.toBeNull();
+    await expectNoAxeViolations(page);
   });
 
   it('has no axe-core violations on the Details step', async () => {
