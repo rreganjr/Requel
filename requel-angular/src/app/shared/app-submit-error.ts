@@ -72,7 +72,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
     .submit-error__icon { margin-top: 0.15rem; flex: 0 0 auto; }
     .submit-error__text { flex: 1 1 auto; min-width: 0; }
     .submit-error__message { margin: 0; font-weight: var(--rq-font-weight-medium); }
-    .submit-error__heading { margin: 0 0 2px; font-weight: var(--rq-font-weight-bold); }
+    .submit-error__heading { margin: 0 0 2px; font-weight: var(--rq-font-weight-semibold); }
   `]
 })
 export class SubmitErrorComponent {

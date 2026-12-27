@@ -32,7 +32,7 @@ import { DomainRead } from './domain-read';
   imports: [PageHeaderComponent, ErrorStateComponent, LoadingStateComponent],
   template: `
     @if (!read().domain()) {
-      <div class="rq-display title"><app-page-header title="Domain" /></div>
+      <div class="title"><app-page-header title="Domain" /></div>
       @if (read().error(); as message) {
         <app-error-state [message]="message" [retryable]="!read().missing()" (retry)="retry.emit()" testid="domain-error" />
       } @else {

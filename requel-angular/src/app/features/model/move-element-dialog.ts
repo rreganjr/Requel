@@ -48,7 +48,7 @@ import { allowedParents } from './model-rules';
                   [ngModel]="target()" (ngModelChange)="target.set($event)"
                   placeholder="Choose a parent" appendTo="body" data-testid="element-move-select" />
       } @else {
-        <p class="muted" data-testid="element-move-none">There is nowhere else this element can go.</p>
+        <p class="rq-quiet" data-testid="element-move-none">There is nowhere else this element can go.</p>
       }
       <ng-template #footer>
         <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="visible.set(false)" />
@@ -59,7 +59,6 @@ import { allowedParents } from './model-rules';
   `,
   styles: [`
     .label { display: block; margin-bottom: var(--rq-space-2); }
-    .muted { color: var(--p-text-muted-color); }
   `],
 })
 export class MoveElementDialogComponent {

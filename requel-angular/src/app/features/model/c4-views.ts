@@ -38,9 +38,9 @@ import { C4ViewDto, DiagramDto } from '../../models/diagram';
   imports: [DiagramComponent, FormsModule, ButtonModule, SelectModule],
   template: `
     @if (views().length) {
-      <section class="c4-views" data-testid="c4-views" aria-labelledby="c4-views-heading">
-        <div class="c4-header">
-          <h2 id="c4-views-heading" class="rq-section-title">Views</h2>
+      <section class="c4-views rq-stack" data-testid="c4-views" aria-labelledby="c4-views-heading">
+        <div class="c4-header rq-row-wrap rq-gap-3">
+          <h2 id="c4-views-heading" class="rq-subheading">Views</h2>
           @if (views().length > 1) {
             <p-select [options]="viewOptions()" optionLabel="label" optionValue="value"
                       [ngModel]="selectedIndex()" (ngModelChange)="selectedIndex.set($event)"
@@ -58,8 +58,7 @@ import { C4ViewDto, DiagramDto } from '../../models/diagram';
     }
   `,
   styles: [`
-    .c4-views { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
-    .c4-header { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .c4-views { margin-top: 1.5rem; }
     .c4-header h2 { margin: 0; margin-right: auto; }
   `],
 })

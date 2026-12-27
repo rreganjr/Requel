@@ -72,45 +72,45 @@ const MAX_CHECKS = 140;
   standalone: true,
   imports: [DatePipe, RouterLink, ButtonModule, AppTagComponent, ErrorStateComponent, LoadingStateComponent],
   template: `
-    <p class="rq-visually-hidden" role="status" data-testid="review-announcement">{{ announcement() }}</p>
+    <p class="rq-visually-hidden rq-quiet" role="status" data-testid="review-announcement">{{ announcement() }}</p>
     @switch (state()) {
       @case ('loading') { <app-loading-state label="Loading the results…" testid="review-results-loading" [lines]="5" /> }
       @case ('failed') {
         <app-error-state message="Couldn't load the results." testid="review-results-error" (retry)="load()" />
       }
       @case ('gone') {
-        <section class="rq-panel empty" data-testid="review-run-gone">
+        <section class="rq-panel empty rq-stack" data-testid="review-run-gone">
           <h2 class="rq-subheading">That review isn't in this project</h2>
-          <p>It may have been a review of another project.</p>
+          <p class="rq-quiet">It may have been a review of another project.</p>
           <p-button label="Show the latest results" [outlined]="true" (onClick)="latest.emit()" data-testid="review-show-latest" />
         </section>
       }
       @case ('none') {
-        <section class="rq-panel empty" data-testid="review-none">
+        <section class="rq-panel empty rq-stack" data-testid="review-none">
           <h2 class="rq-subheading">{{ mode() === 'ANALYSIS' ? 'No AI review has run here yet' : 'The wording has not been scanned here yet' }}</h2>
-          <p>Results for {{ name() }} appear here once it has.</p>
+          <p class="rq-quiet">Results for {{ name() }} appear here once it has.</p>
         </section>
       }
       @default {
         @if (run(); as r) {
-          <section #panel class="rq-panel run" tabindex="-1" aria-labelledby="run-title" data-testid="review-run" [attr.data-status]="r.status">
-            <div class="about">
-              <div class="title">
+          <section #panel class="rq-panel run rq-wrap rq-between" tabindex="-1" aria-labelledby="run-title" data-testid="review-run" [attr.data-status]="r.status">
+            <div class="about rq-stack rq-gap-1">
+              <div class="title rq-row-wrap">
                 <h2 id="run-title" class="rq-heading">{{ name() }}</h2>
                 <app-tag [tone]="status().tone" [label]="status().label" data-testid="review-status" />
               </div>
-              <p>{{ methods[r.mode] }} · <time [attr.datetime]="r.completedAt ?? r.createdAt">{{ (r.completedAt ?? r.createdAt) | date: 'MMM d, y, h:mm a' }}</time></p>
+              <p class="rq-quiet">{{ methods[r.mode] }} · <time [attr.datetime]="r.completedAt ?? r.createdAt">{{ (r.completedAt ?? r.createdAt) | date: 'MMM d, y, h:mm a' }}</time></p>
               @if (going()) {
-                <p data-testid="review-going"><i class="pi pi-spinner pi-spin" aria-hidden="true"></i>
+                <p class="rq-quiet" data-testid="review-going"><i class="pi pi-spinner pi-spin" aria-hidden="true"></i>
                   {{ waiting() ? 'Still going. Results appear here when it is done.' : 'Results appear here when it is done.' }}</p>
               }
-              @if (r.summary) { <p data-testid="review-summary">{{ r.summary }}</p> }
+              @if (r.summary) { <p class="rq-quiet" data-testid="review-summary">{{ r.summary }}</p> }
             </div>
             @if (waiting()) {
               <p-button label="Check again" icon="pi pi-refresh" [outlined]="true" data-testid="review-check" (onClick)="check()" />
             } @else if (canRun() && !going()) {
               @if (blocked(); as why) {
-                <p class="why" data-testid="review-blocked">{{ why }}</p>
+                <p class="why rq-quiet" data-testid="review-blocked">{{ why }}</p>
               } @else {
                 <p-button label="Run again" icon="pi pi-refresh" [outlined]="true" [loading]="starting()"
                           data-testid="review-again" (onClick)="again.emit()" />
@@ -122,38 +122,38 @@ const MAX_CHECKS = 140;
                              [message]="problem()" [detail]="r.reason" testid="review-reason" />
           }
           @if (r.tooLarge && r.set === 'PROJECT') {
-            <p class="smaller" data-testid="review-smaller">Open a goal or a use case and choose <strong>Review consistency</strong>
+            <p class="smaller rq-quiet" data-testid="review-smaller">Open a goal or a use case and choose <strong>Review consistency</strong>
               to review part of the project.
               <a class="rq-action-link" [routerLink]="['/projects', projectName(), 'goals']">Goals</a>
               <a class="rq-action-link" [routerLink]="['/projects', projectName(), 'use-cases']">Use cases</a></p>
           }
           @if (r.status === 'FAILED' && r.mode === 'ANALYSIS' && !r.tooLarge) {
-            <p class="smaller"><a class="rq-action-link" [routerLink]="['/projects', projectName(), 'assistants']"
+            <p class="smaller rq-quiet"><a class="rq-action-link" [routerLink]="['/projects', projectName(), 'assistants']"
               [queryParams]="{ tab: 'data-handling' }">View AI data handling <i class="pi pi-arrow-right" aria-hidden="true"></i></a></p>
           }
           @if (r.status === 'SUCCEEDED') {
             @if (issues().length) {
-              <p class="counts" data-testid="review-open-count">{{ counts() }}</p>
-              <ul class="issues">
+              <p class="counts rq-quiet" data-testid="review-open-count">{{ counts() }}</p>
+              <ul class="issues rq-plain-list rq-stack rq-gap-3">
                 @for (issue of issues(); track issue.id) {
-                  <li class="rq-panel issue" data-testid="review-issue" [attr.data-issue]="issue.id">
-                    <div class="what">
-                      <div class="tags">
+                  <li class="rq-panel issue rq-wrap rq-between" data-testid="review-issue" [attr.data-issue]="issue.id">
+                    <div class="what rq-stack rq-gap-1">
+                      <div class="tags rq-row-wrap">
                         <app-tag [tone]="issue.tone" [label]="issue.typeLabel" data-testid="review-issue-type" />
                         @if (issue.resolved) { <app-tag tone="success" icon="pi pi-check" label="Resolved" data-testid="review-issue-resolved" /> }
                         @if (issue.stale && !issue.resolved) {
                           <app-tag tone="neutral" icon="pi pi-history" [label]="staleLabel" [attr.title]="staleTooltip" data-testid="review-issue-stale" />
                         }
                       </div>
-                      <h3 [id]="'review-issue-' + issue.id">{{ issue.text }}</h3>
-                      <ul class="items" aria-label="Items involved">
+                      <h3 class="rq-item-name" [id]="'review-issue-' + issue.id">{{ issue.text }}</h3>
+                      <ul class="items rq-plain-list rq-wrap" aria-label="Items involved">
                         @for (item of issue.links; track $index) {
                           <li>
                             @if (item.route) {
                               <a [routerLink]="item.route" data-testid="review-item"><i [class]="item.icon" aria-hidden="true"></i>
                                 <span class="rq-visually-hidden">{{ item.type }}: </span>{{ item.label }}</a>
                             } @else {
-                              <span class="gone" data-testid="review-item-gone"><i [class]="item.icon" aria-hidden="true"></i> {{ item.label }}</span>
+                              <span class="gone rq-quiet" data-testid="review-item-gone"><i [class]="item.icon" aria-hidden="true"></i> {{ item.label }}</span>
                             }
                           </li>
                         }
@@ -168,17 +168,17 @@ const MAX_CHECKS = 140;
                 }
               </ul>
             } @else if (r.issuesFound == null) {
-              <p class="smaller" data-testid="review-not-kept">This review ran before Requel kept the issues of each review.
+              <p class="smaller rq-quiet" data-testid="review-not-kept">This review ran before Requel kept the issues of each review.
                 Run it again to see what it finds now.</p>
             } @else if (!r.issuesFound && !r.partial) {
-              <section class="rq-panel empty" data-testid="review-clean">
+              <section class="rq-panel empty rq-stack" data-testid="review-clean">
                 <h2 class="rq-subheading"><i class="pi pi-check-circle ok" aria-hidden="true"></i> No issues found</h2>
-                <p>{{ r.mode === 'ANALYSIS' ? 'The AI review found nothing that disagrees, repeats, or needs a link.'
+                <p class="rq-quiet">{{ r.mode === 'ANALYSIS' ? 'The AI review found nothing that disagrees, repeats, or needs a link.'
                   : 'The scan found no wording that repeats or disagrees.' }}</p>
               </section>
             }
             @if (removed(); as count) {
-              <p class="smaller" data-testid="review-removed">{{ count === 1 ? '1 issue this review found has since been removed.'
+              <p class="smaller rq-quiet" data-testid="review-removed">{{ count === 1 ? '1 issue this review found has since been removed.'
                 : count + ' issues this review found have since been removed.' }}</p>
             }
           }
@@ -189,31 +189,26 @@ const MAX_CHECKS = 140;
   styles: [`
     :host { display: block; }
     h3, p, ul { margin: 0; }
-    ul { padding: 0; list-style: none; }
-    p { color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
-    .run, .issue { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--rq-space-3) var(--rq-space-4);
+    p { overflow-wrap: anywhere; }
+    .run, .issue { align-items: flex-start; gap: var(--rq-space-3) var(--rq-space-4);
       padding: var(--rq-space-4); }
-    .about, .what { flex: 1 1 18rem; min-width: 0; display: flex; flex-direction: column; gap: var(--rq-space-1); }
-    .title, .tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2); }
+    .about, .what { flex: 1 1 18rem; min-width: 0; }
+    .title, .tags { gap: var(--rq-space-1) var(--rq-space-2); }
     .title h2 { min-width: 0; overflow-wrap: anywhere; }
     .why { flex: 0 1 20rem; }
     app-error-state, .smaller { display: block; margin-top: var(--rq-space-3); }
     .smaller .rq-action-link { margin-left: var(--rq-space-2); }
     .smaller .rq-action-link:first-child { margin-left: 0; }
     .counts { margin: var(--rq-space-4) 0 var(--rq-space-2); font-weight: var(--rq-font-weight-semibold); color: var(--p-text-color); }
-    .issues { display: flex; flex-direction: column; gap: var(--rq-space-3); }
     .what { gap: var(--rq-space-2); }
-    .what h3 { font-size: var(--rq-text-body-size); font-weight: var(--rq-font-weight-semibold); line-height: 1.5; overflow-wrap: anywhere;
-      white-space: pre-line; }
-    .items { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
+    .what h3 { white-space: pre-line; }
     .items li { min-width: 0; }
     .items a, .items .gone { display: inline-flex; align-items: baseline; gap: var(--rq-space-2); padding: var(--rq-space-1) var(--rq-space-3);
       border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-md); overflow-wrap: anywhere; }
     .items a { background: var(--rq-tint-bg); color: var(--p-primary-color); text-decoration: none; }
     .items a:hover { text-decoration: underline; }
-    .items .gone { color: var(--p-text-secondary-color); }
-    .items .pi { font-size: 0.85em; }
-    .empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rq-space-2); padding: var(--rq-space-6) var(--rq-space-4); }
+    .items .pi { font-size: var(--rq-icon-sm); }
+    .empty { align-items: flex-start; padding: var(--rq-space-6) var(--rq-space-4); }
     .run + .empty { margin-top: var(--rq-space-4); }
     .ok { color: var(--rq-tag-success-fg); }
   `],

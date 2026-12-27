@@ -48,10 +48,10 @@ const PAGE_SIZE = 8;
     EmptyStateComponent, TraceabilityGoalDetailComponent],
   template: `
     <section aria-labelledby="trace-goals-title">
-      <div class="head">
+      <div class="head rq-wrap rq-between rq-gap-3">
         <div>
           <h2 id="trace-goals-title" class="rq-heading">Goals</h2>
-          <p class="intro" data-testid="trace-goals-count">{{ countText() }}</p>
+          <p class="intro rq-quiet" data-testid="trace-goals-count">{{ countText() }}</p>
         </div>
         @if (goals().length) {
           <a class="p-button p-button-outlined p-button-secondary matrix-link" [routerLink]="route()"
@@ -66,7 +66,7 @@ const PAGE_SIZE = 8;
       } @else {
         <div class="columns" [class.has-selection]="selected()">
           <div class="rq-panel list">
-            <div class="filters">
+            <div class="filters rq-wrap">
               <p-iconfield class="search">
                 <p-inputicon styleClass="pi pi-search" />
                 <input pInputText type="search" placeholder="Find a goal" aria-label="Find a goal by name or key"
@@ -76,14 +76,14 @@ const PAGE_SIZE = 8;
                         (ngModelChange)="status.set($event)" ariaLabel="Goal status" data-testid="trace-goal-status" />
             </div>
             @if (page().length) {
-              <ul>
+              <ul class="rq-plain-list">
                 @for (goal of page(); track goal.id) {
                   <li>
-                    <a class="goal" [routerLink]="route()" [queryParams]="selectParams(goal)" [id]="'trace-goal-' + goal.id"
+                    <a class="goal rq-row rq-gap-3 rq-focus-inset" [routerLink]="route()" [queryParams]="selectParams(goal)" [id]="'trace-goal-' + goal.id"
                        [attr.aria-current]="goal.id === selected()?.id ? 'true' : null" data-testid="trace-goal-item"
                        (click)="showDetail()">
                       <span class="goal-text">
-                        <span class="goal-name">{{ goal.name }}</span>
+                        <span class="goal-name rq-item-name">{{ goal.name }}</span>
                         @if (goal.entityKey) {
                           <code class="rq-key">{{ goal.entityKey }}</code>
                         }
@@ -99,7 +99,7 @@ const PAGE_SIZE = 8;
                                message="Try another name, key, or status." [showAction]="true"
                                actionLabel="Show all goals" actionIcon="pi pi-times" (action)="reset()" />
             }
-            <div class="foot">
+            <div class="foot rq-row-wrap rq-between rq-quiet">
               <span role="status" data-testid="trace-goals-shown">{{ shownText() }}</span>
               @if (pages() > 1) {
                 <span class="pager">
@@ -121,7 +121,7 @@ const PAGE_SIZE = 8;
               </a>
               <app-traceability-goal-detail [projectName]="projectName()" [goal]="goal" [modeled]="modeled()" />
             } @else {
-              <p class="rq-panel choose" data-testid="trace-choose-goal">Choose a goal to see what references it.</p>
+              <p class="rq-panel choose rq-quiet" data-testid="trace-choose-goal">Choose a goal to see what references it.</p>
             }
           </div>
         </div>
@@ -130,32 +130,30 @@ const PAGE_SIZE = 8;
   `,
   styles: [`
     :host { display: block; }
-    ul { list-style: none; margin: 0; padding: 0; }
-    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
-      gap: var(--rq-space-3); margin-bottom: var(--rq-space-4); }
-    .intro { margin: var(--rq-space-1) 0 0; color: var(--p-text-secondary-color); }
+    .head { align-items: flex-start;
+      margin-bottom: var(--rq-space-4); }
+    .intro { margin: var(--rq-space-1) 0 0; }
     .matrix-link { gap: var(--rq-space-2); background: var(--rq-card-bg); color: var(--p-text-color); text-decoration: none; }
     .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); align-items: start;
       gap: var(--rq-space-4); }
-    .filters { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4); }
+    .filters { padding: var(--rq-space-3) var(--rq-space-4); }
     .search { flex: 1 1 10rem; }
     .search input { width: 100%; }
     li { border-top: 1px solid var(--rq-card-border); }
-    .goal { display: flex; align-items: center; gap: var(--rq-space-3); min-height: 2.75rem;
+    .goal { min-height: 2.75rem;
       padding: var(--rq-space-2) var(--rq-space-4); border-left: 3px solid transparent; color: var(--p-text-color);
       text-decoration: none; }
     .goal:hover, .goal[aria-current] { background: var(--rq-tint-bg); }
-    .goal:focus-visible { outline-offset: -2px; }
     .goal[aria-current] { border-left-color: var(--p-primary-color); }
     .goal[aria-current] .goal-name { color: var(--p-primary-color); }
     .goal-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-    .goal-name { display: block; font-weight: var(--rq-font-weight-bold); }
-    .goal .pi { font-size: 0.75rem; color: var(--p-text-secondary-color); }
-    .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2);
+    .goal-name { display: block; }
+    .goal .pi { font-size: var(--rq-icon-xs); color: var(--rq-text-muted-color); }
+    .foot {
       padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border);
-      color: var(--p-text-secondary-color); }
+      }
     .pager { display: inline-flex; gap: var(--rq-space-2); }
-    .choose { margin: 0; padding: var(--rq-space-6) var(--rq-space-4); color: var(--p-text-secondary-color); }
+    .choose { margin: 0; padding: var(--rq-space-6) var(--rq-space-4); }
     .back { display: none; margin-bottom: var(--rq-space-3); }
 
     @media (max-width: 64rem) {

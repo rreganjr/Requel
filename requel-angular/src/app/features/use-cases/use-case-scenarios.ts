@@ -79,16 +79,16 @@ interface ScenarioRead {
       <section class="rq-panel rail" aria-labelledby="use-case-rail-title">
         <h2 id="use-case-rail-title" class="rq-subheading rail-title">Scenarios</h2>
         @if (items().length) {
-          <ul class="rail-list" data-testid="use-case-scenario-list">
+          <ul class="rq-plain-list" data-testid="use-case-scenario-list">
             @for (s of items(); track s.id) {
               <li>
-                <a class="rail-item" [routerLink]="[]" [queryParams]="scenarioParams(s)" queryParamsHandling="merge"
+                <a class="rail-item rq-row rq-focus-inset" [routerLink]="[]" [queryParams]="scenarioParams(s)" queryParamsHandling="merge"
                    [state]="listState" [attr.aria-current]="s.id === selected()?.id ? 'true' : null"
                    data-testid="use-case-scenario-item">
-                  <span class="rail-item-text">
+                  <span class="rail-item-text rq-stack rq-gap-1">
                     <app-tag [tone]="tone(s.type)" [label]="s.type" />&ngsp;
-                    <span class="rail-item-name">{{ s.name }}</span>&ngsp;
-                    @if (s.steps !== null) { <span class="rail-item-count">{{ stepCount(s.steps) }}</span> }
+                    <span class="rail-item-name rq-item-name">{{ s.name }}</span>&ngsp;
+                    @if (s.steps !== null) { <span class="rq-helper">{{ stepCount(s.steps) }}</span> }
                   </span>
                   <i class="pi pi-chevron-right" aria-hidden="true"></i>
                 </a>
@@ -98,9 +98,9 @@ interface ScenarioRead {
         }
         @if (!hasPrimary()) {
           <div class="rail-note">
-            <p data-testid="use-case-no-primary">No primary scenario yet.</p>
+            <p class="rq-quiet" data-testid="use-case-no-primary">No primary scenario yet.</p>
             @if (canEdit()) {
-              <div class="rail-actions">
+              <div class="rq-wrap">
                 <p-button label="Create new" icon="pi pi-plus" size="small" [loading]="saving()"
                           data-testid="use-case-create-primary-scenario" (onClick)="createPrimary.emit()" />
                 <p-button label="Select existing" icon="pi pi-search" size="small" severity="secondary" [outlined]="true"
@@ -119,14 +119,14 @@ interface ScenarioRead {
       @if (selected(); as s) {
         <section class="rq-panel scenario" aria-labelledby="use-case-scenario-name" data-testid="use-case-scenario">
           <div class="scenario-body">
-            <header class="scenario-header">
-              <div class="scenario-title">
+            <header class="scenario-header rq-wrap rq-between rq-gap-3">
+              <div class="scenario-title rq-stack rq-gap-1">
                 <app-tag [tone]="tone(s.type)" [label]="s.type" />
                 <h3 #heading id="use-case-scenario-name" tabindex="-1" class="rq-heading"
                     data-testid="use-case-scenario-name">{{ s.name }}</h3>
-                @if (scenario()?.text; as text) { <p class="scenario-text">{{ text }}</p> }
+                @if (scenario()?.text; as text) { <p class="scenario-text rq-quiet">{{ text }}</p> }
               </div>
-              <div class="scenario-actions">
+              <div class="rq-wrap">
                 @if (canEdit() && !s.primary) {
                   <p-button label="Remove" icon="pi pi-times" severity="secondary" [text]="true"
                             [ariaLabel]="'Remove ' + s.name + ' from this use case'"
@@ -141,14 +141,14 @@ interface ScenarioRead {
               </div>
             </header>
 
-            <div class="scenario-bar">
+            <div class="scenario-bar rq-row-wrap rq-between">
               <p-selectbutton [options]="views" optionLabel="label" optionValue="value" [allowEmpty]="false"
                               [ngModel]="view()" (ngModelChange)="showView($event)"
                               aria-label="Show the scenario as" data-testid="use-case-scenario-view" />
               @if (savedHere()) {
                 <app-tag tone="success" icon="pi pi-check-circle" label="Scenario saved" data-testid="use-case-scenario-saved" />
               } @else if (view() === 'steps' && s.steps !== null) {
-                <span class="scenario-count" data-testid="use-case-step-count">{{ stepCount(s.steps) }}</span>
+                <span class="rq-helper" data-testid="use-case-step-count">{{ stepCount(s.steps) }}</span>
               }
             </div>
 
@@ -158,16 +158,16 @@ interface ScenarioRead {
                                      [refreshKey]="useCase()" [(type)]="diagramType" />
             } @else if (scenario(); as read) {
               @if (read.steps?.length) {
-                <ol class="steps" data-testid="use-case-steps">
+                <ol class="steps rq-plain-list" data-testid="use-case-steps">
                   @for (step of read.steps; track $index) {
-                    <li class="step" [class.step-saved]="$index === savedStepIndex()" data-testid="use-case-step">
+                    <li class="step rq-row rq-gap-3" [class.step-saved]="$index === savedStepIndex()" data-testid="use-case-step">
                       <span class="step-number" aria-hidden="true">{{ $index + 1 }}</span>
                       <span class="step-text">
-                        @if (actorOf(step); as actor) { <span class="step-actor" data-testid="use-case-step-actor">{{ actor }}</span> }
+                        @if (actorOf(step); as actor) { <span class="rq-helper" data-testid="use-case-step-actor">{{ actor }}</span> }
                         @if (step.isScenario) {
-                          <a class="rq-item-link step-name" [routerLink]="stepRoute(step)" data-testid="use-case-step-name">{{ actionOf(step) }}</a>
+                          <a class="rq-item-link rq-item-name" [routerLink]="stepRoute(step)" data-testid="use-case-step-name">{{ actionOf(step) }}</a>
                         } @else {
-                          <span class="step-name" data-testid="use-case-step-name">{{ actionOf(step) }}</span>
+                          <span class="rq-item-name" data-testid="use-case-step-name">{{ actionOf(step) }}</span>
                         }
                       </span>
                       @if ((step.openIssues ?? 0) > 0) {
@@ -189,7 +189,7 @@ interface ScenarioRead {
                   }
                 </ol>
               } @else {
-                <p class="scenario-empty" data-testid="use-case-no-steps">No steps yet.</p>
+                <p class="scenario-empty rq-quiet" data-testid="use-case-no-steps">No steps yet.</p>
               }
             } @else if (readState() === 'failed') {
               <app-error-state message="Failed to load this scenario." testid="use-case-scenario-error"
@@ -198,7 +198,7 @@ interface ScenarioRead {
               <app-loading-state label="Loading the scenario…" testid="use-case-scenario-loading" />
             }
           </div>
-          <footer class="scenario-links">
+          <footer class="scenario-links rq-panel-strip rq-row-wrap rq-between">
             <span><i class="pi pi-link" aria-hidden="true"></i> <strong>Traceability</strong>
               <span data-testid="use-case-link-summary">{{ linkSummary() }}</span></span>
             <a class="rq-action-link" [routerLink]="[]" [queryParams]="{ tab: 'traceability' }" queryParamsHandling="merge"
@@ -207,44 +207,37 @@ interface ScenarioRead {
         </section>
       } @else {
         <section class="rq-panel scenario scenario-body">
-          <p class="scenario-empty" data-testid="use-case-no-scenarios">This use case has no scenarios yet.</p>
+          <p class="scenario-empty rq-quiet" data-testid="use-case-no-scenarios">This use case has no scenarios yet.</p>
         </section>
       }
     </div>
   `,
   styles: [`
     /* The default grey is under AA on the toggle's own background. */
-    :host { display: block; --p-togglebutton-color: var(--p-text-secondary-color); }
+    :host { display: block; --p-togglebutton-color: var(--rq-text-muted-color); }
     .reader { display: grid; grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr); gap: var(--rq-space-4); align-items: start; }
     .rail-title { padding: var(--rq-space-4); }
-    .rail-list { margin: 0; padding: 0; list-style: none; }
     .rail-item {
-      display: flex; align-items: center; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4);
+      padding: var(--rq-space-3) var(--rq-space-4);
       border-top: 1px solid var(--rq-card-border); border-left: 3px solid transparent; text-decoration: none; color: inherit;
     }
     .rail-item:hover { background: var(--rq-tint-bg); }
-    .rail-item:focus-visible { outline: 2px solid var(--p-focus-ring-color); outline-offset: -2px; }
     .rail-item[aria-current] { background: var(--rq-tint-bg); border-left-color: var(--p-primary-color); }
-    .rail-item .pi { font-size: 0.8em; color: var(--p-text-secondary-color); }
-    .rail-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--rq-space-1); }
-    .rail-item-name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
+    .rail-item .pi { font-size: var(--rq-icon-sm); color: var(--rq-text-muted-color); }
+    .rail-item-text { flex: 1; min-width: 0; align-items: flex-start; }
     .rail-item[aria-current] .rail-item-name { color: var(--p-primary-color); }
-    .rail-item-count, .scenario-count { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
     .rail-note, .rail-add { width: 100%; padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
-    .rail-note p { margin: 0 0 var(--rq-space-2); color: var(--p-text-secondary-color); }
-    .rail-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
+    .rail-note p { margin: 0 0 var(--rq-space-2); }
     .scenario-body { padding: var(--rq-space-4); }
-    .scenario-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--rq-space-3); }
-    .scenario-title { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--rq-space-1); }
+    .scenario-header { align-items: flex-start; }
+    .scenario-title { flex: 1 1 16rem; min-width: 0; align-items: flex-start; }
     .scenario-title .rq-heading { overflow-wrap: anywhere; }
     .scenario-title .rq-heading:focus { outline: none; }
-    .scenario-text { margin: 0; max-width: 70ch; white-space: pre-line; color: var(--p-text-secondary-color); }
-    .scenario-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
-    .scenario-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-2); margin: var(--rq-space-4) 0 var(--rq-space-3); }
-    .scenario-empty { margin: 0; color: var(--p-text-secondary-color); }
-    .steps { margin: 0; padding: 0; list-style: none; }
+    .scenario-text { margin: 0; max-width: 70ch; white-space: pre-line; }
+    .scenario-bar { margin: var(--rq-space-4) 0 var(--rq-space-3); }
+    .scenario-empty { margin: 0; }
     .step {
-      display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-2);
+      padding: var(--rq-space-2);
       border-top: 1px solid var(--rq-card-border); border-left: 3px solid transparent;
     }
     .step-number {
@@ -254,8 +247,6 @@ interface ScenarioRead {
     .step-saved { background: var(--rq-tint-bg); border-left-color: var(--p-primary-color); }
     .step-saved .step-number { background: var(--p-primary-color); color: var(--p-primary-contrast-color); }
     .step-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
-    .step-actor { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
-    .step-name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
     .step-issues { display: inline-flex; align-items: center; justify-content: center; min-width: var(--rq-target-min); min-height: var(--rq-target-min); }
     .step-issues.tone-danger { color: var(--rq-tag-danger-fg); }
     .step-issues.tone-warning { color: var(--rq-tag-warning-fg); }
@@ -264,10 +255,6 @@ interface ScenarioRead {
     @media (hover: hover) {
       .step-edit { opacity: 0; }
       .step:hover .step-edit, .step:focus-within .step-edit, .step-saved .step-edit { opacity: 1; }
-    }
-    .scenario-links {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-2);
-      padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); background: var(--rq-tint-bg);
     }
     .scenario-links .pi-link { color: var(--p-primary-color); }
     .scenario-links strong { margin: 0 var(--rq-space-1); }

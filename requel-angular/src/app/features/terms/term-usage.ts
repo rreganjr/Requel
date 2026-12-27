@@ -92,7 +92,7 @@ export function usageCount(term: GlossaryTermDto | null): number {
       }
       @if (outcome(); as done) {
         <section #result class="rq-panel" tabindex="-1" aria-labelledby="termOutcomeTitle" data-testid="term-replace-outcome">
-          <div class="head outcome-head">
+          <div class="head outcome-head rq-row-wrap rq-between">
             <h2 id="termOutcomeTitle" class="rq-subheading">{{ done.title }}</h2>
             <p-button icon="pi pi-times" [text]="true" [rounded]="true" severity="secondary" size="small" ariaLabel="Dismiss the results"
                       data-testid="term-outcome-dismiss" (onClick)="outcome.set(null)" />
@@ -100,12 +100,12 @@ export function usageCount(term: GlossaryTermDto | null): number {
           @for (list of done.lists; track list.testid) {
             @if (list.items.length) {
               <div class="result" [attr.data-testid]="list.testid">
-                <h3>{{ list.title }} <span class="rq-tab-count">{{ list.items.length }}</span></h3>
-                <ul>
+                <h3 class="rq-item-name">{{ list.title }} <span class="rq-count">{{ list.items.length }}</span></h3>
+                <ul class="rq-plain-list">
                   @for (item of list.items; track identity(item)) {
-                    <li>
+                    <li class="rq-wrap">
                       @if (linkOf(item); as link) { <a [routerLink]="link">{{ latestName(item) }}</a> } @else { {{ latestName(item) }} }
-                      <span class="type">{{ typeOf(item) }}</span>
+                      <span class="type rq-helper">{{ typeOf(item) }}</span>
                     </li>
                   }
                 </ul>
@@ -117,11 +117,11 @@ export function usageCount(term: GlossaryTermDto | null): number {
 
       @for (group of groups(); track group.key) {
         <section class="rq-panel" [attr.aria-label]="group.title" data-testid="term-usage-group">
-          <div class="head" [class.to-replace]="group.replace">
+          <div class="head rq-row-wrap rq-between" [class.to-replace]="group.replace">
             <div>
               <h2 class="rq-subheading" data-testid="term-usage-title">{{ group.title }}</h2>
               @if (group.replace; as wording) {
-                <p data-testid="term-usage-preferred">{{ group.editable.length ? 'Replace with' : 'The preferred term is' }}
+                <p class="rq-quiet" data-testid="term-usage-preferred">{{ group.editable.length ? 'Replace with' : 'The preferred term is' }}
                   @if (alternate()) {
                     <a [routerLink]="preferredLink()" [state]="listState"><strong>{{ wording.termName }}</strong></a>
                   } @else {
@@ -129,7 +129,7 @@ export function usageCount(term: GlossaryTermDto | null): number {
                   }
                 </p>
               } @else if (group.key === 'other') {
-                <p>Linked to this term, but {{ alternate() ? 'they don’t use this name.' : 'they use none of its names.' }}</p>
+                <p class="rq-quiet">Linked to this term, but {{ alternate() ? 'they don’t use this name.' : 'they use none of its names.' }}</p>
               }
             </div>
             @if (group.editable.length > 1 && group.replace) {
@@ -138,17 +138,17 @@ export function usageCount(term: GlossaryTermDto | null): number {
                         [disabled]="replacing()" (onClick)="review(group)" />
             }
           </div>
-          <ul class="items">
+          <ul class="items rq-plain-list">
             @for (item of group.items; track identity(item)) {
-              <li data-testid="term-usage-row">
+              <li class="rq-row rq-gap-3" data-testid="term-usage-row">
                 <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
                 <div class="item">
                   @if (linkOf(item); as link) {
                     <a class="rq-item-link" [routerLink]="link" data-testid="term-usage-link">{{ item.name }}</a>
                   } @else {
-                    <span class="name">{{ item.name }}</span>
+                    <span class="name rq-item-name">{{ item.name }}</span>
                   }
-                  <span class="type">{{ typeOf(item) }}</span>
+                  <span class="type rq-helper">{{ typeOf(item) }}</span>
                 </div>
                 @if (group.replace && group.editable.includes(item)) {
                   <p-button label="Replace wording" severity="secondary" [outlined]="true" size="small" data-testid="term-replace"
@@ -164,7 +164,7 @@ export function usageCount(term: GlossaryTermDto | null): number {
           </ul>
         </section>
       } @empty {
-        <p class="rq-panel none" data-testid="term-usage-empty">No item uses this {{ alternate() ? 'name' : 'term' }} yet.</p>
+        <p class="rq-panel none rq-quiet" data-testid="term-usage-empty">No item uses this {{ alternate() ? 'name' : 'term' }} yet.</p>
       }
     </div>
 
@@ -172,22 +172,22 @@ export function usageCount(term: GlossaryTermDto | null): number {
               appendTo="body" [closable]="!replacing()" [closeOnEscape]="!replacing()" closeAriaLabel="Close" [style]="{ width: '36rem' }"
               [breakpoints]="{ '640px': '95vw' }" data-testid="term-review-dialog">
       @if (reviewing(); as r) {
-        <p class="change" data-testid="term-review-wording">
-          <span class="wording">{{ r.synonymName }}</span>
+        <p class="change rq-row-wrap" data-testid="term-review-wording">
+          <span class="wording rq-item-name">{{ r.synonymName }}</span>
           <i class="pi pi-arrow-right" aria-hidden="true"></i><span class="rq-visually-hidden">becomes</span>
-          <span class="wording">{{ r.termName }}</span>
+          <span class="wording rq-item-name">{{ r.termName }}</span>
         </p>
         <p>Every use in the name or text of {{ r.items.length === 1 ? 'this item' : 'these ' + r.items.length + ' items' }} is replaced.</p>
-        <ul class="items to-review" tabindex="0" aria-label="Items to change">
+        <ul class="items to-review rq-plain-list" tabindex="0" aria-label="Items to change">
           @for (item of r.items; track identity(item)) {
-            <li data-testid="term-review-row">
+            <li class="rq-row rq-gap-3" data-testid="term-review-row">
               <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
-              <div class="item"><span class="name">{{ item.name }}</span> <span class="type">{{ typeOf(item) }}</span></div>
+              <div class="item"><span class="name rq-item-name">{{ item.name }}</span> <span class="type rq-helper">{{ typeOf(item) }}</span></div>
             </li>
           }
         </ul>
         @if (r.notEditable) {
-          <p class="type" data-testid="term-review-not-editable">
+          <p class="type rq-helper" data-testid="term-review-not-editable">
             {{ r.notEditable === 1 ? '1 more item uses' : r.notEditable + ' more items use' }} it, but you can’t change
             {{ r.notEditable === 1 ? 'it.' : 'them.' }}
           </p>
@@ -202,30 +202,25 @@ export function usageCount(term: GlossaryTermDto | null): number {
   `,
   styles: [`
     :host { display: block; container-type: inline-size; }
-    ul { margin: 0; padding: 0; list-style: none; }
     p { margin: 0; }
-    .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2) var(--rq-space-4);
+    .head { gap: var(--rq-space-2) var(--rq-space-4);
       padding: var(--rq-space-4); }
-    .head p { color: var(--p-text-secondary-color); }
     .head h2 { overflow-wrap: anywhere; }
     .outcome-head { flex-wrap: nowrap; }
     .head a, .result a { color: var(--p-primary-color); }
     .to-replace { background: var(--rq-tint-bg); }
-    .items li { display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4);
+    .items li { padding: var(--rq-space-3) var(--rq-space-4);
       border-top: 1px solid var(--rq-card-border); }
     .item { flex: 1; min-width: 0; }
     .item > * { display: block; overflow-wrap: anywhere; }
-    .name { font-weight: var(--rq-font-weight-semibold); }
-    .type { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
     .open { white-space: nowrap; }
     @container (max-width: 30rem) { .open-text { display: none; } }
-    .none { padding: var(--rq-space-4); color: var(--p-text-muted-color); }
+    .none { padding: var(--rq-space-4); }
     .result { padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
-    .result h3 { margin: 0 0 var(--rq-space-1); font-size: var(--rq-font-size-base); }
-    .result li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--rq-space-2); overflow-wrap: anywhere; }
-    .change { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3); margin-bottom: var(--rq-space-3); }
-    .wording { padding: var(--rq-space-1) var(--rq-space-3); border-radius: var(--rq-radius-md); background: var(--rq-tint-bg);
-      font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
+    .result h3 { margin: 0 0 var(--rq-space-1); }
+    .result li { align-items: baseline; gap: 0 var(--rq-space-2); overflow-wrap: anywhere; }
+    .change { gap: var(--rq-space-2) var(--rq-space-3); margin-bottom: var(--rq-space-3); }
+    .wording { padding: var(--rq-space-1) var(--rq-space-3); border-radius: var(--rq-radius-md); background: var(--rq-tint-bg); }
     .to-review { margin-block: var(--rq-space-3); border-bottom: 1px solid var(--rq-card-border); max-height: 40vh; overflow-y: auto; }
   `],
 })

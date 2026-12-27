@@ -106,16 +106,16 @@ const STALE_VERSION_MESSAGE =
         <ng-template rqEditorBody>
           <app-card>
             <dl class="placement">
-              <dt>Kind</dt>
-              <dd data-testid="element-kind">{{ kindLabel() }}</dd>
+              <dt class="rq-label">Kind</dt>
+              <dd class="rq-row" data-testid="element-kind">{{ kindLabel() }}</dd>
               @if (kind() !== 'SYSTEM') {
-                <dt>In</dt>
-                <dd>
+                <dt class="rq-label">In</dt>
+                <dd class="rq-row">
                   @if (parent(); as p) {
-                    <a class="entity-link" data-testid="element-parent"
+                    <a class="rq-link" data-testid="element-parent"
                        [state]="modelState" [routerLink]="['/projects', projectName, 'model', 'elements', p.entityKey ?? p.id]">{{ p.name }}</a>
                   } @else {
-                    <span class="muted" data-testid="element-parent">-</span>
+                    <span class="rq-quiet" data-testid="element-parent">-</span>
                   }
                   @if (!isNew() && canEdit()) {
                     <p-button label="Move to…" icon="pi pi-arrows-alt" size="small" [text]="true"
@@ -140,7 +140,7 @@ const STALE_VERSION_MESSAGE =
             }
 
             @if (kind() === 'SYSTEM') {
-              <div class="external-row">
+              <div class="external-row rq-row">
                 <p-checkbox [formControl]="form.controls.external" [binary]="true" inputId="external"
                             data-testid="element-external" />
                 <label for="external">External: a system the project uses but doesn't build</label>
@@ -154,7 +154,7 @@ const STALE_VERSION_MESSAGE =
             </app-field>
             <app-terms-used [projectName]="projectName" [name]="form.controls.name.value" [text]="form.controls.text.value" />
 
-            <div class="form-actions">
+            <div class="form-actions rq-row-wrap">
               @if (canEdit()) {
                 <p-button [label]="isNew() ? 'Create' : 'Save'" icon="pi pi-check" data-testid="element-save"
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
@@ -168,8 +168,8 @@ const STALE_VERSION_MESSAGE =
 
           @if (!isNew()) {
             <section class="section" data-testid="element-children">
-              <div class="section-header">
-                <h2 class="rq-section-title">Contains</h2>
+              <div class="section-header rq-row rq-between">
+                <h2 class="rq-subheading">Contains</h2>
                 @if (canEdit()) {
                   <p-button [label]="'Add ' + childLabel()" icon="pi pi-plus" size="small" [outlined]="true"
                             data-testid="element-add-child" (onClick)="onAddChild()" />
@@ -178,18 +178,18 @@ const STALE_VERSION_MESSAGE =
               @if (children().length) {
                 <ul class="plain-list">
                   @for (c of children(); track c.id) {
-                    <li><a class="entity-link" data-testid="element-child-link"
+                    <li><a class="rq-link" data-testid="element-child-link"
                            [state]="modelState" [routerLink]="['/projects', projectName, 'model', 'elements', c.entityKey ?? c.id]">{{ c.name }}</a></li>
                   }
                 </ul>
               } @else {
-                <p class="muted">Nothing inside it yet.</p>
+                <p class="rq-quiet">Nothing inside it yet.</p>
               }
             </section>
 
             <section class="section" data-testid="element-relationships">
-              <div class="section-header">
-                <h2 class="rq-section-title">Relationships</h2>
+              <div class="section-header rq-row rq-between">
+                <h2 class="rq-subheading">Relationships</h2>
                 @if (canEditRelationships()) {
                   <p-button label="New relationship from here" icon="pi pi-plus" size="small" [outlined]="true"
                             data-testid="element-new-relationship" (onClick)="onNewRelationship()" />
@@ -201,13 +201,13 @@ const STALE_VERSION_MESSAGE =
                 <ul class="plain-list">
                   @for (r of relationships(); track r.id) {
                     <li data-testid="element-relationship-row">
-                      <a class="entity-link" [state]="modelState" [routerLink]="['/projects', projectName, 'model', 'relationships', r.entityKey ?? r.id]">{{ r.from.name }} → {{ r.to.name }}</a>
-                      @if (r.technology) { <span class="muted"> · {{ r.technology }}</span> }
+                      <a class="rq-link" [state]="modelState" [routerLink]="['/projects', projectName, 'model', 'relationships', r.entityKey ?? r.id]">{{ r.from.name }} → {{ r.to.name }}</a>
+                      @if (r.technology) { <span class="rq-quiet"> · {{ r.technology }}</span> }
                     </li>
                   }
                 </ul>
               } @else {
-                <p class="muted">No relationships at this element.</p>
+                <p class="rq-quiet">No relationships at this element.</p>
               }
             </section>
 
@@ -227,16 +227,13 @@ const STALE_VERSION_MESSAGE =
   `,
   styles: [`
     .placement { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0 0 1rem; max-width: 700px; }
-    .placement dt { font-weight: 600; }
-    .placement dd { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
-    .external-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0 1rem; }
-    .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .placement dd { margin: 0; }
+    .external-row { margin: 0.5rem 0 1rem; }
+    .form-actions { margin-top: 1rem; }
     .section { margin-top: 2rem; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .section-header { margin-bottom: 0.5rem; }
     .plain-list { margin: 0; padding-left: 1.25rem; }
     .plain-list li { margin: 0.25rem 0; }
-    .entity-link { color: var(--p-primary-color); text-decoration: underline; }
-    .muted { color: var(--p-text-muted-color); }
   `]
 })
 export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyCheckable {

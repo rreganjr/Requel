@@ -103,24 +103,24 @@ const STALE_VERSION_MESSAGE =
         <ng-template rqEditorBody>
           <app-card>
             <dl class="ends">
-              <dt>From</dt>
-              <dd>
+              <dt class="rq-label">From</dt>
+              <dd class="rq-row-wrap">
                 <ng-container [ngTemplateOutlet]="endView" [ngTemplateOutletContext]="{ $implicit: from(), which: 'from' }" />
               </dd>
               @if (canEdit() && from() && to()) {
-                <dt><span class="rq-visually-hidden">Direction</span></dt>
-                <dd>
+                <dt class="rq-label"><span class="rq-visually-hidden">Direction</span></dt>
+                <dd class="rq-row-wrap">
                   <p-button label="Swap" icon="pi pi-arrow-right-arrow-left" size="small" [text]="true"
                             data-testid="relationship-swap" [disabled]="saving()" (onClick)="onSwap()" />
                 </dd>
               }
-              <dt>To</dt>
-              <dd>
+              <dt class="rq-label">To</dt>
+              <dd class="rq-row-wrap">
                 <ng-container [ngTemplateOutlet]="endView" [ngTemplateOutletContext]="{ $implicit: to(), which: 'to' }" />
               </dd>
             </dl>
             @if (isNew()) {
-              <p class="muted hint" data-testid="relationship-hint">Ends are actors or solution elements. Use cases aren't ends; cite the ones this relationship helps realize below. Two actors can't be related, nor an element to itself or to an element inside it or containing it.</p>
+              <p class="hint rq-helper" data-testid="relationship-hint">Ends are actors or solution elements. Use cases aren't ends; cite the ones this relationship helps realize below. Two actors can't be related, nor an element to itself or to an element inside it or containing it.</p>
             }
 
             <app-field label="Technology" controlId="technology" [control]="form.controls.technology"
@@ -134,7 +134,7 @@ const STALE_VERSION_MESSAGE =
                         appAutoGrow placeholder="What flows along it" data-testid="relationship-text"></textarea>
             </app-field>
 
-            <div class="form-actions">
+            <div class="form-actions rq-row-wrap">
               @if (canEdit()) {
                 <p-button [label]="isNew() ? 'Create' : 'Save'" icon="pi pi-check" data-testid="relationship-save"
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
@@ -157,7 +157,7 @@ const STALE_VERSION_MESSAGE =
             [removeAriaLabel]="useCaseRemoveAria" [trackBy]="trackById"
             (add)="showUseCaseSelector = true" (remove)="onRemoveUseCase($event)">
             <ng-template #row let-u>
-              <td><a class="entity-link" data-testid="relationship-use-case-link"
+              <td><a class="rq-link" data-testid="relationship-use-case-link"
                      [routerLink]="['/projects', projectName, 'use-cases', u.entityKey ?? u.id]">{{ u.name }}</a></td>
             </ng-template>
           </app-relationship-section>
@@ -180,13 +180,13 @@ const STALE_VERSION_MESSAGE =
     <ng-template #endView let-end let-which="which">
       @if (end) {
         @if (endLink(end); as link) {
-          <a class="entity-link" [attr.data-testid]="'relationship-' + which" [state]="modelState" [routerLink]="link">{{ end.name }}</a>
+          <a class="rq-link" [attr.data-testid]="'relationship-' + which" [state]="modelState" [routerLink]="link">{{ end.name }}</a>
         } @else {
           <span [attr.data-testid]="'relationship-' + which">{{ end.name }}</span>
         }
-        <span class="muted">({{ end.entityType === 'Actor' ? 'actor' : 'solution element' }})</span>
+        <span class="rq-quiet">({{ end.entityType === 'Actor' ? 'actor' : 'solution element' }})</span>
       } @else {
-        <span class="muted" [attr.data-testid]="'relationship-' + which">Not chosen</span>
+        <span class="rq-quiet" [attr.data-testid]="'relationship-' + which">Not chosen</span>
       }
       @if (canEdit()) {
         <p-button [label]="end ? 'Change' : 'Choose…'" size="small" [text]="true"
@@ -196,12 +196,10 @@ const STALE_VERSION_MESSAGE =
   `,
   styles: [`
     .ends { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; margin: 0 0 1rem; max-width: 700px; }
-    .ends dt { font-weight: 600; align-self: center; }
-    .ends dd { margin: 0; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .hint { font-size: 0.875rem; margin: 0 0 1rem; }
-    .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .entity-link { color: var(--p-primary-color); text-decoration: underline; }
-    .muted { color: var(--p-text-muted-color); }
+    .ends dt { align-self: center; }
+    .ends dd { margin: 0; }
+    .hint { margin: 0 0 1rem; }
+    .form-actions { margin-top: 1rem; }
   `]
 })
 export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, DirtyCheckable {

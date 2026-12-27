@@ -58,7 +58,7 @@ interface Crumb {
   template: `
     @if (crumbs().length) {
       <nav aria-label="Breadcrumb" class="breadcrumb" data-testid="breadcrumb">
-        <ol class="breadcrumb-list">
+        <ol class="breadcrumb-list rq-plain-list rq-row rq-gap-1">
           @for (crumb of crumbs(); track crumb.url; let last = $last) {
             <li class="breadcrumb-item">
               @if (crumb.current) {
@@ -80,13 +80,6 @@ interface Crumb {
   styles: [`
     :host { display: block; min-width: 0; }
     .breadcrumb-list {
-      display: flex;
-      align-items: center;
-      flex-wrap: nowrap;
-      gap: 0.25rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
       min-width: 0;
       overflow: hidden;
     }
@@ -103,7 +96,7 @@ interface Crumb {
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 16ch;
-      font-size: var(--rq-font-size-sm, 0.875rem);
+      font-size: var(--rq-font-size-sm);
     }
     .breadcrumb-link,
     .breadcrumb-group {
@@ -119,7 +112,7 @@ interface Crumb {
     }
     .breadcrumb-current {
       color: var(--rq-header-fg);
-      font-weight: var(--rq-font-weight-semibold, 600);
+      font-weight: var(--rq-font-weight-semibold);
     }
     .breadcrumb-sep {
       color: var(--rq-header-fg);

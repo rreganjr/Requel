@@ -62,10 +62,10 @@ describe('My account (#641)', () => {
   it('follows a change of the name', () => {
     const user = configure([]);
     const { fixture, el } = render('profile');
-    expect(el.querySelector('.rq-display-text')?.textContent).toBe('Nina Patel');
+    expect(el.querySelector('.rq-lead')?.textContent).toBe('Nina Patel');
     user.update(u => ({ ...u, name: '' }));
     fixture.detectChanges();
-    expect(el.querySelector('.rq-display-text')?.textContent).toBe('nina.patel');
+    expect(el.querySelector('.rq-lead')?.textContent).toBe('nina.patel');
   });
 
   describe('the way to API access', () => {

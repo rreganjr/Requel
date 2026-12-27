@@ -55,7 +55,7 @@ const SHOWN = 50;
               [focusOnShow]="false" [dismissableMask]="mode() === 'reuse'" closeAriaLabel="Close" appendTo="body" [style]="{ width: '40rem' }"
               [breakpoints]="{ '42rem': '95vw' }" data-testid="add-step-dialog" (onShow)="focusField()">
       @if (at() !== null) {
-        <p class="place" data-testid="add-step-place">
+        <p class="place rq-quiet" data-testid="add-step-place">
           @if (after(); as row) { Insert after step {{ at() }}, <strong>{{ actionOf(row) }}</strong>. }
           @else if (rows().length) { Insert before step 1, <strong>{{ actionOf(rows()[0]) }}</strong>. }
           @else { This is the scenario's first step. }
@@ -72,12 +72,12 @@ const SHOWN = 50;
           @if (steps(); as all) {
             <p class="rq-visually-hidden" role="status">{{ found().length }} {{ found().length === 1 ? 'step' : 'steps' }}</p>
             @if (found().length) {
-              <ul class="found" data-testid="add-step-list">
+              <ul class="found rq-plain-list" data-testid="add-step-list">
                 @for (step of shown(); track step.id) {
-                  <li class="found-step" data-testid="add-step-option">
+                  <li class="found-step rq-row rq-between rq-gap-4" data-testid="add-step-option">
                     <span class="found-text">
-                      <span class="found-name">{{ actionLabel(step) }}</span>&ngsp;
-                      <span class="found-meta">{{ meta(step) }}</span>
+                      <span class="found-name rq-item-name">{{ actionLabel(step) }}</span>&ngsp;
+                      <span class="found-meta rq-helper">{{ meta(step) }}</span>
                     </span>
                     <p-button label="Reuse step" icon="pi pi-link" severity="secondary" [outlined]="true"
                               [ariaLabel]="'Reuse step ' + actionLabel(step)" data-testid="add-step-reuse" (onClick)="reuse(step)" />
@@ -85,7 +85,7 @@ const SHOWN = 50;
                 }
               </ul>
               @if (found().length > shown().length) {
-                <p class="found-more">The first {{ shown().length }} of {{ found().length }} steps. Search to find another.</p>
+                <p class="found-more rq-helper">The first {{ shown().length }} of {{ found().length }} steps. Search to find another.</p>
               }
             } @else {
               <div class="none" data-testid="add-step-none">
@@ -105,7 +105,7 @@ const SHOWN = 50;
           <form class="write" (submit)="$event.preventDefault(); add(false)">
             <app-step-fields [form]="form()" [roleChoices]="roleChoices()" [submitted]="submitted()" idPrefix="add-step" />
             @if (taken(); as t) {
-              <div class="taken" role="alert" data-testid="add-step-taken">
+              <div class="taken rq-row-wrap rq-between" role="alert" data-testid="add-step-taken">
                 <span>{{ t.message }}</span>
                 @if (t.reuse; as step) {
                   <p-button label="Reuse step" icon="pi pi-link" size="small" severity="secondary" [outlined]="true"
@@ -129,22 +129,20 @@ const SHOWN = 50;
     </p-dialog>
   `,
   styles: [`
-    .place { margin: 0 0 var(--rq-space-4); color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .place { margin: 0 0 var(--rq-space-4); overflow-wrap: anywhere; }
     .place strong { color: var(--p-text-color); }
     /* The default grey is under AA on the toggle's own background. */
-    p-selectbutton { --p-togglebutton-color: var(--p-text-secondary-color); }
+    p-selectbutton { --p-togglebutton-color: var(--rq-text-muted-color); }
     .search { display: block; margin: var(--rq-space-4) 0; }
-    .found { max-height: 22rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-    .found-step { display: flex; align-items: center; justify-content: space-between; gap: var(--rq-space-4);
-      padding: var(--rq-space-3) var(--rq-space-1); border-top: 1px solid var(--rq-card-border); }
+    .found { max-height: 22rem; overflow-y: auto; }
+    .found-step { padding: var(--rq-space-3) var(--rq-space-1); border-top: 1px solid var(--rq-card-border); }
     .found-text { display: flex; flex-direction: column; min-width: 0; }
-    .found-name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
-    .found-meta, .found-more { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .found-meta, .found-more { overflow-wrap: anywhere; }
     .found-step p-button { flex: none; }
     .none { padding: var(--rq-space-4) 0; }
     .none p { margin: 0 0 var(--rq-space-2); }
     .write { margin-top: var(--rq-space-2); }
-    .taken { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2);
+    .taken {
       padding: var(--rq-space-3) var(--rq-space-4); border-radius: var(--rq-radius-md);
       background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg);
       /* The button takes the notice's own colour: the secondary grey is under AA on it. */

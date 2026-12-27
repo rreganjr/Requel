@@ -31,8 +31,6 @@
   --rq-font-size-xs: 0.75rem;
   --rq-font-size-sm: 0.875rem;
   --rq-font-size-md: 1rem;
-  --rq-font-size-lg: 1.125rem;
-  --rq-font-size-xl: 1.5rem;
 
   // Font weights.
   --rq-font-weight-normal: 400;
@@ -40,43 +38,52 @@
   --rq-font-weight-semibold: 600;
   --rq-font-weight-bold: 700;
 
-  // Semantic type scale (issue #127). Each role bundles size + weight +
-  // line-height; the two color tokens below cover where a role differs from
-  // body text. Titles are bold slate (surface-800); helper/caption are muted
-  // (surface-500). Components apply these via the `.rq-*` role classes below or
-  // by reading the tokens directly — never with per-view font literals.
+  // Semantic type scale (#127, #655). One size and weight for each kind of text, as listed in
+  // doc/ui/UI_DESIGN_GUIDE.md section 6. Templates take them from the `.rq-*` classes below. A component
+  // reads a token only where a class can't be used, and never sets a size or weight of its own
+  // (no-hand-set-text.spec.ts).
   --rq-text-heading-color: var(--p-surface-800);
-  --rq-text-muted-color: var(--p-text-muted-color, var(--p-surface-500));
+  // The one grey for text that matters less. Not --p-text-muted-color, which is under AA on a tint.
+  --rq-text-muted-color: var(--p-text-secondary-color);
 
-  --rq-text-page-title-size: var(--rq-font-size-xl);        // 1.5rem / 21px
+  // The page's own title, by the window's width: 28px to 51.8px.
+  --rq-text-page-title-size: clamp(2rem, 4.5vw, 3.7rem);
   --rq-text-page-title-weight: var(--rq-font-weight-bold);
-  --rq-text-page-title-line: 1.2;
+  --rq-text-page-title-line: 1.1;
+  // The title in the narrow card of the sign-in pages: 28px to 31.5px.
+  --rq-text-card-title-size: clamp(2rem, 7vw, 2.25rem);
 
-  --rq-text-section-title-size: var(--rq-font-size-lg);     // 1.125rem
-  --rq-text-section-title-weight: var(--rq-font-weight-semibold);
-  --rq-text-section-title-line: 1.3;
-
-  // #617: the redesigned pages' larger scale, from the approved 2.3 mockups. Display is the page's own
-  // title; heading is a main section of the page; subheading is a section inside a panel or strip.
-  --rq-text-display-size: clamp(2rem, 4.5vw, 3.7rem);
-  --rq-text-heading-size: 1.55rem;
-  --rq-text-subheading-size: 1.2rem;
+  // A section of a page, and a section inside a panel, a card or a strip.
+  --rq-text-heading-size: 1.55rem;                          // 21.7px
+  --rq-text-subheading-size: 1.2rem;                        // 16.8px
+  --rq-text-heading-weight: var(--rq-font-weight-bold);
+  --rq-text-heading-line: 1.3;
 
   --rq-text-body-size: var(--rq-font-size-md);              // 1rem / 14px
   --rq-text-body-weight: var(--rq-font-weight-normal);
   --rq-text-body-line: 1.5;
 
-  --rq-text-label-size: var(--rq-font-size-sm);             // 0.875rem
+  --rq-text-label-size: var(--rq-font-size-sm);             // 0.875rem / 12.25px
   --rq-text-label-weight: var(--rq-font-weight-semibold);
   --rq-text-label-line: 1.4;
 
-  --rq-text-helper-size: var(--rq-font-size-sm);            // 0.875rem
+  --rq-text-helper-size: var(--rq-font-size-sm);            // 0.875rem / 12.25px
   --rq-text-helper-weight: var(--rq-font-weight-normal);
   --rq-text-helper-line: 1.4;
 
-  --rq-text-caption-size: var(--rq-font-size-xs);           // 0.75rem
+  --rq-text-caption-size: var(--rq-font-size-xs);           // 0.75rem / 10.5px
   --rq-text-caption-weight: var(--rq-font-weight-medium);
   --rq-text-caption-line: 1.3;
+
+  // An item's own text, to be read at length (`.rq-prose`), and the product's name in a header bar.
+  --rq-text-prose-size: 1.0625rem;                          // 14.9px
+  --rq-text-brand-size: 1.25rem;                            // 17.5px
+
+  // Icons. The small ones go by the text they are beside.
+  --rq-icon-xs: 0.75em;
+  --rq-icon-sm: 0.85em;
+  --rq-icon-lg: 1.25rem;
+  --rq-icon-xl: 1.75rem;
 
   // Layout widths.
   --rq-page-max: 76rem;
@@ -274,6 +281,9 @@ html, body {
   outline-offset: var(--p-focus-ring-offset, 2px);
 }
 
+// #655: the same ring drawn inside the element, for a row or a tab at the edge of something that would cut it off.
+.rq-focus-inset:focus-visible { outline-offset: -2px; }
+
 // Centered page container capped at the standard content width.
 .rq-page {
   max-width: var(--rq-page-max);
@@ -281,51 +291,122 @@ html, body {
 }
 
 // -------------------------------------------------------------------------
-// Semantic type-scale role classes (issue #127)
+// Shared layout (#655)
 //
-// The reusable way to apply the type scale. Shared primitives (page-header,
-// list-page) and route pages use these instead of hard-coding font-size /
-// weight / line-height. `.rq-page-title` is reserved for the single <h1>.
+// How things are set out, for templates to use instead of a component repeating it. A component's own
+// rule wins over these, so it can still change one part, such as the gap. They come before the classes
+// for how things look, which set their own layout. no-copied-styles.spec.ts fails on a copy.
+// -------------------------------------------------------------------------
+// Side by side: on one line, wrapping, and wrapping without centring what is on a line.
+.rq-row { display: flex; align-items: center; gap: var(--rq-space-2); }
+.rq-row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
+.rq-wrap { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
+// One under the other.
+.rq-stack { display: flex; flex-direction: column; gap: var(--rq-space-2); }
+// With any of those: a gap other than the usual one, and a row pushed apart or to its end.
+.rq-gap-1 { gap: var(--rq-space-1); }
+.rq-gap-3 { gap: var(--rq-space-3); }
+.rq-gap-4 { gap: var(--rq-space-4); }
+.rq-gap-6 { gap: var(--rq-space-6); }
+.rq-between { justify-content: space-between; }
+.rq-end { justify-content: flex-end; }
+// A component's host that takes the height it is given (#221), so that what is in it can scroll between a
+// header and a footer that stay in view.
+.rq-fill { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+// A list with no bullets or indent.
+.rq-plain-list { margin: 0; padding: 0; list-style: none; }
+
+// -------------------------------------------------------------------------
+// Text (issues #127, #655)
+//
+// One class for each kind of text. Templates use these instead of a component setting a size or weight.
+// `.rq-page-title` is for the page's one <h1>, which app-page-header renders.
 // -------------------------------------------------------------------------
 .rq-page-title {
+  overflow-wrap: anywhere;
   font-size: var(--rq-text-page-title-size);
   font-weight: var(--rq-text-page-title-weight);
   line-height: var(--rq-text-page-title-line);
+  letter-spacing: -0.04rem;
   color: var(--rq-text-heading-color);
 }
-.rq-section-title {
-  font-size: var(--rq-text-section-title-size);
-  font-weight: var(--rq-text-section-title-weight);
-  line-height: var(--rq-text-section-title-line);
-  color: var(--rq-text-heading-color);
-}
-// #617: the redesigned pages. `.rq-display` goes around app-page-header, which reads the title tokens;
-// `.rq-display-text` is the line under it.
-.rq-display {
-  --rq-text-page-title-size: var(--rq-text-display-size);
-  --rq-text-page-title-line: 1.1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  letter-spacing: -0.04em;
-}
-.rq-display-text {
+// The line of text under it.
+.rq-lead {
   max-width: 70ch;
   margin: var(--rq-space-2) 0 0;
-  letter-spacing: normal;
-  color: var(--p-text-secondary-color);
-  font-size: var(--rq-text-body-size);
+  overflow-wrap: anywhere;
+  color: var(--rq-text-muted-color);
   line-height: var(--rq-text-body-line);
 }
 .rq-heading,
 .rq-subheading {
   margin: 0;
   font-size: var(--rq-text-heading-size);
-  font-weight: var(--rq-font-weight-bold);
-  line-height: var(--rq-text-section-title-line);
+  font-weight: var(--rq-text-heading-weight);
+  line-height: var(--rq-text-heading-line);
   letter-spacing: -0.02em;
   color: var(--rq-text-heading-color);
 }
 .rq-subheading { font-size: var(--rq-text-subheading-size); }
+// What a row, a card or a choice is called. `.rq-item-link` when it is a link.
+.rq-item-name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
+.rq-label {
+  font-size: var(--rq-text-label-size);
+  font-weight: var(--rq-text-label-weight);
+}
+// A heading that is only a name or a label drops the browser's own size and margins.
+:is(h2, h3, h4):is(.rq-item-name, .rq-label) { margin: 0; }
+:is(h2, h3, h4).rq-item-name { font-size: var(--rq-text-body-size); }
+// Body text that matters less, and the smaller text of a hint, a note, or a fact under a name.
+.rq-quiet { color: var(--rq-text-muted-color); }
+.rq-helper {
+  font-size: var(--rq-text-helper-size);
+  font-weight: var(--rq-text-helper-weight);
+  color: var(--rq-text-muted-color);
+}
+// Small print: "saved by" lines and the like. Tags, chips and keys are this size too.
+.rq-caption,
+.rq-eyebrow {
+  font-size: var(--rq-text-caption-size);
+  font-weight: var(--rq-text-caption-weight);
+  line-height: var(--rq-text-caption-line);
+  color: var(--rq-text-muted-color);
+}
+.rq-eyebrow { letter-spacing: 0.04em; text-transform: uppercase; }
+// REQUEL in a header bar.
+.rq-brand {
+  font-size: var(--rq-text-brand-size);
+  font-weight: var(--rq-font-weight-bold);
+  letter-spacing: 0.05em;
+}
+// An underlined link or button in text.
+.rq-link { color: var(--p-primary-color); text-decoration: underline; cursor: pointer; }
+// #655: one of a row of filters over a list. Say which is on with aria-pressed on a button and
+// aria-current on a link.
+.rq-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rq-space-2);
+  box-sizing: border-box;
+  min-height: var(--rq-target-comfortable);
+  padding: 0 var(--rq-space-3);
+  border: 1px solid var(--rq-card-border);
+  border-radius: var(--rq-radius-md);
+  background: var(--rq-card-bg);
+  color: var(--p-text-color);
+  font: inherit;
+  font-weight: var(--rq-font-weight-semibold);
+  text-decoration: none;
+  cursor: pointer;
+  &:hover { border-color: var(--p-primary-color); }
+  &[aria-pressed='true'],
+  &[aria-current] {
+    border-color: currentColor;
+    background: var(--rq-tag-primary-bg);
+    color: var(--rq-tag-primary-fg);
+    .rq-count { background: var(--rq-card-bg); color: inherit; }
+  }
+}
 // A link or button that leads somewhere, such as "View open issues →".
 .rq-action-link {
   display: inline-flex;
@@ -341,15 +422,15 @@ html, body {
   color: var(--p-primary-color);
   cursor: pointer;
   &:hover { text-decoration: underline; }
-  .pi { font-size: 0.85em; }
+  .pi { font-size: var(--rq-icon-sm); }
 }
-// A link drawn as a button. Unlike a button, it would take a large title's letter spacing.
-a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: normal; }
+// A link drawn as a button.
+a.p-button { gap: var(--rq-space-2); text-decoration: none; }
 // An entity's key, such as GO-7Q2K9M, beside or under its name (#542).
 .rq-key {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--rq-font-size-xs);
-  color: var(--p-text-secondary-color);
+  color: var(--rq-text-muted-color);
 }
 // #632: an item's icon on a tinted tile, and the link that names it.
 .rq-icon-tile {
@@ -386,19 +467,20 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
     border-bottom: 3px solid transparent;
     text-decoration: none;
     font-weight: var(--rq-font-weight-bold);
-    color: var(--p-text-secondary-color);
+    color: var(--rq-text-muted-color);
   }
   a:hover { color: var(--p-text-color); }
   a[aria-current] { color: var(--p-primary-color); border-bottom-color: var(--p-primary-color); }
 }
-.rq-tab-count {
+// How many there are of something, beside its name.
+.rq-count {
   padding: 0 var(--rq-space-2);
   border-radius: var(--rq-radius-md);
   background: var(--rq-tag-neutral-bg);
   color: var(--rq-tag-neutral-fg);
   font-size: var(--rq-font-size-sm);
 }
-[aria-current] > .rq-tab-count { background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
+[aria-current] > .rq-count { background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
 // #625, #626: under the title of an item's page, its primary actor, type and review status; and the
 // panels in one of its tabs.
 .rq-item-summary {
@@ -408,7 +490,7 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   gap: var(--rq-space-2) var(--rq-space-3);
 }
 .rq-item-fact {
-  color: var(--p-text-secondary-color);
+  color: var(--rq-text-muted-color);
   strong { margin-left: var(--rq-space-1); color: var(--p-text-color); }
 }
 .rq-item-review {
@@ -448,12 +530,23 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   background: var(--rq-card-bg);
   border-bottom: 1px solid var(--rq-card-border);
 }
+// #655: the form under that head. Its fields go by the form's own width, not the window's.
+.rq-form-body {
+  container-type: inline-size;
+  padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4);
+}
+// #655: a tinted strip at the foot of a panel, such as what the panel's items are linked to.
+.rq-panel-strip {
+  padding: var(--rq-space-3) var(--rq-space-4);
+  border-top: 1px solid var(--rq-card-border);
+  background: var(--rq-tint-bg);
+}
 // #641: a panel in three parts: what it is, its form or facts, and its buttons at the foot.
 .rq-panel-head,
 .rq-panel-foot { padding: var(--rq-space-4) var(--rq-space-6); }
 .rq-panel-head {
   border-bottom: 1px solid var(--rq-card-border);
-  p { max-width: 70ch; margin: var(--rq-space-1) 0 0; color: var(--p-text-secondary-color); }
+  p { max-width: 70ch; margin: var(--rq-space-1) 0 0; color: var(--rq-text-muted-color); }
 }
 .rq-panel-body { padding: var(--rq-space-4) var(--rq-space-6); }
 .rq-panel-foot {
@@ -483,13 +576,13 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   p {
     max-width: 52em;
     margin: 0 0 1em;
-    font-size: 1.0625rem;
+    font-size: var(--rq-text-prose-size);
     line-height: 1.65;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   p:last-of-type { margin-bottom: 0; }
-  .rq-prose-empty { color: var(--p-text-muted-color); }
+  .rq-prose-empty { color: var(--rq-text-muted-color); }
   app-terms-used:not(:empty) { display: block; margin-top: var(--rq-space-4); }
 }
 .rq-strip {
@@ -497,32 +590,6 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   border-radius: var(--rq-radius-lg);
   background: var(--rq-tint-bg);
 }
-.rq-eyebrow {
-  font-size: var(--rq-text-caption-size);
-  font-weight: var(--rq-text-caption-weight);
-  line-height: var(--rq-text-caption-line);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--rq-text-muted-color);
-}
-.rq-label {
-  font-size: var(--rq-text-label-size);
-  font-weight: var(--rq-text-label-weight);
-  line-height: var(--rq-text-label-line);
-}
-.rq-helper {
-  font-size: var(--rq-text-helper-size);
-  font-weight: var(--rq-text-helper-weight);
-  line-height: var(--rq-text-helper-line);
-  color: var(--rq-text-muted-color);
-}
-.rq-caption {
-  font-size: var(--rq-text-caption-size);
-  font-weight: var(--rq-text-caption-weight);
-  line-height: var(--rq-text-caption-line);
-  color: var(--rq-text-muted-color);
-}
-
 // Visually-hidden text (issue #131). Removes content from the visual layout while
 // keeping it in the accessibility tree, so status/loading regions can carry a
 // readable label for assistive tech without showing it on screen. Standard
@@ -550,7 +617,7 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
 }
 .rq-fieldset > legend {
   padding: 0; margin: 0 0 var(--rq-space-2);
-  font: inherit; font-weight: var(--rq-font-weight-medium);
+  font-size: var(--rq-text-label-size); font-weight: var(--rq-text-label-weight);
 }
 
 // Inline validation error for compact mini-form add-rows that drive the #132
@@ -579,7 +646,7 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   max-width: 16rem;
   color: var(--rq-header-fg);
   .p-button-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .p-button-icon { font-size: 0.75em; }
+  .p-button-icon { font-size: var(--rq-icon-xs); }
   @media (max-width: 767.98px) { max-width: 9rem; }
 }
 
@@ -609,10 +676,10 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   cursor: default;
 }
 
-// Sidebar project tree: denser label text and a chrome-free container so the
+// Sidebar project tree: text the size of the sidebar's links, and a chrome-free container so the
 // tree blends into the sidebar rather than rendering Optimus UI's default panel.
 .sidebar-tree .p-tree-node-label {
-  font-size: var(--rq-font-size-xs);
+  font-size: var(--rq-text-helper-size);
 }
 
 .sidebar-tree .p-tree {
@@ -704,6 +771,9 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   min-height: 0;
   overflow-y: auto;
 }
+
+// A table's page numbers are plain buttons, which take the browser's own size and font (#655).
+.p-paginator-page { font: inherit; }
 
 // Entity-selector dialog type filter keeps a stable minimum width.
 .type-filter-select {

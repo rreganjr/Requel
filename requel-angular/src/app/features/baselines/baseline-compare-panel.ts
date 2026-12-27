@@ -41,10 +41,10 @@ export interface BaselineChoice { id: number; title: string; when: string; text:
   imports: [ButtonModule, SelectModule, FormsModule, NgTemplateOutlet],
   template: `
     <section class="rq-strip" aria-label="Compare two baselines" data-testid="baseline-compare-panel">
-      <div class="sides">
+      <div class="sides rq-wrap rq-gap-3">
         @for (side of sides; track side.key) {
           @if (side.key === 'to') { <i class="pi pi-arrow-right arrow" aria-hidden="true"></i> }
-          <div class="side">
+          <div class="side rq-stack rq-gap-1">
             <span class="rq-label" [id]="'compare-' + side.key + '-label'">{{ side.label }}</span>
             <p-select [options]="choices()" optionLabel="text" optionValue="id" placeholder="Choose a baseline"
                       [ngModel]="side.key === 'from' ? from() : to()" (ngModelChange)="choose.emit({ side: side.key, id: $event })"
@@ -60,22 +60,20 @@ export interface BaselineChoice { id: number; title: string; when: string; text:
         <p-button label="Compare baselines" icon="pi pi-arrows-h" data-testid="baseline-compare-submit"
                   [disabled]="!ready()" (onClick)="compare.emit()" />
       </div>
-      <p class="note" role="status" data-testid="baseline-compare-note">{{ note() }}</p>
+      <p class="note rq-quiet" role="status" data-testid="baseline-compare-note">{{ note() }}</p>
     </section>
     <ng-template #choice let-b>
-      <span class="choice"><span class="choice-title">{{ b.title }}</span> <span class="choice-when">{{ b.when }}</span></span>
+      <span class="choice"><span class="rq-item-name">{{ b.title }}</span> <span class="rq-quiet">{{ b.when }}</span></span>
     </ng-template>
   `,
   styles: [`
     :host { display: block; margin-bottom: var(--rq-space-4); }
     .rq-strip { border: 1px solid color-mix(in srgb, var(--p-primary-color) 30%, var(--rq-card-bg)); }
-    .sides { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--rq-space-3); }
-    .side { display: flex; flex-direction: column; flex: 1 1 16rem; gap: var(--rq-space-1); min-width: 0; }
-    .arrow { padding-bottom: var(--rq-space-3); color: var(--p-text-secondary-color); }
+    .sides { align-items: flex-end; }
+    .side { flex: 1 1 16rem; min-width: 0; }
+    .arrow { padding-bottom: var(--rq-space-3); color: var(--rq-text-muted-color); }
     .choice { display: flex; flex-wrap: wrap; column-gap: var(--rq-space-2); white-space: normal; }
-    .choice-title { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
-    .choice-when { color: var(--p-text-secondary-color); }
-    .note { margin: 0; color: var(--p-text-secondary-color); }
+    .note { margin: 0; }
     .note:not(:empty) { margin-top: var(--rq-space-2); }
     @media (max-width: 48rem) {
       .side { flex-basis: 100%; }

@@ -31,27 +31,25 @@ import { FileUploadButtonComponent } from './file-upload-button';
   standalone: true,
   imports: [FileUploadButtonComponent],
   template: `
-    <div class="staged" [class.empty]="!file()" data-testid="staged-file">
+    <div class="staged rq-row-wrap rq-gap-3" [class.empty]="!file()" data-testid="staged-file">
       <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-file"></i></span>
       <div class="staged-text" aria-live="polite">
-        <p class="staged-name" data-testid="staged-file-name">{{ file()?.name ?? 'No file selected' }}</p>
-        <p class="staged-note">{{ file() ? note() : limits() }}</p>
+        <p class="rq-item-name" data-testid="staged-file-name">{{ file()?.name ?? 'No file selected' }}</p>
+        <p class="rq-helper">{{ file() ? note() : limits() }}</p>
       </div>
       <app-file-upload-button [label]="file() ? 'Change file' : 'Choose a file'" [icon]="''" [outlined]="true"
                               [accept]="accept()" [buttonTestid]="buttonTestid()" [inputTestid]="inputTestid()"
                               (fileSelected)="fileSelected.emit($event)" />
     </div>
-    @if (file()) { <p class="staged-limits">{{ limits() }}</p> }
+    @if (file()) { <p class="staged-limits rq-helper">{{ limits() }}</p> }
   `,
   styles: [`
     :host { display: block; }
     p { margin: 0; }
-    .staged { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4);
+    .staged { padding: var(--rq-space-3) var(--rq-space-4);
       border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-lg); background: var(--rq-canvas-bg); }
     .staged.empty { border-style: dashed; }
     .staged-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-    .staged-name { font-weight: var(--rq-font-weight-bold); }
-    .staged-note, .staged-limits { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     .staged-limits { margin-top: var(--rq-space-1); }
   `],
 })

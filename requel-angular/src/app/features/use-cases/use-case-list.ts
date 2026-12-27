@@ -42,6 +42,7 @@ import { DiagramDto } from '../../models/diagram';
   standalone: true,
   imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule,
             ListViewToggleComponent, DiagramComponent],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Use cases" layout="open" [fill]="true" [showSearch]="false">
       <app-list-view-toggle actions [options]="viewOptions" [(value)]="view"
@@ -77,9 +78,6 @@ import { DiagramDto } from '../../models/diagram';
     <ng-template #reviewCell let-uc><app-review-cell [review]="uc.review" /></ng-template>
   `,
   styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .uc-list-diagram { flex: 1 1 auto; min-height: 0; padding: var(--rq-space-4); overflow: auto; }
   `]
 })

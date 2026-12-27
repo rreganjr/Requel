@@ -49,10 +49,10 @@ const ACTIONS: Record<ChangeAction, { label: string; tone: 'success' | 'info' | 
       <article data-testid="domain-draft-review">
         <a class="rq-action-link" [routerLink]="edit(draft.key)" data-testid="draft-review-back">
           <i class="pi pi-arrow-left" aria-hidden="true"></i> Edit domain</a>
-        <header class="head">
-          <div class="rq-display">
+        <header class="head rq-row-wrap rq-between">
+          <div>
             <app-page-header title="Review & publish" />
-            <p class="rq-display-text versions" data-testid="draft-review-versions">{{ store.content()!.name || draft.name }}: version {{ draft.loadedVersion }}
+            <p class="rq-lead versions" data-testid="draft-review-versions">{{ store.content()!.name || draft.name }}: version {{ draft.loadedVersion }}
               <i class="pi pi-arrow-right" aria-hidden="true"></i><span class="rq-visually-hidden">to</span> version {{ draft.nextVersion }}</p>
           </div>
           <p-button [label]="'Publish version ' + draft.nextVersion" icon="pi pi-check" [loading]="store.working() === 'publish'"
@@ -63,7 +63,7 @@ const ACTIONS: Record<ChangeAction, { label: string; tone: 'success' | 'info' | 
           @if (r.draft.problems.length > 0) {
             <section class="rq-panel" aria-labelledby="review-problems" data-testid="draft-review-problems">
               <h2 id="review-problems" class="rq-heading">Fix before publishing</h2>
-              <ul>
+              <ul class="rq-plain-list">
                 @for (problem of r.draft.problems; track $index) {
                   <li>{{ problem.message }}
                     @if (problem.questionId) { <a [routerLink]="[...edit(draft.key), 'questions', problem.questionId]">Open the question</a> }</li>
@@ -78,7 +78,7 @@ const ACTIONS: Record<ChangeAction, { label: string; tone: 'success' | 'info' | 
               @for (answer of r.affected; track answer.ref) {
                 <fieldset class="rq-fieldset affected" [attr.data-testid]="'draft-affected-' + $index">
                   <legend>“{{ answer.answer }}” in “{{ answer.question }}”</legend>
-                  <p>{{ whatChanged(answer) }} It's open in {{ answer.projects === 1 ? 'one project' : answer.projects + ' projects' }}.</p>
+                  <p class="rq-quiet">{{ whatChanged(answer) }} It's open in {{ answer.projects === 1 ? 'one project' : answer.projects + ' projects' }}.</p>
                   @if (answer.canKeep) {
                     <label><input type="radio" [name]="'affected-' + $index" [checked]="decisions()[answer.ref] === 'KEEP'" (change)="decide(answer, 'KEEP')"
                                   data-testid="draft-keep" /> It means the same. Choosing it there does what this version says.</label>
@@ -94,30 +94,30 @@ const ACTIONS: Record<ChangeAction, { label: string; tone: 'success' | 'info' | 
             @if (nothing()) { <p>Nothing has changed since version {{ draft.loadedVersion }}.</p> }
             @if (r.changes.details.length > 0) {
               <h3 class="rq-subheading">Details</h3>
-              <ul><li>The {{ r.changes.details.join(' and ') }} changed.</li></ul>
+              <ul class="rq-plain-list"><li>The {{ r.changes.details.join(' and ') }} changed.</li></ul>
             }
             @if (r.changes.items.length > 0) {
               <h3 class="rq-subheading">Items</h3>
-              <ul>
+              <ul class="rq-plain-list">
                 @for (item of r.changes.items; track item.id) {
                   <li class="change"><app-tag [tone]="actions[item.action].tone" [label]="actions[item.action].label" />
-                    <div><strong>{{ item.name || 'No name yet' }}</strong>&ngsp;<span class="about">{{ typeOf(item) }}</span>
-                      @if (aboutItem(item); as about) { <p>{{ about }}</p> }</div></li>
+                    <div><strong>{{ item.name || 'No name yet' }}</strong>&ngsp;<span class="rq-quiet">{{ typeOf(item) }}</span>
+                      @if (aboutItem(item); as about) { <p class="rq-quiet">{{ about }}</p> }</div></li>
                 }
               </ul>
             }
             @if (r.changes.questions.length > 0) {
               <h3 class="rq-subheading">Questions</h3>
-              <ul>
+              <ul class="rq-plain-list">
                 @for (question of r.changes.questions; track question.id) {
                   <li class="change"><app-tag [tone]="actions[question.action].tone" [label]="actions[question.action].label" />
                     <div><strong>{{ question.text || 'No text yet' }}</strong>
-                      @for (line of aboutQuestion(question); track $index) { <p>{{ line }}</p> }</div></li>
+                      @for (line of aboutQuestion(question); track $index) { <p class="rq-quiet">{{ line }}</p> }</div></li>
                 }
               </ul>
             }
           </section>
-          <p class="after">Version {{ draft.loadedVersion }} stays in use until this one is published. Projects that have the domain keep what they
+          <p class="rq-quiet">Version {{ draft.loadedVersion }} stays in use until this one is published. Projects that have the domain keep what they
             have, and are offered the update under Project Domains.</p>
         } @else if (error()) {
           <app-error-state message="Failed to load the review." (retry)="load()" testid="draft-review-error" />
@@ -129,19 +129,17 @@ const ACTIONS: Record<ChangeAction, { label: string; tone: 'success' | 'info' | 
     article { display: grid; gap: var(--rq-space-4); grid-template-columns: minmax(0, 1fr); }
     article > .rq-action-link { justify-self: start; }
     p, ul { margin: 0; }
-    ul { padding: 0; list-style: none; }
-    .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-3) var(--rq-space-6); }
-    .versions .pi { font-size: 0.8em; }
+    .head { gap: var(--rq-space-3) var(--rq-space-6); }
+    .versions .pi { font-size: var(--rq-icon-sm); }
     section { display: grid; gap: var(--rq-space-3); grid-template-columns: minmax(0, 1fr); padding: var(--rq-space-4); overflow-wrap: anywhere; }
     .affected { padding-top: var(--rq-space-3); border-top: 1px solid var(--rq-card-border); }
-    .affected legend { float: left; width: 100%; font-weight: var(--rq-font-weight-bold); }
+    .affected legend { float: left; width: 100%; font-weight: var(--rq-font-weight-semibold); }
     .affected legend + * { clear: both; }
     .affected label { display: flex; align-items: baseline; gap: var(--rq-space-2); min-height: 2rem; padding-top: var(--rq-space-1); }
     .affected input { flex: none; accent-color: var(--p-primary-color); }
     li + li { margin-top: var(--rq-space-2); }
     .change { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: baseline; gap: var(--rq-space-2); }
     .change app-tag { justify-self: start; }
-    .about, .change p, .affected p, .after { color: var(--p-text-secondary-color); }
     @media (max-width: 40rem) { .change { grid-template-columns: minmax(0, 1fr); } }
   `],
 })

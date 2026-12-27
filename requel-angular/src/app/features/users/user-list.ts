@@ -46,6 +46,7 @@ type UserRow = UserDto & { initials: string; systemRoles: { name: string; label:
   selector: 'app-user-list',
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, ButtonModule, SelectModule, FormsModule, RouterLink],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Users" layout="open" [fill]="true" [showSearch]="false">
       <p-button actions label="New user" icon="pi pi-plus" data-testid="user-list-new" (onClick)="onNewUser()" />
@@ -58,7 +59,7 @@ type UserRow = UserDto & { initials: string; systemRoles: { name: string; label:
                       emptyMessage="Add the people who can sign in to Requel."
                       emptyIcon="pi-users" emptyActionLabel="New user"
                       [showEmptyAction]="true" (emptyAction)="onNewUser()">
-        <div toolbarActions class="filters">
+        <div toolbarActions class="rq-wrap">
           <p-select [options]="organizations()" optionLabel="label" optionValue="value" [ngModel]="organization()"
                     (ngModelChange)="list.set({ organization: $event || null })" ariaLabel="Organization"
                     data-testid="user-list-organization" />
@@ -67,7 +68,7 @@ type UserRow = UserDto & { initials: string; systemRoles: { name: string; label:
                     data-testid="user-list-role" />
         </div>
         @if (hiddenAssistants(); as count) {
-          <p tableNote class="note" data-testid="user-list-assistants">
+          <p tableNote class="note rq-quiet" data-testid="user-list-assistants">
             {{ count === 1 ? '1 assistant account is' : count + ' assistant accounts are' }} not shown.
             <button type="button" class="rq-action-link" (click)="list.set({ role: assistantRole })">Show assistants</button>
           </p>
@@ -76,17 +77,17 @@ type UserRow = UserDto & { initials: string; systemRoles: { name: string; label:
     </app-list-page>
 
     <ng-template #nameCell let-user>
-      <div class="person">
+      <div class="person rq-row rq-gap-3">
         <span class="initials" aria-hidden="true">{{ user.initials }}</span>
         <div class="who">
           <a class="rq-item-link" [routerLink]="['/users', user.username]" [state]="list.linkState()"
              [attr.data-row]="user.id" (click)="$event.stopPropagation(); list.remember(user.id)">{{ user.name || user.username }}</a>
-          <span class="username">{{ user.username }}</span>
+          <span class="username rq-quiet">{{ user.username }}</span>
         </div>
       </div>
     </ng-template>
     <ng-template #rolesCell let-user>
-      <span class="roles">
+      <span class="roles rq-wrap rq-gap-1">
         @for (r of user.systemRoles; track r.name) {
           <app-tag [tone]="r.name === 'SystemAdminUserRole' ? 'primary' : 'neutral'" [label]="r.label" />
         }
@@ -94,17 +95,12 @@ type UserRow = UserDto & { initials: string; systemRoles: { name: string; label:
     </ng-template>
   `,
   styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .filters { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
-    .person { display: flex; align-items: center; gap: var(--rq-space-3); min-width: 14rem; }
+    .person { min-width: 14rem; }
     .initials { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem;
       border-radius: 50%; background: var(--rq-tint-bg); color: var(--p-primary-color); font-weight: var(--rq-font-weight-bold); }
     .who { min-width: 0; overflow-wrap: anywhere; }
-    .username { display: block; color: var(--p-text-secondary-color); }
-    .roles { display: flex; flex-wrap: wrap; gap: var(--rq-space-1); }
-    .note { margin: var(--rq-space-3) 0 0; color: var(--p-text-secondary-color); }
+    .username { display: block; }
+    .note { margin: var(--rq-space-3) 0 0; }
   `]
 })
 export class UserListComponent implements OnInit {

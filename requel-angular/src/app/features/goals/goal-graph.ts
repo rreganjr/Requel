@@ -49,7 +49,7 @@ import { DiagramComponent } from '../../shared/app-diagram';
   `,
   styles: [`
     /* The default grey is under AA on the toggle's own background. */
-    :host { display: block; --p-togglebutton-color: var(--p-text-secondary-color); }
+    :host { display: block; --p-togglebutton-color: var(--rq-text-muted-color); }
     .depth { display: inline-flex; align-items: center; gap: var(--rq-space-2); margin-right: auto; font-weight: var(--rq-font-weight-semibold); }
     /* The server marks this goal, with a heavier border; Mermaid's own colours are by the diagram's id. */
     :host ::ng-deep .diagram-svg .node.focus > :is(rect, polygon) {

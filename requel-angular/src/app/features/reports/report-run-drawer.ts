@@ -51,16 +51,16 @@ import { returnFocus } from '../../shared/return-focus';
               [contentStyle]="{ padding: 0 }">
       <!-- The test ids are inside: the dialog renders its panel elsewhere, not in its host. -->
       <div #drawer class="drawer" data-testid="report-run-drawer">
-        <div class="about">
+        <div class="about rq-row rq-gap-3">
           <span class="rq-icon-tile" aria-hidden="true"><i [class]="icon()"></i></span>
           <div class="about-text">
             <p class="rq-subheading" data-testid="report-run-name">{{ report().name }}</p>
-            <p class="quiet">{{ projectName() }}</p>
+            <p class="rq-quiet">{{ projectName() }}</p>
           </div>
         </div>
         @if (generated(); as file) {
-          <div class="body">
-            <div class="ready" role="status">
+          <div class="body rq-stack rq-gap-4">
+            <div class="ready rq-row rq-gap-3" role="status">
               <i class="pi pi-check-circle" aria-hidden="true"></i>
               <div class="about-text">
                 <p class="rq-subheading" data-testid="report-run-file">{{ file.fileName }}</p>
@@ -69,17 +69,17 @@ import { returnFocus } from '../../shared/return-focus';
             </div>
             <dl data-testid="report-run-sent">
               @for (p of parameters(); track p.name) {
-                <div><dt>{{ p.label }}</dt><dd [class.quiet]="!sent()[p.name]">{{ sent()[p.name] || p.blank }}</dd></div>
+                <div class="rq-wrap rq-between"><dt class="rq-quiet">{{ p.label }}</dt><dd class="rq-item-name" [class.rq-quiet]="!sent()[p.name]">{{ sent()[p.name] || p.blank }}</dd></div>
               }
             </dl>
           </div>
-          <div class="foot">
+          <div class="foot rq-wrap rq-end">
             <p-button label="Edit parameters" severity="secondary" [outlined]="true" data-testid="report-run-edit" (onClick)="edit()" />
             <p-button #downloadButton label="Download file" icon="pi pi-download" data-testid="report-run-download" (onClick)="download(file)" />
           </div>
         } @else {
           <form (submit)="$event.preventDefault(); generate()">
-            <div class="body">
+            <div class="body rq-stack rq-gap-4">
               @if (unsaved()) {
                 <p class="rq-strip" data-testid="report-run-saved-note">This runs the saved template, without your unsaved changes.</p>
               }
@@ -93,7 +93,7 @@ import { returnFocus } from '../../shared/return-focus';
                 </app-field>
               }
             </div>
-            <div class="foot">
+            <div class="foot rq-wrap rq-end">
               <p-button type="button" label="Cancel" severity="secondary" [outlined]="true" data-testid="report-run-cancel"
                         (onClick)="closed.emit()" />
               <p-button #submitButton type="submit" [label]="error() ? 'Try again' : 'Generate report'" [icon]="error() ? 'pi pi-refresh' : 'pi pi-play'"
@@ -106,25 +106,23 @@ import { returnFocus } from '../../shared/return-focus';
   `,
   styles: [`
     p, dl, dd { margin: 0; }
-    .about { display: flex; align-items: center; gap: var(--rq-space-3); padding: 0 var(--rq-space-6) var(--rq-space-4);
+    .about { padding: 0 var(--rq-space-6) var(--rq-space-4);
       border-bottom: 1px solid var(--rq-card-border); }
     .about-text { min-width: 0; overflow-wrap: anywhere; }
-    .quiet { color: var(--p-text-secondary-color); }
-    .body { display: flex; flex-direction: column; gap: var(--rq-space-4); padding: var(--rq-space-6); }
+    .body { padding: var(--rq-space-6); }
     .body app-submit-error:empty { display: none; }
     input { width: 100%; }
-    .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--rq-space-2); padding: var(--rq-space-4) var(--rq-space-6);
+    .foot { padding: var(--rq-space-4) var(--rq-space-6);
       border-top: 1px solid var(--rq-card-border); background: var(--rq-canvas-bg); }
-    .ready { display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-4); border-radius: var(--rq-radius-lg);
+    .ready { padding: var(--rq-space-4); border-radius: var(--rq-radius-lg);
       background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg); }
     .ready .rq-subheading { color: inherit; }
-    .ready > .pi { font-size: 1.5rem; }
-    dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--rq-space-1) var(--rq-space-4);
+    .ready > .pi { font-size: var(--rq-icon-xl); }
+    dl > div { gap: var(--rq-space-1) var(--rq-space-4);
       padding: var(--rq-space-3) 0; border-bottom: 1px solid var(--rq-card-border); }
     dl > div:first-child { border-top: 1px solid var(--rq-card-border); }
-    dt { color: var(--p-text-secondary-color); }
-    dd { min-width: 0; overflow-wrap: anywhere; font-weight: var(--rq-font-weight-semibold); }
-    dd.quiet { font-weight: var(--rq-font-weight-normal); }
+    dd { min-width: 0; }
+    dd.rq-quiet { font-weight: var(--rq-font-weight-normal); }
   `],
 })
 export class ReportRunDrawerComponent {

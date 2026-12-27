@@ -58,17 +58,17 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
     @if (entityId != null) {
       <div class="annotations-section" data-testid="annotations-section">
         <app-card>
-        <div class="section-header">
+        <div class="section-header rq-row-wrap rq-between">
           <!--
             h2, not h3: this is a top-level page section, a sibling of the "Referenced By"
-            and "Relations" sections that issue #158 standardised on h2.rq-section-title.
+            and "Relations" sections that issue #158 standardised on a shared h2.
             As an h3 directly under the page h1 it produced an axe heading-order violation
             on every editor that mounts it, whenever the editor's own optional h2 sections
             happened to be empty. Found and fixed under issue #132.
             NB: no backticks in this comment - the template is a TS template literal.
           -->
-          <h2 class="rq-section-title">Annotations</h2>
-          <div class="header-actions">
+          <h2 class="rq-subheading">Annotations</h2>
+          <div class="rq-row-wrap">
             @if (hasStale()) {
               <p-button [label]="hideStale() ? 'Show stale' : 'Hide stale'"
                         [icon]="hideStale() ? 'pi pi-eye' : 'pi pi-eye-slash'"
@@ -87,7 +87,7 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
                         (onClick)="toggleAll()" />
             }
             @if (canEditAnnotations()) {
-              <div class="action-buttons">
+              <div class="rq-wrap">
                 <p-button label="Add Note" icon="pi pi-comment" size="small" severity="secondary"
                           data-testid="annotation-add-note"
                           [outlined]="true" (onClick)="showNoteForm.set(true)" />
@@ -136,11 +136,11 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
             <app-inline-error #issueErr [control]="issueForm.controls.text" id="annotation-issue-error"
                               [submitted]="issueSubmitted()" [overrides]="{ required: 'Issue text is required.' }"
                               testid="annotation-issue-error" />
-            <div class="must-resolve-row">
+            <div class="must-resolve-row rq-row">
               <p-checkbox formControlName="mustResolve" [binary]="true" inputId="mustResolve" />
               <label for="mustResolve">Must be resolved</label>
             </div>
-            <div class="severity-row">
+            <div class="severity-row rq-row">
               <label for="annotation-issue-severity">Severity</label>
               <p-select formControlName="severity" [options]="severityOptions"
                         optionLabel="label" optionValue="value"
@@ -160,7 +160,7 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
         @for (note of visibleNotes(); track note.id) {
           <div class="annotation note-item" data-testid="annotation-note"
                [class.stale]="note.stale" [attr.data-stale]="note.stale ? 'true' : null">
-            <div class="annotation-row">
+            <div class="annotation-row rq-wrap">
               <app-tag data-testid="annotation-note-badge" [tone]="'info'" icon="pi pi-comment" label="Note" />
               @if (note.stale) {
                 <span [attr.title]="staleTooltip">
@@ -172,7 +172,7 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
                          [label]="'Policy: ' + (note.sourceName ?? 'policy')" />
               }
               <span class="annotation-text">{{ note.text }}</span>
-              <span class="annotation-creator">{{ note.createdBy }}</span>
+              <span class="annotation-creator rq-caption">{{ note.createdBy }}</span>
               @if (canEditAnnotations()) {
                 <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small"
                           data-testid="annotation-delete-note" ariaLabel="Delete note"
@@ -188,7 +188,7 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
                [attr.data-resolved]="issue.resolved" [class.resolved]="issue.resolved"
                [class.stale]="issue.stale" [attr.data-stale]="issue.stale ? 'true' : null"
                [class.collapsed]="isCollapsed(issue.id)">
-            <div class="annotation-row">
+            <div class="annotation-row rq-wrap">
               <p-button [icon]="isCollapsed(issue.id) ? 'pi pi-angle-right' : 'pi pi-angle-down'"
                         [text]="true" size="small" severity="secondary"
                         data-testid="annotation-toggle-issue"
@@ -219,7 +219,7 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
                          [label]="issue.sourceName ?? 'Consistency review'" />
               }
               <span class="annotation-text">{{ issue.text }}</span>
-              <span class="annotation-creator">{{ issue.createdBy }}</span>
+              <span class="annotation-creator rq-caption">{{ issue.createdBy }}</span>
               @if (canEditAnnotations()) {
                 <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small"
                           data-testid="annotation-delete-issue" ariaLabel="Delete issue"
@@ -228,7 +228,7 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
             </div>
             @if (otherSubjects(issue); as others) {
               @if (others.length > 0) {
-                <div class="subjects-row" data-testid="annotation-also-on">
+                <div class="subjects-row rq-wrap" data-testid="annotation-also-on">
                   <span class="resolution-label">Also on:</span>
                   @for (subject of others; track subject.type + subject.id; let last = $last) {
                     @if (subjectLink(subject); as link) {
@@ -243,11 +243,11 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
             }
             @if (!isCollapsed(issue.id)) {
             @if (issue.resolved && issue.resolvedByPosition) {
-              <div class="resolution-row">
+              <div class="resolution-row rq-wrap">
                 <span class="resolution-label">Resolution:</span>
                 <span class="resolution-text">{{ issue.resolvedByPosition }}</span>
                 @if (issue.resolvedBy) {
-                  <span class="annotation-creator">by {{ issue.resolvedBy }}</span>
+                  <span class="annotation-creator rq-caption">by {{ issue.resolvedBy }}</span>
                 }
                 @if (answeredItem(issue); as item) {
                   <span class="answered-item" data-testid="annotation-answered-item">Stakeholder:
@@ -259,10 +259,10 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
             <!-- Positions -->
             @for (pos of issue.positions; track pos.id) {
               <div class="position-item" data-testid="annotation-position">
-                <div class="annotation-row">
+                <div class="annotation-row rq-wrap">
                   <app-tag data-testid="annotation-position-badge" [tone]="'neutral'" icon="pi pi-flag" label="Position" />
                   <span class="annotation-text">{{ pos.text }}</span>
-                  <span class="annotation-creator">{{ pos.createdBy }}</span>
+                  <span class="annotation-creator rq-caption">{{ pos.createdBy }}</span>
                   @if (canEditAnnotations() && !issue.resolved && pos.positionType === answerPosition) {
                     <a class="p-button p-button-sm p-button-outlined p-button-success" data-testid="annotation-answer"
                        [routerLink]="['/projects', projectName, 'open-issues']" [queryParams]="{ issue: issue.id }">
@@ -283,12 +283,12 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
                 <!-- Arguments -->
                 @for (arg of pos.arguments; track arg.id) {
                   <div class="argument-item" data-testid="annotation-argument">
-                    <div class="annotation-row">
+                    <div class="annotation-row rq-wrap">
                       <app-tag [tone]="supportTone(arg.supportLevel)"
                                [icon]="supportIcon(arg.supportLevel)"
                                [label]="formatSupportLevel(arg.supportLevel)" />
                       <span class="annotation-text">{{ arg.text }}</span>
-                      <span class="annotation-creator">{{ arg.createdBy }}</span>
+                      <span class="annotation-creator rq-caption">{{ arg.createdBy }}</span>
                       @if (canEditAnnotations()) {
                         <p-button icon="pi pi-trash" severity="danger" [text]="true" size="small"
                                   data-testid="annotation-delete-argument" ariaLabel="Delete argument"
@@ -352,9 +352,9 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
         }
 
         @if (annotations().notes.length === 0 && annotations().issues.length === 0 && !showNoteForm() && !showIssueForm()) {
-          <p class="empty-text">No annotations.</p>
+          <p class="empty-text rq-quiet">No annotations.</p>
         } @else if (hideStale() && visibleNotes().length === 0 && visibleIssues().length === 0) {
-          <p class="empty-text" data-testid="annotation-all-stale-hidden">Every annotation here may no longer apply and is hidden.</p>
+          <p class="empty-text rq-quiet" data-testid="annotation-all-stale-hidden">Every annotation here may no longer apply and is hidden.</p>
         }
         </app-card>
       </div>
@@ -362,17 +362,15 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
   `,
   styles: [`
     .annotations-section { margin-top: 1.5rem; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .section-header { margin-bottom: 0.75rem; }
     .section-header h2 { margin: 0; }
-    .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
-    .action-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
     .add-form { background: var(--p-surface-50); border: 1px solid var(--p-surface-200); border-radius: 6px; padding: 0.75rem; margin-bottom: 0.75rem; }
     .nested-form { margin-left: 1.5rem; margin-top: 0.5rem; }
     .add-textarea { width: 100%; }
     .add-input { width: 100%; }
-    .must-resolve-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
-    .severity-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; }
+    .must-resolve-row { margin: 0.5rem 0; }
+    .severity-row { margin: 0.5rem 0; }
     .form-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
 
     .annotation { border: 1px solid var(--p-surface-200); border-radius: 6px; padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; }
@@ -387,9 +385,9 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
     .position-item { margin-left: 1.5rem; border-left: 3px solid var(--p-surface-400); padding: 0.4rem 0.75rem; margin-top: 0.4rem; }
     .argument-item { margin-left: 1.5rem; padding: 0.25rem 0.5rem; margin-top: 0.25rem; }
 
-    .annotation-row { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
-    .resolution-row, .subjects-row { display: flex; align-items: baseline; gap: 0.4rem; margin-top: 0.25rem; font-size: 0.8rem; flex-wrap: wrap; }
-    .resolution-label { font-weight: 600; color: var(--rq-tag-success-fg); white-space: nowrap; }
+    .annotation-row { align-items: baseline; }
+    .resolution-row, .subjects-row { align-items: baseline; gap: 0.4rem; margin-top: 0.25rem; font-size: var(--rq-text-helper-size); }
+    .resolution-label { font-weight: var(--rq-font-weight-semibold); color: var(--rq-tag-success-fg); white-space: nowrap; }
     .resolution-text { color: var(--p-text-color); font-style: italic; }
 
     /* #519: a 16rem basis, not 0: on a narrow window the creator and the actions wrap onto
@@ -400,9 +398,9 @@ const SUBJECT_LABELS: Record<string, string> = { UseCase: 'Use case', GlossaryTe
     .issue-item.collapsed .annotation-row { flex-wrap: nowrap; }
     .issue-item.collapsed .annotation-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* An assistant's credit can be wider than a phone, so it wraps; not in a collapsed row. */
-    .annotation-creator { min-width: 0; font-size: 0.75rem; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .annotation-creator { min-width: 0; overflow-wrap: anywhere; }
     .issue-item.collapsed .annotation-creator { white-space: nowrap; }
-    .empty-text { color: var(--p-text-secondary-color); font-style: italic; }
+    .empty-text { font-style: italic; }
   `]
 })
 export class AnnotationsSectionComponent implements OnChanges {

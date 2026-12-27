@@ -86,7 +86,7 @@ const CHANGED_ELSEWHERE = 'This term was changed elsewhere. Your unsaved changes
                          [projectName]="projectName" entityType="GlossaryTerm" [entityId]="termId()" testid="term-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="keepDraft()" (issueResolved)="onIssueResolved()"
-                         [display]="!isNew()" [tabs]="tabs()" [canEdit]="canEdit()">
+                         [tabs]="tabs()" [canEdit]="canEdit()">
         <ng-container ngProjectAs="[lead]">
           @if (!notFound()) {
             <a class="rq-action-link back-link" [routerLink]="listReturn.commands" [queryParams]="listReturn.queryParams"
@@ -139,7 +139,7 @@ const CHANGED_ELSEWHERE = 'This term was changed elsewhere. Your unsaved changes
               <app-terms-used [projectName]="projectName" [text]="term()?.text" [excludeTermId]="termId()" />
             </div>
             <div class="rq-panel-foot">
-              <div class="names">
+              <div class="names rq-wrap">
                 @if (paragraphs().length) { <ng-container [ngTemplateOutlet]="preferredLink" [ngTemplateOutletContext]="{ label: 'Preferred term' }" /> }
                 <ng-container [ngTemplateOutlet]="alternateLinks" />
               </div>
@@ -154,14 +154,14 @@ const CHANGED_ELSEWHERE = 'This term was changed elsewhere. Your unsaved changes
           <form class="rq-panel rq-form-panel" [formGroup]="form" (ngSubmit)="onSave()" aria-labelledby="termFormTitle" data-testid="term-edit-form">
             <div class="rq-form-head">
               <h2 id="termFormTitle" class="rq-subheading">Edit term</h2>
-              <div class="form-actions">
+              <div class="form-actions rq-row-wrap">
                 <!-- #387: beside Save; disabled while there are unsaved changes. -->
                 <app-ai-review-button entityType="GlossaryTerm" [entityId]="termId()" findingsPlace="under Notes & issues"
                                       [dirty]="hasUnsavedChanges()" />
                 <ng-container [ngTemplateOutlet]="saveButton" />
               </div>
             </div>
-            <div class="term-form-body">
+            <div class="rq-form-body">
               <ng-container [ngTemplateOutlet]="fields" [ngTemplateOutletContext]="{ stacked: true }" />
             </div>
           </form>
@@ -203,7 +203,7 @@ const CHANGED_ELSEWHERE = 'This term was changed elsewhere. Your unsaved changes
           </app-field>
         </div>
         @if (stacked) {
-          <div class="names">
+          <div class="names rq-wrap">
             <ng-container [ngTemplateOutlet]="preferredLink" [ngTemplateOutletContext]="{ label: null }" />
             <ng-container [ngTemplateOutlet]="alternateLinks" />
           </div>
@@ -246,12 +246,10 @@ const CHANGED_ELSEWHERE = 'This term was changed elsewhere. Your unsaved changes
     .rq-prose p a { color: var(--p-primary-color); }
     .back-link { margin-bottom: var(--rq-space-3); }
     .new-actions { margin-block: var(--rq-space-4) var(--rq-space-2); }
-    .form-actions { display: flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
-    .term-form-body { container-type: inline-size; padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4); }
     .term-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--rq-space-4); }
     @container (max-width: 40rem) { .term-fields { grid-template-columns: 1fr; } }
     .term-text { line-height: 1.6; }
-    .names { display: flex; flex-wrap: wrap; gap: 0 var(--rq-space-6); margin-right: auto; }
+    .names { gap: 0 var(--rq-space-6); margin-right: auto; }
     .name-link { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--rq-space-3); min-width: 0; }
     .name-link a { overflow-wrap: anywhere; }
     .name-link > .pi { color: var(--p-primary-color); }

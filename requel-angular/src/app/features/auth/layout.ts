@@ -94,8 +94,8 @@ function persistSidebarCollapsed(collapsed: boolean): void {
     <p-toast />
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="layout" [class.sidebar-collapsed]="sidebarCollapsed()">
-      <header class="app-header">
-        <div class="header-left">
+      <header class="app-header rq-row rq-between rq-gap-4">
+        <div class="header-left rq-row">
           <button type="button" class="icon-btn sidebar-toggle"
                   [attr.aria-expanded]="!sidebarCollapsed()"
                   aria-controls="app-sidebar"
@@ -104,9 +104,9 @@ function persistSidebarCollapsed(collapsed: boolean): void {
                   (click)="toggleSidebar()">
             <i class="pi pi-bars" aria-hidden="true"></i>
           </button>
-          <a routerLink="/" class="header-brand" data-testid="header-brand">
+          <a routerLink="/" class="header-brand rq-row" data-testid="header-brand">
             <img src="images/logo_robot.png" alt="" class="header-logo" />
-            <span class="header-title">REQUEL</span>
+            <span class="rq-brand">REQUEL</span>
           </a>
           @if (showBack()) {
             <!-- Distinct a11y name from the editors' own "Back" buttons (back to
@@ -123,7 +123,7 @@ function persistSidebarCollapsed(collapsed: boolean): void {
           </div>
         </div>
 
-        <div class="header-right">
+        <div class="header-right rq-row">
           @if (projectSearch(); as search) {
             <!-- #632: on every page of a project; from one of its lists it brings a way back. -->
             <a class="header-search" [routerLink]="search.link" [queryParams]="search.queryParams"
@@ -146,7 +146,7 @@ function persistSidebarCollapsed(collapsed: boolean): void {
         <aside id="app-sidebar" class="sidebar" [hidden]="sidebarCollapsed()">
           <app-sidebar-nav />
         </aside>
-        <main id="main-content" class="main-content" tabindex="-1">
+        <main id="main-content" class="main-content rq-fill" tabindex="-1">
           <router-outlet />
         </main>
       </div>
@@ -188,10 +188,6 @@ function persistSidebarCollapsed(collapsed: boolean): void {
     }
 
     .app-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
       height: 48px;
       padding: 0 1rem;
       background: var(--rq-header-bg);
@@ -201,9 +197,6 @@ function persistSidebarCollapsed(collapsed: boolean): void {
 
     .header-left,
     .header-right {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
       min-width: 0;
     }
 
@@ -223,21 +216,12 @@ function persistSidebarCollapsed(collapsed: boolean): void {
     }
 
     .header-brand {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
       text-decoration: none;
       color: var(--rq-header-fg);
     }
 
     .header-logo {
       height: 32px;
-    }
-
-    .header-title {
-      font-weight: 700;
-      font-size: 1.25rem;
-      letter-spacing: 0.05em;
     }
 
     .header-search {
@@ -290,13 +274,9 @@ function persistSidebarCollapsed(collapsed: boolean): void {
     }
 
     .main-content {
-      flex: 1;
-      min-height: 0;
       /* A flex column so an opt-in fill page (e.g. a scrollable list, #221) can
          claim the height and scroll its own body. A single non-fill child keeps
          its natural height and this container still scrolls it when tall. */
-      display: flex;
-      flex-direction: column;
       overflow-y: auto;
       /* A variable for what sticks to the top of this scroller, over its padding (rq-form-head). */
       --rq-content-pad: 1.5rem;

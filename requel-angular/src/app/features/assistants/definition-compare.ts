@@ -54,9 +54,9 @@ interface Setting { label: string; current: string; target: string }
       @for (s of sides(); track s.key) {
         <section class="rq-panel" [attr.aria-labelledby]="'compare-' + s.key" [attr.data-testid]="'compare-' + s.key">
           <header>
-            <h2 [id]="'compare-' + s.key" class="rq-heading">{{ s.title }}
+            <h2 [id]="'compare-' + s.key" class="rq-heading rq-row-wrap">{{ s.title }}
               <app-tag [tone]="s.key === 'current' ? 'primary' : 'neutral'" [label]="'v' + s.version" /></h2>
-            <p>{{ s.role }}</p>
+            <p class="rq-quiet">{{ s.role }}</p>
           </header>
           <div class="body">
             <h3 class="rq-subheading">Instructions</h3>
@@ -65,7 +65,7 @@ interface Setting { label: string; current: string; target: string }
             <dl>
               @for (row of settings(); track row.label) {
                 <div [class.differs]="row.current !== row.target">
-                  <dt>{{ row.label }}@if (row.current !== row.target) { <span class="flag">differs</span> }</dt>
+                  <dt class="rq-helper">{{ row.label }}@if (row.current !== row.target) { <span class="flag">differs</span> }</dt>
                   <dd>{{ row[s.key] }}</dd>
                 </div>
               }
@@ -74,7 +74,7 @@ interface Setting { label: string; current: string; target: string }
         </section>
       }
     </div>
-    <p class="legend" data-testid="definition-compare-legend">{{ legend() }}</p>
+    <p class="legend rq-quiet" data-testid="definition-compare-legend">{{ legend() }}</p>
     <ng-template #text let-parts>@for (part of parts; track $index) {@if (part.changed) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</ng-template>
   `,
   styles: [`
@@ -85,15 +85,12 @@ interface Setting { label: string; current: string; target: string }
     .sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: var(--rq-space-4); }
     section { min-width: 0; }
     header { padding: var(--rq-space-4); border-bottom: 1px solid var(--rq-card-border); }
-    header h2 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
-    header p, dt, .legend { color: var(--p-text-secondary-color); }
     .body { padding: var(--rq-space-4); overflow-wrap: anywhere; }
     .instructions { margin: var(--rq-space-2) 0 var(--rq-space-4); white-space: pre-wrap; line-height: 1.6; }
     mark { padding: 0 1px; border-radius: 2px; background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg); }
     dl > div { padding: var(--rq-space-2); border-radius: var(--rq-radius-md); }
     dl > .differs { background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg); }
     .differs dt { color: inherit; }
-    dt { font-size: var(--rq-font-size-sm); }
     .flag { margin-left: var(--rq-space-2); font-weight: var(--rq-font-weight-semibold); }
     dd { white-space: pre-line; }
     .legend { margin-top: var(--rq-space-3); }

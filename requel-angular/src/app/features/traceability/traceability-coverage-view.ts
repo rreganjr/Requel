@@ -36,7 +36,7 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
   template: `
     <section aria-labelledby="trace-coverage-title">
       <h2 id="trace-coverage-title" class="rq-heading">Project coverage</h2>
-      <p class="intro">Each item is counted once, even if it has several gaps.</p>
+      <p class="intro rq-quiet">Each item is counted once, even if it has several gaps.</p>
       <!-- The roles keep it a table to assistive technology when a narrow screen lays the rows out as blocks. -->
       <table class="rq-panel coverage" role="table" aria-labelledby="trace-coverage-title" data-testid="trace-coverage">
         <thead role="rowgroup">
@@ -50,12 +50,12 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
         <tbody role="rowgroup">
           <tr role="row" class="total" data-testid="trace-coverage-all">
             <th role="rowheader" scope="row">
-              <span class="name">All checked items</span>
-              <span class="checks">Across all traceability checks</span>
+              <span class="name rq-item-name">All checked items</span>
+              <span class="checks rq-quiet">Across all traceability checks</span>
             </th>
             @if (total().eligible > 0) {
               <td role="cell" class="bar"><app-coverage-bar [eligible]="total().eligible" [gaps]="total().gaps" /></td>
-              <td role="cell" class="count"><strong>{{ total().gaps }}</strong> of {{ total().eligible }} with gaps</td>
+              <td role="cell" class="count rq-quiet"><strong>{{ total().gaps }}</strong> of {{ total().eligible }} with gaps</td>
               <td role="cell" class="action">
                 @if (total().gaps > 0) {
                   <a class="rq-action-link" [routerLink]="route()" [queryParams]="allGaps"
@@ -67,18 +67,18 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
                 }
               </td>
             } @else {
-              <td role="cell" colspan="3" class="none">No items to check yet</td>
+              <td role="cell" colspan="3" class="none rq-quiet">No items to check yet</td>
             }
           </tr>
           @for (row of rows(); track row.type.entityType) {
             <tr role="row" [attr.data-testid]="'trace-coverage-' + row.type.entityType">
               <th role="rowheader" scope="row">
-                <span class="name">{{ row.type.label }}</span>
-                <span class="checks">{{ checks(row) }}</span>
+                <span class="name rq-item-name">{{ row.type.label }}</span>
+                <span class="checks rq-quiet">{{ checks(row) }}</span>
               </th>
               @if (row.state === 'counted') {
                 <td role="cell" class="bar"><app-coverage-bar [eligible]="row.eligible" [gaps]="row.gaps" /></td>
-                <td role="cell" class="count"><strong>{{ row.gaps }}</strong> of {{ row.eligible }} with gaps</td>
+                <td role="cell" class="count rq-quiet"><strong>{{ row.gaps }}</strong> of {{ row.eligible }} with gaps</td>
                 <td role="cell" class="action">
                   @if (row.gaps > 0) {
                     <a class="rq-action-link" [routerLink]="route()" [queryParams]="gapsOf(row)"
@@ -91,7 +91,7 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
                   }
                 </td>
               } @else {
-                <td role="cell" colspan="3" class="none">
+                <td role="cell" colspan="3" class="none rq-quiet">
                   {{ row.state === 'none' ? 'No items to check' : 'Not available' }}
                 </td>
               }
@@ -103,20 +103,18 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
   `,
   styles: [`
     :host { display: block; }
-    .intro { margin: var(--rq-space-1) 0 var(--rq-space-4); color: var(--p-text-secondary-color); }
+    .intro { margin: var(--rq-space-1) 0 var(--rq-space-4); }
     .coverage { width: 100%; border-collapse: separate; border-spacing: 0; }
     th, td { padding: var(--rq-space-3) var(--rq-space-4); text-align: left; vertical-align: middle; }
     tbody > tr > * { border-top: 1px solid var(--rq-card-border); }
     thead { background: var(--rq-tint-bg); }
-    thead th { font-size: var(--rq-text-label-size); font-weight: var(--rq-text-label-weight); }
+    thead th { font-weight: var(--rq-font-weight-semibold); }
     .total { background: var(--rq-tint-bg); }
     .bar { width: 36%; }
     .bar app-coverage-bar { height: 8px; }
     .count, .action { white-space: nowrap; }
-    .name { display: block; font-weight: var(--rq-font-weight-bold); }
+    .name { display: block; }
     .checks { display: block; font-weight: var(--rq-font-weight-normal); font-size: var(--rq-text-helper-size); }
-    .checks, .count, .none { color: var(--p-text-secondary-color); }
-    .total .name, .total strong { font-size: var(--rq-text-subheading-size); }
     strong { color: var(--p-text-color); }
     .clear { display: inline-flex; align-items: center; gap: var(--rq-space-2); color: var(--rq-tag-success-fg); }
 

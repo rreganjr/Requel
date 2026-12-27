@@ -66,7 +66,7 @@ export function singleWord(): ValidatorFn {
     @if (!list && canAdd) {
       <fieldset class="rq-fieldset" [attr.data-testid]="testid + '-add-form'" [formGroup]="addForm">
         <legend>Add word</legend>
-        <div class="add-row"><ng-container [ngTemplateOutlet]="addRow" [ngTemplateOutletContext]="{ placeholder: 'word', label: 'Add Word' }" /></div>
+        <div class="add-row rq-row-wrap"><ng-container [ngTemplateOutlet]="addRow" [ngTemplateOutletContext]="{ placeholder: 'word', label: 'Add Word' }" /></div>
       </fieldset>
     }
 
@@ -76,7 +76,7 @@ export function singleWord(): ValidatorFn {
                     [testid]="testid" [rowTestid]="testid + '-row'"
                     emptyTitle="No words yet" [emptyMessage]="emptyMessage" emptyIcon="pi-language">
       @if (list && canAdd) {
-        <div toolbarActions class="add-row add-beside" role="group" aria-label="Add a word" [attr.data-testid]="testid + '-add-form'">
+        <div toolbarActions class="add-row add-beside rq-row-wrap" role="group" aria-label="Add a word" [attr.data-testid]="testid + '-add-form'">
           <ng-container [ngTemplateOutlet]="addRow" [ngTemplateOutletContext]="{ placeholder: 'Enter one word', label: 'Add word' }" />
         </div>
       }
@@ -107,15 +107,14 @@ export function singleWord(): ValidatorFn {
                         [submitted]="submitted()" [overrides]="messages"
                         [testid]="testid + '-word-error'" />
     </ng-template>
-    <ng-template #lemmaCell let-w><span [class.lemma]="list" [attr.data-testid]="testid + '-lemma'">{{ w.lemma }}</span></ng-template>
+    <ng-template #lemmaCell let-w><span [class.rq-item-name]="list" [attr.data-testid]="testid + '-lemma'">{{ w.lemma }}</span></ng-template>
     <p-confirmDialog />
   `,
   styles: [`
-    .add-row { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .add-row { margin-bottom: 1rem; }
     .word-input { max-width: 260px; }
     .add-row .rq-field-error { flex-basis: 100%; margin: 0; }
     .add-beside { margin-bottom: 0; }
-    .lemma { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
   `]
 })
 export class DictionaryWordListComponent implements OnInit {

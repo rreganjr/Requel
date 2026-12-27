@@ -105,7 +105,7 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
                          [projectName]="projectName" entityType="Story" [entityId]="storyId" testid="story-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="keepDraft()" (issueResolved)="onIssueResolved()"
-                         [display]="!isNew()" [tabs]="tabs()" [canEdit]="canEdit()">
+                         [tabs]="tabs()" [canEdit]="canEdit()">
         <ng-container ngProjectAs="[lead]">
           @if (!notFound()) {
             <a class="rq-action-link back-link" [routerLink]="listReturn.commands" [queryParams]="listReturn.queryParams"
@@ -200,7 +200,7 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
           <section class="rq-panel rq-form-panel story-form" aria-labelledby="storyFormTitle" data-testid="story-edit-form">
             <div class="rq-form-head">
               <h2 id="storyFormTitle" class="rq-subheading">Edit story</h2>
-              <div class="form-actions">
+              <div class="form-actions rq-row-wrap">
                 <!-- #387: beside Save; disabled while there are unsaved changes. -->
                 <app-ai-review-button entityType="Story" [entityId]="storyId" findingsPlace="under Notes & issues"
                                       [dirty]="hasUnsavedChanges()" />
@@ -208,7 +208,7 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
               </div>
             </div>
-            <div class="story-form-body">
+            <div class="rq-form-body">
               <ng-container [ngTemplateOutlet]="detailsFields" [ngTemplateOutletContext]="{ stacked: true }" />
             </div>
           </section>
@@ -371,7 +371,7 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
           [removeAriaLabel]="goalRemoveAria" [trackBy]="refTrackBy"
           (add)="showGoalSelector = true" (remove)="onRemoveGoal($event)">
           <ng-template #row let-g>
-            <td><a class="entity-link" data-testid="story-goal-link" [routerLink]="linkOf(g)">{{ g.name }}</a></td>
+            <td><a class="rq-link" data-testid="story-goal-link" [routerLink]="linkOf(g)">{{ g.name }}</a></td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
@@ -389,7 +389,7 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
           [removeAriaLabel]="actorRemoveAria" [trackBy]="refTrackBy"
           (add)="showActorSelector = true" (remove)="onRemoveActor($event)">
           <ng-template #row let-a>
-            <td><a class="entity-link" data-testid="story-additional-actor-link" [routerLink]="linkOf(a)">{{ a.name }}</a></td>
+            <td><a class="rq-link" data-testid="story-additional-actor-link" [routerLink]="linkOf(a)">{{ a.name }}</a></td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
@@ -397,9 +397,6 @@ function sameDetails(a: StoryDetails | null, b: StoryDetails | null): boolean {
   `,
   styles: [`
     .back-link { margin-bottom: var(--rq-space-3); }
-    .entity-link { cursor: pointer; color: var(--p-primary-color); text-decoration: underline; }
-    .form-actions { display: flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
-    .story-form-body { container-type: inline-size; padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4); }
     .story-fields { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 var(--rq-space-4); }
     .story-fields input { width: 100%; }
     @container (max-width: 40rem) { .story-fields { grid-template-columns: 1fr; } }

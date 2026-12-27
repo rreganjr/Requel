@@ -60,7 +60,7 @@ import { SOLUTION_ELEMENT_KIND_LABELS } from '../models/solution-element';
     <p-dialog [header]="title || ('Select ' + entityType)" [(visible)]="visible" data-testid="entity-selector-dialog"
               [modal]="true" [focusOnShow]="true" closeAriaLabel="Close" appendTo="body"
               [style]="{ width: '500px' }" (onHide)="onHidden()">
-      <div class="search-bar" #searchBar>
+      <div class="search-bar rq-row" #searchBar>
         <p-iconfield>
           <p-inputicon styleClass="pi pi-search" />
           <input pInputText [(ngModel)]="searchText" placeholder="Search..."
@@ -102,7 +102,7 @@ import { SOLUTION_ELEMENT_KIND_LABELS } from '../models/solution-element';
     </p-dialog>
   `,
   styles: [`
-    .search-bar { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+    .search-bar { margin-bottom: 0.75rem; }
     .search-bar span { flex: 1; }
     /* .type-filter-select min-width and .text-center live in global styles.scss (#126). */
   `]

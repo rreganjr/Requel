@@ -36,7 +36,7 @@ import { DomainDraftStore } from './domain-draft-store';
     <div class="text">
       <button type="button" class="rq-item-link name" [attr.data-testid]="'draft-item-' + item().id" (click)="edit.emit()">{{ name() }}</button>
       @if (item().tags.includes('constraint')) { <app-chip label="constraint" tone="warning" /> }
-      @if (item().text) { <p class="description">{{ item().text }}</p> }
+      @if (item().text) { <p class="description rq-helper">{{ item().text }}</p> }
       @for (problem of problems(); track problem) { <p class="rq-field-error">{{ problem }}</p> }
     </div>
     <app-tag tone="neutral" [label]="type().label" />
@@ -49,8 +49,8 @@ import { DomainDraftStore } from './domain-draft-store';
     .icon { color: var(--p-primary-color); }
     .text { min-width: 0; overflow-wrap: anywhere; }
     app-chip { margin-left: var(--rq-space-2); }
-    .name { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--rq-font-weight-bold); text-align: left; cursor: pointer; }
-    .description { margin: 0; color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm);
+    .name { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--rq-font-weight-semibold); text-align: left; cursor: pointer; }
+    .description { margin: 0;
       display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     @media (max-width: 40rem) {
       :host { grid-template-columns: auto minmax(0, 1fr) auto; }

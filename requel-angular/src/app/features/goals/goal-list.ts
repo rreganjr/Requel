@@ -47,6 +47,7 @@ import { DiagramDto } from '../../models/diagram';
   standalone: true,
   imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, SelectModule, FormsModule, AppChipComponent,
             ListViewToggleComponent, DiagramComponent],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Goals" layout="open" [fill]="true" [showSearch]="false">
       <app-list-view-toggle actions [options]="viewOptions" [(value)]="view"
@@ -73,7 +74,7 @@ import { DiagramDto } from '../../models/diagram';
                       emptyTitle="No goals yet" emptyMessage="Capture the objectives this project needs to meet."
                       emptyIcon="pi-flag" emptyActionLabel="New goal" [showEmptyAction]="canEdit()"
                       (emptyAction)="onNewGoal()">
-        <div toolbarActions class="goal-toolbar-actions">
+        <div toolbarActions class="rq-row-wrap">
           <app-review-filter [(value)]="reviewFilter" />
           <p-select [options]="tagFilterOptions()" [ngModel]="selectedTagId()"
                     (ngModelChange)="chooseTag($event)"
@@ -94,10 +95,6 @@ import { DiagramDto } from '../../models/diagram';
     <ng-template #reviewCell let-g><app-review-cell [review]="g.review" /></ng-template>
   `,
   styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .goal-toolbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
     .tag-filter { min-width: 10rem; }
     .chips { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
     .goal-list-graph { flex: 1 1 auto; min-height: 0; padding: var(--rq-space-4); overflow: auto; }

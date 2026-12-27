@@ -78,7 +78,7 @@ const FAILED = "Your password wasn't changed. Try again in a few minutes.";
         </app-field>
 
         <!-- Neither way out while it saves: the answer brings a new session and opens the dashboard. -->
-        <div class="actions">
+        <div class="actions rq-row-wrap rq-between rq-gap-3">
           @if (required) {
             <button type="button" class="rq-action-link" data-testid="change-password-sign-out" [disabled]="saving()"
                     (click)="onSignOut()">Sign out</button>
@@ -95,8 +95,7 @@ const FAILED = "Your password wasn't changed. Try again in a few minutes.";
   styles: [`
     app-submit-error:has(*) { margin-bottom: var(--rq-space-2); }
     input { width: 100%; }
-    .actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-3);
-      margin-top: var(--rq-space-3); }
+    .actions { margin-top: var(--rq-space-3); }
     .actions button:disabled { opacity: 0.6; cursor: default; text-decoration: none; }
   `],
 })

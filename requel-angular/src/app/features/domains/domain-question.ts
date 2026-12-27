@@ -37,33 +37,33 @@ import { issueSeverityTone } from '../../shared/severity';
   imports: [AppChipComponent, AppTagComponent],
   template: `
     <div class="question" [class.follow-up]="followUp()" [attr.data-testid]="'domain-question-' + question().id">
-      @if (followUp()) { <p class="label">Follow-up question</p> }
-      <div class="head">
+      @if (followUp()) { <p class="label rq-label">Follow-up question</p> }
+      <div class="head rq-row-wrap">
         @if (followUp()) { <p class="rq-subheading">{{ question().text }}</p> }
         @else { <h3 class="rq-heading">{{ question().text }}</h3> }
         <app-tag [label]="severity()" [tone]="tone()" />
       </div>
       @if (question().openText) {
-        <p class="nothing" [attr.data-testid]="'domain-question-' + question().id + '-open-text'">Answered in your own words.
+        <p class="rq-quiet" [attr.data-testid]="'domain-question-' + question().id + '-open-text'">Answered in your own words.
           @if (question().fills) { The answer can name a stakeholder to add. }</p>
       } @else {
-      <ul class="answers">
+      <ul class="answers rq-plain-list">
         @for (option of question().options; track option.id) {
           <li [attr.data-testid]="'domain-option-' + option.id">
-            <button type="button" class="answer" [attr.aria-expanded]="isOpen(option)"
+            <button type="button" class="answer rq-row rq-between rq-gap-3 rq-focus-inset rq-item-name" [attr.aria-expanded]="isOpen(option)"
                     [attr.aria-controls]="isOpen(option) ? panelId(option) : null" (click)="toggle(option)">
               <span>{{ option.text }}</span>
               <i class="pi" [class.pi-chevron-up]="isOpen(option)" [class.pi-chevron-down]="!isOpen(option)" aria-hidden="true"></i>
             </button>
             @if (isOpen(option)) {
-              <div class="effects" [id]="panelId(option)">
+              <div class="effects rq-stack" [id]="panelId(option)">
                 @if (adds(option); as items) {
                   @if (items.length > 0) {
-                    <p class="label" [id]="panelId(option) + '-adds'">Adds</p>
-                    <ul class="adds" [attr.aria-labelledby]="panelId(option) + '-adds'"
+                    <p class="label rq-label" [id]="panelId(option) + '-adds'">Adds</p>
+                    <ul class="adds rq-plain-list" [attr.aria-labelledby]="panelId(option) + '-adds'"
                         [attr.data-testid]="'domain-option-' + option.id + '-adds'">
                       @for (item of items; track item.key) {
-                        <li>{{ item.name }} <span class="type">{{ item.type }}</span>
+                        <li>{{ item.name }} <span class="type rq-quiet">{{ item.type }}</span>
                           @for (tag of item.tags; track tag) {
                             <app-chip [label]="tag" [tone]="tag === 'constraint' ? 'warning' : 'neutral'" />
                           }
@@ -71,7 +71,7 @@ import { issueSeverityTone } from '../../shared/severity';
                       }
                     </ul>
                   } @else {
-                    <p class="nothing">{{ option.questions.length > 0 ? 'Adds no items.' : 'Adds nothing.' }}</p>
+                    <p class="rq-quiet">{{ option.questions.length > 0 ? 'Adds no items.' : 'Adds nothing.' }}</p>
                   }
                 }
                 @for (raised of option.questions; track raised.id) {
@@ -88,24 +88,21 @@ import { issueSeverityTone } from '../../shared/severity';
   styles: [`
     :host { display: block; min-width: 0; }
     p, ul { margin: 0; }
-    ul { padding: 0; list-style: none; }
-    .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3);
+    .head { gap: var(--rq-space-2) var(--rq-space-3);
       margin-bottom: var(--rq-space-3); overflow-wrap: anywhere; }
     .answers { border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-lg); overflow: hidden; }
     .answers > li + li { border-top: 1px solid var(--rq-card-border); }
-    .answer { display: flex; justify-content: space-between; align-items: center; gap: var(--rq-space-3); width: 100%;
+    .answer { width: 100%;
       min-height: 2.75rem; padding: var(--rq-space-2) var(--rq-space-4); border: 0; background: none; font: inherit;
-      font-weight: var(--rq-font-weight-bold); text-align: left; overflow-wrap: anywhere; color: var(--p-text-color);
+      text-align: left; color: var(--p-text-color);
       cursor: pointer; }
     .answer:hover, .answer[aria-expanded='true'] { background: var(--rq-tint-bg); }
     .answer[aria-expanded='true'] { color: var(--p-primary-color); }
-    .answer:focus-visible { outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color); outline-offset: -2px; }
-    .answer .pi { flex: none; font-size: 0.85em; }
-    .effects { display: flex; flex-direction: column; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-4); }
-    .label { font-weight: var(--rq-font-weight-bold); }
+    .answer .pi { flex: none; font-size: var(--rq-icon-sm); }
+    .effects { padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-4); }
     .adds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
       gap: var(--rq-space-1) var(--rq-space-4); overflow-wrap: anywhere; }
-    .type, .nothing, .follow-up > .label { color: var(--p-text-secondary-color); }
+    .follow-up > .label { color: var(--rq-text-muted-color); }
     .type { margin-left: var(--rq-space-1); }
     .follow-up { margin-top: var(--rq-space-2); padding-top: var(--rq-space-3); border-top: 1px solid var(--rq-card-border); }
   `],

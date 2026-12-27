@@ -42,7 +42,7 @@ import { DefinitionListComponent } from './definition-list';
          data-testid="organization-definitions-back">
         <i class="pi pi-arrow-left" aria-hidden="true"></i> Organizations
       </a>
-      <p summary class="rq-display-text" data-testid="definitions-organization">
+      <p summary class="rq-lead" data-testid="definitions-organization">
         The definitions every project in {{ name() }} starts from. A project can still customize or switch off each one.
       </p>
       <a actions class="p-button" [routerLink]="newDefinition()" data-testid="definitions-new">

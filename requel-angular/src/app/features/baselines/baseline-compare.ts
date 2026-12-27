@@ -93,13 +93,13 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
         @for (group of groups(); track group.type) {
           <section class="group" [attr.aria-labelledby]="'compare-' + group.type"
                    [attr.data-testid]="'compare-group-' + group.type">
-            <h2 class="group-title" [id]="'compare-' + group.type">
-              {{ group.label }} <span class="count">{{ group.changes.length }}</span>
+            <h2 class="group-title rq-subheading" [id]="'compare-' + group.type">
+              {{ group.label }} <span class="count rq-quiet">{{ group.changes.length }}</span>
             </h2>
-            <ul class="changes">
+            <ul class="rq-stack rq-gap-3 rq-plain-list">
               @for (c of group.changes; track c.type + c.id) {
                 <li class="change" data-testid="compare-change" [attr.data-change]="c.change">
-                  <div class="change-head">
+                  <div class="rq-row-wrap">
                     <app-tag [tone]="changeTag(c).tone" [label]="changeTag(c).label" />
                     @if (c.change !== 'REMOVED' && link(c.type, c.id, c.entityKey); as l) {
                       <a [routerLink]="l" data-testid="compare-entity-link">{{ c.name }}</a>
@@ -108,7 +108,7 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
                     }
                   </div>
                   @if (c.nameDiff.length) {
-                    <p class="diff"><span class="what">Name:</span>
+                    <p class="diff"><span class="what rq-quiet">Name:</span>
                       @for (s of c.nameDiff; track $index) {
                         @switch (s.op) {
                           @case ('ADDED') { <ins data-testid="diff-added"><span class="rq-visually-hidden">added: </span>{{ s.text }}</ins> }
@@ -119,7 +119,7 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
                     </p>
                   }
                   @if (c.textDiff.length) {
-                    <p class="diff" data-testid="compare-text-diff"><span class="what">Text:</span>
+                    <p class="diff" data-testid="compare-text-diff"><span class="what rq-quiet">Text:</span>
                       @for (s of c.textDiff; track $index) {
                         @switch (s.op) {
                           @case ('ADDED') { <ins data-testid="diff-added"><span class="rq-visually-hidden">added: </span>{{ s.text }}</ins> }
@@ -130,14 +130,14 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
                     </p>
                   }
                   @if (c.linksAdded.length) {
-                    <p class="links"><span class="what">Linked:</span>
+                    <p class="links"><span class="what rq-quiet">Linked:</span>
                       @for (r of c.linksAdded; track r.entityType + r.id; let last = $last) {
                         {{ refLabel(r) }}@if (!last) {, }
                       }
                     </p>
                   }
                   @if (c.linksRemoved.length) {
-                    <p class="links"><span class="what">Unlinked:</span>
+                    <p class="links"><span class="what rq-quiet">Unlinked:</span>
                       @for (r of c.linksRemoved; track r.entityType + r.id; let last = $last) {
                         {{ refLabel(r) }}@if (!last) {, }
                       }
@@ -145,7 +145,7 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
                   }
                   @if (c.reviewStatusTo) {
                     <p class="review" data-testid="compare-review">
-                      <span class="what">Review:</span> {{ review(c.reviewStatusFrom) }} &rarr; {{ review(c.reviewStatusTo) }}
+                      <span class="what rq-quiet">Review:</span> {{ review(c.reviewStatusFrom) }} &rarr; {{ review(c.reviewStatusTo) }}
                     </p>
                   }
                 </li>
@@ -156,16 +156,16 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
 
         @if (d.issues.length) {
           <section class="group" aria-labelledby="compare-issues" data-testid="compare-group-issues">
-            <h2 class="group-title" id="compare-issues">Issues <span class="count">{{ d.issues.length }}</span></h2>
-            <ul class="changes">
+            <h2 class="group-title rq-subheading" id="compare-issues">Issues <span class="count rq-quiet">{{ d.issues.length }}</span></h2>
+            <ul class="rq-stack rq-gap-3 rq-plain-list">
               @for (i of d.issues; track i.id) {
                 <li class="change" data-testid="compare-issue" [attr.data-change]="i.change">
-                  <div class="change-head">
+                  <div class="rq-row-wrap">
                     <app-tag [tone]="issueTag(i.change).tone" [label]="issueTag(i.change).label" />
                     <span>{{ i.text }}</span>
                   </div>
                   @if (i.on.length) {
-                    <p class="links"><span class="what">On:</span>
+                    <p class="links"><span class="what rq-quiet">On:</span>
                       @for (r of i.on; track r.entityType + r.id; let last = $last) {
                         @if (link(r.entityType, r.id, r.entityKey); as l) {
                           <a [routerLink]="l" [queryParams]="notesParams(r.entityType)">{{ r.name }}</a>
@@ -188,13 +188,11 @@ const ISSUE_TAGS: Record<IssueChange, { label: string; tone: Tone }> = {
     .sides { margin: 0 0 var(--rq-space-4); }
     .gone-link { margin: 0; text-align: center; }
     .group + .group { margin-top: var(--rq-space-5, 1.5rem); }
-    .group-title { font-size: var(--rq-font-size-lg); margin: 0 0 var(--rq-space-2); }
-    .count { color: var(--p-text-secondary-color); font-weight: normal; }
-    .changes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--rq-space-3); }
+    .group-title { margin: 0 0 var(--rq-space-2); }
+    .count { font-weight: var(--rq-font-weight-normal); }
     .change { border-left: 3px solid var(--p-content-border-color); padding-left: var(--rq-space-3); }
-    .change-head { display: flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
     .diff, .links, .review { margin: var(--rq-space-1) 0 0; line-height: 1.6; }
-    .what { color: var(--p-text-secondary-color); margin-right: var(--rq-space-1); }
+    .what { margin-right: var(--rq-space-1); }
     ins { text-decoration: none; background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg); padding: 0 0.15em; border-radius: 3px; }
     del { background: var(--rq-tag-danger-bg); color: var(--rq-tag-danger-fg); padding: 0 0.15em; border-radius: 3px; }
   `],

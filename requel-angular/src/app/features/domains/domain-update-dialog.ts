@@ -42,13 +42,13 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
     <p-dialog [visible]="true" (visibleChange)="!$event && cancel()" [modal]="true" [closable]="!working()"
               [closeOnEscape]="false" [focusOnShow]="true" [header]="'Update ' + domain().name" closeAriaLabel="Close"
               [style]="{ width: '36rem' }" [breakpoints]="{ '640px': '95vw' }">
-      <div class="review" data-testid="domain-update-dialog">
-        <p class="project">{{ projectName() }}</p>
+      <div class="review rq-stack rq-gap-3" data-testid="domain-update-dialog">
+        <p class="rq-quiet">{{ projectName() }}</p>
         <app-submit-error [message]="error()" testid="domain-update-error" />
-        <p class="rq-strip versions" data-testid="domain-update-versions">Version {{ domain().version }}
+        <p class="rq-strip versions rq-row-wrap" data-testid="domain-update-versions">Version {{ domain().version }}
           <i class="pi pi-arrow-right" aria-hidden="true"></i><span class="rq-visually-hidden">to</span>
           Version {{ available() }}</p>
-        <ul>
+        <ul class="rq-quiet">
           <li>Adds missing starter items and links or fills gaps in matching items. What you wrote stays as it is.</li>
           <li>New questions and any scenario differences appear in Open Issues.</li>
         </ul>
@@ -62,12 +62,10 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
     </p-dialog>
   `,
   styles: [`
-    .review { display: flex; flex-direction: column; gap: var(--rq-space-3); overflow-wrap: anywhere; }
+    .review { overflow-wrap: anywhere; }
     p, ul { margin: 0; }
     ul { padding-left: 1.25rem; }
-    .project, ul { color: var(--p-text-secondary-color); }
-    .versions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2);
-      font-weight: var(--rq-font-weight-bold); color: var(--p-primary-color); }
+    .versions { font-weight: var(--rq-font-weight-bold); color: var(--p-primary-color); }
   `],
 })
 export class DomainUpdateDialogComponent {

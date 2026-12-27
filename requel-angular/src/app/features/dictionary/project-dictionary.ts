@@ -81,13 +81,13 @@ class DictionaryList<T> {
         @for (t of tabs(); track t.key) {
           <a [routerLink]="[]" [queryParams]="t.params" [attr.aria-current]="tab() === t.key ? 'page' : null"
              [attr.data-testid]="'dictionary-tab-' + t.key">{{ t.label }}
-            @if (t.count !== null) { <span class="rq-tab-count">{{ t.count }}</span> }</a>
+            @if (t.count !== null) { <span class="rq-count">{{ t.count }}</span> }</a>
         }
       </nav>
       <!-- Tracked by project, so that opening another one starts its forms again. -->
       @for (project of projects(); track project.name) {
         @if (tab() === 'words') {
-          <p class="scope" data-testid="dictionary-scope">Words the spell checker accepts in {{ project.name }}, in addition to the standard dictionaries.</p>
+          <p class="scope rq-quiet" data-testid="dictionary-scope">Words the spell checker accepts in {{ project.name }}, in addition to the standard dictionaries.</p>
           <app-submit-error [message]="words.failure()" testid="project-dictionary-failure" />
           <app-dictionary-word-list [list]="wordsList" [words]="permitted() ? words.items() : []" [loading]="words.loading() || !permitted()"
                                     [loadError]="words.error()" [canAdd]="canEdit()" [canRemove]="canEdit()" [adding]="adding()"
@@ -96,7 +96,7 @@ class DictionaryList<T> {
                                     emptyMessage="Words added here, or by resolving an 'Add to Dictionary' issue, appear in this list."
                                     (add)="addWord($event)" (remove)="removeWord($event)" (retry)="loadWords(true)" />
         } @else {
-          <p class="scope" data-testid="dictionary-scope">Each finding is ignored on the item and field shown, and a glossary term in the
+          <p class="scope rq-quiet" data-testid="dictionary-scope">Each finding is ignored on the item and field shown, and a glossary term in the
             whole project. Stop ignoring one to have the item checked again.</p>
           <app-submit-error [message]="ignored.failure()" testid="ignored-findings-failure" />
           <app-ignored-finding-list [list]="ignoredList" [findings]="permitted() ? ignored.items() : []" [loading]="ignored.loading() || !permitted()"
@@ -110,7 +110,7 @@ class DictionaryList<T> {
   styles: [`
     :host { display: block; }
     .rq-tabs { margin-top: 0; margin-bottom: var(--rq-space-4); }
-    .scope { max-width: 75ch; margin: 0 0 var(--rq-space-4); color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .scope { max-width: 75ch; margin: 0 0 var(--rq-space-4); overflow-wrap: anywhere; }
     app-submit-error:has(*) { margin-bottom: var(--rq-space-4); }
   `]
 })

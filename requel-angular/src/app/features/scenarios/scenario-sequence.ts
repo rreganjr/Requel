@@ -69,10 +69,10 @@ interface UseRead {
     <section class="rq-panel sequence" [attr.aria-busy]="steps() === null && !usageFailed() ? true : null" [attr.aria-label]="heading() ? null : 'Step sequence'"
              [attr.aria-labelledby]="heading() ? 'step-sequence-title' : null" data-testid="scenario-sequence">
       @if (heading() || canEdit()) {
-        <header class="sequence-head">
+        <header class="sequence-head rq-row-wrap rq-between rq-gap-3">
           @if (heading()) { <h2 id="step-sequence-title" class="rq-subheading">Step sequence</h2> }
           @if (canEdit()) {
-            <div class="sequence-actions">
+            <div class="sequence-actions rq-wrap">
               <p-button label="Add sub-scenario" icon="pi pi-sitemap" severity="secondary" [outlined]="true"
                         data-testid="scenario-add-sub" (onClick)="addingScenario.set(true)" />
               <p-button label="Add step" icon="pi pi-plus" data-testid="scenario-add-step" (onClick)="startAdd(rows().length)" />
@@ -81,7 +81,7 @@ interface UseRead {
         </header>
       }
       @for (problem of problems(); track problem.row.uid) {
-        <div class="problem" role="alert" data-testid="scenario-copy-problem">
+        <div class="problem rq-row-wrap rq-between rq-gap-3" role="alert" data-testid="scenario-copy-problem">
           <p>
             @if (problem.why === 'gone') {
               Someone took <strong>{{ problem.original }}</strong> out of this scenario, so
@@ -90,7 +90,7 @@ interface UseRead {
               No other scenario uses <strong>{{ problem.original }}</strong> any more, so using a copy here would delete it.
             }
           </p>
-          <div class="problem-actions">
+          <div class="rq-wrap">
             <p-button [label]="problem.why === 'gone' ? 'Cancel the copy' : 'Keep ' + problem.original" size="small" severity="secondary"
                       [outlined]="true" data-testid="scenario-copy-cancel" (onClick)="cancelCopy(problem.row)" />
             <p-button label="Reload the scenario" size="small" severity="secondary" [outlined]="true"
@@ -105,11 +105,11 @@ interface UseRead {
       <div cdkDropList class="rows" role="list" aria-label="Steps" data-testid="scenario-step-list" [cdkDropListDisabled]="!canEdit()"
            (cdkDropListDropped)="onDrop($event)">
         @for (row of rows(); track row.uid; let i = $index) {
-          <div cdkDrag role="listitem" class="row" tabindex="-1" data-testid="scenario-step-row" [attr.data-uid]="row.uid"
+          <div cdkDrag role="listitem" class="row rq-focus-inset" tabindex="-1" data-testid="scenario-step-row" [attr.data-uid]="row.uid"
                [class.row-open]="isOpen(row) || isOpened(row)">
-            <div class="row-line">
+            <div class="row-line rq-row rq-gap-3">
               @if (canEdit()) {
-                <button type="button" cdkDragHandle class="handle" data-testid="scenario-step-drag-handle"
+                <button type="button" cdkDragHandle class="handle rq-quiet" data-testid="scenario-step-drag-handle"
                         [attr.aria-label]="'Move step ' + (i + 1) + ', ' + actionOf(row) + ', with the arrow keys'"
                         (keydown.arrowUp)="$event.preventDefault(); move(row, -1, 'handle')"
                         (keydown.arrowDown)="$event.preventDefault(); move(row, 1, 'handle')">
@@ -118,21 +118,21 @@ interface UseRead {
               }
               <span class="number" aria-hidden="true">{{ i + 1 }}</span>
               <span class="text">
-                @if (actor(row); as who) { <span class="actor" data-testid="scenario-step-actor">{{ who }}</span> }
+                @if (actor(row); as who) { <span class="rq-helper" data-testid="scenario-step-actor">{{ who }}</span> }
                 @if (row.isScenario) {
-                  <a class="rq-item-link name" data-testid="scenario-step-link" [routerLink]="pageLink(row)" [state]="listState">
+                  <a class="rq-item-link name rq-item-name" data-testid="scenario-step-link" [routerLink]="pageLink(row)" [state]="listState">
                     <i class="pi pi-sitemap" aria-hidden="true"></i> {{ actionOf(row) }}</a>
                 } @else if (canEdit() && others(row) === 0) {
-                  <button type="button" class="name name-button" data-testid="scenario-step-name" data-focus="name"
+                  <button type="button" class="name name-button rq-item-name" data-testid="scenario-step-name" data-focus="name"
                           [attr.aria-label]="'Edit step ' + (i + 1) + ', ' + actionOf(row)" (click)="startEdit(row)">{{ actionOf(row) }}</button>
                 } @else if (!canEdit() && row.stepId !== null) {
-                  <a class="rq-item-link name" data-testid="scenario-step-name" data-focus="name" [routerLink]="pageLink(row)"
+                  <a class="rq-item-link name rq-item-name" data-testid="scenario-step-name" data-focus="name" [routerLink]="pageLink(row)"
                      [queryParams]="stepParams()" [state]="listState">{{ actionOf(row) }}</a>
                 } @else {
-                  <span class="name" data-testid="scenario-step-name">{{ actionOf(row) }}</span>
+                  <span class="name rq-item-name" data-testid="scenario-step-name">{{ actionOf(row) }}</span>
                 }
               </span>
-              <span class="facts">
+              <span class="facts rq-row rq-end">
                 @if (note(row); as label) { <app-tag tone="neutral" [label]="label" data-testid="scenario-step-note" /> }
                 @if (row.isScenario) { <app-tag tone="neutral" [label]="row.content.type" /> }
                 @if (row.key) { <code class="rq-key" data-testid="scenario-step-key">{{ row.key }}</code> }
@@ -144,7 +144,7 @@ interface UseRead {
                   </a>
                 }
                 @if (others(row); as n) {
-                  <button type="button" class="shared" data-testid="scenario-step-shared" data-focus="shared" [attr.aria-expanded]="isOpen(row)"
+                  <button type="button" class="shared rq-label" data-testid="scenario-step-shared" data-focus="shared" [attr.aria-expanded]="isOpen(row)"
                           [attr.aria-controls]="isOpen(row) ? 'step-use-' + row.uid : null"
                           [attr.aria-label]="'Step ' + (i + 1) + ', ' + actionOf(row) + ': shared, ' + (n + 1) + ' scenarios'"
                           (click)="toggle(row)">
@@ -160,12 +160,12 @@ interface UseRead {
               }
             </div>
             @if (isOpen(row)) {
-              <div class="use" [id]="'step-use-' + row.uid" data-testid="scenario-step-use">
+              <div class="use rq-row-wrap rq-between rq-gap-3" [id]="'step-use-' + row.uid" data-testid="scenario-step-use">
                 <div class="use-text">
-                  <h3 class="use-title">Where it's used</h3>
+                  <h3 class="use-title rq-item-name">Where it's used</h3>
                   @switch (use(row)?.state) {
                     @case ('ready') {
-                      <p data-testid="scenario-step-used-in">
+                      <p class="rq-quiet" data-testid="scenario-step-used-in">
                         @for (s of usedIn(row); track s.name; let last = $last; let count = $count; let at = $index) {
                           @if (s.link) { <a class="rq-item-link" [routerLink]="s.link">{{ s.name }}</a> } @else { <span>{{ s.name }}</span> }{{
                             last ? '' : at === count - 2 ? ' and ' : ', ' }}
@@ -173,14 +173,14 @@ interface UseRead {
                       </p>
                     }
                     @case ('failed') {
-                      <p>Could not load the scenarios that use it.
+                      <p class="rq-quiet">Could not load the scenarios that use it.
                         <button type="button" class="rq-action-link" data-testid="scenario-step-use-retry" (click)="readUse(row)">Try again</button></p>
                     }
-                    @default { <p role="status">Loading…</p> }
+                    @default { <p class="rq-quiet" role="status">Loading…</p> }
                   }
                 </div>
                 @if (canEdit()) {
-                  <div class="use-actions">
+                  <div class="use-actions rq-wrap">
                     <p-button label="Use a copy here" icon="pi pi-copy" severity="secondary" [outlined]="true" data-testid="scenario-step-copy"
                               [disabled]="use(row)?.state !== 'ready'" (onClick)="startCopy(row)" />
                     <a class="p-button p-component" [routerLink]="pageLink(row)" [queryParams]="stepParams()" [state]="listState"
@@ -193,11 +193,11 @@ interface UseRead {
             <div *cdkDragPlaceholder class="placeholder"></div>
           </div>
         } @empty {
-          <p class="empty" data-testid="scenario-no-steps">No steps yet.</p>
+          <p class="empty rq-quiet" data-testid="scenario-no-steps">No steps yet.</p>
         }
       </div>
       @if (dirty()) {
-        <p class="unsaved" role="status" data-testid="scenario-steps-unsaved">
+        <p class="unsaved rq-helper" role="status" data-testid="scenario-steps-unsaved">
           {{ heading() ? 'The steps have unsaved changes. Save the scenario to apply them.' : 'Press Done to save these steps.' }}
         </p>
       }
@@ -217,52 +217,42 @@ interface UseRead {
   `,
   styles: [`
     :host { display: block; }
-    .sequence-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-3);
-      padding: var(--rq-space-4); border-bottom: 1px solid var(--rq-card-border); }
-    .sequence-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-left: auto; }
+    .sequence-head { padding: var(--rq-space-4); border-bottom: 1px solid var(--rq-card-border); }
+    .sequence-actions { margin-left: auto; }
     .row { background: var(--rq-card-bg); border-left: 3px solid transparent; }
     .row:not(:last-child) { border-bottom: 1px solid var(--rq-card-border); }
-    .row:focus { outline: none; }
-    .row:focus-visible { outline: 2px solid var(--p-focus-ring-color); outline-offset: -2px; }
+    .row:focus:not(:focus-visible) { outline: none; }
     .row-open { background: var(--rq-tint-bg); border-left-color: var(--p-primary-color); }
-    .row-line { display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-3) var(--rq-space-3); }
+    .row-line { padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-3) var(--rq-space-3); }
     .handle { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: var(--rq-target-min);
       min-height: var(--rq-target-min); padding: 0; border: 0; border-radius: var(--rq-radius-sm); background: none;
-      color: var(--p-text-secondary-color); cursor: grab; touch-action: none; }
+      cursor: grab; touch-action: none; }
     .handle:active { cursor: grabbing; }
-    .handle:focus-visible, .name-button:focus-visible, .shared:focus-visible { outline: 2px solid var(--p-focus-ring-color); outline-offset: 2px; }
     .number { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%;
       background: var(--rq-tag-neutral-bg); color: var(--rq-tag-neutral-fg); font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-bold); }
     .text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
-    .actor { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
-    .name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
     .name-button { padding: 0; border: 0; border-radius: var(--rq-radius-sm); background: none; font: inherit; font-weight: var(--rq-font-weight-semibold);
       color: inherit; text-align: left; cursor: pointer; }
     .name-button:hover { color: var(--p-primary-color); text-decoration: underline; }
-    .facts { display: flex; align-items: center; justify-content: flex-end; gap: var(--rq-space-2); }
     .issues { display: inline-flex; align-items: center; justify-content: center; min-width: var(--rq-target-min); min-height: var(--rq-target-min); }
     .issues.tone-danger { color: var(--rq-tag-danger-fg); }
     .issues.tone-warning { color: var(--rq-tag-warning-fg); }
     .issues.tone-info, .issues.tone-neutral { color: var(--rq-tag-info-fg); }
     .shared { display: inline-flex; align-items: center; gap: var(--rq-space-2); min-height: 2.25rem; padding: 0 var(--rq-space-3);
       border: 1px solid var(--rq-tag-info-border); border-radius: var(--rq-radius-md); background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg);
-      font: inherit; font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); white-space: nowrap; cursor: pointer; }
-    .shared .pi { font-size: 0.9em; }
-    .use { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-3);
-      padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-4) 5.6rem; border-top: 1px solid var(--rq-card-border); }
+      font-family: inherit; white-space: nowrap; cursor: pointer; }
+    .shared .pi { font-size: var(--rq-icon-sm); }
+    .use { padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-4) 5.6rem; border-top: 1px solid var(--rq-card-border); }
     .use-text { flex: 1 1 16rem; min-width: 0; }
-    .use-title { margin: 0 0 var(--rq-space-1); font-size: var(--rq-text-body-size); font-weight: var(--rq-font-weight-semibold); }
-    .use p { margin: 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .use-title { margin: 0 0 var(--rq-space-1); }
+    .use p { margin: 0; overflow-wrap: anywhere; }
     /* The secondary grey is under AA on the open row's tint. */
-    .use-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); --p-button-outlined-secondary-color: var(--p-text-color); }
-    .problem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-3);
-      padding: var(--rq-space-3) var(--rq-space-4); background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg); }
+    .use-actions { --p-button-outlined-secondary-color: var(--p-text-color); }
+    .problem { padding: var(--rq-space-3) var(--rq-space-4); background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg); }
     .problem p { flex: 1 1 18rem; margin: 0; overflow-wrap: anywhere; }
-    .problem-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
     .usage-error { display: block; margin: var(--rq-space-3) var(--rq-space-4); }
-    .empty { margin: 0; padding: var(--rq-space-6) var(--rq-space-4); color: var(--p-text-secondary-color); }
-    .unsaved { margin: 0; padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); font-size: var(--rq-font-size-sm);
-      color: var(--p-text-secondary-color); }
+    .empty { margin: 0; padding: var(--rq-space-6) var(--rq-space-4); }
+    .unsaved { margin: 0; padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
     .placeholder { height: 4rem; border: 2px dashed var(--rq-drop-target-border); background: var(--rq-drop-target-bg); }
     .row.cdk-drag-animating, .rows.cdk-drop-list-dragging .row:not(.cdk-drag-placeholder) { transition: transform 200ms cubic-bezier(0, 0, 0.2, 1); }
     /* A button takes the notice's own colour: the secondary grey is under AA on it. */

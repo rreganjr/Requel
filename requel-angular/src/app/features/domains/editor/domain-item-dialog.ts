@@ -64,7 +64,7 @@ interface Choice { label: string; value: string }
     <p-dialog [visible]="true" (visibleChange)="!$event && cancelled.emit()" [modal]="true" [focusOnShow]="true" appendTo="body"
               [header]="title()" closeAriaLabel="Close" [style]="{ width: '44rem' }" [breakpoints]="{ '760px': '96vw' }">
       <form id="domain-item-form" [formGroup]="form" (ngSubmit)="save()" data-testid="draft-item-dialog">
-        <p class="note" data-testid="draft-item-note"><i class="pi pi-info-circle" aria-hidden="true"></i> {{ note() }}</p>
+        <p class="note rq-quiet" data-testid="draft-item-note"><i class="pi pi-info-circle" aria-hidden="true"></i> {{ note() }}</p>
         @if (!item()) {
           <app-field label="Type" controlId="draftItemType" [stacked]="true" [divider]="false">
             <p-select appFieldControl inputId="draftItemType" [options]="types" optionLabel="label" optionValue="type" appendTo="body"
@@ -95,12 +95,12 @@ interface Choice { label: string; value: string }
 
         @switch (kindOf()) {
           @case ('GOAL') {
-            <label class="check"><input type="checkbox" formControlName="constraint" data-testid="draft-item-constraint" />
+            <label class="check rq-row"><input type="checkbox" formControlName="constraint" data-testid="draft-item-constraint" />
               This goal is a constraint the project has to respect</label>
             @if (item() && relations().length > 0) {
               <div data-testid="draft-item-relations">
                 <p class="rq-label">Relations to other goals</p>
-                <ul>
+                <ul class="rq-plain-list">
                   @for (relation of relations(); track $index) {
                     <li>{{ relationLabel(relation.type) }} {{ nameOf(relation.goal) }}
                       <p-button icon="pi pi-times" severity="secondary" [text]="true" [rounded]="true"
@@ -182,7 +182,7 @@ interface Choice { label: string; value: string }
           </app-field>
         }
         @if (kindOf() === 'SOLUTION_ELEMENT' && value().kind === 'SYSTEM') {
-          <label class="check"><input type="checkbox" formControlName="external" /> Someone else runs this system</label>
+          <label class="check rq-row"><input type="checkbox" formControlName="external" /> Someone else runs this system</label>
         }
         @if (has('actors')) { <app-domain-links label="Actors" [options]="others('ACTOR')" [(value)]="actors" testid="draft-item-actors" /> }
         @if (has('goals')) { <app-domain-links label="Goals" [options]="others('GOAL')" [(value)]="goals" testid="draft-item-goals" /> }
@@ -207,13 +207,11 @@ interface Choice { label: string; value: string }
   styles: [`
     form { display: grid; gap: var(--rq-space-2); grid-template-columns: minmax(0, 1fr); }
     p, ul { margin: 0; }
-    ul { padding: 0; list-style: none; }
-    .note { color: var(--p-text-secondary-color); }
     .note .pi { color: var(--p-primary-color); }
     .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0 var(--rq-space-4); align-items: start; }
     .pair.relation { gap: var(--rq-space-2); align-items: center; }
     input[pInputText], textarea, p-select { width: 100%; }
-    .check { display: flex; align-items: center; gap: var(--rq-space-2); min-height: 2.5rem; }
+    .check { min-height: 2.5rem; }
     .check input { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--p-primary-color); }
   `],
 })

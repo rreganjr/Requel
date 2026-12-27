@@ -36,8 +36,8 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
   standalone: true,
   imports: [ButtonModule],
   template: `
-    <div class="diagram" [class.framed]="framed()" [attr.data-testid]="testid()">
-      <div class="diagram-toolbar">
+    <div class="diagram rq-stack" [class.framed]="framed()" [attr.data-testid]="testid()">
+      <div class="diagram-toolbar rq-wrap rq-end rq-gap-1">
         <ng-content select="[toolbar]" />
         <p-button [label]="showSource() ? 'Hide source' : 'Show source'" icon="pi pi-code"
                   size="small" severity="secondary" [text]="true" [disabled]="!text()"
@@ -50,7 +50,7 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
         }
       </div>
       @if (busy()) {
-        <p class="diagram-status" role="status" data-testid="diagram-loading">Loading diagram…</p>
+        <p class="diagram-status rq-quiet" role="status" data-testid="diagram-loading">Loading diagram…</p>
       }
       @if (message(); as msg) {
         <div class="diagram-error" role="alert" data-testid="diagram-error">
@@ -67,9 +67,7 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
     </div>
   `,
   styles: [`
-    .diagram { display: flex; flex-direction: column; gap: 0.5rem; }
-    .diagram-toolbar { display: flex; gap: 0.25rem; justify-content: flex-end; flex-wrap: wrap; }
-    .diagram-status { margin: 0; color: var(--p-text-muted-color); }
+    .diagram-status { margin: 0; }
     .diagram-error { display: flex; gap: 0.5rem; align-items: baseline; color: var(--rq-tag-danger-fg); }
     .diagram-svg { overflow-x: auto; }
     .diagram-svg[hidden] { display: none; }
@@ -78,7 +76,7 @@ import { MERMAID_RENDERER } from './mermaid-renderer';
     .diagram-source {
       margin: 0; padding: 0.75rem; overflow-x: auto; max-height: 24rem;
       background: var(--p-content-hover-background); border-radius: var(--p-content-border-radius);
-      font-size: 0.85rem; white-space: pre;
+      font-size: var(--rq-font-size-sm); white-space: pre;
     }
     .framed { gap: 0; border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-md); overflow: hidden; }
     .framed .diagram-toolbar {

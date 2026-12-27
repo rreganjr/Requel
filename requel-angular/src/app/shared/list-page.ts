@@ -35,18 +35,18 @@ import { AppCardComponent } from './app-card';
   template: `
     <div class="list-page-wrap">
       <ng-content select="[before]" />
-      <div class="page-header">
-        <div [class.rq-display]="layout === 'open'">
+      <div class="page-header rq-row rq-between rq-gap-4">
+        <div>
           <app-page-header [title]="title" [eyebrow]="eyebrow" />
-          @if (description) { <p class="rq-display-text">{{ description }}</p> }
+          @if (description) { <p class="rq-lead">{{ description }}</p> }
           <ng-content select="[summary]" />
         </div>
-        <div class="page-actions">
+        <div class="page-actions rq-row">
           <ng-content select="[actions]" />
         </div>
       </div>
       @if (showSearch) {
-        <div class="list-toolbar">
+        <div class="list-toolbar rq-row">
           <p-iconfield>
             <p-inputicon styleClass="pi pi-search" />
             <input pInputText [value]="searchText" [placeholder]="searchPlaceholder"
@@ -68,12 +68,9 @@ import { AppCardComponent } from './app-card';
   // action placement match across migrated list pages (Goals, Stories, …).
   styles: [`
     .page-header {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: var(--rq-space-4); margin-bottom: var(--rq-space-4);
+      margin-bottom: var(--rq-space-4);
     }
-    .page-actions { display: flex; align-items: center; gap: var(--rq-space-2); }
     .list-toolbar {
-      display: flex; align-items: center; gap: var(--rq-space-2);
       margin-bottom: var(--rq-space-4);
     }
     /* #632: the project pages' layout, with a large title and the content on the page itself. */

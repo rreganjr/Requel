@@ -34,7 +34,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
   imports: [ButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="rq-update-banner" role="status" [attr.data-testid]="testid">
+    <div class="rq-update-banner rq-row" role="status" [attr.data-testid]="testid">
       <i class="pi pi-info-circle rq-update-banner__icon" aria-hidden="true"></i>
       <span class="rq-update-banner__msg">{{ message }}</span>
       <span class="rq-update-banner__actions">
@@ -48,7 +48,7 @@ import { ButtonModule } from '@openng/optimus-ui/button';
   `,
   styles: [`
     .rq-update-banner {
-      display: flex; align-items: center; gap: var(--rq-space-2, 0.5rem);
+      gap: var(--rq-space-2, 0.5rem);
       padding: var(--rq-space-2, 0.5rem) var(--rq-space-3, 0.75rem);
       margin-bottom: var(--rq-space-3, 0.75rem);
       border: 1px solid var(--rq-tag-info-border);

@@ -62,8 +62,8 @@ function addedTo(issue: IssueDto): IssueDto {
   template: `
     <section #panel class="discussion" tabindex="-1" [id]="panelId()" [attr.aria-labelledby]="panelId() + '-title'"
              [attr.aria-busy]="state() === 'loading'" data-testid="issue-discussion">
-      <div class="head">
-        <h2 class="rq-subheading" [id]="panelId() + '-title'">
+      <div class="head rq-row-wrap rq-between">
+        <h2 class="rq-subheading rq-row" [id]="panelId() + '-title'">
           <i class="pi pi-comments" aria-hidden="true"></i> Discussion
         </h2>
         @if (route(); as link) {
@@ -83,11 +83,11 @@ function addedTo(issue: IssueDto): IssueDto {
         }
         @default {
           @if (detail(); as issue) {
-            <p class="context" data-testid="issue-discussion-context">{{ raisedBy(issue) }}</p>
-            @if (issue.stale) { <p class="context" data-testid="issue-discussion-stale">{{ staleText }}</p> }
+            <p class="context rq-quiet" data-testid="issue-discussion-context">{{ raisedBy(issue) }}</p>
+            @if (issue.stale) { <p class="context rq-quiet" data-testid="issue-discussion-stale">{{ staleText }}</p> }
             @if (otherSubjects(issue); as others) {
               @if (others.length) {
-                <p class="context" data-testid="issue-discussion-also-on">Also on:
+                <p class="context rq-quiet" data-testid="issue-discussion-also-on">Also on:
                   @for (s of others; track s.type + s.id; let last = $last) {
                     @if (subjectRoute(s); as link) {
                       <a class="rq-item-link" [routerLink]="link" [queryParams]="subjectParams(s)">{{ subjectName(s) }}</a>
@@ -117,21 +117,21 @@ function addedTo(issue: IssueDto): IssueDto {
 
     <ng-template #positions let-issue>
       @if (issue.positions.length) {
-        <ul class="positions">
+        <ul class="positions rq-plain-list">
           @for (position of issue.positions; track position.id) {
-            <li class="position" data-testid="issue-discussion-position">
-              <span class="kind">Position</span>
+            <li class="position rq-wrap" data-testid="issue-discussion-position">
+              <span class="kind rq-label rq-quiet">Position</span>
               <div class="said">
-                <p class="line"><span class="text strong">{{ position.text }}</span>
-                  @if (position.createdBy) { <span class="author">{{ position.createdBy }}</span> }</p>
+                <p class="line rq-wrap"><span class="text rq-item-name">{{ position.text }}</span>
+                  @if (position.createdBy) { <span class="author rq-quiet">{{ position.createdBy }}</span> }</p>
                 @if (position.arguments.length) {
-                  <ul class="arguments">
+                  <ul class="arguments rq-plain-list">
                     @for (argument of position.arguments; track argument.id) {
-                      <li class="line" data-testid="issue-discussion-argument">
+                      <li class="line rq-wrap" data-testid="issue-discussion-argument">
                         <app-tag [tone]="stanceTone(argument.supportLevel)" [icon]="stanceIcon(argument.supportLevel)"
                                  [label]="stance(argument.supportLevel)" />
                         <span class="text">{{ argument.text }}</span>
-                        @if (argument.createdBy) { <span class="author">{{ argument.createdBy }}</span> }
+                        @if (argument.createdBy) { <span class="author rq-quiet">{{ argument.createdBy }}</span> }
                       </li>
                     }
                   </ul>
@@ -141,7 +141,7 @@ function addedTo(issue: IssueDto): IssueDto {
           }
         </ul>
       } @else {
-        <p class="empty" data-testid="issue-discussion-empty">No positions yet.
+        <p class="empty rq-quiet" data-testid="issue-discussion-empty">No positions yet.
           @if (route()) { Open the {{ typeName() }} to add one or to resolve the issue. }</p>
       }
     </ng-template>
@@ -149,26 +149,23 @@ function addedTo(issue: IssueDto): IssueDto {
   styles: [`
     :host { display: block; }
     p, ul { margin: 0; }
-    ul { padding: 0; list-style: none; }
     .discussion { padding: var(--rq-space-2) 0 var(--rq-space-3); white-space: normal; }
-    .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-1) var(--rq-space-4); }
-    .head h2 { display: flex; align-items: center; gap: var(--rq-space-2); }
+    .head { gap: var(--rq-space-1) var(--rq-space-4); }
     .head h2 .pi { color: var(--p-primary-color); }
     app-loading-state, app-error-state { margin-top: var(--rq-space-2); }
-    .context, .empty { max-width: 80ch; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .context, .empty { max-width: 80ch; overflow-wrap: anywhere; }
     .positions, .empty { margin-top: var(--rq-space-3); }
-    .position { display: flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-4);
+    .position { gap: var(--rq-space-1) var(--rq-space-4);
       padding: var(--rq-space-2) var(--rq-space-3); background: var(--rq-card-bg);
       border: 1px solid var(--rq-card-border); border-left: 3px solid color-mix(in srgb, var(--p-primary-color) 45%, var(--rq-card-bg)); border-radius: var(--rq-radius-md); }
     .position + .position { margin-top: var(--rq-space-2); }
-    .kind { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); line-height: 1.6; }
+    .kind { line-height: 1.6; }
     .said { flex: 1 1 14rem; min-width: 0; }
-    .line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--rq-space-2); }
+    .line { align-items: baseline; gap: 0 var(--rq-space-2); }
     .arguments .line { margin-top: var(--rq-space-1); }
     /* The author wraps under the text on a phone rather than squeezing it. */
     .text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-    .strong { font-weight: var(--rq-font-weight-semibold); }
-    .author { color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .author { overflow-wrap: anywhere; }
   `],
 })
 export class IssueDiscussionComponent {

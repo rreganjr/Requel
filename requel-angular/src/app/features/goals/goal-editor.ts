@@ -106,7 +106,7 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
                          [projectName]="projectName" entityType="Goal" [entityId]="goalId" testid="goal-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="keepDraft()" (issueResolved)="onIssueResolved()"
-                         [display]="!isNew()" [tabs]="tabs()" [canEdit]="canEdit()">
+                         [tabs]="tabs()" [canEdit]="canEdit()">
         <ng-container ngProjectAs="[lead]">
           @if (!notFound()) {
             <a class="rq-action-link back-link" [routerLink]="listReturn.commands" [queryParams]="listReturn.queryParams"
@@ -195,7 +195,7 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
           <section class="rq-panel rq-form-panel" aria-labelledby="goalFormTitle" data-testid="goal-edit-form">
             <div class="rq-form-head">
               <h2 id="goalFormTitle" class="rq-subheading">Edit goal</h2>
-              <div class="form-actions">
+              <div class="form-actions rq-row-wrap">
                 <!-- #387: beside Save; disabled while there are unsaved changes. -->
                 <app-ai-review-button entityType="Goal" [entityId]="goalId" findingsPlace="under Notes & issues"
                                       [dirty]="hasUnsavedChanges()" />
@@ -203,7 +203,7 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
               </div>
             </div>
-            <div class="goal-form-body">
+            <div class="rq-form-body">
               <ng-container [ngTemplateOutlet]="detailsFields" [ngTemplateOutletContext]="{ stacked: true }" />
             </div>
             <app-tag-selector [strip]="true" [projectName]="projectName" entityType="Goal" [entityId]="goalId" [canEdit]="true" />
@@ -249,10 +249,10 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
             <div class="dialog-body">
               <p-select [(ngModel)]="newRelationType" data-testid="goal-relation-type-select" [options]="relationTypeOptions()"
                         placeholder="Select relation type" appendTo="body" ariaLabel="Relation type" />
-              <p class="relation-type-description" data-testid="goal-relation-type-description">
+              <p class="relation-type-description rq-quiet" data-testid="goal-relation-type-description">
                 {{ relationTypeDescription(newRelationType) }}
               </p>
-              <div class="dialog-actions">
+              <div class="dialog-actions rq-row rq-end">
                 <p-button label="Add" icon="pi pi-check" data-testid="goal-relation-add" (onClick)="onConfirmRelation()" />
                 <p-button label="Cancel" severity="secondary" [outlined]="true"
                           (onClick)="relationDialogVisible.set(false)" />
@@ -297,7 +297,7 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
             [entityId]="goalId"
             [canEdit]="canEdit()" />
         } @else {
-          <p class="empty-text">Save the goal's details first to add tags.</p>
+          <p class="empty-text rq-quiet">Save the goal's details first to add tags.</p>
         }
       </ng-template>
 
@@ -314,7 +314,7 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
           [removeAriaLabel]="relationRemoveAria" [trackBy]="relationTrackBy"
           (add)="showRelationSelector = true" (remove)="onDeleteRelation($event)">
           <ng-template #row let-r>
-            <td><a class="entity-link" [routerLink]="['/projects', projectName, 'goals', r.goalKey ?? r.goalId]">{{ r.goalName }}</a></td>
+            <td><a class="rq-link" [routerLink]="['/projects', projectName, 'goals', r.goalKey ?? r.goalId]">{{ r.goalName }}</a></td>
             <td data-testid="goal-relation-type">{{ relationLabel(r) }}</td>
           </ng-template>
         </app-relationship-section>
@@ -328,7 +328,7 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
           emptyText="No goals relate to this one."
           [trackBy]="relationTrackBy">
           <ng-template #row let-r>
-            <td><a class="entity-link" [routerLink]="['/projects', projectName, 'goals', r.goalKey ?? r.goalId]">{{ r.goalName }}</a></td>
+            <td><a class="rq-link" [routerLink]="['/projects', projectName, 'goals', r.goalKey ?? r.goalId]">{{ r.goalName }}</a></td>
             <td data-testid="goal-related-to-type">{{ relationInverseLabel(r) }}</td>
           </ng-template>
         </app-relationship-section>
@@ -337,17 +337,14 @@ function sameDetails(a: GoalDetails | null, b: GoalDetails | null): boolean {
   `,
   styles: [`
     .back-link { margin-bottom: var(--rq-space-3); }
-    .form-actions { display: flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
     /* The tags line up with the text above them. */
     .goal-reader { --rq-tags-strip-pad: var(--rq-space-6); }
-    .goal-form-body { padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4); }
     .goal-name { width: 100%; max-width: 44rem; }
     .goal-text { line-height: 1.6; }
-    .empty-text { color: var(--p-text-secondary-color); font-style: italic; }
-    .entity-link { cursor: pointer; color: var(--p-primary-color); text-decoration: underline; }
+    .empty-text { font-style: italic; }
     .dialog-body { display: flex; flex-direction: column; }
-    .dialog-actions { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
-    .relation-type-description { margin: 0.5rem 0 0; min-height: 2.5em; color: var(--p-text-secondary-color); }
+    .dialog-actions { margin-top: 1rem; }
+    .relation-type-description { margin: 0.5rem 0 0; min-height: 2.5em; }
   `]
 })
 export class GoalEditorComponent implements OnInit, OnDestroy, DirtyCheckable {

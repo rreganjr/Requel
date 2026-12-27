@@ -98,21 +98,21 @@ export class AppFieldControlDirective {
   template: `
     <div class="app-field" [class.app-field-bordered]="divider" [class.app-field-stacked]="stacked">
       <div class="app-field-label-col">
-        <label class="app-field-label" [attr.for]="labelFor">
+        <label class="app-field-label rq-label" [attr.for]="labelFor">
           {{ label }}@if (required) {<span class="app-field-required" aria-hidden="true">*</span>}
         </label>
         @if (optional) { <span class="app-field-optional">Optional</span> }
         @if (helper && !helperBelow) {
-          <p class="app-field-helper" [id]="helperId">{{ helper }}</p>
+          <p class="app-field-helper rq-helper" [id]="helperId">{{ helper }}</p>
         }
       </div>
       <div class="app-field-control-col">
         <ng-content />
         @if (helper && helperBelow) {
-          <p class="app-field-helper" [id]="helperId">{{ helper }}</p>
+          <p class="app-field-helper rq-helper" [id]="helperId">{{ helper }}</p>
         }
         @if (showError) {
-          <p class="app-field-error" [id]="errorId" data-testid="field-error">
+          <p class="app-field-error rq-field-error" [id]="errorId" data-testid="field-error">
             {{ errorMessage }}
           </p>
         }
@@ -137,8 +137,6 @@ export class AppFieldControlDirective {
     .app-field-bordered { border-bottom: 1px solid var(--rq-field-divider); }
     .app-field-label {
       display: block;
-      font-size: var(--rq-text-label-size);
-      font-weight: var(--rq-text-label-weight);
       line-height: var(--rq-text-label-line);
     }
     .app-field-required {
@@ -147,15 +145,6 @@ export class AppFieldControlDirective {
     }
     .app-field-helper {
       margin: var(--rq-space-1) 0 0;
-      color: var(--rq-text-muted-color);
-      font-size: var(--rq-text-helper-size);
-      font-weight: var(--rq-text-helper-weight);
-      line-height: var(--rq-text-helper-line);
-    }
-    .app-field-error {
-      margin: var(--rq-space-1) 0 0;
-      color: var(--rq-field-error-fg);
-      font-size: var(--rq-text-helper-size);
       line-height: var(--rq-text-helper-line);
     }
 

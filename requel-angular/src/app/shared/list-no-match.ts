@@ -37,9 +37,9 @@ import { MIN_SEARCH_LENGTH } from '../models/project-search';
     <div class="no-match" role="status" [attr.data-testid]="testid()">
       <span class="rq-icon-tile no-match-icon" aria-hidden="true"><i class="pi pi-search"></i></span>
       <p class="rq-heading">{{ title() }}</p>
-      <p class="no-match-message">{{ message() }}</p>
+      <p class="no-match-message rq-quiet">{{ message() }}</p>
     </div>
-    <div class="no-match-actions">
+    <div class="no-match-actions rq-wrap">
       @if (text()) {
         <p-button label="Clear filter" severity="secondary" [outlined]="true" data-testid="list-clear-filter"
                   (onClick)="clearText.emit()" />
@@ -57,10 +57,10 @@ import { MIN_SEARCH_LENGTH } from '../models/project-search';
   `,
   styles: [`
     :host { display: block; padding: 3rem var(--rq-space-4); text-align: center; }
-    .no-match-icon { width: 3rem; height: 3rem; margin-bottom: var(--rq-space-3); font-size: 1.25rem; }
+    .no-match-icon { width: 3rem; height: 3rem; margin-bottom: var(--rq-space-3); font-size: var(--rq-icon-lg); }
     .rq-heading { overflow-wrap: anywhere; }
-    .no-match-message { margin: var(--rq-space-2) 0 0; color: var(--p-text-secondary-color); }
-    .no-match-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--rq-space-2);
+    .no-match-message { margin: var(--rq-space-2) 0 0; }
+    .no-match-actions { justify-content: center;
       margin-top: var(--rq-space-4); }
     .no-match-search { overflow-wrap: anywhere; }
   `],

@@ -36,10 +36,10 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../../shared/validation-limits';
   template: `
     <fieldset class="rq-fieldset" data-testid="draft-steps">
       <legend>Steps</legend>
-      <ol>
+      <ol class="rq-plain-list">
         @for (step of steps(); track step.id; let i = $index; let first = $first; let last = $last) {
           <li [attr.data-testid]="'draft-step-' + (i + 1)">
-            <span class="number" aria-hidden="true">{{ i + 1 }}</span>
+            <span class="number rq-quiet" aria-hidden="true">{{ i + 1 }}</span>
             @if (step.scenario) {
               <span class="scenario">The scenario {{ scenarioName(step.id) }}</span>
             } @else {
@@ -66,9 +66,9 @@ import { ARTIFACT_NAME_MAX_LENGTH } from '../../../shared/validation-limits';
   `,
   styles: [`
     :host { display: block; }
-    ol { display: grid; gap: var(--rq-space-2); margin: 0 0 var(--rq-space-2); padding: 0; list-style: none; }
+    ol { display: grid; gap: var(--rq-space-2); margin: 0 0 var(--rq-space-2); }
     li { display: grid; grid-template-columns: 1.5rem 11rem minmax(0, 1fr) auto; align-items: center; gap: var(--rq-space-2); }
-    .number { color: var(--p-text-secondary-color); text-align: right; }
+    .number { text-align: right; }
     .who, .what { width: 100%; min-width: 0; }
     .scenario { grid-column: 2 / 4; overflow-wrap: anywhere; }
     .tools { display: flex; }

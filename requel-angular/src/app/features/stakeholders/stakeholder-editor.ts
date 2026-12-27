@@ -113,7 +113,7 @@ function sameAccess(a: StakeholderDto | null, b: StakeholderDto | null): boolean
                          [showAnnotations]="false" [showSources]="false" testid="stakeholder-editor"
                          (retryLoad)="retryLoad()" (retrySave)="retrySave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="keepDrafts()"
-                         [display]="!isNew()" [tabs]="tabs()" [canEdit]="canEdit()">
+                         [tabs]="tabs()" [canEdit]="canEdit()">
         <ng-container ngProjectAs="[lead]">
           @if (!notFound()) {
             <a class="rq-action-link back-link" [routerLink]="listReturn.commands" [queryParams]="listReturn.queryParams"
@@ -180,7 +180,7 @@ function sameAccess(a: StakeholderDto | null, b: StakeholderDto | null): boolean
                     [removeAriaLabel]="goalRemoveAria" [trackBy]="goalTrackBy"
                     (add)="showGoalSelector.set(true)" (remove)="onRemoveGoal($event)">
                     <ng-template #row let-g>
-                      <td><a class="entity-link" [routerLink]="goalLink(g)">{{ g.name }}</a></td>
+                      <td><a class="rq-link" [routerLink]="goalLink(g)">{{ g.name }}</a></td>
                     </ng-template>
                   </app-relationship-section>
                 </ng-template>
@@ -308,14 +308,14 @@ function sameAccess(a: StakeholderDto | null, b: StakeholderDto | null): boolean
 
       <ng-template #accountFacts let-team="team">
         <dl class="rq-strip facts" data-testid="stakeholder-account">
-          <div><dt>Linked account</dt><dd data-testid="stakeholder-username">{{ stakeholder()?.userDetails?.username }}</dd></div>
-          <div><dt>Email</dt><dd data-testid="stakeholder-email">{{ stakeholder()?.userDetails?.emailAddress || '—' }}</dd></div>
-          <div><dt>Phone</dt><dd data-testid="stakeholder-phone">{{ stakeholder()?.userDetails?.phoneNumber || '—' }}</dd></div>
-          @if (team) { <div><dt>Team</dt><dd data-testid="stakeholder-team-name">{{ savedTeam() || '—' }}</dd></div> }
+          <div><dt class="rq-helper">Linked account</dt><dd data-testid="stakeholder-username">{{ stakeholder()?.userDetails?.username }}</dd></div>
+          <div><dt class="rq-helper">Email</dt><dd data-testid="stakeholder-email">{{ stakeholder()?.userDetails?.emailAddress || '—' }}</dd></div>
+          <div><dt class="rq-helper">Phone</dt><dd data-testid="stakeholder-phone">{{ stakeholder()?.userDetails?.phoneNumber || '—' }}</dd></div>
+          @if (team) { <div><dt class="rq-helper">Team</dt><dd data-testid="stakeholder-team-name">{{ savedTeam() || '—' }}</dd></div> }
         </dl>
       </ng-template>
       <ng-template #goalsStrip>
-        <div class="goals-strip" data-testid="stakeholder-goals-summary">
+        <div class="goals-strip rq-panel-strip rq-row-wrap rq-between rq-quiet" data-testid="stakeholder-goals-summary">
           <span><i [class]="icons['Goal']" aria-hidden="true"></i>
             {{ goals().length === 1 ? '1 linked goal' : goals().length + ' linked goals' }}</span>
           <a class="rq-action-link" [routerLink]="[]" [queryParams]="{ tab: 'goals' }" queryParamsHandling="merge"
@@ -335,16 +335,11 @@ function sameAccess(a: StakeholderDto | null, b: StakeholderDto | null): boolean
     .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--rq-space-3) var(--rq-space-6);
       max-width: 56rem; margin: 0; }
     .facts + app-field { display: block; margin-top: var(--rq-space-2); }
-    .facts dt { color: var(--p-text-secondary-color); }
-    .facts dd { margin: var(--rq-space-1) 0 0; font-size: var(--rq-font-size-lg); overflow-wrap: anywhere; }
+    .facts dd { margin: var(--rq-space-1) 0 0; overflow-wrap: anywhere; }
     .team { width: 100%; max-width: 25rem; }
     .name { width: 100%; max-width: 44rem; }
     .wizard-access { margin-top: var(--rq-space-4); }
-    .goals-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2);
-      padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); background: var(--rq-tint-bg);
-      color: var(--p-text-secondary-color); }
     .goals-strip span i { margin-right: var(--rq-space-2); color: var(--p-primary-color); }
-    .entity-link { cursor: pointer; color: var(--p-primary-color); text-decoration: underline; }
   `]
 })
 export class StakeholderEditorComponent implements OnInit, OnDestroy, DirtyCheckable {

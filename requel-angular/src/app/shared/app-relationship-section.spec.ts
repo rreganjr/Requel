@@ -67,19 +67,19 @@ function setup(over: Partial<HostComponent> = {}) {
 describe('RelationshipSectionComponent (issue #130)', () => {
   it('renders the title as an h2 by default', () => {
     const { el } = setup();
-    expect(el.querySelector('h2.rq-section-title')?.textContent?.trim()).toBe('Relations');
-    expect(el.querySelector('h3.rq-section-title')).toBeNull();
+    expect(el.querySelector('h2.rq-subheading')?.textContent?.trim()).toBe('Relations');
+    expect(el.querySelector('h3.rq-subheading')).toBeNull();
   });
 
   it('renders the title as an h3 when headingLevel=3', () => {
     const { el } = setup({ headingLevel: 3 });
-    expect(el.querySelector('h2.rq-section-title')).toBeNull();
-    expect(el.querySelector('h3.rq-section-title')?.textContent?.trim()).toBe('Relations');
+    expect(el.querySelector('h2.rq-subheading')).toBeNull();
+    expect(el.querySelector('h3.rq-subheading')?.textContent?.trim()).toBe('Relations');
   });
 
   it('hides the heading when showHeading is false', () => {
     const { el } = setup({ showHeading: false });
-    expect(el.querySelector('.rq-section-title')).toBeNull();
+    expect(el.querySelector('.rq-subheading')).toBeNull();
   });
 
   it('renders a muted description under the heading when provided', () => {

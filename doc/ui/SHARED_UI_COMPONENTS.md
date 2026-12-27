@@ -40,7 +40,8 @@ Every shared UI component is expected to hold to these. New ones should too (see
 - **Standalone + `OnPush`.** No NgModules; `changeDetection: ChangeDetectionStrategy.OnPush`. State
   arrives as inputs/signals so change detection stays cheap and predictable.
 - **Theme tokens only.** Colors, spacing, and radii come from the design tokens
-  (`--rq-*`, `--p-*`); no hard-coded hex. See `UI_DESIGN_GUIDE.md` §5, §8.
+  (`--rq-*`, `--p-*`), and text sizes from the shared classes. Tests fail on a hand-typed color, size or weight, and
+  on a copy of a shared class. See `UI_DESIGN_GUIDE.md` §5, §6, §8.
 - **`data-testid` is forwarded, never hard-coded away.** Components take testid inputs and forward
   them to their interactive elements, so unit and e2e selectors survive a refactor. This is why the
   #129/#130 migrations could swap markup without touching e2e.
@@ -198,27 +199,61 @@ server refuses the whole request when they are out of date. Then list what was c
 
 ### Shared page styles
 
-Classes in `src/styles.scss` for the pages redesigned in 2.3 (#617). A component's own styles are for its
-layout; use these for what should look the same on every page.
+Classes in `src/styles.scss` for what should look the same, or is set out the same, on every page (#617, #655).
+Use them in the template. A component's own rule wins over them, so it keeps only what is different:
+
+```html
+<div class="head rq-row-wrap rq-between">   <!-- .head { gap: var(--rq-space-2) var(--rq-space-4); } -->
+```
+
+`theme/no-copied-styles.spec.ts` fails when a component's rule repeats one of them, and names it. When a third
+component needs the same combination, add a class here.
+
+**Layout**
 
 | Class | Use |
 |-------|-----|
-| `rq-display` | Around `app-page-header`, for the large page title. |
-| `rq-display-text` | The line of text under it. |
-| `rq-heading` | A main section of the page. |
-| `rq-subheading` | A section inside a panel or strip. |
+| `rq-row` | Things side by side, centered, with the usual gap. |
+| `rq-row-wrap` / `rq-wrap` | The same when they wrap / wrapping without centering them on the line. |
+| `rq-stack` | Things one under the other, with the usual gap. |
+| `rq-gap-1` / `-3` / `-4` / `-6` | With one of those, a gap other than `--rq-space-2`. |
+| `rq-between` / `rq-end` | With a row, pushed apart / to its end. |
+| `rq-fill` | A component's host that takes the height it is given, so that its content scrolls inside it (#221). |
+| `rq-plain-list` | A list with no bullets, margin or padding. |
+
+**Text.** Which is for what is in `UI_DESIGN_GUIDE.md` §6.
+
+| Class | Use |
+|-------|-----|
+| `rq-page-title` | The page's `h1`. `app-page-header` has it. |
+| `rq-lead` | The line of text under it. |
+| `rq-heading` / `rq-subheading` | A section of the page / a section inside a panel, a card or a strip. |
+| `rq-item-name` | What a row, a card or a choice is called. |
+| `rq-label` / `rq-helper` | A label / a hint, a note, or a fact under a name. |
+| `rq-quiet` | Body text that matters less. |
+| `rq-caption` / `rq-eyebrow` | Small print / the same in capitals, over a title. |
+| `rq-link` | An underlined link or button in text. |
+
+**Panels and parts**
+
+| Class | Use |
+|-------|-----|
 | `rq-action-link` | A link or button that leads somewhere, such as "View gaps →". |
+| `rq-filter-chip` | One of a row of filters over a list. Say which is on with `aria-pressed` or `aria-current`. |
+| `rq-count` | How many there are of something, beside its name. |
+| `rq-focus-inset` | The focus ring drawn inside, for a row or a tab at an edge that would cut it off. |
 | `rq-panel` / `rq-strip` | A bordered panel / a tinted one. |
+| `rq-panel-strip` | A tinted strip at the foot of a panel. |
 | `rq-panel-head` / `rq-panel-body` / `rq-panel-foot` | A panel in parts: its heading, its form or facts, and its buttons (#641). |
 | `rq-panel-fields` | The fields in one, with their labels above them and no lines between (#641). |
-| `rq-form-panel` / `rq-form-head` | A panel with a form in it, and its bar with the heading and Save, which stays in view (#626). |
+| `rq-form-panel` / `rq-form-head` / `rq-form-body` | A panel with a form in it, its bar with the heading and Save, which stays in view, and the form (#626). |
 | `rq-prose` | An item's own text to read, with a `<p>` for each of its `paragraphsOf` (`shared/paragraphs.ts`) (#626, #627). |
 | `rq-key` | An entity's key, such as `GO-7Q2K9M`. |
 | `rq-icon-tile` | An item's icon on a tinted tile (#632). Take the icon from `ENTITY_ICONS`. |
 | `rq-item-link` | The link that names an item in a list (#632). |
 | `rq-item-summary` | Under an item's title (#625): its facts (`rq-item-fact`), then `app-review-status` with `rq-item-review`. |
 | `rq-item-sections` | The panels in one of an item's tabs, evenly spaced (#625). |
-| `rq-tabs` / `rq-tab-count` | The tabs of an item's page, and the count in one (#625). `app-entity-editor` renders them. |
+| `rq-tabs` | The tabs of an item's page (#625). `app-entity-editor` renders them. |
 
 ### Feedback & state
 

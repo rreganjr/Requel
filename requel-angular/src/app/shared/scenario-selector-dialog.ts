@@ -52,7 +52,7 @@ export interface ScenarioRef {
       <!-- Inline new-scenario creation form -->
       @if (showCreateForm) {
         <div class="create-form" data-testid="scenario-selector-create-form" [formGroup]="createForm">
-          <h4>New Scenario</h4>
+          <h4 class="rq-item-name">New Scenario</h4>
           <app-submit-error [message]="createError()" testid="scenario-selector-create-error" />
           <div class="create-grid">
             <label for="newScenarioName">Name</label>
@@ -80,7 +80,7 @@ export interface ScenarioRef {
         <hr />
       }
 
-      <div class="dialog-toolbar">
+      <div class="dialog-toolbar rq-row">
         <input pInputText [(ngModel)]="searchText" placeholder="Search..."
                aria-label="Search scenarios"
                data-testid="scenario-selector-search"
@@ -115,12 +115,12 @@ export interface ScenarioRef {
     </p-dialog>
   `,
   styles: [`
-    .dialog-toolbar { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+    .dialog-toolbar { margin-bottom: 0.75rem; }
     .create-form { margin-bottom: 0.75rem; }
     .create-form h4 { margin: 0 0 0.75rem; }
     .create-grid { display: grid; grid-template-columns: 80px 1fr; gap: 0.5rem; align-items: center; }
     .create-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-    .create-error { color: var(--rq-field-error-fg); font-size: 0.85rem; margin-top: 0.5rem; }
+    .create-error { color: var(--rq-field-error-fg); font-size: var(--rq-text-helper-size); margin-top: 0.5rem; }
     hr { margin: 0.75rem 0; border: none; border-top: 1px solid var(--p-surface-200); }
   `]
 })

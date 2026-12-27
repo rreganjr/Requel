@@ -59,14 +59,14 @@ interface OnDemandGroup {
       @case ('loading') { <app-loading-state label="Loading the checks…" testid="assistants-loading" [lines]="6" /> }
       @default {
         <div class="layout">
-          <div class="groups">
+          <div class="groups rq-stack rq-gap-4">
             <section class="rq-panel" aria-labelledby="automatic-title" data-testid="automatic-checks">
               <header>
                 <h2 id="automatic-title" class="rq-heading">Automatic checks</h2>
-                <p>Run after edits and when you re-run checks for the project.</p>
+                <p class="rq-quiet">Run after edits and when you re-run checks for the project.</p>
               </header>
               @if (automatic().length) {
-                <ul>
+                <ul class="rq-plain-list">
                   @for (a of automatic(); track a.assistantId) {
                     <li><app-setting-row [inputId]="'assistant-' + a.assistantId" [label]="a.displayName"
                                          [description]="a.description" [on]="a.enabled" [disabled]="!canEdit()"
@@ -75,23 +75,23 @@ interface OnDemandGroup {
                   }
                 </ul>
               } @else {
-                <p class="none" data-testid="automatic-none">No automatic checks are available on this server.</p>
+                <p class="none rq-quiet" data-testid="automatic-none">No automatic checks are available on this server.</p>
               }
             </section>
 
             @for (g of onDemand(); track g.key) {
               <section class="rq-panel" [attr.data-testid]="'on-demand-' + g.key">
                 <h2 class="disclosure">
-                  <button type="button" [attr.aria-expanded]="open().has(g.key)" [attr.aria-controls]="'on-demand-' + g.key"
+                  <button type="button" class="rq-row rq-between rq-gap-4 rq-focus-inset" [attr.aria-expanded]="open().has(g.key)" [attr.aria-controls]="'on-demand-' + g.key"
                           (click)="toggleOpen(g.key)" [attr.data-testid]="'on-demand-' + g.key + '-open'">
-                    <span><span class="rq-subheading">{{ g.title }}</span> <span class="hint">{{ g.hint }}</span></span>
+                    <span><span class="rq-subheading">{{ g.title }}</span> <span class="hint rq-quiet">{{ g.hint }}</span></span>
                     <i class="pi" [class.pi-chevron-down]="!open().has(g.key)" [class.pi-chevron-up]="open().has(g.key)"
                        aria-hidden="true"></i>
                   </button>
                 </h2>
                 <div [id]="'on-demand-' + g.key" [hidden]="!open().has(g.key)">
                   @if (g.assistants.length) {
-                    <ul>
+                    <ul class="rq-plain-list">
                       @for (a of g.assistants; track a.assistantId) {
                         <li><app-setting-row [inputId]="'assistant-' + a.assistantId" [label]="a.displayName"
                                              [description]="a.description ?? a.group" [on]="a.enabled" [disabled]="!canEdit()"
@@ -100,17 +100,17 @@ interface OnDemandGroup {
                       }
                     </ul>
                   } @else {
-                    <p class="none">None are set up. AI may be off on this server.</p>
+                    <p class="none rq-quiet">None are set up. AI may be off on this server.</p>
                   }
                 </div>
               </section>
             }
-            <p class="note">Turning off a check leaves its existing issues in place.</p>
+            <p class="rq-quiet">Turning off a check leaves its existing issues in place.</p>
           </div>
 
           <aside class="rq-panel issues" aria-labelledby="checks-issues-title">
             <h2 id="checks-issues-title" class="rq-heading">Open issues</h2>
-            <p>Findings appear in Open Issues as items finish.</p>
+            <p class="rq-quiet">Findings appear in Open Issues as items finish.</p>
             <a class="p-button p-button-outlined p-button-secondary" [routerLink]="['/projects', projectName(), 'open-issues']"
                data-testid="assistants-open-issues">View open issues <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
           </aside>
@@ -124,21 +124,18 @@ interface OnDemandGroup {
   `,
   styles: [`
     :host { display: block; }
-    ul { list-style: none; margin: 0; padding: 0; }
     p { margin: 0; }
     .layout { display: grid; grid-template-columns: minmax(0, 18fr) minmax(16rem, 7fr); gap: var(--rq-space-4); align-items: start; }
-    .groups { display: flex; flex-direction: column; gap: var(--rq-space-4); min-width: 0; }
+    .groups { min-width: 0; }
     header { padding: var(--rq-space-4); }
-    header p, .issues p, .note, .none, .hint { color: var(--p-text-secondary-color); }
     header p { margin-top: var(--rq-space-1); }
     li, .none { border-top: 1px solid var(--rq-card-border); }
     .none { padding: var(--rq-space-4); }
     .disclosure { margin: 0; font: inherit; }
-    .disclosure button { display: flex; align-items: center; justify-content: space-between; gap: var(--rq-space-4);
+    .disclosure button {
       width: 100%; padding: var(--rq-space-4); border: 0; background: none; font: inherit; text-align: left;
       color: var(--p-text-color); cursor: pointer; }
     .disclosure button:hover { background: var(--rq-tint-bg); }
-    .disclosure button:focus-visible { outline-offset: -2px; }
     .disclosure .hint { display: block; margin-top: var(--rq-space-1); }
     .disclosure .pi { flex: none; color: var(--p-primary-color); }
     .issues { padding: var(--rq-space-4); }

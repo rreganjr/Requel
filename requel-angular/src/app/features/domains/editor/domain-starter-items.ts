@@ -36,10 +36,10 @@ import { DomainItemDialogComponent } from './domain-item-dialog';
   imports: [FormsModule, ButtonModule, InputText, DomainDraftItemRowComponent, DomainItemDialogComponent],
   template: `
     <section class="rq-panel" aria-labelledby="draft-items-title" data-testid="draft-items">
-      <header>
+      <header class="rq-row-wrap rq-between">
         <div>
           <h2 id="draft-items-title" class="rq-heading">Starter items</h2>
-          <p>Every project gets these when it adds the domain.
+          <p class="rq-quiet">Every project gets these when it adds the domain.
             @if (withAnswers(); as n) { {{ n === 1 ? 'One more item comes' : n + ' more items come' }} with an answer, under Questions. }</p>
         </div>
         <p-button label="Add item" icon="pi pi-plus" data-testid="draft-item-add" (onClick)="editing.set('new')" />
@@ -49,13 +49,13 @@ import { DomainItemDialogComponent } from './domain-item-dialog';
                                    [ngModel]="filter()" (ngModelChange)="filter.set($event)" data-testid="draft-items-filter" /></div>
       }
       @if (shown().length > 0) {
-        <ul>
+        <ul class="rq-plain-list">
           @for (item of shown(); track item.id) {
             <li><app-domain-draft-item-row [item]="item" removeLabel="Delete" (edit)="editing.set(item)" (remove)="remove(item)" /></li>
           }
         </ul>
       } @else {
-        <p class="none" role="status">{{ items().length > 0 ? 'No starter items match the filter.' : 'No starter items yet. A domain can also add everything with its answers.' }}</p>
+        <p class="none rq-quiet" role="status">{{ items().length > 0 ? 'No starter items match the filter.' : 'No starter items yet. A domain can also add everything with its answers.' }}</p>
       }
     </section>
     @if (editing(); as item) {
@@ -64,12 +64,11 @@ import { DomainItemDialogComponent } from './domain-item-dialog';
     }
   `,
   styles: [`
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-2) var(--rq-space-4);
+    header { gap: var(--rq-space-2) var(--rq-space-4);
       padding: var(--rq-space-4); }
-    header p, .none { margin: 0; color: var(--p-text-secondary-color); }
+    header p, .none { margin: 0; }
     .filter { padding: 0 var(--rq-space-4) var(--rq-space-3); }
     .filter input { width: min(100%, 24rem); }
-    ul { margin: 0; padding: 0; list-style: none; }
     li { padding: 0 var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
     .none { padding: 0 var(--rq-space-4) var(--rq-space-4); }
   `],

@@ -38,7 +38,7 @@ const ORDER = ['Goal', 'Story', 'UseCase', 'Actor', 'Scenario', 'Stakeholder', '
   imports: [RouterLink, CoverageBarComponent, CoverageLegendComponent],
   template: `
     <section class="ws-strip rq-strip" aria-labelledby="coverage-title" data-testid="workspace-coverage">
-      <div class="strip-head">
+      <div class="strip-head rq-row-wrap">
         <h2 id="coverage-title" class="rq-subheading">Traceability coverage</h2>
         @if (counted()) {
           <app-coverage-legend />
@@ -51,10 +51,10 @@ const ORDER = ['Goal', 'Story', 'UseCase', 'Actor', 'Scenario', 'Stakeholder', '
       <div role="status">
         @switch (state()) {
           @case ('loading') {
-            <p class="ws-quiet" data-testid="workspace-coverage-loading">Loading coverage…</p>
+            <p class="rq-quiet" data-testid="workspace-coverage-loading">Loading coverage…</p>
           }
           @case ('failed') {
-            <p class="ws-quiet" data-testid="workspace-coverage-failed">
+            <p class="rq-quiet" data-testid="workspace-coverage-failed">
               Coverage isn't available right now.
               <button type="button" class="rq-action-link" data-testid="workspace-coverage-retry"
                       (click)="load()">Try again</button>
@@ -63,17 +63,17 @@ const ORDER = ['Goal', 'Story', 'UseCase', 'Actor', 'Scenario', 'Stakeholder', '
         }
       </div>
       @if (state() === 'ready') {
-        <ul class="coverage-grid">
+        <ul class="coverage-grid rq-plain-list">
           @for (c of rows(); track c.type.entityType) {
             <li [attr.data-testid]="'workspace-coverage-' + c.type.entityType">
-              <h3 class="coverage-label">{{ c.type.label }}</h3>
+              <h3 class="coverage-label rq-label">{{ c.type.label }}</h3>
               @switch (c.state) {
                 @case ('counted') {
                   <app-coverage-bar [eligible]="c.eligible" [gaps]="c.gaps" />
-                  <p class="coverage-count"><strong>{{ c.gaps }}</strong> of {{ c.eligible }} with gaps</p>
+                  <p class="coverage-count rq-helper"><strong>{{ c.gaps }}</strong> of {{ c.eligible }} with gaps</p>
                 }
-                @case ('none') { <p class="coverage-count">None to check</p> }
-                @default { <p class="coverage-count">Not available</p> }
+                @case ('none') { <p class="coverage-count rq-helper">None to check</p> }
+                @default { <p class="coverage-count rq-helper">Not available</p> }
               }
             </li>
           }
@@ -83,20 +83,16 @@ const ORDER = ['Goal', 'Story', 'UseCase', 'Actor', 'Scenario', 'Stakeholder', '
   `,
   styles: [`
     :host { display: block; }
-    ul { list-style: none; margin: 0; padding: 0; }
     p { margin: 0; }
     .ws-strip { margin-bottom: var(--rq-space-6); }
-    .strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-4); }
-    .ws-quiet { color: var(--p-text-secondary-color); }
+    .strip-head { gap: var(--rq-space-1) var(--rq-space-4); }
     .view-link { margin-left: auto; }
     strong { font-weight: var(--rq-font-weight-semibold); color: var(--p-text-color); }
     /* Seven across when there is room, fewer as it narrows. */
     .coverage-grid { margin-top: var(--rq-space-2); display: grid; gap: var(--rq-space-3) var(--rq-space-4);
       grid-template-columns: repeat(auto-fill, minmax(max(7.5rem, (100% - 6 * var(--rq-space-4)) / 7), 1fr)); }
-    .coverage-label { margin: 0 0 var(--rq-space-1); font-size: var(--rq-font-size-sm);
-      font-weight: var(--rq-font-weight-semibold); color: var(--rq-text-heading-color); }
-    .coverage-count { margin-top: var(--rq-space-1); color: var(--p-text-secondary-color);
-      font-size: var(--rq-font-size-sm); }
+    .coverage-label { margin-bottom: var(--rq-space-1); }
+    .coverage-count { margin-top: var(--rq-space-1); }
   `],
 })
 export class ProjectCoverageComponent implements OnChanges {

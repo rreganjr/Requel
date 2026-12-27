@@ -37,10 +37,10 @@ import { DomainDraftStore } from './domain-draft-store';
     @if (store.draft(); as draft) {
       <app-submit-error [message]="store.error()" testid="draft-error" />
       @if (store.stale()) {
-        <section class="notice" role="alert" data-testid="draft-stale">
-          <div><p class="title">Someone else changed this draft.</p>
+        <section class="notice rq-row-wrap rq-between" role="alert" data-testid="draft-stale">
+          <div><p class="rq-item-name">Someone else changed this draft.</p>
             <p>Your changes aren't saved. They're still here until you choose.</p></div>
-          <div class="ways">
+          <div class="rq-wrap">
             <p-button label="Use the saved draft" severity="secondary" [outlined]="true" [disabled]="!!store.working()"
                       data-testid="draft-use-theirs" (onClick)="store.load(draft.key)" />
             <p-button label="Save mine over it" [loading]="store.working() === 'save'" data-testid="draft-use-mine"
@@ -49,12 +49,12 @@ import { DomainDraftStore } from './domain-draft-store';
         </section>
       }
       @if (store.outdated()) {
-        <section class="notice" role="alert" data-testid="draft-outdated">
-          <div><p class="title">Version {{ draft.loadedVersion }} was loaded after this draft was started.</p>
+        <section class="notice rq-row-wrap rq-between" role="alert" data-testid="draft-outdated">
+          <div><p class="rq-item-name">Version {{ draft.loadedVersion }} was loaded after this draft was started.</p>
             <p>The draft comes from version {{ draft.baseVersion }}, so publishing it would undo what
               <a [routerLink]="['/domains', draft.key]" target="_blank" rel="noopener">version {{ draft.loadedVersion }}
                 (opens in a new tab)</a> changed. If you keep the draft, its review shows every difference.</p></div>
-          <div class="ways">
+          <div class="rq-wrap">
             <p-button [label]="'Start again from version ' + draft.loadedVersion" severity="secondary" [outlined]="true"
                       [loading]="store.working() === 'discard'" [disabled]="!!store.working()" data-testid="draft-restart"
                       (onClick)="restart(draft.key)" />
@@ -69,13 +69,11 @@ import { DomainDraftStore } from './domain-draft-store';
     :host { display: grid; gap: var(--rq-space-3); }
     :host:not(:has(> .notice, app-submit-error > *)) { display: none; }
     p { margin: 0; }
-    .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    .notice {
       gap: var(--rq-space-3) var(--rq-space-6); padding: var(--rq-space-3) var(--rq-space-4); border-radius: var(--rq-radius-md);
       background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg); }
     .notice > div:first-child { flex: 1 1 24rem; }
     .notice a { color: inherit; }
-    .title { font-weight: var(--rq-font-weight-bold); }
-    .ways { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
   `],
 })
 export class DomainDraftNoticesComponent {
