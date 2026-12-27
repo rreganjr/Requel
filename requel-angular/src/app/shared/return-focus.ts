@@ -29,3 +29,13 @@ export function returnFocus(target: () => HTMLElement | null | undefined, inject
     if (!document.activeElement || document.activeElement === document.body) target()?.focus();
   }, { injector });
 }
+
+/**
+ * #630: runs `then` once no confirmation is on the page; right away when there is none. Optimus UI moves the focus into
+ * a dialog 150 ms after it has opened, even one that was answered by then and is closing, so focus given to the page
+ * before the dialog is gone can be taken back and lost with it.
+ */
+export function afterConfirmation(then: () => void): void {
+  if (document.querySelector('[role="alertdialog"][aria-modal]')) requestAnimationFrame(() => afterConfirmation(then));
+  else then();
+}

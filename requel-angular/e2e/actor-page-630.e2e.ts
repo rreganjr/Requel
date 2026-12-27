@@ -189,7 +189,8 @@ test.describe('Actor page (#630)', () => {
     const list = new ActorListPage(page);
     await list.goto(PROJECT_NAME);
     await list.searchFor(rider.name);
-    await expect(page.getByTestId('actor-usage')).toHaveText('1 use case');
+    // In its own row: the others are there until the filter applies.
+    await expect(page.getByRole('row').filter({ hasText: rider.name }).getByTestId('actor-usage')).toHaveText('1 use case');
     await page.close();
   });
 
