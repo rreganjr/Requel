@@ -73,19 +73,19 @@ let nextId = 0;
     <p class="rq-visually-hidden" role="status">{{ matchText() }}</p>
     @for (g of groups(); track g.type) {
       <section [attr.data-testid]="'scope-' + g.type">
-        <h3>
-          <button type="button" [class.open]="g.open" [attr.aria-expanded]="g.open" [attr.aria-controls]="uid + g.type"
+        <h3 class="rq-item-name">
+          <button type="button" class="rq-row rq-gap-3 rq-focus-inset" [class.open]="g.open" [attr.aria-expanded]="g.open" [attr.aria-controls]="uid + g.type"
                   [attr.data-testid]="'scope-' + g.type + '-toggle'" (click)="toggle(g)">
             <i class="icon" [class]="g.icon" aria-hidden="true"></i>
             <span class="label">{{ g.label }}</span>
-            <span class="rq-tab-count">{{ g.items.length }}</span>
+            <span class="rq-count">{{ g.items.length }}</span>
             <i class="pi" [class.pi-chevron-up]="g.open" [class.pi-chevron-down]="!g.open" aria-hidden="true"></i>
           </button>
         </h3>
         <div [id]="uid + g.type" [hidden]="!g.open">
-          <ul [attr.aria-label]="g.label">
+          <ul class="rq-plain-list" [attr.aria-label]="g.label">
             @for (item of g.shown; track item.id) {
-              <li><a [routerLink]="routeFor(item)">{{ item.name }}</a></li>
+              <li><a class="rq-quiet" [routerLink]="routeFor(item)">{{ item.name }}</a></li>
             }
           </ul>
           @if (g.shown.length < g.items.length) {
@@ -95,29 +95,27 @@ let nextId = 0;
         </div>
       </section>
     } @empty {
-      <p class="none" data-testid="scope-no-match">{{ query().trim() ? 'No item in this scope matches.' : 'There are no items yet.' }}</p>
+      <p class="none rq-quiet" data-testid="scope-no-match">{{ query().trim() ? 'No item in this scope matches.' : 'There are no items yet.' }}</p>
     }
   `,
   styles: [`
     :host { display: block; }
     h3, ul, p { margin: 0; }
-    ul { padding: 0; list-style: none; }
     .search { padding: 0 var(--rq-space-4) var(--rq-space-4); }
     .search input { width: 100%; }
     section { border-top: 1px solid var(--rq-card-border); }
-    h3 button { display: flex; align-items: center; gap: var(--rq-space-3); width: 100%; min-height: 2.75rem;
+    h3 button { width: 100%; min-height: 2.75rem;
       padding: var(--rq-space-2) var(--rq-space-4); border: 0; background: none; font: inherit; text-align: left;
       color: var(--p-text-color); cursor: pointer; }
     h3 button.open, h3 button:hover { background: var(--rq-tint-bg); }
-    h3 button:focus-visible { outline-offset: -2px; }
     .icon { flex: none; color: var(--p-primary-color); }
-    .label { flex: 1; font-size: var(--rq-text-body-size); font-weight: var(--rq-font-weight-bold); }
-    h3 .pi:last-child { flex: none; font-size: 0.8em; color: var(--p-primary-color); }
+    .label { flex: 1; }
+    h3 .pi:last-child { flex: none; font-size: var(--rq-icon-sm); color: var(--p-primary-color); }
     section > div { padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-3) calc(var(--rq-space-4) + 1rem + var(--rq-space-3)); }
     li { padding: var(--rq-space-1) 0; overflow-wrap: anywhere; }
-    li a { color: var(--p-text-secondary-color); text-decoration: none; }
+    li a { text-decoration: none; }
     li a:hover { text-decoration: underline; color: var(--p-primary-color); }
-    .none { padding: var(--rq-space-4); color: var(--p-text-secondary-color); }
+    .none { padding: var(--rq-space-4); }
   `],
 })
 export class ScopeItemsComponent {

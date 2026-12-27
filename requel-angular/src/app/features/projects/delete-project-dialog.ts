@@ -62,15 +62,15 @@ export interface DeleteProjectTarget {
               [style]="{ width: '32rem' }" appendTo="body"
               header="Delete project" data-testid="delete-project-dialog">
       @if (project) {
-        <div class="dpd-body">
+        <div class="rq-stack rq-gap-4">
           <p class="dpd-warning" data-testid="delete-project-warning">
             <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-            Deleting <strong>{{ project.name }}</strong> permanently removes the project and
-            <strong>all</strong> of its goals, stories, actors, scenarios, use cases, glossary terms,
-            reports, and stakeholders. This cannot be undone.
+            <span>Deleting <strong>{{ project.name }}</strong> permanently removes the project and
+              <strong>all</strong> of its goals, stories, actors, scenarios, use cases, glossary terms,
+              reports, and stakeholders. This cannot be undone.</span>
           </p>
 
-          <div class="dpd-backup">
+          <div class="rq-row">
             <p-checkbox [binary]="true" inputId="dpd-export-first"
                         [ngModel]="exportFirst()" (ngModelChange)="onExportFirstChange($event)"
                         [disabled]="deleting()" data-testid="delete-project-export-first" />
@@ -79,7 +79,7 @@ export interface DeleteProjectTarget {
 
           @if (exportFirst()) {
             @if (exported()) {
-              <p class="dpd-exported" data-testid="delete-project-exported">
+              <p class="dpd-exported rq-row rq-quiet" data-testid="delete-project-exported">
                 <i class="pi pi-check-circle" aria-hidden="true"></i>
                 Backup downloaded — {{ project.name }}.xml
               </p>
@@ -94,7 +94,7 @@ export interface DeleteProjectTarget {
 
           <app-submit-error [message]="errorMessage()" testid="delete-project-error" />
 
-          <div class="dpd-actions">
+          <div class="dpd-actions rq-row rq-end">
             <p-button label="Cancel" [text]="true" severity="secondary"
                       [disabled]="deleting()" data-testid="delete-project-cancel"
                       (onClick)="onCancel()" />
@@ -109,19 +109,16 @@ export interface DeleteProjectTarget {
   `,
   styles: [`
     :host { display: block; }
-    .dpd-body { display: flex; flex-direction: column; gap: var(--rq-space-4); }
     .dpd-warning {
       margin: 0; display: flex; gap: var(--rq-space-2); align-items: flex-start;
       color: var(--p-text-color);
     }
     .dpd-warning .pi { color: var(--rq-tag-danger-fg); margin-top: 0.15rem; flex: 0 0 auto; }
-    .dpd-backup { display: flex; align-items: center; gap: var(--rq-space-2); }
     .dpd-exported {
-      margin: 0; display: flex; align-items: center; gap: var(--rq-space-2);
-      color: var(--p-text-secondary-color);
+      margin: 0;
     }
     .dpd-exported .pi { color: var(--rq-tag-success-fg); }
-    .dpd-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); margin-top: var(--rq-space-2); }
+    .dpd-actions { margin-top: var(--rq-space-2); }
   `]
 })
 export class DeleteProjectDialogComponent {

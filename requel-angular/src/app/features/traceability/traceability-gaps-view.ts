@@ -41,10 +41,10 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
   imports: [RouterLink, IconField, InputIcon, InputText, EmptyStateComponent],
   template: `
     <section aria-labelledby="trace-gaps-title">
-      <div class="head">
+      <div class="head rq-wrap rq-between rq-gap-3">
         <div>
           <h2 id="trace-gaps-title" class="rq-heading">Gaps to review</h2>
-          <p class="intro" role="status" data-testid="trace-gaps-count">{{ countText() }}</p>
+          <p class="intro rq-quiet" role="status" data-testid="trace-gaps-count">{{ countText() }}</p>
         </div>
         @if (gaps().length) {
           <p-iconfield class="search">
@@ -61,25 +61,25 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
                          [message]="checked() === 0 ? 'Add goals, stories and use cases, then link them.'
                                                     : 'Every checked item has the links it needs.'" />
       } @else {
-        <nav class="chips" aria-label="Filter gaps by item type">
-          <a class="chip" [routerLink]="route()" [queryParams]="paramsFor([])" [replaceUrl]="true"
+        <nav class="chips rq-wrap" aria-label="Filter gaps by item type">
+          <a class="rq-filter-chip" [routerLink]="route()" [queryParams]="paramsFor([])" [replaceUrl]="true"
              [attr.aria-current]="kinds().length ? null : 'true'" data-testid="trace-type-all">
-            All gaps <span class="chip-count">{{ gaps().length }}</span>
+            All gaps <span class="rq-count">{{ gaps().length }}</span>
           </a>
           @for (t of typeChips(); track t.entityType) {
-            <a class="chip" [routerLink]="route()" [queryParams]="paramsFor(t.kinds)" [replaceUrl]="true"
+            <a class="rq-filter-chip" [routerLink]="route()" [queryParams]="paramsFor(t.kinds)" [replaceUrl]="true"
                [attr.aria-current]="activeType()?.entityType === t.entityType ? 'true' : null"
                [attr.data-testid]="'trace-type-' + t.entityType">
-              {{ t.label }} <span class="chip-count">{{ t.count }}</span>
+              {{ t.label }} <span class="rq-count">{{ t.count }}</span>
             </a>
           }
         </nav>
         @if (kindChips().length) {
-          <nav class="chips kinds" [attr.aria-label]="'Filter ' + activeType()!.label.toLowerCase() + ' by missing link'">
+          <nav class="chips kinds rq-wrap" [attr.aria-label]="'Filter ' + activeType()!.label.toLowerCase() + ' by missing link'">
             @for (k of kindChips(); track k.label) {
-              <a class="chip" [routerLink]="route()" [queryParams]="paramsFor(k.kinds)" [replaceUrl]="true"
+              <a class="rq-filter-chip" [routerLink]="route()" [queryParams]="paramsFor(k.kinds)" [replaceUrl]="true"
                  [attr.aria-current]="k.active ? 'true' : null" [attr.data-testid]="k.testid">
-                {{ k.label }} <span class="chip-count">{{ k.count }}</span>
+                {{ k.label }} <span class="rq-count">{{ k.count }}</span>
               </a>
             }
           </nav>
@@ -89,22 +89,22 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
           <section class="rq-panel group" [attr.aria-labelledby]="'gap-' + group.kind"
                    [attr.data-testid]="'trace-gap-' + group.kind">
             <h3 class="group-title" [id]="'gap-' + group.kind">
-              <button type="button" [attr.aria-expanded]="!closed().has(group.kind)"
+              <button type="button" class="rq-row rq-gap-3 rq-focus-inset" [attr.aria-expanded]="!closed().has(group.kind)"
                       [attr.aria-controls]="'gap-list-' + group.kind" (click)="toggle(group.kind)">
                 <span class="group-icon" aria-hidden="true"><i [class]="group.icon"></i></span>
                 <span class="rq-subheading">{{ group.label }}</span>
-                <span class="group-count">{{ group.gaps.length }}</span>
+                <span class="rq-count">{{ group.gaps.length }}</span>
                 <i class="pi group-chevron" [class.pi-chevron-up]="!closed().has(group.kind)"
                    [class.pi-chevron-down]="closed().has(group.kind)" aria-hidden="true"></i>
               </button>
             </h3>
             <div class="group-body" [id]="'gap-list-' + group.kind" [hidden]="closed().has(group.kind)">
-              <p class="help">{{ group.help }}</p>
-              <ul>
+              <p class="help rq-quiet">{{ group.help }}</p>
+              <ul class="rq-plain-list">
                 @for (gap of group.gaps; track gap.entity.entityType + gap.entity.id) {
-                  <li data-testid="trace-gap-item">
+                  <li class="rq-row-wrap rq-between" data-testid="trace-gap-item">
                     <span class="item">
-                      <span class="item-name">{{ gap.entity.name }}</span>
+                      <span class="item-name rq-item-name">{{ gap.entity.name }}</span>
                       @if (gap.entity.entityKey) {
                         <code class="rq-key" data-testid="trace-gap-key">{{ gap.entity.entityKey }}</code>
                       }
@@ -130,38 +130,27 @@ import { applicableKinds, gapsParams, traceRoute } from './trace-links';
   `,
   styles: [`
     :host { display: block; }
-    ul { list-style: none; margin: 0; padding: 0; }
-    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
-      gap: var(--rq-space-3); margin-bottom: var(--rq-space-4); }
-    .intro { margin: var(--rq-space-1) 0 0; color: var(--p-text-secondary-color); }
+    .head { align-items: flex-start;
+      margin-bottom: var(--rq-space-4); }
+    .intro { margin: var(--rq-space-1) 0 0; }
     .search { flex: 0 1 16rem; }
     .search input { width: 100%; }
-    .chips { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-bottom: var(--rq-space-3); }
-    .chip { display: inline-flex; align-items: center; gap: var(--rq-space-2); min-height: var(--rq-target-comfortable);
-      box-sizing: border-box; padding: var(--rq-space-1) var(--rq-space-3); border: 1px solid var(--rq-card-border);
-      border-radius: var(--rq-radius-md); background: var(--rq-card-bg); color: var(--p-text-color);
-      font-weight: var(--rq-font-weight-semibold); text-decoration: none; }
-    .chip:hover { border-color: var(--p-primary-color); }
-    .chip[aria-current] { background: var(--rq-tag-primary-bg); border-color: currentColor; color: var(--rq-tag-primary-fg); }
-    .kinds .chip { min-height: var(--rq-target-min); font-size: var(--rq-font-size-sm); }
+    .chips { margin-bottom: var(--rq-space-3); }
+    .kinds .rq-filter-chip { min-height: var(--rq-target-min); font-size: var(--rq-font-size-sm); }
     .group { margin-bottom: var(--rq-space-4); }
     .group-title { margin: 0; }
-    .group-title button { display: flex; align-items: center; gap: var(--rq-space-3); width: 100%; border: 0;
+    .group-title button { width: 100%; border: 0;
       padding: var(--rq-space-2) var(--rq-space-4); background: var(--rq-tint-bg); color: inherit; font: inherit;
       text-align: left; cursor: pointer; }
-    .group-title button:focus-visible { outline-offset: -2px; }
     .group-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.25rem;
       height: 2.25rem; border-radius: var(--rq-radius-md); background: var(--rq-tag-warning-bg);
       color: var(--rq-tag-warning-fg); }
-    .group-count { padding: 0 var(--rq-space-2); border-radius: var(--rq-radius-md); background: var(--rq-tag-neutral-bg);
-      color: var(--rq-tag-neutral-fg); font-size: var(--rq-font-size-sm); }
-    .group-chevron { margin-left: auto; font-size: 0.85em; }
+    .group-chevron { margin-left: auto; font-size: var(--rq-icon-sm); }
     .group-body { padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-2); }
-    .help { margin: 0 0 var(--rq-space-3); color: var(--p-text-secondary-color); }
-    li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: var(--rq-space-1) var(--rq-space-3); padding: var(--rq-space-2) 0; border-top: 1px solid var(--rq-card-border); }
+    .help { margin: 0 0 var(--rq-space-3); }
+    li { gap: var(--rq-space-1) var(--rq-space-3); padding: var(--rq-space-2) 0; border-top: 1px solid var(--rq-card-border); }
     .item { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-    .item-name { display: block; font-weight: var(--rq-font-weight-bold); }
+    .item-name { display: block; }
   `],
 })
 export class TraceabilityGapsViewComponent {

@@ -83,9 +83,9 @@ const COVERS: Readonly<Record<CorpusSetKind, string>> = {
         <i class="pi pi-arrow-left" aria-hidden="true"></i> {{ back().label }}
       </a>
       @if (state() === 'missing') {
-        <section class="rq-panel missing" data-testid="review-root-missing">
+        <section class="rq-panel missing rq-stack" data-testid="review-root-missing">
           <h2 class="rq-subheading">{{ rootNoun() }} not found</h2>
-          <p>There is none at this address in {{ projectName() }}. It may have been deleted.</p>
+          <p class="rq-quiet">There is none at this address in {{ projectName() }}. It may have been deleted.</p>
           <a class="rq-action-link" [routerLink]="[]" data-testid="review-whole-project">Review the whole project</a>
         </section>
       } @else {
@@ -104,17 +104,17 @@ const COVERS: Readonly<Record<CorpusSetKind, string>> = {
           @default {
             @if (scope(); as s) {
               @if (tab() === 'setup') {
-                <p class="rq-strip example"><i class="pi pi-info-circle" aria-hidden="true"></i>
+                <p class="rq-strip example rq-quiet"><i class="pi pi-info-circle" aria-hidden="true"></i>
                   <span><strong>Example</strong> One step says the tap result stays visible for 3 seconds. Another says 1 second.
                     The review can flag both steps in one issue.</span></p>
                 <section class="rq-panel" aria-labelledby="scope-title" data-testid="review-setup">
-                  <header>
+                  <header class="rq-row-wrap rq-between">
                     <div class="about">
-                      <div class="title">
+                      <div class="title rq-row-wrap">
                         <h2 id="scope-title" class="rq-heading">{{ name() }}</h2>
                         <app-tag tone="neutral" [label]="itemCount()" data-testid="review-item-count" />
                       </div>
-                      <p>{{ covers() }}</p>
+                      <p class="rq-quiet">{{ covers() }}</p>
                     </div>
                     @if (s.set === 'PROJECT') {
                       <p-button #preview label="View items in scope" icon="pi pi-list" [outlined]="true" data-testid="review-view-scope"
@@ -124,12 +124,12 @@ const COVERS: Readonly<Record<CorpusSetKind, string>> = {
                   @if (s.set !== 'PROJECT') {
                     <app-scope-items [projectName]="projectName()" [scope]="s" [searchable]="s.total > searchFrom" />
                   }
-                  <div class="method">
+                  <div class="method rq-stack rq-gap-3">
                     <h3 class="rq-subheading">How to review</h3>
                     <app-choice-cards legend="How to review" [across]="true" [options]="methods()" [value]="setupMethod()"
                                       (valueChange)="choose($event)" />
                     @if (setupMode() === 'ANALYSIS') {
-                      <p class="rq-strip" data-testid="review-ai-notice">Requel sends item names, excerpts, and the text of likely matches
+                      <p class="rq-strip rq-quiet" data-testid="review-ai-notice">Requel sends item names, excerpts, and the text of likely matches
                         in {{ s.set === 'PROJECT' ? 'the project' : name() }} to the configured AI provider, within the limits of one run.
                         The project's masking settings apply.
                         <a class="rq-action-link" [routerLink]="['/projects', projectName(), 'assistants']"
@@ -137,8 +137,8 @@ const COVERS: Readonly<Record<CorpusSetKind, string>> = {
                           <i class="pi pi-arrow-right" aria-hidden="true"></i></a></p>
                     }
                   </div>
-                  <footer>
-                    <p data-testid="review-note">{{ note() }}</p>
+                  <footer class="rq-row-wrap rq-between">
+                    <p class="rq-quiet" data-testid="review-note">{{ note() }}</p>
                     @if (canRun()) {
                       <p-button [label]="labels[setupMode()]" [icon]="setupMode() === 'ANALYSIS' ? 'pi pi-sparkles' : 'pi pi-search'"
                                 [loading]="starting()" [disabled]="s.total < 2" data-testid="review-start" (onClick)="start(setupMode())" />
@@ -166,7 +166,7 @@ const COVERS: Readonly<Record<CorpusSetKind, string>> = {
                   [dismissableMask]="true" position="right" header="Items in scope" closeAriaLabel="Close" styleClass="scope-drawer"
                   [style]="{ width: 'min(32rem, 100vw)', height: '100dvh', 'max-height': '100dvh', margin: 0, 'border-radius': 0 }"
                   [contentStyle]="{ padding: 0 }" data-testid="review-scope">
-          <p class="scope-of">{{ projectName() }} · {{ itemCount() }}</p>
+          <p class="scope-of rq-quiet">{{ projectName() }} · {{ itemCount() }}</p>
           <app-scope-items [projectName]="projectName()" [scope]="s" [searchable]="true" />
           <ng-template #footer>
             <p-button label="Done" severity="secondary" [outlined]="true" data-testid="review-scope-done" (onClick)="closeScope()" />
@@ -176,9 +176,8 @@ const COVERS: Readonly<Record<CorpusSetKind, string>> = {
     }
   `,
   styles: [`
-    :host { display: block; --p-togglebutton-color: var(--p-text-secondary-color); }
+    :host { display: block; --p-togglebutton-color: var(--rq-text-muted-color); }
     h3, p { margin: 0; }
-    p { color: var(--p-text-secondary-color); }
     .back { margin-bottom: var(--rq-space-3); }
     .rq-tabs { margin-top: 0; }
     app-submit-error:has(*) { display: block; margin-bottom: var(--rq-space-4); }
@@ -186,16 +185,16 @@ const COVERS: Readonly<Record<CorpusSetKind, string>> = {
     .example .pi { color: var(--p-primary-color); }
     .example strong { margin-right: var(--rq-space-1); color: var(--p-text-color); }
     .example, .rq-panel { max-width: 68rem; }
-    header, footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-3) var(--rq-space-4);
+    header, footer { gap: var(--rq-space-3) var(--rq-space-4);
       padding: var(--rq-space-4); }
     .about { flex: 1 1 18rem; min-width: 0; }
-    .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2); margin-bottom: var(--rq-space-1); }
+    .title { gap: var(--rq-space-1) var(--rq-space-2); margin-bottom: var(--rq-space-1); }
     .title h2 { min-width: 0; overflow-wrap: anywhere; }
-    .method { display: flex; flex-direction: column; gap: var(--rq-space-3); padding: var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
+    .method { padding: var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
     .method .rq-action-link { min-height: 0; }
     footer { border-top: 1px solid var(--rq-card-border); background: var(--rq-canvas-bg); }
     footer p { flex: 1 1 18rem; }
-    .missing { display: flex; flex-direction: column; align-items: flex-start; gap: var(--rq-space-2); padding: var(--rq-space-6) var(--rq-space-4); }
+    .missing { align-items: flex-start; padding: var(--rq-space-6) var(--rq-space-4); }
     .switch { display: inline-flex; margin-bottom: var(--rq-space-4); }
     .scope-of { padding: 0 var(--rq-space-4) var(--rq-space-3); }
   `],

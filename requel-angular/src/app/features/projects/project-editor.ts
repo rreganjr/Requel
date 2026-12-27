@@ -60,7 +60,7 @@ const SEPARATOR = '; ';
             AppFieldComponent, AppFieldControlDirective],
   template: `
     <div class="project-editor" data-testid="project-editor">
-      <div class="page-header">
+      <div class="page-header rq-row-wrap rq-between">
         <app-page-header [title]="'Project: ' + originalName()" />
       </div>
 
@@ -117,7 +117,7 @@ const SEPARATOR = '; ';
   `,
   styles: [`
     .project-editor { max-width: 800px; }
-    .page-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--rq-space-2); margin-bottom: 1rem; }
+    .page-header { margin-bottom: 1rem; }
     .actions { display: flex; gap: 0.5rem; }
   `]
 })

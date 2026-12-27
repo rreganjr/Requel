@@ -69,31 +69,31 @@ const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensi
           <section class="rq-panel review" [attr.aria-label]="existing() ? 'Stakeholder to link' : 'Item to add'" data-testid="issue-answer-review">
             @if (existing(); as stakeholder) {
               <h3 class="rq-subheading">The project has this stakeholder</h3>
-              <div class="item">
+              <div class="item rq-row rq-gap-3">
                 <i class="pi pi-users" aria-hidden="true"></i>
                 <div>
-                  <p class="name">@if (routeOf(stakeholder); as route) {
+                  <p class="name rq-item-name">@if (routeOf(stakeholder); as route) {
                     <a class="rq-item-link" [routerLink]="route" target="_blank" data-testid="issue-answer-existing">{{ stakeholder.name }}<span
                       class="rq-visually-hidden"> (opens in a new tab)</span></a> }</p>
-                  <p class="about">Stakeholder without an account</p>
-                  @if (stakeholder.nonUserDetails?.text; as about) { <p class="about">{{ about }}</p> }
+                  <p class="rq-quiet">Stakeholder without an account</p>
+                  @if (stakeholder.nonUserDetails?.text; as about) { <p class="rq-quiet">{{ about }}</p> }
                 </div>
               </div>
             } @else {
               <h3 class="rq-subheading">Review item to add</h3>
               @if (name()) {
-                <div class="item">
+                <div class="item rq-row rq-gap-3">
                   <i class="pi pi-users" aria-hidden="true"></i>
-                  <div><p class="name" data-testid="issue-answer-new">{{ name() }}</p><p class="about">Stakeholder without an account</p></div>
+                  <div><p class="name rq-item-name" data-testid="issue-answer-new">{{ name() }}</p><p class="rq-quiet">Stakeholder without an account</p></div>
                 </div>
-              } @else { <p class="about">Your answer is the name of a new stakeholder.</p> }
+              } @else { <p class="rq-quiet">Your answer is the name of a new stakeholder.</p> }
               @if (tooLong()) { <p class="rq-field-error" data-testid="issue-answer-too-long">A name can have {{ nameMax }} characters. Shorten the answer, or save the answer only.</p> }
             }
           </section>
         }
         <p class="rq-visually-hidden" role="status">{{ existing() ? 'The project has a stakeholder with this name.' : '' }}</p>
         <app-submit-error [message]="error()" testid="issue-answer-error" />
-        <div class="buttons">
+        <div class="buttons rq-wrap rq-end">
           @if (reviews()) {
             <p-button type="button" label="Save answer only" severity="secondary" [outlined]="true" [loading]="saving() === 'only'"
                       [disabled]="!name() || !!saving()" data-testid="issue-answer-save-only" (onClick)="save('only')" />
@@ -103,7 +103,7 @@ const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensi
         </div>
       </form>
     } @else {
-      <p class="about" data-testid="issue-answer-read-only">Someone who can edit this project's notes and issues answers this in writing.</p>
+      <p class="rq-quiet" data-testid="issue-answer-read-only">Someone who can edit this project's notes and issues answers this in writing.</p>
     }
   `,
   styles: [`
@@ -113,12 +113,10 @@ const sameName = (a: string, b: string) => a.localeCompare(b, undefined, { sensi
     app-field { max-width: 40rem; }
     input, textarea { width: 100%; }
     .review { display: grid; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4); overflow-wrap: anywhere; }
-    .item { display: flex; align-items: center; gap: var(--rq-space-3); min-width: 0; }
+    .item { min-width: 0; }
     .item > div { min-width: 0; }
     .item .pi { flex: none; color: var(--p-primary-color); }
-    .name { font-weight: var(--rq-font-weight-bold); }
-    .about { color: var(--p-text-secondary-color); }
-    .buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--rq-space-2);
+    .buttons {
       /* The default grey is under AA on the open row's tint. */
       --p-button-outlined-secondary-color: var(--p-text-color); }
   `],

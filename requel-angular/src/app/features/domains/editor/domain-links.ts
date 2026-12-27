@@ -31,7 +31,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
         <legend>{{ label() }}</legend>
         <div class="options">
           @for (option of options(); track option.value) {
-            <label><input type="checkbox" [checked]="value().includes(option.value)" (change)="toggle(option.value)" /> {{ option.label }}</label>
+            <label class="rq-row"><input type="checkbox" [checked]="value().includes(option.value)" (change)="toggle(option.value)" /> {{ option.label }}</label>
           }
         </div>
       </fieldset>
@@ -41,7 +41,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
     :host { display: block; }
     .options { max-height: 10rem; overflow-y: auto; padding: var(--rq-space-1) var(--rq-space-3); border: 1px solid var(--rq-card-border);
       border-radius: var(--rq-radius-md); }
-    label { display: flex; align-items: center; gap: var(--rq-space-2); min-height: 2rem; overflow-wrap: anywhere; }
+    label { min-height: 2rem; overflow-wrap: anywhere; }
     input { flex: none; width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--p-primary-color); }
   `],
 })

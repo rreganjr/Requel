@@ -52,14 +52,14 @@ const SVG = 'http://www.w3.org/2000/svg';
       <div class="zoom" role="group" aria-label="Zoom">
         <p-button icon="pi pi-minus" ariaLabel="Zoom out" severity="secondary" size="small" [text]="true"
                   [disabled]="zoom() <= minZoom" (onClick)="zoomTo(zoom() / step)" data-testid="c4-zoom-out" />
-        <span class="percent" role="status" data-testid="c4-zoom-level">{{ percent() }}</span>
+        <span class="percent rq-helper" role="status" data-testid="c4-zoom-level">{{ percent() }}</span>
         <p-button icon="pi pi-plus" ariaLabel="Zoom in" severity="secondary" size="small" [text]="true"
                   [disabled]="zoom() >= maxZoom" (onClick)="zoomTo(zoom() * step)" data-testid="c4-zoom-in" />
         <p-button label="Fit view" icon="pi pi-expand" severity="secondary" size="small" [text]="true"
                   (onClick)="fit()" data-testid="c4-zoom-fit" />
       </div>
       <!-- Focusable, so the arrow keys scroll a drawing larger than the canvas. -->
-      <div #viewport class="viewport" tabindex="0" role="region" aria-label="Diagram canvas" data-testid="c4-viewport">
+      <div #viewport class="viewport rq-focus-inset" tabindex="0" role="region" aria-label="Diagram canvas" data-testid="c4-viewport">
         <!-- Mermaid's SVG goes in here directly; strict mode has already sanitized it. -->
         <div #host class="drawing" role="group" [attr.aria-label]="drawing()?.title ?? 'Diagram'" data-testid="c4-drawing"
              (click)="onClick($event)" (keydown)="onKeydown($event)"></div>
@@ -67,20 +67,19 @@ const SVG = 'http://www.w3.org/2000/svg';
     </div>
   `,
   styles: [`
-    :host { display: block; --rq-c4-line: color-mix(in srgb, var(--p-primary-color) 45%, var(--p-text-secondary-color));
+    :host { display: block; --rq-c4-line: color-mix(in srgb, var(--p-primary-color) 45%, var(--rq-text-muted-color));
       --rq-c4-paper: color-mix(in srgb, var(--p-primary-color) 3%, var(--rq-card-bg)); }
     .frame { position: relative; }
     .is-hidden { visibility: hidden; height: 0; overflow: hidden; }
     .viewport { display: flex; height: clamp(20rem, 52vh, 38rem); overflow: auto; background-color: var(--rq-c4-paper);
-      background-image: radial-gradient(color-mix(in srgb, var(--p-text-secondary-color) 28%, transparent) 1px, transparent 1px);
+      background-image: radial-gradient(color-mix(in srgb, var(--rq-text-muted-color) 28%, transparent) 1px, transparent 1px);
       background-size: 20px 20px; }
-    .viewport:focus-visible { outline-offset: -2px; }
     /* Auto margins center a small drawing and, unlike centering, leave the start of a large one in reach. */
     .drawing { flex: none; margin: auto; padding: var(--rq-space-4); }
     .drawing ::ng-deep svg { display: block; }
     .zoom { position: absolute; right: var(--rq-space-3); bottom: var(--rq-space-3); z-index: 1; display: flex; align-items: center;
       border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-lg); background: var(--rq-card-bg); }
-    .percent { min-width: 3rem; text-align: center; color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
+    .percent { min-width: 3rem; text-align: center; }
   `],
 })
 export class C4CanvasComponent {

@@ -64,8 +64,8 @@ import { sluggable } from './global-tag-dialog';
         <div class="choice">
           <p-checkbox formControlName="exclusive" [binary]="true" inputId="tag-category-exclusive" data-testid="tag-category-exclusive" />
           <div>
-            <label for="tag-category-exclusive">One value per item</label>
-            <p class="hint">Each project item can use one tag from this category. Another one takes its place.</p>
+            <label class="rq-item-name" for="tag-category-exclusive">One value per item</label>
+            <p class="hint rq-helper">Each project item can use one tag from this category. Another one takes its place.</p>
           </div>
         </div>
 
@@ -79,7 +79,7 @@ import { sluggable } from './global-tag-dialog';
         <app-field label="Allowed values" controlId="tag-category-values" [control]="form.controls.newValue" [submitted]="submitted()"
                    [stacked]="true" [divider]="false" [errorMessages]="valueErrors" [helperBelow]="true"
                    helper="Press Enter after each value. Leave empty to allow any value.">
-          <div class="values">
+          <div class="values rq-row-wrap">
             @for (value of values(); track value) {
               <app-chip tone="primary" [label]="value" [removable]="true" [removeAriaLabel]="'Remove ' + value"
                         data-testid="tag-category-value" (remove)="removeValue(value); newValue.focus()" />
@@ -90,10 +90,10 @@ import { sluggable } from './global-tag-dialog';
           </div>
         </app-field>
 
-        <div class="color">
+        <div class="color rq-row rq-between rq-gap-4">
           <div>
-            <label for="tag-category-color">Category color</label>
-            <p class="hint">Optional</p>
+            <label class="rq-label" for="tag-category-color">Category color</label>
+            <p class="hint rq-helper">Optional</p>
           </div>
           <p-select inputId="tag-category-color" formControlName="color" [options]="colors()" optionLabel="label" optionValue="value"
                     appendTo="body" class="colors" data-testid="tag-category-color">
@@ -114,17 +114,16 @@ import { sluggable } from './global-tag-dialog';
   `,
   styles: [`
     app-submit-error:has(*) { margin-bottom: var(--rq-space-3); }
-    .hint { margin: 0; color: var(--rq-text-muted-color); font-size: var(--rq-text-helper-size); line-height: var(--rq-text-helper-line); }
-    .values { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2);
+    .hint { margin: 0; }
+    .values { gap: var(--rq-space-1) var(--rq-space-2);
       padding: 0.35rem 0.6rem; border: 1px solid var(--p-inputtext-border-color); border-radius: var(--p-inputtext-border-radius);
       background: var(--p-inputtext-background); }
     .values:focus-within { border-color: var(--p-inputtext-focus-border-color); }
     .values:has([aria-invalid="true"]) { border-color: var(--p-inputtext-invalid-border-color); }
     .values input { flex: 1; min-width: 6rem; padding: 0.15rem 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
     .choice { display: flex; align-items: flex-start; gap: var(--rq-space-3); margin: var(--rq-space-4) 0 var(--rq-space-2); }
-    .choice label, .color label { font-weight: var(--rq-font-weight-semibold); }
     .choice .hint, .color .hint { margin-top: 2px; }
-    .color { display: flex; align-items: center; justify-content: space-between; gap: var(--rq-space-4); margin-top: var(--rq-space-4); }
+    .color { margin-top: var(--rq-space-4); }
     .color .colors { width: 11rem; }
     .swatch-row { display: inline-flex; align-items: center; gap: var(--rq-space-2); }
     .swatch { width: 1rem; height: 1rem; border-radius: var(--rq-radius-sm); }

@@ -62,7 +62,7 @@ import { RQ_TONE_ICON, RqTagVariant, RqTone } from './severity';
       line-height: 1.3; padding: 0.1rem 0.45rem; border-radius: var(--rq-radius-md);
       white-space: nowrap; }
     .rq-tag--pill { border-radius: 999px; }
-    .rq-tag-icon { font-size: 0.85em; line-height: 1; }
+    .rq-tag-icon { font-size: var(--rq-icon-sm); line-height: 1; }
     .rq-tag--primary { background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
     .rq-tag--success { background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg); }
     .rq-tag--info    { background: var(--rq-tag-info-bg);    color: var(--rq-tag-info-fg); }

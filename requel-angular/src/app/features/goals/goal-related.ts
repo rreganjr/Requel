@@ -52,7 +52,7 @@ type RelatedView = 'list' | 'graph';
     <section class="rq-panel" aria-labelledby="goal-related-title" data-testid="goal-relations">
       <h2 id="goal-related-title" class="rq-visually-hidden">Related goals</h2>
       @if (related().length || canEdit()) {
-        <div class="bar">
+        <div class="bar rq-row-wrap">
           @if (related().length) {
             <p-selectbutton [options]="views" optionLabel="label" optionValue="value" [allowEmpty]="false"
                             [ngModel]="view()" (ngModelChange)="showView($event)"
@@ -65,7 +65,7 @@ type RelatedView = 'list' | 'graph';
         </div>
       }
       @if (!related().length) {
-        <p class="none" data-testid="goal-relations-empty">This goal isn't related to any other goal yet.</p>
+        <p class="none rq-quiet" data-testid="goal-relations-empty">This goal isn't related to any other goal yet.</p>
       } @else if (view() === 'graph') {
         <app-goal-graph class="graph" [projectName]="projectName()" [goalId]="goal().id"
                         [fileStem]="goal().entityKey ?? goal().name" [refreshKey]="goal()" [(depth)]="depth" />
@@ -83,7 +83,7 @@ type RelatedView = 'list' | 'graph';
             @for (r of related(); track r.relation.id) {
               <tr [attr.data-own]="r.own" data-testid="goal-relation-row">
                 <td class="type"><app-tag [label]="r.label" data-testid="goal-relation-type" /></td>
-                <td class="name" data-testid="goal-relation-name">{{ r.relation.goalName }}</td>
+                <td class="name rq-item-name" data-testid="goal-relation-name">{{ r.relation.goalName }}</td>
                 <td class="open">
                   <a class="rq-action-link" [routerLink]="linkOf(r)" [attr.aria-label]="'Open goal: ' + r.relation.goalName"
                      data-testid="goal-relation-link">
@@ -109,10 +109,10 @@ type RelatedView = 'list' | 'graph';
   `,
   styles: [`
     /* The default grey is under AA on the toggle's own background. */
-    :host { display: block; container-type: inline-size; --p-togglebutton-color: var(--p-text-secondary-color); }
-    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4); }
+    :host { display: block; container-type: inline-size; --p-togglebutton-color: var(--rq-text-muted-color); }
+    .bar { padding: var(--rq-space-3) var(--rq-space-4); }
     .add { margin-left: auto; }
-    .none { margin: 0; padding: var(--rq-space-4); color: var(--p-text-muted-color); }
+    .none { margin: 0; padding: var(--rq-space-4); }
     .bar + .none { padding-top: 0; }
     .graph { padding: 0 var(--rq-space-4) var(--rq-space-4); }
     table { width: 100%; border-collapse: collapse; border-top: 1px solid var(--rq-card-border); }
@@ -120,7 +120,6 @@ type RelatedView = 'list' | 'graph';
     th { background: var(--rq-tint-bg); font-weight: var(--rq-font-weight-semibold); }
     td { height: 3rem; border-top: 1px solid var(--rq-card-border); }
     .type { width: 11rem; padding-left: var(--rq-space-4); }
-    .name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
     .open { white-space: nowrap; text-align: right; }
     :is(th, td):last-child { padding-right: var(--rq-space-4); }
     .remove { width: 3rem; text-align: right; }

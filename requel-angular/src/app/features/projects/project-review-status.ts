@@ -36,9 +36,9 @@ import { ReviewSummaryDto } from '../../models/review';
   template: `
     @if (rows().length > 0) {
       <section class="ws-strip rq-strip" aria-labelledby="review-title" data-testid="workspace-review">
-        <div class="strip-head">
+        <div class="strip-head rq-row-wrap">
           <h2 id="review-title" class="rq-subheading">Review status</h2>
-          <p class="strip-counts" data-testid="workspace-review-totals">
+          <p class="strip-counts rq-wrap rq-quiet" data-testid="workspace-review-totals">
             <span><strong>{{ totals().approved }}</strong> approved</span>
             <span><strong>{{ totals().inReview }}</strong> in review</span>
             <span><strong>{{ totals().draft }}</strong> draft</span>
@@ -68,7 +68,7 @@ import { ReviewSummaryDto } from '../../models/review';
                aria-hidden="true"></i>
           </button>
         </div>
-        <ul id="review-details" class="review-rows" [hidden]="!open()">
+        <ul id="review-details" class="review-rows rq-plain-list" [hidden]="!open()">
           @for (r of rows(); track r.key) {
             <li [attr.data-testid]="'workspace-review-' + r.key">
               <a [routerLink]="['/projects', projectName(), r.segment]" [queryParams]="{ tab: r.tab }">{{ r.label }}</a>:
@@ -85,15 +85,13 @@ import { ReviewSummaryDto } from '../../models/review';
   `,
   styles: [`
     :host { display: block; }
-    ul { list-style: none; margin: 0; padding: 0; }
     p { margin: 0; }
     .ws-strip { margin-bottom: var(--rq-space-4); }
-    .strip-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-4); }
-    .strip-counts { display: flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-4);
-      color: var(--p-text-secondary-color); }
+    .strip-head { gap: var(--rq-space-1) var(--rq-space-4); }
+    .strip-counts { gap: var(--rq-space-1) var(--rq-space-4); }
     strong { font-weight: var(--rq-font-weight-semibold); color: var(--p-text-color); }
     .review-changed, .review-changed strong, .ws-review-changed { color: var(--rq-tag-warning-fg); }
-    .review-changed .pi { font-size: 0.85em; }
+    .review-changed .pi { font-size: var(--rq-icon-sm); }
     .bar { display: flex; gap: 2px; height: 6px; }
     .bar > span { flex: 1 1 0; min-width: 4px; border-radius: 2px; }
     .review-bar { flex: 0 1 11rem; min-width: 6rem; margin-left: auto; }

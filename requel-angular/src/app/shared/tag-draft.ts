@@ -44,7 +44,7 @@ export interface DraftTag {
   standalone: true,
   imports: [FormsModule, ButtonModule, InputText, AppChipComponent],
   template: `
-    <div class="tag-draft" data-testid="tag-draft">
+    <div class="rq-row-wrap" data-testid="tag-draft">
       @for (t of tags(); track label(t)) {
         <app-chip data-testid="tag-draft-chip" [attr.data-tag]="label(t)" [label]="label(t)" [removable]="true"
                   removeTestid="tag-draft-remove" [removeAriaLabel]="'Remove tag ' + label(t)" (remove)="remove(t)" />
@@ -59,16 +59,13 @@ export interface DraftTag {
       <p-button label="Add tag" size="small" severity="secondary" [outlined]="true" [disabled]="!text().trim()"
                 data-testid="tag-draft-add" (onClick)="addTyped()" />
     </div>
-    <p id="tag-draft-hint" class="tag-draft-hint">For a tag with a category, enter category=value.</p>
-    @if (problem()) { <p class="tag-draft-problem" role="alert" data-testid="tag-draft-problem">{{ problem() }}</p> }
+    <p id="tag-draft-hint" class="tag-draft-hint rq-helper">For a tag with a category, enter category=value.</p>
+    @if (problem()) { <p class="rq-field-error" role="alert" data-testid="tag-draft-problem">{{ problem() }}</p> }
   `,
   styles: [`
     :host { display: block; }
-    .tag-draft { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
     .tag-draft-input { flex: 1 1 12rem; min-width: 0; }
-    .tag-draft-hint, .tag-draft-problem { margin: var(--rq-space-1) 0 0; font-size: var(--rq-font-size-sm); }
-    .tag-draft-hint { color: var(--p-text-secondary-color); }
-    .tag-draft-problem { color: var(--rq-field-error-fg); }
+    .tag-draft-hint { margin: var(--rq-space-1) 0 0; }
   `],
 })
 export class TagDraftComponent implements OnInit {

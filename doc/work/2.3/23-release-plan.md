@@ -8,7 +8,7 @@ retro.
 ## Summary
 
 This plan covers 38 delivery tickets and the #606 UI library spike. Issue #624
-tracks the release. The planned work totals 239 provisional points, including the spike.
+tracks the release. The planned work totals 247 provisional points, including the spike.
 All of it ships in 2.3. The release has no date and ships when the work is done. Confirm
 estimates during ticket review.
 
@@ -92,7 +92,7 @@ land before #653.
 |---|---|---|---|
 | 36 | #678 Sidebar: make Maximum projects and Hide inactive projects work | 3 *est.* | Bug found in #641, older than 2.3. Server and frontend, no migration: the project list reads each project's last activity. Any time before #653. |
 | 37 | #688 An import drops the glossary links of use cases, scenarios and steps | 1 *est.* | Bug found in #633, older than 2.3. Server only, no migration. Any time before #653. |
-| 38 | #655 Make headings, labels and body text consistent, and correct the design guide | 5 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat into shared styles. |
+| 38 | #655 Make headings, labels and body text consistent, and correct the design guide | 8 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat, looks and layout, into shared styles. Plan: `655-consistent-text-styles-plan.md`. |
 | 39 | #694 Split `CLAUDE.md` by area and keep the Claude skills in git | 3 *est.* | Docs, scripts and one CI setting. Before #695 and #653. Plan: `694-split-claude-md-plan.md`. |
 | 40 | #695 Make CI faster: run Playwright beside the backend job, in three parts | 2 *est.* | After #694. Before #653, which changes the same CI job. |
 | 41 | #653 Bring 2.3's new code back over the 80% coverage floor, and tighten the Playwright checks | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. Also records failed API calls in each Playwright test, keeps the report of a retried test, and checks the tests' types. |
@@ -105,8 +105,8 @@ land before #653.
 | Phase 1 UI library, including the completed spike | 7 |
 | Phase 2 model and backend follow-ons, item links, and #659 | 34 |
 | Phase 3 filed redesigns, and #660 | 182 |
-| Phase 4 cleanup before the release candidate, #678, #688, #694, #695, and the user guide | 21 |
-| **Total planned work** | **244** |
+| Phase 4 cleanup before the release candidate, #678, #688, #694, #695, and the user guide | 24 |
+| **Total planned work** | **247** |
 
 References, Admin and My account, and sign-in add 16 provisional points. Domains (#637) is an epic
 of four tickets totalling 34 points, so the catalog, the new bundle item types, versioned

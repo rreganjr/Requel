@@ -124,10 +124,10 @@ export class EntityEditorTabDirective {
   ],
   template: `
     <ng-content select="[lead]" />
-    <div class="entity-editor-header" [class.rq-display]="display()">
+    <div class="entity-editor-header rq-row-wrap rq-between">
       <app-page-header [eyebrow]="eyebrow()" [title]="headerTitle()" />
       @if (state() !== 'not-found') {
-        <div class="page-actions"><ng-content select="[actions]" /></div>
+        <div class="page-actions rq-wrap"><ng-content select="[actions]" /></div>
       }
     </div>
     @if (state() === 'ready' && entityKey(); as key) {
@@ -156,7 +156,7 @@ export class EntityEditorTabDirective {
       }
       @case ('not-found') {
         <app-card>
-          <div class="not-found" [attr.data-testid]="testid() + '-not-found'">
+          <div class="not-found rq-stack" [attr.data-testid]="testid() + '-not-found'">
             <p class="not-found__message">
               There is no {{ noun() }} at this address. It may have been deleted, or the link may be out of date.
             </p>
@@ -177,7 +177,7 @@ export class EntityEditorTabDirective {
                  [attr.data-testid]="testid() + '-tab-' + t.key">
                 {{ t.label }}
                 @if (t.count != null) {
-                  <span class="rq-tab-count" [attr.data-testid]="testid() + '-count-' + t.key">{{ t.count }}</span>
+                  <span class="rq-count" [attr.data-testid]="testid() + '-count-' + t.key">{{ t.count }}</span>
                 }
               </a>
             }
@@ -219,13 +219,10 @@ export class EntityEditorTabDirective {
     :host { display: block; }
     /* #519: the actions wrap under the title on a narrow window instead of squeezing it. */
     .entity-editor-header {
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
-      gap: var(--rq-space-2); margin-bottom: var(--rq-space-4);
+      margin-bottom: var(--rq-space-4);
     }
-    .page-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
     /* #542: the key sits just under the title. */
     .entity-editor-key { display: block; margin: calc(-1 * var(--rq-space-2)) 0 var(--rq-space-4); }
-    .not-found { display: flex; flex-direction: column; gap: var(--rq-space-2); }
     .not-found__message { margin: 0; }
   `],
 })
@@ -267,8 +264,6 @@ export class EntityEditorComponent implements OnInit {
   readonly tabs = input<EntityEditorTab[]>([]);
   /** #626: whether the user can edit the item, which picks between a tab's two templates. */
   readonly canEdit = input(false);
-  /** #625: the large title of the redesigned pages. */
-  readonly display = input(false);
   readonly showAnnotations = input(true);
   readonly showSources = input(true);
 

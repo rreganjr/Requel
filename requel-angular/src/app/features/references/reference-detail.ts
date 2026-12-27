@@ -63,9 +63,9 @@ type SourceTab = 'derived' | 'cites' | 'precedence';
             <span class="rq-item-fact" data-testid="reference-identity">{{ identityOf(s) }}</span>
           </div>
           @if (s.locatorType === 'PATH' && s.locator && s.locator !== s.externalId) {
-            <p class="rq-display-text" data-testid="reference-path">Recorded at <code>{{ s.locator }}</code></p>
+            <p class="rq-lead" data-testid="reference-path">Recorded at <code>{{ s.locator }}</code></p>
           }
-          @if (s.note) { <p class="rq-display-text" data-testid="reference-note">{{ s.note }}</p> }
+          @if (s.note) { <p class="rq-lead" data-testid="reference-note">{{ s.note }}</p> }
         </div>
       }
       <!-- On its own: a block goes into one slot, and only with a single element in it. -->
@@ -83,7 +83,7 @@ type SourceTab = 'derived' | 'cites' | 'precedence';
         @case ('loading') { <app-loading-state label="Loading the source…" testid="reference-loading" [lines]="6" /> }
         @case ('failed') { <app-error-state message="Failed to load the source." testid="reference-load-error" (retry)="load()" /> }
         @case ('missing') {
-          <p class="rq-panel missing" data-testid="reference-missing">
+          <p class="rq-panel missing rq-quiet" data-testid="reference-missing">
             {{ projectName() }} has no {{ systemOf(ref().system) }} source “{{ ref().externalId }}”. It may have been removed.</p>
         }
         @default {
@@ -91,7 +91,7 @@ type SourceTab = 'derived' | 'cites' | 'precedence';
             @for (t of tabs(); track t.key) {
               <a [routerLink]="[]" [queryParams]="t.params" [state]="listState" [attr.aria-current]="tab() === t.key ? 'page' : null"
                  [attr.data-testid]="'reference-tab-' + t.key">{{ t.label }}
-                @if (t.count !== undefined) { <span class="rq-tab-count">{{ t.count }}</span> }</a>
+                @if (t.count !== undefined) { <span class="rq-count">{{ t.count }}</span> }</a>
             }
           </nav>
           @switch (tab()) {
@@ -107,9 +107,9 @@ type SourceTab = 'derived' | 'cites' | 'precedence';
     :host { display: block; }
     .back { margin-bottom: var(--rq-space-3); }
     .rq-tabs { margin-top: 0; margin-bottom: var(--rq-space-4); }
-    .about { margin-top: var(--rq-space-2); letter-spacing: normal; }
-    code { font-size: 0.95em; }
-    .missing { margin: 0; padding: var(--rq-space-6) var(--rq-space-4); color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .about { margin-top: var(--rq-space-2); }
+    code { font-size: var(--rq-font-size-sm); }
+    .missing { margin: 0; padding: var(--rq-space-6) var(--rq-space-4); overflow-wrap: anywhere; }
   `],
 })
 export class ReferenceDetailComponent {

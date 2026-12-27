@@ -50,7 +50,7 @@ let nextId = 0;
   template: `
     <section class="rq-panel rq-form-panel" [attr.aria-labelledby]="id + '-title'" data-testid="stakeholder-permissions">
       <div class="rq-form-head">
-        <div class="head">
+        <div class="head rq-row-wrap">
           <h2 [id]="id + '-title'" class="rq-subheading">Permissions</h2>
           @if (filterable()) {
             <p-select [options]="groups" optionLabel="label" optionValue="value" [ngModel]="group()"
@@ -76,7 +76,7 @@ let nextId = 0;
                   <td class="cell">
                     @if (row.keys[type]; as key) {
                       @if (matrix().isIncluded(key)) {
-                        <span class="included" [title]="matrix().note(key)" [attr.data-testid]="'stakeholder-included-' + key">
+                        <span class="included rq-label" [title]="matrix().note(key)" [attr.data-testid]="'stakeholder-included-' + key">
                           <i class="pi pi-check" aria-hidden="true"></i> Included
                           <span class="rq-visually-hidden">with {{ includedWith(key) }}</span>
                         </span>
@@ -97,10 +97,10 @@ let nextId = 0;
           </tbody>
         </table>
       </div>
-      <div class="foot">
-        <div class="foot-line">
+      <div class="rq-panel-strip">
+        <div class="foot-line rq-row-wrap">
           @if (summary().length) {
-            <p class="summary" data-testid="stakeholder-included-summary">
+            <p class="summary rq-quiet" data-testid="stakeholder-included-summary">
               <i class="pi pi-info-circle" aria-hidden="true"></i>
               <span>{{ summary().join(' ') }}</span>
             </p>
@@ -114,22 +114,22 @@ let nextId = 0;
         </div>
         @if (showsDefinitions()) {
           <!-- #264: say the risk where the permission is given. -->
-          <p class="note" data-testid="stakeholder-definition-risk">{{ definitionRisk }}</p>
+          <p class="note rq-helper" data-testid="stakeholder-definition-risk">{{ definitionRisk }}</p>
         }
         @if (details()) {
           <div class="details" [id]="id + '-details'" data-testid="stakeholder-permission-details">
             @if (matrix().impliedNotes().length) {
-              <ul data-testid="stakeholder-implied-notes">
+              <ul class="rq-helper" data-testid="stakeholder-implied-notes">
                 @for (note of matrix().impliedNotes(); track note) { <li>{{ note }}</li> }
               </ul>
             }
             @if (matrix().ownedNotes().length) {
-              <ul data-testid="stakeholder-owned-notes">
+              <ul class="rq-helper" data-testid="stakeholder-owned-notes">
                 @for (note of matrix().ownedNotes(); track note) { <li>* {{ note }}</li> }
               </ul>
             }
             <!-- #75: what the table can't show on its own. -->
-            <p class="note" data-testid="stakeholder-permissions-about">{{ about }}</p>
+            <p class="note rq-helper" data-testid="stakeholder-permissions-about">{{ about }}</p>
           </div>
         }
       </div>
@@ -137,7 +137,7 @@ let nextId = 0;
   `,
   styles: [`
     :host { display: block; }
-    .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3); }
+    .head { gap: var(--rq-space-2) var(--rq-space-3); }
     /* A narrow window scrolls the table, with the item type kept in view. Its layers stay under the head's. */
     .scroller { position: relative; z-index: 0; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
@@ -149,14 +149,13 @@ let nextId = 0;
     .cell { width: 17%; min-width: 6.5rem; text-align: center; }
     .included { display: inline-flex; align-items: center; gap: var(--rq-space-1); padding: var(--rq-space-1) var(--rq-space-2);
       border-radius: var(--rq-radius-md); background: var(--rq-tag-neutral-bg); color: var(--rq-tag-neutral-fg);
-      font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); white-space: nowrap; }
+      white-space: nowrap; }
     .owned { margin-left: 0.15rem; font-weight: var(--rq-font-weight-semibold); }
-    .foot { padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); background: var(--rq-tint-bg); }
-    .foot-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-4); }
-    .summary { display: flex; flex: 1 1 20rem; gap: var(--rq-space-2); margin: 0; color: var(--p-text-secondary-color); }
+    .foot-line { gap: var(--rq-space-2) var(--rq-space-4); }
+    .summary { display: flex; flex: 1 1 20rem; gap: var(--rq-space-2); margin: 0; }
     .summary i { margin-top: 0.2rem; color: var(--p-primary-color); }
     .more { margin-left: auto; }
-    .note, .details ul { margin: var(--rq-space-2) 0 0; font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
+    .note, .details ul { margin: var(--rq-space-2) 0 0; }
     .note { max-width: 80ch; }
     .details ul { padding-left: 1.25rem; }
     @media (max-width: 40rem) {

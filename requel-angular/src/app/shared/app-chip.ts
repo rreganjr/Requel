@@ -76,7 +76,7 @@ import { RqTone } from './severity';
     .rq-chip--info    { background: var(--rq-tag-info-bg);    color: var(--rq-tag-info-fg); }
     .rq-chip--warning { background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg); }
     .rq-chip--danger  { background: var(--rq-tag-danger-bg);  color: var(--rq-tag-danger-fg); }
-    .rq-chip-icon { font-size: 0.85em; line-height: 1; }
+    .rq-chip-icon { font-size: var(--rq-icon-sm); line-height: 1; }
     .rq-chip-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
     .rq-chip-avatar { width: 1.1rem; height: 1.1rem; border-radius: 50%; object-fit: cover; }
     .rq-chip-media { width: 1.1rem; height: 1.1rem; border-radius: 3px; object-fit: cover; }
@@ -84,7 +84,7 @@ import { RqTone } from './severity';
        centred min-box; the glyph stays small so the chip keeps its dense look. */
     .rq-chip-remove { display: inline-flex; align-items: center; justify-content: center;
       min-width: var(--rq-target-min); min-height: var(--rq-target-min);
-      border: none; background: transparent; cursor: pointer; font-size: 0.9rem;
+      border: none; background: transparent; cursor: pointer; font-size: var(--rq-font-size-sm);
       line-height: 1; color: inherit; padding: 0; margin: -0.15rem -0.35rem -0.15rem 0; }
   `]
 })

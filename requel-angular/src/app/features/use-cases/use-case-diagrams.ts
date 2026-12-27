@@ -61,7 +61,7 @@ interface DiagramRequest {
   `,
   styles: [`
     /* The default grey is under AA on the toggle's own background. */
-    :host { display: block; --p-togglebutton-color: var(--p-text-secondary-color); }
+    :host { display: block; --p-togglebutton-color: var(--rq-text-muted-color); }
     [toolbar] { margin-right: auto; }
   `],
 })

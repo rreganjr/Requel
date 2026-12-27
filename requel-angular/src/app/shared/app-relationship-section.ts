@@ -36,7 +36,7 @@ export interface RelationshipTag { label: string; tone: RqTone }
  * add / list / remove block with a single consistent structure and control
  * style, replacing the markup that was copy-pasted across the artifact editors.
  *
- * A section is: a header (an optional `rq-section-title` gated by {@link showHeading}
+ * A section is: a header (an optional `rq-subheading` gated by {@link showHeading}
  * for wizard reuse, plus one standardized **Add** button), a table of linked rows
  * (column headers from {@link headers}, data cells from a projected
  * `<ng-template #row let-item>`, plus a trailing standardized **remove** button),
@@ -61,20 +61,20 @@ export interface RelationshipTag { label: string; tone: RqTone }
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="rq-rel-section" [class.rq-panel]="layout === 'rows'" [attr.data-testid]="testid">
-      <div class="rq-rel-header">
+      <div class="rq-rel-header rq-row-wrap rq-between">
         @if (showHeading) {
-          <div class="rq-rel-titles">
+          <div class="rq-rel-titles rq-stack">
             @if (headingLevel === 3) {
-              <h3 class="rq-section-title">{{ title }}</h3>
+              <h3 class="rq-subheading">{{ title }}</h3>
             } @else {
-              <h2 class="rq-section-title">{{ title }}</h2>
+              <h2 class="rq-subheading">{{ title }}</h2>
             }
             @if (description) {
-              <p class="rq-rel-description" [attr.data-testid]="testid + '-description'">{{ description }}</p>
+              <p class="rq-rel-description rq-helper" [attr.data-testid]="testid + '-description'">{{ description }}</p>
             }
           </div>
         }
-        <div class="rq-rel-actions">
+        <div class="rq-wrap">
           @if (canAdd) {
             <p-button #addButton [label]="addLabel" icon="pi pi-plus" size="small"
                       [severity]="layout === 'rows' ? 'secondary' : undefined" [outlined]="layout === 'rows'"
@@ -85,27 +85,27 @@ export interface RelationshipTag { label: string; tone: RqTone }
       </div>
 
       @if (!canAdd && unsavedHint) {
-        <p class="rq-rel-hint" [attr.data-testid]="testid + '-hint'">{{ unsavedHint }}</p>
+        <p class="rq-rel-hint rq-quiet" [attr.data-testid]="testid + '-hint'">{{ unsavedHint }}</p>
       } @else if (!items.length) {
-        <p class="rq-rel-empty" [attr.data-testid]="testid + '-empty'">{{ emptyText }}</p>
+        <p class="rq-rel-empty rq-quiet" [attr.data-testid]="testid + '-empty'">{{ emptyText }}</p>
       } @else if (layout === 'rows') {
-        <ul class="rq-rel-rows">
+        <ul class="rq-rel-rows rq-plain-list">
           @for (item of items; track trackBy(item)) {
-            <li [attr.data-testid]="rowTestid">
+            <li class="rq-row" [attr.data-testid]="rowTestid">
               @if (rowLink(item); as link) {
-                <a class="rq-rel-row" [routerLink]="link" [attr.data-testid]="linkTestid">
+                <a class="rq-rel-row rq-row rq-gap-3 rq-focus-inset" [routerLink]="link" [attr.data-testid]="linkTestid">
                   <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
-                  <span class="rq-rel-row-text">
-                    <span class="rq-rel-row-name">{{ rowText(item) }}</span>&ngsp;
+                  <span class="rq-rel-row-text rq-wrap">
+                    <span class="rq-rel-row-name rq-item-name">{{ rowText(item) }}</span>&ngsp;
                     @if (rowTag(item); as tag) { <app-tag [label]="tag.label" [tone]="tag.tone" />&ngsp; }
-                    @if (rowMeta(item); as meta) { <span class="rq-rel-row-meta">{{ meta }}</span> }
+                    @if (rowMeta(item); as meta) { <span class="rq-rel-row-meta rq-helper">{{ meta }}</span> }
                   </span>&ngsp;
                   <span class="rq-rel-row-open" aria-hidden="true">Open <i class="pi pi-arrow-right"></i></span>
                 </a>
               } @else {
-                <span class="rq-rel-row">
+                <span class="rq-rel-row rq-row rq-gap-3">
                   <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
-                  <span class="rq-rel-row-text"><span class="rq-rel-row-name">{{ rowText(item) }}</span></span>
+                  <span class="rq-rel-row-text rq-wrap"><span class="rq-rel-row-name rq-item-name">{{ rowText(item) }}</span></span>
                 </span>
               }
               @if (canRemove && canRemoveRow(item)) {
@@ -165,13 +165,10 @@ export interface RelationshipTag { label: string; tone: RqTone }
   styles: [`
     :host { display: block; margin-top: var(--rq-space-6, 1.5rem); }
     .rq-rel-header {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: var(--rq-space-4, 1rem); margin-bottom: var(--rq-space-2, 0.5rem); flex-wrap: wrap;
+      gap: var(--rq-space-4, 1rem); margin-bottom: var(--rq-space-2, 0.5rem);
     }
-    .rq-rel-header .rq-section-title { margin: 0; }
-    .rq-rel-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
-    .rq-rel-titles { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
-    .rq-rel-description { margin: 0; font-size: 0.8125rem; font-weight: 400; color: var(--p-text-muted-color); }
+    .rq-rel-titles { gap: 0.125rem; min-width: 0; }
+    .rq-rel-description { margin: 0; }
     .rq-rel-table { width: 100%; border-collapse: collapse; }
     .rq-rel-table.rq-rel-fixed { table-layout: fixed; }
     .rq-rel-table.rq-rel-fixed td { overflow-wrap: anywhere; }
@@ -189,29 +186,24 @@ export interface RelationshipTag { label: string; tone: RqTone }
       width: 1.5rem !important; height: 1.5rem !important; padding: 0 !important;
     }
     .rq-panel .rq-rel-header { margin: 0; padding: var(--rq-space-4); }
-    .rq-panel .rq-section-title { font-size: var(--rq-text-subheading-size); font-weight: var(--rq-font-weight-bold); }
     .rq-panel .rq-rel-hint, .rq-panel .rq-rel-empty { margin: 0; padding: 0 var(--rq-space-4) var(--rq-space-4); }
-    .rq-rel-rows { margin: 0; padding: 0; list-style: none; }
     .rq-rel-rows li {
-      display: flex; align-items: center; gap: var(--rq-space-2); padding-right: var(--rq-space-2);
+      padding-right: var(--rq-space-2);
       border-top: 1px solid var(--rq-card-border);
     }
     /* As wide as the remove button, so that "Open" lines up with the rows that have one. */
     .rq-rel-no-remove { flex: none; width: 2rem; }
     .rq-rel-row {
-      flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--rq-space-3);
+      flex: 1; min-width: 0;
       padding: var(--rq-space-3) var(--rq-space-4); text-decoration: none; color: inherit;
     }
     a.rq-rel-row:hover { background: var(--rq-tint-bg); }
-    a.rq-rel-row:focus-visible { outline: 2px solid var(--p-focus-ring-color); outline-offset: -2px; }
-    .rq-rel-row-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--rq-space-2); }
-    .rq-rel-row-name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
-    .rq-rel-row-meta { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
+    .rq-rel-row-text { flex: 1; min-width: 0; align-items: baseline; gap: 0 var(--rq-space-2); }
     .rq-rel-row-open {
       flex: none; display: inline-flex; align-items: center; gap: var(--rq-space-2);
       font-weight: var(--rq-font-weight-semibold); color: var(--p-primary-color);
     }
-    .rq-rel-hint, .rq-rel-empty { color: var(--p-text-muted-color); margin: 0.5rem 0; }
+    .rq-rel-hint, .rq-rel-empty { margin: 0.5rem 0; }
     .rq-visually-hidden {
       position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -230,7 +222,7 @@ export class RelationshipSectionComponent<T = unknown> {
   @Input() rowIcon: string | ((row: T) => string) = '';
   /** `rows`: data-testid for each row's link. */
   @Input() linkTestid?: string;
-  /** Section title (rendered as an rq-section-title when {@link showHeading}). */
+  /** Section title (rendered as an rq-subheading when {@link showHeading}). */
   @Input() title = '';
   /** Show the heading. Wizard steps pass false (the panel supplies its own h2). */
   @Input() showHeading = true;

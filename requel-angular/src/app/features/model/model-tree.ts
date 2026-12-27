@@ -71,12 +71,12 @@ interface TreeDropEvent {
                 (onNodeDrop)="onNodeDrop($event)">
           <!-- Optimus UI's tree renders a node template only from pTemplate, not from #node. -->
           <ng-template pTemplate="default" let-node>
-            <span class="tree-node" data-testid="model-tree-node" [attr.data-element-id]="node.data.id">
+            <span class="tree-node rq-row" data-testid="model-tree-node" [attr.data-element-id]="node.data.id">
               <i [class]="kindIcon(node.data)" aria-hidden="true"></i>
               <span class="text">
-                <span class="name" data-testid="model-tree-name">{{ node.data.name }}</span>
+                <span class="name rq-item-name" data-testid="model-tree-name">{{ node.data.name }}</span>
                 @if (detailed()) {
-                  <span class="kind">{{ kindLabel(node.data) }}{{ node.data.external ? ' · external' : '' }}</span>
+                  <span class="kind rq-helper">{{ kindLabel(node.data) }}{{ node.data.external ? ' · external' : '' }}</span>
                 }
               </span>
               @if (!detailed() && node.data.external) {
@@ -86,7 +86,7 @@ interface TreeDropEvent {
           </ng-template>
         </p-tree>
       } @else {
-        <p class="none" role="status" data-testid="model-tree-none">No element matches “{{ query().trim() }}”.</p>
+        <p class="none rq-quiet" role="status" data-testid="model-tree-none">No element matches “{{ query().trim() }}”.</p>
       }
     </div>
   `,
@@ -95,11 +95,9 @@ interface TreeDropEvent {
     .search { padding: 0 var(--rq-space-4) var(--rq-space-3); }
     .search input { width: 100%; }
     .scroller { position: relative; max-height: 34rem; overflow-y: auto; }
-    .none { margin: 0; padding: var(--rq-space-3) var(--rq-space-4); color: var(--p-text-secondary-color); }
-    .tree-node { display: flex; align-items: center; gap: var(--rq-space-2); min-width: 0; width: 100%; }
+    .none { margin: 0; padding: var(--rq-space-3) var(--rq-space-4); }
+    .tree-node { min-width: 0; width: 100%; }
     .text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
-    .name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
-    .kind { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     .external { flex: none; padding: 0 var(--rq-space-2); border-radius: var(--rq-radius-md); font-size: var(--rq-font-size-xs);
       font-weight: var(--rq-font-weight-semibold); background: var(--rq-tag-neutral-bg); color: var(--rq-tag-neutral-fg); }
     :host ::ng-deep .p-tree { padding: 0 var(--rq-space-2) var(--rq-space-2); background: none; }
@@ -107,7 +105,7 @@ interface TreeDropEvent {
     :host ::ng-deep .p-tree-node-content { border-left: 3px solid transparent; }
     :host ::ng-deep .p-tree-node-content.p-tree-node-selected { border-left-color: var(--p-primary-color);
       background: var(--rq-tint-bg); color: var(--p-primary-color); }
-    :host ::ng-deep .p-tree-node-selected .kind { color: var(--p-text-secondary-color); }
+    :host ::ng-deep .p-tree-node-selected .kind { color: var(--rq-text-muted-color); }
   `],
 })
 export class ModelTreeComponent {

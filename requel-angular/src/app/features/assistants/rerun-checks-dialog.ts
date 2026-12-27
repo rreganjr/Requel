@@ -46,7 +46,7 @@ import { AppTagComponent } from '../../shared/app-tag';
               [closable]="!working()" [closeOnEscape]="false" header="Re-run checks" closeAriaLabel="Close"
               [style]="{ width: '36rem' }" [breakpoints]="{ '640px': '95vw' }">
       <form (ngSubmit)="submit()" data-testid="rerun-dialog">
-        <p id="rerun-hint">Choose which checks to run across eligible items in {{ projectName() }}. These choices apply to this
+        <p class="rq-quiet" id="rerun-hint">Choose which checks to run across eligible items in {{ projectName() }}. These choices apply to this
           run only.</p>
         <app-submit-error [message]="error()" testid="rerun-error" />
         <table class="rq-panel" aria-describedby="rerun-hint">
@@ -55,11 +55,11 @@ import { AppTagComponent } from '../../shared/app-tag';
             @for (c of checks(); track c.assistantId) {
               <tr [class.chosen]="chosen().has(c.assistantId)">
                 <td>
-                  <span class="choice">
+                  <span class="choice rq-row">
                     <p-checkbox [binary]="true" [inputId]="'rerun-' + c.assistantId" [name]="c.assistantId"
                                 [ngModel]="chosen().has(c.assistantId)" (ngModelChange)="choose(c.assistantId, $event)"
                                 [disabled]="working()" [attr.data-testid]="'rerun-' + c.assistantId" />
-                    <label [for]="'rerun-' + c.assistantId">{{ c.displayName }}</label>
+                    <label class="rq-item-name" [for]="'rerun-' + c.assistantId">{{ c.displayName }}</label>
                   </span>
                 </td>
                 <td class="default"><app-tag [tone]="c.enabled ? 'success' : 'neutral'" [label]="c.enabled ? 'On' : 'Off'"
@@ -68,12 +68,12 @@ import { AppTagComponent } from '../../shared/app-tag';
             }
           </tbody>
         </table>
-        <div class="below">
-          <p>Findings appear in Open Issues as items finish.</p>
+        <div class="below rq-row-wrap rq-between">
+          <p class="rq-quiet">Findings appear in Open Issues as items finish.</p>
           <button type="button" class="rq-action-link" [disabled]="working()" (click)="reset()" data-testid="rerun-reset">
             Reset to defaults</button>
         </div>
-        <div class="dialog-actions">
+        <div class="rq-wrap rq-end">
           <p-button label="Cancel" type="button" severity="secondary" [outlined]="true" [disabled]="working()"
                     (onClick)="cancel()" data-testid="rerun-cancel" />
           <p-button [label]="submitLabel()" icon="pi pi-refresh" type="submit" [loading]="working()"
@@ -83,20 +83,19 @@ import { AppTagComponent } from '../../shared/app-tag';
     </p-dialog>
   `,
   styles: [`
-    p { margin: 0; color: var(--p-text-secondary-color); }
+    p { margin: 0; }
     #rerun-hint { margin-bottom: var(--rq-space-4); }
     app-submit-error:has(*) { margin-bottom: var(--rq-space-3); }
     table { width: 100%; border-collapse: separate; border-spacing: 0; }
     th { padding: var(--rq-space-2) var(--rq-space-4); background: var(--rq-tint-bg); text-align: left;
-      font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
+      font-weight: var(--rq-font-weight-semibold); }
     td { padding: var(--rq-space-2) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
     .default { width: 1%; white-space: nowrap; text-align: right; }
     .chosen > td { background: var(--rq-tint-bg); }
-    .choice { display: flex; align-items: center; gap: var(--rq-space-2); min-height: 1.75rem; }
-    .choice label { flex: 1; font-weight: var(--rq-font-weight-semibold); }
-    .below { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--rq-space-4);
+    .choice { min-height: 1.75rem; }
+    .choice label { flex: 1; }
+    .below { gap: 0 var(--rq-space-4);
       margin: var(--rq-space-2) 0 var(--rq-space-4); }
-    .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--rq-space-2); }
   `],
 })
 export class RerunChecksDialogComponent implements OnInit {

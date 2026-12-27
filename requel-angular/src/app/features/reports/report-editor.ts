@@ -124,7 +124,7 @@ import { ReportRunDrawerComponent } from './report-run-drawer';
             </app-field>
 
             @if (report()?.builtinKey) {
-              <p class="bundled-hint" data-testid="report-bundled-hint">
+              <p class="bundled-hint rq-helper" data-testid="report-bundled-hint">
                 Bundled generator: it renders the current bundled template. Saving new template
                 text detaches it, and from then on your text is what renders.
               </p>
@@ -136,7 +136,7 @@ import { ReportRunDrawerComponent } from './report-run-drawer';
               [submitted]="submitted()"
               [divider]="false"
             >
-              <div class="xslt-field">
+              <div class="rq-stack">
                 <textarea
                   id="text"
                   pTextarea
@@ -146,10 +146,10 @@ import { ReportRunDrawerComponent } from './report-run-drawer';
                   placeholder="Paste XSLT stylesheet here..."
                   class="xslt-textarea"
                 ></textarea>
-                <div class="upload-row">
+                <div class="rq-row rq-gap-3">
                   <app-file-upload-button label="Upload XSLT" [outlined]="true" size="small"
                                           accept=".xsl,.xslt,.xml" (fileSelected)="onFileUpload($event)" />
-                  <span class="upload-hint">Upload a .xsl/.xslt file to replace the template text.</span>
+                  <span class="rq-helper">Upload a .xsl/.xslt file to replace the template text.</span>
                 </div>
               </div>
             </app-field>
@@ -177,13 +177,9 @@ import { ReportRunDrawerComponent } from './report-run-drawer';
     <p-confirmDialog />
   `,
   styles: [`
-    /* The local .form-grid (140px label column) is gone; app-field owns the rows now. */
-    .xslt-field { display: flex; flex-direction: column; gap: var(--rq-space-2); }
-    .xslt-textarea { width: 100%; font-family: monospace; font-size: var(--rq-font-size-xs); }
+    .xslt-textarea { width: 100%; font-family: monospace; font-size: var(--rq-font-size-sm); }
     app-field input { width: 100%; }
-    .upload-row { display: flex; align-items: center; gap: var(--rq-space-3); }
-    .upload-hint { font-size: var(--rq-font-size-xs); color: var(--p-text-secondary-color); }
-    .bundled-hint { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-3); }
+    .bundled-hint { margin: 0 0 var(--rq-space-3); }
     .run-error:has(*), .saved-note { margin-bottom: var(--rq-space-4); }
     .saved-note { margin-top: 0; }
     .form-actions { margin-block: var(--rq-space-4) var(--rq-space-6); }

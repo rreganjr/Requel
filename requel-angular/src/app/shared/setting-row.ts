@@ -35,33 +35,31 @@ export type SettingState = 'saving' | 'saved' | 'failed';
   selector: 'app-setting-row',
   standalone: true,
   imports: [FormsModule, ToggleSwitchModule],
+  host: { class: 'rq-row rq-between rq-gap-4' },
   template: `
     <div class="text">
-      <label class="name" [for]="inputId()">{{ label() }}</label>
-      @if (description()) { <p class="description" [id]="inputId() + '-description'">{{ description() }}</p> }
+      <label class="name rq-item-name" [for]="inputId()">{{ label() }}</label>
+      @if (description()) { <p class="description rq-quiet" [id]="inputId() + '-description'">{{ description() }}</p> }
       @if (state() === 'failed' && error()) {
         <p class="rq-field-error" role="alert" [attr.data-testid]="testid() + '-error'">{{ error() }}</p>
       }
     </div>
     <!-- Read-only, the switch ignores a click but its checkbox would still take it. -->
-    <div class="control" (click)="holdWhileSaving($event)">
-      <span class="feedback" role="status" [attr.data-testid]="testid() + '-state'">{{ feedback() }}</span>
-      <span class="value" aria-hidden="true">{{ on() ? 'On' : 'Off' }}</span>
+    <div class="control rq-row rq-gap-3" (click)="holdWhileSaving($event)">
+      <span class="feedback rq-helper" role="status" [attr.data-testid]="testid() + '-state'">{{ feedback() }}</span>
+      <span class="value rq-quiet" aria-hidden="true">{{ on() ? 'On' : 'Off' }}</span>
       <!-- Read-only rather than disabled while it saves, so the keyboard focus stays on it. -->
       <p-toggleswitch [inputId]="inputId()" [ngModel]="on()" [disabled]="disabled()" [readonly]="state() === 'saving'"
                       (ngModelChange)="toggled.emit($event)" [attr.data-testid]="testid()" />
     </div>
   `,
   styles: [`
-    :host { display: flex; align-items: center; justify-content: space-between; gap: var(--rq-space-4);
-      min-height: 4rem; padding: var(--rq-space-3) var(--rq-space-4); }
+    :host { min-height: 4rem; padding: var(--rq-space-3) var(--rq-space-4); }
     .text { min-width: 0; overflow-wrap: anywhere; }
-    .name { font-weight: var(--rq-font-weight-bold); }
-    .description { margin: 2px 0 0; color: var(--p-text-secondary-color); }
-    .control { display: flex; flex: none; align-items: center; gap: var(--rq-space-3); }
-    .value { min-width: 1.75rem; text-align: right; color: var(--p-text-secondary-color);
+    .description { margin: 2px 0 0; }
+    .control { flex: none; }
+    .value { min-width: 1.75rem; text-align: right;
       font-weight: var(--rq-font-weight-semibold); }
-    .feedback { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     @media (max-width: 30rem) {
       .control { flex-wrap: wrap; justify-content: flex-end; max-width: 6.5rem; }
       .feedback:not(:empty) { flex-basis: 100%; text-align: right; }

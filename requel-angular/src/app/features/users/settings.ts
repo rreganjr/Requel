@@ -56,7 +56,7 @@ const STALENESS_DEFAULT = 'THREE_MONTHS';
   ],
   template: `
     <app-account-page tab="preferences">
-      <div class="settings" data-testid="settings-page">
+      <div class="settings rq-stack rq-gap-4" data-testid="settings-page">
         <div role="status" aria-live="polite">
           @if (successMessage()) {
             <p-message severity="success" [text]="successMessage()" />
@@ -130,14 +130,13 @@ const STALENESS_DEFAULT = 'THREE_MONTHS';
   `,
   styles: [
     `
-      .settings { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: var(--rq-account-max, 64rem); }
+      .settings { max-width: var(--rq-account-max, 64rem); }
       .settings > :empty, [role='status']:empty { display: none; }
       /* Each preference is a row: what it does, then its control at the right edge. app-field puts the
          label above the control on a narrow window. */
       app-field { --rq-field-label-w: calc(100% - 14rem); padding-inline: var(--rq-space-6); }
       app-field + app-field { border-top: 1px solid var(--rq-card-border); }
       app-field ::ng-deep .app-field { align-items: center; border-bottom: 0; }
-      app-field ::ng-deep .app-field-label { font-size: var(--rq-text-body-size); }
       /* Projected through app-field, so still this component's nodes to size. */
       p-inputnumber,
       p-select {

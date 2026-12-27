@@ -59,20 +59,20 @@ type EditorTab = 'details' | 'items' | 'questions';
         <article data-testid="domain-editor">
           <a class="rq-action-link" routerLink="/domains" data-testid="domain-editor-back">
             <i class="pi pi-arrow-left" aria-hidden="true"></i> Domains</a>
-          <header class="head">
-            <div class="rq-display heading">
-              <div class="title">
+          <header class="head rq-wrap rq-between">
+            <div class="heading">
+              <div class="title rq-row-wrap">
                 <app-page-header [title]="content.name || draft.name" />
                 <app-tag tone="primary" [label]="'Version ' + draft.nextVersion + ' draft'" data-testid="draft-version" />
               </div>
-              <p class="rq-display-text">Version {{ draft.loadedVersion }} is published.
+              <p class="rq-lead">Version {{ draft.loadedVersion }} is published.
                 @if (draft.updatedAt) {
                   <span data-testid="draft-saved">Draft saved {{ draft.updatedAt | date:'medium' }}@if (draft.updatedBy) { by {{ draft.updatedBy }}}.</span>
                 }
                 @if (store.dirty()) { <span data-testid="draft-unsaved">You have unsaved changes.</span> }
               </p>
             </div>
-            <div class="actions">
+            <div class="rq-row-wrap">
               @if (draft.revision !== null) {
                 <p-button label="Discard draft" severity="danger" [text]="true" [disabled]="!!store.working()"
                           data-testid="draft-discard" (onClick)="discard()" />
@@ -103,7 +103,7 @@ type EditorTab = 'details' | 'items' | 'questions';
                     <textarea appFieldControl pTextarea rows="4" [ngModel]="content.description"
                               (ngModelChange)="set('description', $event)" data-testid="draft-description"></textarea>
                   </app-field>
-                  <p class="key">Key <span class="rq-key" data-testid="draft-key">{{ draft.key }}</span>
+                  <p class="key rq-quiet">Key <span class="rq-key" data-testid="draft-key">{{ draft.key }}</span>
                     names the domain in every version, so it can't change.</p>
                 </section>
               }
@@ -119,16 +119,14 @@ type EditorTab = 'details' | 'items' | 'questions';
   styles: [`
     article { display: grid; gap: var(--rq-space-4); grid-template-columns: minmax(0, 1fr); }
     .rq-action-link { justify-self: start; }
-    .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+    .head { align-items: flex-start;
       gap: var(--rq-space-3) var(--rq-space-6); }
     .heading { flex: 1 1 20rem; }
-    .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-3); }
-    .title > app-tag { letter-spacing: normal; }
+    .title { gap: var(--rq-space-1) var(--rq-space-3); }
     .title > app-page-header { min-width: 0; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
     .details { padding: var(--rq-space-4); }
     .details input, .details textarea { width: 100%; max-width: 48rem; }
-    .key { margin: var(--rq-space-3) 0 0; color: var(--p-text-secondary-color); }
+    .key { margin: var(--rq-space-3) 0 0; }
   `],
 })
 export class DomainEditorComponent {

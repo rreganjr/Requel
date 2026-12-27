@@ -50,7 +50,7 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
   template: `
     <div class="loading-state" [attr.data-testid]="testid">
       <span class="rq-visually-hidden" role="status" aria-live="polite">{{ label }}</span>
-      <div class="skeleton" aria-hidden="true">
+      <div class="skeleton rq-stack rq-gap-3" aria-hidden="true">
         @for (w of barWidths(); track $index) {
           <div class="skeleton-bar" [style.width]="w"></div>
         }
@@ -59,7 +59,6 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
   `,
   styles: [`
     :host { display: block; }
-    .skeleton { display: flex; flex-direction: column; gap: var(--rq-space-3); }
     .skeleton-bar {
       height: 1rem;
       border-radius: var(--rq-skeleton-radius);

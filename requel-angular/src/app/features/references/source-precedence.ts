@@ -66,15 +66,15 @@ interface Step {
       <section class="rq-panel" aria-labelledby="compare-title" data-testid="source-precedence">
         <header>
           <h2 id="compare-title" class="rq-heading">Compare sources</h2>
-          <p>See which source to follow where the two disagree.</p>
+          <p class="rq-quiet">See which source to follow where the two disagree.</p>
         </header>
-        <div class="body">
+        <div class="body rq-stack rq-gap-4">
           @if (others().length === 0) {
-            <p data-testid="precedence-only-source">This is the project's only source, so there is nothing to compare it with.</p>
+            <p class="rq-quiet" data-testid="precedence-only-source">This is the project's only source, so there is nothing to compare it with.</p>
           } @else {
             <div>
-            <div class="choice">
-              <label id="compare-label" for="compare-with">Compare this source with</label>
+            <div class="choice rq-row-wrap">
+              <label class="rq-item-name" id="compare-label" for="compare-with">Compare this source with</label>
               <p-select inputId="compare-with" ariaLabelledBy="compare-label" [options]="others()" optionLabel="label" optionValue="value" [ngModel]="chosen()"
                         (ngModelChange)="choose($event)" placeholder="Choose a source" [filter]="others().length > 8" filterBy="label"
                         ariaFilterLabel="Filter sources" data-testid="precedence-with" />
@@ -83,20 +83,20 @@ interface Step {
               @if (comparison(); as c) {
                 @if (winner(); as winner) {
                   <div class="result rq-strip" data-testid="precedence-result">
-                    <p class="verdict"><i class="pi pi-check-circle" aria-hidden="true"></i>
+                    <p class="verdict rq-quiet rq-subheading"><i class="pi pi-check-circle" aria-hidden="true"></i>
                       <span>Follow {{ titleOf(winner) }} where the two disagree.</span></p>
                     @if (steps().length === 1) {
-                      @if (steps()[0].note; as note) { <p data-testid="precedence-note">{{ note }}</p> }
+                      @if (steps()[0].note; as note) { <p class="rq-quiet" data-testid="precedence-note">{{ note }}</p> }
                     } @else {
                       <ol data-testid="precedence-chain">
                         @for (s of steps(); track $index) {
-                          <li>{{ titleOf(s.from) }} defers to {{ titleOf(s.to) }}.@if (s.note) { &ngsp;<span class="note">{{ s.note }}</span> }</li>
+                          <li>{{ titleOf(s.from) }} defers to {{ titleOf(s.to) }}.@if (s.note) { &ngsp;<span class="note rq-quiet">{{ s.note }}</span> }</li>
                         }
                       </ol>
                     }
                   </div>
                 } @else {
-                  <p class="result rq-strip" data-testid="precedence-none">No precedence is recorded between these sources.</p>
+                  <p class="result rq-strip rq-quiet" data-testid="precedence-none">No precedence is recorded between these sources.</p>
                 }
               }
             </div>
@@ -106,17 +106,17 @@ interface Step {
             }
           }
           @if (relations().length > 0) {
-            <ul aria-label="Precedence recorded for this source" data-testid="precedence-relations">
+            <ul class="rq-plain-list" aria-label="Precedence recorded for this source" data-testid="precedence-relations">
               @for (r of relations(); track $index) {
                 <li><i class="pi pi-arrow-right" aria-hidden="true"></i>
                   <span>{{ r.defers ? 'This source defers to' : 'This source takes precedence over' }}
                     <a class="rq-item-link" [routerLink]="routeOf(r.other)" [queryParams]="{ tab: 'precedence' }" [state]="listState"
                        data-testid="precedence-relation-link">{{ titleOf(r.other) }}</a>
-                    @if (r.note && !saidAbove(r)) { &ngsp;<span class="note">{{ r.note }}</span> }</span></li>
+                    @if (r.note && !saidAbove(r)) { &ngsp;<span class="note rq-quiet">{{ r.note }}</span> }</span></li>
               }
             </ul>
           } @else if (others().length > 0) {
-            <p data-testid="precedence-relations-empty">No precedence is recorded for this source.</p>
+            <p class="rq-quiet" data-testid="precedence-relations-empty">No precedence is recorded for this source.</p>
           }
         </div>
       </section>
@@ -125,26 +125,23 @@ interface Step {
   styles: [`
     :host { display: block; }
     p, ol, ul { margin: 0; }
-    p { color: var(--p-text-secondary-color); }
     .rq-panel { max-width: 60rem; }
     header { padding: var(--rq-space-4); border-bottom: 1px solid var(--rq-card-border); }
     header p { margin-top: var(--rq-space-1); }
-    .body { display: flex; flex-direction: column; gap: var(--rq-space-4); padding: var(--rq-space-4); }
-    .choice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3); }
-    .choice label { font-weight: var(--rq-font-weight-semibold); }
+    .body { padding: var(--rq-space-4); }
+    .choice { gap: var(--rq-space-2) var(--rq-space-3); }
     .choice p-select { flex: 0 1 24rem; min-width: 0; max-width: 100%; }
     .result { margin-top: var(--rq-space-4); overflow-wrap: anywhere; }
-    .verdict { display: flex; align-items: baseline; gap: var(--rq-space-2); font-size: var(--rq-text-subheading-size);
-      font-weight: var(--rq-font-weight-bold); color: var(--p-text-color); }
+    .verdict { display: flex; align-items: baseline; gap: var(--rq-space-2); }
     .verdict .pi { color: var(--p-primary-color); }
     .verdict + * { margin-top: var(--rq-space-2); }
     ol { padding-left: var(--rq-space-6); }
     ol li + li { margin-top: var(--rq-space-1); }
-    .note { display: block; color: var(--p-text-secondary-color); }
-    ul { padding: 0; list-style: none; overflow-wrap: anywhere; }
+    .note { display: block; }
+    ul { overflow-wrap: anywhere; }
     ul li { display: flex; align-items: baseline; gap: var(--rq-space-3); padding: var(--rq-space-3) 0; border-top: 1px solid var(--rq-card-border); }
     ul li:last-child { padding-bottom: 0; }
-    ul .pi { flex: none; color: var(--p-primary-color); font-size: 0.85em; }
+    ul .pi { flex: none; color: var(--p-primary-color); font-size: var(--rq-icon-sm); }
   `],
 })
 export class SourcePrecedenceComponent {

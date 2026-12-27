@@ -118,7 +118,7 @@ interface ProjectDetails {
           }
         </section>
       } @else {
-        <div class="rq-display title"><app-page-header title="New project" /></div>
+        <div class="title"><app-page-header title="New project" /></div>
       }
 
       @if (!recovering()) {
@@ -135,18 +135,18 @@ interface ProjectDetails {
               @if (start() === 'domain') {
                 <section class="domain" aria-labelledby="project-domains-title">
                   <h3 id="project-domains-title" class="rq-subheading">Choose a domain</h3>
-                  <p class="hint">Preview one to see what it adds, then use it.</p>
-                  <ul class="rq-panel domains">
+                  <p class="rq-helper">Preview one to see what it adds, then use it.</p>
+                  <ul class="rq-panel domains rq-plain-list">
                     @for (d of domains(); track d.key) {
-                      <li [class.chosen]="d.key === domainKey()" [attr.data-testid]="'project-domain-' + d.key">
-                        <div class="domain-text">
-                          <p class="domain-name"><strong>{{ d.name }}</strong>
+                      <li class="rq-row-wrap rq-gap-3" [class.chosen]="d.key === domainKey()" [attr.data-testid]="'project-domain-' + d.key">
+                        <div class="domain-text rq-stack rq-gap-1">
+                          <p class="domain-name rq-row-wrap"><strong>{{ d.name }}</strong>
                             <app-tag tone="neutral" [label]="'Version ' + d.version" />
                             @if (d.key === domainKey()) {
                               <app-tag tone="success" icon="pi pi-check" label="Selected" data-testid="project-domain-selected" />
                             }
                           </p>
-                          @if (d.description) { <p class="hint">{{ d.description }}</p> }
+                          @if (d.description) { <p class="rq-helper">{{ d.description }}</p> }
                           <app-domain-counts [domain]="d" />
                         </div>
                         <p-button label="Preview domain" icon="pi pi-arrow-right" iconPos="right" [outlined]="true"
@@ -181,7 +181,7 @@ interface ProjectDetails {
               @if (filledFrom(); as from) {
                 <div class="rq-strip strip" data-testid="project-filled-from">
                   <i [class]="from.icon" aria-hidden="true"></i>
-                  <div><p class="strip-title">{{ from.title }}</p><p class="hint">{{ from.text }}</p></div>
+                  <div><p class="rq-item-name">{{ from.title }}</p><p class="rq-helper">{{ from.text }}</p></div>
                 </div>
               }
               <app-field label="Project name" controlId="name" [control]="detailsForm.controls.name" [stacked]="true"
@@ -210,7 +210,7 @@ interface ProjectDetails {
               <app-tag-draft [(tags)]="tags" />
               <div class="rq-strip strip" data-testid="project-summary">
                 <i [class]="summary().icon" aria-hidden="true"></i>
-                <div><p class="strip-title">{{ summary().title }}</p><p class="hint">{{ summary().text }}</p></div>
+                <div><p class="rq-item-name">{{ summary().title }}</p><p class="rq-helper">{{ summary().text }}</p></div>
               </div>
             </ng-template>
           </app-wizard-step>
@@ -218,24 +218,24 @@ interface ProjectDetails {
       } @else {
         <section class="rq-panel recovery" aria-labelledby="recovery-title" data-testid="project-recovery">
           <h2 #recoveryTitle id="recovery-title" class="rq-heading" tabindex="-1">{{ created()?.name }} was created</h2>
-          <p class="hint">
+          <p class="rq-helper">
             @if (failed().length > 0) {
               The project is ready to use, but {{ failed().length === 1 ? 'one step' : 'some steps' }} didn't finish.
               Retry here, or open the project and do it later.
             } @else { Finishing the setup. }
           </p>
-          <ul class="setup">
+          <ul class="setup rq-plain-list">
             @for (s of setup(); track s.key) {
-              <li [attr.data-testid]="'project-setup-' + s.key" [attr.data-state]="s.state">
+              <li class="rq-wrap rq-gap-3" [attr.data-testid]="'project-setup-' + s.key" [attr.data-state]="s.state">
                 <i class="setup-icon" [class]="stateIcon(s)" aria-hidden="true"></i>
-                <div class="setup-text">
-                  <p class="strip-title">{{ s.label }}<span class="rq-visually-hidden">: {{ stateText(s) }}</span></p>
+                <div class="setup-text rq-stack">
+                  <p class="rq-item-name">{{ s.label }}<span class="rq-visually-hidden">: {{ stateText(s) }}</span></p>
                   @if (s.error) { <p class="problem" role="alert">{{ s.error }}</p> }
                   @if (s.state === 'failed' && s.key === 'tags') { <app-tag-draft [(tags)]="tags" /> }
                   @if (s.state === 'failed' && s.key === 'import') {
                     <ng-container [ngTemplateOutlet]="sourceFields" />
                     @if (source() === 'document') {
-                      <p class="hint">If you reload this page, choose the file again from Import from a document.</p>
+                      <p class="rq-helper">If you reload this page, choose the file again from Import from a document.</p>
                     }
                   }
                 </div>
@@ -250,7 +250,7 @@ interface ProjectDetails {
               </li>
             }
           </ul>
-          <div class="recovery-actions">
+          <div class="rq-wrap">
             @if (sessionId() !== null) {
               <a class="p-button" [routerLink]="['/projects', created()?.name, 'imports', sessionId()]"
                  data-testid="project-open-review">Review requirements</a>
@@ -268,11 +268,11 @@ interface ProjectDetails {
         <p class="unavailable" role="status" data-testid="project-source-unavailable">{{ availability()?.reason }}</p>
       }
       @if (source() === 'idea') {
-        <label for="project-idea" class="field-label">Your idea</label>
+        <label for="project-idea" class="field-label rq-label">Your idea</label>
         <textarea id="project-idea" pTextarea rows="6" class="idea" [ngModel]="idea()" (ngModelChange)="idea.set($event)"
                   aria-describedby="project-idea-hint" data-testid="project-idea"
                   placeholder="Who it's for, what they need to do, and why"></textarea>
-        <p class="hint" id="project-idea-hint">
+        <p class="rq-helper" id="project-idea-hint">
           @if (!created()) { The first line can become the project name. You can edit it in Project details. }
           @else { Describe who it's for, what they need to do, and why. }
         </p>
@@ -280,7 +280,7 @@ interface ProjectDetails {
         <app-staged-file [file]="file()" [limits]="fileLimits()" [accept]="accept()" buttonTestid="project-file-choose"
                          inputTestid="project-file" (fileSelected)="setFile($event)" />
         @if (!created()) {
-          <p class="hint">The file name suggests a project name. Requel extracts requirements after you create the
+          <p class="rq-helper">The file name suggests a project name. Requel extracts requirements after you create the
             project.</p>
         }
       }
@@ -291,37 +291,32 @@ interface ProjectDetails {
     p { margin: 0; }
     .new-project { max-width: 64rem; }
     .title { margin-bottom: var(--rq-space-6); }
-    .hint { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     .domain, .source { margin-top: var(--rq-space-4); }
     .preview:focus { outline: none; }
     /* The wizard's own display would win over the attribute. */
     app-form-wizard[hidden] { display: none; }
     .back { margin-bottom: var(--rq-space-3); }
-    .domains { margin: var(--rq-space-3) 0 0; padding: 0; list-style: none; }
-    .domains li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4); }
+    .domains { margin: var(--rq-space-3) 0 0; }
+    .domains li { padding: var(--rq-space-3) var(--rq-space-4); }
     .domains li + li { border-top: 1px solid var(--rq-card-border); }
     .domains li.chosen { background: var(--rq-tint-bg); }
-    .domain-text { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: var(--rq-space-1); overflow-wrap: anywhere; }
-    .domain-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2); }
-    .field-label { display: block; font-weight: var(--rq-font-weight-semibold); }
+    .domain-text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+    .domain-name { gap: var(--rq-space-1) var(--rq-space-2); }
+    .field-label { display: block; }
     .field-label, .idea { margin-bottom: var(--rq-space-1); }
     .idea, .wide { width: 100%; box-sizing: border-box; }
     .unavailable { margin-bottom: var(--rq-space-3); padding: var(--rq-space-3); border: 1px solid var(--rq-card-border);
       border-radius: var(--rq-radius-md); }
     .strip { display: flex; align-items: flex-start; gap: var(--rq-space-3); margin-block: var(--rq-space-4); overflow-wrap: anywhere; }
     .strip > i { margin-top: 0.2rem; color: var(--p-primary-color); }
-    .strip-title { font-weight: var(--rq-font-weight-bold); }
     .recovery { padding: var(--rq-space-6); }
-    .recovery h2:focus-visible { outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color);
-      outline-offset: var(--rq-focus-ring-offset); }
-    .setup { list-style: none; margin: var(--rq-space-4) 0; padding: 0; }
-    .setup li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--rq-space-3);
+    .setup { margin: var(--rq-space-4) 0; }
+    .setup li { align-items: flex-start;
       padding: var(--rq-space-3) 0; border-top: 1px solid var(--rq-card-border); }
-    .setup-text { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: var(--rq-space-2); }
+    .setup-text { flex: 1 1 16rem; min-width: 0; }
     .setup-icon { margin-top: 0.2rem; }
     .pi-check-circle { color: var(--rq-tag-success-fg); }
     .pi-exclamation-circle, .problem { color: var(--rq-field-error-fg); }
-    .recovery-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
   `],
 })
 export class NewProjectComponent implements OnInit, DirtyCheckable {

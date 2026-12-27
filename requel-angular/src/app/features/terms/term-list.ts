@@ -43,6 +43,7 @@ interface TermRow extends GlossaryTermDto { type: TermType; typeLabel: string }
   selector: 'app-term-list',
   standalone: true,
   imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, AppTagComponent, ButtonModule, FormsModule, SelectModule],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Glossary" layout="open" [fill]="true" [showSearch]="false">
       @if (canEdit()) {
@@ -58,7 +59,7 @@ interface TermRow extends GlossaryTermDto { type: TermType; typeLabel: string }
                       emptyMessage="Define the shared vocabulary this project relies on."
                       emptyIcon="pi-list" emptyActionLabel="New term"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNewTerm()">
-        <div toolbarActions class="filters">
+        <div toolbarActions class="rq-row-wrap">
           <p-select [options]="typeOptions" [ngModel]="type()" (ngModelChange)="chooseType($event)"
                     optionLabel="label" optionValue="value" placeholder="All term types" [showClear]="true"
                     ariaLabel="Filter by term type" data-testid="term-type-filter" class="type-filter" />
@@ -71,10 +72,6 @@ interface TermRow extends GlossaryTermDto { type: TermType; typeLabel: string }
     <ng-template #reviewCell let-t><app-review-cell [review]="t.review" /></ng-template>
   `,
   styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
     .type-filter { min-width: 11rem; }
   `]
 })

@@ -55,13 +55,13 @@ export class CoverageBarComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-coverage-legend',
   standalone: true,
+  host: { class: 'rq-helper' },
   template: `
     <span><i class="swatch seg-ok" aria-hidden="true"></i> No reported gaps</span>
     <span><i class="swatch seg-gap" aria-hidden="true"></i> With gaps</span>
   `,
   styles: [`
-    :host { display: inline-flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-3);
-      color: var(--p-text-secondary-color); font-size: var(--rq-text-helper-size); }
+    :host { display: inline-flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-3); }
     .swatch { display: inline-block; width: 0.65em; height: 0.65em; border-radius: 2px; }
     .seg-ok { background: var(--rq-coverage-ok); }
     .seg-gap { background: var(--rq-coverage-gap); }

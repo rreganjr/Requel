@@ -50,17 +50,17 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'failed';
     TraceabilityGapsViewComponent, TraceabilityGoalsViewComponent, TraceabilityMatrixComponent],
   template: `
     <div class="traceability" data-testid="traceability">
-      <header class="rq-display">
+      <header>
         <app-page-header title="Traceability" />
-        <p class="rq-display-text">See where requirements connect and where links are missing.</p>
+        <p class="rq-lead">See where requirements connect and where links are missing.</p>
       </header>
 
-      <nav class="views" aria-label="Traceability views">
+      <nav class="views rq-wrap" aria-label="Traceability views">
         @for (v of views(); track v.view) {
-          <a [routerLink]="route()" [queryParams]="v.params" [attr.aria-current]="view() === v.view ? 'page' : null"
+          <a class="rq-quiet" [routerLink]="route()" [queryParams]="v.params" [attr.aria-current]="view() === v.view ? 'page' : null"
              [attr.data-testid]="'trace-view-' + v.view">
             {{ v.label }}
-            @if (v.count !== null) { <span class="badge" [attr.data-testid]="'trace-badge-' + v.view">{{ v.count }}</span> }
+            @if (v.count !== null) { <span class="badge rq-count" [attr.data-testid]="'trace-badge-' + v.view">{{ v.count }}</span> }
           </a>
         }
       </nav>
@@ -102,15 +102,13 @@ type LoadState = 'idle' | 'loading' | 'ready' | 'failed';
   `,
   styles: [`
     :host { display: block; }
-    .views { display: flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-6); margin: var(--rq-space-6) 0;
+    .views { gap: var(--rq-space-1) var(--rq-space-6); margin: var(--rq-space-6) 0;
       border-bottom: 1px solid var(--rq-card-border); }
     .views a { display: inline-flex; align-items: center; gap: var(--rq-space-2); margin-bottom: -1px;
       padding: var(--rq-space-2) 2px var(--rq-space-3); border-bottom: 3px solid transparent; text-decoration: none;
-      color: var(--p-text-secondary-color); font-weight: var(--rq-font-weight-bold); }
+      font-weight: var(--rq-font-weight-bold); }
     .views a:hover { color: var(--p-text-color); }
     .views a[aria-current] { color: var(--p-primary-color); border-bottom-color: var(--p-primary-color); }
-    .badge { padding: 0 var(--rq-space-2); border-radius: var(--rq-radius-md); background: var(--rq-tag-neutral-bg);
-      color: var(--rq-tag-neutral-fg); font-size: var(--rq-font-size-sm); }
     [aria-current] .badge { background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
   `],
 })

@@ -55,6 +55,7 @@ interface ReferenceRow extends SourceRefDto {
   selector: 'app-reference-list',
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, SelectModule, FormsModule, RouterLink],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="References" layout="open" [fill]="true" [showSearch]="false" data-testid="references-page"
                    description="Find project sources and see how their requirements are used.">
@@ -82,7 +83,7 @@ interface ReferenceRow extends SourceRefDto {
         <a class="count" [routerLink]="linkTo(s)" [state]="list.linkState()" (click)="$event.stopPropagation(); list.remember(s.id)"
            [attr.aria-label]="s.derived + (s.derived === 1 ? ' item' : ' items') + ' derived from ' + s.name"
            data-testid="reference-derived">{{ s.derived }} <i class="pi pi-chevron-right" aria-hidden="true"></i></a>
-      } @else { <span class="none">0</span> }
+      } @else { <span class="none rq-quiet">0</span> }
     </ng-template>
     <ng-template #citingCell let-s>
       @if (s.citing > 0) {
@@ -90,19 +91,18 @@ interface ReferenceRow extends SourceRefDto {
            (click)="$event.stopPropagation(); list.remember(s.id)"
            [attr.aria-label]="s.citing + (s.citing === 1 ? ' item cites ' : ' items cite ') + s.name"
            data-testid="reference-citing">{{ s.citing }} <i class="pi pi-chevron-right" aria-hidden="true"></i></a>
-      } @else { <span class="none">0</span> }
+      } @else { <span class="none rq-quiet">0</span> }
     </ng-template>
   `,
   styles: [`
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .back { margin-bottom: var(--rq-space-3); }
     .kinds { min-width: 11rem; }
     .count { display: inline-flex; align-items: center; justify-content: center; gap: var(--rq-space-2); min-width: 2.5rem;
       min-height: var(--rq-target-min); padding: 2px var(--rq-space-3); border-radius: var(--rq-radius-md); background: var(--rq-tint-bg);
       color: var(--p-primary-color); font-weight: var(--rq-font-weight-semibold); text-decoration: none; }
     .count:hover { text-decoration: underline; }
-    .count .pi { font-size: 0.7em; }
-    .none { display: inline-block; min-width: 2.5rem; text-align: center; color: var(--p-text-secondary-color); }
+    .count .pi { font-size: var(--rq-icon-xs); }
+    .none { display: inline-block; min-width: 2.5rem; text-align: center; }
   `],
 })
 export class ReferenceListComponent implements OnInit {

@@ -36,6 +36,7 @@ import { listState } from '../../shared/list-state';
   selector: 'app-organizations',
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, RouterLink],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Organizations" layout="open" [fill]="true" [showSearch]="false" data-testid="organizations"
                    description="Manage the AI definitions projects inherit from their organization. A project starts from them and can customize its own.">
@@ -48,14 +49,13 @@ import { listState } from '../../shared/list-state';
              [attr.data-row]="o.id" [attr.aria-label]="'AI definitions of ' + o.name" (click)="list.remember(o.id)"
              [attr.data-testid]="'organization-definitions-' + o.name">AI definitions <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
         </ng-template>
-        <p tableNote class="note"><i class="pi pi-info-circle" aria-hidden="true"></i> Organizations are created when a user or project
+        <p tableNote class="note rq-quiet"><i class="pi pi-info-circle" aria-hidden="true"></i> Organizations are created when a user or project
           names one.</p>
       </app-data-table>
     </app-list-page>
   `,
   styles: [`
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .note { margin: var(--rq-space-3) 0 0; color: var(--p-text-secondary-color); }
+    .note { margin: var(--rq-space-3) 0 0; }
     .note i { margin-right: var(--rq-space-1); }
     a.p-button { white-space: nowrap; }
     /* So that the button beside the name stays in a narrow window. */

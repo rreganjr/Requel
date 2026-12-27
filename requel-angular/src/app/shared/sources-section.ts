@@ -46,18 +46,18 @@ import { RouterLink } from '@angular/router';
     @if (links().length > 0) {
       <div data-testid="sources-section">
       <app-card title="Sources">
-        <ul class="source-list">
+        <ul class="source-list rq-stack rq-plain-list">
           @for (link of links(); track link.id) {
-            <li class="source-item" data-testid="source-row">
-              <span class="source-relation" data-testid="source-relation">{{ relationLabel(link) }}</span>
+            <li class="source-item rq-wrap" data-testid="source-row">
+              <span class="rq-label" data-testid="source-relation">{{ relationLabel(link) }}</span>
               @if (domainLabel(link); as d) {
-                <span class="source-domain" data-testid="source-domain"
+                <span data-testid="source-domain"
                       [title]="link.source.system + ' ' + link.source.externalId + ' ' + (link.fragment ?? '')">
                   <a [routerLink]="['/domains', link.source.externalId]" data-testid="source-domain-link">{{ d.name }}</a>,
                   version {{ d.version }}: {{ d.option }}
                 </span>
               } @else {
-              <span class="source-system">{{ link.source.system }}</span>
+              <span class="rq-eyebrow">{{ link.source.system }}</span>
               @if (link.source.locatorType === 'URL' && link.source.locator) {
                 <a [href]="link.source.locator" target="_blank" rel="noopener noreferrer"
                    data-testid="source-link"
@@ -71,15 +71,15 @@ import { RouterLink } from '@angular/router';
                 <app-tag data-testid="source-kind" [tone]="'neutral'" [label]="link.source.kind" />
               }
               @if (link.fragment) {
-                <span class="source-fragment" data-testid="source-fragment">{{ link.fragment }}</span>
+                <span class="rq-item-name" data-testid="source-fragment">{{ link.fragment }}</span>
               }
               }
               @if (link.source.locatorType === 'PATH' && link.source.locator
                    && link.source.locator !== link.source.externalId) {
-                <span class="source-path" data-testid="source-path">{{ link.source.locator }}</span>
+                <span class="rq-helper" data-testid="source-path">{{ link.source.locator }}</span>
               }
               @if (link.ingestedAt && !isCitation(link)) {
-                <span class="source-date">ingested {{ link.ingestedAt | date: 'mediumDate' }}</span>
+                <span class="source-date rq-helper">ingested {{ link.ingestedAt | date: 'mediumDate' }}</span>
               }
               @if (link.notInLatestSource && !isCitation(link)) {
                 <app-tag data-testid="source-stale" [tone]="'warning'" icon="pi pi-history"
@@ -93,18 +93,13 @@ import { RouterLink } from '@angular/router';
       </div>
     }
     @if (loadError()) {
-      <p class="source-error" role="status" data-testid="sources-error">{{ loadError() }}</p>
+      <p class="source-error rq-helper" role="status" data-testid="sources-error">{{ loadError() }}</p>
     }
   `,
   styles: [`
-    .source-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-    .source-item { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
-    .source-relation { font-size: 0.8rem; font-weight: 600; }
-    .source-system { font-size: 0.75rem; text-transform: uppercase; color: var(--p-text-secondary-color); }
-    .source-fragment { font-weight: 600; }
-    .source-domain { font-size: 0.9rem; }
-    .source-path, .source-date { font-size: 0.8rem; color: var(--p-text-secondary-color); }
-    .source-error { font-size: 0.85rem; color: var(--p-text-secondary-color); font-style: italic; }
+    .source-list { gap: 0.4rem; }
+    .source-item { align-items: baseline; }
+    .source-error { font-style: italic; }
   `],
 })
 export class SourcesSectionComponent implements OnChanges {

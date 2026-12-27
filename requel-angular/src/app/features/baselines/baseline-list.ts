@@ -76,7 +76,7 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
     ConfirmDialogModule, FormsModule, DatePipe, RouterLink],
   providers: [ConfirmationService],
   // The dialog's own handling of Escape can't be turned off while it is open, so a save would be hidden.
-  host: { '(document:keydown.escape)': 'closeDialog()' },
+  host: { class: 'rq-fill', '(document:keydown.escape)': 'closeDialog()' },
   template: `
     <app-list-page title="Baseline history" layout="open" [fill]="true" [showSearch]="false"
                    [description]="'Saved versions of ' + projectName + '.'">
@@ -150,7 +150,7 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
                       [emptyMessage]="canEdit() ? 'Take one to keep this version of the project.' : 'None have been taken.'"
                       emptyActionLabel="Take baseline" emptyActionIcon="pi pi-camera" [showEmptyAction]="canEdit()"
                       (emptyAction)="openDialog({ mode: 'take' })">
-        <div toolbarActions class="views">
+        <div toolbarActions class="views rq-row-wrap">
           <p-select [options]="views" optionLabel="label" optionValue="value" [ngModel]="view()"
                     (ngModelChange)="showView($event)" ariaLabel="Show baselines" class="view" data-testid="baseline-view" />
           <p-button [label]="comparing() ? 'Close comparison setup' : 'Compare two baselines'"
@@ -164,7 +164,7 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
                                       [message]="choiceMessage()" (choose)="choose($event.side, $event.id)"
                                       (compare)="compareChosen()" />
         }
-        <p tableNote class="retention" data-testid="baseline-retention"><i class="pi pi-info-circle" aria-hidden="true"></i>
+        <p tableNote class="retention rq-quiet" data-testid="baseline-retention"><i class="pi pi-info-circle" aria-hidden="true"></i>
           Named baselines are kept until deleted. Unnamed automatic snapshots expire as newer ones are saved.</p>
       </app-data-table>
     </app-list-page>
@@ -176,24 +176,24 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
                 [breakpoints]="{ '640px': '95vw' }">
         <form (ngSubmit)="submitDialog(d)" data-testid="baseline-dialog">
           <app-submit-error [message]="dialogError()" testid="baseline-dialog-error" />
-          <div class="field">
-            <label for="baseline-name">{{ d.mode === 'restore' ? 'New project name' : 'Baseline name' }}</label>
+          <div class="field rq-stack">
+            <label class="rq-label" for="baseline-name">{{ d.mode === 'restore' ? 'New project name' : 'Baseline name' }}</label>
             <input id="baseline-name" name="baselineName" pInputText [(ngModel)]="dialogName"
                    [attr.placeholder]="d.mode === 'restore' ? restorePlaceholder(d.baseline) : null"
                    [attr.aria-required]="d.mode !== 'restore'" aria-describedby="baseline-name-hint"
                    data-testid="baseline-name" maxlength="255" autocomplete="off" />
             @if (d.mode === 'restore') {
               @if (d.baseline.importedAt) {
-                <p class="hint" data-testid="baseline-restore-imported">This baseline was imported from a file on
+                <p class="hint rq-quiet" data-testid="baseline-restore-imported">This baseline was imported from a file on
                   {{ d.baseline.importedAt | date:'mediumDate' }}, not taken on this server.</p>
               }
-              <p class="hint" id="baseline-name-hint">Leave empty for "{{ restorePlaceholder(d.baseline) }}". The project itself isn't changed.</p>
+              <p class="hint rq-quiet" id="baseline-name-hint">Leave empty for "{{ restorePlaceholder(d.baseline) }}". The project itself isn't changed.</p>
             } @else {
-              <p class="hint" id="baseline-name-hint">@if (d.mode === 'take') { This saves the current version of
+              <p class="hint rq-quiet" id="baseline-name-hint">@if (d.mode === 'take') { This saves the current version of
                 {{ projectName }}. }A named baseline is kept until it's deleted.</p>
             }
           </div>
-          <div class="dialog-actions">
+          <div class="rq-row rq-end">
             <p-button label="Cancel" [text]="true" type="button" [disabled]="working()" (onClick)="closeDialog()" />
             <p-button [label]="dialogAction(d)" [icon]="d.mode === 'take' ? 'pi pi-camera' : undefined" type="submit"
                       [loading]="working()" data-testid="baseline-dialog-submit" />
@@ -212,10 +212,10 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
     <ng-template #takenCell let-b>
       <span class="marker" [class.named]="b.name" aria-hidden="true"></span>
       <time class="taken" [attr.datetime]="b.createdAt"><strong>{{ b.createdAt | date:'MMM d' }}</strong>
-        <span class="secondary">{{ b.createdAt | date:'shortTime' }}</span></time>
+        <span class="secondary rq-quiet">{{ b.createdAt | date:'shortTime' }}</span></time>
     </ng-template>
     <ng-template #titleCell let-b>
-      <div class="title-line">
+      <div class="title-line rq-row-wrap">
         <strong [attr.data-testid]="b.name ? 'baseline-name-cell' : 'baseline-unnamed'">{{ b.title }}</strong>
         @if (!b.name) { <span class="rq-visually-hidden">(unnamed)</span> }
         @if (saved()?.taken && saved()?.id === b.id) { <app-tag tone="success" label="New" data-testid="baseline-new" /> }
@@ -226,7 +226,7 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
                    [title]="'Imported from a file ' + (b.importedAt | date:'medium')" />
         }
       </div>
-      <div class="secondary"><span data-testid="baseline-reason">{{ b.takenAs }}</span><span class="narrow-by">, {{ b.by }}</span></div>
+      <div class="secondary rq-quiet"><span data-testid="baseline-reason">{{ b.takenAs }}</span><span class="narrow-by">, {{ b.by }}</span></div>
     </ng-template>
     <ng-template #compareCell let-b>
       <a class="p-button p-component p-button-outlined p-button-sm compare-current"
@@ -238,23 +238,19 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
     </ng-template>
   `,
   styles: [`
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .back { margin-bottom: var(--rq-space-3); }
-    .views { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
     .view { min-width: 11rem; }
     .taken, .title-line + .secondary { display: block; }
     .taken { white-space: nowrap; }
     .taken > * { display: block; }
-    .title-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2);
+    .title-line { gap: var(--rq-space-1) var(--rq-space-2);
       overflow-wrap: anywhere; }
     .title-line strong { min-width: 0; }
-    .secondary { color: var(--p-text-secondary-color); }
     .narrow-by { display: none; }
     .compare-current { white-space: nowrap; border-color: var(--rq-card-border); }
     app-data-table { min-height: 25rem; }
     app-data-table.with-panel { min-height: 32rem; }
-    .retention { display: flex; flex: none; align-items: baseline; gap: var(--rq-space-2); margin: var(--rq-space-3) 0 0;
-      color: var(--p-text-secondary-color); }
+    .retention { display: flex; flex: none; align-items: baseline; gap: var(--rq-space-2); margin: var(--rq-space-3) 0 0; }
     /* The timeline: a marker for each baseline, filled in when it has a name, joined within a month. */
     :host ::ng-deep td.taken-col { position: relative; width: 9.5rem; padding-left: 3rem; }
     :host ::ng-deep td.taken-col::before { content: ''; position: absolute; left: calc(1.5rem - 1px); top: 0; bottom: 0;
@@ -263,7 +259,7 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
     :host ::ng-deep tr:has(+ tr.dt-group) > td.taken-col::before,
     :host ::ng-deep tr:last-child > td.taken-col::before { bottom: 50%; }
     .marker { position: absolute; left: 1.5rem; top: 50%; width: 0.85rem; height: 0.85rem; transform: translate(-50%, -50%);
-      border: 2px solid var(--p-text-secondary-color); border-radius: 50%; background: var(--rq-card-bg); }
+      border: 2px solid var(--rq-text-muted-color); border-radius: 50%; background: var(--rq-card-bg); }
     .marker.named { border-color: var(--p-primary-color); background: var(--p-primary-color); }
     :host ::ng-deep tr.baseline-chosen > td { background: var(--rq-tint-bg); }
     :host ::ng-deep tr.baseline-chosen > td:first-child { box-shadow: inset 3px 0 0 var(--p-primary-color); }
@@ -276,10 +272,8 @@ type NameDialog = { mode: 'take' } | { mode: 'rename'; baseline: BaselineDto } |
     .outcome p, .outcome ul { margin: 0; overflow-wrap: anywhere; }
     .outcome p + p { margin-top: var(--rq-space-2); }
     .show-all { min-height: 0; color: inherit; text-decoration: underline; }
-    .hint { color: var(--p-text-secondary-color); margin: 0; }
-    .field { display: flex; flex-direction: column; gap: var(--rq-space-2); margin-bottom: var(--rq-space-4); }
-    .field label { font-weight: 600; }
-    .dialog-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); }
+    .hint { margin: 0; }
+    .field { margin-bottom: var(--rq-space-4); }
     /* Narrow: who took it moves under the name, and the comparison keeps its icon and its name. */
     @media (max-width: 48rem) {
       :host ::ng-deep .by-col { display: none; }

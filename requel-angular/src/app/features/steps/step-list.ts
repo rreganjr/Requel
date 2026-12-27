@@ -45,9 +45,10 @@ import { ScenarioService } from '../../core/scenario.service';
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, FormsModule, RouterLink,
     SelectModule, CheckboxModule],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Steps" layout="open" [fill]="true" [showSearch]="false">
-      @if (steps().length) { <p summary class="rq-display-text" data-testid="step-list-summary">{{ summary() }}</p> }
+      @if (steps().length) { <p summary class="rq-lead" data-testid="step-list-summary">{{ summary() }}</p> }
       <app-data-table scrollHeight="flex" [list]="list" [noun]="['step', 'steps']"
                       [value]="visible()" [totalRows]="steps().length" [columns]="columns" [loading]="loading()"
                       [loadError]="errorMessage()" (retry)="load()"
@@ -55,7 +56,7 @@ import { ScenarioService } from '../../core/scenario.service';
                       testid="step-list" rowTestid="step-row" (rowClick)="open($event)"
                       emptyTitle="No steps yet" emptyMessage="Steps are added in a scenario."
                       emptyIcon="pi-step-forward">
-        <div toolbarActions class="step-filters">
+        <div toolbarActions class="rq-row-wrap rq-gap-3">
           <span class="filter-check">
             <p-checkbox inputId="step-filter-shared" [binary]="true" [ngModel]="shared()"
                         (ngModelChange)="setShared($event)" data-testid="step-filter-shared" />
@@ -85,11 +86,11 @@ import { ScenarioService } from '../../core/scenario.service';
     <!-- The rest of the row opens the step; a shared one's count goes to where it is used. -->
     <ng-template #usedInCell let-step>
       @if (step.usedIn > 1) {
-        <a class="used-in" [routerLink]="linkTo(step)" fragment="used-in" [state]="list.linkState()" data-testid="step-shared"
+        <a class="used-in rq-label" [routerLink]="linkTo(step)" fragment="used-in" [state]="list.linkState()" data-testid="step-shared"
            (click)="$event.stopPropagation(); list.remember(step.id)">
           <i class="pi pi-link" aria-hidden="true"></i> {{ step.usedIn }} scenarios</a>
       } @else {
-        <span class="none">1 scenario</span>
+        <span class="none rq-quiet">1 scenario</span>
       }
     </ng-template>
     <ng-template #issuesCell let-step>
@@ -97,21 +98,17 @@ import { ScenarioService } from '../../core/scenario.service';
         <app-tag [tone]="tone(step.highestOpenSeverity)" [icon]="icon(step.highestOpenSeverity)" [label]="issuesLabel(step)"
                  data-testid="step-open-issues" />
       } @else {
-        <span class="none" data-testid="step-open-issues">0</span>
+        <span class="none rq-quiet" data-testid="step-open-issues">0</span>
       }
     </ng-template>
   `,
   styles: [`
-    /* Fill mode (#221), as the other list pages. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .step-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); }
     .type-filter { min-width: 10rem; }
     .filter-check { display: inline-flex; align-items: center; gap: var(--rq-space-2); }
-    .none { color: var(--p-text-secondary-color); }
     .open-step { white-space: nowrap; }
     .used-in { display: inline-flex; align-items: center; gap: var(--rq-space-2); min-height: var(--rq-target-min); padding: 0 var(--rq-space-2);
       border: 1px solid var(--rq-tag-info-border); border-radius: var(--rq-radius-md); background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg);
-      font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); text-decoration: none; white-space: nowrap; }
+      text-decoration: none; white-space: nowrap; }
     .used-in:hover { text-decoration: underline; }
   `],
 })

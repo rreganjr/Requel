@@ -62,7 +62,7 @@ const VIEW_LABELS: Readonly<Record<C4ViewType, string>> = { context: 'System con
           @if (model.elements().length) {
             <app-model-tree />
           } @else {
-            <p class="muted side-empty">No solution elements yet.</p>
+            <p class="side-empty rq-quiet">No solution elements yet.</p>
           }
           <a class="rq-action-link side-foot" [routerLink]="[]" [queryParams]="model.params({ tab: 'elements' })"
              data-testid="model-manage-elements">Manage elements <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
@@ -79,18 +79,18 @@ const VIEW_LABELS: Readonly<Record<C4ViewType, string>> = { context: 'System con
           <app-empty-state icon="pi-share-alt" title="No diagram yet" testid="c4-none"
                            message="There is a diagram for each system this project builds. Add one, or clear External on a system that is yours." />
         } @else {
-          <div class="toolbar">
-            <div class="pick">
+          <div class="toolbar rq-wrap rq-gap-3">
+            <div class="pick rq-stack rq-gap-1">
               <span class="rq-label">System</span>
               <p-select [options]="systems()" optionLabel="label" optionValue="value" [ngModel]="system()"
                         (ngModelChange)="showSystem($event)" ariaLabel="System" appendTo="body" data-testid="c4-system-select" />
             </div>
-            <div class="pick">
+            <div class="pick rq-stack rq-gap-1">
               <span class="rq-label">C4 view</span>
               <p-select [options]="types()" optionLabel="label" optionValue="value" [ngModel]="model.view()!.type"
                         (ngModelChange)="showType($event)" ariaLabel="C4 view" appendTo="body" data-testid="c4-view-select" />
             </div>
-            <span class="tools">
+            <span class="tools rq-wrap">
               <p-button [label]="sourceOpen() ? 'Hide source' : 'Show source'" icon="pi pi-code" severity="secondary"
                         [outlined]="true" [disabled]="!drawing()" (onClick)="sourceOpen.set(!sourceOpen())"
                         data-testid="diagram-toggle-source" />
@@ -119,17 +119,17 @@ const VIEW_LABELS: Readonly<Record<C4ViewType, string>> = { context: 'System con
                            (failed)="drawError.set($event)" />
           }
         }
-        <div class="selection" data-testid="model-selection">
+        <div class="selection rq-row-wrap rq-gap-3" data-testid="model-selection">
           @if (model.selected(); as item) {
             <i [class]="item.icon + ' selection-icon'" aria-hidden="true"></i>
             <div class="selection-text">
-              <strong data-testid="model-selection-name">{{ item.ref.name }}</strong>
-              <span class="muted">{{ describe(item) }}</span>
+              <strong class="rq-item-name" data-testid="model-selection-name">{{ item.ref.name }}</strong>
+              <span class="rq-quiet">{{ describe(item) }}</span>
               @if (model.viewsState() === 'ready' && !inView()) {
-                <span class="muted" data-testid="model-selection-elsewhere">{{ elsewhere() }}</span>
+                <span class="rq-quiet" data-testid="model-selection-elsewhere">{{ elsewhere() }}</span>
               }
             </div>
-            <div class="selection-actions">
+            <div class="selection-actions rq-row-wrap">
               @if (!inView() && model.viewOf(item); as view) {
                 <a class="rq-action-link" [routerLink]="[]" [queryParams]="model.params({ item, view })"
                    (click)="model.follow($event, 'diagram')"
@@ -155,11 +155,11 @@ const VIEW_LABELS: Readonly<Record<C4ViewType, string>> = { context: 'System con
                 {{ model.editLabel(item) }}</a>
             </div>
           } @else {
-            <span class="muted" data-testid="model-selection-none">Select something in the diagram or the list to work with it.</span>
+            <span class="rq-quiet" data-testid="model-selection-none">Select something in the diagram or the list to work with it.</span>
           }
         </div>
         @if (drawing() && (sourceOpen() || drawError())) {
-          <pre class="source" tabindex="0" role="region" aria-label="Diagram source" data-testid="diagram-source">{{ drawing()!.text }}</pre>
+          <pre class="source rq-focus-inset" tabindex="0" role="region" aria-label="Diagram source" data-testid="diagram-source">{{ drawing()!.text }}</pre>
         }
       </section>
     </div>
@@ -172,22 +172,19 @@ const VIEW_LABELS: Readonly<Record<C4ViewType, string>> = { context: 'System con
     .side-empty { margin: 0; padding: 0 var(--rq-space-4) var(--rq-space-4); }
     .side-foot { width: 100%; box-sizing: border-box; padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
     .pad { display: block; margin: var(--rq-space-4); }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4);
+    .toolbar { align-items: flex-end; padding: var(--rq-space-3) var(--rq-space-4);
       border-bottom: 1px solid var(--rq-card-border); }
-    .pick { display: flex; flex-direction: column; gap: var(--rq-space-1); min-width: 0; }
+    .pick { min-width: 0; }
     .pick p-select { max-width: 16rem; }
     button.p-button { gap: var(--rq-space-2); }
-    .tools { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-left: auto; }
-    .source { margin: 0; padding: var(--rq-space-3) var(--rq-space-4); max-height: 20rem; overflow: auto; font-size: 0.85rem;
+    .tools { margin-left: auto; }
+    .source { margin: 0; padding: var(--rq-space-3) var(--rq-space-4); max-height: 20rem; overflow: auto; font-size: var(--rq-font-size-sm);
       border-top: 1px solid var(--rq-card-border); background: var(--p-content-hover-background); }
-    .source:focus-visible { outline-offset: -2px; }
-    .selection { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); min-height: 2.75rem;
+    .selection { min-height: 2.75rem;
       padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
-    .selection-icon { font-size: 1.35rem; color: var(--p-text-secondary-color); }
+    .selection-icon { font-size: var(--rq-icon-lg); color: var(--rq-text-muted-color); }
     .selection-text { display: flex; flex-direction: column; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-    .selection-text strong { font-size: var(--rq-font-size-lg); }
-    .selection-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-4); }
-    .muted { color: var(--p-text-secondary-color); }
+    .selection-actions { gap: var(--rq-space-2) var(--rq-space-4); }
 
     @media (max-width: 64rem) {
       .columns { grid-template-columns: minmax(0, 1fr); }

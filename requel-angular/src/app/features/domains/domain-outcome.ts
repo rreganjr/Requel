@@ -37,7 +37,7 @@ function count(n: number, one: string): string {
   imports: [RouterLink],
   host: { tabindex: '-1', role: 'status', 'data-testid': 'domain-outcome' },
   template: `
-    <p class="title">{{ title() }}</p>
+    <p class="rq-item-name">{{ title() }}</p>
     @if (result().outcome !== 'UNCHANGED') { <p data-testid="domain-outcome-counts">{{ counts() }}</p> }
     <a class="rq-action-link" [routerLink]="['/projects', projectName(), 'open-issues']" data-testid="domain-outcome-issues">
       {{ result().questionsRaised > 0 ? 'Answer them in Open Issues' : 'View Open Issues' }}
@@ -47,10 +47,7 @@ function count(n: number, one: string): string {
     :host { display: block; margin-bottom: var(--rq-space-4); padding: var(--rq-space-3) var(--rq-space-4);
       border-radius: var(--rq-radius-md); background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg);
       overflow-wrap: anywhere; }
-    :host(:focus-visible) { outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color);
-      outline-offset: var(--rq-focus-ring-offset); }
     p { margin: 0; }
-    .title { font-weight: var(--rq-font-weight-bold); }
     .rq-action-link { color: inherit; text-decoration: underline; }
   `],
 })

@@ -77,10 +77,11 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
   imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, IssueDiscussionComponent, RouterLink, ButtonModule,
     MenuModule, SelectModule, FormsModule, SubmitErrorComponent, ConfirmDialogModule],
   providers: [ConfirmationService],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Open issues" layout="open" [fill]="true" [showSearch]="false">
       @if (counted()) {
-        <p summary class="counts" data-testid="open-issues-counts">
+        <p summary class="counts rq-wrap rq-quiet" data-testid="open-issues-counts">
           <span data-testid="open-issues-total"><strong>{{ allIssues().length }}</strong> open</span>
           @if (requiredCount(); as required) {
             <span class="required" data-testid="open-issues-required-count"><strong>{{ required }}</strong>
@@ -98,9 +99,9 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
       </div>
 
       @if (bulkResult(); as result) {
-        <section class="bulk-summary" aria-labelledby="bulk-summary-title" data-testid="bulk-summary">
-          <div class="bulk-summary-head">
-            <h2 id="bulk-summary-title" class="bulk-summary-title">{{ result.label }}</h2>
+        <section class="bulk-summary rq-row-wrap" aria-labelledby="bulk-summary-title" data-testid="bulk-summary">
+          <div class="bulk-summary-head rq-row-wrap rq-gap-3">
+            <h2 id="bulk-summary-title" class="bulk-summary-title rq-item-name">{{ result.label }}</h2>
             <span data-testid="bulk-summary-counts">
               {{ result.done }} done, {{ result.skipped }} skipped, {{ result.refused }} refused, {{ result.failed }} failed
             </span>
@@ -112,7 +113,7 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
             <ul class="bulk-outcomes">
               @for (o of result.outcomes; track o.issueId) {
                 <li data-testid="bulk-outcome" [attr.data-outcome]="o.outcome">
-                  <strong>{{ o.label }}</strong>: {{ o.text }}@if (o.reason) { <span class="bulk-reason"> ({{ o.reason }})</span> }
+                  <strong>{{ o.label }}</strong>: {{ o.text }}@if (o.reason) { <span class="rq-quiet"> ({{ o.reason }})</span> }
                 </li>
               }
             </ul>
@@ -121,11 +122,11 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
       }
 
       @if (counted() && allIssues().length) {
-        <div class="scopes" role="group" aria-label="Issues to show">
+        <div class="scopes rq-wrap" role="group" aria-label="Issues to show">
           @for (s of scopes(); track s.label) {
-            <button type="button" class="scope" [attr.aria-pressed]="scope() === s.value"
+            <button type="button" class="rq-filter-chip" [attr.aria-pressed]="scope() === s.value"
                     [attr.data-testid]="'open-issues-scope-' + (s.value ?? 'all')" (click)="list.set({ scope: s.value })">
-              {{ s.label }} <span class="scope-count">{{ s.count }}</span>
+              {{ s.label }} <span class="rq-count">{{ s.count }}</span>
             </button>
           }
         </div>
@@ -141,7 +142,7 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
                       [globalFilterFields]="['severity', 'typeLabel', 'entityName', 'issueText', 'raisedBy']"
                       testid="open-issues" emptyTitle="No open issues" emptyIcon="pi-check-circle"
                       emptyMessage="All clear — everything in this project is resolved.">
-        <div toolbarActions class="filters">
+        <div toolbarActions class="filters rq-row-wrap">
           <p-select [options]="severityFilterOptions" [ngModel]="minSeverity()" (ngModelChange)="chooseSeverity($event)"
                     optionLabel="label" optionValue="value" ariaLabel="Minimum severity"
                     data-testid="open-issues-min-severity" class="filter" />
@@ -158,7 +159,7 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
           }
         </div>
         @if (selected().length) {
-          <div filterPanel class="bulk-bar rq-strip" role="toolbar" aria-label="Act on the selected issues" data-testid="bulk-toolbar">
+          <div filterPanel class="bulk-bar rq-strip rq-row-wrap" role="toolbar" aria-label="Act on the selected issues" data-testid="bulk-toolbar">
             <span class="bulk-count" data-testid="bulk-count">{{ selected().length }} selected</span>
             <p-button label="Clear selection" icon="pi pi-times" iconPos="right" size="small" [text]="true"
                       [disabled]="bulkRunning()" data-testid="bulk-clear" (onClick)="clearSelection()" />
@@ -196,9 +197,9 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
     <p-menu #moreMenu [popup]="true" [model]="moreItems" appendTo="body" />
 
     <ng-template #issueCell let-issue>
-      <span class="issue-text" [class.clamped]="issue !== expandedRow()" [class.stale]="issue.stale"
+      <span class="issue-text rq-item-name" [class.clamped]="issue !== expandedRow()" [class.stale]="issue.stale"
             [attr.data-stale]="issue.stale ? 'true' : null" data-testid="open-issue-text">{{ issue.issueText }}</span>
-      @if (issue.raisedBy) { <span class="under" data-testid="open-issue-raised-by">{{ issue.raisedBy }}</span> }
+      @if (issue.raisedBy) { <span class="under rq-quiet" data-testid="open-issue-raised-by">{{ issue.raisedBy }}</span> }
     </ng-template>
     <ng-template #entityCell let-issue>
       <span class="item">
@@ -209,7 +210,7 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
       } @else {
         <span data-testid="open-issue-entity-name">{{ issue.entityName }}</span>
       }
-      <span class="under">{{ issue.typeLabel }}</span>
+      <span class="under rq-quiet">{{ issue.typeLabel }}</span>
       </span>
     </ng-template>
     <ng-template #severityCell let-issue>
@@ -232,33 +233,20 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
     </ng-template>
   `,
   styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .counts { display: flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-3); margin: var(--rq-space-2) 0 0;
-      letter-spacing: normal; color: var(--p-text-secondary-color); }
+    .counts { gap: var(--rq-space-1) var(--rq-space-3); margin: var(--rq-space-2) 0 0; }
     .counts strong { color: var(--p-text-color); }
     .counts .required { padding-left: var(--rq-space-3); border-left: 1px solid var(--rq-card-border); }
     .counts .required, .counts .required strong { color: var(--rq-tag-danger-fg); }
     .notice { margin: 0 0 var(--rq-space-4); padding: var(--rq-space-3) var(--rq-space-4); border-radius: var(--rq-radius-md);
       background: var(--rq-tag-info-bg); color: var(--rq-tag-info-fg); overflow-wrap: anywhere; }
-    .scopes { display: flex; flex: none; flex-wrap: wrap; gap: var(--rq-space-2); margin-bottom: var(--rq-space-3); }
-    .scope { display: inline-flex; align-items: center; gap: var(--rq-space-2); min-height: 2.5rem; padding: 0 var(--rq-space-3);
-      border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-md); background: var(--rq-card-bg);
-      font: inherit; font-weight: var(--rq-font-weight-semibold); color: var(--p-text-color); cursor: pointer; }
-    .scope:hover { background: var(--rq-tint-bg); }
-    .scope[aria-pressed='true'] { border-color: currentColor; background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
-    .scope-count { padding: 0 var(--rq-space-2); border-radius: var(--rq-radius-md); font-size: var(--rq-font-size-sm);
-      background: var(--rq-tag-neutral-bg); color: var(--rq-tag-neutral-fg); }
-    .scope[aria-pressed='true'] .scope-count { background: var(--rq-card-bg); color: inherit; }
-    .filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
+    .scopes { flex: none; margin-bottom: var(--rq-space-3); }
     .filter { min-width: 10rem; }
-    .issue-text { display: block; min-width: 14rem; font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
+    .issue-text { display: block; min-width: 14rem; }
     /* All of it shows once the issue is open. */
     .issue-text.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
     /* #270: muted; the "May no longer apply" tag carries the meaning, not the colour. */
-    .issue-text.stale { color: var(--p-text-secondary-color); }
-    .under { display: block; color: var(--p-text-secondary-color); }
+    .issue-text.stale { color: var(--rq-text-muted-color); }
+    .under { display: block; }
     .resolution { display: inline-flex; flex-wrap: wrap; gap: var(--rq-space-1); }
     .item { display: block; min-width: 13rem; }
     .disclosure { white-space: nowrap; }
@@ -268,18 +256,15 @@ const SEVERITY_FILTER_OPTIONS: { label: string; value: SeverityFilter }[] = [
       .disclosure { justify-content: center; min-width: 2rem; min-height: 2rem; }
     }
     /* #507: the bulk toolbar and the result of a run. */
-    .bulk-bar, .bulk-summary { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); margin-bottom: var(--rq-space-3); }
+    .bulk-bar, .bulk-summary { flex: none; margin-bottom: var(--rq-space-3); }
     .bulk-actions { display: inline-flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-left: auto;
       /* The default grey is under AA on the strip. */
       --p-button-outlined-secondary-color: var(--p-text-color); }
-    .bulk-count { font-weight: 600; }
+    .bulk-count { font-weight: var(--rq-font-weight-semibold); }
     .bulk-summary { flex-direction: column; align-items: stretch; padding: var(--rq-space-2) var(--rq-space-3);
       border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-md); background: var(--rq-card-bg); }
-    .bulk-summary-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); }
-    .bulk-summary-title { font-size: var(--rq-font-size-base, 1rem); margin: 0; }
     .bulk-summary-head p-button { margin-left: auto; }
     .bulk-outcomes { max-height: 12rem; overflow: auto; margin: var(--rq-space-2) 0 0; padding-left: var(--rq-space-4); }
-    .bulk-reason { color: var(--p-text-secondary-color); }
   `]
 })
 export class OpenIssuesComponent implements OnInit {

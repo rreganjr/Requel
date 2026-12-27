@@ -117,21 +117,22 @@ function persistExpandedProjectNames(names: Set<string>): void {
   selector: 'app-sidebar-nav',
   standalone: true,
   imports: [AccordionModule, ButtonModule, TreeModule, BadgeModule, RouterLink, RouterLinkActive, FileUploadButtonComponent],
+  host: { class: 'rq-fill' },
   template: `
-    <nav aria-label="Primary" class="sidebar-nav-root">
+    <nav aria-label="Primary" class="sidebar-nav-root rq-fill">
     <p-accordion [multiple]="true" [value]="openGroups()"
                  (valueChange)="onGroupsChange($event)">
 
       @if (isAdmin()) {
         <p-accordion-panel value="admin">
           <p-accordion-header>
-            <span class="panel-header"><i class="pi pi-cog"></i> Admin</span>
+            <span class="panel-header rq-row"><i class="pi pi-cog"></i> Admin</span>
           </p-accordion-header>
           <p-accordion-content>
             <!-- #641: one entry for each of Admin's five pages; Tags has two addresses. -->
-            <div class="panel-actions admin-links">
+            <div class="panel-actions admin-links rq-row-wrap rq-gap-1">
               @for (link of adminLinks; track link.path) {
-                <a [routerLink]="link.path" class="sidebar-link" [class.active]="adminPage() === link.path"
+                <a [routerLink]="link.path" class="sidebar-link rq-row" [class.active]="adminPage() === link.path"
                    [attr.aria-current]="adminPage() === link.path ? 'page' : null"
                    [attr.data-testid]="'sidebar-admin' + link.path.replace('/', '-')">
                   <i [class]="link.icon" aria-hidden="true"></i> {{ link.label }}
@@ -145,10 +146,10 @@ function persistExpandedProjectNames(names: Set<string>): void {
       @if (hasProjectRole()) {
         <p-accordion-panel value="projects">
           <p-accordion-header>
-            <span class="panel-header"><i class="pi pi-folder"></i> Projects</span>
+            <span class="panel-header rq-row"><i class="pi pi-folder"></i> Projects</span>
           </p-accordion-header>
           <p-accordion-content>
-            <div class="panel-actions">
+            <div class="panel-actions rq-row-wrap rq-gap-1">
               @if (canCreateProjects()) {
                 <p-button label="New" ariaLabel="New project" icon="pi pi-plus" size="small"
                           [text]="true" (onClick)="onNewProject()" />
@@ -158,16 +159,16 @@ function persistExpandedProjectNames(names: Set<string>): void {
                                         inputTestid="sidebar-import-input"
                                         (fileSelected)="onImportFile($event)" />
               }
-              <a routerLink="/projects" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link" aria-label="List projects">
+              <a routerLink="/projects" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link rq-row" aria-label="List projects">
                 <i class="pi pi-list"></i> List
               </a>
-              <a routerLink="/domains" routerLinkActive="active" class="sidebar-link" aria-label="Browse domains" data-testid="sidebar-domains">
+              <a routerLink="/domains" routerLinkActive="active" class="sidebar-link rq-row" aria-label="Browse domains" data-testid="sidebar-domains">
                 <i class="pi pi-th-large"></i> Domains
               </a>
             </div>
 
             @if (loading()) {
-              <div class="tree-loading">Loading projects...</div>
+              <div class="tree-loading rq-helper">Loading projects...</div>
             } @else {
               <p-tree [value]="projectTreeNodes()"
                       selectionMode="single" [metaKeySelection]="false"
@@ -180,7 +181,7 @@ function persistExpandedProjectNames(names: Set<string>): void {
                       styleClass="sidebar-tree" data-testid="sidebar-tree" />
               @if (leftOut()) {
                 <!-- #678: the settings on My account leave some projects out. -->
-                <a routerLink="/projects" class="sidebar-link show-all" data-testid="sidebar-show-all"
+                <a routerLink="/projects" class="sidebar-link show-all rq-row" data-testid="sidebar-show-all"
                    [attr.aria-label]="'Show all (' + projects().length + ') projects'">Show all ({{ projects().length }})</a>
               }
             }
@@ -193,18 +194,11 @@ function persistExpandedProjectNames(names: Set<string>): void {
   `,
   styles: [`
     .panel-header {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-weight: 600;
-      font-size: 14px;
+      font-weight: var(--rq-font-weight-semibold);
+      font-size: var(--rq-text-body-size);
     }
 
     .panel-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem;
       padding: 0 0.25rem 0.5rem 0.25rem;
       border-bottom: 1px solid var(--p-surface-200);
       margin-bottom: 0.5rem;
@@ -213,13 +207,11 @@ function persistExpandedProjectNames(names: Set<string>): void {
     .admin-links { flex-direction: column; align-items: stretch; }
 
     .sidebar-link {
-      display: flex;
-      align-items: center;
       gap: 0.4rem;
       padding: 0.35rem 0.5rem;
       text-decoration: none;
       color: var(--p-text-color);
-      font-size: 13px;
+      font-size: var(--rq-text-helper-size);
       border-radius: 4px;
     }
 
@@ -234,30 +226,11 @@ function persistExpandedProjectNames(names: Set<string>): void {
     .sidebar-link.active {
       background: var(--p-highlight-background, var(--p-surface-100));
       color: var(--p-primary-color);
-      font-weight: var(--rq-font-weight-semibold, 600);
-    }
-
-    /* #224 — the sidebar is a fixed-height column (see layout .sidebar); the
-       nav host and its root fill it so the accordion (styled in global
-       styles.scss) can give each open group its own scroll. */
-    :host {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-    }
-
-    .sidebar-nav-root {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
+      font-weight: var(--rq-font-weight-semibold);
     }
 
     .tree-loading {
       padding: 0.5rem;
-      font-size: 13px;
-      color: var(--p-text-secondary-color);
     }
 
     /* .sidebar-tree Optimus UI p-tree overrides live in global styles.scss (#126). */

@@ -31,7 +31,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input, signal }
   standalone: true,
   template: `
     <ng-content />
-    <button type="button" [attr.aria-label]="(shown() ? 'Hide ' : 'Show ') + name()" (click)="toggle()">
+    <button class="rq-quiet" type="button" [attr.aria-label]="(shown() ? 'Hide ' : 'Show ') + name()" (click)="toggle()">
       <i class="pi" [class.pi-eye]="!shown()" [class.pi-eye-slash]="shown()" aria-hidden="true"></i>
     </button>
   `,
@@ -41,7 +41,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input, signal }
     /* Edge has a button of its own for this. */
     :host ::ng-deep input::-ms-reveal { display: none; }
     button { position: absolute; inset-block: 0; inset-inline-end: 0; width: 2.75rem; padding: 0; border: 0; background: none;
-      color: var(--p-text-secondary-color); cursor: pointer; border-radius: var(--rq-radius-md); }
+      cursor: pointer; border-radius: var(--rq-radius-md); }
     button:hover { color: var(--p-text-color); }
     button:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: -4px; }
   `],

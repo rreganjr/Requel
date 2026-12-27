@@ -97,7 +97,7 @@ const CHANGED_ELSEWHERE = 'This actor was changed elsewhere. Your unsaved change
                          [projectName]="projectName" entityType="Actor" [entityId]="actorId" testid="actor-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="keepDraft()" (issueResolved)="onIssueResolved()"
-                         [display]="!isNew()" [tabs]="tabs()" [canEdit]="canEdit()">
+                         [tabs]="tabs()" [canEdit]="canEdit()">
         <ng-container ngProjectAs="[lead]">
           @if (!notFound()) {
             <a class="rq-action-link back-link" [routerLink]="listReturn.commands" [queryParams]="listReturn.queryParams"
@@ -174,7 +174,7 @@ const CHANGED_ELSEWHERE = 'This actor was changed elsewhere. Your unsaved change
               <app-terms-used [projectName]="projectName" [name]="actor()?.name" [text]="actor()?.text" />
             </div>
             <div class="rq-panel-foot">
-              <span class="usage" data-testid="actor-reader-usage">
+              <span class="usage rq-quiet" data-testid="actor-reader-usage">
                 <i class="pi pi-link" aria-hidden="true"></i> {{ usage() || 'No goals, use cases or stories yet' }}
               </span>
               <a class="rq-action-link" [routerLink]="[]" [queryParams]="{ tab: 'traceability' }" queryParamsHandling="merge"
@@ -188,7 +188,7 @@ const CHANGED_ELSEWHERE = 'This actor was changed elsewhere. Your unsaved change
           <section class="rq-panel rq-form-panel" aria-labelledby="actorFormTitle" data-testid="actor-edit-form">
             <div class="rq-form-head">
               <h2 id="actorFormTitle" class="rq-subheading">Edit actor</h2>
-              <div class="form-actions">
+              <div class="form-actions rq-row-wrap">
                 <!-- #387: beside Save; disabled while there are unsaved changes. -->
                 <app-ai-review-button entityType="Actor" [entityId]="actorId" findingsPlace="under Notes & issues"
                                       [dirty]="hasUnsavedChanges()" />
@@ -196,7 +196,7 @@ const CHANGED_ELSEWHERE = 'This actor was changed elsewhere. Your unsaved change
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
               </div>
             </div>
-            <div class="actor-form-body">
+            <div class="rq-form-body">
               <ng-container [ngTemplateOutlet]="detailsFields" [ngTemplateOutletContext]="{ stacked: true }" />
             </div>
           </section>
@@ -304,7 +304,7 @@ const CHANGED_ELSEWHERE = 'This actor was changed elsewhere. Your unsaved change
           [removeAriaLabel]="goalRemoveAria" [trackBy]="refTrackBy"
           (add)="showGoalSelector = true" (remove)="onRemoveGoal($event)">
           <ng-template #row let-g>
-            <td><a class="entity-link" data-testid="actor-goal-link" [routerLink]="linkOf(g)">{{ g.name }}</a></td>
+            <td><a class="rq-link" data-testid="actor-goal-link" [routerLink]="linkOf(g)">{{ g.name }}</a></td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
@@ -312,12 +312,8 @@ const CHANGED_ELSEWHERE = 'This actor was changed elsewhere. Your unsaved change
   `,
   styles: [`
     .back-link { margin-bottom: var(--rq-space-3); }
-    .entity-link { cursor: pointer; color: var(--p-primary-color); text-decoration: underline; }
-    .form-actions { display: flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
-    .usage { display: inline-flex; align-items: center; gap: var(--rq-space-2); margin-right: auto;
-      color: var(--p-text-secondary-color); }
+    .usage { display: inline-flex; align-items: center; gap: var(--rq-space-2); margin-right: auto; }
     .usage .pi { color: var(--p-primary-color); }
-    .actor-form-body { container-type: inline-size; padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4); }
     .actor-fields { display: grid; grid-template-columns: 2fr 1fr; gap: 0 var(--rq-space-4); }
     .actor-fields input { width: 100%; }
     @container (max-width: 40rem) { .actor-fields { grid-template-columns: 1fr; } }

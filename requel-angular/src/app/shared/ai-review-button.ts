@@ -54,12 +54,11 @@ const SAVE_FIRST = 'Save first: the review reads the saved text.';
                   (onClick)="requestReview()" />
       </span>
     }
-    <span class="ai-review-status" role="status" aria-live="polite"
+    <span class="ai-review-status rq-helper" role="status" aria-live="polite"
           data-testid="ai-review-status">{{ status() }}</span>
   `,
   styles: [`
     :host { display: inline-flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
-    .ai-review-status { color: var(--p-text-secondary-color); font-size: 0.875rem; }
     .ai-review-status:empty { display: none; }
   `]
 })

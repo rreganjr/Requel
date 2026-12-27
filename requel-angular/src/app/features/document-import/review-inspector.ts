@@ -46,9 +46,9 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
     @let p = payload();
     <section class="rq-panel" aria-labelledby="import-inspector-name" data-testid="import-inspector">
       <header class="part">
-        <p class="type">{{ typeName(c.entityType) }}</p>
+        <p class="type rq-quiet">{{ typeName(c.entityType) }}</p>
         <h2 #heading class="rq-heading" id="import-inspector-name" tabindex="-1">{{ p.name }}</h2>
-        <div class="tags">
+        <div class="tags rq-wrap">
           @if (c.unchanged) {
             <app-tag tone="neutral" label="Unchanged" data-testid="import-candidate-unchanged" />
           } @else if (update() || (model() && c.matchedEntityId != null)) {
@@ -71,31 +71,31 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
         </div>
       </header>
 
-      <div class="part body">
+      <div class="part body rq-stack rq-gap-3">
         @if (c.applyMessage) {
           <div class="rq-strip" [class.problem]="unresolved()" data-testid="import-candidate-message">
-            <h3>{{ applied() ? 'When it was applied' : 'Not applied' }}</h3>
-            <p>{{ c.applyMessage }}</p>
+            <h3 class="rq-label">{{ applied() ? 'When it was applied' : 'Not applied' }}</h3>
+            <p class="rq-quiet">{{ c.applyMessage }}</p>
           </div>
         }
         @if (diff(); as d) {
           <div class="compare" data-testid="import-candidate-compare">
             <div class="side">
-              <h3>Current</h3>
-              @if (d.renamed) { <p class="side-name">{{ c.matchedEntityName }}</p> }
+              <h3 class="rq-label">Current</h3>
+              @if (d.renamed) { <p class="side-name rq-item-name">{{ c.matchedEntityName }}</p> }
               <p>
                 @for (part of d.current; track $index) {
                   @if (part.changed) { <del>{{ part.text }}</del> } @else { <span>{{ part.text }}</span> }
-                } @empty { <span class="muted">No text</span> }
+                } @empty { <span class="rq-quiet">No text</span> }
               </p>
             </div>
             <div class="side">
-              <h3>Proposed</h3>
-              @if (d.renamed) { <p class="side-name">{{ p.name }}</p> }
+              <h3 class="rq-label">Proposed</h3>
+              @if (d.renamed) { <p class="side-name rq-item-name">{{ p.name }}</p> }
               <p>
                 @for (part of d.proposed; track $index) {
                   @if (part.changed) { <ins>{{ part.text }}</ins> } @else { <span>{{ part.text }}</span> }
-                } @empty { <span class="muted">No text</span> }
+                } @empty { <span class="rq-quiet">No text</span> }
               </p>
             </div>
           </div>
@@ -125,14 +125,14 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
         @if (p.actors?.length) { <p>Also involves: {{ p.actors!.join(', ') }}</p> }
 
         @if (c.reason) {
-          <div class="rq-strip" data-testid="import-candidate-reason"><h3>Why it's needed</h3><p>{{ c.reason }}</p></div>
+          <div class="rq-strip" data-testid="import-candidate-reason"><h3 class="rq-label">Why it's needed</h3><p class="rq-quiet">{{ c.reason }}</p></div>
         }
         @if (model()) {
           <div class="rq-strip" data-testid="import-candidate-sources">
-            <h3>From the requirements</h3>
-            <p class="keys">
+            <h3 class="rq-label">From the requirements</h3>
+            <p class="rq-quiet rq-wrap">
               @for (k of c.sources ?? []; track k) { <code class="rq-key">{{ k }}</code> }
-              @empty { <span class="muted">It names no requirement.</span> }
+              @empty { <span class="rq-quiet">It names no requirement.</span> }
             </p>
             @if (c.sources?.length && c.sourcesFound === false) {
               <ng-container [ngTemplateOutlet]="unfound"
@@ -141,12 +141,12 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
           </div>
         }
         @if (c.assumption) {
-          <div class="rq-strip" data-testid="import-candidate-assumption"><h3>Assumption</h3><p>{{ c.assumption }}</p></div>
+          <div class="rq-strip" data-testid="import-candidate-assumption"><h3 class="rq-label">Assumption</h3><p class="rq-quiet">{{ c.assumption }}</p></div>
         }
         @if (c.sourceExcerpt) {
           <div class="rq-strip" data-testid="import-candidate-excerpt">
-            <h3>{{ excerptFrom() }}</h3>
-            <blockquote>“{{ c.sourceExcerpt }}”</blockquote>
+            <h3 class="rq-label">{{ excerptFrom() }}</h3>
+            <blockquote class="rq-quiet">“{{ c.sourceExcerpt }}”</blockquote>
             @if (!c.excerptFound) {
               <ng-container [ngTemplateOutlet]="unfound" [ngTemplateOutletContext]="{ $implicit: 'Not found in the '
                 + (session().mode === 'PROPOSE' ? 'idea' : 'document') + ': check that this requirement is really there.' }" />
@@ -156,7 +156,7 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
       </div>
 
       @if (editable() && !applied()) {
-        <div class="part actions">
+        <div class="part actions rq-wrap">
           <button #include pButton type="button" class="include" [attr.aria-pressed]="c.decision === 'ACCEPTED'"
                   data-testid="import-candidate-accept" (click)="decide.emit('ACCEPTED')">
             <i class="pi pi-check" pButtonIcon aria-hidden="true"></i><span pButtonLabel>Include</span>
@@ -187,37 +187,27 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
   styles: [`
     :host { display: block; }
     p, h3, blockquote { margin: 0; }
-    h3 { margin-bottom: var(--rq-space-1); font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-bold);
-      color: var(--rq-text-heading-color); }
+    h3 { margin-bottom: var(--rq-space-1); }
     .back { display: none; margin-bottom: var(--rq-space-3); }
     .part { padding: var(--rq-space-4) var(--rq-space-6); overflow-wrap: anywhere; }
     .part + .part { border-top: 1px solid var(--rq-card-border); }
-    .type { color: var(--p-text-secondary-color); font-weight: var(--rq-font-weight-semibold); }
-    .tags { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
+    .type { font-weight: var(--rq-font-weight-semibold); }
     .tags:has(*) { margin-top: var(--rq-space-2); }
-    .body { display: flex; flex-direction: column; gap: var(--rq-space-3); }
     .text, .side p, .rq-strip p { white-space: pre-line; }
-    .rq-strip > p, .rq-strip > blockquote { color: var(--p-text-secondary-color); }
     .rq-strip.problem { background: var(--rq-tag-warning-bg); }
     .rq-strip.problem > p, .rq-strip.problem > h3 { color: var(--rq-tag-warning-fg); }
     .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--rq-space-3); }
     .side { padding: var(--rq-space-3) var(--rq-space-4); border: 1px solid var(--rq-card-border);
       border-radius: var(--rq-radius-lg); }
     .side p { white-space: pre-wrap; }
-    .side .side-name { font-weight: var(--rq-font-weight-semibold); }
     del, ins { padding: 0 0.1em; border-radius: var(--rq-radius-sm); }
     del { background: var(--rq-tag-danger-bg); color: var(--rq-tag-danger-fg); }
     ins { background: var(--rq-tag-success-bg); color: var(--rq-tag-success-fg); }
     .steps { margin: 0; padding-left: var(--rq-space-6); }
-    .keys { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
-    .muted { color: var(--p-text-secondary-color); }
     .rq-strip > .unfound { margin-top: var(--rq-space-2); color: var(--rq-tag-warning-fg);
       font-weight: var(--rq-font-weight-semibold); }
-    .actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
-    .actions .include[aria-pressed='true'], .actions .include[aria-pressed='true']:hover {
-      background: var(--rq-tag-success-bg); border-color: currentColor; color: var(--rq-tag-success-fg); }
-    .actions .exclude[aria-pressed='true'], .actions .exclude[aria-pressed='true']:hover {
-      background: var(--rq-tag-neutral-bg); border-color: currentColor; }
+    .actions .include[aria-pressed='true'], .actions .include[aria-pressed='true']:hover { background: var(--rq-tag-success-bg); border-color: currentColor; color: var(--rq-tag-success-fg); }
+    .actions .exclude[aria-pressed='true'], .actions .exclude[aria-pressed='true']:hover { background: var(--rq-tag-neutral-bg); border-color: currentColor; }
     .later { margin-left: auto; }
 
     @media (max-width: 64rem) {

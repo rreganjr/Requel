@@ -46,16 +46,16 @@ type PreviewTab = 'items' | 'questions';
   template: `
     <article data-testid="domain-preview">
       <ng-content select="[before]" />
-      <header class="head">
-        <div class="rq-display heading">
-          <div class="title">
+      <header class="head rq-wrap rq-between">
+        <div class="heading">
+          <div class="title rq-row-wrap">
             <app-page-header [title]="domain().name" />
             <app-tag tone="neutral" [label]="'Version ' + domain().version" data-testid="domain-version" />
             <span class="rq-key" data-testid="domain-key">{{ domain().key }}</span>
           </div>
-          @if (domain().description; as description) { <p class="rq-display-text">{{ description }}</p> }
+          @if (domain().description; as description) { <p class="rq-lead">{{ description }}</p> }
         </div>
-        <div class="actions"><ng-content select="[actions]" /></div>
+        <div class="actions rq-row-wrap"><ng-content select="[actions]" /></div>
       </header>
       <ng-content select="[status]" />
       <p class="rq-strip note"><i class="pi pi-info-circle" aria-hidden="true"></i>
@@ -66,24 +66,24 @@ type PreviewTab = 'items' | 'questions';
         @if (tab() === 'items') {
           @if (group(); as shown) {
             <section class="rq-panel items" aria-label="Starter items" data-testid="domain-base">
-              <div class="types" role="group" aria-label="Type of item to show">
+              <div class="types rq-wrap" role="group" aria-label="Type of item to show">
                 @for (g of groups(); track g.key) {
-                  <button type="button" class="type" [attr.aria-pressed]="g.key === shown.key"
+                  <button type="button" class="type rq-quiet rq-focus-inset" [attr.aria-pressed]="g.key === shown.key"
                           [attr.data-testid]="'domain-type-' + g.key" (click)="type.set(g.key)">
-                    {{ g.label }} <span class="rq-tab-count">{{ g.entities.length }}</span>
+                    {{ g.label }} <span class="rq-count">{{ g.entities.length }}</span>
                   </button>
                 }
               </div>
-              <ul [attr.aria-label]="shown.label" [attr.data-testid]="'domain-base-' + shown.key">
+              <ul class="rq-plain-list" [attr.aria-label]="shown.label" [attr.data-testid]="'domain-base-' + shown.key">
                 @for (e of shown.entities; track e.id) {
                   <li class="item">
                     <i class="icon" [class]="shown.icon" aria-hidden="true"></i>
-                    <div class="name">{{ e.name }}
+                    <div class="name rq-item-name">{{ e.name }}
                       @for (tag of e.tags; track tag) {
                         <app-chip [label]="tag" [tone]="tag === 'constraint' ? 'warning' : 'neutral'" />
                       }
                     </div>
-                    <div class="text">
+                    <div class="text rq-quiet">
                       @if (e.text) { <p>{{ e.text }}</p> }
                       @if (e.steps.length > 0) {
                         <ol>@for (step of e.steps; track $index) { <li>{{ step }}</li> }</ol>
@@ -94,16 +94,16 @@ type PreviewTab = 'items' | 'questions';
               </ul>
             </section>
           } @else {
-            <p class="none" data-testid="domain-base-empty">This domain has no starter items. Anything it adds comes
+            <p class="rq-quiet" data-testid="domain-base-empty">This domain has no starter items. Anything it adds comes
               with an answer.</p>
           }
         } @else if (question(); as current) {
           <div class="questions">
             <section class="rq-panel list" aria-labelledby="initial-questions" data-testid="domain-questions">
               <h2 id="initial-questions" class="rq-subheading">Initial questions</h2>
-              <ul>
+              <ul class="rq-plain-list">
                 @for (q of domain().questions; track q.id) {
-                  <li><button type="button" class="pick" [attr.aria-current]="q === current ? 'true' : null"
+                  <li><button type="button" class="pick rq-row rq-between rq-quiet rq-focus-inset" [attr.aria-current]="q === current ? 'true' : null"
                               [attr.data-testid]="'domain-pick-' + q.id" (click)="pick(q.id)">
                     <span>{{ q.text }}</span> <i class="pi pi-chevron-right" aria-hidden="true"></i>
                   </button></li>
@@ -115,7 +115,7 @@ type PreviewTab = 'items' | 'questions';
             </section>
           </div>
         } @else {
-          <p class="none" data-testid="domain-questions-empty">This domain asks no questions.</p>
+          <p class="rq-quiet" data-testid="domain-questions-empty">This domain asks no questions.</p>
         }
       </div>
     </article>
@@ -123,39 +123,33 @@ type PreviewTab = 'items' | 'questions';
   styles: [`
     :host { display: block; }
     p, ul, ol { margin: 0; }
-    ul { padding: 0; list-style: none; }
-    .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+    .head { align-items: flex-start;
       gap: var(--rq-space-3) var(--rq-space-6); margin-bottom: var(--rq-space-6); }
     .heading { flex: 1 1 20rem; }
-    .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-3); }
-    .title > app-tag, .title > .rq-key { letter-spacing: normal; }
+    .title { gap: var(--rq-space-1) var(--rq-space-3); }
     .title > app-page-header { min-width: 0; }
-    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); max-width: 100%; }
+    .actions { max-width: 100%; }
     .note { display: flex; align-items: baseline; gap: var(--rq-space-2); margin-bottom: var(--rq-space-4); }
     .note .pi { color: var(--p-primary-color); }
     .panel { margin-top: var(--rq-space-4); }
-    .none { color: var(--p-text-secondary-color); }
-    .types { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4); }
+    .types { padding: var(--rq-space-3) var(--rq-space-4); }
     .type { display: inline-flex; align-items: center; gap: var(--rq-space-2); min-height: 2.5rem; padding: 0 var(--rq-space-3);
       border: 1px solid transparent; border-radius: var(--rq-radius-md); background: none; font: inherit;
-      font-weight: var(--rq-font-weight-semibold); color: var(--p-text-secondary-color); cursor: pointer; }
+      font-weight: var(--rq-font-weight-semibold); cursor: pointer; }
     .type:hover, .pick:hover { background: var(--rq-tint-bg); }
     .type[aria-pressed='true'] { border-color: currentColor; background: var(--rq-tag-primary-bg); color: var(--rq-tag-primary-fg); }
-    .type[aria-pressed='true'] .rq-tab-count { background: var(--rq-card-bg); color: inherit; }
-    .type:focus-visible, .pick:focus-visible { outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color); outline-offset: -2px; }
+    .type[aria-pressed='true'] .rq-count { background: var(--rq-card-bg); color: inherit; }
     .item { display: grid; grid-template-columns: auto minmax(10rem, 2fr) 3fr; gap: var(--rq-space-1) var(--rq-space-3);
       align-items: baseline; margin: 0 var(--rq-space-4); padding: var(--rq-space-3) 0; border-top: 1px solid var(--rq-card-border);
       overflow-wrap: anywhere; }
     .icon { color: var(--p-primary-color); }
-    .name { font-weight: var(--rq-font-weight-bold); }
-    .text { color: var(--p-text-secondary-color); }
     .text ol { padding-left: 1.25rem; }
     .questions { display: grid; grid-template-columns: minmax(14rem, 1fr) 3fr; align-items: start; gap: var(--rq-space-4); }
     .list h2 { padding: var(--rq-space-3) var(--rq-space-4); }
-    .pick { display: flex; justify-content: space-between; align-items: center; gap: var(--rq-space-2); width: 100%;
+    .pick { width: 100%;
       min-height: 2.75rem; padding: var(--rq-space-2) var(--rq-space-4); border: 0; border-top: 1px solid var(--rq-card-border);
-      background: none; font: inherit; text-align: left; overflow-wrap: anywhere; color: var(--p-text-secondary-color); cursor: pointer; }
-    .pick .pi { flex: none; font-size: 0.75em; }
+      background: none; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+    .pick .pi { flex: none; font-size: var(--rq-icon-xs); }
     .pick[aria-current] { background: var(--rq-tint-bg); box-shadow: inset 3px 0 0 var(--p-primary-color);
       font-weight: var(--rq-font-weight-bold); color: var(--p-primary-color); }
     .asked { padding: var(--rq-space-4); }

@@ -93,7 +93,7 @@ function fieldsOf(step: StepDetailDto): { who: string; name: string; scenarioTyp
                          [projectName]="projectName" entityType="Step" [entityId]="stepId()" testid="step-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()"
-                         [display]="true" [tabs]="tabs" [canEdit]="canEdit()">
+                         [tabs]="tabs" [canEdit]="canEdit()">
         <ng-container ngProjectAs="[lead]">
           @if (returnLink(); as link) {
             <a class="rq-action-link back-link" [routerLink]="link.commands" [queryParams]="link.queryParams" [state]="listState"
@@ -128,12 +128,12 @@ function fieldsOf(step: StepDetailDto): { who: string; name: string; scenarioTyp
         <ng-template rqEditorTab="step" rqEditorTabFor="edit">
           <div class="rq-item-sections">
             @if (shared()) {
-              <p class="scope" data-testid="step-shared-hint">
+              <p class="scope rq-strip rq-row rq-gap-3" data-testid="step-shared-hint">
                 <i class="pi pi-info-circle" aria-hidden="true"></i>
                 Saving changes this step in {{ usedIn().length === 2 ? 'both scenarios' : 'all ' + usedIn().length + ' scenarios' }}.
               </p>
             }
-            <form class="rq-panel step-form" [formGroup]="form" (ngSubmit)="onSave()" aria-label="Step">
+            <form class="rq-panel rq-form-body" [formGroup]="form" (ngSubmit)="onSave()" aria-label="Step">
               <div class="step-fields">
                 <!-- #468: who does it, apart from the wording; with an actor the name is the action. -->
                 <app-field label="Who does it" controlId="stepWho" [control]="form.controls.who" [stacked]="true" [divider]="false"
@@ -167,9 +167,9 @@ function fieldsOf(step: StepDetailDto): { who: string; name: string; scenarioTyp
         <ng-template rqEditorTab="step" rqEditorTabFor="read">
           <div class="rq-item-sections">
             <div class="rq-panel" data-testid="step-reader">
-              <dl class="facts">
-                <div><dt>Who does it</dt><dd data-testid="step-reader-who">{{ who() }}</dd></div>
-                <div><dt>Type</dt><dd>{{ step()?.scenarioType }}</dd></div>
+              <dl class="facts rq-wrap">
+                <div><dt class="rq-helper">Who does it</dt><dd data-testid="step-reader-who">{{ who() }}</dd></div>
+                <div><dt class="rq-helper">Type</dt><dd>{{ step()?.scenarioType }}</dd></div>
               </dl>
               <div class="reader-reads"><ng-container [ngTemplateOutlet]="reads" /></div>
               <div class="rq-prose">
@@ -188,10 +188,10 @@ function fieldsOf(step: StepDetailDto): { who: string; name: string; scenarioTyp
 
       <ng-template #reads>
         @if (readings().length) {
-          <ul class="reads-as" data-testid="step-reads-as">
+          <ul class="reads-as rq-stack" data-testid="step-reads-as">
             @for (r of readings(); track r.key) {
               <li data-testid="step-reads-as-row">
-                <span class="reads-as-where">Reads as{{ r.where ? ' in ' + r.where : '' }}</span>&ngsp;
+                <span class="rq-helper">Reads as{{ r.where ? ' in ' + r.where : '' }}</span>&ngsp;
                 <span class="reads-as-text">{{ r.text }}</span>
               </li>
             }
@@ -202,16 +202,16 @@ function fieldsOf(step: StepDetailDto): { who: string; name: string; scenarioTyp
       <ng-template #uses>
         <section class="rq-panel" aria-labelledby="stepUsedInTitle" data-testid="step-used-in">
           <h2 id="stepUsedInTitle" class="rq-subheading used-title" tabindex="-1">Used in</h2>
-          <ul class="used-in">
+          <ul class="used-in rq-plain-list">
             @for (s of usedIn(); track s.id) {
-              <li data-testid="step-used-in-row">
-                <span class="used-name">{{ s.name }}</span>
+              <li class="rq-row-wrap" data-testid="step-used-in-row">
+                <span class="rq-item-name">{{ s.name }}</span>
                 @if (s.scenarioType) { <app-tag [tone]="typeTone(s.scenarioType)" [label]="s.scenarioType" /> }
                 <a class="rq-action-link used-open" data-testid="step-used-in-link" [routerLink]="scenarioLink(s)" [queryParams]="scenarioParams(s)"
                    [attr.aria-label]="'Open scenario ' + s.name">Open scenario <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
               </li>
             } @empty {
-              <li class="used-none">Not used by any scenario.</li>
+              <li class="rq-row-wrap rq-quiet">Not used by any scenario.</li>
             }
           </ul>
         </section>
@@ -220,29 +220,22 @@ function fieldsOf(step: StepDetailDto): { who: string; name: string; scenarioTyp
   `,
   styles: [`
     .back-link { margin-bottom: var(--rq-space-3); }
-    .scope { display: flex; align-items: center; gap: var(--rq-space-3); margin: 0; padding: var(--rq-space-3) var(--rq-space-4);
-      border: 1px solid var(--rq-tag-info-border); border-radius: var(--rq-radius-lg); background: var(--rq-tint-bg); font-weight: var(--rq-font-weight-semibold); }
+    .scope { margin: 0; border: 1px solid var(--rq-tag-info-border); font-weight: var(--rq-font-weight-semibold); }
     .scope .pi { color: var(--p-primary-color); }
-    .step-form { container-type: inline-size; padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4); }
     .step-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 0.8fr); gap: 0 var(--rq-space-4); }
     @container (max-width: 44rem) { .step-fields { grid-template-columns: minmax(0, 1fr); } }
-    .reads-as { display: flex; flex-direction: column; gap: var(--rq-space-2); margin: var(--rq-space-2) 0; padding: var(--rq-space-3) var(--rq-space-4);
+    .reads-as { margin: var(--rq-space-2) 0; padding: var(--rq-space-3) var(--rq-space-4);
       border-radius: var(--rq-radius-md); background: var(--rq-tint-bg); list-style: none; }
     .reads-as li { display: flex; flex-direction: column; overflow-wrap: anywhere; }
-    .reads-as-where { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
     .reads-as-text { font-weight: var(--rq-font-weight-semibold); }
-    .facts { display: flex; flex-wrap: wrap; gap: var(--rq-space-3) var(--rq-space-8); margin: 0; padding: var(--rq-space-4) var(--rq-space-6) 0; }
-    .facts dt { font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
+    .facts { gap: var(--rq-space-3) var(--rq-space-8); margin: 0; padding: var(--rq-space-4) var(--rq-space-6) 0; }
     .facts dd { margin: 0; font-weight: var(--rq-font-weight-semibold); }
     .reader-reads { padding: 0 var(--rq-space-6); }
     .used-title { padding: var(--rq-space-4); }
     .used-title:focus { outline: none; }
-    .used-in { margin: 0; padding: 0; list-style: none; }
-    .used-in li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4);
+    .used-in li { gap: var(--rq-space-2) var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4);
       border-top: 1px solid var(--rq-card-border); }
-    .used-name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
     .used-open { margin-left: auto; white-space: nowrap; }
-    .used-none { color: var(--p-text-secondary-color); }
   `],
 })
 export class StepEditorComponent implements OnInit, OnDestroy, DirtyCheckable {

@@ -91,22 +91,22 @@ const INSTRUCTION_CHARS = 64000;
         }
       </ng-container>
       @if (!canManage()) {
-        <p class="hint" data-testid="definition-forbidden">
+        <p class="hint rq-quiet" data-testid="definition-forbidden">
           You don't have permission to manage AI definitions in this project.
         </p>
       } @else {
-        @if (!comparing()) { <p class="hint" data-testid="definition-risk">{{ risk }}</p> }
+        @if (!comparing()) { <p class="hint rq-quiet" data-testid="definition-risk">{{ risk }}</p> }
         <app-submit-error [message]="errorMessage()" testid="definition-error"
                           [retryable]="loadFailed()" (retry)="load()" />
         @if (loaded() && comparing()) {
           @if (hasUnsavedChanges()) {
-            <p class="hint" data-testid="definition-compare-unsaved">Your unsaved changes aren't in this comparison. They are
+            <p class="hint rq-quiet" data-testid="definition-compare-unsaved">Your unsaved changes aren't in this comparison. They are
               still in the form.</p>
           }
           <app-definition-compare [definition]="current()!" [target]="target()!" [scope]="scope()" />
         } @else if (loaded()) {
           @if (readOnly()) {
-            <p class="hint" data-testid="definition-bundled-note">
+            <p class="hint rq-quiet" data-testid="definition-bundled-note">
               This is {{ current()?.source === 'ORGANIZATION' ? "the organization's" : 'the bundled' }}
               definition. Customize it to change it for this {{ scope().kind }}.
             </p>
@@ -133,7 +133,7 @@ const INSTRUCTION_CHARS = 64000;
                 @if (fieldErrors()['key']) { <small class="field-error" data-testid="error-key">{{ fieldErrors()['key'] }}</small> }
               </app-field>
             } @else {
-              <p class="hint" data-testid="definition-identity">
+              <p class="hint rq-quiet" data-testid="definition-identity">
                 {{ kindLabel(draft.kind) }} · {{ draft.key }} · v{{ current()?.version }}
               </p>
             }
@@ -145,8 +145,8 @@ const INSTRUCTION_CHARS = 64000;
               @if (fieldErrors()['displayName']) { <small class="field-error">{{ fieldErrors()['displayName'] }}</small> }
             </app-field>
 
-            <fieldset>
-              <legend>{{ draft.kind === 'CORPUS' ? 'Sets it analyzes' : 'Entity types' }}
+            <fieldset class="rq-wrap">
+              <legend class="rq-label">{{ draft.kind === 'CORPUS' ? 'Sets it analyzes' : 'Entity types' }}
                 ({{ draft.kind === 'POLICY' ? 'none: every type' : 'none: the fallback' }})</legend>
               @for (t of scopeOptions(); track t) {
                 <span class="check">
@@ -160,8 +160,8 @@ const INSTRUCTION_CHARS = 64000;
               @if (fieldErrors()['scope']) { <small class="field-error" data-testid="error-scope">{{ fieldErrors()['scope'] }}</small> }
             </fieldset>
 
-            <fieldset>
-              <legend>Context it reads</legend>
+            <fieldset class="rq-wrap">
+              <legend class="rq-label">Context it reads</legend>
               @for (p of providerOptions(); track p) {
                 <span class="check">
                   <p-checkbox [inputId]="'provider-' + p" [binary]="true"
@@ -179,15 +179,15 @@ const INSTRUCTION_CHARS = 64000;
               <textarea appFieldControl pTextarea id="def-instructions" name="instructions" rows="12"
                         [(ngModel)]="draft.instructions" [disabled]="readOnly()"
                         data-testid="definition-instructions"></textarea>
-              <span class="count" data-testid="instructions-count">
+              <span class="count rq-helper" data-testid="instructions-count">
                 {{ draft.instructions.length }} / {{ instructionChars }} characters</span>
               @if (fieldErrors()['instructions']) { <small class="field-error" data-testid="error-instructions">{{ fieldErrors()['instructions'] }}</small> }
             </app-field>
 
-            <fieldset>
-              <legend>Finding types</legend>
+            <fieldset class="rq-wrap">
+              <legend class="rq-label">Finding types</legend>
               @for (v of draft.vocabulary; track $index) {
-                <div class="vocab-row">
+                <div class="vocab-row rq-wrap">
                   <input pInputText class="vocab-type" [name]="'vocab-type-' + $index" [(ngModel)]="v.type"
                          placeholder="TYPE" [disabled]="readOnly()" aria-label="Finding type"
                          [attr.data-testid]="'vocab-type-' + $index" />
@@ -210,8 +210,8 @@ const INSTRUCTION_CHARS = 64000;
               @if (fieldErrors()['vocabulary']) { <small class="field-error" data-testid="error-vocabulary">{{ fieldErrors()['vocabulary'] }}</small> }
             </fieldset>
 
-            <fieldset>
-              <legend>Where it runs</legend>
+            <fieldset class="rq-wrap">
+              <legend class="rq-label">Where it runs</legend>
               <span class="check">
                 <p-checkbox inputId="def-local" name="localOnly" [binary]="true"
                             [(ngModel)]="draft.localOnly" [disabled]="readOnly()"
@@ -246,25 +246,24 @@ const INSTRUCTION_CHARS = 64000;
     @if (confirming()) { <p-confirmDialog /> }
   `,
   styles: [`
-    .hint { margin: 0 0 0.75rem; color: var(--p-text-muted-color); }
+    .hint { margin: 0 0 0.75rem; }
     .newer { color: var(--rq-tag-warning-fg); }
     /* #527: the editor width and the shared field rows (app-field), like the other editors. */
     .definition-form { display: flex; flex-direction: column; max-width: var(--rq-editor-max); }
     app-field input, app-field textarea, app-field p-select { width: 100%; }
     /* Checkbox groups keep fieldset + legend (a group has no single label), drawn as rows. */
     fieldset { border: 0; border-bottom: 1px solid var(--rq-field-divider); margin: 0;
-      padding: var(--rq-space-3) 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
-    legend { padding: 0; margin-bottom: var(--rq-space-2); font-size: var(--rq-text-label-size);
-      font-weight: var(--rq-text-label-weight); }
+      padding: var(--rq-space-3) 0; gap: 0.5rem 1rem; }
+    legend { padding: 0; margin-bottom: var(--rq-space-2); }
     .check { display: inline-flex; gap: 0.35rem; align-items: center; }
     /* A finding type: the code wide enough for the longest bundled one (34 characters, plus the
        input's padding), the
        description a textarea between two and six lines; on a narrow window they stack. */
-    .vocab-row { display: flex; flex-wrap: wrap; gap: 0.5rem; flex-basis: 100%; align-items: flex-start; }
+    .vocab-row { flex-basis: 100%; align-items: flex-start; }
     .vocab-type { flex: 0 1 calc(35ch + 1.75rem); min-width: 0; font-family: var(--p-font-family-mono, monospace); }
     .vocab-desc { flex: 1 1 16rem; min-width: 0; min-height: 3.5em; max-height: 9em;
       overflow-y: auto !important; resize: vertical; }
-    .count { display: block; color: var(--p-text-muted-color); font-size: 0.8rem; margin-top: 0.25rem; }
+    .count { display: block; margin-top: 0.25rem; }
     .field-error { display: block; color: var(--rq-field-error-fg); }
     .form-actions { display: flex; gap: 0.5rem; margin-top: var(--rq-space-4); }
     .back { margin-bottom: var(--rq-space-3); }

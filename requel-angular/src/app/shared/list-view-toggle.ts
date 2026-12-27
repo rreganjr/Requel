@@ -54,7 +54,7 @@ export interface ListViewOption {
   `,
   styles: [`
     /* The default grey is under AA on the toggle's own background. */
-    :host { --p-togglebutton-color: var(--p-text-secondary-color); }
+    :host { --p-togglebutton-color: var(--rq-text-muted-color); }
     i { margin-right: 0.375rem; }
   `],
 })
