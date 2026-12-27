@@ -82,6 +82,7 @@ import com.rreganjr.requel.project.impl.UseCaseImpl;
 import com.rreganjr.requel.project.imports.ActorAssembler;
 import com.rreganjr.requel.project.imports.DefaultImportUnitOfWork;
 import com.rreganjr.requel.project.imports.GlossaryTermAssembler;
+import com.rreganjr.requel.project.imports.GlossaryTermImports;
 import com.rreganjr.requel.project.imports.GoalAssembler;
 import com.rreganjr.requel.project.imports.RelationshipAssembler;
 import com.rreganjr.requel.project.imports.ScenarioAssembler;
@@ -288,6 +289,7 @@ public class DomainLoaderImpl implements DomainLoader {
 		scenarioDrafts.forEach(draft -> scenarios.assemble(draft, unitOfWork));
 		scenarioDrafts.stream().filter(ScenarioImportDraft::isScenarioElement)
 				.forEach(draft -> scenarios.attachSteps(draft, unitOfWork));
+		scenarioDrafts.forEach(draft -> scenarios.attachGlossaryTerms(draft, unitOfWork)); // #688
 		storyDrafts.forEach(draft -> stories.attachScenarios(draft, unitOfWork)); // #578
 
 		List<UseCaseImportDraft> useCaseDrafts = useCaseImporter.readUseCases(in(xml));
@@ -310,6 +312,7 @@ public class DomainLoaderImpl implements DomainLoader {
 					goal.getReferers().add(stakeholder);
 				});
 			}
+			GlossaryTermImports.attach(stakeholder, draft.getGlossaryTermExternalIds(), unitOfWork);
 			domain.getStakeholders().add(stakeholder);
 			if (StringUtils.hasText(draft.getExternalId())) {
 				unitOfWork.register(NonUserStakeholderImpl.class, draft.getExternalId(), stakeholder);

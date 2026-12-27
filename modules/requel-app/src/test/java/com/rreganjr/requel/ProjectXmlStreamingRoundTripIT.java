@@ -187,6 +187,8 @@ class ProjectXmlStreamingRoundTripIT {
 				.next()
 				.getName();
 		ProjectSnapshot originalSnapshot = snapshotProject(originalProject);
+		assertThat(originalSnapshot.glossaryTerms()).singleElement()
+				.satisfies(term -> assertThat(term.referers()).isNotEmpty().isEqualTo(term.linkedItems()));
 		System.out.println("Original project annotations: " + originalSnapshot.annotationCount());
 
 		byte[] exportedBytes = exportProject(originalProject);
@@ -1518,6 +1520,83 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(byName.get("Web App \u2192 API").getUseCases()).isEmpty();
 	}
 
+	/**
+	 * #688: an item of every type a glossary term can be linked to is still linked after an import, on
+	 * the item and on the term. A use case, a scenario, a step and a stakeholder used to lose it.
+	 */
+	@Test
+	@Transactional
+	void glossaryTermLinksRoundTripForEveryType() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String suffix = " " + UUID.randomUUID();
+		Actor customer = createActor(originalProject, "Customer" + suffix, "Buys things.", projectUser);
+		com.rreganjr.requel.project.SolutionElement shop = solutionElement(originalProject, projectUser,
+				"Shop", com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+		relationship(originalProject, projectUser, customer, shop, "Shops using", "HTTPS", List.of());
+		String termName = "Every type" + suffix;
+		createGlossaryTerm(originalProject, termName, "A term every item mentions.", projectUser);
+		Project original = linkTermToEveryItem(termName, originalProject.getName(), projectUser);
+		GlossaryTerm term = findTermByName(original, termName);
+		Set<String> linkable = java.util.Arrays.stream(GlossaryTermImpl.class.getMethod("getReferers")
+				.getAnnotationsByType(org.hibernate.annotations.AnyDiscriminatorValue.class))
+				.map(org.hibernate.annotations.AnyDiscriminatorValue::discriminator)
+				// not a ProjectOrDomainEntity, so it can't be linked
+				.filter(type -> !type.equals(Project.class.getName())).collect(Collectors.toSet());
+		assertThat(((GlossaryTermImpl) term).getReferers().stream()
+				.map(item -> item.getProjectOrDomainEntityInterface().getName()).collect(Collectors.toSet()))
+				.as("the types this test links").isEqualTo(linkable);
+		Set<String> linked = referersOf(term);
+		assertThat(itemsLinkedTo(original, term)).isEqualTo(linked);
+
+		byte[] exportedBytes = exportProject(original);
+		assertXmlMatchesProjectSchema(exportedBytes);
+		String reName = original.getName() + " Links " + Instant.now().toEpochMilli();
+		importProject(exportedBytes, projectUser, reName);
+		// A hand edit: links to a term the file doesn't have.
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		String unlinked = xml.replaceAll("(<(\\w+:)?glossaryTermRef>)[^<]+<", "$1TRM_none<");
+		assertThat(unlinked).isNotEqualTo(xml);
+		String unlinkedName = original.getName() + " Unlinked " + Instant.now().toEpochMilli();
+		importProject(unlinked.getBytes(StandardCharsets.UTF_8), projectUser, unlinkedName);
+		entityManager.flush();
+		entityManager.clear();
+
+		Project reimported = projectRepository.findProjectByName(reName);
+		GlossaryTerm importedTerm = findTermByName(reimported, termName);
+		assertThat(referersOf(importedTerm)).as("the term's side").containsExactlyInAnyOrderElementsOf(linked);
+		assertThat(itemsLinkedTo(reimported, importedTerm)).as("the items' side")
+				.containsExactlyInAnyOrderElementsOf(linked);
+
+		Project withoutLinks = projectRepository.findProjectByName(unlinkedName);
+		GlossaryTerm unlinkedTerm = findTermByName(withoutLinks, termName);
+		assertThat(referersOf(unlinkedTerm)).isEmpty();
+		assertThat(itemsLinkedTo(withoutLinks, unlinkedTerm)).isEmpty();
+		assertThat(withoutLinks.getUseCases()).as("its items still import").hasSameSizeAs(original.getUseCases());
+	}
+
+	private static Set<String> referersOf(GlossaryTerm term) {
+		return ((GlossaryTermImpl) term).getReferers().stream().map(ProjectOrDomainEntity::getDescription)
+				.collect(Collectors.toSet());
+	}
+
+	/** The project's items that have the term among their own. */
+	private static Set<String> itemsLinkedTo(Project project, GlossaryTerm term) {
+		return itemsOf(project).filter(item -> item.getGlossaryTerms().contains(term))
+				.map(ProjectOrDomainEntity::getDescription).collect(Collectors.toSet());
+	}
+
+	/** Every item a glossary term can be linked to, steps too. */
+	private static java.util.stream.Stream<ProjectOrDomainEntity> itemsOf(Project project) {
+		return java.util.stream.Stream.<java.util.Collection<? extends ProjectOrDomainEntity>>of(
+				project.getActors(), project.getGoals(), project.getStories(), project.getUseCases(),
+				project.getScenarios(), project.getStakeholders(), project.getSolutionElements(),
+				project.getModelRelationships(),
+				project.getScenarios().stream().flatMap(scenario -> scenario.getSteps().stream()).toList())
+				.flatMap(java.util.Collection::stream);
+	}
+
 	/** #645: a name is only unique in one place, so an import keeps both, and the arrows to each. */
 	@Test
 	@Transactional
@@ -2081,16 +2160,11 @@ class ProjectXmlStreamingRoundTripIT {
 		NonUserStakeholder regulator = findNonUserStakeholderByName(refreshed, nonUserStakeholderName);
 		addNote(refreshed, regulator, creator, "Non-user stakeholder note");
 
-		GlossaryTerm glossaryTerm = createGlossaryTerm(refreshed, "Term " + uniqueifier,
-				"A sample glossary definition.", creator);
-		linkGlossaryTermToEntities(glossaryTerm,
-				findActorByName(refreshed, actorName),
-				findGoalByName(refreshed, goalName),
-				findStoryByName(refreshed, storyName));
-
+		createGlossaryTerm(refreshed, "Term " + uniqueifier, "A sample glossary definition.", creator);
 		addNote(refreshed, refreshed, creator, "Project note");
 
-		Project finalProject = projectRepository.findProjectByName(projectName);
+		// The commands leave this transaction's copy of the project as it was, without the term.
+		Project finalProject = linkTermToEveryItem("Term " + uniqueifier, projectName, creator); // #688
 		assertThat(collectAllProjectAnnotations(finalProject))
 				.as("Project annotations persisted")
 				.isNotEmpty();
@@ -2313,7 +2387,8 @@ private UseCase createUseCase(Project project, String primaryActorName,
 						term.getName(),
 						term.getText(),
 						term.getCanonicalTerm() != null ? term.getCanonicalTerm().getName() : null,
-						countAnnotationsFor(allAnnotations, term)))
+						countAnnotationsFor(allAnnotations, term),
+						referersOf(term), itemsLinkedTo(project, term)))
 				.collect(Collectors.toSet());
 
 		return new ProjectSnapshot(organizationName, createdByUsername, annotationCount, actorSummaries,
@@ -2510,11 +2585,27 @@ private UseCase createUseCase(Project project, String primaryActorName,
 		return command.getGlossaryTerm();
 	}
 
-	private void linkGlossaryTermToEntities(GlossaryTerm term, ProjectOrDomainEntity... entities) {
-		for (ProjectOrDomainEntity entity : entities) {
-			entity.getGlossaryTerms().add(term);
-			((GlossaryTermImpl) term).getReferers().add(entity);
+	/** Links a term with no links to each of the project's items, as analysis does, and reads it again. */
+	private Project linkTermToEveryItem(String termName, String projectName, User editor) throws Exception {
+		entityManager.flush();
+		entityManager.clear();
+		Project project = projectRepository.findProjectByName(projectName);
+		for (ProjectOrDomainEntity item : itemsOf(project).toList()) {
+			com.rreganjr.requel.project.command.AddGlossaryTermRefererCommand command = projectCommandFactory
+					.newAddGlossaryTermRefererCommand();
+			command.setEditedBy(editor);
+			command.setGlossaryTerm(findTermByName(project, termName));
+			command.setReferer(item);
+			commandHandler.execute(command);
 		}
+		entityManager.flush();
+		entityManager.clear();
+		return projectRepository.findProjectByName(projectName);
+	}
+
+	private static GlossaryTerm findTermByName(Project project, String name) {
+		return project.getGlossaryTerms().stream().filter(term -> term.getName().equals(name)).findFirst()
+				.orElseThrow(() -> new IllegalStateException("Term not found: " + name));
 	}
 
 	private String typeName(ScenarioType type) {
@@ -2537,7 +2628,8 @@ private UseCase createUseCase(Project project, String primaryActorName,
 
 	private record NonUserStakeholderSummary(String name, String text, int annotationCount) {}
 
-	private record GlossaryTermSummary(String name, String text, String canonicalTermName, int annotationCount) {}
+	private record GlossaryTermSummary(String name, String text, String canonicalTermName, int annotationCount,
+			Set<String> referers, Set<String> linkedItems) {}
 
 	private record ProjectSnapshot(String organizationName, String createdByUsername, int annotationCount,
 			Set<EntitySummary> actors, Set<EntitySummary> goals, Set<StorySummary> stories,

@@ -324,6 +324,7 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         scenarioDrafts.stream()
                 .filter(ScenarioImportDraft::isScenarioElement)
                 .forEach(draft -> scenarioAssembler.attachSteps(draft, unitOfWork));
+        scenarioDrafts.forEach(draft -> scenarioAssembler.attachGlossaryTerms(draft, unitOfWork)); // #688
         // #578: a story's scenarios, now that they exist
         storyDrafts.forEach(draft -> storyAssembler.attachScenarios(draft, unitOfWork));
 
@@ -588,8 +589,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
     /**
      * #610: the baseline's stakeholders. One still in the project (every one of them, unless the
      * stakeholders are being restored; then only the user running the restore) stays as it is and
-     * gets the goals the baseline gave it. The others are created when stakeholders are being
-     * restored, except for a user whose account no longer exists.
+     * gets the goals and glossary terms the baseline gave it. The others are created when
+     * stakeholders are being restored, except for a user whose account no longer exists.
      */
     private void restoreStakeholders(
             com.rreganjr.requel.utils.jaxb.imports.StakeholderStaxImporter.StakeholderReadResult file,
@@ -605,7 +606,7 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             if (kept != null) {
                 unitOfWork.register(Stakeholder.class, draft.getExternalId(), kept);
                 keptStakeholders.add(kept);
-                assembler.attachGoals(kept, draft, unitOfWork);
+                assembler.attachLinks(kept, draft, unitOfWork);
                 continue;
             }
             boolean accountGone = draft.isUserStakeholder() && goneAccounts.contains(username);

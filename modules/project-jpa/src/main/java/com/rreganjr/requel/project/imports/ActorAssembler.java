@@ -29,7 +29,6 @@ import com.rreganjr.requel.imports.project.ActorImportDraft;
 import com.rreganjr.requel.project.ActorKind;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.impl.ActorImpl;
-import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.user.UserRepository;
 import java.util.Optional;
@@ -76,7 +75,11 @@ public class ActorAssembler implements AggregateAssembler<ActorImportDraft, Acto
             }
         }
 
-        // Resolve goal references lazily via the unit-of-work cache.
+        EntityKeyImports.apply(actor, draft.getEntityKey(), unitOfWork); // #542
+        ReviewImports.apply(actor, draft.getReview(), unitOfWork, userRepository); // #501
+
+        // Resolve goal references lazily via the unit-of-work cache. #688: after the approver is looked
+        // up, because that query saves the goals and terms, and the actor isn't in the project yet.
         draft.getGoalExternalIds().forEach(goalId -> {
             Optional<Goal> goal = unitOfWork.resolve(Goal.class, goalId);
             goal.ifPresent(resolved -> {
@@ -85,11 +88,9 @@ public class ActorAssembler implements AggregateAssembler<ActorImportDraft, Acto
             });
         });
 
-        attachGlossaryTerms(actor, draft.getGlossaryTermExternalIds(), unitOfWork);
+        GlossaryTermImports.attach(actor, draft.getGlossaryTermExternalIds(), unitOfWork);
 
         // Cache the assembled actor for later references (e.g., use cases)
-        EntityKeyImports.apply(actor, draft.getEntityKey(), unitOfWork); // #542
-        ReviewImports.apply(actor, draft.getReview(), unitOfWork, userRepository); // #501
         unitOfWork.register(ActorImpl.class, draft.getExternalId(), actor);
         unitOfWork.register(com.rreganjr.requel.project.Actor.class, draft.getExternalId(), actor);
         return actor;
@@ -108,13 +109,5 @@ public class ActorAssembler implements AggregateAssembler<ActorImportDraft, Acto
             }
         }
         return defaultCreatedBy;
-    }
-
-    private void attachGlossaryTerms(ActorImpl actor, java.util.Set<String> termIds, ImportUnitOfWork unitOfWork) {
-        termIds.forEach(termId -> unitOfWork.resolve(GlossaryTermImpl.class, termId)
-                .ifPresent(term -> {
-                    actor.getGlossaryTerms().add(term);
-                    term.getReferers().add(actor);
-                }));
     }
 }

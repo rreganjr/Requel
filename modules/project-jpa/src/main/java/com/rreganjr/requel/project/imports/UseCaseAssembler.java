@@ -98,6 +98,8 @@ public class UseCaseAssembler implements AggregateAssembler<UseCaseImportDraft, 
                     story.getReferers().add(useCase);
                 }));
 
+        GlossaryTermImports.attach(useCase, draft.getGlossaryTermExternalIds(), unitOfWork); // #688
+
         return useCase;
     }
 

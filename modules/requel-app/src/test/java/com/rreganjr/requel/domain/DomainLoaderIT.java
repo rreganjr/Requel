@@ -222,6 +222,50 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 		assertThat(names(queries.getDomain(key).base().solutionElements())).containsExactly("Shop", "Web App");
 	}
 
+	/**
+	 * #688: the links to glossary terms, which only some types used to keep, and their rows go too. A
+	 * step no scenario uses isn't loaded, and a link on it doesn't stop the rest.
+	 */
+	@Test
+	void itemsKeepTheirGlossaryLinksAndTheDomainIsStillReplaced() throws Exception {
+		String key = "fixture-model-links";
+		String links = "<glossaryTerms><glossaryTermRef>t-shop</glossaryTermRef></glossaryTerms>";
+		String file = new String(rekey(read(MODEL_FIXTURE), key, "Fixture Model Links"),
+				java.nio.charset.StandardCharsets.UTF_8)
+				.replace("<goals>\n        <goal ", "<glossary><term id=\"t-shop\" revision=\"1\">"
+						+ "<name>shop</name></term></glossary>\n    <goals>\n        <goal ")
+				.replace("<usecases>\n        <usecase id=\"uc-buy\" revision=\"1\">",
+						"<scenarios>" + scenarioItem("step", "s-pay", links, "")
+								+ scenarioItem("step", "s-unused", links, "")
+								+ scenarioItem("scenario", "sc-buy", links,
+										"<steps><stepRef>s-pay</stepRef></steps>")
+								+ "</scenarios><usecases><usecase id=\"uc-buy\" revision=\"1\">" + links)
+				.replace("<nonuser-stakeholder id=\"st-auditor\" revision=\"1\">",
+						"<nonuser-stakeholder id=\"st-auditor\" revision=\"1\">" + links);
+		assertThat(loader.load(file.getBytes(java.nio.charset.StandardCharsets.UTF_8), assistant())
+				.outcome()).isEqualTo(Outcome.LOADED);
+		String linked = "SELECT COUNT(*) FROM terms_referers r JOIN terms t ON t.id = r.term_id"
+				+ " WHERE t.projectordomain_id = ";
+		Long replaced = podsId(key);
+		assertThat(count(linked + replaced)).as("use case, scenario, step and stakeholder").isEqualTo(4);
+		assertThat(count("SELECT COUNT(*) FROM scenarios_glossary_terms l JOIN scenarios s"
+				+ " ON s.id = l.step_impl_id WHERE s.projectordomain_id = " + replaced)).isEqualTo(2);
+
+		assertThat(loader.load(file.replace("version=\"1\">", "version=\"2\">")
+				.getBytes(java.nio.charset.StandardCharsets.UTF_8), assistant()).outcome())
+				.isEqualTo(Outcome.REPLACED);
+		for (String table : List.of("terms", "usecases", "scenarios", "stakeholders")) {
+			assertThat(count("SELECT COUNT(*) FROM " + table + " WHERE projectordomain_id = " + replaced))
+					.as(table).isZero();
+		}
+		assertThat(count(linked + podsId(key))).isEqualTo(4);
+	}
+
+	private static String scenarioItem(String element, String id, String links, String steps) {
+		return "<" + element + " id=\"" + id + "\" scenarioType=\"Primary\" revision=\"1\">" + links
+				+ "<name>" + id + "</name>" + steps + "</" + element + ">";
+	}
+
 	@Test
 	void aFileThatFailsTheSchemaIsRefusedWithItsProblemsAndNothingIsStored() throws Exception {
 		byte[] bad = rekey(read("xml/domains/fixture-domain-bad-severity.xml"), "fixture-bad",

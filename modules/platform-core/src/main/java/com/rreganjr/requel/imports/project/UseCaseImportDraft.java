@@ -44,6 +44,8 @@ public class UseCaseImportDraft {
     private final Set<String> goalExternalIds;
     private final Set<String> actorExternalIds;
     private final Set<String> annotationExternalIds;
+    /** #688: the glossary terms the item is linked to. */
+    private final Set<String> glossaryTermExternalIds;
 
     private UseCaseImportDraft(Builder builder) {
         this.review = builder.review;
@@ -61,6 +63,8 @@ public class UseCaseImportDraft {
         this.actorExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.actorExternalIds));
         this.annotationExternalIds =
                 Collections.unmodifiableSet(new HashSet<>(builder.annotationExternalIds));
+        this.glossaryTermExternalIds =
+                Collections.unmodifiableSet(new HashSet<>(builder.glossaryTermExternalIds));
     }
 
     public String getExternalId() {
@@ -108,6 +112,11 @@ public class UseCaseImportDraft {
         return annotationExternalIds;
     }
 
+    /** #688: the glossary terms the item is linked to. */
+    public Set<String> getGlossaryTermExternalIds() {
+        return glossaryTermExternalIds;
+    }
+
     /** #501: null when the export recorded no review status (a draft). */
     public ReviewImportState getReview() {
         return review;
@@ -150,6 +159,7 @@ public class UseCaseImportDraft {
         private Set<String> goalExternalIds = new HashSet<>();
         private Set<String> actorExternalIds = new HashSet<>();
         private Set<String> annotationExternalIds = new HashSet<>();
+        private Set<String> glossaryTermExternalIds = new HashSet<>();
 
         public Builder externalId(String externalId) {
             this.externalId = externalId;
@@ -212,6 +222,14 @@ public class UseCaseImportDraft {
         public Builder annotationExternalIds(Set<String> annotationExternalIds) {
             if (annotationExternalIds != null) {
                 this.annotationExternalIds.addAll(annotationExternalIds);
+            }
+            return this;
+        }
+
+        /** #688 */
+        public Builder glossaryTermExternalIds(Set<String> glossaryTermExternalIds) {
+            if (glossaryTermExternalIds != null) {
+                this.glossaryTermExternalIds.addAll(glossaryTermExternalIds);
             }
             return this;
         }

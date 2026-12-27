@@ -55,6 +55,11 @@ public class StakeholderImportXml {
     @XmlElement(name = "annotationRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> annotationRefs = new ArrayList<>();
 
+    /** #688: the glossary terms the item is linked to, which the import used to drop. */
+    @XmlElementWrapper(name = "glossaryTerms", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "glossaryTermRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> glossaryTermRefs = new ArrayList<>();
+
     /** #398: the stakeholder's project permissions, which the import used to drop. */
     @XmlElementWrapper(name = "projectPermissions", namespace = "http://www.rreganjr.com/requel")
     @XmlElement(name = "projectPermission", namespace = "http://www.rreganjr.com/requel")
@@ -66,6 +71,7 @@ public class StakeholderImportXml {
     public UserImportXml getUser() { return user; }
     public List<String> getGoalRefs() { return goalRefs; }
     public List<String> getAnnotationRefs() { return annotationRefs; }
+    public List<String> getGlossaryTermRefs() { return glossaryTermRefs; }
     public List<PermissionXml> getPermissions() { return permissions; }
 
     /** {@code <projectPermission entityType="com.….Goal" permissionType="Edit"/>}. */

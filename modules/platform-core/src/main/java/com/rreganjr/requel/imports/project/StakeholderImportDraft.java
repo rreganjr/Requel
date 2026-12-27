@@ -34,6 +34,7 @@ public class StakeholderImportDraft {
     private final java.util.Set<String> permissionKeys;
     private final String entityKey;
     private final java.util.Set<String> goalExternalIds;
+    private final java.util.Set<String> glossaryTermExternalIds;
 
     public StakeholderImportDraft(String externalId, String createdByExternalId, String userExternalId,
                                   java.util.Set<String> annotationExternalIds) {
@@ -51,6 +52,7 @@ public class StakeholderImportDraft {
                 : java.util.Collections.emptySet();
         this.entityKey = null;
         this.goalExternalIds = java.util.Set.of();
+        this.glossaryTermExternalIds = java.util.Set.of();
         this.externalId = externalId;
         this.createdByExternalId = createdByExternalId;
         this.userExternalId = userExternalId;
@@ -66,6 +68,7 @@ public class StakeholderImportDraft {
                                   java.util.Set<String> annotationExternalIds) {
         this.entityKey = null;
         this.goalExternalIds = java.util.Set.of();
+        this.glossaryTermExternalIds = java.util.Set.of();
         this.externalId = externalId;
         this.createdByExternalId = createdByExternalId;
         this.userExternalId = null;
@@ -82,6 +85,7 @@ public class StakeholderImportDraft {
                                   String name, String text, java.util.Set<String> annotationExternalIds) {
         this.entityKey = null;
         this.goalExternalIds = java.util.Set.of();
+        this.glossaryTermExternalIds = java.util.Set.of();
         this.externalId = externalId;
         this.createdByExternalId = createdByExternalId;
         this.userExternalId = null;
@@ -95,7 +99,8 @@ public class StakeholderImportDraft {
     }
 
     private StakeholderImportDraft(StakeholderImportDraft draft, String entityKey,
-                                   java.util.Collection<String> goalExternalIds) {
+                                   java.util.Collection<String> goalExternalIds,
+                                   java.util.Collection<String> glossaryTermExternalIds) {
         this.externalId = draft.externalId;
         this.createdByExternalId = draft.createdByExternalId;
         this.userExternalId = draft.userExternalId;
@@ -106,16 +111,28 @@ public class StakeholderImportDraft {
         this.permissionKeys = draft.permissionKeys;
         this.entityKey = entityKey;
         this.goalExternalIds = java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(goalExternalIds));
+        this.glossaryTermExternalIds =
+                java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(glossaryTermExternalIds));
     }
 
     /** #648: the same stakeholder with the key the export carried; null draws a new one. */
     public StakeholderImportDraft withEntityKey(String entityKey) {
-        return new StakeholderImportDraft(this, entityKey, goalExternalIds);
+        return new StakeholderImportDraft(this, entityKey, goalExternalIds, glossaryTermExternalIds);
     }
 
     /** #610: the same stakeholder with the goals the export linked it to. */
     public StakeholderImportDraft withGoals(java.util.Collection<String> goalExternalIds) {
-        return new StakeholderImportDraft(this, entityKey, goalExternalIds);
+        return new StakeholderImportDraft(this, entityKey, goalExternalIds, glossaryTermExternalIds);
+    }
+
+    /** #688: the same stakeholder with the glossary terms the export linked it to. */
+    public StakeholderImportDraft withGlossaryTerms(java.util.Collection<String> glossaryTermExternalIds) {
+        return new StakeholderImportDraft(this, entityKey, goalExternalIds, glossaryTermExternalIds);
+    }
+
+    /** #688: the glossary terms the stakeholder is linked to. */
+    public java.util.Set<String> getGlossaryTermExternalIds() {
+        return glossaryTermExternalIds;
     }
 
     /** #610: the stakeholder's goals, which the import used to drop. */
