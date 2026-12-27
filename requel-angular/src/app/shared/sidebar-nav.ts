@@ -30,9 +30,13 @@ import { TreeNode } from '@openng/optimus-ui/api';
 import { AuthService } from '../core/auth.service';
 import { EventStreamService } from '../core/event-stream.service';
 import { AnnouncerService } from '../core/announcer.service';
+import { PreferencesService } from '../core/preferences.service';
 import { ProjectService } from '../core/project.service';
 import { ProjectDto, ProjectTreeNode } from '../models/project';
+import { DEFAULT_PREFERENCES } from '../models/preferences';
 import { FileUploadButtonComponent } from './file-upload-button';
+import { projectNameOf } from './list-return';
+import { sidebarProjects } from './sidebar-projects';
 
 /**
  * localStorage key for the names of projects the user has expanded in the
@@ -172,8 +176,13 @@ function persistExpandedProjectNames(names: Set<string>): void {
                       (onNodeUnselect)="onNodeSelect($event)"
                       (onNodeExpand)="onNodeExpand($event)"
                       (onNodeCollapse)="onNodeCollapse($event)"
-                      [pt]="treePt"
+                      [pt]="treePt" [emptyMessage]="leftOut() ? 'No recently changed projects' : ''"
                       styleClass="sidebar-tree" data-testid="sidebar-tree" />
+              @if (leftOut()) {
+                <!-- #678: the settings on My account leave some projects out. -->
+                <a routerLink="/projects" class="sidebar-link show-all" data-testid="sidebar-show-all"
+                   [attr.aria-label]="'Show all (' + projects().length + ') projects'">Show all ({{ projects().length }})</a>
+              }
             }
           </p-accordion-content>
         </p-accordion-panel>
@@ -217,6 +226,9 @@ function persistExpandedProjectNames(names: Set<string>): void {
     .sidebar-link:hover {
       background: var(--p-surface-100);
     }
+
+    /* Starts where the projects' rows do. */
+    .show-all { flex: 0 0 auto; padding-inline-start: 2.25rem; color: var(--p-primary-color); }
 
     /* Active-item highlight (#154). routerLinkActive marks the current route. */
     .sidebar-link.active {
@@ -262,7 +274,8 @@ export class SidebarNavComponent implements OnInit {
   readonly treePt = { nodeToggleButton: { 'aria-hidden': 'true' } };
 
   readonly loading = signal(false);
-  private readonly projects = signal<ProjectDto[]>([]);
+  /** Every project the user can read. The tree has the ones their settings leave (#678). */
+  readonly projects = signal<ProjectDto[]>([]);
 
   /**
    * Names of projects the user has expanded in the tree. Seeded from
@@ -270,7 +283,7 @@ export class SidebarNavComponent implements OnInit {
    * the tree's expand/collapse events so the persisted set stays in sync
    * with what the user actually sees.
    *
-   * Read via `untracked()` inside `projectTreeNodes` so toggling a single
+   * Read via `untracked()` inside `projectNodes` so toggling a single
    * project doesn't force every node to be re-created — the expand/collapse
    * is already reflected visually by Optimus UI's own click handler; we only
    * need the set when the tree is rebuilt (initial load, SSE refresh).
@@ -310,6 +323,12 @@ export class SidebarNavComponent implements OnInit {
     persistOpenGroups(groups);
   }
 
+  /** #609: the current URL, so the tree highlights the page shown rather than the last click. */
+  private readonly urlRouter = inject(Router);
+  private readonly url = toSignal(
+    this.urlRouter.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.urlRouter.url)),
+    { initialValue: this.urlRouter.url });
+
   /**
    * Build tree nodes: each project is a parent node, entity groups are children.
    * Project name click → open editor. Entity group click → open list (future).
@@ -317,23 +336,33 @@ export class SidebarNavComponent implements OnInit {
    * `expanded` is seeded from the persisted set so a tree rebuild (SSE refresh
    * or page reload) leaves the user's open projects open.
    */
-  readonly projectTreeNodes = computed<TreeNode[]>(() => {
-    const projects = this.projects();
+  private readonly projectNodes = computed(() => {
     const expanded = untracked(() => this.expandedProjects());
-    return projects.map(project => ({
+    return new Map<ProjectDto, TreeNode>(this.projects().map(project => [project, {
       label: project.name,
       icon: 'pi pi-folder',
       expanded: expanded.has(project.name),
       data: { type: 'project', name: project.name },
       children: this.entityGroups(project)
-    }));
+    }]));
   });
 
-  /** #609: the current URL, so the tree highlights the page shown rather than the last click. */
-  private readonly urlRouter = inject(Router);
-  private readonly url = toSignal(
-    this.urlRouter.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.urlRouter.url)),
-    { initialValue: this.urlRouter.url });
+  private readonly preferencesService = inject(PreferencesService);
+  /** #678: the project the page shown is in, on any of its pages. */
+  private readonly openProject = computed(() => projectNameOf(this.urlRouter, this.url()));
+
+  /**
+   * #678: the projects the user's settings leave, the last changed first. A project keeps its node when
+   * a setting or the open project changes, so the tree redraws, and drops the focus, only on a reload.
+   */
+  readonly projectTreeNodes = computed<TreeNode[]>(() => {
+    const nodes = this.projectNodes();
+    return sidebarProjects(this.projects(), this.preferencesService.preferences(), this.openProject())
+      .map(project => nodes.get(project)!);
+  }, { equal: (a, b) => a.length === b.length && a.every((node, i) => node === b[i]) });
+
+  /** #678: the tree doesn't have every project, so it ends with a link to the list, which does. */
+  readonly leftOut = computed(() => this.projectTreeNodes().length < this.projects().length);
 
   readonly adminLinks = ADMIN_LINKS;
   /** #641: the Admin entry the page shown is under, by its path. */
@@ -369,6 +398,7 @@ export class SidebarNavComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     if (this.hasProjectRole()) {
+      this.preferencesLoaded = this.loadPreferences();
       await this.loadProjects();
     }
     this.projectService.onTreeChanged.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadProjects());
@@ -456,13 +486,29 @@ export class SidebarNavComponent implements OnInit {
     }
   }
 
+  /** #678: the tree waits for it, so it doesn't show the default projects first. */
+  private preferencesLoaded: Promise<void> = Promise.resolve();
+  private loads = 0;
+
+  /** The defaults when they can't be read, not those of whoever was signed in before. */
+  private async loadPreferences(): Promise<void> {
+    try {
+      await this.preferencesService.load();
+    } catch {
+      this.preferencesService.preferences.set(DEFAULT_PREFERENCES);
+    }
+  }
+
   async loadProjects(): Promise<void> {
+    // #678: only the latest answer counts. Two changes close together load the list twice, and an
+    // earlier answer that arrives last would put the projects back in their old order.
+    const load = ++this.loads;
     this.loading.set(true);
     try {
-      const projects = await this.projectService.listProjects();
-      this.projects.set(projects);
+      const [projects] = await Promise.all([this.projectService.listProjects(), this.preferencesLoaded]);
+      if (load === this.loads) this.projects.set(projects);
     } finally {
-      this.loading.set(false);
+      if (load === this.loads) this.loading.set(false);
     }
   }
 

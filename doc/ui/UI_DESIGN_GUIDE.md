@@ -93,44 +93,36 @@ Visible when the user has `ProjectUserRole`.
     and count badge. Clicking opens a searchable list table for that entity type
     in main content.
 
-#### 3.2.1 Project Activity & Recency (TODO — design decisions needed)
+#### 3.2.1 Project Activity & Recency
 
-The sidebar tree should surface the projects the user is most likely to care about
-right now. This requires tracking "activity" per project, but what counts as
-activity and for whom is an open question.
+The sidebar tree lists the projects the user is most likely to care about right now (#678). The
+project list page has every project, by name.
 
-**Activity sources (candidates):**
+1. **Whose activity?** Anyone's. If other stakeholders are working on a project you're part of, that
+   project moves to the top.
 
-| Activity | Who cares? | Notes |
-|----------|-----------|-------|
-| User's own edits to project entities | The editing user | Strongest signal — "I was just working on this" |
-| Edits by *other* stakeholders on the same project | All stakeholders | Weaker signal — may cause noise if a project has many active editors |
-| Annotation responses (future) — someone replies to your issue, position, or argument | The original author | High-value signal — this is a direct interaction with *you* |
-| New annotations/issues on entities you edited | The entity editor | Medium signal — someone is questioning or discussing your work |
-| Being added as a stakeholder to a new project | The new stakeholder | One-time event — the project should appear prominently at first |
+2. **What counts:** every command on the project sent through the API, from the app, the CLI or MCP.
+   What an assistant writes on its own doesn't count. Every stakeholder can read every item type, so
+   no change is left out for some of them.
 
-**Decisions:**
+3. **Order:** the last changed first. Two changed in the same second are in name order.
 
-1. **Whose activity?** Recent means "recently edited by anyone" — any edit to
-   any entity within the project counts. This is a collaborative tool; if other
-   stakeholders are actively working on a project you're part of, that project
-   should float to the top.
+4. **Sidebar tree cap:** no more than `sidebarProjectLimit` projects (§3.2.3).
 
-2. **Activity scope:** A user only cares about activity on entity types they can
-   see. If a stakeholder has no permissions for Scenarios, then Scenario edits
-   should not affect that project's recency for them. Activity that's invisible
-   to a user shouldn't drive their sidebar ordering.
+5. **Staleness:** a project with no activity for longer than `sidebarProjectStaleness` (§3.2.3) is
+   left out.
 
-3. **Sidebar tree cap:** The tree caps at a configurable number of projects
-   (default 10). When the user has more projects than the cap, show the N most
-   recent with a "Show all" link that opens the full project list table in main
-   content. The cap is stored in user preferences (see below).
+6. **The open project** is always listed, whatever the settings say, as the sidebar marks the current
+   page under it. It is on top of the cap, so opening a project doesn't push another one out.
 
-4. **Staleness:** Projects with no recent activity are hidden from the sidebar
-   tree. The staleness threshold is configurable per user (see `sidebarProjectStaleness`
-   in §3.2.3). Options: 1, 3, 6, 9, 12 months, or "Always show". Default: 3 months.
-   Projects hidden by staleness still appear in the full project list table
-   (the "Show all" link and List view).
+7. **Show all (N)** ends the tree when a project is left out. It opens the project list page, and N is
+   how many projects that has.
+
+A saved preference changes the tree at once, without a reload.
+
+**Where the date comes from:** `lastActivityAt` on the project reads is the project's latest
+`command_audit_log.executed_at`, or the date it was created when it has none. The project list reads it
+for all its projects with one query.
 
 #### 3.2.3 User Preferences (separate from User entity)
 
@@ -163,35 +155,6 @@ shouldn't touch the auth model.
 - Preferences loaded once on login, cached client-side
 
 See `doc/work/2.0/UI_REFACTOR_PLAN.md` for implementation phasing.
-
-**Tracking mechanism:**
-
-The per-user activity scope decision rules out a single `lastActivityAt` column
-on the project — different stakeholders with different permissions would compute
-different recency for the same project. Instead:
-
-- **Per-entity-type activity timestamps on the project.** Track a
-  `lastActivityAt` per entity type within the project. This could be:
-  - A `project_entity_activity` table: `(project_id, entity_type, last_activity_at)`
-    — one row per project × entity type, updated on any create/edit/delete of
-    that entity type within the project (~10 entity types × N projects)
-  - Or columns on the project itself (`lastGoalActivityAt`,
-    `lastStoryActivityAt`, etc.) — simpler but rigid
-- **Query computes per-user recency.** When loading the sidebar tree, the
-  server joins the user's stakeholder permissions against the activity timestamps
-  and computes `MAX(last_activity_at)` across only the entity types the user has
-  at least one permission for. This becomes the sort key.
-- **Update mechanism.** After any command that creates/edits/deletes a project
-  entity, upsert the `project_entity_activity` row for that entity type. This
-  can be done in the command itself, or as a lightweight post-commit hook in the
-  command handler chain (similar to how `AnalysisInvokingCommandHandler` triggers
-  NLP after writes).
-
-**Example:** Stakeholder A has permissions for Goals and Stories. Stakeholder B
-has permissions for Goals and Scenarios. A Goal edit at 3pm and a Scenario edit
-at 4pm would give: A sees the project with recency 3pm (Goals), B sees recency
-4pm (Scenarios). Both see the Goal edit, but only B sees the Scenario edit for
-sorting purposes.
 
 #### 3.2.2 Notification Indicators (future — with annotation/discussion feature)
 

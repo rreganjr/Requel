@@ -52,9 +52,9 @@ import com.rreganjr.requel.service.query.ProjectContentQueryService.AnnotationMo
  * reverted gives the original version back.
  *
  * <p>Left out, because they move without the content moving: every JPA {@code version}, the
- * read's character count and cap, and the project summary's report-generator and
- * dictionary-word counts (adding the bundled generator or a dictionary word is not a content
- * change).
+ * read's character count and cap, and the project summary's last activity (#678) and its
+ * report-generator and dictionary-word counts (adding the bundled generator or a dictionary word
+ * is not a content change).
  */
 @Service
 @Transactional(readOnly = true)
@@ -90,6 +90,8 @@ public class ProjectFingerprint {
 			// #500: whether the caller may delete the project is about the caller, not the
 			// content; left in, two users would get different fingerprints of the same project.
 			summaryNode.remove("canDelete");
+			// #678: a command moves it whether or not the content changed.
+			summaryNode.remove("lastActivityAt");
 		}
 		stripVersions(root);
 		root.set("sources", sources(project));

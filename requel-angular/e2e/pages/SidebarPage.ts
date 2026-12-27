@@ -48,6 +48,16 @@ export class SidebarPage {
     });
   }
 
+  /** #678: the projects in the tree, in order; not the sections of an expanded one. */
+  async expectProjects(names: string[]): Promise<void> {
+    await expect(this.tree().locator('[role="treeitem"][aria-level="1"]')).toHaveText(names);
+  }
+
+  /** #678: the link under a tree that doesn't have every project. */
+  showAll(): Locator {
+    return this.page.getByTestId('sidebar-show-all');
+  }
+
   /** Wait for the named project to appear as a node in the sidebar tree. */
   async expectProjectInTree(name: string, timeout = 10_000): Promise<void> {
     await expect(this.projectNode(name)).toBeVisible({ timeout });

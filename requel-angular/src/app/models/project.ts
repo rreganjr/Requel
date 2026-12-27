@@ -46,6 +46,8 @@ export interface ProjectDto {
   /** #584: the solution model's size; absent from older servers. */
   solutionElementCount?: number;
   modelRelationshipCount?: number;
+  /** #678: when anyone last changed the project; on the reads, not on a command's result. */
+  lastActivityAt?: string | null;
 }
 
 export interface ProjectPermissions {
