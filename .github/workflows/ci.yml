@@ -18,6 +18,9 @@ on:
     paths-ignore:
       - "*.md"
       - "doc/**/*.md"
+      # Rules and skills for Claude, wherever they are (#694).
+      - "**/CLAUDE.md"
+      - ".claude/**"
       # Maintainer helpers (board, retro, issue and release scripts): nothing in the build or
       # the test suites runs them.
       - "scripts/**"
@@ -34,6 +37,9 @@ on:
     paths-ignore:
       - "*.md"
       - "doc/**/*.md"
+      # Rules and skills for Claude, wherever they are (#694).
+      - "**/CLAUDE.md"
+      - ".claude/**"
       # Maintainer helpers (board, retro, issue and release scripts): nothing in the build or
       # the test suites runs them.
       - "scripts/**"
@@ -316,7 +322,7 @@ jobs:
           (cd requel-angular && npm run e2e:coverage)
           perl -0pi -e 's#^SF:src/#SF:requel-angular/src/#mg' requel-angular/coverage/lcov.info
 
-      # A green Playwright run proves little on its own (CLAUDE.md, "Writing tests"): the app log
+      # A green Playwright run proves little on its own (requel-angular/e2e/CLAUDE.md): the app log
       # shows whether lock failures were retried. Report the counts on every run (#495).
       - name: Check E2E app log for lock failures
         if: always()

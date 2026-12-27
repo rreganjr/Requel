@@ -9,18 +9,25 @@
 #     RELEASE=2.0.1  ->  milestone "v2.0.1"  ->  project titled "Requel 2.0"
 # A patch release has its own milestone but shares its minor's board
 # (doc/guides/RELEASE_PROCESS.md, "Milestones, boards and the backlog").
+# Without a release, it is the major.minor of the root pom.xml: the release this branch is
+# for (#694). It used to be 2.0, so a bare set-points.sh wrote to the 2.0 board.
 # Override any of these via environment variables if your naming differs.
 
 OWNER="${REQUEL_OWNER:-rreganjr}"
 REPO="${REQUEL_REPO:-rreganjr/Requel}"
-RELEASE="${REQUEL_RELEASE:-2.0}"
+
+# repo root, for the pom and git history (works whether sourced from scripts/ or elsewhere)
+# $0 is the sourced file in zsh, which has no BASH_SOURCE.
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.." && pwd)"
+
+# The same line as gen-doc-index.sh.
+RELEASE="${REQUEL_RELEASE:-$(sed '/<parent>/,/<\/parent>/d' "$REPO_DIR/pom.xml" \
+  | sed -n 's:.*<version>\([0-9][0-9]*\.[0-9][0-9]*\)\..*</version>.*:\1:p' | head -1)}"
+[[ -n "$RELEASE" ]] || { echo "ERROR: no release in $REPO_DIR/pom.xml. Set REQUEL_RELEASE." >&2; return 1; }
 MILESTONE="${REQUEL_MILESTONE:-v$RELEASE}"
 BOARD_RELEASE="$RELEASE"
 [[ "$RELEASE" =~ ^([0-9]+\.[0-9]+)\.[0-9]+$ ]] && BOARD_RELEASE="${BASH_REMATCH[1]}"
 PROJECT_TITLE="${REQUEL_PROJECT_TITLE:-Requel $BOARD_RELEASE}"
-
-# repo root, for git history (works whether sourced from scripts/ or elsewhere)
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # --- ProjectsV2 auth --------------------------------------------------------
 # ProjectsV2 mutations require a CLASSIC PAT with the `project` scope;
@@ -191,8 +198,8 @@ is_epic() {   # usage: is_epic 124 && echo "it's an epic"
 }
 
 # --- acknowledged retro overrides -------------------------------------------
-# A recorded retro that differs from the calc is a deliberate override (CLAUDE.md:
-# "Override only deliberately"). Left alone it reports DRIFT on every later audit,
+# A recorded retro that differs from the calc is a deliberate override
+# (doc/guides/DEVELOPMENT_WORKFLOW.md, "Retro points": "Override only deliberately"). Left alone it reports DRIFT on every later audit,
 # so the flag goes quiet through familiarity rather than through review. Listing it
 # in retro-overrides.tsv pins the value that WAS reviewed: the audit can then say
 # "differs, and someone looked" and keep DRIFT meaning "differs, and nobody has".

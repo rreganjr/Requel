@@ -7,7 +7,7 @@
 # Initial Story Points are left untouched (estimating before work is fine).
 #
 # Usage:
-#   ./clear-open-retros.sh            # release 2.0, dry-run (lists only)
+#   ./clear-open-retros.sh            # the root pom.xml's release, dry-run (lists only)
 #   ./clear-open-retros.sh 2.0 --apply
 #
 set -euo pipefail

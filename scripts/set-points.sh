@@ -5,7 +5,7 @@
 # omitted.
 #
 # The release determines which project to write to (project "Requel <release>").
-# Set it with REQUEL_RELEASE=... or rely on the default (2.0).
+# It is the root pom.xml's release unless REQUEL_RELEASE=... says otherwise.
 #
 # Usage:
 #   ./set-points.sh <issue#> <initial> [retro]

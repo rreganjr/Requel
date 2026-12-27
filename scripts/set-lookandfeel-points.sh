@@ -10,10 +10,10 @@
 # Prereqs: same as set-points.sh (classic token with project + repo + read:org).
 #
 # Usage:
-#   bash scripts/set-lookandfeel-points.sh
-#   REQUEL_RELEASE=2.0 bash scripts/set-lookandfeel-points.sh   # target the 2.0 project (default)
+#   bash scripts/set-lookandfeel-points.sh        # always the 2.0 project, where these issues are
 #
 set -euo pipefail
+export REQUEL_RELEASE=2.0
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # issue  points  # rationale
