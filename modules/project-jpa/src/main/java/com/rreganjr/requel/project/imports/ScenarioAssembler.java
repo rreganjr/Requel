@@ -34,7 +34,10 @@ import com.rreganjr.requel.project.impl.ScenarioImpl;
 import com.rreganjr.requel.project.impl.StepImpl;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.user.UserRepository;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.util.StringUtils;
 
 /**
@@ -45,6 +48,8 @@ public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft
     private final ProjectOrDomain project; // #514: a domain loads through the same assemblers
     private final UserRepository userRepository;
     private final User defaultCreatedBy;
+    /** The steps in a scenario. By identity, because two steps of one name are equal. */
+    private final Set<StepImpl> stepsInUse = Collections.newSetFromMap(new IdentityHashMap<>());
 
     public ScenarioAssembler(ProjectOrDomain project, UserRepository userRepository, User defaultCreatedBy) {
         this.project = project;
@@ -93,8 +98,23 @@ public class ScenarioAssembler implements AggregateAssembler<ScenarioImportDraft
     public void attachSteps(ScenarioImportDraft draft, ImportUnitOfWork unitOfWork) {
         unitOfWork.resolve(ScenarioImpl.class, draft.getExternalId()).ifPresent(scenario -> {
             draft.getStepRefs().forEach(stepId -> unitOfWork.resolve(StepImpl.class, stepId)
-                    .ifPresent(scenario::addStep));
+                    .ifPresent(step -> {
+                        scenario.addStep(step);
+                        stepsInUse.add(step);
+                    }));
         });
+    }
+
+    /**
+     * #688: the glossary terms a scenario or step is linked to. Called for each once the steps are
+     * attached: until then a step belongs to nothing that is saved, and a term linked to it can't be
+     * saved either. A step no scenario uses isn't imported, so it gets no link.
+     */
+    public void attachGlossaryTerms(ScenarioImportDraft draft, ImportUnitOfWork unitOfWork) {
+        unitOfWork.resolve(StepImpl.class, draft.getExternalId())
+                .filter(step -> step instanceof ScenarioImpl || stepsInUse.contains(step))
+                .ifPresent(step -> GlossaryTermImports.attach(step, draft.getGlossaryTermExternalIds(),
+                        unitOfWork));
     }
 
     /**

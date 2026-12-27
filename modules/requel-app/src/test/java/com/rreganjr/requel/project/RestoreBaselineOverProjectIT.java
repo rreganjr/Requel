@@ -156,17 +156,31 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 				"scenarioTypeName", "Alternative", "steps", List.of(step("The system reconnects"),
 						subScenario("Pick another server"), step("The host carries on"))));
 		okIn("AddScenarioToUseCase", "useCaseId", useCase, "scenarioId", scenario);
-		okIn("EditGlossaryTerm", "name", "stream", "text", "A live broadcast");
+		long term = id(okIn("EditGlossaryTerm", "name", "stream", "text", "A live broadcast"));
 		long system = id(okIn("EditSolutionElement", "name", "Studio", "kind", "System",
 				"description", "The app"));
-		okIn("EditModelRelationship", "fromType", "Actor", "fromId", actor, "toType",
-				"SolutionElement", "toId", system, "description", "goes live with");
+		long relationship = id(okIn("EditModelRelationship", "fromType", "Actor", "fromId", actor,
+				"toType", "SolutionElement", "toId", system, "description", "goes live with"));
 		okIn("EditReportGenerator", "name", "Goals only", "text",
 				"<xsl:stylesheet version=\"1.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"/>");
 
 		sponsor = id(okIn("EditNonUserStakeholder", "name", "Sponsor", "text", "Pays for it"));
 		okIn("AddGoalToGoalContainer", "goalContainerId", sponsor, "goalId", goal, "containerType",
 				"NonUserStakeholder");
+		link(term, Goal.class, goal);
+		link(term, Actor.class, actor);
+		link(term, Story.class, story);
+		link(term, UseCase.class, useCase);
+		link(term, SolutionElement.class, system);
+		link(term, ModelRelationship.class, relationship);
+		link(term, NonUserStakeholder.class, sponsor);
+		for (long id : stepIds(false)) {
+			link(term, Step.class, id);
+		}
+		for (long id : stepIds(true)) {
+			link(term, Scenario.class, id);
+			okIn("Approve", "entityType", "Scenario", "entityId", id);
+		}
 		createUser(member);
 		grant(member, "Hosts", GOAL_EDIT, STORY_EDIT);
 
@@ -195,6 +209,13 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		okIn("AddProjectDictionaryWord", "lemma", "livestream");
 		ignore(goal, "churn");
 		okIn("Approve", "entityType", "Goal", "entityId", otherGoal);
+		// Looking up who approved one saves what the restore has linked so far.
+		okIn("Approve", "entityType", "Actor", "entityId", actor);
+		okIn("Approve", "entityType", "Story", "entityId", story);
+		okIn("Approve", "entityType", "UseCase", "entityId", useCase);
+		okIn("Approve", "entityType", "GlossaryTerm", "entityId", term);
+		okIn("Approve", "entityType", "SolutionElement", "entityId", system);
+		okIn("Approve", "entityType", "ModelRelationship", "entityId", relationship);
 		applyDomain("streaming", 1);
 		madeLongAgoBySomeoneElse();
 	}
@@ -219,6 +240,35 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 	private void made(String table, String owner, String by, String when) {
 		jdbc.update("UPDATE " + table + " SET date_created = ?, created_by_id = (SELECT id FROM users"
 				+ " WHERE username = ?) WHERE " + owner + " = ?", when, by, projectId);
+	}
+
+	/** As analysis does when an item mentions the term. */
+	private void link(long term, Class<? extends ProjectOrDomainEntity> type, long id) throws Exception {
+		var command = getProjectCommandFactory().newAddGlossaryTermRefererCommand();
+		command.setEditedBy(admin);
+		command.setGlossaryTerm(getProjectRepository().findById(GlossaryTerm.class, term));
+		command.setReferer(getProjectRepository().findById(type, id));
+		getCommandHandler().execute(command);
+	}
+
+	/** The project's scenarios, or its plain steps. */
+	private List<Long> stepIds(boolean scenarios) {
+		return new TransactionTemplate(transactionManager).execute(status -> {
+			Project project = getProjectRepository().findProjectByName(name);
+			return scenarios ? project.getScenarios().stream().map(Scenario::getId).toList()
+					: project.getScenarios().stream().flatMap(scenario -> scenario.getSteps().stream())
+							.filter(step -> !(step instanceof Scenario)).map(Step::getId).distinct().toList();
+		});
+	}
+
+	/** What the term "stream" is linked to, by its own side of the link. */
+	private Set<String> linkedToTheTerm() {
+		return new TransactionTemplate(transactionManager).execute(status -> getProjectRepository()
+				.findProjectByName(name).getGlossaryTerms().stream()
+				.filter(term -> term.getName().equals("stream"))
+				.flatMap(term -> ((com.rreganjr.requel.project.impl.GlossaryTermImpl) term).getReferers()
+						.stream()).map(ProjectOrDomainEntity::getDescription)
+				.collect(java.util.stream.Collectors.toCollection(TreeSet::new)));
 	}
 
 	private void applyDomain(String key, int version) {
@@ -281,6 +331,11 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 				.anyMatch(line -> line.contains("Started in May"))
 				.noneMatch(line -> line.contains("Raised later"));
 		assertThat(String.join("\n", now.get("stakeholders"))).contains("goalRef");
+		// #688: the use case's, scenario's and step's links to the term came back empty.
+		assertThat(now.get("usecases")).anyMatch(line -> line.contains("glossaryTermRef"));
+		assertThat(now.get("scenarios")).hasSize(8).allMatch(line -> line.contains("glossaryTermRef"));
+		assertThat(linkedToTheTerm()).hasSize(15).contains("Scenario: The stream drops",
+				"Stakeholder: Sponsor", "Step: The host starts the stream", "UseCase: Run a session");
 
 		assertThat(result.get("restoredParts")).isEmpty();
 		assertThat(result.get("skippedStakeholders")).isEmpty();
@@ -603,6 +658,7 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		assertThat(copy.get("teams")).isEqualTo(then.get("teams")).singleElement()
 				.satisfies(team -> assertThat(team).contains("Hosts").contains("stakeholderRef"));
 		assertThat(copy.get("stakeholders")).isEqualTo(then.get("stakeholders"));
+		assertThat(linkedToTheTerm()).as("#688").hasSize(15);
 	}
 
 	/** Nothing that belonged to the deleted content is left behind. */
@@ -623,7 +679,8 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		for (String table : List.of("goals", "stories", "actors", "usecases", "scenarios", "terms",
 				"solution_elements", "model_relationships", "reports", "stakeholders", "annotations",
 				"annotation_annotatable", "positions", "position_issue", "goals_goalcontainers",
-				"stakeholders_goals", "tag_taggable", "external_sources", "entity_source_links",
+				"stakeholders_goals", "terms_referers", "usecases_glossary_terms",
+				"scenarios_glossary_terms", "stakeholders_glossary_terms", "tag_taggable", "external_sources", "entity_source_links",
 				"ignored_findings", "project_dictionary_words", "goal_relations")) {
 			rows.put(table, jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class));
 		}

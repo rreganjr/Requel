@@ -7,8 +7,8 @@ retro.
 
 ## Summary
 
-This plan covers 37 delivery tickets and the #606 UI library spike. Issue #624
-tracks the release. The planned work totals 238 provisional points, including the spike.
+This plan covers 38 delivery tickets and the #606 UI library spike. Issue #624
+tracks the release. The planned work totals 239 provisional points, including the spike.
 All of it ships in 2.3. The release has no date and ships when the work is done. Confirm
 estimates during ticket review.
 
@@ -85,14 +85,16 @@ deep links, and permissions to preserve. Start shared UI work from the #643 migr
 
 ### Phase 4 — before the release candidate
 
-Cleanup that needs the redesigns finished first, and #678, which only has to land before #653.
+Cleanup that needs the redesigns finished first, and #678 and #688, which only have to land before
+#653.
 
 | # | Issue | Size | Notes |
 |---|---|---|---|
 | 36 | #678 Sidebar: make Maximum projects and Hide inactive projects work | 3 *est.* | Bug found in #641, older than 2.3. Server and frontend, no migration: the project list reads each project's last activity. Any time before #653. |
-| 37 | #655 Make headings, labels and body text consistent, and correct the design guide | 5 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat into shared styles. |
-| 38 | #653 Bring 2.3's new code back over the 80% coverage floor | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. |
-| 39 | #683 Update the user guide for 2.3 | 5 *est.* | Written after #655. Its PR stays open through the release candidates and merges with `2.3.0`, because a change to `website/` on `release/2.3` is published at once. Text, screenshots, a page for the Model page, and "What's new in 2.3". |
+| 37 | #688 An import drops the glossary links of use cases, scenarios and steps | 1 *est.* | Bug found in #633, older than 2.3. Server only, no migration. Any time before #653. |
+| 38 | #655 Make headings, labels and body text consistent, and correct the design guide | 5 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat into shared styles. |
+| 39 | #653 Bring 2.3's new code back over the 80% coverage floor | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. |
+| 40 | #683 Update the user guide for 2.3 | 5 *est.* | Written after #655. Its PR stays open through the release candidates and merges with `2.3.0`, because a change to `website/` on `release/2.3` is published at once. Text, screenshots, a page for the Model page, and "What's new in 2.3". |
 
 ## Scope
 
@@ -101,8 +103,8 @@ Cleanup that needs the redesigns finished first, and #678, which only has to lan
 | Phase 1 UI library, including the completed spike | 7 |
 | Phase 2 model and backend follow-ons, item links, and #659 | 34 |
 | Phase 3 filed redesigns, and #660 | 182 |
-| Phase 4 cleanup before the release candidate, #678, and the user guide | 15 |
-| **Total planned work** | **238** |
+| Phase 4 cleanup before the release candidate, #678, #688, and the user guide | 16 |
+| **Total planned work** | **239** |
 
 References, Admin and My account, and sign-in add 16 provisional points. Domains (#637) is an epic
 of four tickets totalling 34 points, so the catalog, the new bundle item types, versioned
@@ -180,6 +182,7 @@ A ticket is ready when everything in its second column is merged.
 | #646 Domain authoring | #644, #645 | #647 |
 | #647 Open-text domain questions | #622, #631, #646 | |
 | #678 Sidebar project settings | Nothing | #653 |
+| #688 Glossary links in an import | Nothing | #653 |
 | #655 Consistent headings and text | Every redesign | #653 |
 | #653 Coverage back over the floor | Everything else except #683 | `2.3.0-rc1` |
 | #683 User guide | #655 | `2.3.0` |
@@ -206,7 +209,7 @@ the same time.
 | Any time | #645, #622, #621, #640, #636, #634, #642 | 34 |
 | After #625 | #628 | 13 |
 | After #626 | #660, #631, #633, #630 | 21, plus #660 |
-| Any time before #653 | #678 | 3 |
+| Any time before #653 | #678, #688 | 4 |
 | Last | #655, #653 | |
 | After #655, merged with `2.3.0` | #683 | 5 |
 

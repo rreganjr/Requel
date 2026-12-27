@@ -64,6 +64,11 @@ public class ScenarioImportXml extends ReviewableImportXml {
     @XmlElement(name = "annotationRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> annotationRefs = new ArrayList<>();
 
+    /** #688: the glossary terms the item is linked to, which the import used to drop. */
+    @XmlElementWrapper(name = "glossaryTerms", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "glossaryTermRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> glossaryTermRefs = new ArrayList<>();
+
     public String getId() { return id; }
     public String getCreatedBy() { return createdBy; }
     public String getScenarioType() { return scenarioType; }
@@ -73,4 +78,5 @@ public class ScenarioImportXml extends ReviewableImportXml {
     public String getText() { return text; }
     public List<String> getStepRefs() { return stepRefs; }
     public List<String> getAnnotationRefs() { return annotationRefs; }
+    public List<String> getGlossaryTermRefs() { return glossaryTermRefs; }
 }
