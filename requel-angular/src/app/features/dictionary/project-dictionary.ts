@@ -33,6 +33,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { DictionaryWordListComponent } from '../../shared/dictionary-word-list';
 import { IgnoredFindingListComponent } from '../../shared/ignored-finding-list';
 import { listState } from '../../shared/list-state';
+import { afterConfirmation } from '../../shared/return-focus';
 
 /** The page's tabs, by the `tab` query parameter; the first one leaves it off. */
 type DictionaryTab = 'words' | 'ignored';
@@ -282,10 +283,9 @@ export class ProjectDictionaryComponent implements OnInit {
   private removed(list: DictionaryList<unknown>, gone: boolean, focus: () => void): void {
     list.removing.set(null);
     if (!gone || this.destroyRef.destroyed) return;
-    afterNextRender(() => {
-      const focused = document.activeElement;
-      if (!focused || focused === document.body || focused.closest('[role="alertdialog"]')) focus();
-    }, { injector: this.injector });
+    afterNextRender(() => afterConfirmation(() => {
+      if (!document.activeElement || document.activeElement === document.body) focus();
+    }), { injector: this.injector });
   }
 }
 

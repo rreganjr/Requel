@@ -42,6 +42,7 @@ import { AppTagComponent } from '../../shared/app-tag';
 import { entityFragment, entityNotesParams, entityRoute, entityTypeLabel } from '../../shared/entity-routes';
 import { ListPageComponent } from '../../shared/list-page';
 import { listState } from '../../shared/list-state';
+import { afterConfirmation } from '../../shared/return-focus';
 import { RqTone, issueSeverityIcon, issueSeverityTone } from '../../shared/severity';
 import { IssueDiscussionComponent } from './issue-discussion';
 
@@ -553,12 +554,9 @@ export class OpenIssuesComponent implements OnInit {
   private keepFocus(): void {
     // The page may have been left while a bulk action or the list was on its way.
     if (this.destroyRef.destroyed) return;
-    afterNextRender(() => {
-      const focused = document.activeElement;
-      if (!focused || focused === document.body || !focused.isConnected || focused.closest('[role="alertdialog"]')) {
-        this.table().focusFilter();
-      }
-    }, { injector: this.injector });
+    afterNextRender(() => afterConfirmation(() => {
+      if (!document.activeElement || document.activeElement === document.body) this.table().focusFilter();
+    }), { injector: this.injector });
   }
 
   /** #507: asks before running a bulk action, naming it and how many issues it applies to. */

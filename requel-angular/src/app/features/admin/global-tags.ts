@@ -31,6 +31,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ListPageComponent } from '../../shared/list-page';
 import { listState } from '../../shared/list-state';
+import { afterConfirmation } from '../../shared/return-focus';
 import { GlobalTagDialogComponent } from './global-tag-dialog';
 import { TAGS_DESCRIPTION, TagsTabsComponent } from './tags-tabs';
 
@@ -185,6 +186,6 @@ export class GlobalTagsComponent implements OnInit {
 
   /** Once the dialog is gone, the focus goes back into the page. */
   private focusLater(selector: string): void {
-    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus());
+    setTimeout(() => afterConfirmation(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus()));
   }
 }

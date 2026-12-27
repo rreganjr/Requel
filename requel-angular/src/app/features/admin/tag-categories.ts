@@ -30,6 +30,7 @@ import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { AppTagComponent } from '../../shared/app-tag';
 import { ListPageComponent } from '../../shared/list-page';
 import { listState } from '../../shared/list-state';
+import { afterConfirmation } from '../../shared/return-focus';
 import { TagCategoryDialogComponent } from './tag-category-dialog';
 import { TAGS_DESCRIPTION, TagsTabsComponent } from './tags-tabs';
 
@@ -195,7 +196,7 @@ export class TagCategoriesComponent implements OnInit {
 
   /** Once the dialog is gone, the focus goes back into the page. */
   private focusLater(selector: string): void {
-    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus());
+    setTimeout(() => afterConfirmation(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus()));
   }
 }
 
