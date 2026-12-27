@@ -68,6 +68,8 @@ export interface DataTableColumn<T = unknown> {
   /** #632: an icon beside the value and a line beneath it, for the column that names the item. #631: or an icon for each row. */
   icon?: string | ((row: T) => string);
   description?: (row: T) => string | null | undefined;
+  /** #633: a fact about the item under its description, with a link, such as an alternate name's preferred term. */
+  related?: (row: T) => { label: string; text: string; link: unknown[] } | null | undefined;
   /** #630: a word about what the item is, as a tag beside its name, such as an actor's kind. */
   tag?: (row: T) => string | null | undefined;
   /** #635: keeps the header for assistive tech only, for a column that shows what it is, as a button does. */
@@ -260,6 +262,13 @@ export interface RowAction<T = unknown> {
                     @if (describe(row, col); as description) {
                       <p class="dt-item-description">{{ description }}</p>
                     }
+                    @if (col.related?.(row); as related) {
+                      <p class="dt-item-related">{{ related.label }}
+                        <a [routerLink]="related.link" [state]="list ? list.linkState() : col.linkState"
+                           [attr.data-testid]="testid + '-related'" (click)="$event.stopPropagation(); list?.remember(rowKey(row))">{{
+                             related.text }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+                      </p>
+                    }
                   </div>
                 </div>
               } @else if (col.link && col.link(row); as link) {
@@ -376,6 +385,11 @@ export interface RowAction<T = unknown> {
     :is(.rq-item-link, .dt-item-name):has(+ .dt-item-tag) { margin-right: var(--rq-space-2); }
     .dt-item-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
       max-width: 60ch; margin: 2px 0 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .dt-item-related { margin: 2px 0 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .dt-item-related a { margin-left: var(--rq-space-1); color: var(--p-primary-color); font-weight: var(--rq-font-weight-semibold);
+      text-decoration: none; }
+    .dt-item-related a:hover { text-decoration: underline; }
+    .dt-item-related .pi { font-size: 0.75em; }
     .dt-loading { padding: var(--rq-space-4); }
     .dt-ordered { margin-left: var(--rq-space-1); font-size: 0.75em; }
     :host ::ng-deep .p-datatable-tbody > tr.dt-group, :host ::ng-deep .p-datatable-tbody > tr.dt-group:hover {

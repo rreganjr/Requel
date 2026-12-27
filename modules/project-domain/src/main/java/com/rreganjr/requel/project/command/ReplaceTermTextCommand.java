@@ -58,6 +58,12 @@ public interface ReplaceTermTextCommand extends EditCommand, ProjectScopedComman
 	 */
 	void setTargets(List<Target> targets);
 
+	/**
+	 * #633: the names the caller read before asking for this, each optional. When one is no longer the
+	 * synonym's or the term's name, the whole request is refused as stale and nothing is written.
+	 */
+	void setExpectedWording(String synonymName, String termName);
+
 	/** Referers changed, each through its own edit command. Read after execution. */
 	List<Outcome> getApplied();
 

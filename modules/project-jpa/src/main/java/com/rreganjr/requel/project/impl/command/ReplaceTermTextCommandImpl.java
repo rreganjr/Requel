@@ -39,6 +39,7 @@ import com.rreganjr.platform.command.AuthorizableCommand;
 import com.rreganjr.platform.command.AuthorizationRequirement;
 import com.rreganjr.platform.command.AuthorizationRequirement.RequiresStakeholderPermission;
 import com.rreganjr.platform.exception.EntityExceptionActionType;
+import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.annotation.spi.AnnotatableTextEditRegistry;
 import com.rreganjr.requel.annotation.spi.AnnotatableTextEditor;
@@ -76,6 +77,8 @@ public class ReplaceTermTextCommandImpl extends AbstractCommand
 	private GlossaryTerm glossaryTerm;
 	private GlossaryTerm synonym;
 	private List<Target> targets = List.of();
+	private String expectedSynonymName;
+	private String expectedTermName;
 	private User editedBy;
 
 	private final List<Outcome> applied = new ArrayList<>();
@@ -114,6 +117,12 @@ public class ReplaceTermTextCommandImpl extends AbstractCommand
 	@Override
 	public void setTargets(List<Target> targets) {
 		this.targets = (targets == null) ? List.of() : List.copyOf(targets);
+	}
+
+	@Override
+	public void setExpectedWording(String synonymName, String termName) {
+		this.expectedSynonymName = synonymName;
+		this.expectedTermName = termName;
 	}
 
 	@Override
@@ -161,6 +170,8 @@ public class ReplaceTermTextCommandImpl extends AbstractCommand
 		}
 		String from = oldTerm.getName();
 		String to = term.getName();
+		refuseChangedWording(oldTerm, expectedSynonymName);
+		refuseChangedWording(term, expectedTermName);
 
 		// Referers of the term, and of the synonym: the glossary check links text that uses the
 		// old name to the synonym itself.
@@ -193,6 +204,14 @@ public class ReplaceTermTextCommandImpl extends AbstractCommand
 		}
 		for (Command edit : edits) {
 			commandHandler.execute(edit);
+		}
+	}
+
+	/** #633: a term renamed since the caller read it would put in, or look for, other words than they saw. */
+	private static void refuseChangedWording(GlossaryTerm term, String expected) {
+		if (expected != null && !expected.equals(term.getName())) {
+			throw EntityLockException.staleEntity(GlossaryTerm.class, term, EntityExceptionActionType.Updating,
+					"\"%s\" is now \"%s\", so nothing was replaced.", expected, term.getName());
 		}
 	}
 

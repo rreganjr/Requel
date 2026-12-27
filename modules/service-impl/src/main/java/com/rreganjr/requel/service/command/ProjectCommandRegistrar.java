@@ -1032,6 +1032,7 @@ public class ProjectCommandRegistrar {
                     c.setTargets(i.referers() == null ? List.of() : i.referers().stream()
                             .map(r -> new ReplaceTermTextCommand.Target(r.entityType(), r.id()))
                             .toList());
+                    c.setExpectedWording(i.expectedSynonymName(), i.expectedTermName());
                 },
                 null,
                 cmd -> {

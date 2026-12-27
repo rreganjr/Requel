@@ -33,6 +33,7 @@ import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.TextEntity;
@@ -42,6 +43,7 @@ import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
 import com.rreganjr.requel.project.command.EditGoalCommand;
 import com.rreganjr.requel.project.command.EditScenarioCommand;
 import com.rreganjr.requel.project.command.EditScenarioStepCommand;
+import com.rreganjr.requel.project.command.EditSolutionElementCommand;
 import com.rreganjr.requel.project.command.EditStoryCommand;
 import com.rreganjr.requel.project.command.EditTextEntityCommand;
 import com.rreganjr.requel.project.command.EditUseCaseCommand;
@@ -50,6 +52,7 @@ import com.rreganjr.requel.project.impl.ActorImpl;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.requel.project.impl.GoalImpl;
 import com.rreganjr.requel.project.impl.ScenarioImpl;
+import com.rreganjr.requel.project.impl.SolutionElementImpl;
 import com.rreganjr.requel.project.impl.StepImpl;
 import com.rreganjr.requel.project.impl.StoryImpl;
 import com.rreganjr.requel.project.impl.UseCaseImpl;
@@ -60,10 +63,10 @@ import com.rreganjr.requel.project.impl.assistant.ProjectOrDomainEntityAssistant
  * is resolved (issue #305), so the correction runs as that entity's own authorized edit
  * instead of a reflective setter.
  * <p>
- * Seven entries, matching exactly what the lexical assistants analyse: goals, stories, actors,
- * use cases, scenarios, steps and (since #268) glossary terms. A lexical issue cannot attach to
- * anything else, so nothing else needs an editor &mdash; no assistant touches the project
- * itself, project teams, goal relations or stakeholders. Adding an assistant for a new entity type means
+ * One for each type the lexical assistants analyse: goals, stories, actors, use cases, scenarios,
+ * steps, (since #268) glossary terms and (since #633) solution elements. Model relationships are
+ * analysed too and have none: a relationship's name comes from its ends and can't be edited.
+ * No assistant touches the project itself, project teams, goal relations or stakeholders. Adding an assistant for a new entity type means
  * adding its editor here; {@code ProjectAnnotatableTextEditorConfigurationTest} is what
  * catches forgetting to.
  */
@@ -111,6 +114,13 @@ public class ProjectAnnotatableTextEditorConfiguration {
 			registry.registerTextEditor(GlossaryTermImpl.class, editor(annotatable -> {
 				EditGlossaryTermCommand command = commandFactory.newEditGlossaryTermCommand();
 				command.setGlossaryTerm((GlossaryTerm) annotatable);
+				return command;
+			}));
+			// #633: a replaced term, or a corrected spelling, in the name or description of a system,
+			// a container, a component or a module.
+			registry.registerTextEditor(SolutionElementImpl.class, editor(annotatable -> {
+				EditSolutionElementCommand command = commandFactory.newEditSolutionElementCommand();
+				command.setSolutionElement((SolutionElement) annotatable);
 				return command;
 			}));
 		};

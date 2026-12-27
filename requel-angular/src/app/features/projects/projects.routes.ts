@@ -180,8 +180,8 @@ export const projectRoutes: Routes = [
 
   {
     path: 'projects/:name/terms',
-    title: 'Terms',
-    data: routeData({ section: 'project', artifactType: 'term', breadcrumb: 'Terms' }),
+    title: 'Glossary',
+    data: routeData({ section: 'project', artifactType: 'term', breadcrumb: 'Glossary' }),
     loadComponent: () => import('../terms/term-list').then(m => m.TermListComponent),
   },
   {

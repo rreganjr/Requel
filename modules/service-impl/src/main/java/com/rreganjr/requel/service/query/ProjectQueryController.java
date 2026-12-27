@@ -1729,7 +1729,7 @@ public class ProjectQueryController {
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getId() : null,
                 t.getCanonicalTerm() != null ? t.getCanonicalTerm().getName() : null,
                 alternates, referers, synonymUses(t),
-                reviewOf(t, true), keyOf(t), keyOf(t.getCanonicalTerm()));
+                reviewOf(t, true), keyOf(t), keyOf(t.getCanonicalTerm()), nameUses(t));
     }
 
     /**
@@ -1745,28 +1745,46 @@ public class ProjectQueryController {
         for (GlossaryTerm synonym : synonyms) {
             // Referers of the term and of the synonym: the glossary check links text that uses
             // the old name to the synonym itself.
-            Map<String, ProjectOrDomainEntity> linked = new LinkedHashMap<>();
-            for (Set<ProjectOrDomainEntity> referers : List.of(t.getReferers(), synonym.getReferers())) {
-                for (ProjectOrDomainEntity e : referers) {
-                    if (e != null) {
-                        linked.putIfAbsent(e.getProjectOrDomainEntityInterface().getSimpleName()
-                                + "#" + e.getId(), e);
-                    }
-                }
-            }
-            List<EntityReferenceDto> using = linked.values().stream()
-                    .filter(e -> (TermTextMatcher.contains(e.getName(), synonym.getName())
-                            || (e instanceof TextEntity text
-                                    && TermTextMatcher.contains(text.getText(), synonym.getName()))))
-                    .map(e -> new EntityReferenceDto(
-                            e.getProjectOrDomainEntityInterface().getSimpleName(), e.getId(), e.getName(), keyOf(e)))
-                    .sorted(Comparator.comparing(EntityReferenceDto::name, Comparator.nullsLast(Comparator.naturalOrder())))
-                    .toList();
+            List<EntityReferenceDto> using = linkedItemsUsing(synonym.getName(), List.of(t, synonym));
             if (!using.isEmpty()) {
                 uses.add(new SynonymUseDto(synonym.getId(), synonym.getName(), using));
             }
         }
         return uses;
+    }
+
+    /**
+     * #633: the items that use the term's own name, found as {@link #synonymUses} finds those that use
+     * a synonym's. An item can be linked to only one of a preferred term and its alternates and use the
+     * names of both, so the items linked to either count.
+     */
+    static List<EntityReferenceDto> nameUses(GlossaryTerm t) {
+        List<GlossaryTerm> terms = new ArrayList<>(t.getAlternateTerms());
+        terms.add(t);
+        if (t.getCanonicalTerm() != null) {
+            terms.add(t.getCanonicalTerm());
+        }
+        return linkedItemsUsing(t.getName(), terms);
+    }
+
+    /** The items linked to any of {@code terms} whose name or text uses {@code name}, by name. */
+    private static List<EntityReferenceDto> linkedItemsUsing(String name, List<GlossaryTerm> terms) {
+        Map<String, ProjectOrDomainEntity> linked = new LinkedHashMap<>();
+        for (GlossaryTerm term : terms) {
+            for (ProjectOrDomainEntity e : term.getReferers()) {
+                if (e != null) {
+                    linked.putIfAbsent(e.getProjectOrDomainEntityInterface().getSimpleName()
+                            + "#" + e.getId(), e);
+                }
+            }
+        }
+        return linked.values().stream()
+                .filter(e -> TermTextMatcher.contains(e.getName(), name)
+                        || (e instanceof TextEntity text && TermTextMatcher.contains(text.getText(), name)))
+                .map(e -> new EntityReferenceDto(
+                        e.getProjectOrDomainEntityInterface().getSimpleName(), e.getId(), e.getName(), keyOf(e)))
+                .sorted(Comparator.comparing(EntityReferenceDto::name, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
     }
 
     /**

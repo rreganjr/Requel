@@ -50,12 +50,16 @@ export class TermService {
   /**
    * #348: replace a synonym of the term with the term's name in the given referers. Each is
    * changed through its own edit; one the caller may not edit comes back refused.
+   *
+   * #633: `expected` is the wording the user saw. When either term was renamed since, the server
+   * changes nothing and answers with a stale version.
    */
   replaceTermText(projectName: string, termId: number, synonymId: number,
-                  referers: EntityReferenceDto[]) {
+                  referers: EntityReferenceDto[], expected: { synonymName: string; termName: string }) {
     return this.commandService.execute<ReplaceTermTextResultDto>('ReplaceTermText', {
       projectName, termId, synonymId,
       referers: referers.map(r => ({ entityType: r.entityType, id: r.id })),
+      expectedSynonymName: expected.synonymName, expectedTermName: expected.termName,
     });
   }
 }

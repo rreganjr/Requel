@@ -46,6 +46,17 @@ public class EntityLockException extends EntityException {
 	}
 
 	/**
+	 * #633: as {@link #staleEntity(Class, Object, EntityExceptionActionType)}, for a caller that sent
+	 * something other than a version to compare, with a message that says what is different.
+	 *
+	 * @param format a {@link String#format} string, with its arguments after it
+	 */
+	public static StaleVersionException staleEntity(Class<?> entityType, Object entity,
+			EntityExceptionActionType actionType, String format, Object... messageArgs) {
+		return new StaleVersionException(entityType, entity, actionType, format, messageArgs);
+	}
+
+	/**
 	 * #659: another transaction got in the way while this one was running: a deadlock, a lock wait,
 	 * or a row it changed first. The caller's version may still be current, so
 	 * {@code RetryOnLockFailuresCommandHandler} runs the command again. The message is what the user
