@@ -59,8 +59,9 @@ public final class QueryDescriptions {
 
     public static final String LIST_PROJECTS = "Lists the projects you can read, sorted by name:"
             + " every project for a system administrator, otherwise the projects you are a"
-            + " stakeholder on. Each entry has the project's description, status, organization and"
-            + " a count of each kind of entity. Use an entry's name as the project name elsewhere.";
+            + " stakeholder on. Each entry has the project's description, status, organization, a"
+            + " count of each kind of entity, and when someone last changed it (lastActivityAt)."
+            + " Use an entry's name as the project name elsewhere.";
 
     /** #514. */
     public static final String LIST_DOMAINS = "Lists the domains loaded on this server, by name."
@@ -85,7 +86,8 @@ public final class QueryDescriptions {
     public static final String DOMAIN_KEY = "The domain's key, e.g. web-application.";
 
     public static final String GET_PROJECT = "Reads one project's summary: its description,"
-            + " status, organization, creator and a count of each kind of entity. A project that"
+            + " status, organization, creator, a count of each kind of entity, and when someone last"
+            + " changed it (lastActivityAt). A project that"
             + " does not exist is not found, and one you are not a stakeholder on is refused unless you"
             + " are a system administrator.";
 

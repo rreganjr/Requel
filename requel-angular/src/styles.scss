@@ -693,13 +693,14 @@ a.p-button { gap: var(--rq-space-2); text-decoration: none; letter-spacing: norm
   flex-direction: column;
 }
 
-// New/Import/List stay pinned; the tree below takes the leftover height and scrolls.
+// New/Import/List stay pinned; the tree below scrolls when it doesn't fit the leftover height.
 .sidebar-nav-root .p-accordionpanel[value="projects"].p-accordionpanel-active .p-accordioncontent-content .panel-actions {
   flex: 0 0 auto;
 }
 
 .sidebar-nav-root .p-accordionpanel[value="projects"].p-accordionpanel-active .p-accordioncontent-content p-tree {
-  flex: 1 1 0;
+  // No taller than its projects, so Show all (#678) is right under them, and in view when they scroll.
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
 }

@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.service.query;
 
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Collections;
 import java.util.SortedSet;
@@ -31,7 +33,9 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -68,6 +72,8 @@ import com.rreganjr.requel.project.command.ExportProjectCommand;
 import com.rreganjr.requel.project.command.GenerateReportCommand;
 import com.rreganjr.requel.project.command.ProjectCommandFactory;
 import com.rreganjr.requel.project.exception.NoSuchProjectException;
+import com.rreganjr.requel.service.audit.CommandAuditLogRepository;
+import com.rreganjr.requel.service.audit.ProjectActivity;
 import com.rreganjr.requel.service.auth.CurrentUserResolver;
 import com.rreganjr.requel.user.User;
 import com.rreganjr.requel.user.impl.SystemAdminUserRole;
@@ -102,6 +108,7 @@ class ProjectQueryControllerTest {
     private CurrentUserResolver currentUserResolver;
     private jakarta.persistence.EntityManager entityManager;
     private DictionaryRepository dictionaryRepository;
+    private CommandAuditLogRepository auditLogRepository;
 
     private User user;
     private Project project;
@@ -119,9 +126,12 @@ class ProjectQueryControllerTest {
         currentUserResolver = mock(CurrentUserResolver.class);
         entityManager = mock(jakarta.persistence.EntityManager.class);
         dictionaryRepository = mock(DictionaryRepository.class);
-        mockMvc = MockMvcBuilders.standaloneSetup(new ProjectQueryController(
+        auditLogRepository = mock(CommandAuditLogRepository.class);
+        ProjectQueryController controller = new ProjectQueryController(
                 projectRepository, projectCommandFactory, commandHandler, currentUserResolver,
-                entityManager, dictionaryRepository)).build();
+                entityManager, dictionaryRepository);
+        controller.setProjectActivity(new ProjectActivity(auditLogRepository));
+        mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         user = mock(User.class);
         when(currentUserResolver.resolve()).thenReturn(user);
@@ -157,6 +167,26 @@ class ProjectQueryControllerTest {
                 .andExpect(jsonPath("$[2].name").value("Zeta"));
     }
 
+    /** #678: the last command, or the date it was created, from one query for the whole list. */
+    @Test
+    void listProjectsSaysWhenEachProjectLastChanged() throws Exception {
+        Project changed = stubProject("Changed", 10L);
+        Project untouched = stubProject("Untouched", 20L);
+        when(changed.getDateCreated()).thenReturn(Date.from(Instant.parse("2026-01-02T03:04:05Z")));
+        when(untouched.getDateCreated()).thenReturn(Date.from(Instant.parse("2026-02-03T04:05:06Z")));
+        when(projectRepository.findActiveProjects(user)).thenReturn(Set.of(changed, untouched));
+        CommandAuditLogRepository.LastCommand last = mock(CommandAuditLogRepository.LastCommand.class);
+        when(last.getProjectId()).thenReturn(10L);
+        when(last.getExecutedAt()).thenReturn(Instant.parse("2026-05-06T07:08:09Z"));
+        when(auditLogRepository.findLastCommands(any())).thenReturn(List.of(last));
+
+        mockMvc.perform(get("/api/projects"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].lastActivityAt").value("2026-05-06T07:08:09.000+00:00"))
+                .andExpect(jsonPath("$[1].lastActivityAt").value("2026-02-03T04:05:06.000+00:00"));
+        verify(auditLogRepository, times(1)).findLastCommands(any());
+    }
+
     @Test
     void listProjectsReturnsEmptyListWhenUserHasNoRelevantRole() throws Exception {
         when(user.hasRole(ProjectUserRole.class)).thenReturn(false);
@@ -164,6 +194,7 @@ class ProjectQueryControllerTest {
         mockMvc.perform(get("/api/projects"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+        verifyNoInteractions(auditLogRepository);
     }
 
     // -------------------------------------------------------------------------

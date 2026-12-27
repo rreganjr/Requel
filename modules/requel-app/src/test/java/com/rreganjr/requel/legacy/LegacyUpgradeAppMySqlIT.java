@@ -232,8 +232,8 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 	 * </ul>
 	 */
 	private static final Set<String> IGNORED = Set.of("id", "version", "characters", "maxCharacters",
-			"dateCreated", "createdAt", "updatedAt", "projectName", "createdBy", "mustBeResolved",
-			"positionType", "entityKey");
+			"dateCreated", "createdAt", "updatedAt", "lastActivityAt", "projectName", "createdBy",
+			"mustBeResolved", "positionType", "entityKey");
 
 	private static JsonNode normalize(JsonNode node) {
 		if (node instanceof ObjectNode object) {

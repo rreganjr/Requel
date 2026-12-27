@@ -1707,7 +1707,9 @@ public class ProjectCommandRegistrar {
                 false,
                 null,
                 project.getSolutionElements().size(),
-                project.getModelRelationships().size()
+                project.getModelRelationships().size(),
+                // #678: read with the project or the list, as canDelete is.
+                null
         );
     }
 

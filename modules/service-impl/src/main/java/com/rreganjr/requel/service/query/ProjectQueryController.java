@@ -30,6 +30,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -100,6 +101,7 @@ import com.rreganjr.requel.annotation.Issue;
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.annotation.impl.IssueImpl;
 import com.rreganjr.requel.annotation.spi.AnnotationFreshness;
+import com.rreganjr.requel.service.audit.ProjectActivity;
 import com.rreganjr.requel.service.command.AnnotationCommandRegistrar;
 import com.rreganjr.requel.service.api.dto.GlossaryTermDto;
 import com.rreganjr.requel.service.api.dto.SynonymUseDto;
@@ -230,6 +232,14 @@ public class ProjectQueryController {
         this.userRepository = userRepository;
     }
 
+    /** #678: when each project last changed. */
+    private ProjectActivity projectActivity;
+
+    @Autowired
+    public void setProjectActivity(ProjectActivity projectActivity) {
+        this.projectActivity = projectActivity;
+    }
+
     /** #516: the project's domains read. */
     private com.rreganjr.requel.service.domain.DomainQueryService domainQueryService;
 
@@ -260,8 +270,9 @@ public class ProjectQueryController {
         } else {
             projects = Collections.emptySet();
         }
+        Map<Long, Date> lastActivity = projectActivity.lastActivityOf(projects);
         return projects.stream()
-                .map(p -> toDto(p, user))
+                .map(p -> toDto(p, user, false, lastActivity.get(p.getId())))
                 .sorted(Comparator.comparing(ProjectDto::name))
                 .toList();
     }
@@ -330,7 +341,7 @@ public class ProjectQueryController {
         try {
             Project project = projectRepository.findProjectByName(name);
             User user = requireProjectAccess(project);
-            return ResponseEntity.ok(toDto(project, user, true));
+            return ResponseEntity.ok(toDto(project, user));
         } catch (NoSuchProjectException e) {
             return ResponseEntity.notFound().build();
         } catch (AuthorizationException e) {
@@ -1066,15 +1077,17 @@ public class ProjectQueryController {
      */
     public ProjectDto toProjectDto(Project project) {
         // #500: the daily baseline job fingerprints projects with no user signed in.
-        return toDto(project, currentUserResolver.resolveOrNull(), true);
+        return toDto(project, currentUserResolver.resolveOrNull());
     }
 
+    /** A single-project read. */
     private ProjectDto toDto(Project project, User user) {
-        return toDto(project, user, false);
+        return toDto(project, user, true,
+                projectActivity.lastActivityOf(List.of(project)).get(project.getId()));
     }
 
     /** #501: {@code withReview} adds the review summary, for a single-project read. */
-    private ProjectDto toDto(Project project, User user, boolean withReview) {
+    private ProjectDto toDto(Project project, User user, boolean withReview, Date lastActivityAt) {
         return new ProjectDto(
                 project.getId(),
                 project.getVersion(),
@@ -1096,7 +1109,8 @@ public class ProjectQueryController {
                 callerHoldsProjectDelete(project, user),
                 withReview ? reviewSummaryOf(project) : null,
                 project.getSolutionElements().size(),
-                project.getModelRelationships().size()
+                project.getModelRelationships().size(),
+                lastActivityAt
         );
     }
 

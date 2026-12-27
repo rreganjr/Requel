@@ -43,6 +43,8 @@ import com.rreganjr.requel.service.api.dto.ServerInfoDto;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -62,7 +64,8 @@ class QueryCommandsTest {
 
     private static ProjectDto project(String name) {
         return new ProjectDto(1L, 0, name, "A demo project", "Org", "ron", "ACTIVE",
-                2, 3, 4, 5, 6, 7, 11, 8, 0, 0, false);
+                2, 3, 4, 5, 6, 7, 11, 8, 0, 0, false, null, 0, 0,
+                Date.from(Instant.parse("2026-12-26T17:30:00Z")));
     }
 
     /**
@@ -135,7 +138,9 @@ class QueryCommandsTest {
         cmd.queryOverride = gw;
 
         String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
-        assertThat(out.trim()).startsWith("[").contains("\"name\" : \"Demo\"");
+        assertThat(out.trim()).startsWith("[").contains("\"name\" : \"Demo\"")
+                // #678: a date, as the server writes it.
+                .contains("\"lastActivityAt\" : \"2026-12-26T17:30:00.000+00:00\"");
     }
 
     /** Issue #449. */
