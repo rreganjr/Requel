@@ -53,6 +53,7 @@ const UNCATEGORIZED = '(none)';
   imports: [ListPageComponent, TagsTabsComponent, AppDataTableComponent, SubmitErrorComponent, GlobalTagDialogComponent, ButtonModule,
     SelectModule, ConfirmDialogModule, FormsModule],
   providers: [ConfirmationService],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Tags" layout="open" [fill]="true" [showSearch]="false" [description]="description" data-testid="global-tags">
       <p-button actions label="New global tag" icon="pi pi-plus" data-testid="global-tag-new" (onClick)="creating.set(true)" />
@@ -80,7 +81,6 @@ const UNCATEGORIZED = '(none)';
     <ng-template #addedByCell let-t>{{ t.addedBy || '—' }}</ng-template>
   `,
   styles: [`
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .tag { display: block; min-width: 9rem; overflow-wrap: anywhere; }
     app-submit-error:has(*) { margin-bottom: var(--rq-space-4); }
   `]

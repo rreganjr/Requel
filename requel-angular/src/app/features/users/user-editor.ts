@@ -104,9 +104,9 @@ const TABS: readonly { key: UserTab; label: string; controls: readonly string[] 
     <div class="user-editor" data-testid="user-editor">
       <a class="rq-action-link back" [routerLink]="back.commands" [queryParams]="back.queryParams" [state]="{ returning: true }"
          data-testid="user-back"><i class="pi pi-arrow-left" aria-hidden="true"></i> Users</a>
-      <div class="rq-display">
+      <div>
         <app-page-header [title]="title()" />
-        @if (subtitle()) { <p class="rq-display-text" data-testid="user-subtitle">{{ subtitle() }}</p> }
+        @if (subtitle()) { <p class="rq-lead" data-testid="user-subtitle">{{ subtitle() }}</p> }
       </div>
 
       <!-- Outside what loading replaces: a new user is loaded again after it is made, and this is announced. -->
@@ -131,7 +131,7 @@ const TABS: readonly { key: UserTab; label: string; controls: readonly string[] 
         }
       </nav>
 
-      <div class="content">
+      <div class="content rq-stack rq-gap-4">
       <app-submit-error
         [message]="errorMessage()"
         [retryable]="retryable()"
@@ -185,15 +185,15 @@ const TABS: readonly { key: UserTab; label: string; controls: readonly string[] 
             </div>
             @for (role of availableRoles(); track role.roleName) {
               <div class="role" data-testid="user-role-group" [attr.data-role-name]="role.roleName">
-                <div class="choice">
+                <div class="choice rq-row rq-gap-3">
                   <p-checkbox [formControl]="form.controls.userRoleNames" [value]="role.roleName" [inputId]="'role-' + role.roleName" />
-                  <label class="role-name" [for]="'role-' + role.roleName" data-testid="user-role-label">{{ label(role) }}</label>
+                  <label class="rq-item-name" [for]="'role-' + role.roleName" data-testid="user-role-label">{{ label(role) }}</label>
                 </div>
-                @if (description(role); as text) { <p class="role-description">{{ text }}</p> }
+                @if (description(role); as text) { <p class="role-description rq-quiet">{{ text }}</p> }
                 @if (isRoleSelected(role.roleName) && role.availablePermissions.length) {
-                  <div class="permissions rq-strip" role="group" [attr.aria-label]="label(role) + ' permissions'">
+                  <div class="permissions rq-strip rq-stack" role="group" [attr.aria-label]="label(role) + ' permissions'">
                     @for (perm of role.availablePermissions; track perm.name) {
-                      <div class="choice">
+                      <div class="choice rq-row rq-gap-3">
                         <p-checkbox [formControl]="permissionsControl(role.roleName)" [value]="perm.name"
                                     [inputId]="'permission-' + role.roleName + '-' + perm.name" />
                         <label [for]="'permission-' + role.roleName + '-' + perm.name"
@@ -245,7 +245,7 @@ const TABS: readonly { key: UserTab; label: string; controls: readonly string[] 
             }
 
             <!-- #381: the user can sign in, but must choose a new password before anything else. -->
-            <div class="choice must-change-password">
+            <div class="choice must-change-password rq-row rq-gap-3">
               <p-checkbox formControlName="mustChangePassword" [binary]="true" inputId="mustChangePassword"
                           data-testid="user-must-change-password" />
               <label for="mustChangePassword">Must change password at next sign-in</label>
@@ -268,17 +268,15 @@ const TABS: readonly { key: UserTab; label: string; controls: readonly string[] 
   styles: [`
     .back { margin-bottom: var(--rq-space-3); }
     .state { display: block; margin-top: var(--rq-space-6); }
-    .content { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: 64rem; }
+    .content { max-width: 64rem; }
     .content > app-submit-error:empty { display: none; }
     .saved:not(:empty) { max-width: 64rem; margin-top: var(--rq-space-4); }
     .role { padding: var(--rq-space-4) var(--rq-space-6); }
     .role + .role { border-top: 1px solid var(--rq-card-border); }
-    .choice { display: flex; align-items: center; gap: var(--rq-space-3); min-height: var(--rq-target-min); }
+    .choice { min-height: var(--rq-target-min); }
     .choice label { cursor: pointer; }
-    .role-name { font-size: var(--rq-font-size-lg); font-weight: var(--rq-font-weight-bold); }
     .role-description, .permissions { margin: var(--rq-space-1) 0 0 calc(1.25rem + var(--rq-space-3)); }
-    .role-description { color: var(--p-text-secondary-color); }
-    .permissions { display: flex; flex-direction: column; gap: var(--rq-space-2); margin-top: var(--rq-space-3);
+    .permissions { margin-top: var(--rq-space-3);
       font-weight: var(--rq-font-weight-semibold); }
     .must-change-password { margin-top: var(--rq-space-4); }
     .roles-error {

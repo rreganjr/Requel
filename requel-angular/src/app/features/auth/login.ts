@@ -67,14 +67,14 @@ const NOT_OPENED: SignInError = { heading: "Requel didn't open", credentials: fa
         <p-button type="submit" label="Sign in" data-testid="login-submit" [loading]="loading()" [disabled]="loading()"
                   [fluid]="true" [buttonProps]="{ autofocus: false }" />
       </form>
-      <p below class="help"><strong>Need help signing in?</strong> Contact your Requel administrator.</p>
+      <p below class="help rq-quiet"><strong>Need help signing in?</strong> Contact your Requel administrator.</p>
     </app-auth-page>
   `,
   styles: [`
     app-submit-error:has(*) { margin-bottom: var(--rq-space-2); }
     input { width: 100%; }
     p-button { display: block; margin-top: var(--rq-space-3); }
-    .help { margin: var(--rq-space-4) 0 0; text-align: center; color: var(--p-text-secondary-color); }
+    .help { margin: var(--rq-space-4) 0 0; text-align: center; }
     .help strong { color: var(--p-text-color); }
   `],
 })

@@ -63,17 +63,17 @@ const LISTED_PERMISSIONS = 6;
           import reviews are discarded.</p>
 
         <fieldset>
-          <legend>Replace these settings too</legend>
-          <p class="hint">The project keeps its current settings for any you leave unchecked.</p>
+          <legend class="rq-label">Replace these settings too</legend>
+          <p class="rq-quiet">The project keeps its current settings for any you leave unchecked.</p>
           @for (option of parts; track option.part) {
-            <div class="option">
+            <div class="option rq-row">
               <p-checkbox [binary]="true" [inputId]="'restore-' + option.part" [name]="option.part"
                           [ngModel]="chosen().has(option.part)" (ngModelChange)="choose(option.part, $event)"
                           [disabled]="working()" [attr.data-testid]="'restore-' + option.part" />
               <label [for]="'restore-' + option.part">{{ option.label }}</label>
             </div>
             @if (option.part === 'AI_DEFINITIONS' && baseline().importedAt && chosen().has('AI_DEFINITIONS')) {
-              <p class="hint note" data-testid="restore-ai-imported">They come from an imported file, so each starts
+              <p class="note rq-quiet" data-testid="restore-ai-imported">They come from an imported file, so each starts
                 switched off. Read them before you switch them on. Undoing the restore brings back your own, but leaves
                 them switched off too.</p>
             }
@@ -108,7 +108,7 @@ const LISTED_PERMISSIONS = 6;
         </fieldset>
 
         <app-submit-error [message]="error()" testid="restore-over-error" />
-        <div class="dialog-actions">
+        <div class="rq-row rq-end">
           <p-button label="Cancel" [text]="true" type="button" [disabled]="working()" (onClick)="cancel()" />
           <p-button label="Restore" type="submit" severity="danger" [loading]="working()"
                     [disabled]="!ready()" data-testid="restore-over-submit" />
@@ -119,10 +119,9 @@ const LISTED_PERMISSIONS = 6;
   styles: [`
     p { margin: 0 0 var(--rq-space-3); }
     fieldset { border: 0; margin: 0 0 var(--rq-space-3); padding: 0; min-width: 0; }
-    legend { font-weight: 600; padding: 0; margin-bottom: var(--rq-space-1); }
-    .hint { color: var(--p-text-secondary-color); }
+    legend { padding: 0; margin-bottom: var(--rq-space-1); }
     .note { margin: 0 0 var(--rq-space-3) var(--rq-space-6); }
-    .option { display: flex; align-items: center; gap: var(--rq-space-2); margin-bottom: var(--rq-space-2); }
+    .option { margin-bottom: var(--rq-space-2); }
     .access {
       margin: 0 0 var(--rq-space-3) var(--rq-space-6); padding-left: var(--rq-space-3);
       border-left: 2px solid var(--p-content-border-color); max-height: 14rem; overflow-y: auto;
@@ -130,7 +129,6 @@ const LISTED_PERMISSIONS = 6;
     .access ul { margin: 0 0 var(--rq-space-2); padding-left: var(--rq-space-4); }
     .access li { overflow-wrap: anywhere; }
     .access p { margin-bottom: var(--rq-space-2); }
-    .dialog-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); }
   `],
 })
 export class RestoreOverDialogComponent implements OnInit {

@@ -34,14 +34,14 @@ import { AppCardComponent } from './app-card';
   standalone: true,
   imports: [AppCardComponent],
   template: `
-    <header class="bar">
+    <header class="bar rq-row">
       <img src="images/logo_robot.png" alt="" />
-      <span>REQUEL</span>
+      <span class="rq-brand">REQUEL</span>
     </header>
     <main>
       <app-card>
         <h1 class="rq-page-title">{{ title() }}</h1>
-        @if (lead()) { <p class="lead" [attr.data-testid]="leadTestid()">{{ lead() }}</p> }
+        @if (lead()) { <p class="lead rq-quiet" [attr.data-testid]="leadTestid()">{{ lead() }}</p> }
         <ng-content />
       </app-card>
       <ng-content select="[below]" />
@@ -49,24 +49,24 @@ import { AppCardComponent } from './app-card';
   `,
   styles: [`
     :host { display: flex; flex-direction: column; min-height: 100dvh; background: var(--rq-canvas-bg); }
-    .bar { display: flex; align-items: center; gap: var(--rq-space-2); flex: none; height: 56px; padding: 0 var(--rq-space-8);
-      background: var(--rq-header-bg); color: var(--rq-header-fg); font-size: 1.125rem; font-weight: 700; letter-spacing: 0.08em; }
+    .bar { flex: none; height: 56px; padding: 0 var(--rq-space-8);
+      background: var(--rq-header-bg); color: var(--rq-header-fg); }
     .bar img { height: 28px; }
     main { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box;
       padding: var(--rq-space-8) var(--rq-space-4); }
     app-card { width: 100%; max-width: 28rem; --rq-card-pad: var(--rq-space-8); --rq-card-radius: 12px;
-      --rq-text-page-title-size: 2.25rem; --rq-text-page-title-line: 1.1;
+      --rq-text-page-title-size: var(--rq-text-card-title-size);
       /* Taller controls than in the app's own forms, for a page that is often on a phone. */
       --p-inputtext-padding-y: 0.7rem; --p-button-padding-y: 0.7rem;
       /* The page is only a form, so which field has the focus is plain to see. */
       --p-inputtext-focus-ring-width: 2px; --p-inputtext-focus-ring-style: solid; --p-inputtext-focus-ring-offset: 1px;
       --p-inputtext-focus-ring-color: color-mix(in srgb, var(--p-primary-color) 70%, transparent); }
-    h1 { margin: 0 0 var(--rq-space-4); letter-spacing: -0.04em; }
-    .lead { margin: calc(-1 * var(--rq-space-2)) 0 var(--rq-space-4); color: var(--p-text-secondary-color); }
+    h1 { margin: 0 0 var(--rq-space-4); }
+    .lead { margin: calc(-1 * var(--rq-space-2)) 0 var(--rq-space-4); }
     @media (max-width: 40rem), (max-height: 40rem) {
       main { justify-content: flex-start; }
       .bar { padding: 0 var(--rq-space-4); }
-      app-card { --rq-card-pad: var(--rq-space-6); --rq-text-page-title-size: 2rem; }
+      app-card { --rq-card-pad: var(--rq-space-6); }
     }
   `],
 })

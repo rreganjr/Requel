@@ -50,6 +50,7 @@ type CategoryRow = TagCategoryDto & { types: string[]; typesText: string; values
   imports: [ListPageComponent, TagsTabsComponent, AppDataTableComponent, AppTagComponent, SubmitErrorComponent, TagCategoryDialogComponent,
     ButtonModule, ConfirmDialogModule],
   providers: [ConfirmationService],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Tags" layout="open" [fill]="true" [showSearch]="false" [description]="description" data-testid="tag-categories">
       <p-button actions label="New category" icon="pi pi-plus" data-testid="tag-category-new" (onClick)="openDialog(null)" />
@@ -70,30 +71,28 @@ type CategoryRow = TagCategoryDto & { types: string[]; typesText: string; values
     <p-confirmDialog />
 
     <ng-template #nameCell let-c>
-      <span class="name">
+      <span class="name rq-row">
         @if (c.color) { <span class="swatch" [style.background]="c.color" aria-hidden="true"></span> }
         <strong data-testid="tag-category-row-name">{{ c.name }}</strong>
       </span>
-      <span class="rule">{{ c.exclusive ? 'One per item' : 'Multiple allowed' }}</span>
+      <span class="rule rq-quiet">{{ c.exclusive ? 'One per item' : 'Multiple allowed' }}</span>
     </ng-template>
     <ng-template #typesCell let-c>
-      <span class="chips">
+      <span class="chips rq-wrap rq-gap-1">
         @for (type of c.types; track type) { <app-tag tone="neutral" [label]="type" /> } @empty { <app-tag tone="neutral" label="Every item type" /> }
       </span>
     </ng-template>
     <ng-template #valuesCell let-c>
-      <span class="chips">
+      <span class="chips rq-wrap rq-gap-1">
         @for (value of c.values; track value) { <app-tag tone="neutral" [label]="value" /> } @empty { <app-tag tone="neutral" label="Any value" /> }
       </span>
     </ng-template>
   `,
   styles: [`
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     app-submit-error:has(*) { margin-bottom: var(--rq-space-4); }
-    .name { display: flex; align-items: center; gap: var(--rq-space-2); overflow-wrap: anywhere; }
+    .name { overflow-wrap: anywhere; }
     .swatch { flex: none; width: 0.75rem; height: 0.75rem; border-radius: 50%; }
-    .rule { display: block; color: var(--p-text-secondary-color); }
-    .chips { display: flex; flex-wrap: wrap; gap: var(--rq-space-1); }
+    .rule { display: block; }
   `]
 })
 export class TagCategoriesComponent implements OnInit {

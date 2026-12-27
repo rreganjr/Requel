@@ -134,14 +134,14 @@ export interface RowAction<T = unknown> {
   ],
   template: `
     @if (list; as state) {
-      <div class="dt-filters">
+      <div class="dt-filters rq-row-wrap rq-between rq-gap-3">
         <p-iconfield class="dt-filter">
           <p-inputicon styleClass="pi pi-search" />
           <input #filterBox pInputText type="text" [value]="state.query()" [placeholder]="filterLabel"
                  [attr.aria-label]="filterLabel" autocomplete="off" data-testid="data-table-search"
                  (input)="state.setQuery($any($event.target).value)" />
           @if (state.query()) {
-            <button type="button" class="dt-filter-clear" aria-label="Clear the filter"
+            <button type="button" class="dt-filter-clear rq-quiet" aria-label="Clear the filter"
                     data-testid="list-filter-clear" (click)="clearQuery()">
               <i class="pi pi-times" aria-hidden="true"></i>
             </button>
@@ -151,9 +151,9 @@ export interface RowAction<T = unknown> {
       </div>
       <ng-content select="[filterPanel]" />
     } @else if (showToolbar) {
-      <div class="dt-toolbar">
-        @if (title) { <h2 class="rq-section-title dt-title">{{ title }}</h2> }
-        <div class="dt-toolbar-right">
+      <div class="dt-toolbar rq-row-wrap rq-between rq-gap-4">
+        @if (title) { <h2 class="rq-subheading dt-title">{{ title }}</h2> }
+        <div class="rq-row">
           <p-iconfield>
             <p-inputicon styleClass="pi pi-search" />
             <input pInputText type="text" [(ngModel)]="searchText"
@@ -227,7 +227,7 @@ export interface RowAction<T = unknown> {
       <ng-template #body let-row let-index="rowIndex">
         @if (headings()[index]; as heading) {
           <tr class="dt-group" [attr.data-testid]="testid + '-group'">
-            <td [attr.colspan]="totalColumns"><h2 class="dt-group-heading">{{ heading }}</h2></td>
+            <td [attr.colspan]="totalColumns"><h2 class="rq-item-name rq-quiet">{{ heading }}</h2></td>
           </tr>
         }
         <tr class="dt-row" [class]="rowClass?.(row) ?? ''" [class.dt-row--clickable]="rowClickable"
@@ -245,7 +245,7 @@ export interface RowAction<T = unknown> {
                 <ng-container [ngTemplateOutlet]="col.cellTemplate"
                               [ngTemplateOutletContext]="{ $implicit: row }" />
               } @else if (col.icon) {
-                <div class="dt-item">
+                <div class="dt-item rq-row rq-gap-3">
                   <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(row, col)"></i></span>
                   <div class="dt-item-text">
                     @if (col.link && col.link(row); as link) {
@@ -254,16 +254,16 @@ export interface RowAction<T = unknown> {
                          [attr.data-row]="rowKey(row)" (click)="$event.stopPropagation(); list?.remember(rowKey(row))">{{
                            getValue(row, col.field) }}</a>
                     } @else {
-                      <span class="dt-item-name">{{ getValue(row, col.field) }}</span>
+                      <span class="dt-item-name rq-item-name">{{ getValue(row, col.field) }}</span>
                     }
                     @if (col.tag?.(row); as tag) {
                       <app-tag class="dt-item-tag" tone="neutral" [label]="tag" />
                     }
                     @if (describe(row, col); as description) {
-                      <p class="dt-item-description">{{ description }}</p>
+                      <p class="dt-item-description rq-quiet">{{ description }}</p>
                     }
                     @if (col.related?.(row); as related) {
-                      <p class="dt-item-related">{{ related.label }}
+                      <p class="dt-item-related rq-quiet">{{ related.label }}
                         <a [routerLink]="related.link" [state]="list ? list.linkState() : col.linkState"
                            [attr.data-testid]="testid + '-related'" (click)="$event.stopPropagation(); list?.remember(rowKey(row))">{{
                              related.text }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
@@ -272,7 +272,7 @@ export interface RowAction<T = unknown> {
                   </div>
                 </div>
               } @else if (col.link && col.link(row); as link) {
-                <a class="dt-link" [routerLink]="link" [state]="col.linkState"
+                <a class="dt-link rq-link" [routerLink]="link" [state]="col.linkState"
                    (click)="$event.stopPropagation()">{{ getValue(row, col.field) }}</a>
               } @else {
                 {{ getValue(row, col.field) }}
@@ -318,7 +318,7 @@ export interface RowAction<T = unknown> {
       </ng-template>
     </p-table>
     @if (list; as state) {
-      <div class="dt-footer">
+      <div class="dt-footer rq-row-wrap rq-between rq-quiet">
         <span role="status" [attr.data-testid]="testid + '-count'">{{ countText() }}</span>
         @if (matches().length > rows) {
           <p-paginator [first]="(page() - 1) * rows" [rows]="rows" [totalRecords]="matches().length"
@@ -346,15 +346,12 @@ export interface RowAction<T = unknown> {
   styles: [`
     :host { display: block; }
     .dt-toolbar {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: var(--rq-space-4); margin-bottom: var(--rq-space-4); flex-wrap: wrap;
+      margin-bottom: var(--rq-space-4);
     }
     .dt-title { margin: 0; }
-    .dt-toolbar-right { display: flex; align-items: center; gap: var(--rq-space-2); }
     .dt-row--clickable { cursor: pointer; }
     .dt-row:has(.rq-item-link[aria-current]) > td { background: var(--rq-tint-bg); }
     .dt-row:has(.rq-item-link[aria-current]) > td:first-child { box-shadow: inset 3px 0 0 var(--p-primary-color); }
-    .dt-link { color: var(--p-primary-color); text-decoration: underline; cursor: pointer; }
     .dt-link:hover { opacity: 0.8; }
     .dt-link:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 2px; border-radius: var(--rq-radius-sm, 3px); }
     .dt-select-col { width: 3rem; text-align: center; }
@@ -373,32 +370,27 @@ export interface RowAction<T = unknown> {
     :host.dt-list ::ng-deep .p-datatable, :host.dt-list ::ng-deep .p-datatable-table-container { flex: 0 1 auto; }
     :host.dt-list ::ng-deep .p-datatable-thead > tr > th { background: var(--rq-tint-bg); white-space: nowrap; }
     :host.dt-list ::ng-deep .p-datatable-tbody > tr:last-child > td { border-bottom: 0; }
-    .dt-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: var(--rq-space-3); margin-bottom: var(--rq-space-4); }
+    .dt-filters { margin-bottom: var(--rq-space-4); }
     .dt-filter { position: relative; flex: 0 1 23rem; min-width: 14rem; }
     .dt-filter input { width: 100%; padding-right: 2.5rem; }
     .dt-filter-clear { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 2.5rem;
-      height: 100%; border: 0; background: none; color: var(--p-text-secondary-color); cursor: pointer; }
-    .dt-item { display: flex; align-items: center; gap: var(--rq-space-3); min-width: 14rem; }
+      height: 100%; border: 0; background: none; cursor: pointer; }
+    .dt-item { min-width: 14rem; }
     .dt-item-text { min-width: 0; }
-    .dt-item-name { font-weight: var(--rq-font-weight-semibold); }
     :is(.rq-item-link, .dt-item-name):has(+ .dt-item-tag) { margin-right: var(--rq-space-2); }
     .dt-item-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
-      max-width: 60ch; margin: 2px 0 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
-    .dt-item-related { margin: 2px 0 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+      max-width: 60ch; margin: 2px 0 0; overflow-wrap: anywhere; }
+    .dt-item-related { margin: 2px 0 0; overflow-wrap: anywhere; }
     .dt-item-related a { margin-left: var(--rq-space-1); color: var(--p-primary-color); font-weight: var(--rq-font-weight-semibold);
       text-decoration: none; }
     .dt-item-related a:hover { text-decoration: underline; }
-    .dt-item-related .pi { font-size: 0.75em; }
+    .dt-item-related .pi { font-size: var(--rq-icon-xs); }
     .dt-loading { padding: var(--rq-space-4); }
-    .dt-ordered { margin-left: var(--rq-space-1); font-size: 0.75em; }
-    :host ::ng-deep .p-datatable-tbody > tr.dt-group, :host ::ng-deep .p-datatable-tbody > tr.dt-group:hover {
-      background: color-mix(in srgb, var(--p-primary-color) 3%, var(--rq-card-bg)); }
-    .dt-group-heading { margin: 0; font-size: var(--rq-text-body-size); font-weight: var(--rq-font-weight-semibold);
-      line-height: var(--rq-text-body-line); color: var(--p-text-secondary-color); }
-    .dt-footer { display: flex; flex-wrap: wrap; flex: none; align-items: center; justify-content: space-between;
-      gap: var(--rq-space-2); min-height: 2.75rem; padding: 0 var(--rq-space-4);
-      border-top: 1px solid var(--rq-card-border); color: var(--p-text-secondary-color); }
+    .dt-ordered { margin-left: var(--rq-space-1); font-size: var(--rq-icon-xs); }
+    :host ::ng-deep .p-datatable-tbody > tr.dt-group, :host ::ng-deep .p-datatable-tbody > tr.dt-group:hover { background: color-mix(in srgb, var(--p-primary-color) 3%, var(--rq-card-bg)); }
+    .dt-footer { flex: none;
+      min-height: 2.75rem; padding: 0 var(--rq-space-4);
+      border-top: 1px solid var(--rq-card-border); }
     /* #622: a table whose rows open in place. */
     :host.dt-expandable .dt-body { container-type: inline-size; }
     /* The tint links stay readable on; the bar down the side tells the open row from a ticked one. */

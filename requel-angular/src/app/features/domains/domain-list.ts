@@ -67,22 +67,22 @@ import { DomainCountsComponent } from './domain-counts';
                     (onClick)="list.setQuery('')" />
         </div>
       }
-      <ul class="cards">
+      <ul class="cards rq-plain-list">
         @for (d of shown(); track d.key) {
           <li class="rq-panel card" [attr.data-testid]="'domain-' + d.key">
-            <div class="body">
-              <div class="head">
+            <div class="body rq-stack rq-gap-3">
+              <div class="head rq-row rq-gap-3">
                 <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-box"></i></span>
                 <h2 class="rq-heading">{{ d.name }}</h2>
                 <app-tag tone="neutral" [label]="'Version ' + d.version" />
               </div>
-              @if (d.description) { <p class="description">{{ d.description }}</p> }
+              @if (d.description) { <p class="description rq-quiet">{{ d.description }}</p> }
               <app-domain-counts [domain]="d" />
               @if (d.hidden) {
-                <p class="hidden-note" [attr.data-testid]="'domain-hidden-' + d.key">Hidden: projects can't add it.</p>
+                <p class="hidden-note rq-quiet" [attr.data-testid]="'domain-hidden-' + d.key">Hidden: projects can't add it.</p>
               }
             </div>
-            <div class="foot">
+            <div class="foot rq-row-wrap rq-end">
               @if (isAdmin()) {
                 <!-- #516: a system administrator hides a domain from new projects, or shows it -->
                 <p-button [label]="d.hidden ? 'Show' : 'Hide'" severity="secondary" [text]="true"
@@ -100,16 +100,13 @@ import { DomainCountsComponent } from './domain-counts';
     </app-list-page>
   `,
   styles: [`
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: var(--rq-space-4);
-      margin: 0; padding: 0; list-style: none; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: var(--rq-space-4); }
     .card { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-    .body { flex: 1; display: flex; flex-direction: column; gap: var(--rq-space-3); padding: var(--rq-space-4); }
-    .head { display: flex; align-items: center; gap: var(--rq-space-3); }
+    .body { flex: 1; padding: var(--rq-space-4); }
     .head h2 { flex: 1; min-width: 0; }
-    .description, .hidden-note { margin: 0; color: var(--p-text-secondary-color); }
+    .description, .hidden-note { margin: 0; }
     .hidden-note { font-style: italic; }
-    .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--rq-space-2);
-      padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
+    .foot { padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
     .clear { display: flex; justify-content: center; }
   `],
 })

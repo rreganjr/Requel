@@ -73,7 +73,7 @@ const SEPARATOR = '; ';
   ],
   template: `
     <app-account-page tab="profile">
-      <div class="edit-account" data-testid="account-editor">
+      <div class="edit-account rq-stack rq-gap-4" data-testid="account-editor">
         <app-submit-error
           [message]="errorMessage()"
           [retryable]="retryable()"
@@ -135,10 +135,10 @@ const SEPARATOR = '; ';
         </form>
 
         <!-- #446: your own password changes on its own page, which asks for the current one. -->
-        <section class="rq-panel password" aria-labelledby="passwordTitle">
+        <section class="rq-panel password rq-row-wrap rq-between rq-gap-3" aria-labelledby="passwordTitle">
           <div>
             <h2 id="passwordTitle" class="rq-subheading">Password</h2>
-            <p>Have your current password ready to change it.</p>
+            <p class="rq-quiet">Have your current password ready to change it.</p>
           </div>
           <a class="p-button p-button-outlined p-button-secondary" routerLink="/change-password"
              data-testid="account-change-password">Change password <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
@@ -147,12 +147,11 @@ const SEPARATOR = '; ';
     </app-account-page>
   `,
   styles: [`
-    .edit-account { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: var(--rq-account-max, 64rem); }
+    .edit-account { max-width: var(--rq-account-max, 64rem); }
     .edit-account > :empty, [role='status']:empty { display: none; }
-    .password { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-3);
-      padding: var(--rq-space-4) var(--rq-space-6); }
+    .password { padding: var(--rq-space-4) var(--rq-space-6); }
     @media (max-width: 40rem) { .password { padding-inline: var(--rq-space-4); } }
-    .password p { margin: var(--rq-space-1) 0 0; color: var(--p-text-secondary-color); }
+    .password p { margin: var(--rq-space-1) 0 0; }
   `]
 })
 export class EditAccountComponent implements OnInit, DirtyCheckable {

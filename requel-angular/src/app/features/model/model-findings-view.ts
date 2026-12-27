@@ -57,11 +57,11 @@ const NO_ITEM = 'Other';
     EmptyStateComponent, ErrorStateComponent, LoadingStateComponent],
   template: `
     <section aria-labelledby="model-findings-title" data-testid="c4-findings">
-      <div class="head">
+      <div class="head rq-wrap rq-between rq-gap-3">
         <div>
           <h2 id="model-findings-title" class="rq-heading">Model findings</h2>
           @if (model.findingsState() === 'ready') {
-            <p class="muted intro" role="status" data-testid="model-findings-count">{{ summary() }}</p>
+            <p class="intro rq-quiet" role="status" data-testid="model-findings-count">{{ summary() }}</p>
           }
         </div>
         @if (model.groups().length) {
@@ -85,7 +85,7 @@ const NO_ITEM = 'Other';
                            message="Every element and relationship has what a C4 diagram needs." />
         </div>
       } @else {
-        <div class="filters">
+        <div class="filters rq-wrap">
           <p-button [label]="'All findings · ' + model.findings().length" [severity]="filtered() ? 'secondary' : 'primary'" [outlined]="true"
                     (onClick)="clear()" data-testid="model-findings-all" />
           <p-select [options]="severities()" optionLabel="label" optionValue="value" [ngModel]="severity()"
@@ -94,32 +94,32 @@ const NO_ITEM = 'Other';
                     (ngModelChange)="model.list.set({ type: $event })" ariaLabel="Item type" data-testid="model-findings-type" />
         </div>
         @if (groups().length) {
-          <ul class="rq-panel groups">
+          <ul class="rq-panel groups rq-plain-list">
             @for (group of groups(); track group.id) {
               <li data-testid="c4-finding-group" [attr.data-item]="group.item?.key">
                 @if (group.item; as item) {
                   <h3 class="group-title">
-                    <button type="button" class="group-toggle" [class.is-open]="isOpen(group)" [attr.aria-expanded]="isOpen(group)"
+                    <button type="button" class="group-toggle rq-row rq-gap-3 rq-focus-inset" [class.is-open]="isOpen(group)" [attr.aria-expanded]="isOpen(group)"
                             [attr.aria-controls]="'model-findings-' + $index" (click)="toggle(group)" [attr.data-arrival]="isOpen(group) ? '' : null" data-testid="c4-finding-toggle">
                       <span class="rq-icon-tile" aria-hidden="true"><i [class]="item.icon"></i></span>
                       <span class="group-text">
-                        <span class="group-name">{{ item.ref.name }}</span>
-                        <span class="muted group-kind">{{ describe(item) }}</span>
+                        <span class="rq-item-name">{{ item.ref.name }}</span>
+                        <span class="rq-helper">{{ describe(item) }}</span>
                       </span>
                       <app-tag [tone]="tone(group)" [label]="count(group)" />
                       <i [class]="'pi ' + (isOpen(group) ? 'pi-chevron-up' : 'pi-chevron-down')" aria-hidden="true"></i>
                     </button>
                   </h3>
                 } @else {
-                  <div class="group-toggle is-plain">
+                  <div class="group-toggle is-plain rq-row rq-gap-3">
                     <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-info-circle"></i></span>
-                    <span class="group-text"><h3 class="group-title group-name">{{ group.name }}</h3></span>
+                    <span class="group-text"><h3 class="rq-item-name">{{ group.name }}</h3></span>
                     <app-tag [tone]="tone(group)" [label]="count(group)" />
                   </div>
                 }
                 @if (isOpen(group)) {
-                  <div class="group-body" [id]="'model-findings-' + $index">
-                    <ul class="messages">
+                  <div class="group-body rq-row-wrap rq-between rq-gap-3" [id]="'model-findings-' + $index">
+                    <ul class="messages rq-stack rq-plain-list">
                       @for (f of group.findings; track $index) {
                         <li data-testid="c4-finding">
                           <i [class]="icon(f)" aria-hidden="true"></i>
@@ -128,7 +128,7 @@ const NO_ITEM = 'Other';
                       }
                     </ul>
                     @if (group.item; as item) {
-                      <div class="group-actions">
+                      <div class="rq-wrap">
                         @if (model.viewOf(item); as view) {
                           <a class="p-button p-component p-button-outlined p-button-secondary" [routerLink]="[]"
                              [queryParams]="model.params({ tab: 'diagram', item, view })" (click)="model.follow($event, 'diagram')"
@@ -141,7 +141,7 @@ const NO_ITEM = 'Other';
                           {{ model.editLabel(item) }}</a>
                       </div>
                       @if (model.viewsState() === 'ready' && !model.viewOf(item)) {
-                        <p class="muted not-drawn">{{ notDrawn(item) }}</p>
+                        <p class="not-drawn rq-helper">{{ notDrawn(item) }}</p>
                       }
                     } @else if (routeOf(group); as route) {
                       <a class="p-button p-component p-button-outlined p-button-secondary" [routerLink]="route"
@@ -165,31 +165,24 @@ const NO_ITEM = 'Other';
   `,
   styles: [`
     :host { display: block; }
-    .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--rq-space-3); margin-bottom: var(--rq-space-4); }
+    .head { align-items: flex-end; margin-bottom: var(--rq-space-4); }
     .intro { margin: var(--rq-space-1) 0 0; }
     .search { flex: 0 1 22rem; min-width: 14rem; }
     .search input { width: 100%; }
-    .filters { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-bottom: var(--rq-space-3); }
-    .groups { margin: 0; padding: 0; list-style: none; }
+    .filters { margin-bottom: var(--rq-space-3); }
     .groups > li + li { border-top: 1px solid var(--rq-card-border); }
     .group-title { margin: 0; font: inherit; }
-    .group-toggle { display: flex; align-items: center; gap: var(--rq-space-3); width: 100%; box-sizing: border-box;
+    .group-toggle { width: 100%; box-sizing: border-box;
       padding: var(--rq-space-3) var(--rq-space-4); border: 0; background: none; color: inherit; font: inherit; text-align: left; }
     button.group-toggle { cursor: pointer; }
     button.group-toggle:hover, .group-toggle.is-open { background: var(--rq-tint-bg); }
-    .group-toggle:focus-visible { outline-offset: -2px; }
-    .group-toggle > .pi { font-size: 0.8rem; color: var(--p-text-secondary-color); }
+    .group-toggle > .pi { font-size: var(--rq-icon-sm); color: var(--rq-text-muted-color); }
     .group-text { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-    .group-name { font-weight: var(--rq-font-weight-bold); }
-    .group-kind { font-size: var(--rq-font-size-sm); }
-    .group-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-3);
-      padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-4) calc(var(--rq-space-4) + 2.35rem + var(--rq-space-3)); }
-    .messages { display: flex; flex-direction: column; gap: var(--rq-space-2); flex: 1 1 16rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
+    .group-body { padding: var(--rq-space-3) var(--rq-space-4) var(--rq-space-4) calc(var(--rq-space-4) + 2.35rem + var(--rq-space-3)); }
+    .messages { flex: 1 1 16rem; min-width: 0; }
     .messages li { display: flex; align-items: baseline; gap: var(--rq-space-2); overflow-wrap: anywhere; }
     .messages .pi { color: var(--rq-tag-warning-fg); }
-    .group-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
-    .not-drawn { flex: 1 1 100%; margin: 0; font-size: var(--rq-font-size-sm); }
-    .muted { color: var(--p-text-secondary-color); }
+    .not-drawn { flex: 1 1 100%; margin: 0; }
     @media (max-width: 40rem) { .group-body { padding-left: var(--rq-space-4); } }
   `],
 })

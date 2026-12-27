@@ -34,14 +34,14 @@ import { goalStatus } from './goal-status';
   imports: [RouterLink, AppTagComponent],
   template: `
     <article class="rq-panel" aria-labelledby="trace-goal-title" data-testid="trace-goal-detail">
-      <header>
+      <header class="rq-wrap rq-between">
         <div class="goal">
           <app-tag [tone]="status().tone" [label]="status().label" data-testid="trace-goal-detail-status" />
           <h3 id="trace-goal-title" class="rq-heading" data-testid="trace-goal-title">{{ goal().name }}</h3>
           @if (goal().entityKey) {
             <code class="rq-key">{{ goal().entityKey }}</code>
           }
-          <p class="meaning">{{ status().meaning }}</p>
+          <p class="meaning rq-quiet">{{ status().meaning }}</p>
         </div>
         <!-- #627: at the tab with the goal's own references, which links back here. -->
         <a class="rq-action-link" [routerLink]="goalLink()" [queryParams]="{ tab: 'traceability' }" data-testid="trace-open-goal">
@@ -51,15 +51,15 @@ import { goalStatus } from './goal-status';
       @for (s of sections(); track s.title) {
         <section [attr.data-testid]="s.testid">
           <h4 class="rq-subheading">{{ s.title }}
-            @if (s.refs.length) { <span class="count">{{ s.refs.length }}</span> }
+            @if (s.refs.length) { <span class="count rq-count">{{ s.refs.length }}</span> }
           </h4>
           @if (s.refs.length) {
-            <ul>
+            <ul class="rq-plain-list">
               @for (ref of s.refs; track ref.entityType + ref.id) {
-                <li>
-                  <span class="icon" aria-hidden="true"><i [class]="typeOf(ref)?.icon"></i></span>
+                <li class="rq-row-wrap">
+                  <span class="icon rq-quiet" aria-hidden="true"><i [class]="typeOf(ref)?.icon"></i></span>
                   <span class="ref">
-                    <span class="ref-name">{{ ref.name }}</span>
+                    <span class="ref-name rq-item-name">{{ ref.name }}</span>
                     @if (ref.entityKey) {
                       <code class="rq-key">{{ ref.entityKey }}</code>
                     }
@@ -74,7 +74,7 @@ import { goalStatus } from './goal-status';
               }
             </ul>
           } @else {
-            <p class="none">{{ s.none }}</p>
+            <p class="none rq-quiet">{{ s.none }}</p>
           }
         </section>
       }
@@ -82,22 +82,20 @@ import { goalStatus } from './goal-status';
   `,
   styles: [`
     :host { display: block; }
-    ul { list-style: none; margin: var(--rq-space-2) 0 0; padding: 0; }
-    header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+    ul { margin: var(--rq-space-2) 0 0; }
+    header { align-items: flex-start;
       gap: var(--rq-space-2) var(--rq-space-3); }
     header, section { padding: var(--rq-space-4); }
     section { border-top: 1px solid var(--rq-card-border); }
     .goal { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
     h3 { margin-top: var(--rq-space-2); }
-    .meaning, .none { margin: var(--rq-space-1) 0 0; color: var(--p-text-secondary-color); }
-    .count { padding: 0 var(--rq-space-2); border-radius: var(--rq-radius-md); background: var(--rq-tag-neutral-bg);
-      color: var(--rq-tag-neutral-fg); font-size: var(--rq-font-size-sm); letter-spacing: normal; }
-    li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-3);
+    .meaning, .none { margin: var(--rq-space-1) 0 0; }
+    li { gap: var(--rq-space-1) var(--rq-space-3);
       padding: var(--rq-space-2) 0; border-top: 1px solid var(--rq-card-border); }
     .icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 2.25rem; height: 2.25rem;
-      border-radius: var(--rq-radius-md); background: var(--rq-tint-bg); color: var(--p-text-secondary-color); }
+      border-radius: var(--rq-radius-md); background: var(--rq-tint-bg); }
     .ref { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
-    .ref-name { display: block; font-weight: var(--rq-font-weight-bold); }
+    .ref-name { display: block; }
   `],
 })
 export class TraceabilityGoalDetailComponent {

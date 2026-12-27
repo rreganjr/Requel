@@ -44,11 +44,11 @@ let nextGroupId = 0;
     <fieldset class="rq-fieldset choice-cards" [class.across]="across()">
       <legend class="rq-visually-hidden">{{ legend() }}</legend>
       @for (o of options(); track o.value) {
-        <label class="choice" [class.checked]="value() === o.value" [class.disabled]="o.disabled">
+        <label class="choice rq-row rq-gap-3" [class.checked]="value() === o.value" [class.disabled]="o.disabled">
           <i class="choice-icon" [class]="o.icon" aria-hidden="true"></i>
           <span class="choice-text">
-            <span class="choice-label">{{ o.label }}</span>
-            <span class="choice-hint" [id]="group + '-' + o.value">{{ o.hint }}</span>
+            <span class="choice-label rq-item-name">{{ o.label }}</span>
+            <span class="choice-hint rq-helper" [id]="group + '-' + o.value">{{ o.hint }}</span>
           </span>
           <input type="radio" [name]="group" [value]="o.value" [checked]="value() === o.value"
                  [disabled]="o.disabled ?? false" [attr.aria-describedby]="group + '-' + o.value"
@@ -61,7 +61,7 @@ let nextGroupId = 0;
     :host { display: block; }
     .choice-cards { display: grid; gap: var(--rq-space-2); }
     .choice-cards.across { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
-    .choice { display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4);
+    .choice { padding: var(--rq-space-3) var(--rq-space-4);
       border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-lg); background: var(--rq-card-bg);
       cursor: pointer; }
     .choice:hover { background: var(--rq-tint-bg); }
@@ -69,12 +69,10 @@ let nextGroupId = 0;
     .choice.disabled { cursor: default; color: var(--rq-text-muted-color); background: none; }
     .choice:focus-within { outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color);
       outline-offset: var(--rq-focus-ring-offset); }
-    .choice-icon { flex: none; font-size: 1.25rem; color: var(--p-text-secondary-color); }
+    .choice-icon { flex: none; font-size: var(--rq-icon-lg); color: var(--rq-text-muted-color); }
     .checked .choice-icon { color: var(--p-primary-color); }
     .choice-text { flex: 1 1 auto; min-width: 0; }
     .choice-label, .choice-hint { display: block; }
-    .choice-label { font-weight: var(--rq-font-weight-bold); }
-    .choice-hint { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     .choice input { flex: none; width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--p-primary-color); }
     .choice input:focus-visible { outline: none; }
   `],

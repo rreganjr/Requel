@@ -105,7 +105,7 @@ const STALE_VERSION_MESSAGE =
                          [projectName]="projectName" entityType="UseCase" [entityId]="useCaseId" testid="use-case-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()"
-                         [display]="!isNew()" [tabs]="tabs()" [showAnnotations]="!editing()" [showSources]="!editing()">
+                         [tabs]="tabs()" [showAnnotations]="!editing()" [showSources]="!editing()">
         <a ngProjectAs="[lead]" class="rq-action-link back-link" [routerLink]="listReturn.commands"
            [queryParams]="listReturn.queryParams" [state]="{ returning: true }" data-testid="use-case-back">
           <i class="pi pi-arrow-left" aria-hidden="true"></i> Use cases
@@ -139,7 +139,7 @@ const STALE_VERSION_MESSAGE =
                                  (changed)="onReviewChanged($event)" />
             </div>
             @if (useCase()?.text && !editing()) {
-              <p class="rq-display-text uc-text" data-testid="use-case-description">{{ useCase()!.text }}</p>
+              <p class="rq-lead uc-text" data-testid="use-case-description">{{ useCase()!.text }}</p>
             }
             @if (!editing() && entityKey(); as key) { <app-review-consistency-link class="uc-review" [projectName]="projectName" [itemKey]="key" /> }
           }
@@ -197,7 +197,7 @@ const STALE_VERSION_MESSAGE =
             <app-card data-testid="use-case-edit-form">
               <ng-container [ngTemplateOutlet]="detailsFields" />
 
-              <div class="form-actions">
+              <div class="form-actions rq-row-wrap">
                 <p-button label="Save" icon="pi pi-check" data-testid="use-case-save"
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
                 <p-button label="Cancel" severity="secondary" [outlined]="true" data-testid="use-case-edit-cancel"
@@ -335,15 +335,15 @@ const STALE_VERSION_MESSAGE =
 
       <ng-template #scenariosSection let-heading="heading">
         <div class="section">
-          <div class="section-header">
+          <div class="section-header rq-row rq-between">
             @if (heading) {
-              <h2 class="rq-section-title">Primary Scenario</h2>
+              <h2 class="rq-subheading">Primary Scenario</h2>
             }
           </div>
           @if (useCaseId == null) {
-            <p class="no-scenario-hint">Save the use case's details first to add scenarios.</p>
+            <p class="no-scenario-hint rq-quiet">Save the use case's details first to add scenarios.</p>
           } @else if (!useCase()?.scenarioId) {
-            <p class="no-scenario-hint">No primary scenario yet.</p>
+            <p class="no-scenario-hint rq-quiet">No primary scenario yet.</p>
             @if (canEdit()) {
               <div class="primary-scenario-actions">
                 <p-button label="Create New" icon="pi pi-plus" size="small"
@@ -357,13 +357,13 @@ const STALE_VERSION_MESSAGE =
               </div>
             }
           } @else {
-            <div class="primary-scenario-card" data-testid="use-case-primary-scenario-card">
-              <div class="primary-scenario-name" data-testid="use-case-primary-scenario-name">
-                <a class="entity-link" data-testid="use-case-primary-scenario-link"
+            <div class="rq-stack" data-testid="use-case-primary-scenario-card">
+              <div class="rq-row-wrap rq-gap-3" data-testid="use-case-primary-scenario-name">
+                <a class="rq-link" data-testid="use-case-primary-scenario-link"
                    [routerLink]="['/projects', projectName, 'scenarios', useCase()!.scenarioKey ?? useCase()!.scenarioId!]">
                   {{ useCase()!.scenarioName ?? 'Primary Scenario' }}
                 </a>
-                <span class="step-count">({{ useCase()!.scenarioStepCount ?? 0 }} steps)</span>
+                <span class="rq-helper">({{ useCase()!.scenarioStepCount ?? 0 }} steps)</span>
                 <p-button label="Open in Editor" icon="pi pi-arrow-right" size="small"
                           data-testid="use-case-open-primary-scenario"
                           severity="secondary" [outlined]="true"
@@ -383,7 +383,7 @@ const STALE_VERSION_MESSAGE =
                   </ng-template>
                 </p-table>
               } @else {
-                <p class="no-scenario-hint">No steps yet — open in editor to add them.</p>
+                <p class="no-scenario-hint rq-quiet">No steps yet — open in editor to add them.</p>
               }
             </div>
           }
@@ -400,7 +400,7 @@ const STALE_VERSION_MESSAGE =
             [removeAriaLabel]="scenarioRemoveAria" [trackBy]="refTrackBy"
             (add)="showScenarioSelector = true" (remove)="removeScenario($event)">
             <ng-template #row let-s>
-              <td><a class="entity-link" data-testid="use-case-scenario-link"
+              <td><a class="rq-link" data-testid="use-case-scenario-link"
                      [routerLink]="['/projects', projectName, 'scenarios', s.entityKey ?? s.id]">{{ s.displayName ?? s.name }}</a></td>
               <td>{{ s.scenarioType }}</td>
             </ng-template>
@@ -422,7 +422,7 @@ const STALE_VERSION_MESSAGE =
           (add)="showGoalSelector = true" (remove)="removeGoal($event)">
           <ng-template #row let-goal>
             <td>
-              <a class="entity-link" data-testid="use-case-goal-link"
+              <a class="rq-link" data-testid="use-case-goal-link"
                  [routerLink]="['/projects', projectName, 'goals', goal.entityKey ?? goal.id]">{{ goal.name }}</a>
             </td>
           </ng-template>
@@ -443,7 +443,7 @@ const STALE_VERSION_MESSAGE =
           (add)="showStorySelector = true" (remove)="removeStory($event)">
           <ng-template #row let-story>
             <td>
-              <a class="entity-link" data-testid="use-case-story-link"
+              <a class="rq-link" data-testid="use-case-story-link"
                  [routerLink]="['/projects', projectName, 'stories', story.entityKey ?? story.id]">{{ story.name }}</a>
             </td>
             <td>{{ story.storyType }}</td>
@@ -466,7 +466,7 @@ const STALE_VERSION_MESSAGE =
           (add)="showActorSelector = true" (remove)="removeActor($event)">
           <ng-template #row let-actor>
             <td>
-              <a class="entity-link" data-testid="use-case-actor-link"
+              <a class="rq-link" data-testid="use-case-actor-link"
                  [routerLink]="['/projects', projectName, 'actors', actor.entityKey ?? actor.id]">{{ actor.name }}</a>
             </td>
           </ng-template>
@@ -475,16 +475,12 @@ const STALE_VERSION_MESSAGE =
     </div>
   `,
   styles: [`
-    .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .form-actions { margin-top: 1rem; }
     .section { margin-top: 1.5rem; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .section-header { margin-bottom: 0.5rem; }
     .section-header h3 { margin: 0; }
-    .entity-link { cursor: pointer; color: var(--p-primary-color); text-decoration: underline; }
-    .no-scenario-hint { color: var(--p-text-muted-color); font-style: italic; margin: 0.5rem 0; }
+    .no-scenario-hint { font-style: italic; margin: 0.5rem 0; }
     .primary-scenario-actions { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
-    .primary-scenario-card { display: flex; flex-direction: column; gap: 0.5rem; }
-    .primary-scenario-name { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-    .step-count { color: var(--p-text-muted-color); font-size: 0.875rem; }
     .back-link { margin-bottom: var(--rq-space-3); }
     .uc-summary-form { margin-bottom: var(--rq-space-4); }
     .uc-review { margin-top: var(--rq-space-3); }

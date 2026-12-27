@@ -152,7 +152,7 @@ export interface WizardCommitRequest {
     <app-card>
       <div class="app-wizard" [class.is-top]="layout === 'top'">
         <nav class="app-wizard-nav" [attr.aria-label]="navLabel">
-          <ol class="app-wizard-steps">
+          <ol class="app-wizard-steps rq-plain-list" [class.rq-wrap]="layout === 'top'">
             @for (step of stepList(); track step.key; let i = $index) {
               <li class="app-wizard-step">
                 <button
@@ -175,13 +175,13 @@ export interface WizardCommitRequest {
                       {{ i + 1 }}
                     }
                   </span>
-                  <span class="app-wizard-step-text">
+                  <span class="app-wizard-step-text" [class.rq-row-wrap]="layout === 'top'">
                     <span class="app-wizard-step-label">{{ step.label }}</span>
                     @if (step.optional) {
-                      <span class="app-wizard-step-optional">Optional</span>
+                      <span class="app-wizard-step-optional rq-caption">Optional</span>
                     }
                     @if (step.helper) {
-                      <span class="app-wizard-step-helper">{{ step.helper }}</span>
+                      <span class="app-wizard-step-helper rq-caption">{{ step.helper }}</span>
                     }
                   </span>
                   @if (isStepComplete(step)) {
@@ -197,7 +197,8 @@ export interface WizardCommitRequest {
           <section class="app-wizard-panel" [attr.aria-labelledby]="headingId">
             <h2
               #panelHeading
-              class="rq-section-title app-wizard-panel-title"
+              class="app-wizard-panel-title"
+              [class]="layout === 'top' ? 'rq-heading' : 'rq-subheading'"
               [id]="headingId"
               tabindex="-1"
               [attr.data-testid]="'wizard-panel-' + step.key"
@@ -205,7 +206,7 @@ export interface WizardCommitRequest {
               {{ step.heading || step.label }}
             </h2>
             @if (step.description) {
-              <p class="app-wizard-panel-description">{{ step.description }}</p>
+              <p class="app-wizard-panel-description rq-quiet">{{ step.description }}</p>
             }
 
             @if (errorMessage()) {
@@ -216,7 +217,7 @@ export interface WizardCommitRequest {
 
             <ng-container [ngTemplateOutlet]="step.content ?? null" />
 
-            <div class="app-wizard-footer">
+            <div class="app-wizard-footer rq-row rq-end">
               @if (layout === 'top' && activeIndex() > 0) {
                 <p-button
                   label="Back"
@@ -259,7 +260,6 @@ export interface WizardCommitRequest {
       gap: var(--rq-space-6);
       align-items: start;
     }
-    .app-wizard-steps { list-style: none; margin: 0; padding: 0; }
     .app-wizard-step + .app-wizard-step { margin-top: var(--rq-space-1); }
     .app-wizard-step-button {
       display: flex;
@@ -280,10 +280,6 @@ export interface WizardCommitRequest {
       cursor: default;
     }
     .app-wizard-step-button.is-active { background: var(--rq-wizard-step-active-bg); }
-    .app-wizard-step-button:focus-visible {
-      outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color);
-      outline-offset: var(--rq-focus-ring-offset);
-    }
     .app-wizard-step-marker {
       display: inline-flex;
       align-items: center;
@@ -299,37 +295,25 @@ export interface WizardCommitRequest {
       background: var(--rq-wizard-marker-complete-bg);
       color: var(--rq-wizard-marker-complete-fg);
     }
-    .app-wizard-step-text { display: block; }
+    .app-wizard-step-text:not(.rq-row-wrap) { display: block; }
     .app-wizard-step-label { display: block; font-weight: var(--rq-font-weight-medium); }
     .app-wizard-step-optional,
     .app-wizard-step-helper {
       display: block;
-      color: var(--p-text-secondary-color);
-      font-size: var(--rq-font-size-xs);
     }
     .app-wizard-panel-title { margin: 0 0 var(--rq-space-4); }
-    .app-wizard-panel-title:focus-visible {
-      outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color);
-      outline-offset: var(--rq-focus-ring-offset);
-    }
     .app-wizard-error {
       margin: 0 0 var(--rq-space-4);
       color: var(--rq-field-error-fg);
       font-size: var(--rq-text-helper-size);
     }
-    .app-wizard-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--rq-space-2);
-      margin-top: var(--rq-space-6);
-    }
+    .app-wizard-footer { margin-top: var(--rq-space-6); }
 
-    .app-wizard-panel-description { margin: calc(-1 * var(--rq-space-3)) 0 var(--rq-space-4);
-      color: var(--p-text-secondary-color); }
+    .app-wizard-panel-description { margin: calc(-1 * var(--rq-space-3)) 0 var(--rq-space-4); }
 
     /* #619: the steps in a row above the panel, each with a bar under it. */
     .is-top { grid-template-columns: 1fr; }
-    .is-top .app-wizard-steps { display: flex; flex-wrap: wrap; gap: var(--rq-space-2) var(--rq-space-4); }
+    .is-top .app-wizard-steps { gap: var(--rq-space-2) var(--rq-space-4); }
     .is-top .app-wizard-step { flex: 1 1 9rem; margin: 0; }
     .is-top .app-wizard-step-button { align-items: center; height: 100%; border-radius: 0;
       border-bottom: 2px solid var(--rq-card-border); }
@@ -338,9 +322,7 @@ export interface WizardCommitRequest {
       color: var(--p-primary-color); }
     .is-top .is-active .app-wizard-step-marker { background: var(--p-primary-color);
       color: var(--p-primary-contrast-color); }
-    .is-top .app-wizard-step-text { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--rq-space-2); }
-    .is-top .app-wizard-panel-title { font-size: var(--rq-text-heading-size); font-weight: var(--rq-font-weight-bold);
-      letter-spacing: -0.02em; }
+    .is-top .app-wizard-step-text { gap: 0 var(--rq-space-2); }
     .is-top .app-wizard-footer { justify-content: space-between; padding-top: var(--rq-space-4);
       border-top: 1px solid var(--rq-card-border); }
 

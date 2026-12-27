@@ -46,8 +46,8 @@ import { InlineErrorComponent } from './app-inline-error';
   imports: [ReactiveFormsModule, ButtonModule, InputText, AppChipComponent, ErrorStateComponent, SubmitErrorComponent, InlineErrorComponent],
   template: `
     @if (entityId != null) {
-      <div [class]="strip ? 'tags-strip' : 'tags-section'" data-testid="tags-section">
-        <div class="section-header"><h2 [class]="strip ? 'strip-title' : 'rq-section-title'">Tags</h2></div>
+      <div [class]="strip ? 'tags-strip rq-panel-strip rq-row-wrap' : 'tags-section'" data-testid="tags-section">
+        <div class="section-header"><h2 [class]="strip ? 'rq-item-name' : 'rq-subheading'">Tags</h2></div>
 
         @if (loadError()) {
           <app-error-state severity="warn" [message]="loadError()!" retryLabel="Retry"
@@ -55,7 +55,7 @@ import { InlineErrorComponent } from './app-inline-error';
         }
         <app-submit-error [class.shown]="!!actionError()" [message]="actionError()" testid="tag-action-error" />
 
-        <div class="chips" data-testid="tag-chips">
+        <div class="chips rq-row-wrap" data-testid="tag-chips">
           @for (t of assigned(); track t.id) {
             <app-chip data-testid="tag-chip" [attr.data-tag]="label(t)" [label]="label(t)"
                       [dotColor]="chipColor(t)" [removable]="changing()"
@@ -63,7 +63,7 @@ import { InlineErrorComponent } from './app-inline-error';
                       (remove)="removeTag(t)" />
           }
           @if (assigned().length === 0) {
-            <span class="empty-text">No tags.</span>
+            <span class="empty-text rq-quiet">No tags.</span>
           }
         </div>
 
@@ -75,7 +75,7 @@ import { InlineErrorComponent } from './app-inline-error';
           </button>
         }
         @if (changing()) {
-          <fieldset class="add-row rq-fieldset" data-testid="tag-add-form" [formGroup]="addForm"><legend class="rq-visually-hidden">Add tag</legend>
+          <fieldset class="add-row rq-fieldset rq-row-wrap" data-testid="tag-add-form" [formGroup]="addForm"><legend class="rq-visually-hidden">Add tag</legend>
             <input pInputText formControlName="category" [attr.list]="'tagCategories-' + entityId"
                    placeholder="category (optional)" aria-label="Tag category"
                    data-testid="tag-category-input" class="cat-input" />
@@ -108,19 +108,18 @@ import { InlineErrorComponent } from './app-inline-error';
     .tags-section { margin-top: 1.5rem; }
     .section-header { margin-bottom: 0.5rem; }
     .section-header h2 { margin: 0; }
-    .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-    .add-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
+    .chips { gap: 0.4rem; }
+    .add-row { margin-top: 0.75rem; }
     .cat-input, .val-input { max-width: 200px; }
-    .empty-text { color: var(--p-text-secondary-color); font-style: italic; }
+    .empty-text { font-style: italic; }
     .add-row .rq-field-error { flex-basis: 100%; margin: 0; }
     .tags-strip {
       /* The usual chip is the strip's own colour. */
       --rq-chip-bg: var(--rq-tag-neutral-bg); --rq-chip-fg: var(--rq-tag-neutral-fg);
-      display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3);
-      padding: var(--rq-space-3) var(--rq-tags-strip-pad, var(--rq-space-4)); border-top: 1px solid var(--rq-card-border); background: var(--rq-tint-bg);
+      gap: var(--rq-space-2) var(--rq-space-3);
+      padding-inline: var(--rq-tags-strip-pad, var(--rq-space-4));
     }
     .tags-strip .section-header { margin: 0; }
-    .tags-strip .strip-title { font-size: var(--rq-font-size-base); font-weight: var(--rq-font-weight-semibold); }
     .tags-strip .chips { flex: 1; min-width: 10rem; }
     .tags-strip .add-row, .tags-strip app-error-state, .tags-strip app-submit-error { flex-basis: 100%; margin-top: 0; }
     .tags-strip app-submit-error:not(.shown) { display: none; }

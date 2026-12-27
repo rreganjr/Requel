@@ -42,7 +42,7 @@ import { DomainDraftStore } from './domain-draft-store';
     @if (store.content()) {
       <router-outlet />
     } @else {
-      <div class="rq-display title"><app-page-header title="Edit domain" /></div>
+      <div class="title"><app-page-header title="Edit domain" /></div>
       @if (store.loadError(); as message) {
         <app-error-state [message]="message" [retryable]="!store.missing()" (retry)="load()" testid="draft-load-error" />
       } @else {

@@ -118,16 +118,16 @@ const PROJECT_TOOLS: ProjectTool[] = [
     ProjectCoverageComponent, ProjectReviewStatusComponent],
   template: `
     <div class="project-workspace" data-testid="project-workspace">
-      <header class="ws-header">
-        <div class="ws-heading rq-display">
+      <header class="ws-header rq-wrap rq-between">
+        <div class="ws-heading">
           <app-page-header [title]="projectName" />
           @if (project()?.description; as description) {
-            <p class="ws-description rq-display-text" data-testid="workspace-description">{{ description }}</p>
+            <p class="ws-description rq-lead" data-testid="workspace-description">{{ description }}</p>
           }
         </div>
-        <div class="ws-header-side">
+        <div class="ws-header-side rq-stack">
           @if (canEditProject() || canDelete()) {
-            <div class="ws-header-actions">
+            <div class="rq-wrap">
               @if (canEditProject()) {
                 <a class="p-button" [routerLink]="['/projects', projectName, 'edit']"
                    data-testid="workspace-edit">
@@ -148,20 +148,20 @@ const PROJECT_TOOLS: ProjectTool[] = [
                         [retryable]="true" (retry)="load()" />
 
       @if (loading()) {
-        <p class="ws-loading" data-testid="workspace-loading">Loading project…</p>
+        <p class="rq-quiet" data-testid="workspace-loading">Loading project…</p>
       } @else if (project()) {
         <section class="ws-section" aria-labelledby="attention-title" data-testid="workspace-attention">
           <h2 id="attention-title" class="rq-heading">Needs attention</h2>
           @if (attention().length > 0) {
-            <ul class="rq-panel attention-list">
+            <ul class="rq-panel attention-list rq-plain-list">
               @for (row of attention(); track row.key) {
-                <li class="attention-row" [attr.data-testid]="row.testid">
+                <li class="attention-row rq-row-wrap" [attr.data-testid]="row.testid">
                   <span class="attention-icon" [class]="'tone-' + row.tone" aria-hidden="true">
                     <i [class]="row.icon"></i>
                   </span>
                   <div class="attention-text">
-                    <p class="attention-title">{{ row.title }}</p>
-                    <p class="attention-detail">{{ row.detail }}</p>
+                    <p class="attention-title rq-item-name">{{ row.title }}</p>
+                    <p class="rq-quiet">{{ row.detail }}</p>
                   </div>
                   <a class="rq-action-link" [routerLink]="row.link" [queryParams]="row.queryParams" [attr.data-testid]="row.testid + '-link'"
                      [attr.aria-label]="row.linkAbout ? row.linkLabel + ': ' + row.linkAbout : null">
@@ -171,7 +171,7 @@ const PROJECT_TOOLS: ProjectTool[] = [
               }
             </ul>
           } @else if (importsLoaded()) {
-            <p class="ws-quiet" data-testid="workspace-attention-empty">Nothing needs your attention.</p>
+            <p class="rq-quiet" data-testid="workspace-attention-empty">Nothing needs your attention.</p>
           }
         </section>
 
@@ -181,10 +181,10 @@ const PROJECT_TOOLS: ProjectTool[] = [
 
         <section class="ws-section" aria-labelledby="artifacts-title">
           <h2 id="artifacts-title" class="rq-heading">Artifacts</h2>
-          <ul class="rq-panel cell-grid artifact-grid" data-testid="workspace-artifacts">
+          <ul class="rq-panel cell-grid artifact-grid rq-plain-list" data-testid="workspace-artifacts">
             @for (c of counts(); track c.segment) {
               <li>
-                <a class="cell artifact-link" [routerLink]="['/projects', projectName, c.segment]"
+                <a class="cell artifact-link rq-row rq-gap-3 rq-focus-inset" [routerLink]="['/projects', projectName, c.segment]"
                    [attr.data-testid]="'count-' + c.segment">
                   <i class="cell-icon" [class]="c.icon" aria-hidden="true"></i>
                   <span class="cell-label">{{ c.label }}</span>
@@ -200,34 +200,34 @@ const PROJECT_TOOLS: ProjectTool[] = [
           <h2 id="tools-title" class="rq-heading">Project tools</h2>
           <app-submit-error [message]="exportError()" testid="project-export-error"
                             [retryable]="true" (retry)="onExport()" />
-          <ul class="rq-panel cell-grid tool-grid" data-testid="workspace-tools">
+          <ul class="rq-panel cell-grid tool-grid rq-plain-list" data-testid="workspace-tools">
             @for (t of tools; track t.testid) {
               <li>
                 @if (t.segment) {
-                  <a class="cell" [routerLink]="['/projects', projectName, t.segment]" [queryParams]="t.queryParams"
+                  <a class="cell rq-row rq-gap-3 rq-focus-inset" [routerLink]="['/projects', projectName, t.segment]" [queryParams]="t.queryParams"
                      [attr.data-testid]="t.testid">
                     <i class="cell-icon" [class]="t.icon" aria-hidden="true"></i>
-                    <span class="cell-label"><span class="tool-name">{{ t.label }}</span>
-                      <span class="tool-hint">{{ t.hint }}</span></span>
+                    <span class="cell-label"><span class="tool-name rq-item-name">{{ t.label }}</span>
+                      <span class="tool-hint rq-helper">{{ t.hint }}</span></span>
                     <i class="pi pi-chevron-right cell-chevron" aria-hidden="true"></i>
                   </a>
                 } @else if (t.panel) {
-                  <button type="button" class="cell" [attr.data-testid]="t.testid"
+                  <button type="button" class="cell rq-row rq-gap-3 rq-focus-inset" [attr.data-testid]="t.testid"
                           [attr.aria-expanded]="isOpen(t.panel)"
                           [attr.aria-controls]="isMounted(t.panel) ? 'tool-panel-' + t.panel : null"
                           (click)="toggleTool(t.panel)">
                     <i class="cell-icon" [class]="t.icon" aria-hidden="true"></i>
-                    <span class="cell-label"><span class="tool-name">{{ t.label }}</span>
-                      <span class="tool-hint">{{ t.hint }}</span></span>
+                    <span class="cell-label"><span class="tool-name rq-item-name">{{ t.label }}</span>
+                      <span class="tool-hint rq-helper">{{ t.hint }}</span></span>
                     <i class="pi cell-chevron" [class.pi-chevron-down]="!isOpen(t.panel)"
                        [class.pi-chevron-up]="isOpen(t.panel)" aria-hidden="true"></i>
                   </button>
                 } @else {
-                  <button type="button" class="cell" [attr.data-testid]="t.testid"
+                  <button type="button" class="cell rq-row rq-gap-3 rq-focus-inset" [attr.data-testid]="t.testid"
                           [attr.aria-disabled]="exporting()" (click)="onExport()">
                     <i class="cell-icon" [class]="exporting() ? 'pi pi-spinner pi-spin' : t.icon" aria-hidden="true"></i>
-                    <span class="cell-label"><span class="tool-name">{{ t.label }}</span>
-                      <span class="tool-hint">{{ exporting() ? 'Preparing the download…' : t.hint }}</span></span>
+                    <span class="cell-label"><span class="tool-name rq-item-name">{{ t.label }}</span>
+                      <span class="tool-hint rq-helper">{{ exporting() ? 'Preparing the download…' : t.hint }}</span></span>
                   </button>
                 }
               </li>
@@ -265,25 +265,22 @@ const PROJECT_TOOLS: ProjectTool[] = [
   `,
   styles: [`
     :host { display: block; }
-    ul { list-style: none; margin: 0; padding: 0; }
     p { margin: 0; }
     .ws-header {
-      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+      align-items: flex-start;
       gap: var(--rq-space-3) var(--rq-space-6); margin-bottom: var(--rq-space-6);
     }
     .ws-heading { flex: 1 1 16rem; }
     .ws-description { margin-top: var(--rq-space-2); white-space: pre-line; }
-    .ws-header-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--rq-space-2);
+    .ws-header-side { align-items: flex-end;
       margin-left: auto; }
-    .ws-header-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
     /* #519: a link styled as a button; without this it kept the link underline, unlike the
        Delete button beside it. */
 
     .ws-section { margin-bottom: var(--rq-space-6); }
     .ws-section > .rq-heading { margin-bottom: var(--rq-space-3); }
-    .ws-loading, .ws-quiet { color: var(--p-text-secondary-color); }
 
-    .attention-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3);
+    .attention-row { gap: var(--rq-space-2) var(--rq-space-3);
       padding: var(--rq-space-3) var(--rq-space-4); }
     .attention-row + .attention-row { border-top: 1px solid var(--rq-card-border); }
     .attention-icon { display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -291,8 +288,6 @@ const PROJECT_TOOLS: ProjectTool[] = [
     .tone-warning { background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg); }
     .tone-info { background: var(--rq-tag-info-bg); color: var(--rq-tag-info-fg); }
     .attention-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-    .attention-title { font-size: 1.07rem; font-weight: var(--rq-font-weight-bold); }
-    .attention-detail { color: var(--p-text-secondary-color); }
 
     /* Cells share their borders: each draws its right and bottom one, and the card cuts off the outermost. */
     .cell-grid { display: grid; }
@@ -301,19 +296,16 @@ const PROJECT_TOOLS: ProjectTool[] = [
       grid-auto-flow: dense; }
     .cell-grid > li { min-width: 0; margin: 0 -1px -1px 0; border: solid var(--rq-card-border);
       border-width: 0 1px 1px 0; }
-    .cell { display: flex; align-items: center; gap: var(--rq-space-3); box-sizing: border-box;
+    .cell { box-sizing: border-box;
       width: 100%; height: 100%; min-height: 2.75rem; padding: var(--rq-space-2) var(--rq-space-4); border: 0;
       background: none; font: inherit; text-align: left; text-decoration: none; color: var(--p-text-color);
       cursor: pointer; }
     .cell:hover { background: var(--rq-tint-bg); }
-    .cell:focus-visible { outline-offset: -2px; }
-    .cell-icon { flex: none; color: var(--p-text-secondary-color); }
+    .cell-icon { flex: none; color: var(--rq-text-muted-color); }
     .cell-label { flex: 1 1 auto; min-width: 0; }
-    .cell-chevron { flex: none; font-size: 0.75rem; color: var(--p-text-secondary-color); }
+    .cell-chevron { flex: none; font-size: var(--rq-icon-xs); color: var(--rq-text-muted-color); }
     .artifact-count { font-weight: var(--rq-font-weight-semibold); }
     .tool-name, .tool-hint { display: block; }
-    .tool-name { font-weight: var(--rq-font-weight-bold); }
-    .tool-hint { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     /* An open panel takes the whole row under its entry; dense flow keeps the entry beside it in place. */
     .cell-grid > .tool-panel { grid-column: 1 / -1; padding: var(--rq-space-4); background: var(--rq-canvas-bg); }
 

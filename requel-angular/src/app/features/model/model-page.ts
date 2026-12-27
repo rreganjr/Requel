@@ -102,7 +102,7 @@ const DESCRIPTIONS: Readonly<Record<ModelTab, string>> = {
                (click)="model.arriving = null" [attr.data-testid]="'model-tab-' + t.tab">
               {{ t.label }}
               @if (t.count !== null) {
-                <span class="rq-tab-count" [class.to-fix]="t.tab === 'findings' && t.count > 0"
+                <span class="rq-count" [class.to-fix]="t.tab === 'findings' && t.count > 0"
                       [attr.data-testid]="'model-count-' + t.tab">{{ t.count }}</span>
               }
             </a>

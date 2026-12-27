@@ -117,7 +117,7 @@ function detailsOf(s: ScenarioDto): { who: string; name: string; scenarioType: s
                          [projectName]="projectName" entityType="Scenario" [entityId]="scenarioId" testid="scenario-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
                          (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()"
-                         [display]="!isNew()" [tabs]="tabs()" [canEdit]="canEdit()">
+                         [tabs]="tabs()" [canEdit]="canEdit()">
         <!-- #625: opened from a use case, it goes back there. -->
         <ng-container ngProjectAs="[lead]">
           @if (returnLink(); as link) {
@@ -221,13 +221,13 @@ function detailsOf(s: ScenarioDto): { who: string; name: string; scenarioType: s
         </ng-template>
         <ng-template rqEditorTab="details" rqEditorTabFor="edit">
           <section class="rq-panel" aria-labelledby="scenarioDetailsTitle" data-testid="scenario-edit-form">
-            <div class="details-head">
+            <div class="details-head rq-row-wrap rq-between">
               <h2 id="scenarioDetailsTitle" class="rq-subheading">Edit details</h2>
               <!-- #387: disabled while there are unsaved changes. -->
               <app-ai-review-button entityType="Scenario" [entityId]="scenarioId" findingsPlace="under Notes & issues"
                                     [dirty]="hasUnsavedChanges()" />
             </div>
-            <div class="details-body">
+            <div class="rq-form-body">
               <ng-container [ngTemplateOutlet]="detailsFields" [ngTemplateOutletContext]="{ stacked: true }" />
             </div>
           </section>
@@ -305,9 +305,8 @@ function detailsOf(s: ScenarioDto): { who: string; name: string; scenarioType: s
   `,
   styles: [`
     .back-link { margin-bottom: var(--rq-space-3); }
-    .details-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2) var(--rq-space-4);
+    .details-head { gap: var(--rq-space-2) var(--rq-space-4);
       padding: var(--rq-space-3) var(--rq-space-4); border-bottom: 1px solid var(--rq-card-border); }
-    .details-body { container-type: inline-size; padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-4); }
     .details-row { display: grid; grid-template-columns: repeat(2, minmax(0, 20rem)); gap: 0 var(--rq-space-4); }
     .details-name { width: 100%; max-width: 44rem; }
     @container (max-width: 30rem) { .details-row { grid-template-columns: minmax(0, 1fr); } }

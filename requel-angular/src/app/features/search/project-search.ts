@@ -75,17 +75,17 @@ interface SnippetParts { before: string; match: string; after: string }
         <app-loading-state testid="search-loading" />
       } @else if (!errorMessage()) {
         @if (allTotal() > 0) {
-          <nav class="type-filter" aria-label="Filter by type" data-testid="search-type-filter">
+          <nav class="type-filter rq-wrap" aria-label="Filter by type" data-testid="search-type-filter">
             <a [routerLink]="[]" [queryParams]="{ type: null }" queryParamsHandling="merge"
                [attr.aria-current]="type() ? null : 'page'"
-               class="type-chip" [class.active]="!type()" data-testid="search-filter-all">
-              All <span class="chip-count">{{ allTotal() }}</span>
+               class="rq-filter-chip" data-testid="search-filter-all">
+              All <span class="rq-count">{{ allTotal() }}</span>
             </a>
             @for (f of typeCounts(); track f.type) {
               <a [routerLink]="[]" [queryParams]="{ type: f.type }" queryParamsHandling="merge"
                  [attr.aria-current]="type() === f.type ? 'page' : null"
-                 class="type-chip" [class.active]="type() === f.type" [attr.data-testid]="'search-filter-' + f.type">
-                {{ f.label }} <span class="chip-count">{{ f.count }}</span>
+                 class="rq-filter-chip" [attr.data-testid]="'search-filter-' + f.type">
+                {{ f.label }} <span class="rq-count">{{ f.count }}</span>
               </a>
             }
           </nav>
@@ -99,23 +99,23 @@ interface SnippetParts { before: string; match: string; after: string }
                                : 'Nothing in ' + projectName() + ' matches. Try other words.'" />
           </div>
         } @else {
-          <p class="search-summary" data-testid="search-summary">{{ summary() }}</p>
+          <p class="search-summary rq-quiet" data-testid="search-summary">{{ summary() }}</p>
           @for (group of groups(); track group.type) {
             <section class="rq-panel result-group" [attr.aria-labelledby]="'search-group-' + group.type"
                      [attr.data-testid]="'search-group-' + group.type">
               <h2 class="rq-subheading group-title" [id]="'search-group-' + group.type">{{ group.label }}</h2>
-              <ul class="result-list">
+              <ul class="rq-plain-list">
                 @for (r of group.results; track r.entityType + r.id) {
-                  <li class="result" data-testid="search-result">
+                  <li class="result rq-row rq-gap-3" data-testid="search-result">
                     <span class="rq-icon-tile" aria-hidden="true"><i [class]="icons[r.entityType]"></i></span>
                     <div class="result-text">
-                      <div class="result-head">
+                      <div class="result-head rq-row-wrap">
                         @if (routeFor(r); as link) {
                           <a class="rq-item-link" [routerLink]="link" [fragment]="fragmentFor(r)" [queryParams]="notesParamsFor(r)"
                              data-testid="search-result-link"><ng-container [ngTemplateOutlet]="nameOf"
                                [ngTemplateOutletContext]="{ $implicit: r }" /></a>
                         } @else {
-                          <span class="result-name"><ng-container [ngTemplateOutlet]="nameOf"
+                          <span class="rq-item-name"><ng-container [ngTemplateOutlet]="nameOf"
                             [ngTemplateOutletContext]="{ $implicit: r }" /></span>
                         }
                         @if (r.entityType === 'Issue') {
@@ -129,12 +129,12 @@ interface SnippetParts { before: string; match: string; after: string }
                         }
                       </div>
                       @if (r.onEntityName) {
-                        <p class="result-on" data-testid="search-result-on">
+                        <p class="result-on rq-quiet" data-testid="search-result-on">
                           {{ typeName(r.onEntityType) }} · {{ r.onEntityName }}
                         </p>
                       }
                       @if (showsSnippet(r)) {
-                        <p class="result-snippet" data-testid="search-result-snippet">
+                        <p class="result-snippet rq-quiet" data-testid="search-result-snippet">
                           <ng-container [ngTemplateOutlet]="highlighted"
                                         [ngTemplateOutletContext]="{ $implicit: r }" />
                         </p>
@@ -177,29 +177,15 @@ interface SnippetParts { before: string; match: string; after: string }
     :host { display: block; }
     .search-back { margin-bottom: var(--rq-space-3); }
     app-project-search-box { margin-bottom: var(--rq-space-6); max-width: 41rem; }
-    .type-filter { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-bottom: var(--rq-space-4); }
-    .type-chip {
-      display: inline-flex; align-items: center; gap: var(--rq-space-2); min-height: var(--rq-target-comfortable);
-      padding: 0 var(--rq-space-3); border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-md);
-      background: var(--rq-card-bg); color: var(--p-text-color); font-weight: var(--rq-font-weight-semibold);
-      text-decoration: none;
-    }
-    .type-chip:hover { border-color: var(--p-primary-color); }
-    .type-chip.active { border-color: var(--p-primary-color); background: var(--rq-tint-bg); color: var(--p-primary-color); }
-    .chip-count {
-      padding: 0 var(--rq-space-2); border-radius: var(--rq-radius-sm); background: var(--rq-tag-neutral-bg);
-      color: var(--rq-tag-neutral-fg); font-size: var(--rq-font-size-sm);
-    }
-    .search-summary { color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-3); }
+    .type-filter { margin-bottom: var(--rq-space-4); }
+    .search-summary { margin: 0 0 var(--rq-space-3); }
     .result-group + .result-group { margin-top: var(--rq-space-3); }
     .group-title { padding: var(--rq-space-3) var(--rq-space-4); border-bottom: 1px solid var(--rq-card-border); }
-    .result-list { list-style: none; margin: 0; padding: 0; }
-    .result { display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-3) var(--rq-space-4); }
+    .result { padding: var(--rq-space-3) var(--rq-space-4); }
     .result + .result { border-top: 1px solid var(--rq-card-border); }
     .result-text { flex: 1 1 auto; min-width: 0; }
-    .result-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2); }
-    .result-name { font-weight: var(--rq-font-weight-semibold); overflow-wrap: anywhere; }
-    .result-on, .result-snippet { margin: 2px 0 0; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .result-head { gap: var(--rq-space-1) var(--rq-space-2); }
+    .result-on, .result-snippet { margin: 2px 0 0; overflow-wrap: anywhere; }
     .result-open { flex: none; }
     @media (max-width: 767.98px) { .result-open { display: none; } }
     mark { background: var(--rq-highlight-bg); color: var(--rq-highlight-fg); padding: 0 1px; border-radius: 2px; }

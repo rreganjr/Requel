@@ -47,6 +47,7 @@ const MASKED: Readonly<Record<string, { label: string; description?: string }>> 
   selector: 'app-data-handling',
   standalone: true,
   imports: [ErrorStateComponent, LoadingStateComponent, SettingRowComponent],
+  host: { class: 'rq-stack rq-gap-4' },
   template: `
     @switch (loadState()) {
       @case ('failed') {
@@ -62,7 +63,7 @@ const MASKED: Readonly<Record<string, { label: string; description?: string }>> 
                            [on]="external()" [disabled]="!canEdit()" [state]="writes.state(EXTERNAL)"
                            [error]="writes.error(EXTERNAL)" [testid]="'data-handling-toggle-' + EXTERNAL"
                            (toggled)="toggle(EXTERNAL, 'Allow external AI providers', $event)" />
-          <p class="rule" data-testid="data-handling-rule">
+          <p class="rq-panel-strip rq-quiet" data-testid="data-handling-rule">
             @if (external()) {
               Remote AI requests are allowed for {{ projectName() }}, except by a definition set to a local provider only.
             } @else {
@@ -73,9 +74,9 @@ const MASKED: Readonly<Record<string, { label: string; description?: string }>> 
         <section class="rq-panel" aria-labelledby="mask-title">
           <header>
             <h2 id="mask-title" class="rq-heading">Mask sensitive text</h2>
-            <p>These categories are masked before project text goes to a local or external AI provider.</p>
+            <p class="rq-quiet">These categories are masked before project text goes to a local or external AI provider.</p>
           </header>
-          <ul>
+          <ul class="rq-plain-list">
             @for (m of masked(); track m.key) {
               <li><app-setting-row [inputId]="'dh-' + m.id" [label]="m.label" [description]="m.description" [on]="m.on"
                                    [disabled]="!canEdit()" [state]="writes.state(m.key)" [error]="writes.error(m.key)"
@@ -87,13 +88,11 @@ const MASKED: Readonly<Record<string, { label: string; description?: string }>> 
     }
   `,
   styles: [`
-    :host { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: 62rem; }
-    ul { list-style: none; margin: 0; padding: 0; }
-    p { margin: 0; color: var(--p-text-secondary-color); }
+    :host { max-width: 62rem; }
+    p { margin: 0; }
     section > h2, header { padding: var(--rq-space-4); }
     header p { margin-top: var(--rq-space-1); }
     app-setting-row { border-top: 1px solid var(--rq-card-border); }
-    .rule { padding: var(--rq-space-3) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); background: var(--rq-tint-bg); }
   `],
 })
 export class DataHandlingComponent implements OnInit {

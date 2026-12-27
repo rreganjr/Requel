@@ -37,7 +37,7 @@ let nextId = 0;
   imports: [ButtonModule, InputText],
   template: `
     <!-- Enter submits by itself: the form's own way needs the button enabled, which it isn't yet right after a paste. -->
-    <form class="search-box" [class.large]="large()" role="search" [attr.aria-label]="'Search ' + projectName()"
+    <form class="search-box rq-row" [class.large]="large()" role="search" [attr.aria-label]="'Search ' + projectName()"
           (submit)="$event.preventDefault(); submit()">
       <span class="search-input">
         @if (large()) { <i class="pi pi-search search-icon" aria-hidden="true"></i> }
@@ -47,7 +47,7 @@ let nextId = 0;
                (input)="text.set($any($event.target).value)"
                (keydown.enter)="$event.preventDefault(); submit()" />
         @if (large() && text()) {
-          <button type="button" class="search-clear" aria-label="Clear the search text"
+          <button type="button" class="search-clear rq-quiet" aria-label="Clear the search text"
                   data-testid="project-search-clear" (click)="text.set(''); focus()">
             <i class="pi pi-times" aria-hidden="true"></i>
           </button>
@@ -56,25 +56,25 @@ let nextId = 0;
       <p-button type="submit" icon="pi pi-search" [ariaLabel]="'Search'" [disabled]="!searchable()"
                 [label]="large() ? 'Search' : undefined" [severity]="large() ? undefined : 'secondary'"
                 data-testid="project-search-submit" />
-      <span class="search-hint" [id]="hintId" [class.shown]="hintShown()" [attr.aria-hidden]="!hintShown()"
+      <span class="search-hint rq-helper" [id]="hintId" [class.shown]="hintShown()" [attr.aria-hidden]="!hintShown()"
             data-testid="project-search-hint">Type at least {{ minLength }} characters.</span>
     </form>
   `,
   styles: [`
     :host { display: block; }
     /* #609: the hint sits under the input, out of the flow, so showing it moves nothing. */
-    .search-box { position: relative; display: flex; align-items: center; gap: var(--rq-space-2); }
+    .search-box { position: relative; }
     .search-input { position: relative; display: flex; flex: 1 1 14rem; min-width: 10rem; }
     .search-input input { width: 100%; }
     /* The large box has its own icon and clear button (#632). */
     .large input { padding-left: 2.5rem; padding-right: 2.5rem; }
     .large input::-webkit-search-cancel-button { display: none; }
     .search-icon { position: absolute; top: 50%; left: var(--rq-space-3); translate: 0 -50%;
-      color: var(--p-text-secondary-color); }
+      color: var(--rq-text-muted-color); }
     .search-clear { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 2.5rem;
-      height: 100%; border: 0; background: none; color: var(--p-text-secondary-color); cursor: pointer; }
+      height: 100%; border: 0; background: none; cursor: pointer; }
     .search-hint { position: absolute; top: 100%; left: 0; margin-top: 2px; white-space: nowrap;
-      visibility: hidden; color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
+      visibility: hidden; }
     .search-hint.shown { visibility: visible; }
   `],
 })

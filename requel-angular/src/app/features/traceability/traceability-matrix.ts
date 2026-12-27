@@ -77,7 +77,7 @@ import { goalsParams, traceRoute } from './trace-links';
     <ng-template #relationshipsCell let-goal><ng-container *ngTemplateOutlet="refsList; context: { \$implicit: goal.relationships ?? [] }" /></ng-template>
     <ng-template #refsList let-refs>
       @if (refs.length) {
-        <ul class="refs">
+        <ul class="rq-stack rq-gap-1 rq-plain-list">
           @for (ref of refs; track ref.entityType + ref.id) {
             <li>
               @if (ref.entityKey) {
@@ -88,7 +88,7 @@ import { goalsParams, traceRoute } from './trace-links';
           }
         </ul>
       } @else {
-        <span class="none" aria-label="None">&mdash;</span>
+        <span class="rq-quiet" aria-label="None">&mdash;</span>
       }
     </ng-template>
   `,
@@ -96,9 +96,7 @@ import { goalsParams, traceRoute } from './trace-links';
     :host { display: block; }
     .rq-heading { margin: var(--rq-space-2) 0 var(--rq-space-4); }
     .rq-key { margin-right: var(--rq-space-1); }
-    .refs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--rq-space-1); }
     .goal-cell { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
-    .none { color: var(--p-text-secondary-color); }
   `],
 })
 export class TraceabilityMatrixComponent implements OnInit {

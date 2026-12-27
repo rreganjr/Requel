@@ -37,6 +37,7 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
   selector: 'app-scenario-list',
   standalone: true,
   imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Scenarios" layout="open" [fill]="true" [showSearch]="false">
       @if (canEdit()) {
@@ -57,11 +58,6 @@ import { AppDataTableComponent, DataTableColumn, RowAction } from '../../shared/
     </app-list-page>
     <ng-template #reviewCell let-s><app-review-cell [review]="s.review" /></ng-template>
   `,
-  styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-  `]
 })
 export class ScenarioListComponent implements OnInit {
   /** #632: the filter text, sort and page, kept in the URL. */

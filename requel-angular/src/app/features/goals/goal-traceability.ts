@@ -52,7 +52,7 @@ export function referenceType(r: EntityReferenceDto): string {
   imports: [RouterLink, ButtonModule, RelationshipSectionComponent],
   template: `
     <div class="rq-item-sections" data-testid="goal-referenced-by">
-      <div class="actions">
+      <div class="rq-wrap rq-end">
         <a class="p-button p-component p-button-outlined p-button-secondary p-button-sm" [routerLink]="projectTraceability()"
            [queryParams]="goalParams()" data-testid="goal-project-traceability">
           <i class="pi pi-external-link" aria-hidden="true"></i> Project traceability
@@ -71,7 +71,7 @@ export function referenceType(r: EntityReferenceDto): string {
             [removeAriaLabel]="removeLabel" [trackBy]="identity" (remove)="remove.emit($event)" />
         }
       } @else {
-        <p class="rq-panel none" data-testid="goal-referenced-by-empty">
+        <p class="rq-panel none rq-quiet" data-testid="goal-referenced-by-empty">
           No story, use case, actor or stakeholder references this goal yet.
         </p>
       }
@@ -79,8 +79,7 @@ export function referenceType(r: EntityReferenceDto): string {
   `,
   styles: [`
     :host { display: block; }
-    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--rq-space-2); }
-    .none { margin: 0; padding: var(--rq-space-4); color: var(--p-text-muted-color); }
+    .none { margin: 0; padding: var(--rq-space-4); }
   `],
 })
 export class GoalTraceabilityComponent {

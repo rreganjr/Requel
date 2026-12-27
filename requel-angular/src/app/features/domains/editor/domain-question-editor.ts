@@ -62,10 +62,10 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
       <article data-testid="domain-question-editor">
         <a class="rq-action-link" [routerLink]="['/domains', draft.key, 'edit']" [queryParams]="{ tab: 'questions' }" data-testid="draft-question-back">
           <i class="pi pi-arrow-left" aria-hidden="true"></i> {{ store.content()!.name || draft.name }} questions</a>
-        <header class="head">
-          <div class="rq-display">
+        <header class="head rq-row-wrap rq-between">
+          <div>
             <app-page-header title="Edit question" />
-            <p class="rq-display-text">{{ store.content()!.name || draft.name }} version {{ draft.nextVersion }} draft
+            <p class="rq-lead">{{ store.content()!.name || draft.name }} version {{ draft.nextVersion }} draft
               @if (store.dirty()) { <span data-testid="draft-unsaved">· You have unsaved changes.</span> }</p>
           </div>
           @if (question()) {
@@ -111,18 +111,18 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
           } @else {
           <div class="answers">
             <section class="rq-panel list" aria-labelledby="draft-answers-title">
-              <header>
+              <header class="rq-row-wrap rq-between">
                 <h2 id="draft-answers-title" class="rq-subheading">Answers</h2>
                 @if (type() === 'CHOICE') {
                   <p-button label="Add answer" icon="pi pi-plus" size="small" severity="secondary" [outlined]="true" data-testid="draft-answer-add"
                             (onClick)="addAnswer()" />
                 }
               </header>
-              <ul>
+              <ul class="rq-plain-list">
                 @for (option of q.options; track key(option)) {
-                  <li><button type="button" class="pick" [attr.aria-current]="option === answer() ? 'true' : null" (click)="pick(option)"
+                  <li><button type="button" class="pick rq-row rq-between rq-focus-inset" [attr.aria-current]="option === answer() ? 'true' : null" (click)="pick(option)"
                               [attr.data-testid]="'draft-answer-' + ($index + 1)">
-                    <span><strong>{{ option.text || 'No text yet' }}</strong><span class="count">{{ countOf(option) }}</span></span>
+                    <span><strong>{{ option.text || 'No text yet' }}</strong><span class="count rq-helper">{{ countOf(option) }}</span></span>
                     <i class="pi pi-chevron-right" aria-hidden="true"></i>
                   </button></li>
                 }
@@ -131,7 +131,7 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
             @if (answer(); as option) {
               <section class="rq-panel answer" [attr.aria-label]="'The answer ' + (option.text || 'with no text yet')" data-testid="draft-answer-panel">
                 @if (type() === 'CHOICE') {
-                  <div class="words">
+                  <div class="words rq-wrap">
                     <app-field label="Answer" [stacked]="true" [divider]="false">
                       <input appFieldControl pInputText [ngModel]="option.text" (ngModelChange)="changeAnswer({ text: $event })"
                              data-testid="draft-answer-text" />
@@ -139,27 +139,27 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
                     <p-button label="Delete answer" severity="danger" [text]="true" data-testid="draft-answer-delete" (onClick)="removeAnswer(option)" />
                   </div>
                 } @else { <h2 class="rq-heading">{{ option.text }}</h2> }
-                <div class="bar">
-                  <p>Items added when this answer is selected.</p>
-                  <div>
+                <div class="bar rq-row-wrap rq-between">
+                  <p class="rq-quiet">Items added when this answer is selected.</p>
+                  <div class="rq-wrap">
                     <p-button label="Choose from domain" severity="secondary" [outlined]="true" data-testid="draft-answer-choose" (onClick)="picking.set(true)" />
                     <p-button label="Create item" icon="pi pi-plus" severity="secondary" [outlined]="true" data-testid="draft-answer-create"
                               (onClick)="editing.set('new')" />
                   </div>
                 </div>
                 @if (items().length > 0) {
-                  <ul class="items">
+                  <ul class="items rq-plain-list">
                     @for (item of items(); track item.id) {
                       <li><app-domain-draft-item-row [item]="item" removeLabel="Remove" (edit)="editing.set(item)" (remove)="removeItem(item)" /></li>
                     }
                   </ul>
-                } @else { <p class="none">It adds no items.</p> }
-                <div class="bar follow-ups">
-                  <div>
+                } @else { <p class="rq-quiet">It adds no items.</p> }
+                <div class="bar follow-ups rq-row-wrap rq-between">
+                  <div class="rq-wrap">
                     @for (raised of option.questions; track raised.id) {
-                      <p><strong>Follow-up</strong>&ngsp;<a class="rq-item-link" [routerLink]="['/domains', draft.key, 'edit', 'questions', raised.id]"
+                      <p class="rq-quiet"><strong>Follow-up</strong>&ngsp;<a class="rq-item-link" [routerLink]="['/domains', draft.key, 'edit', 'questions', raised.id]"
                                                         [attr.data-testid]="'draft-follow-up-' + raised.id">{{ raised.text || 'A question with no text yet' }}</a></p>
-                    } @empty { <p>It raises no follow-up question.</p> }
+                    } @empty { <p class="rq-quiet">It raises no follow-up question.</p> }
                   </div>
                   <p-button label="Add follow-up" icon="pi pi-plus" severity="secondary" [outlined]="true" data-testid="draft-follow-up-add"
                             (onClick)="raising.set(true)" />
@@ -190,9 +190,8 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
   styles: [`
     article { display: grid; gap: var(--rq-space-4); grid-template-columns: minmax(0, 1fr); }
     p, ul { margin: 0; }
-    ul { padding: 0; list-style: none; }
     article > .rq-action-link { justify-self: start; }
-    .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-3) var(--rq-space-6); }
+    .head { gap: var(--rq-space-3) var(--rq-space-6); }
     .ask { display: grid; grid-template-columns: minmax(0, 3fr) minmax(10rem, 1fr) minmax(8rem, 1fr); gap: 0 var(--rq-space-4); padding: var(--rq-space-2) var(--rq-space-4); }
     .ask input, .ask p-select, .words input { width: 100%; }
     .use { display: grid; gap: var(--rq-space-3); grid-template-columns: minmax(0, 1fr); max-width: 56rem; padding: var(--rq-space-4); }
@@ -200,23 +199,21 @@ import { DomainQuestionTypeDialogComponent } from './domain-question-type-dialog
     .field p-select { width: 100%; }
     .note { padding: var(--rq-space-2) var(--rq-space-3); }
     .answers { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr); align-items: start; gap: var(--rq-space-4); }
-    .list header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4); }
-    .pick { display: flex; justify-content: space-between; align-items: center; gap: var(--rq-space-2); width: 100%; padding: var(--rq-space-3) var(--rq-space-4);
+    .list header { padding: var(--rq-space-3) var(--rq-space-4); }
+    .pick { width: 100%; padding: var(--rq-space-3) var(--rq-space-4);
       border: 0; border-top: 1px solid var(--rq-card-border); background: none; font: inherit; text-align: left; overflow-wrap: anywhere; color: inherit; cursor: pointer; }
     .pick:hover { background: var(--rq-tint-bg); }
-    .pick:focus-visible { outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color); outline-offset: -2px; }
-    .pick .pi { flex: none; font-size: 0.75em; }
+    .pick .pi { flex: none; font-size: var(--rq-icon-xs); }
     .pick[aria-current] { background: var(--rq-tint-bg); box-shadow: inset 3px 0 0 var(--p-primary-color); }
     .pick[aria-current] strong { color: var(--p-primary-color); }
-    .count { display: block; color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
+    .count { display: block; }
     .answer { display: grid; gap: var(--rq-space-3); grid-template-columns: minmax(0, 1fr); padding: var(--rq-space-4); }
-    .words { display: flex; flex-wrap: wrap; align-items: end; gap: 0 var(--rq-space-3); }
+    .words { align-items: end; gap: 0 var(--rq-space-3); }
     .words app-field { flex: 1 1 16rem; }
     .words p-button { padding-bottom: var(--rq-space-3); }
-    .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--rq-space-2) var(--rq-space-4); }
-    .bar > div { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); min-width: 0; overflow-wrap: anywhere; }
+    .bar { gap: var(--rq-space-2) var(--rq-space-4); }
+    .bar > div { min-width: 0; overflow-wrap: anywhere; }
     .follow-ups > div { flex: 1 1 14rem; flex-direction: column; }
-    .bar p, .none { color: var(--p-text-secondary-color); }
     .items { border-bottom: 1px solid var(--rq-card-border); }
     .items li { border-top: 1px solid var(--rq-card-border); }
     @media (max-width: 56rem) {

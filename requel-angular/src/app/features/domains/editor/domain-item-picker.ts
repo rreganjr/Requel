@@ -39,20 +39,20 @@ import { DomainDraftStore } from './domain-draft-store';
     <p-dialog [visible]="true" (visibleChange)="!$event && cancelled.emit()" [modal]="true" [focusOnShow]="true" appendTo="body"
               header="Choose from domain" closeAriaLabel="Close" [style]="{ width: '40rem' }" [breakpoints]="{ '640px': '96vw' }">
       <div class="picker" data-testid="draft-picker">
-        <p>A starter item you choose is no longer given to every project. It's added when this answer is selected.</p>
+        <p class="rq-quiet">A starter item you choose is no longer given to every project. It's added when this answer is selected.</p>
         <input pInputText type="search" placeholder="Filter items" aria-label="Filter items" [ngModel]="filter()"
                (ngModelChange)="filter.set($event)" data-testid="draft-picker-filter" />
         @if (rows().length > 0) {
-          <ul aria-label="Items in the domain">
+          <ul class="rq-plain-list" aria-label="Items in the domain">
             @for (row of rows(); track row.item.id) {
               <li><label>
                 <input type="checkbox" [checked]="chosen().has(row.item.id)" (change)="toggle(row.item)" [attr.data-testid]="'draft-pick-' + row.item.id" />
-                <span class="name">{{ row.name }}</span>
-                <span class="about">{{ row.type }}, {{ row.place }}</span>
+                <span class="name rq-item-name">{{ row.name }}</span>
+                <span class="about rq-helper">{{ row.type }}, {{ row.place }}</span>
               </label></li>
             }
           </ul>
-        } @else { <p role="status">{{ filter().trim() ? 'No items match the filter.' : 'This answer already adds every item the domain has.' }}</p> }
+        } @else { <p class="rq-quiet" role="status">{{ filter().trim() ? 'No items match the filter.' : 'This answer already adds every item the domain has.' }}</p> }
       </div>
       <ng-template #footer>
         <p-button label="Cancel" severity="secondary" [outlined]="true" (onClick)="cancelled.emit()" />
@@ -63,15 +63,13 @@ import { DomainDraftStore } from './domain-draft-store';
   `,
   styles: [`
     .picker { display: grid; gap: var(--rq-space-3); grid-template-columns: minmax(0, 1fr); }
-    p { margin: 0; color: var(--p-text-secondary-color); }
-    ul { max-height: 24rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-md); }
+    p { margin: 0; }
+    ul { max-height: 24rem; overflow-y: auto; border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-md); }
     li + li { border-top: 1px solid var(--rq-card-border); }
     label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--rq-space-1) var(--rq-space-3);
       min-height: 2.75rem; padding: var(--rq-space-2) var(--rq-space-3); overflow-wrap: anywhere; cursor: pointer; }
     label:hover { background: var(--rq-tint-bg); }
     label input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--p-primary-color); }
-    .name { font-weight: var(--rq-font-weight-semibold); }
-    .about { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
     @media (max-width: 40rem) { .about { grid-column: 2; } }
   `],
 })

@@ -26,12 +26,13 @@ import { DomainSummaryDto } from '../../models/domain';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-domain-counts',
   standalone: true,
+  host: { class: 'rq-wrap rq-quiet' },
   template: `
     <span><strong>{{ domain().starterItemCount }}</strong> starter {{ domain().starterItemCount === 1 ? 'item' : 'items' }}</span>
     <span><strong>{{ domain().initialQuestionCount }}</strong> initial {{ domain().initialQuestionCount === 1 ? 'question' : 'questions' }}</span>
   `,
   styles: [`
-    :host { display: flex; flex-wrap: wrap; gap: var(--rq-space-1) var(--rq-space-4); color: var(--p-text-secondary-color); }
+    :host { gap: var(--rq-space-1) var(--rq-space-4); }
     strong { color: var(--p-text-color); }
   `],
 })

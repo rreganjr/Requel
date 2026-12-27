@@ -54,7 +54,7 @@ export interface CopyRequest {
               [modal]="true" [focusOnShow]="false" [dismissableMask]="false" closeAriaLabel="Close" appendTo="body"
               [style]="{ width: '40rem' }" [breakpoints]="{ '42rem': '95vw' }" data-testid="copy-step-dialog" (onShow)="focusName()">
       @if (request(); as r) {
-        <p class="what" data-testid="copy-step-what">
+        <p class="what rq-quiet" data-testid="copy-step-what">
           Replace step {{ r.position }} in <strong>{{ scenarioName() }}</strong> with a new step.
           <strong>{{ othersText() }}</strong> {{ r.others.length === 1 ? 'keeps' : 'keep' }} using the shared step
           <strong>{{ stepName() }}</strong>.
@@ -80,7 +80,7 @@ export interface CopyRequest {
     </p-dialog>
   `,
   styles: [`
-    .what { margin: 0 0 var(--rq-space-3); line-height: 1.6; color: var(--p-text-secondary-color); overflow-wrap: anywhere; }
+    .what { margin: 0 0 var(--rq-space-3); line-height: 1.6; overflow-wrap: anywhere; }
     .what strong { color: var(--p-text-color); }
     .rq-helper { margin: var(--rq-space-2) 0 0; }
   `],

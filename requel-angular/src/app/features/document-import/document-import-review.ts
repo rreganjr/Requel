@@ -92,14 +92,14 @@ export const IMPORT_POLL_MS = 3000;
     ReviewInspectorComponent],
   providers: [ConfirmationService],
   template: `
-    <header class="page-head">
-      <div class="rq-display">
+    <header class="page-head rq-wrap rq-between">
+      <div>
         <app-page-header [title]="session()?.mode === 'MODEL' ? 'Review model' : 'Review requirements'" />
         @if (session(); as s) {
-          <p class="rq-display-text" data-testid="import-origin">{{ s.sourceTitle }} · {{ origin() }}</p>
+          <p class="rq-lead" data-testid="import-origin">{{ s.sourceTitle }} · {{ origin() }}</p>
         }
       </div>
-      <div class="page-actions">
+      <div class="page-actions rq-row-wrap rq-gap-3">
         @if (canEdit() && session() && !result()) {
           <p-button label="Discard" severity="secondary" [text]="true" data-testid="import-discard"
                     (onClick)="confirmDiscard()" />
@@ -114,7 +114,7 @@ export const IMPORT_POLL_MS = 3000;
                       [retryable]="loadFailed()" (retry)="load()" />
 
     @if (result(); as r) {
-      <section class="rq-panel result" data-testid="import-result" aria-labelledby="import-result-title">
+      <section class="rq-panel result rq-stack rq-gap-3" data-testid="import-result" aria-labelledby="import-result-title">
         <h2 #resultHeading class="rq-heading" id="import-result-title" tabindex="-1">
           {{ r.created + r.updated > 0 ? 'Changes applied' : 'Nothing was changed' }}</h2>
         <p data-testid="import-result-counts">{{ resultCounts() }}</p>
@@ -122,7 +122,7 @@ export const IMPORT_POLL_MS = 3000;
           <p><strong>{{ g.label }}:</strong> {{ g.names }}</p>
         }
         @if (resultMessages().length) {
-          <ul class="messages">
+          <ul class="messages rq-plain-list rq-stack">
             @for (c of resultMessages(); track c.id) {
               <li data-testid="import-result-message">
                 <strong>{{ typeName(c.entityType) }} “{{ payload(c).name }}”: {{ outcomeName(c.applyStatus!) }}.</strong>
@@ -137,7 +137,7 @@ export const IMPORT_POLL_MS = 3000;
             left to review or resolve.
           </p>
         }
-        <div class="result-actions">
+        <div class="result-actions rq-wrap">
           @if (r.sessionKept) {
             <p-button label="Continue review" icon="pi pi-arrow-right" data-testid="import-continue"
                       (onClick)="continueReview()" />
@@ -150,14 +150,14 @@ export const IMPORT_POLL_MS = 3000;
       <app-loading-state testid="import-review-loading" />
     } @else if (session(); as s) {
       @if (s.status === 'EXTRACTING') {
-        <p class="rq-panel state" role="status" data-testid="import-extracting">
+        <p class="rq-panel state rq-row rq-gap-3" role="status" data-testid="import-extracting">
           <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
           <span>{{ s.mode === 'MODEL' ? 'Proposing a model from the requirements.'
             : s.mode === 'PROPOSE' ? 'Drafting requirements from the idea.' : 'Reading the document.' }}
             The candidates appear here when the AI assistant is done.</span>
         </p>
       } @else if (s.status === 'FAILED') {
-        <p class="rq-panel state" role="alert" data-testid="import-failed">
+        <p class="rq-panel state rq-row rq-gap-3" role="alert" data-testid="import-failed">
           <i class="pi pi-times-circle" aria-hidden="true"></i>
           <span>The {{ s.mode === 'MODEL' ? 'proposal' : s.mode === 'PROPOSE' ? 'draft' : 'extraction' }} failed:
             {{ s.errorSummary ?? 'no reason given' }}. Discard this import and try again.</span>
@@ -167,13 +167,13 @@ export const IMPORT_POLL_MS = 3000;
           <p class="warning" data-testid="import-warning"><i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ w }}</p>
         }
         @if (s.candidates.length === 0) {
-          <p class="rq-panel state" data-testid="import-empty">The assistant found no requirements in this {{ source() }}.</p>
+          <p class="rq-panel state rq-row rq-gap-3" data-testid="import-empty">The assistant found no requirements in this {{ source() }}.</p>
         } @else {
           <div class="review" [class.detail-open]="detailOpen()">
-            <div class="list-head">
+            <div class="list-head rq-wrap rq-between rq-gap-3">
               <div>
                 <h2 #listHeading class="rq-heading" tabindex="-1">Candidates</h2>
-                <p class="muted" data-testid="import-summary">{{ toReview() }} to review · {{ s.candidates.length }} total</p>
+                <p class="rq-quiet" data-testid="import-summary">{{ toReview() }} to review · {{ s.candidates.length }} total</p>
               </div>
               <p-iconfield class="find">
                 <p-inputicon styleClass="pi pi-search" />
@@ -183,16 +183,16 @@ export const IMPORT_POLL_MS = 3000;
             </div>
             <div class="columns">
               <section class="rq-panel list" aria-label="Candidates">
-                <div class="chips" role="group" aria-label="Show">
+                <div class="chips rq-wrap" role="group" aria-label="Show">
                   @for (f of filters(); track f.key) {
-                    <button type="button" class="chip" [attr.aria-pressed]="filter() === f.key"
+                    <button type="button" class="rq-filter-chip" [attr.aria-pressed]="filter() === f.key"
                             [attr.data-testid]="'import-filter-' + f.key" (click)="filter.set(f.key)">{{ f.label }} {{ f.count }}</button>
                   }
                 </div>
                 @for (g of groups(); track g.type) {
                   <section class="group" [attr.data-testid]="'import-group-' + g.type">
-                    <header class="group-head">
-                      <h3>{{ g.label }} ({{ g.candidates.length }})</h3>
+                    <header class="group-head rq-row-wrap">
+                      <h3 class="rq-label">{{ g.label }} ({{ g.candidates.length }})</h3>
                       @if (editable() && canDecide(g)) {
                         <button type="button" class="rq-action-link" [attr.data-testid]="'import-accept-all-' + g.type"
                                 [attr.aria-label]="'Include all: ' + g.label" (click)="decideAll(g, 'ACCEPTED')">Include all</button>
@@ -200,15 +200,15 @@ export const IMPORT_POLL_MS = 3000;
                                 [attr.aria-label]="'Exclude all: ' + g.label" (click)="decideAll(g, 'REJECTED')">Exclude all</button>
                       }
                     </header>
-                    <ul>
+                    <ul class="rq-plain-list">
                       @for (c of g.candidates; track c.id) {
                         <li>
-                          <button type="button" class="row" [id]="'import-candidate-' + c.id" data-testid="import-candidate"
+                          <button type="button" class="row rq-row rq-gap-3 rq-focus-inset" [id]="'import-candidate-' + c.id" data-testid="import-candidate"
                                   [attr.data-candidate]="c.name" [attr.aria-current]="c.id === selected()?.id ? 'true' : null"
                                   (click)="select(c)">
                             <span class="row-text">
-                              <span class="row-name">{{ payload(c).name }}</span>
-                              <span class="muted">{{ typeName(c.entityType) }} · {{ candidateOrigin(c, s.mode ?? 'EXTRACT') }}</span>
+                              <span class="row-name rq-item-name">{{ payload(c).name }}</span>
+                              <span class="rq-quiet">{{ typeName(c.entityType) }} · {{ candidateOrigin(c, s.mode ?? 'EXTRACT') }}</span>
                             </span>
                             <app-tag [tone]="stateOf(c).tone" [label]="stateOf(c).label" data-testid="import-candidate-decision" />
                             <i class="pi pi-chevron-right" aria-hidden="true"></i>
@@ -230,13 +230,13 @@ export const IMPORT_POLL_MS = 3000;
             </div>
           </div>
           @if (decidable()) {
-            <section class="rq-strip apply-bar" aria-label="Apply changes" data-testid="import-apply-bar">
+            <section class="rq-strip apply-bar rq-row-wrap" aria-label="Apply changes" data-testid="import-apply-bar">
               <app-submit-error class="bar-error" [message]="saveError()" testid="import-save-error" [retryable]="true"
                                 (retry)="retrySave()" />
               <app-submit-error class="bar-error" [message]="applyError()" testid="import-apply-error" />
               <div class="bar-text">
                 <p class="rq-subheading" data-testid="import-apply-preview">{{ preview() }}</p>
-                <p class="muted" data-testid="import-apply-hint">{{ applyHint() }}</p>
+                <p class="rq-quiet" data-testid="import-apply-hint">{{ applyHint() }}</p>
               </div>
               <p class="saved" role="status" data-testid="import-saved">
                 @if (saving() > 0) { Saving… }
@@ -265,50 +265,39 @@ export const IMPORT_POLL_MS = 3000;
   styles: [`
     :host { display: block; }
     p, h3, ul { margin: 0; }
-    ul { padding: 0; list-style: none; }
-    .muted { color: var(--p-text-secondary-color); }
-    .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    .page-head { align-items: flex-end;
       gap: var(--rq-space-3) var(--rq-space-4); margin-bottom: var(--rq-space-6); }
-    .page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); }
     .page-error:has(*) { margin-bottom: var(--rq-space-4); }
-    .state { display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-4); }
+    .state { padding: var(--rq-space-4); }
     .warning { margin-bottom: var(--rq-space-2); }
     .warning + .review { margin-top: var(--rq-space-6); }
 
-    .result { display: flex; flex-direction: column; gap: var(--rq-space-3); padding: var(--rq-space-6);
+    .result { padding: var(--rq-space-6);
       overflow-wrap: anywhere; }
-    .messages { display: flex; flex-direction: column; gap: var(--rq-space-2); }
     .messages li { padding-left: var(--rq-space-3); border-left: 3px solid var(--rq-tag-warning-fg); }
-    .result-actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-top: var(--rq-space-2); }
+    .result-actions { margin-top: var(--rq-space-2); }
 
-    .list-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-      gap: var(--rq-space-3); margin-bottom: var(--rq-space-3); }
+    .list-head { align-items: flex-end;
+      margin-bottom: var(--rq-space-3); }
     .find input { width: 100%; }
     .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; gap: var(--rq-space-4); }
-    .chips { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); padding: var(--rq-space-3) var(--rq-space-4); }
-    .chip { min-height: var(--rq-target-comfortable); padding: 0 var(--rq-space-3); border: 1px solid var(--rq-card-border);
-      border-radius: var(--rq-radius-md); background: var(--rq-card-bg); color: var(--p-text-color); font: inherit;
-      font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); cursor: pointer; }
-    .chip:hover { border-color: var(--p-primary-color); }
-    .chip[aria-pressed='true'] { background: var(--rq-tag-primary-bg); border-color: currentColor; color: var(--rq-tag-primary-fg); }
-    .group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--rq-space-3);
+    .chips { padding: var(--rq-space-3) var(--rq-space-4); }
+    .group-head { gap: 0 var(--rq-space-3);
       padding: var(--rq-space-1) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); background: var(--rq-canvas-bg); }
-    .group-head h3 { margin-right: auto; font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); }
+    .group-head h3 { margin-right: auto; }
     .group-head .rq-action-link { font-size: var(--rq-font-size-sm); }
-    .row { display: flex; align-items: center; gap: var(--rq-space-3); box-sizing: border-box; width: 100%; min-height: 3.25rem;
+    .row { box-sizing: border-box; width: 100%; min-height: 3.25rem;
       padding: var(--rq-space-2) var(--rq-space-4) var(--rq-space-2) calc(var(--rq-space-4) - 3px); border: 0;
       border-top: 1px solid var(--rq-card-border); border-left: 3px solid transparent; background: none; color: var(--p-text-color); font: inherit; text-align: start;
       cursor: pointer; scroll-margin-bottom: 9rem; /* clear of the apply bar */ }
     .row:hover, .row[aria-current] { background: var(--rq-tint-bg); }
-    .row:focus-visible { outline-offset: -2px; }
     .row[aria-current] { border-left-color: var(--p-primary-color); }
     .row[aria-current] .row-name { color: var(--p-primary-color); }
     .row-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
     .row-text > span { display: block; }
-    .row-name { font-weight: var(--rq-font-weight-bold); }
-    .row .pi { flex: none; font-size: 0.75rem; color: var(--p-text-secondary-color); }
+    .row .pi { flex: none; font-size: var(--rq-icon-xs); color: var(--rq-text-muted-color); }
 
-    .apply-bar { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center;
+    .apply-bar { position: sticky; bottom: 0; z-index: 1;
       gap: var(--rq-space-2) var(--rq-space-4); margin-top: var(--rq-space-4); border: 1px solid var(--rq-card-border); }
     .bar-error { flex: 1 1 100%; }
     .bar-error:not(:has(*)) { display: none; }

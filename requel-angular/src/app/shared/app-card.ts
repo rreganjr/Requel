@@ -31,7 +31,7 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
  * component holds no color/radius/shadow literals.
  *
  * API (mirrors `list-page`/`page-header` for consistency):
- * - `title` — optional section heading (an `<h2>`, section-title type role). The
+ * - `title` — optional section heading (an `<h2>`, `rq-subheading`). The
  *   optional card header only renders when a title is set; most cards leave it
  *   empty because the page's single `<h1>` is owned by `page-header` above the
  *   card, avoiding a competing heading. Use `title` only for a genuinely titled
@@ -53,9 +53,9 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
   template: `
     <section class="app-card">
       @if (title) {
-        <header class="app-card-header">
-          <h2 class="rq-section-title app-card-title">{{ title }}</h2>
-          <div class="app-card-actions"><ng-content select="[actions]" /></div>
+        <header class="app-card-header rq-row rq-between rq-gap-4">
+          <h2 class="rq-subheading app-card-title">{{ title }}</h2>
+          <div class="rq-row"><ng-content select="[actions]" /></div>
         </header>
       }
       <div class="app-card-body"><ng-content /></div>
@@ -71,11 +71,9 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
       padding: var(--rq-card-pad);
     }
     .app-card-header {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: var(--rq-space-4); margin-bottom: var(--rq-space-4);
+      margin-bottom: var(--rq-space-4);
     }
     .app-card-title { margin: 0; }
-    .app-card-actions { display: flex; align-items: center; gap: var(--rq-space-2); }
     /* Fill mode (#221): host/card/body flex-column so a scrollable child fills. */
     :host.app-card--fill { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
     :host.app-card--fill .app-card { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }

@@ -53,10 +53,10 @@ export interface SourceItem {
   imports: [RouterLink, DatePipe, FormsModule, SelectModule, PaginatorModule, AppTagComponent],
   template: `
     @if (items().length === 0) {
-      <p class="rq-panel empty" data-testid="source-items-empty">{{ derived()
+      <p class="rq-panel empty rq-quiet" data-testid="source-items-empty">{{ derived()
         ? 'No project items were derived from this source.' : 'No project items cite this source.' }}</p>
     } @else {
-      <div class="bar">
+      <div class="bar rq-row-wrap rq-between rq-quiet">
         <p>{{ derived() ? 'These items were created from this source.' : 'These items refer to this source for context or evidence.' }}</p>
         @if (types().length > 2) {
           <p-select [options]="types()" optionLabel="label" optionValue="value" [ngModel]="type()" (ngModelChange)="showType($event)"
@@ -85,13 +85,13 @@ export interface SourceItem {
                     <th role="rowheader" scope="rowgroup" [attr.rowspan]="item.links.length">
                       @if (item.route; as route) {
                         <a class="rq-item-link" [routerLink]="route" data-testid="source-item-link">{{ item.name }}</a>
-                      } @else { <span class="name" data-testid="source-item-name">{{ item.name }}</span> }
-                      <span class="type">{{ typeName(item.type) }}</span>
+                      } @else { <span class="name rq-item-name" data-testid="source-item-name">{{ item.name }}</span> }
+                      <span class="type rq-quiet">{{ typeName(item.type) }}</span>
                     </th>
                   }
                   <td role="cell" class="fragment" data-testid="source-item-fragment">{{ fragmentOf(link) }}</td>
                   @if (derived()) {
-                    <td role="cell" class="imported"><span class="narrow">Imported </span>{{ (link.ingestedAt | date: 'mediumDate') ?? '—' }}</td>
+                    <td role="cell" class="imported rq-quiet"><span class="narrow">Imported </span>{{ (link.ingestedAt | date: 'mediumDate') ?? '—' }}</td>
                     <td role="cell" class="status" [class.none]="!link.editedSinceIngest && !link.notInLatestSource">
                       @if (link.notInLatestSource) {
                         <app-tag tone="warning" label="Not in latest source" data-testid="source-item-absent" />
@@ -109,7 +109,7 @@ export interface SourceItem {
             </tbody>
           }
         </table>
-        <div class="foot">
+        <div class="foot rq-row-wrap rq-between rq-quiet">
           <span role="status" data-testid="source-items-count">{{ countText() }}</span>
           @if (shown().length > pageSize) {
             <p-paginator [first]="(page() - 1) * pageSize" [rows]="pageSize" [totalRecords]="shown().length"
@@ -122,10 +122,10 @@ export interface SourceItem {
   styles: [`
     :host { display: block; container-type: inline-size; }
     p { margin: 0; }
-    .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2) var(--rq-space-4);
-      min-height: 2.75rem; margin-bottom: var(--rq-space-3); color: var(--p-text-secondary-color); }
+    .bar { gap: var(--rq-space-2) var(--rq-space-4);
+      min-height: 2.75rem; margin-bottom: var(--rq-space-3); }
     .bar p-select { min-width: 11rem; }
-    .empty { padding: var(--rq-space-6) var(--rq-space-4); color: var(--p-text-secondary-color); }
+    .empty { padding: var(--rq-space-6) var(--rq-space-4); }
     table { width: 100%; border-collapse: collapse; }
     th, td { padding: var(--rq-space-3) var(--rq-space-4); text-align: left; vertical-align: top; font-weight: var(--rq-font-weight-normal); }
     thead th { background: var(--rq-tint-bg); font-weight: var(--rq-font-weight-semibold); white-space: nowrap; }
@@ -133,14 +133,12 @@ export interface SourceItem {
     tbody tr:not(.first) > * { padding-top: 0; }
     tbody th { width: 42%; overflow-wrap: anywhere; }
     .fragment { overflow-wrap: anywhere; }
-    .name { font-weight: var(--rq-font-weight-semibold); }
     .type { display: block; margin-top: 2px; }
-    .type, .imported { color: var(--p-text-secondary-color); }
     .imported { white-space: nowrap; }
     .status app-tag { margin-right: var(--rq-space-1); }
     .narrow { display: none; }
-    .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2); min-height: 2.75rem;
-      padding: 0 var(--rq-space-4); border-top: 1px solid var(--rq-card-border); color: var(--p-text-secondary-color); }
+    .foot { min-height: 2.75rem;
+      padding: 0 var(--rq-space-4); border-top: 1px solid var(--rq-card-border); }
     @container (max-width: 40rem) {
       thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
       table, tbody, tr, tbody th, td { display: block; width: auto; }

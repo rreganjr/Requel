@@ -61,60 +61,60 @@ export interface EditDraft {
       <form (ngSubmit)="submit()" data-testid="import-edit-dialog">
         <app-submit-error [message]="missing() ?? error()" testid="import-edit-error" />
         @if (type !== 'ModelRelationship') {
-          <div class="field">
-            <label for="import-edit-name">Name</label>
+          <div class="field rq-stack rq-gap-1">
+            <label class="rq-label" for="import-edit-name">Name</label>
             <input id="import-edit-name" name="name" pInputText [(ngModel)]="d.name" maxlength="255"
                    data-testid="import-edit-name" />
           </div>
         }
-        <div class="field">
-          <label for="import-edit-text">{{ type === 'Actor' || model() ? 'Description' : 'Text' }}</label>
+        <div class="field rq-stack rq-gap-1">
+          <label class="rq-label" for="import-edit-text">{{ type === 'Actor' || model() ? 'Description' : 'Text' }}</label>
           <textarea id="import-edit-text" name="text" pTextarea rows="4" [(ngModel)]="d.text"
                     data-testid="import-edit-text"></textarea>
         </div>
         @if (type === 'UseCase' || type === 'Story') {
-          <div class="field">
-            <label for="import-edit-actor">Primary actor</label>
+          <div class="field rq-stack rq-gap-1">
+            <label class="rq-label" for="import-edit-actor">Primary actor</label>
             <input id="import-edit-actor" name="primaryActor" pInputText [(ngModel)]="d.primaryActor"
                    data-testid="import-edit-actor" />
           </div>
         }
         @if (type === 'SolutionElement' && container()) {
-          <div class="field">
-            <label for="import-edit-parent">System</label>
+          <div class="field rq-stack rq-gap-1">
+            <label class="rq-label" for="import-edit-parent">System</label>
             <input id="import-edit-parent" name="parent" pInputText [(ngModel)]="d.parent"
                    data-testid="import-edit-parent" />
           </div>
         }
         @if (model()) {
-          <div class="field">
-            <label for="import-edit-technology">Technology</label>
+          <div class="field rq-stack rq-gap-1">
+            <label class="rq-label" for="import-edit-technology">Technology</label>
             <input id="import-edit-technology" name="technology" pInputText [(ngModel)]="d.technology"
                    maxlength="255" data-testid="import-edit-technology" />
           </div>
         }
         @if (type === 'SolutionElement' && !container()) {
-          <div class="field checkbox">
+          <div class="field checkbox rq-stack rq-gap-1">
             <p-checkbox inputId="import-edit-external" name="external" [binary]="true" [(ngModel)]="d.external"
                         data-testid="import-edit-external" />
             <label for="import-edit-external">External: a system the solution uses but doesn't build</label>
           </div>
         }
         @if (type === 'ModelRelationship') {
-          <div class="field">
-            <label for="import-edit-use-cases">Use cases it realizes, comma separated</label>
+          <div class="field rq-stack rq-gap-1">
+            <label class="rq-label" for="import-edit-use-cases">Use cases it realizes, comma separated</label>
             <input id="import-edit-use-cases" name="useCases" pInputText [(ngModel)]="d.useCases"
                    data-testid="import-edit-use-cases" />
           </div>
         }
         @if (type === 'UseCase') {
-          <div class="field">
-            <label for="import-edit-steps">Steps, one per line</label>
+          <div class="field rq-stack rq-gap-1">
+            <label class="rq-label" for="import-edit-steps">Steps, one per line</label>
             <textarea id="import-edit-steps" name="steps" pTextarea rows="6" [(ngModel)]="d.steps"
                       data-testid="import-edit-steps"></textarea>
           </div>
         }
-        <div class="dialog-actions">
+        <div class="rq-row rq-end">
           <p-button label="Cancel" [text]="true" type="button" (onClick)="closed.emit()" />
           <p-button label="Save and include" type="submit" [loading]="saving()" data-testid="import-edit-save" />
         </div>
@@ -122,11 +122,8 @@ export interface EditDraft {
     </p-dialog>
   `,
   styles: [`
-    .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-3); }
-    .field label { font-weight: var(--rq-font-weight-semibold); }
+    .field { margin-bottom: var(--rq-space-3); }
     .field.checkbox { flex-direction: row; align-items: center; gap: var(--rq-space-2); }
-    .field.checkbox label { font-weight: normal; }
-    .dialog-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); }
   `],
 })
 export class ReviewEditDialogComponent {

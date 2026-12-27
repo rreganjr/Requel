@@ -71,12 +71,12 @@ interface AppliedRow extends ProjectDomainDto {
         <section aria-labelledby="applied-title">
           <h2 id="applied-title" class="rq-heading">Added to this project</h2>
           @if (applied().length > 0) {
-            <ul class="rq-panel">
+            <ul class="rq-panel rq-plain-list">
               @for (d of applied(); track d.key) {
-                <li class="row" [attr.data-testid]="'project-domain-' + d.key">
+                <li class="row rq-row-wrap rq-gap-3" [attr.data-testid]="'project-domain-' + d.key">
                   <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-box"></i></span>
-                  <div class="text">
-                    <div class="name">
+                  <div class="text rq-stack rq-gap-1">
+                    <div class="name rq-row-wrap">
                       @if (d.loadedVersion !== null) {
                         <a class="rq-item-link" [routerLink]="['/projects', projectName(), 'domains', d.key]">{{ d.name }}</a>
                       } @else { <strong>{{ d.name }}</strong> }
@@ -86,8 +86,8 @@ interface AppliedRow extends ProjectDomainDto {
                                  [attr.data-testid]="'project-domain-available-' + d.key" />
                       }
                     </div>
-                    @if (d.description) { <p>{{ d.description }}</p> }
-                    @if (d.problem) { <p [attr.data-testid]="'project-domain-problem-' + d.key">{{ d.problem }}</p> }
+                    @if (d.description) { <p class="rq-quiet">{{ d.description }}</p> }
+                    @if (d.problem) { <p class="rq-quiet" [attr.data-testid]="'project-domain-problem-' + d.key">{{ d.problem }}</p> }
                   </div>
                   @if (d.newer && !d.hidden && canAdd()) {
                     <p-button label="Review update" icon="pi pi-arrow-right" iconPos="right" [outlined]="true"
@@ -97,18 +97,18 @@ interface AppliedRow extends ProjectDomainDto {
                 </li>
               }
             </ul>
-          } @else { <p class="none" data-testid="project-domains-none">No domains have been added.</p> }
+          } @else { <p class="rq-quiet" data-testid="project-domains-none">No domains have been added.</p> }
         </section>
         <section aria-labelledby="available-title">
           <h2 id="available-title" class="rq-heading">Available to add</h2>
           @if (available().length > 0) {
-            <ul class="rq-panel">
+            <ul class="rq-panel rq-plain-list">
               @for (d of available(); track d.key) {
-                <li class="row" [attr.data-testid]="'project-domain-' + d.key">
+                <li class="row rq-row-wrap rq-gap-3" [attr.data-testid]="'project-domain-' + d.key">
                   <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-box"></i></span>
-                  <div class="text">
-                    <div class="name"><strong>{{ d.name }}</strong> <app-tag tone="neutral" [label]="'Version ' + d.version" /></div>
-                    @if (d.description) { <p>{{ d.description }}</p> }
+                  <div class="text rq-stack rq-gap-1">
+                    <div class="name rq-row-wrap"><strong>{{ d.name }}</strong> <app-tag tone="neutral" [label]="'Version ' + d.version" /></div>
+                    @if (d.description) { <p class="rq-quiet">{{ d.description }}</p> }
                     <app-domain-counts [domain]="d" />
                   </div>
                   <a class="p-button p-button-outlined" [routerLink]="['/projects', projectName(), 'domains', d.key]"
@@ -119,7 +119,7 @@ interface AppliedRow extends ProjectDomainDto {
               }
             </ul>
           } @else {
-            <p class="none" data-testid="project-domains-none-available">{{ applied().length > 0
+            <p class="rq-quiet" data-testid="project-domains-none-available">{{ applied().length > 0
               ? 'There are no other domains on this server.' : 'This server has no domains to add.' }}</p>
           }
         </section>
@@ -131,15 +131,13 @@ interface AppliedRow extends ProjectDomainDto {
   `,
   styles: [`
     p, ul { margin: 0; }
-    ul { padding: 0; list-style: none; }
     .back { margin-bottom: var(--rq-space-3); }
     section { margin-bottom: var(--rq-space-6); }
     section > .rq-heading { margin-bottom: var(--rq-space-3); }
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-4); }
+    .row { padding: var(--rq-space-4); }
     .row + .row { border-top: 1px solid var(--rq-card-border); }
-    .text { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: var(--rq-space-1); overflow-wrap: anywhere; }
-    .text p, .none { color: var(--p-text-secondary-color); }
-    .name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2); }
+    .text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+    .name { gap: var(--rq-space-1) var(--rq-space-2); }
   `],
 })
 export class ProjectDomainsComponent {

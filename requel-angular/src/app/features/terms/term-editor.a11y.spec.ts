@@ -24,7 +24,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
  *
  * The `app-annotations-section` heading-order violation these specs first surfaced is
  * fixed at source instead: its `<h3>Annotations</h3>` is now an
- * `<h2 class="rq-section-title">`, matching the section headings #158 standardised.
+ * `<h2 class="rq-subheading">`, matching the section headings #158 standardised.
  */
 const EXCLUDE = ['p-confirmdialog'];
 

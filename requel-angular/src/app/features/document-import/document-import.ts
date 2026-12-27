@@ -87,7 +87,7 @@ export function sessionWaiting(s: ImportSessionDto): string {
     StagedFileComponent, ButtonModule, InputTextModule, TextareaModule, FormsModule, DatePipe, DecimalPipe, RouterLink],
   template: `
     <app-list-page layout="open" title="Import requirements" [showSearch]="false">
-      <div class="import-page">
+      <div class="import-page rq-stack rq-gap-4">
         <app-submit-error [message]="errorMessage()" testid="import-error" [retryable]="loadFailed()" (retry)="load()" />
         @if (loading()) {
           <app-loading-state testid="import-loading" />
@@ -96,11 +96,11 @@ export function sessionWaiting(s: ImportSessionDto): string {
             @if (waiting().length > 0) {
               <section class="rq-strip" aria-labelledby="import-waiting-title" data-testid="import-waiting">
                 <h2 id="import-waiting-title" class="rq-subheading">Continue a review</h2>
-                <ul>
+                <ul class="rq-plain-list">
                   @for (s of waiting(); track s.id) {
-                    <li class="session" data-testid="import-session-row">
+                    <li class="session rq-row-wrap" data-testid="import-session-row">
                       <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-inbox"></i></span>
-                      <p class="session-text">
+                      <p class="session-text rq-quiet">
                         <strong>{{ s.sourceTitle }}</strong> ·
                         <span [attr.data-testid]="kindTestid(s)">{{ kind(s) }}</span> ·
                         <span [class.failed]="s.status === 'FAILED'" data-testid="import-session-waiting">{{ waitingFor(s) }}</span>
@@ -116,9 +116,9 @@ export function sessionWaiting(s: ImportSessionDto): string {
               </section>
             }
             @if (settled().length > 0) {
-              <section class="settled" aria-labelledby="import-settled-title" data-testid="import-settled">
-                <h2 id="import-settled-title">Nothing left to do</h2>
-                <ul>
+              <section class="settled rq-helper" aria-labelledby="import-settled-title" data-testid="import-settled">
+                <h2 class="rq-label" id="import-settled-title">Nothing left to do</h2>
+                <ul class="rq-plain-list">
                   @for (s of settled(); track s.id) {
                     <li data-testid="import-session-row">
                       <a class="rq-item-link" [routerLink]="['/projects', projectName, 'imports', s.id]"
@@ -132,7 +132,7 @@ export function sessionWaiting(s: ImportSessionDto): string {
             }
           </div>
         } @else if (!loadFailed()) {
-          <p class="hint" data-testid="import-none">No imports in progress.</p>
+          <p class="rq-quiet" data-testid="import-none">No imports in progress.</p>
         }
 
         @if (canEdit()) {
@@ -145,34 +145,34 @@ export function sessionWaiting(s: ImportSessionDto): string {
             <div role="tabpanel" [id]="modeTabs.panelId" [attr.aria-labelledby]="modeTabs.tabId(mode())">
               @if (availability(); as a) {
                 @if (!a.available) {
-                  <p class="start-body" role="status" data-testid="import-unavailable">{{ a.reason }}</p>
+                  <p class="start-body rq-stack rq-gap-4" role="status" data-testid="import-unavailable">{{ a.reason }}</p>
                 } @else if (mode() === 'PROPOSE') {
                   <form (ngSubmit)="startIdea()" data-testid="idea-start-form">
-                    <div class="start-body">
+                    <div class="start-body rq-stack rq-gap-4">
                       <app-submit-error [message]="startError()" testid="import-start-error" />
-                      <div class="field">
-                        <label for="idea-text">Your idea</label>
+                      <div class="rq-stack rq-gap-1">
+                        <label class="rq-label" for="idea-text">Your idea</label>
                         <textarea id="idea-text" name="idea" pTextarea rows="6" [(ngModel)]="idea"
                                   aria-describedby="idea-text-hint" data-testid="idea-text"></textarea>
-                        <small id="idea-text-hint" class="hint">Describe who it's for, what they need to do, and why.
+                        <small id="idea-text-hint" class="rq-quiet">Describe who it's for, what they need to do, and why.
                           Up to {{ a.maxTextChars | number }} characters.</small>
                       </div>
-                      <div class="field">
-                        <span class="label-row"><label for="idea-title">Source title</label>
+                      <div class="rq-stack rq-gap-1">
+                        <span class="rq-row"><label class="rq-label" for="idea-title">Source title</label>
                           <span class="optional">Optional</span></span>
                         <input id="idea-title" name="title" pInputText [(ngModel)]="ideaSourceTitle" maxlength="255"
                                data-testid="idea-title" placeholder="Use the first line of the idea" />
                       </div>
                     </div>
-                    <div class="start-foot">
-                      <p>You'll review suggestions and the assumptions behind them before applying them.</p>
+                    <div class="start-foot rq-row-wrap rq-between rq-gap-3">
+                      <p class="rq-quiet">You'll review suggestions and the assumptions behind them before applying them.</p>
                       <p-button label="Draft requirements" icon="pi pi-arrow-right" type="submit"
                                 [loading]="starting()" data-testid="idea-start" />
                     </div>
                   </form>
                 } @else {
                   <form (ngSubmit)="startDocument()" data-testid="import-start-form">
-                    <div class="start-body">
+                    <div class="start-body rq-stack rq-gap-4">
                       <app-submit-error [message]="startError()" testid="import-start-error" />
                       <app-choice-cards legend="Where the document comes from" [options]="documentSources" [across]="true"
                                         [value]="documentSource()" (valueChange)="setDocumentSource($event)" />
@@ -180,31 +180,31 @@ export function sessionWaiting(s: ImportSessionDto): string {
                         <app-staged-file [file]="file()" note="Ready to extract" [limits]="limits(a)"
                                          [accept]="acceptFor(a.mediaTypes)" buttonTestid="import-upload"
                                          inputTestid="import-file" (fileSelected)="stageFile($event)" />
-                        <div class="field">
-                          <label for="import-file-title">Source title</label>
+                        <div class="rq-stack rq-gap-1">
+                          <label class="rq-label" for="import-file-title">Source title</label>
                           <input id="import-file-title" name="fileTitle" pInputText maxlength="255"
                                  [ngModel]="fileTitle()" (ngModelChange)="editedFileTitle.set($event)"
                                  aria-describedby="import-file-title-hint" data-testid="import-title" />
-                          <small id="import-file-title-hint" class="hint">{{ revisionHint }}</small>
+                          <small id="import-file-title-hint" class="rq-quiet">{{ revisionHint }}</small>
                         </div>
                       } @else {
-                        <div class="field">
-                          <label for="import-text-title">Source title</label>
+                        <div class="rq-stack rq-gap-1">
+                          <label class="rq-label" for="import-text-title">Source title</label>
                           <input id="import-text-title" name="textTitle" pInputText maxlength="255" [(ngModel)]="textTitle"
                                  aria-describedby="import-text-title-hint" data-testid="import-title" />
-                          <small id="import-text-title-hint" class="hint">{{ revisionHint }}</small>
+                          <small id="import-text-title-hint" class="rq-quiet">{{ revisionHint }}</small>
                         </div>
-                        <div class="field">
-                          <label for="import-text">Document text</label>
+                        <div class="rq-stack rq-gap-1">
+                          <label class="rq-label" for="import-text">Document text</label>
                           <textarea id="import-text" name="text" pTextarea rows="10" [(ngModel)]="text"
                                     aria-describedby="import-text-hint" data-testid="import-text"></textarea>
-                          <small id="import-text-hint" class="hint">Up to {{ a.maxTextChars | number }} characters.
+                          <small id="import-text-hint" class="rq-quiet">Up to {{ a.maxTextChars | number }} characters.
                             Markdown headings help split a long document.</small>
                         </div>
                       }
                     </div>
-                    <div class="start-foot">
-                      <p>{{ documentSource() === 'upload'
+                    <div class="start-foot rq-row-wrap rq-between rq-gap-3">
+                      <p class="rq-quiet">{{ documentSource() === 'upload'
                         ? 'File selection prepares the source. Extraction starts when you continue.'
                         : 'Extraction starts when you continue.' }}</p>
                       <p-button label="Extract requirements" icon="pi pi-arrow-right" type="submit"
@@ -216,38 +216,32 @@ export function sessionWaiting(s: ImportSessionDto): string {
             </div>
           </section>
         } @else if (permissionsLoaded()) {
-          <p class="hint" data-testid="import-read-only">Starting an import needs permission to edit the project.</p>
+          <p class="rq-quiet" data-testid="import-read-only">Starting an import needs permission to edit the project.</p>
         }
       </div>
     </app-list-page>
   `,
   styles: [`
     :host { display: block; }
-    ul { list-style: none; margin: 0; padding: 0; }
     p { margin: 0; }
-    .import-page { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: 66rem; }
-    .hint { color: var(--p-text-secondary-color); }
+    .import-page { max-width: 66rem; }
 
-    .session { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2) var(--rq-space-3);
+    .session { gap: var(--rq-space-2) var(--rq-space-3);
       padding: var(--rq-space-2) 0; }
     .session + .session { border-top: 1px solid var(--rq-card-border); }
-    .session-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; color: var(--p-text-secondary-color); }
+    .session-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
     .session-text strong { color: var(--p-text-color); }
     .failed { color: var(--rq-tag-danger-fg); }
-    .settled { margin-top: var(--rq-space-3); color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
-    .settled h2 { margin: 0 0 var(--rq-space-1); font-size: inherit; font-weight: var(--rq-font-weight-semibold); }
+    .settled { margin-top: var(--rq-space-3); }
+    .settled h2 { margin: 0 0 var(--rq-space-1); }
 
     .start-head { padding: var(--rq-space-4) var(--rq-space-6) 0; }
     .start-head app-icon-tabs { margin-top: var(--rq-space-2); }
-    .start-body { display: flex; flex-direction: column; gap: var(--rq-space-4); padding: var(--rq-space-4) var(--rq-space-6); }
-    .field { display: flex; flex-direction: column; gap: var(--rq-space-1); }
-    .field label { font-weight: var(--rq-font-weight-semibold); }
-    .label-row { display: flex; align-items: center; gap: var(--rq-space-2); }
+    .start-body { padding: var(--rq-space-4) var(--rq-space-6); }
     .optional { padding: 0.1rem 0.45rem; border-radius: var(--rq-radius-md); background: var(--rq-tag-neutral-bg);
       color: var(--rq-tag-neutral-fg); font-size: var(--rq-font-size-xs); font-weight: var(--rq-font-weight-semibold); }
-    .start-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: var(--rq-space-3); padding: var(--rq-space-4) var(--rq-space-6); border-top: 1px solid var(--rq-card-border); }
-    .start-foot p { flex: 1 1 16rem; color: var(--p-text-secondary-color); }
+    .start-foot { padding: var(--rq-space-4) var(--rq-space-6); border-top: 1px solid var(--rq-card-border); }
+    .start-foot p { flex: 1 1 16rem; }
     @media (max-width: 40rem) {
       .start-head { padding-inline: var(--rq-space-4); }
       .start-body, .start-foot { padding: var(--rq-space-4); }

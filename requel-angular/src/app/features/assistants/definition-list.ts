@@ -84,7 +84,7 @@ type DefinitionRow = ProjectDefinitionDto & {
     </app-data-table>
 
     <ng-template #sourceCell let-d>
-      <span [attr.data-testid]="'definition-source-' + d.key"><strong>{{ d.from }}</strong>&ngsp;<span class="version">v{{ d.version }}</span></span>
+      <span [attr.data-testid]="'definition-source-' + d.key"><strong>{{ d.from }}</strong>&ngsp;<span class="version rq-quiet">v{{ d.version }}</span></span>
       @if (d.note) { <span class="newer" [attr.data-testid]="'definition-newer-' + d.key">{{ d.note }}</span> }
     </ng-template>
     <ng-template #statusCell let-d>
@@ -95,7 +95,7 @@ type DefinitionRow = ProjectDefinitionDto & {
     :host { display: block; }
     .kinds { min-width: 13rem; }
     app-submit-error:has(*) { margin-bottom: var(--rq-space-4); }
-    .version { display: block; color: var(--p-text-secondary-color); }
+    .version { display: block; }
     .newer { display: block; color: var(--rq-tag-warning-fg); }
     a.p-button { white-space: nowrap; }
   `],

@@ -80,7 +80,7 @@ export type AssistantsTab = 'checks' | 'definitions' | 'data-handling';
           @if (canManageDefinitions()) {
             <app-definition-list [scope]="{ kind: 'project', name }" />
           } @else if (permissionsLoaded()) {
-            <p class="quiet" data-testid="definitions-forbidden">
+            <p class="rq-quiet" data-testid="definitions-forbidden">
               You don't have permission to manage AI definitions in this project.
             </p>
           }
@@ -92,7 +92,6 @@ export type AssistantsTab = 'checks' | 'definitions' | 'data-handling';
     :host { display: block; }
     .back { margin-bottom: var(--rq-space-3); }
     .rq-tabs { margin-top: 0; }
-    .quiet { color: var(--p-text-secondary-color); }
   `],
 })
 export class AssistantsPageComponent implements OnInit {

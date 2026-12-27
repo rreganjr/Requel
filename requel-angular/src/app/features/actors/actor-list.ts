@@ -39,6 +39,7 @@ interface ActorRow extends ActorDto { usedIn: number; usage: string }
   selector: 'app-actor-list',
   standalone: true,
   imports: [ListPageComponent, ReviewCellComponent, ReviewFilterComponent, AppDataTableComponent, ButtonModule, RouterLink],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Actors" layout="open" [fill]="true" [showSearch]="false">
       @if (canEdit()) {
@@ -70,12 +71,9 @@ interface ActorRow extends ActorDto { usedIn: number; usage: string }
     <ng-template #reviewCell let-a><app-review-cell [review]="a.review" /></ng-template>
   `,
   styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     app-data-table { container-type: inline-size; }
     .usage { white-space: nowrap; }
-    .unused { color: var(--p-text-muted-color); }
+    .unused { color: var(--rq-text-muted-color); }
     .open { white-space: nowrap; }
     /* The arrow alone, once the words would be cut off. */
     @container (max-width: 64rem) {

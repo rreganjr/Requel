@@ -93,8 +93,8 @@ export interface IgnoredFindingRow extends IgnoredFindingDto {
     </app-data-table>
 
     <ng-template #wordingCell let-f>
-      @if (f.wording) { <span class="wording" [attr.data-testid]="testid() + '-subject'">{{ f.wording }}</span> }
-      @else { <span class="quiet" [attr.data-testid]="testid() + '-subject'">Not recorded</span> }
+      @if (f.wording) { <span class="wording rq-item-name" [attr.data-testid]="testid() + '-subject'">{{ f.wording }}</span> }
+      @else { <span class="rq-quiet" [attr.data-testid]="testid() + '-subject'">Not recorded</span> }
     </ng-template>
     <ng-template #typeCell let-f><app-tag tone="neutral" [label]="f.typeName" /></ng-template>
     <ng-template #itemCell let-f>
@@ -105,10 +105,10 @@ export interface IgnoredFindingRow extends IgnoredFindingDto {
         } @else {
           <span [attr.data-testid]="testid() + '-entity'">{{ f.item }}</span>
         }
-        <span class="quiet" [attr.data-testid]="testid() + '-place'">{{ f.place }}</span>
+        <span class="rq-quiet" [attr.data-testid]="testid() + '-place'">{{ f.place }}</span>
         <!-- On a narrow page, in place of their columns. -->
-        <span class="quiet folded">{{ f.typeName }}@if (f.createdBy) {, ignored by {{ f.createdBy }}}</span>
-        @if (f.projectWide) { <span class="quiet" [attr.data-testid]="testid() + '-scope'">Ignored in the whole project</span> }
+        <span class="folded rq-quiet">{{ f.typeName }}@if (f.createdBy) {, ignored by {{ f.createdBy }}}</span>
+        @if (f.projectWide) { <span class="rq-quiet" [attr.data-testid]="testid() + '-scope'">Ignored in the whole project</span> }
       </div>
     </ng-template>
     <ng-template #byCell let-f>{{ f.createdBy || '—' }}</ng-template>
@@ -116,11 +116,9 @@ export interface IgnoredFindingRow extends IgnoredFindingDto {
   `,
   styles: [`
     .types { min-width: 11rem; }
-    .wording { font-weight: var(--rq-font-weight-semibold); }
     .wording, .item { overflow-wrap: anywhere; }
     .item { min-width: 10rem; }
     .item > span { display: block; }
-    .quiet { color: var(--p-text-secondary-color); }
     .item > .folded { display: none; }
     :host ::ng-deep .dt-actions-col .p-button-label { white-space: nowrap; }
     /* A narrow page keeps what was ignored, where, and the button, which is its icon there. */

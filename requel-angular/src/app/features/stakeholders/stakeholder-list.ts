@@ -48,6 +48,7 @@ type TypeFilter = 'all' | 'user' | 'no-account';
   selector: 'app-stakeholder-list',
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, ButtonModule, DialogModule, SelectButtonModule, FormsModule, RouterLink],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Stakeholders" layout="open" [fill]="true" [showSearch]="false">
       @if (canEdit()) {
@@ -79,16 +80,16 @@ type TypeFilter = 'all' | 'user' | 'no-account';
               [dismissableMask]="true" closeAriaLabel="Close" [style]="{ width: '40rem' }" [breakpoints]="{ '720px': '95vw' }"
               data-testid="stakeholder-add-dialog">
       <div class="choices">
-        <button type="button" class="choice" data-testid="stakeholder-add-user" (click)="add('new-user')">
+        <button type="button" class="choice rq-row rq-gap-3" data-testid="stakeholder-add-user" (click)="add('new-user')">
           <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-user-plus"></i></span>
-          <span class="choice-text"><span class="choice-name">Add a project user</span>
-            <span class="choice-hint">Choose an existing Requel user and set their team and project permissions.</span></span>
+          <span class="choice-text"><span class="choice-name rq-item-name">Add a project user</span>
+            <span class="choice-hint rq-quiet">Choose an existing Requel user and set their team and project permissions.</span></span>
           <i class="pi pi-chevron-right" aria-hidden="true"></i>
         </button>
-        <button type="button" class="choice" data-testid="stakeholder-add-no-account" (click)="add('new-nonuser')">
+        <button type="button" class="choice rq-row rq-gap-3" data-testid="stakeholder-add-no-account" (click)="add('new-nonuser')">
           <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-users"></i></span>
-          <span class="choice-text"><span class="choice-name">Add without a linked account</span>
-            <span class="choice-hint">Record the interests and goals of a person or group.</span></span>
+          <span class="choice-text"><span class="choice-name rq-item-name">Add without a linked account</span>
+            <span class="choice-hint rq-quiet">Record the interests and goals of a person or group.</span></span>
           <i class="pi pi-chevron-right" aria-hidden="true"></i>
         </button>
       </div>
@@ -98,11 +99,8 @@ type TypeFilter = 'all' | 'user' | 'no-account';
     <ng-template #teamCell let-s>{{ s.team || '—' }}</ng-template>
   `,
   styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     /* The default grey is under AA on the filter's own background. */
-    .types { --p-togglebutton-color: var(--p-text-secondary-color); }
+    .types { --p-togglebutton-color: var(--rq-text-muted-color); }
     app-data-table { container-type: inline-size; }
     .open { white-space: nowrap; }
     /* The arrow alone, once the words would be cut off. */
@@ -111,15 +109,13 @@ type TypeFilter = 'all' | 'user' | 'no-account';
       .open-text { display: none; }
     }
     .choices { display: grid; gap: var(--rq-space-3); }
-    .choice { display: flex; align-items: center; gap: var(--rq-space-3); width: 100%; padding: var(--rq-space-3) var(--rq-space-4);
+    .choice { width: 100%; padding: var(--rq-space-3) var(--rq-space-4);
       border: 1px solid var(--rq-card-border); border-radius: var(--rq-radius-lg); background: var(--rq-card-bg);
       font: inherit; text-align: left; color: inherit; cursor: pointer; }
     .choice:hover { background: var(--rq-tint-bg); }
     .choice > .pi { color: var(--p-primary-color); }
     .choice-text { flex: 1; min-width: 0; }
     .choice-name, .choice-hint { display: block; }
-    .choice-name { font-size: var(--rq-font-size-lg); font-weight: var(--rq-font-weight-bold); }
-    .choice-hint { color: var(--p-text-secondary-color); }
   `]
 })
 export class StakeholderListComponent implements OnInit {

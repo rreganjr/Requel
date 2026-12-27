@@ -48,18 +48,18 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
   template: `
     <!-- Cell templates for the token table's columns (static, so the columns can be built in ngOnInit). -->
     <ng-template #statusCell let-t>
-      <span class="status status-{{ t.status.toLowerCase() }}">{{ t.status }}</span>
+      <span class="rq-label status-{{ t.status.toLowerCase() }}">{{ t.status }}</span>
     </ng-template>
     <ng-template #createdCell let-t>{{ t.createdAt | date:'short' }}</ng-template>
     <ng-template #lastUsedCell let-t>{{ t.lastUsedAt ? (t.lastUsedAt | date:'short') : '—' }}</ng-template>
     <ng-template #expiresCell let-t>{{ t.expiresAt ? (t.expiresAt | date:'short') : 'Never' }}</ng-template>
 
-    <div class="api-tokens" data-testid="api-tokens">
+    <div class="api-tokens rq-stack rq-gap-4" data-testid="api-tokens">
       <app-submit-error [message]="errorMessage()" testid="api-tokens-error" [retryable]="loadFailed()" (retry)="load()" />
       <div role="status" aria-live="polite">@if (successMessage()) { <p-message severity="success" [text]="successMessage()" /> }</div>
 
       <section class="rq-panel" aria-labelledby="tokensTitle">
-      <div class="rq-panel-head section-header">
+      <div class="rq-panel-head section-header rq-wrap rq-between rq-gap-3">
         <div>
           <h2 id="tokensTitle" class="rq-heading">Personal access tokens</h2>
           <p>Use a token as a bearer credential for MCP and API clients, such as mcp-remote. It acts as you, and you can
@@ -70,7 +70,7 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
       @if (loading() && tokens().length === 0) {
         <div class="rq-panel-body"><app-loading-state label="Loading the tokens…" /></div>
       } @else if (tokens().length === 0) {
-        @if (!loadFailed()) { <p class="rq-panel-body empty" data-testid="pat-empty">No tokens yet.</p> }
+        @if (!loadFailed()) { <p class="rq-panel-body empty rq-quiet" data-testid="pat-empty">No tokens yet.</p> }
       } @else {
         <app-data-table [value]="tokens()" [columns]="columns" [showToolbar]="false"
                         [paginator]="false" [rowClickable]="false" testid="pat-table"
@@ -95,8 +95,8 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
         @if (createdToken() === null) {
           <div [formGroup]="createForm">
             <app-submit-error [message]="createError()" testid="pat-create-error" />
-            <div class="field">
-              <label for="patName">Name</label>
+            <div class="field rq-stack rq-gap-1">
+              <label class="rq-label" for="patName">Name</label>
               <input id="patName" pInputText formControlName="name" data-testid="pat-name"
                      placeholder="e.g. claude-desktop"
                      [attr.aria-invalid]="nameErr.message() ? 'true' : null"
@@ -105,12 +105,12 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
                                 [submitted]="submitted()" [overrides]="{ required: 'Name is required.' }"
                                 testid="pat-name-error" />
             </div>
-            <div class="field">
-              <label for="patExpiry">Expires in</label>
+            <div class="field rq-stack rq-gap-1">
+              <label class="rq-label" for="patExpiry">Expires in</label>
               <p-select inputId="patExpiry" [options]="expiryOptions" optionLabel="label"
                         optionValue="value" formControlName="expiresInDays" data-testid="pat-expiry" />
             </div>
-            <div class="dialog-actions">
+            <div class="dialog-actions rq-row rq-end">
               <p-button label="Create" icon="pi pi-check" data-testid="pat-create"
                         [loading]="creating()" (onClick)="submitCreate()" />
             </div>
@@ -118,13 +118,13 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
         } @else {
           <p-message severity="warn"
                      text="Copy this token now — it will not be shown again." />
-          <div class="token-display">
+          <div class="token-display rq-row">
             <code data-testid="pat-plaintext">{{ createdToken() }}</code>
             <p-button [label]="copied() ? 'Copied' : 'Copy'"
                       [icon]="copied() ? 'pi pi-check' : 'pi pi-copy'"
                       [text]="true" (onClick)="copy()" />
           </div>
-          <div class="dialog-actions">
+          <div class="dialog-actions rq-row rq-end">
             <p-button label="Done" data-testid="pat-done" (onClick)="closeCreated()" />
           </div>
         }
@@ -132,21 +132,18 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
     </div>
   `,
   styles: [`
-    .api-tokens { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: var(--rq-page-max); }
+    .api-tokens { max-width: var(--rq-page-max); }
     .api-tokens > :empty, [role='status']:empty { display: none; }
-    .section-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--rq-space-3); }
+    .section-header { align-items: flex-start; }
     .section-header > div { flex: 1 1 20rem; }
-    .status { font-size: var(--rq-font-size-sm); font-weight: var(--rq-font-weight-semibold); }
     .status-active { color: var(--rq-tag-success-fg); }
-    .status-expired { color: var(--p-text-secondary-color); }
     .status-revoked { color: var(--rq-tag-danger-fg); }
-    .field { display: flex; flex-direction: column; gap: var(--rq-space-1); margin-bottom: var(--rq-space-4); }
-    .field label { font-weight: var(--rq-font-weight-semibold); }
-    .token-display { display: flex; align-items: center; gap: var(--rq-space-2); margin: var(--rq-space-3) 0; }
+    .field { margin-bottom: var(--rq-space-4); }
+    .token-display { margin: var(--rq-space-3) 0; }
     .token-display code { flex: 1; padding: var(--rq-space-2); background: var(--p-content-hover-background);
       border-radius: var(--rq-radius-sm); word-break: break-all; }
-    .dialog-actions { display: flex; justify-content: flex-end; margin-top: var(--rq-space-2); }
-    .empty { margin: 0; color: var(--p-text-secondary-color); }
+    .dialog-actions { margin-top: var(--rq-space-2); }
+    .empty { margin: 0; }
   `]
 })
 export class ApiTokensComponent implements OnInit {

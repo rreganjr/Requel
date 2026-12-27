@@ -54,7 +54,7 @@ import { RepairProjectStakeholdersResult } from '../../models/maintenance';
   template: `
     <app-list-page title="Maintenance" layout="open" [showSearch]="false" data-testid="maintenance"
                    description="Run repairs for this Requel installation.">
-      <div class="tasks">
+      <div class="tasks rq-stack rq-gap-4">
       <form class="rq-panel" aria-labelledby="repairTitle" data-testid="repair-stakeholders-task" [formGroup]="repairForm"
             (ngSubmit)="runRepair()">
         <div class="rq-panel-head">
@@ -65,8 +65,8 @@ import { RepairProjectStakeholdersResult } from '../../models/maintenance';
         <div class="rq-panel-body">
           <app-submit-error [message]="errorMessage()" testid="maintenance-error" />
           <fieldset class="rq-fieldset">
-            <legend class="scope-title">Project scope</legend>
-            <div class="scopes">
+            <legend>Project scope</legend>
+            <div class="scopes rq-wrap">
               <span class="scope">
                 <p-radiobutton formControlName="scope" value="one" inputId="repair-one" data-testid="repair-scope-one" />
                 <label for="repair-one">One project</label>
@@ -84,7 +84,7 @@ import { RepairProjectStakeholdersResult } from '../../models/maintenance';
                      autocomplete="off" data-testid="repair-project-name" />
             </app-field>
           } @else {
-            <p class="all" data-testid="repair-all-note">Requel will scan every project. You confirm it before it starts.</p>
+            <p class="all rq-quiet" data-testid="repair-all-note">Requel will scan every project. You confirm it before it starts.</p>
           }
         </div>
         <div class="rq-panel-foot">
@@ -96,7 +96,7 @@ import { RepairProjectStakeholdersResult } from '../../models/maintenance';
       <div role="status">
         @if (result(); as r) {
           <section class="rq-panel" aria-labelledby="resultTitle" data-testid="repair-result">
-            <div class="rq-panel-head result-head">
+            <div class="rq-panel-head result-head rq-row rq-between rq-gap-4">
               <div>
                 <h2 id="resultTitle" class="rq-heading">Repair result</h2>
                 <p data-testid="repair-result-scope">{{ r.scope }}</p>
@@ -104,10 +104,10 @@ import { RepairProjectStakeholdersResult } from '../../models/maintenance';
               <app-tag tone="success" label="Complete" />
             </div>
             <dl class="rq-panel-body result">
-              <div><dt>Projects scanned</dt><dd data-testid="repair-scanned">{{ r.counts.projectsScanned }}</dd></div>
-              <div><dt>Stakeholders created</dt><dd data-testid="repair-created">{{ r.counts.stakeholdersCreated }}</dd></div>
-              <div><dt>Permissions granted</dt><dd data-testid="repair-granted">{{ r.counts.permissionsGranted }}</dd></div>
-              <div><dt>Projects skipped</dt><dd data-testid="repair-skipped">{{ r.counts.projectsSkipped }}</dd></div>
+              <div><dt class="rq-helper">Projects scanned</dt><dd data-testid="repair-scanned">{{ r.counts.projectsScanned }}</dd></div>
+              <div><dt class="rq-helper">Stakeholders created</dt><dd data-testid="repair-created">{{ r.counts.stakeholdersCreated }}</dd></div>
+              <div><dt class="rq-helper">Permissions granted</dt><dd data-testid="repair-granted">{{ r.counts.permissionsGranted }}</dd></div>
+              <div><dt class="rq-helper">Projects skipped</dt><dd data-testid="repair-skipped">{{ r.counts.projectsSkipped }}</dd></div>
             </dl>
           </section>
         }
@@ -117,7 +117,7 @@ import { RepairProjectStakeholdersResult } from '../../models/maintenance';
 
     <p-dialog [visible]="confirming()" (visibleChange)="!$event && cancelAll()" [modal]="true" [focusOnShow]="true" [draggable]="false"
               header="Repair all projects?" closeAriaLabel="Close" [style]="{ width: '40rem' }" [breakpoints]="{ '700px': '95vw' }">
-      <p class="confirm" data-testid="repair-confirm">Requel will scan every project and add missing stakeholder entries and
+      <p class="confirm rq-quiet" data-testid="repair-confirm">Requel will scan every project and add missing stakeholder entries and
         permissions for project creators.</p>
       <ng-template #footer>
         <p-button label="Cancel" severity="secondary" [outlined]="true" data-testid="repair-cancel" (onClick)="cancelAll()" />
@@ -126,20 +126,18 @@ import { RepairProjectStakeholdersResult } from '../../models/maintenance';
     </p-dialog>
   `,
   styles: [`
-    .tasks { display: flex; flex-direction: column; gap: var(--rq-space-4); max-width: 72rem; }
+    .tasks { max-width: 72rem; }
     [role='status']:empty { display: none; }
     app-submit-error:has(*) { margin-bottom: var(--rq-space-4); }
-    legend.scope-title { font-weight: var(--rq-font-weight-semibold); }
-    .scopes { display: flex; flex-wrap: wrap; gap: var(--rq-space-2) var(--rq-space-6); margin-bottom: var(--rq-space-3); }
+    .scopes { gap: var(--rq-space-2) var(--rq-space-6); margin-bottom: var(--rq-space-3); }
     .scope { display: inline-flex; align-items: center; gap: var(--rq-space-2); min-height: var(--rq-target-min); }
     .name-input { width: 100%; max-width: 32rem; }
-    .all { margin: 0; color: var(--p-text-secondary-color); }
-    .result-head { display: flex; align-items: center; justify-content: space-between; gap: var(--rq-space-4); overflow-wrap: anywhere; }
+    .all { margin: 0; }
+    .result-head { overflow-wrap: anywhere; }
     .result { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--rq-space-4); margin: 0; }
-    .result dt { color: var(--p-text-secondary-color); }
-    .result dd { margin: var(--rq-space-1) 0 0; font-size: 1.75rem; font-weight: var(--rq-font-weight-bold); line-height: 1.2;
+    .result dd { margin: var(--rq-space-1) 0 0; font-size: var(--rq-text-heading-size); font-weight: var(--rq-text-heading-weight); line-height: 1.2;
       font-variant-numeric: tabular-nums; }
-    .confirm { margin: 0; color: var(--p-text-secondary-color); }
+    .confirm { margin: 0; }
   `]
 })
 export class MaintenanceComponent {

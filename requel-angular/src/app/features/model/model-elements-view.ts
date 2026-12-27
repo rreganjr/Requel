@@ -50,7 +50,7 @@ import { MoveElementDialogComponent } from './move-element-dialog';
         <h2 id="model-elements-title" class="rq-subheading side-title">Solution elements</h2>
         @if (model.elements().length) {
           @if (model.canEditElements()) {
-            <p class="hint">Drag an element onto another to move it there, or select it and use Move to…</p>
+            <p class="hint rq-helper">Drag an element onto another to move it there, or select it and use Move to…</p>
           }
           <app-model-tree [detailed]="true" [movable]="model.canEditElements()" />
         } @else {
@@ -63,12 +63,12 @@ import { MoveElementDialogComponent } from './move-element-dialog';
       @if (item(); as item) {
         @let element = item.element!;
         <section class="rq-panel detail" aria-labelledby="model-element-name" data-testid="model-inspector">
-          <header class="block head">
+          <header class="block head rq-wrap rq-between rq-gap-3">
             <div class="head-text">
               <a class="rq-action-link back" [routerLink]="[]" [queryParams]="model.params({ tab: 'elements', item: null })"
                  (click)="backToList()" data-testid="model-back-to-elements">
                 <i class="pi pi-arrow-left" aria-hidden="true"></i> All elements</a>
-              <p class="crumb" data-testid="model-inspector-place">
+              <p class="crumb rq-row-wrap rq-quiet" data-testid="model-inspector-place">
                 @for (above of ancestors(); track above.key) {
                   <a class="crumb-link" [routerLink]="[]" [queryParams]="model.params({ item: above })">{{ above.ref.name }}</a>
                   <i class="pi pi-chevron-right" aria-hidden="true"></i>
@@ -78,7 +78,7 @@ import { MoveElementDialogComponent } from './move-element-dialog';
               <h2 id="model-element-name" tabindex="-1" class="rq-heading name" data-testid="model-inspector-name">{{ item.ref.name }}</h2>
               @if (item.ref.entityKey) { <code class="rq-key">{{ item.ref.entityKey }}</code> }
             </div>
-            <div class="actions">
+            <div class="rq-wrap">
               @if (model.viewOf(item); as view) {
                 <a class="p-button p-component p-button-outlined p-button-secondary" [routerLink]="[]"
                    [queryParams]="model.params({ tab: 'diagram', item, view })"
@@ -91,20 +91,20 @@ import { MoveElementDialogComponent } from './move-element-dialog';
                 {{ model.editLabel(item) }}</a>
             </div>
             @if (model.viewsState() === 'ready' && !model.viewOf(item)) {
-              <p class="muted not-drawn" data-testid="model-not-drawn">{{ notDrawn(item) }}</p>
+              <p class="not-drawn rq-helper" data-testid="model-not-drawn">{{ notDrawn(item) }}</p>
             }
           </header>
 
           <dl class="block facts">
             <div>
-              <dt>Description</dt>
+              <dt class="rq-label">Description</dt>
               <dd data-testid="model-inspector-text">
                 @if (element.text?.trim()) { <span class="text">{{ element.text }}</span> } @else { <span class="missing">Missing description</span> }
               </dd>
             </div>
             @if (withTechnology()) {
               <div>
-                <dt>Technology</dt>
+                <dt class="rq-label">Technology</dt>
                 <dd data-testid="model-inspector-technology">
                   @if (element.technology) { {{ element.technology }} } @else { <span class="missing">Missing technology</span> }
                 </dd>
@@ -113,7 +113,7 @@ import { MoveElementDialogComponent } from './move-element-dialog';
           </dl>
 
           <div class="block">
-            <div class="block-head">
+            <div class="block-head rq-row-wrap rq-between">
               <h3 class="rq-subheading">{{ childrenTitle() }}</h3>
               @if (model.canEditElements()) {
                 <p-button [label]="'Add ' + childLabel()" icon="pi pi-plus" size="small" severity="secondary" [outlined]="true"
@@ -122,27 +122,27 @@ import { MoveElementDialogComponent } from './move-element-dialog';
               }
             </div>
             @if (children().length) {
-              <ul class="cards">
+              <ul class="rq-stack rq-plain-list">
                 @for (child of children(); track child.key) {
-                  <li class="card">
+                  <li class="card rq-row rq-gap-3">
                     <span class="rq-icon-tile" aria-hidden="true"><i [class]="child.icon"></i></span>
                     <span class="card-text">
                       <a class="rq-item-link" [routerLink]="[]" [queryParams]="model.params({ item: child })"
                          data-testid="model-child-link">{{ child.ref.name }}</a>
-                      <span class="muted">{{ child.kind }}{{ child.element?.technology ? ' · ' + child.element!.technology : '' }}</span>
+                      <span class="rq-quiet">{{ child.kind }}{{ child.element?.technology ? ' · ' + child.element!.technology : '' }}</span>
                     </span>
                   </li>
                 }
               </ul>
             } @else {
-              <p class="muted none">Nothing inside it yet.</p>
+              <p class="none rq-quiet">Nothing inside it yet.</p>
             }
           </div>
 
           <div class="block">
-            <div class="block-head">
+            <div class="block-head rq-row-wrap rq-between">
               <h3 class="rq-subheading">Relationships
-                @if (model.relationshipsState() === 'ready') { <span class="rq-tab-count">{{ relationships().length }}</span> }</h3>
+                @if (model.relationshipsState() === 'ready') { <span class="rq-count">{{ relationships().length }}</span> }</h3>
               @if (model.canEditRelationships()) {
                 <p-button label="New relationship" icon="pi pi-plus" size="small" severity="secondary" [outlined]="true"
                           [ariaLabel]="'New relationship from ' + item.ref.name" (onClick)="model.newRelationship(element)"
@@ -153,23 +153,23 @@ import { MoveElementDialogComponent } from './move-element-dialog';
               <app-error-state severity="warn" message="Failed to load the relationships." testid="model-inspector-relationships-error"
                                (retry)="model.load()" />
             } @else if (relationships().length) {
-              <ul class="cards">
+              <ul class="rq-stack rq-plain-list">
                 @for (r of relationships(); track r.id) {
-                  <li class="card" data-testid="model-inspector-relationship">
+                  <li class="card rq-row rq-gap-3" data-testid="model-inspector-relationship">
                     <span class="rq-icon-tile" aria-hidden="true"><i class="pi pi-share-alt"></i></span>
                     <span class="card-text">
-                      <span class="card-name">
+                      <span class="card-name rq-row-wrap">
                         <a class="rq-item-link" [routerLink]="relationshipRoute(r)" [state]="model.list.linkState()">{{ r.from.name }} → {{ r.to.name }}</a>
                         <app-review-cell [review]="r.review" />
                       </span>
                       @if (r.useCases?.length) {
-                        <span class="muted">Realizes
+                        <span class="rq-quiet">Realizes
                           @for (u of r.useCases; track u.id; let last = $last) {
                             <a class="use-case" [routerLink]="useCaseRoute(u)">{{ u.name }}</a>{{ last ? '' : ', ' }}
                           }
                         </span>
                       } @else if (r.text) {
-                        <span class="muted one-line">{{ r.text }}</span>
+                        <span class="one-line rq-quiet">{{ r.text }}</span>
                       }
                     </span>
                   </li>
@@ -179,11 +179,11 @@ import { MoveElementDialogComponent } from './move-element-dialog';
                  (click)="model.follow($event, 'relationships')"
                  data-testid="model-inspector-all-relationships">See them in Relationships <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
             } @else {
-              <p class="muted none">No relationships at this element.</p>
+              <p class="none rq-quiet">No relationships at this element.</p>
             }
           </div>
 
-          <footer class="block foot">
+          <footer class="block foot rq-row-wrap rq-between">
             @if (model.canEditElements() && element.kind !== 'SYSTEM') {
               <p-button label="Move to…" icon="pi pi-arrows-alt" severity="secondary" [text]="true" (onClick)="mover.open()"
                         data-testid="element-move" />
@@ -193,17 +193,17 @@ import { MoveElementDialogComponent } from './move-element-dialog';
                  (click)="model.follow($event, 'findings')"
                  data-testid="model-inspector-findings">Review {{ findings() }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
             } @else if (model.findingsState() === 'ready') {
-              <span class="muted" data-testid="model-inspector-no-findings">No findings</span>
+              <span class="rq-quiet" data-testid="model-inspector-no-findings">No findings</span>
             }
           </footer>
         </section>
       } @else if (model.elements().length) {
         <section class="rq-panel detail choose" data-testid="model-choose">
           @if (model.selected(); as other) {
-            <p class="muted">{{ other.ref.name }} is {{ other.relationship ? 'a relationship' : 'an actor' }}, not a solution element.
+            <p class="rq-quiet">{{ other.ref.name }} is {{ other.relationship ? 'a relationship' : 'an actor' }}, not a solution element.
               Select an element to see its details.</p>
           } @else {
-            <p class="muted">Select an element to see its details.</p>
+            <p class="rq-quiet">Select an element to see its details.</p>
           }
         </section>
       }
@@ -215,36 +215,30 @@ import { MoveElementDialogComponent } from './move-element-dialog';
     :host { display: block; }
     .columns { display: grid; grid-template-columns: minmax(16rem, 23rem) minmax(0, 1fr); gap: var(--rq-space-4); align-items: start; }
     .side-title { padding: var(--rq-space-4) var(--rq-space-4) var(--rq-space-2); }
-    .hint { margin: 0; padding: 0 var(--rq-space-4) var(--rq-space-3); font-size: var(--rq-font-size-sm); color: var(--p-text-secondary-color); }
+    .hint { margin: 0; padding: 0 var(--rq-space-4) var(--rq-space-3); }
     .block { margin: 0; padding: var(--rq-space-4); }
     .block + .block { border-top: 1px solid var(--rq-card-border); }
-    .head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--rq-space-3); }
+    .head { align-items: flex-start; }
     .head-text { flex: 1 1 14rem; min-width: 0; }
-    .crumb { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2); margin: 0 0 var(--rq-space-1);
-      color: var(--p-text-secondary-color); }
-    .crumb .pi { font-size: 0.65rem; }
+    .crumb { gap: var(--rq-space-1) var(--rq-space-2); margin: 0 0 var(--rq-space-1); }
+    .crumb .pi { font-size: var(--rq-icon-xs); }
     .crumb-link { color: inherit; }
     .name { overflow-wrap: anywhere; }
     .name:focus { outline: none; }
-    .actions { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); }
-    .not-drawn { flex: 1 1 100%; margin: 0; font-size: var(--rq-font-size-sm); }
+    .not-drawn { flex: 1 1 100%; margin: 0; }
     .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--rq-space-4); background: var(--rq-tint-bg); }
-    dt { font-weight: var(--rq-font-weight-bold); }
     dd { margin: var(--rq-space-1) 0 0; overflow-wrap: anywhere; }
     .text { white-space: pre-line; }
     .missing { color: var(--rq-tag-warning-fg); }
-    .block-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2); margin-bottom: var(--rq-space-3); }
-    .cards { display: flex; flex-direction: column; gap: var(--rq-space-2); margin: 0; padding: 0; list-style: none; }
-    .card { display: flex; align-items: center; gap: var(--rq-space-3); padding: var(--rq-space-3); border: 1px solid var(--rq-card-border);
+    .block-head { margin-bottom: var(--rq-space-3); }
+    .card { padding: var(--rq-space-3); border: 1px solid var(--rq-card-border);
       border-radius: var(--rq-radius-md); }
     .card-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-    .card-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-1) var(--rq-space-2); }
+    .card-name { gap: var(--rq-space-1) var(--rq-space-2); }
     .one-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
     .use-case { color: inherit; }
     .more { margin-top: var(--rq-space-2); }
     .none { margin: 0; }
-    .muted { color: var(--p-text-secondary-color); }
-    .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rq-space-2); }
     .foot > :last-child { margin-left: auto; }
     .choose { padding: var(--rq-space-6) var(--rq-space-4); }
     .choose p { margin: 0; }

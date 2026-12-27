@@ -55,6 +55,7 @@ interface ReportRow extends ReportGeneratorDto {
   selector: 'app-report-list',
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, AppTagComponent, ButtonModule, MenuModule, RouterLink, ReportRunDrawerComponent],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Reports" layout="open" [fill]="true" [showSearch]="false">
       @if (canEdit()) {
@@ -71,7 +72,7 @@ interface ReportRow extends ReportGeneratorDto {
                       emptyIcon="pi-file" emptyActionLabel="New report template"
                       [showEmptyAction]="canEdit()" (emptyAction)="onNew()">
         <ng-template #rowActions let-r>
-          <div class="action-cell">
+          <div class="action-cell rq-row rq-end rq-gap-1">
             @if (r.configurable) {
               <p-button label="Configure run" icon="pi pi-sliders-h" size="small" [ariaLabel]="'Configure run: ' + r.name"
                         data-testid="report-list-run" (onClick)="configure(r)" />
@@ -93,33 +94,29 @@ interface ReportRow extends ReportGeneratorDto {
     }
 
     <ng-template #nameCell let-r>
-      <div class="report">
+      <div class="report rq-row rq-gap-3">
         <span class="rq-icon-tile" aria-hidden="true"><i [class]="r.icon"></i></span>
         <div class="report-text">
           <a class="rq-item-link" [routerLink]="templateOf(r)" [state]="list.linkState()" [attr.data-row]="r.id"
              (click)="list.remember(r.id)" data-testid="report-list-name">{{ r.name }}</a>
-          @if (r.description) { <p>{{ r.description }}</p> }
+          @if (r.description) { <p class="rq-quiet">{{ r.description }}</p> }
           @if (failures()[r.id]; as reason) {
-            <p class="failed" role="alert" data-testid="report-list-run-error"><strong>Report generation failed.</strong> {{ reason }}</p>
+            <p class="failed rq-quiet" role="alert" data-testid="report-list-run-error"><strong>Report generation failed.</strong> {{ reason }}</p>
           }
         </div>
       </div>
     </ng-template>
     <ng-template #typeCell let-r>
       @if (r.fileType) { <app-tag tone="neutral" [label]="r.fileType" data-testid="report-list-type" /> }
-      @else { <span class="quiet" data-testid="report-list-type">Template-defined</span> }
+      @else { <span class="rq-quiet" data-testid="report-list-type">Template-defined</span> }
     </ng-template>
   `,
   styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    p { margin: 2px 0 0; color: var(--p-text-secondary-color); }
-    .action-cell { display: flex; align-items: center; justify-content: flex-end; gap: var(--rq-space-1); white-space: nowrap; }
-    .report { display: flex; align-items: center; gap: var(--rq-space-3); min-width: 14rem; }
+    p { margin: 2px 0 0; }
+    .action-cell { white-space: nowrap; }
+    .report { min-width: 14rem; }
     .report-text { min-width: 0; overflow-wrap: anywhere; }
     .failed { color: var(--rq-tag-danger-fg); }
-    .quiet { color: var(--p-text-secondary-color); }
     /* What a report is and the buttons that run it fit side by side: the buttons keep their icons, and the key goes. */
     app-data-table { container-type: inline-size; }
     @container (max-width: 44rem) {
