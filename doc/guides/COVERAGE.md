@@ -22,7 +22,7 @@ Set up in #321.
 Every module gets JaCoCo's agent from the root `pom.xml` (`prepare-agent`), so surefire and
 failsafe write `target/jacoco.exec` in the module whose tests ran. A test in `requel-app` that
 drives `assistant-core` records that coverage in `requel-app`'s exec file, not in
-`assistant-core`'s.
+`assistant-core`'s. `requel-app`'s tests run in two JVMs (#695), and both add to its one exec file.
 
 `modules/coverage-report` is a `pom`-packaged module with no code. It declares every module that
 has `src/main/java` as a direct dependency and runs `jacoco:report-aggregate` at `verify`. That goal

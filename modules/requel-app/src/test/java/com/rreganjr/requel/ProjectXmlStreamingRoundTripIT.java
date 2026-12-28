@@ -2292,7 +2292,7 @@ private UseCase createUseCase(Project project, String primaryActorName,
 		byte[] exportedBytes = exportedXml.toByteArray();
 		Path tempFile = Files.createTempFile("project-roundtrip-export-", ".xml");
 		Files.write(tempFile, exportedBytes);
-		Path workspaceFile = Path.of("target", "project-roundtrip-export.xml");
+		Path workspaceFile = Path.of("target", "project-streaming-roundtrip-export.xml");
 		Files.createDirectories(workspaceFile.getParent());
 		Files.write(workspaceFile, exportedBytes);
 		System.out.println("Exported project XML written to " + tempFile + " and " + workspaceFile);

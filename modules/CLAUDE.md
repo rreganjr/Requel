@@ -85,8 +85,12 @@ Copy the pattern from these:
 | Deletes, on H2 and on MySQL | `DeleteProjectIT`, `DeleteProjectMySqlIT`, `DeleteCascadeIT` |
 | Mapping of annotations to entities | `AnnotationAnyMappingTest` |
 
-- **All integration tests in a run share one H2 database per Spring context.** Never assume an id
-  value, an empty table, or that your row is the second one.
+- **Tests share one H2 database per Spring context,** and `requel-app`'s run in two JVMs at once, each
+  with its own. Which classes share a database changes from run to run. Never assume an id value, an
+  empty table, or that your row is the second one.
+- **The two JVMs share the disk.** Give a file in `target/` or the temp folder a name no other test
+  uses, and don't count files there. `-DforkCount=1` runs one JVM, to check whether a failure comes
+  from this.
 - **Ids from different tables collide.** Each table counts from 1, so a story id can equal a use case
   id, depending on which tests ran first. If you need an id that is not also another type's id,
   create rows until that is true (`CommandGatewayIT`, the `storyId2` loop).
