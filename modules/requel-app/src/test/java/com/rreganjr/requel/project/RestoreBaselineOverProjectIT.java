@@ -174,6 +174,19 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		link(term, SolutionElement.class, system);
 		link(term, ModelRelationship.class, relationship);
 		link(term, NonUserStakeholder.class, sponsor);
+		// #653: one name in two places. Approving them makes the restore save the term's links between
+		// one and the next.
+		for (long parent : List.of(system, id(okIn("EditSolutionElement", "name", "Archive", "kind", "System",
+				"description", "Keeps the recordings")))) {
+			long player = id(okIn("EditSolutionElement", "name", "Player", "kind", "Container", "parentId", parent,
+					"description", "Plays a stream"));
+			long watches = id(okIn("EditModelRelationship", "fromType", "Actor", "fromId", actor, "toType",
+					"SolutionElement", "toId", player, "description", "watches the stream in"));
+			link(term, SolutionElement.class, player);
+			link(term, ModelRelationship.class, watches);
+			okIn("Approve", "entityType", "SolutionElement", "entityId", player);
+			okIn("Approve", "entityType", "ModelRelationship", "entityId", watches);
+		}
 		for (long id : stepIds(false)) {
 			link(term, Step.class, id);
 		}
@@ -262,13 +275,12 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 	}
 
 	/** What the term "stream" is linked to, by its own side of the link. */
-	private Set<String> linkedToTheTerm() {
+	private List<String> linkedToTheTerm() {
 		return new TransactionTemplate(transactionManager).execute(status -> getProjectRepository()
 				.findProjectByName(name).getGlossaryTerms().stream()
 				.filter(term -> term.getName().equals("stream"))
 				.flatMap(term -> ((com.rreganjr.requel.project.impl.GlossaryTermImpl) term).getReferers()
-						.stream()).map(ProjectOrDomainEntity::getDescription)
-				.collect(java.util.stream.Collectors.toCollection(TreeSet::new)));
+						.stream()).map(ProjectOrDomainEntity::getDescription).sorted().toList());
 	}
 
 	private void applyDomain(String key, int version) {
@@ -334,8 +346,10 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		// #688: the use case's, scenario's and step's links to the term came back empty.
 		assertThat(now.get("usecases")).anyMatch(line -> line.contains("glossaryTermRef"));
 		assertThat(now.get("scenarios")).hasSize(8).allMatch(line -> line.contains("glossaryTermRef"));
-		assertThat(linkedToTheTerm()).hasSize(15).contains("Scenario: The stream drops",
-				"Stakeholder: Sponsor", "Step: The host starts the stream", "UseCase: Run a session");
+		assertThat(linkedToTheTerm()).hasSize(19).contains("Scenario: The stream drops",
+				"Stakeholder: Sponsor", "Step: The host starts the stream", "UseCase: Run a session")
+				.as("#653").filteredOn(item -> item.contains("Player")).containsExactly("Container: Player",
+						"Container: Player", "Relationship: Host → Player", "Relationship: Host → Player");
 
 		assertThat(result.get("restoredParts")).isEmpty();
 		assertThat(result.get("skippedStakeholders")).isEmpty();
@@ -658,7 +672,7 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		assertThat(copy.get("teams")).isEqualTo(then.get("teams")).singleElement()
 				.satisfies(team -> assertThat(team).contains("Hosts").contains("stakeholderRef"));
 		assertThat(copy.get("stakeholders")).isEqualTo(then.get("stakeholders"));
-		assertThat(linkedToTheTerm()).as("#688").hasSize(15);
+		assertThat(linkedToTheTerm()).as("#688, #653").hasSize(19);
 	}
 
 	/** Nothing that belonged to the deleted content is left behind. */

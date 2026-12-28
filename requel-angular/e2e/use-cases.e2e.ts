@@ -347,8 +347,7 @@ test.describe('Use Case linked items', () => {
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
     // Additional scenarios must not be Primary type — ScenarioType enum: PreCondition, Primary, Optional, Alternative, Exception
     const scen = await createScenario(request, PROJECT_NAME, scenName, 'Alternative');
-    ucToCleanup = uc;
-    scenarioToCleanup = scen;
+    ucToCleanup = uc; // and the scenario with it
 
     const page = await adminContext.newPage();
     const listPage = new UseCaseListPage(page);
@@ -422,8 +421,7 @@ test.describe('Use Case primary scenario', () => {
     const scenName = `e2e-uc-setprim-scen-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
     const scen = await createScenario(request, PROJECT_NAME, scenName, 'Primary');
-    ucToCleanup = uc;
-    scenarioToCleanup = scen;
+    ucToCleanup = uc; // and the scenario with it
 
     // Link the external scenario as the primary scenario via API
     await setPrimaryScenarioOnUseCase(request, PROJECT_NAME, uc.id, scen.id);

@@ -25,6 +25,7 @@ import java.util.Collection;
 import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
+import com.rreganjr.requel.project.impl.KeyHolder;
 
 /**
  * #688: links an imported item to the glossary terms the file links it to.
@@ -42,9 +43,16 @@ public final class GlossaryTermImports {
     /**
      * Sets both sides: the term on the item, and the item in the term's referers. A term that isn't in
      * the file is skipped. The terms are assembled before anything that is linked to them.
+     *
+     * <p>
+     * An item with no key in the file gets one here instead of when it is saved: a term's referers are
+     * sorted by name and then key, and the order can't change once an item is in the set (#653).
      */
     public static void attach(ProjectOrDomainEntity item, Collection<String> termExternalIds,
             ImportUnitOfWork unitOfWork) {
+        if (item instanceof KeyHolder keyed) {
+            KeyHolder.assignKey(keyed);
+        }
         termExternalIds.forEach(termId -> unitOfWork.resolve(GlossaryTermImpl.class, termId)
                 .ifPresent(term -> {
                     item.getGlossaryTerms().add(term);

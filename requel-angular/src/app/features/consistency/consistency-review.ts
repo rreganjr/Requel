@@ -286,7 +286,7 @@ export class ConsistencyReviewComponent {
       : type ? entityRoute(project, type, null, this.root()) : null);
     return {
       link: link ?? ['/projects', project],
-      label: this.root() && link ? root?.name ?? 'Back' : 'Project brief',
+      label: this.root() && link ? root?.name ?? 'Back' : 'Project overview',
       state: this.root() ? { ...this.listState, [REVIEWED_STATE]: true } : undefined,
     };
   });

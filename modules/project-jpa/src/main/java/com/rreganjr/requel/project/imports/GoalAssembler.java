@@ -72,9 +72,8 @@ public class GoalAssembler implements AggregateAssembler<GoalImportDraft, GoalIm
 
         User createdBy = resolveCreatedBy(draft, unitOfWork);
         GoalImpl goal = new GoalImpl(project, createdBy, draft.getName(), draft.getDescription());
-        GlossaryTermImports.attach(goal, draft.getGlossaryTermExternalIds(), unitOfWork);
-
         EntityKeyImports.apply(goal, draft.getEntityKey(), unitOfWork); // #542
+        GlossaryTermImports.attach(goal, draft.getGlossaryTermExternalIds(), unitOfWork);
         ReviewImports.apply(goal, draft.getReview(), unitOfWork, userRepository); // #501
         unitOfWork.register(GoalImpl.class, draft.getExternalId(), goal);
         unitOfWork.register(Goal.class, draft.getExternalId(), goal);

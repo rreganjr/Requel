@@ -18,7 +18,8 @@ test.afterAll(async ({ request }) => {
 
 test.describe('Editor not-found state (#525)', () => {
 
-  test('a deleted goal shows not-found, and its link goes back to the goals list', async ({ adminContext, request }) => {
+  test('a deleted goal shows not-found, and its link goes back to the goals list', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(404, '/goals/');
     const goal = await createGoal(request, PROJECT_NAME, `e2e-gone-${Date.now()}`, 'About to be deleted.');
     await deleteGoal(request, goal);
 
@@ -40,7 +41,8 @@ test.describe('Editor not-found state (#525)', () => {
     await page.close();
   });
 
-  test('a term id that never existed shows not-found too', async ({ adminContext }) => {
+  test('a term id that never existed shows not-found too', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(404, '/terms/');
     const page = await adminContext.newPage();
     await page.goto(`/projects/${enc}/terms/999999999`);
 

@@ -71,7 +71,8 @@ test.describe('Domains (#514)', () => {
     await expect(page.getByTestId(`domain-${KEY}`)).toBeVisible();
   });
 
-  test('an unknown key says so', async ({ projectContext }) => {
+  test('an unknown key says so', async ({ projectContext, apiErrors }) => {
+    apiErrors.expect(404, '/api/domains/');
     const page = await projectContext.newPage();
     await page.goto('/domains/no-such-domain-514');
     await expect(page.getByTestId('domain-error')).toContainText('No domain has the key');

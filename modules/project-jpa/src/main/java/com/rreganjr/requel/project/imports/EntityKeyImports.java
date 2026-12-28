@@ -31,8 +31,9 @@ import com.rreganjr.requel.project.impl.KeyHolder;
 /**
  * #542: put an imported entity's key back as the export recorded it, so a restored baseline or
  * a project moved to another install keeps the keys people have cited. An entity with no key (an
- * older export) draws a new one when it is saved. A key that is malformed, has the wrong prefix
- * for its element, or repeats one already in the file fails the import.
+ * older export) draws a new one when it is linked to a glossary term, or when it is saved. A key that
+ * is malformed, has the wrong prefix for its element, or repeats one already in the file fails the
+ * import.
  *
  * <p>Call this right after creating the entity. It is already in its project, so any query (such as
  * for its approver) may save it, and a key can't change after that (#610).

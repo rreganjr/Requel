@@ -293,6 +293,35 @@ public class AddDomainIT extends AbstractIntegrationTestCase {
 				id("stakeholders", project, "Finance Team"))).isEqualTo("Our own words.");
 	}
 
+	/** #611: the same for an actor's description and kind, which a base set or an answer can bring. */
+	@Test
+	void aMatchingActorKeepsWhatTheProjectSaysAndGetsWhatItLeftBlank() throws Exception {
+		String key = "fixture-kinds-" + ts;
+		loader.load(new String(DomainLoaderIT.rekey(DomainLoaderIT.read(DomainLoaderIT.FIXTURE), key,
+				"Fixture Kinds " + ts), StandardCharsets.UTF_8)
+				.replace("<actor id=\"A1\"", "<actor id=\"A1\" kind=\"SYSTEM\"")
+				.getBytes(StandardCharsets.UTF_8), assistant());
+		Project blank = createProject("actor-blank");
+		Project ours = createProject("actor-ours");
+		asUser("admin", () -> {
+			run("EditActor", blank, Map.of("name", "Visitor"));
+			return run("EditActor", ours, Map.of("name", "Visitor", "description", "Our own words.",
+					"kind", "PERSON"));
+		});
+
+		addDomain("admin", blank, key);
+		addDomain("admin", ours, key);
+
+		assertThat(actor(blank, "Visitor")).containsExactly("Someone who reads the site.", "SYSTEM");
+		assertThat(actor(ours, "Visitor")).containsExactly("Our own words.", "PERSON");
+	}
+
+	/** Its description and kind. */
+	private List<String> actor(Project project, String name) {
+		return jdbcTemplate.queryForObject("SELECT text, kind FROM actors WHERE id = ?",
+				(row, n) -> java.util.Arrays.asList(row.getString(1), row.getString(2)), id("actors", project, name));
+	}
+
 	/** #645: each is created, counted and linked to the domain, though they share a name. */
 	@Test
 	void elementsOfOneNameInDifferentPlacesAreAllAdded() throws Exception {

@@ -228,6 +228,30 @@ public class ActorCommandTest extends AbstractIntegrationTestCase {
 		}, "duplicate actor name on the same project should be rejected");
 	}
 
+	/** #653 */
+	@Test
+	public void renamingToAnotherActorsNameIsRejected() throws Exception {
+		Project project = createProject("Actor-rename-dup");
+		User admin = getUserRepository().findUserByUsername("admin");
+		EditActorCommand first = getProjectCommandFactory().newEditActorCommand();
+		first.setEditedBy(admin);
+		first.setActorContainer(project);
+		first.setName("Analyst");
+		getCommandHandler().execute(first);
+		EditActorCommand second = getProjectCommandFactory().newEditActorCommand();
+		second.setEditedBy(admin);
+		second.setActorContainer(project);
+		second.setName("Reviewer");
+		Actor reviewer = getCommandHandler().execute(second).getActor();
+
+		EditActorCommand clash = getProjectCommandFactory().newEditActorCommand();
+		clash.setEditedBy(admin);
+		clash.setActor(reviewer);
+		clash.setName("Analyst");
+		assertThrows(EntityException.class, () -> getCommandHandler().execute(clash));
+		assertEquals("Reviewer", getProjectRepository().findById(Actor.class, reviewer.getId()).getName());
+	}
+
 	// -------------------------------------------------------------------------
 	// DeleteActorCommand
 	// -------------------------------------------------------------------------

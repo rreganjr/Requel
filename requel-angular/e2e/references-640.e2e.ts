@@ -89,7 +89,8 @@ test.describe('References (#640)', () => {
     await expect(page.getByTestId('reference-row').locator('.rq-item-link')).toBeFocused();
   });
 
-  test("a source's own address opens it after a reload, for someone who can only read the project", async ({ projectContext }) => {
+  test("a source's own address opens it after a reload, for someone who can only read the project", async ({ projectContext, apiErrors }) => {
+    apiErrors.expect(404, '/sources/items');
     const page = await projectContext.newPage();
     await page.goto(`${SPEC_PAGE}?type=Story`);
     await expect(page.getByTestId('source-item-link')).toHaveText(['Board without cash']);

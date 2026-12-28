@@ -237,7 +237,8 @@ test.describe('Open Issues', () => {
     await page.close();
   });
 
-  test('load failure shows error banner', async ({ adminContext }) => {
+  test('load failure shows error banner', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(500, '/open-issues');
     const page = await adminContext.newPage();
 
     await page.route(`**/api/projects/${encodeURIComponent(PROJECT_NAME)}/open-issues`, async route => {
@@ -258,7 +259,8 @@ test.describe('Open Issues', () => {
   });
 
 
-  test('an open-text question is answered in its row, with the stakeholder that is there (#647)', async ({ adminContext, projectContext, request }) => {
+  test('an open-text question is answered in its row, with the stakeholder that is there (#647)', async ({ adminContext, projectContext, request, apiErrors }) => {
+    apiErrors.expect(422, '/api/commands/ResolveIssue');
     const name = `Open issues 647 ${Date.now()}`;
     const url = `/projects/${encodeURIComponent(name)}/open-issues`;
     await createProject(request, name, '');

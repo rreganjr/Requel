@@ -45,9 +45,10 @@ barrel, which pulls the whole library in and defeats tree-shaking.
 
 This is enforced by ESLint (`eslint.config.mjs`): a `no-restricted-imports` rule
 errors on `from '@openng/optimus-ui'`. Run it locally with `npm run lint`; CI runs it too
-(`.github/workflows/ci.yml`, "Angular lint" step). The config is deliberately
-scoped to this one guardrail so it stays green on the existing code; broadening
-the ruleset is its own future lint-adoption task.
+(`.github/workflows/ci.yml`, "Angular lint" step). For the app's code the config has
+only this rule, so it stays green on the existing code; broadening the ruleset is its
+own future lint-adoption task. The Playwright tests have a rule of their own, for a
+missing `await` (#653).
 
 ## Baseline (production, 2026-12-22, after #643)
 Angular 22 and Optimus UI 2, captured with `npm run build`:

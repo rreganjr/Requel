@@ -70,10 +70,19 @@ public interface ProjectOrDomainEntity extends NamedEntity, Annotatable, Created
 	public Class<?> getProjectOrDomainEntityInterface();
 
 	/**
-	 * Compare two project entities by their description.
+	 * Compare two project entities by their description, then by their key, so a sorted set keeps two
+	 * items that read the same (#653): two model elements can have one name in a project, such as an
+	 * "API" container in each of two systems. The key never changes. An id is only set when the item
+	 * is saved, so ordering by it could move an item that is already in a set.
 	 */
 	public static class ProjectOrDomainEntityComparator implements
 			Comparator<ProjectOrDomainEntity> {
+
+		private static final Comparator<ProjectOrDomainEntity> BY_KEY_THEN_ID = Comparator
+				.comparing(ProjectOrDomainEntityComparator::key,
+						Comparator.nullsLast(Comparator.<String>naturalOrder()))
+				.thenComparing(ProjectOrDomainEntity::getId,
+						Comparator.nullsLast(Comparator.<Long>naturalOrder()));
 
 		@Override
 		public int compare(ProjectOrDomainEntity o1, ProjectOrDomainEntity o2) {
@@ -84,7 +93,18 @@ public interface ProjectOrDomainEntity extends NamedEntity, Annotatable, Created
 					return 1;
 				}
 			}
-			return o1.getDescription().compareTo(o2.getDescription());
+			int byDescription = o1.getDescription().compareTo(o2.getDescription());
+			if (byDescription != 0) {
+				return byDescription;
+			}
+			if (key(o1) == null && key(o2) == null && o1.getId() == null && o2.getId() == null) {
+				return Integer.compare(System.identityHashCode(o1), System.identityHashCode(o2));
+			}
+			return BY_KEY_THEN_ID.compare(o1, o2);
+		}
+
+		private static String key(ProjectOrDomainEntity entity) {
+			return entity instanceof Keyed keyed ? keyed.getEntityKey() : null;
 		}
 	}
 }

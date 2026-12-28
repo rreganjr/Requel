@@ -102,7 +102,8 @@ test.describe('Entity keys (#542)', () => {
     await page.close();
   });
 
-  test('an address by id or by a key of another type goes to the item, adding no history (#648)', async ({ adminContext, request }) => {
+  test('an address by id or by a key of another type goes to the item, adding no history (#648)', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(404, '/goals/GO-ZZZZZZ');
     const ts = Date.now();
     const goal = await createGoal(request, PROJECT_NAME, `e2e-by-id-${ts}`, 'Open me by id.');
     const story = await createStory(request, PROJECT_NAME, `e2e-story-${ts}`);

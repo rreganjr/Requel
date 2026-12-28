@@ -125,7 +125,7 @@ describe('Consistency review (#639)', () => {
       expect(textOf('review-start')).toBe('Scan wording');
       expect(textOf('review-note')).toContain('advisory');
       expect(at('review-ai-notice')).toBeNull();
-      expect(textOf('review-back')).toBe('Project brief');
+      expect(textOf('review-back')).toBe('Project overview');
       expect(at('review-back')!.getAttribute('href')).toBe('/projects/Harbor%20Transit');
       await expectNoAxeViolations(harness.routeNativeElement!);
     });

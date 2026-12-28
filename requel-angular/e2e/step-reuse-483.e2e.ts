@@ -44,7 +44,8 @@ test.describe('Reusing a step (#483)', () => {
     await expect(page.getByTestId('step-used-in-row')).toHaveCount(2);
   });
 
-  test('a new step named like an existing one gets the page\'s message', async ({ adminContext, request }) => {
+  test('a new step named like an existing one gets the page\'s message', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditScenario');
     const ts = Date.now();
     const stepName = `Member signs the slip ${ts}`;
     const first = await createScenario(request, PROJECT_NAME, `e2e-taken-first-${ts}`);

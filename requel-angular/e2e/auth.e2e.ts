@@ -18,7 +18,8 @@ test.describe('Authentication', () => {
     await ctx.close();
   });
 
-  test('bad credentials show error, no navigation', async ({ browser }) => {
+  test('bad credentials show error, no navigation', async ({ browser, apiErrors }) => {
+    apiErrors.expect(401, '/api/auth/login');
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     const loginPage = new LoginPage(page);
@@ -38,7 +39,9 @@ test.describe('Authentication', () => {
     await ctx.close();
   });
 
-  test('a server that fails is not taken for a wrong password (#642)', async ({ browser }) => {
+  test('a server that fails is not taken for a wrong password (#642)', async ({ browser, apiErrors }) => {
+    apiErrors.expect(503, '/api/auth/login');
+    apiErrors.expect(429, '/api/auth/login');
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     const loginPage = new LoginPage(page);
@@ -146,7 +149,8 @@ test.describe('Authentication', () => {
   // Authentication section of RELEASE_20_TEST_PLAN.md and the equivalent
   // "Token expires mid-session" row in the Forbidden-state UX section — they describe
   // the same scenario.
-  test('expired JWT on API call triggers interceptor logout and redirects to /login', async ({ adminContext }) => {
+  test('expired JWT on API call triggers interceptor logout and redirects to /login', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(401, '/api/');
     const page = await adminContext.newPage();
 
     // First load /projects normally so we know the test exercises a mid-session

@@ -105,7 +105,8 @@ test.describe('Glossary (#633)', () => {
     await page.close();
   });
 
-  test('someone who can edit starts on the form, which stays with what was saved', async ({ adminContext, request }) => {
+  test('someone who can edit starts on the form, which stays with what was saved', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditGlossaryTerm');
     const { name, url, fareCard, transitCard } = await harbor(request);
     const page = await adminContext.newPage();
     const term = new TermEditorPage(page);
@@ -187,7 +188,8 @@ test.describe('Glossary (#633)', () => {
     await page.close();
   });
 
-  test('refuses a replacement reviewed before a rename, and reviews it again with the new name', async ({ adminContext, request }) => {
+  test('refuses a replacement reviewed before a rename, and reviews it again with the new name', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/ReplaceTermText');
     const { url, fareCard } = await harbor(request);
     const page = await adminContext.newPage();
     const term = new TermEditorPage(page);

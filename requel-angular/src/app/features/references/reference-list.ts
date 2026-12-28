@@ -60,7 +60,7 @@ interface ReferenceRow extends SourceRefDto {
     <app-list-page title="References" layout="open" [fill]="true" [showSearch]="false" data-testid="references-page"
                    description="Find project sources and see how their requirements are used.">
       <a before class="rq-action-link back" [routerLink]="['/projects', projectName()]" data-testid="references-back">
-        <i class="pi pi-arrow-left" aria-hidden="true"></i> Project brief
+        <i class="pi pi-arrow-left" aria-hidden="true"></i> Project overview
       </a>
       <app-data-table scrollHeight="flex" [list]="list" [noun]="['source', 'sources']" [value]="shown()"
                       [totalRows]="rows().length" [columns]="columns" [loading]="loading()" [loadError]="loadError()"

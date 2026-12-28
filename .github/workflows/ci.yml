@@ -127,7 +127,8 @@ jobs:
           -Dstyle.color=always
 
       # The frontend-maven-plugin only invokes `ng build`, not `ng test` or
-      # `ng lint`. Run the ESLint import guard (#147) and the Vitest unit suite
+      # `ng lint`. Run ESLint (the import guard, #147, and a missing `await` in the
+      # Playwright tests, #653), the Playwright tests' types and the Vitest unit suite
       # separately using the host-installed Node, sharing one `npm ci`.
       # `--no-watch` makes the runner exit after one pass (default is watch).
       - name: Angular lint + unit tests (Vitest)
@@ -135,6 +136,7 @@ jobs:
         run: |
           npm ci
           npm run lint
+          npx tsc -p tsconfig.e2e.json --noEmit
           npm test -- --no-watch
 
       # Fails when a module with main code is missing from the aggregate, which would leave its
@@ -277,7 +279,11 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
+      # The summary lists the tests that passed only on a retry, and the API calls that failed
+      # (#653). E2E_API_GATE: `report` only lists them; `server` also fails a test on a 5xx.
       - name: Run Playwright with coverage
+        env:
+          E2E_API_GATE: report
         run: |
           APP_JAR="$(find modules/requel-app/target -maxdepth 1 -name 'requel-app-*.jar' ! -name '*-sources.jar' | head -n 1)"
           java -jar "$APP_JAR" \
@@ -381,14 +387,15 @@ jobs:
           fail_ci_if_error: false
           use_oidc: true
 
-      - name: Upload Playwright report on failure
-        if: failure()
+      # On a green run too: a test that passed on a retry leaves its trace here (#653). The app log is
+      # its own artifact, above.
+      - name: Upload Playwright report
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
             requel-angular/playwright-report/
             requel-angular/test-results/
-            requel-e2e.log
           if-no-files-found: ignore
           retention-days: 14

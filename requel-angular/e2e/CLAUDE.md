@@ -7,7 +7,9 @@ Read this before you write, change or fix a Playwright test. The root `CLAUDE.md
 - Files are `<area>.e2e.ts`, or `<area>-<issue>.e2e.ts` for a ticket's own spec. Only Chromium runs.
 - **One worker and one shared database.** Tests never run at the same time, but they see what earlier
   ones left behind.
-- CI retries a failed test twice, so **a test can fail twice and the run is still green**.
+- CI retries a failed test twice, so **a test can fail twice and the run is still green**. The job
+  summary lists the tests that needed a retry, and the `playwright-report` download has their traces,
+  on a green run too.
 - A trace is recorded only on a retry. Locally there are none, so ask for one, as below.
 - The setup resets the `admin` and `project` users and signs both in once. That needs the server's
   `dev` profile.
@@ -16,12 +18,14 @@ Read this before you write, change or fix a Playwright test. The root `CLAUDE.md
   ```bash
   npx playwright test e2e/<name>.e2e.ts --retries=0 --trace retain-on-failure
   npx tsc -p tsconfig.e2e.json --noEmit
+  npm run lint                                   # finds a missing await
   ```
 
 ## Where things go
 
 - **Import `test` and `expect` from `./fixtures/auth`,** not from `@playwright/test`. That gives you
-  `adminContext` and `projectContext`, already signed in, and the coverage hooks.
+  `adminContext` and `projectContext`, already signed in, the coverage hooks, and the record of failed
+  API calls.
 - **Create data with `fixtures/api-helper.ts`,** not through the screens, unless the screen is what
   you are testing. Clean up in `afterEach`.
 - **Put clicks and locators in a page object** (`pages/`). Keep `expect` in the test, unless several
@@ -63,6 +67,9 @@ Read this before you write, change or fix a Playwright test. The root `CLAUDE.md
 - **Check that something was saved by reloading,** not by reading what the editor still shows.
 - **Names match by substring.** Use `exact: true`, above all when you check that something is gone:
   "Old name" also matches "Old name copy".
+- **Say when a test provokes an API error on purpose:** take the `apiErrors` fixture and call
+  `apiErrors.expect(409, '/api/commands/EditGoal')`. Every other `/api` call that answers 4xx or 5xx
+  is attached to the test as `api-errors` and listed in the run's summary (#653).
 - **Don't let a test skip its own checks.** If the checks sit inside an `if`, or after an early
   `return`, the test can pass without checking anything.
 
@@ -100,7 +107,7 @@ Add a row when you find a new one. Keep the fixes that didn't work: they save th
 | What you see | Cause | Fix |
 |---|---|---|
 | The form loses what the test typed, and Save stays disabled | The item loaded after the test started typing | `gotoAndWaitForGet` in `helpers/navigation.ts` |
-| A click on an option hangs until the test times out | The list from the previous pick was still closing | Wait for no open list, then retry the whole pick: `pickSeverity` in `open-issues.e2e.ts` |
+| A click on an option hangs until the test times out, or an option is found twice | The list from the previous pick was still closing | Wait for no open list, then retry the whole pick: `pickSeverity` in `open-issues.e2e.ts` |
 | The wizard or a delete seems to do nothing, and a later step fails | The test went on before the command answered | Wait for the command's response: `delete` in `pages/GoalEditorPage.ts`, `completeCreateWizard` in `pages/wizard.ts` |
 | A button click is blocked just after a save | The toast covers the `p-button` element | Click the inner `button`: `pages/wizard.ts` |
 | A password or number field stays empty for the app | `fill()` sends no key events, and Optimus UI needs them | `focus()`, then `pressSequentially()`: `pages/UserEditorPage.ts` |
@@ -111,6 +118,8 @@ Add a row when you find a new one. Keep the fixes that didn't work: they save th
 
 - **Read what passed only on a retry.** "Flaky" means it failed, then passed. A server error that
   succeeds the second time ends up there.
+- **Read the failed API calls,** in the same summary. Locally it is printed at the end of the run. With
+  `E2E_API_GATE=server`, a 5xx that no test expected also fails its test. CI only reports for now.
 - **Check that the tests ran.** A run with no tests, or with the new ones missing, is also green.
 - **Check the app log.** CI prints these counts in the job summary:
 

@@ -123,7 +123,8 @@ test.describe('Open issues, an issue opened in place (#622)', () => {
     await page.close();
   });
 
-  test('a discussion that fails to load is tried again, while the table still filters', async ({ adminContext }) => {
+  test('a discussion that fails to load is tried again, while the table still filters', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(500, '/api/annotations');
     const page = await adminContext.newPage();
     let fail = true;
     await page.route('**/api/annotations?**', route => fail ? route.fulfill({ status: 500, body: '{}' }) : route.continue());
@@ -139,7 +140,8 @@ test.describe('Open issues, an issue opened in place (#622)', () => {
     await page.close();
   });
 
-  test('an issue that went away since the list was read is said to be gone', async ({ adminContext, request }) => {
+  test('an issue that went away since the list was read is said to be gone', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(404, '/api/annotations');
     const goal = await createGoal(request, PROJECT_NAME, 'Short lived');
     await addIssue(request, PROJECT_NAME, 'Goal', goal.id, 'Is this needed?', false, 'HIGH');
     const page = await adminContext.newPage();
@@ -182,7 +184,8 @@ test.describe('Open issues, an issue opened in place (#622)', () => {
     await page.close();
   });
 
-  test('someone who cannot change the project reads the discussion, and a bulk action is refused', async ({ projectContext }) => {
+  test('someone who cannot change the project reads the discussion, and a bulk action is refused', async ({ projectContext, apiErrors }) => {
+    apiErrors.expect(403, '/api/commands/BulkResolveIssues');
     const page = await projectContext.newPage();
     await page.goto(URL_);
     await toggle(page, REQUIRED).click();

@@ -36,14 +36,4 @@ public record ActorContentDto(
         /** #611: PERSON or SYSTEM. */
         String kind
 ) {
-    /** Without the #611 kind. */
-    public ActorContentDto(Long id, int version, String name, String text, List<Long> goalIds, List<String> tags, AnnotationsDto annotations, String entityKey) {
-        this(id, version, name, text, goalIds, tags, annotations, entityKey, null);
-    }
-
-    /** Without the #542 key. */
-    public ActorContentDto(Long id, int version, String name, String text, List<Long> goalIds, List<String> tags, AnnotationsDto annotations) {
-        this(id, version, name, text, goalIds, tags, annotations, null);
-    }
-
 }
