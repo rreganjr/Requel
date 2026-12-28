@@ -369,6 +369,46 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 	}
 
 	@Override
+	public java.util.Map<Long, Set<Long>> findUsingScenarioIds(java.util.Collection<Long> stepIds) {
+		java.util.Map<Long, Set<Long>> users = new java.util.HashMap<>();
+		if (stepIds.isEmpty()) {
+			return users;
+		}
+		try {
+			for (Object[] row : getEntityManager().createQuery("select step.id, scenario.id"
+					+ " from ScenarioImpl scenario join scenario.steps step where step.id in (:ids)", Object[].class)
+					.setParameter("ids", stepIds).getResultList()) {
+				users.computeIfAbsent((Long) row[0], id -> new HashSet<>()).add((Long) row[1]);
+			}
+			return users;
+		} catch (Exception e) {
+			throw convertException(e, Step.class, null, EntityExceptionActionType.Reading);
+		}
+	}
+
+	@Override
+	public Set<Long> findScenarioIdsUsedByUseCasesOrStories(java.util.Collection<Long> scenarioIds) {
+		Set<Long> used = new HashSet<>();
+		if (scenarioIds.isEmpty()) {
+			return used;
+		}
+		try {
+			for (String query : List.of(
+					"select usecase.scenario.id from UseCaseImpl usecase where usecase.scenario.id in (:ids)",
+					"select scenario.id from UseCaseImpl usecase join usecase.additionalScenarios scenario"
+							+ " where scenario.id in (:ids)",
+					"select scenario.id from StoryImpl story join story.scenarios scenario"
+							+ " where scenario.id in (:ids)")) {
+				used.addAll(getEntityManager().createQuery(query, Long.class).setParameter("ids", scenarioIds)
+						.getResultList());
+			}
+			return used;
+		} catch (Exception e) {
+			throw convertException(e, Scenario.class, null, EntityExceptionActionType.Reading);
+		}
+	}
+
+	@Override
 	@SuppressWarnings("unchecked")
 	public java.util.List<Step> findStepsNamingActor(Actor actor) {
 		try {

@@ -565,6 +565,8 @@ A user can be flagged "must change password" (`users.must_change_password`). The
 `admin` is flagged at every startup while its password is still `admin`
 (`DefaultAdminPasswordInitializer`, off when `requel.admin.force-password-change=false`, as in the
 `dev` and `test` profiles), and an admin can set the flag on any user (`EditUser.mustChangePassword`).
+The same check flags a `project` user whose password is still `project`. Every install had one until
+2.3; now only the `dev` and `test` profiles create it (`requel.dev.project-user.enabled`, #701).
 
 A flagged user can sign in, but every authentication path gives them the single authority
 `PASSWORD_CHANGE_REQUIRED` instead of their roles:

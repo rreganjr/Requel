@@ -120,6 +120,7 @@ Back up the database first (`mysqldump --single-transaction requel > requel-back
 - `REQUEL_JWT_SECRET` is a random value kept somewhere safe.
 - The **admin** password is no longer `admin` (Requel makes you change it at the first sign-in),
   and the database password is not `change-me`.
+- If you started with a release before 2.3, the **project** password is no longer `project`.
 - The `dev` profile is not active.
 - Requel sits behind HTTPS (a reverse proxy such as nginx or Caddy terminating TLS).
 - The database is backed up on a schedule.

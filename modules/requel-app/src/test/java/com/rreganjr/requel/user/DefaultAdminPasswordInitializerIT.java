@@ -22,6 +22,8 @@ package com.rreganjr.requel.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -34,7 +36,7 @@ import com.rreganjr.requel.user.command.EditUserCommand;
 import com.rreganjr.requel.user.impl.repository.init.DefaultAdminPasswordInitializer;
 
 /**
- * Issue #381: the startup check flags an account whose password is still "admin" and leaves a
+ * Issue #381: the startup check flags an account whose password is still its first one and leaves a
  * changed one alone. It runs against throwaway accounts here (the test profile turns the real
  * check off, and the context's admin must stay usable for every other IT).
  */
@@ -54,27 +56,35 @@ public class DefaultAdminPasswordInitializerIT extends AbstractIntegrationTestCa
 	@Test
 	void theDefaultPasswordIsFlagged() throws Exception {
 		String username = newUser("admin");
-		run(new DefaultAdminPasswordInitializer(getUserRepository(), true, username));
+		String another = newUser("project");
+		run(new DefaultAdminPasswordInitializer(getUserRepository(), true,
+				Map.of(username, "admin", another, "project")));
 		assertThat(getUserRepository().findUserByUsername(username).isMustChangePassword()).isTrue();
+		assertThat(getUserRepository().findUserByUsername(another).isMustChangePassword()).isTrue();
 	}
 
 	@Test
 	void aChangedPasswordIsLeftAlone() throws Exception {
 		String username = newUser("changed-already");
-		run(new DefaultAdminPasswordInitializer(getUserRepository(), true, username));
+		run(new DefaultAdminPasswordInitializer(getUserRepository(), true, Map.of(username, "admin")));
 		assertThat(getUserRepository().findUserByUsername(username).isMustChangePassword()).isFalse();
 	}
 
 	@Test
 	void turnedOffItDoesNothing() throws Exception {
 		String username = newUser("admin");
-		run(new DefaultAdminPasswordInitializer(getUserRepository(), false, username));
+		run(new DefaultAdminPasswordInitializer(getUserRepository(), false, Map.of(username, "admin")));
 		assertThat(getUserRepository().findUserByUsername(username).isMustChangePassword()).isFalse();
 	}
 
 	@Test
-	void aMissingAccountIsIgnored() {
-		run(new DefaultAdminPasswordInitializer(getUserRepository(), true, "no-such-user-381"));
+	void aMissingAccountIsIgnored() throws Exception {
+		// a new install has an admin and no project user (#701): the admin is still flagged, whichever
+		// of the two is looked up first
+		String username = newUser("admin");
+		run(new DefaultAdminPasswordInitializer(getUserRepository(), true,
+				Map.of("no-such-user-381", "admin", username, "admin", "no-such-user-701", "project")));
+		assertThat(getUserRepository().findUserByUsername(username).isMustChangePassword()).isTrue();
 	}
 
 	@Test

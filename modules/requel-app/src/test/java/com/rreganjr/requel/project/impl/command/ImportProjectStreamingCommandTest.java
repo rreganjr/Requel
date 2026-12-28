@@ -307,14 +307,25 @@ public class ImportProjectStreamingCommandTest extends AbstractIntegrationTestCa
     // -------------------------------------------------------------------------
 
     /**
-     * The sample is a 1.x export: each user carries an unsalted MD5 hash of a password equal to
-     * its username, {@code project} carries {@code createProjects}, and {@code admin} carries
-     * {@code systemAdminUserRole}. Renaming {@code project}
-     * and {@code admin} in the file makes the import create both users.
+     * The sample as Requel 1.x exported it: each user carries an unsalted MD5 hash of a password equal
+     * to its username, {@code project} carries {@code createProjects}, and {@code admin} carries
+     * {@code systemAdminUserRole}. #701 took {@code project}'s hash out of the sample; this puts one
+     * back.
      */
-    private String sampleWithNewUsers(String newProjectUser, String newAdminUser) throws Exception {
+    private String sampleFrom1x(String projectPasswordHash) throws Exception {
         String sample = Files.readString(resolveSampleXml());
-        String xml = sample
+        assertFalse(sample.contains(MD5_OF_PROJECT), "the sample doesn't bring the old login back");
+        String xml = sample.replace("<username>project</username>", "<username>project</username>"
+                + "<password>" + projectPasswordHash + "</password>");
+        assertNotEquals(sample, xml, "the project user got a hash");
+        return xml;
+    }
+
+    private static final String MD5_OF_PROJECT = "46f86faa6bbf9ac94a7e459509a20ed0";
+
+    /** Renaming {@code project} and {@code admin} in the file makes the import create both users. */
+    private String sampleWithNewUsers(String newProjectUser, String newAdminUser) throws Exception {
+        String xml = sampleFrom1x(MD5_OF_PROJECT)
                 .replace("<username>project</username>", "<username>" + newProjectUser + "</username>")
                 .replace("<username>admin</username>", "<username>" + newAdminUser + "</username>");
         assertTrue(xml.contains(newProjectUser) && xml.contains(newAdminUser), "both users were renamed");
@@ -366,11 +377,8 @@ public class ImportProjectStreamingCommandTest extends AbstractIntegrationTestCa
     public void anImportLeavesAnExistingUsersLoginAlone() throws Exception {
         projectUserInitializer.initialize();
         ensureAssistantHasProjectRole();
-        String sample = Files.readString(resolveSampleXml());
         // md5("changed"): the file claims a different password for the existing "project" user
-        String xml = sample.replace("<password>46f86faa6bbf9ac94a7e459509a20ed0</password>",
-                "<password>8977dfac2f8e04cb96e66882235f5aba</password>");
-        assertNotEquals(sample, xml, "the project user's hash was replaced");
+        String xml = sampleFrom1x("8977dfac2f8e04cb96e66882235f5aba");
 
         importXmlAs("admin", xml, "Existing User Import " + System.currentTimeMillis());
 

@@ -28,7 +28,7 @@ import jakarta.validation.constraints.NotNull;
 @CommandDescription("Deletes a use case, selected by useCaseId, and detaches its actors, goals,"
         + " stories, glossary terms and annotations, which are kept. Its primary scenario and every"
         + " additional scenario attached to it are deleted too, with their nested scenarios and"
-        + " steps, even ones other scenarios also use; only a scenario that is still another use"
-        + " case's primary scenario is kept."
+        + " steps, except what something else still uses: a scenario that another use case or a story"
+        + " has, or a scenario or step in a scenario that stays."
         + CommandDescriptions.VERSION_CHECKED_ON_DELETE)
 public record DeleteUseCaseInput(@NotBlank String projectName, @NotNull Long useCaseId, Integer version) {}

@@ -194,6 +194,25 @@ public interface ProjectRepository extends Repository {
 	public boolean isStepUsedByAnotherScenario(Step step, Scenario except);
 
 	/**
+	 * #701: the scenarios that have each of these steps or sub-scenarios in their step list. A query
+	 * rather than {@code Step.getUsingScenarios()}, which would still list one that was deleted earlier
+	 * in the same transaction.
+	 *
+	 * @param stepIds ids of steps and scenarios
+	 * @return the ids of the scenarios that use it, by step id; a step nothing uses is left out
+	 */
+	public java.util.Map<Long, Set<Long>> findUsingScenarioIds(java.util.Collection<Long> stepIds);
+
+	/**
+	 * #701: the ones of these scenarios that a use case has, as its primary or as an additional
+	 * scenario, or that a story has as an acceptance scenario.
+	 *
+	 * @param scenarioIds
+	 * @return the ids of the scenarios in use
+	 */
+	public Set<Long> findScenarioIdsUsedByUseCasesOrStories(java.util.Collection<Long> scenarioIds);
+
+	/**
 	 * #468: the steps and scenarios whose actor role names {@code actor}.
 	 */
 	public java.util.List<Step> findStepsNamingActor(Actor actor);
