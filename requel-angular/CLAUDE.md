@@ -38,6 +38,12 @@ missing.
 - **Standalone, `OnPush`, signals.** The app runs without zone.js, so a timer or callback that
   changes the screen must write a signal.
 - **Theme tokens only** (`--rq-*`, `--p-*`), no colour values. `no-hard-coded-colours.spec.ts` checks.
+- **Text gets its size and weight from a class in `styles.scss`,** such as `rq-heading` or `rq-label`.
+  `UI_DESIGN_GUIDE.md`, section 6, says which is for what. Where a class can't be used, read a `--rq-*`
+  token. `no-hand-set-text.spec.ts` checks.
+- **Use a shared class instead of copying its styles.** A component's own rule keeps only what is
+  different, such as the gap. "Shared page styles" in `SHARED_UI_COMPONENTS.md` lists them, and
+  `no-copied-styles.spec.ts` checks.
 - **Import Optimus UI by component** (`@openng/optimus-ui/button`), never the whole package. Lint
   checks.
 - **Every control a test needs has a `data-testid`,** and a shared component passes it through to the

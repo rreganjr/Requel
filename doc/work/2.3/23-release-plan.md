@@ -94,7 +94,7 @@ land before #653.
 | 37 | #688 An import drops the glossary links of use cases, scenarios and steps | 1 *est.* | Bug found in #633, older than 2.3. Server only, no migration. Any time before #653. |
 | 38 | #655 Make headings, labels and body text consistent, and correct the design guide | 8 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat, looks and layout, into shared styles. Plan: `655-consistent-text-styles-plan.md`. |
 | 39 | #694 Split `CLAUDE.md` by area and keep the Claude skills in git | 3 *est.* | Docs, scripts and one CI setting. Before #695 and #653. Plan: `694-split-claude-md-plan.md`. |
-| 40 | #695 Make CI faster: run Playwright beside the backend job, in three parts | 2 *est.* | After #694. Before #653, which changes the same CI job. |
+| 40 | #695 Make CI faster: start the Playwright job with the backend job, and run the backend tests in two JVMs | 2 *est.* | After #694. Before #653, which changes the same CI job. Plan: `695-faster-ci-plan.md`. |
 | 41 | #653 Bring 2.3's new code back over the 80% coverage floor, and tighten the Playwright checks | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. Also records failed API calls in each Playwright test, keeps the report of a retried test, and checks the tests' types. |
 | 42 | #683 Update the user guide for 2.3 | 5 *est.* | Written after #655. Its PR stays open through the release candidates and merges with `2.3.0`, because a change to `website/` on `release/2.3` is published at once. Text, screenshots, a page for the Model page, and "What's new in 2.3". |
 
