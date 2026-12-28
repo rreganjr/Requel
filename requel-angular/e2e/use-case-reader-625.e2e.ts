@@ -99,7 +99,8 @@ test.describe('Use case reader (#625)', () => {
     await page.close();
   });
 
-  test('Back asks about unsaved changes, and a refused save keeps them', async ({ adminContext }) => {
+  test('Back asks about unsaved changes, and a refused save keeps them', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditScenario');
     const page = await adminContext.newPage();
     const useCase = new UseCaseEditorPage(page);
     const scenario = new ScenarioEditorPage(page);

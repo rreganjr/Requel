@@ -34,7 +34,8 @@ test.describe('Edit account', () => {
     await page.close();
   });
 
-  test('change password from /account → older sign-ins end, the new password works', async ({ browser, request }) => {
+  test('change password from /account → older sign-ins end, the new password works', async ({ browser, request, apiErrors }) => {
+    apiErrors.expect(401, '/api/auth/me');
     const username = `e2e-pwd-${Date.now()}`;
     const initialPassword = 'InitialPass123!';
     const newPassword = 'NewPass456!';

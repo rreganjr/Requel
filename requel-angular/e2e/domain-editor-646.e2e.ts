@@ -154,7 +154,8 @@ test.describe('Editing a domain (#646)', () => {
     }
   });
 
-  test('two administrators, and an upload, don\'t overwrite each other', async ({ adminContext, request }) => {
+  test('two administrators, and an upload, don\'t overwrite each other', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/SaveDomainDraft');
     const key = `e2e-two-646-${Date.now()}`;
     await load(request, key);
     const mine = await adminContext.newPage();

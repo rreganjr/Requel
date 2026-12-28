@@ -91,7 +91,8 @@ test.describe('New project wizard (#619)', () => {
   });
 
   test('an idea fills in the details, and a draft that is refused is retried without a second project',
-    async ({ adminContext, request }) => {
+    async ({ adminContext, request, apiErrors }) => {
+      apiErrors.expect(400, '/api/commands/StartDocumentImport');
       const name = `${PREFIX}-idea`;
       const page = await adminContext.newPage();
       const sent = commandsOf(page);

@@ -76,7 +76,8 @@ test.describe('Report generator management', () => {
     await page.close();
   });
 
-  test('report list load failure shows error banner', async ({ adminContext }) => {
+  test('report list load failure shows error banner', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(500, '/reports');
     const page = await adminContext.newPage();
     const listPage = new ReportListPage(page);
 
@@ -97,7 +98,8 @@ test.describe('Report generator management', () => {
     await page.close();
   });
 
-  test('run report from list failure shows the error with its report', async ({ adminContext, request }) => {
+  test('run report from list failure shows the error with its report', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(500, '/run');
     const reportName = `e2e-report-run-list-${Date.now()}`;
     const report = await createReport(request, PROJECT_NAME, reportName, MINIMAL_XSLT);
     reportToCleanup = report;
@@ -121,7 +123,8 @@ test.describe('Report generator management', () => {
   });
 
   // #275: a run the server refuses with a reason (422 REPORT_FAILED) shows that reason.
-  test('run report from list shows the server\'s reason when it gives one', async ({ adminContext, request }) => {
+  test('run report from list shows the server\'s reason when it gives one', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(422, '/run');
     const reportName = `e2e-report-run-reason-${Date.now()}`;
     const report = await createReport(request, PROJECT_NAME, reportName, MINIMAL_XSLT);
     reportToCleanup = report;
@@ -370,7 +373,8 @@ test.describe('Choosing and running a report (#636)', () => {
     await page.close();
   });
 
-  test('a run that fails keeps what was typed and can be tried again', async ({ adminContext, request }) => {
+  test('a run that fails keeps what was typed and can be tried again', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(422, '/run');
     const reportName = `e2e-report-retry-${Date.now()}`;
     reportToCleanup = await createReport(request, PROJECT_NAME, reportName, PARAMETER_XSLT);
     const page = await adminContext.newPage();

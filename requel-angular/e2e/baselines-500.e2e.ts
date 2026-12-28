@@ -150,7 +150,8 @@ test.describe('Baselines (#500)', () => {
   });
 
   // #649: the history out to a file, then into another project, which has to be confirmed.
-  test('export the history and import it into another project', async ({ adminContext, request }) => {
+  test('export the history and import it into another project', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/ImportBaselineHistory');
     const other = `${PROJECT_NAME}-copy`;
     await createProject(request, other, 'Baselines #649 e2e project');
     const page = await adminContext.newPage();
@@ -191,7 +192,8 @@ test.describe('Baselines (#500)', () => {
   });
 
   // #635: From and To in the order chosen, whatever the list is filtered to, and Back to the same page.
-  test('compare two baselines and come back to the history as it was', async ({ adminContext, request }) => {
+  test('compare two baselines and come back to the history as it was', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(404, '/baselines/diff');
     const project = `${PROJECT_NAME}-history`;
     await createProject(request, project, 'Baseline history #635 e2e project');
     const goal = await createGoal(request, project, 'Response time', 'Answer within ten days.');
@@ -209,6 +211,7 @@ test.describe('Baselines (#500)', () => {
     // From the newer to the older: the order is the user's, and the keyboard can choose.
     await page.getByRole('combobox', { name: 'From' }).click();
     await page.getByRole('option', { name: 'Second review' }).click();
+    await expect(page.getByRole('listbox')).toHaveCount(0); // closed, or its options count too
     await page.getByRole('combobox', { name: 'To' }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('option', { name: 'First review' })).toBeVisible();

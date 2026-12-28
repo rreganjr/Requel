@@ -48,7 +48,7 @@ export type AssistantsTab = 'checks' | 'definitions' | 'data-handling';
   template: `
     <app-list-page title="Assistants" layout="open" [showSearch]="false" data-testid="assistants-page">
       <a before class="rq-action-link back" [routerLink]="['/projects', projectName()]" data-testid="assistants-back">
-        <i class="pi pi-arrow-left" aria-hidden="true"></i> Project brief
+        <i class="pi pi-arrow-left" aria-hidden="true"></i> Project overview
       </a>
       @if (tab() === 'checks' && canAnalyze() && checks()?.automatic()?.length) {
         <p-button actions label="Re-run checks" icon="pi pi-refresh" data-testid="assistants-rerun"

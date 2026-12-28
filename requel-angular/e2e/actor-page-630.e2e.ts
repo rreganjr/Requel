@@ -194,7 +194,8 @@ test.describe('Actor page (#630)', () => {
     await page.close();
   });
 
-  test('a change from elsewhere shows at once, or warns while there are unsaved changes; a save over it is refused', async ({ adminContext, request }) => {
+  test('a change from elsewhere shows at once, or warns while there are unsaved changes; a save over it is refused', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditActor');
     const clerk = await createActor(request, PROJECT_NAME, `Two editors ${Date.now()}`, 'As opened.');
     const page = await adminContext.newPage();
     const text = page.getByTestId('actor-text');
@@ -225,7 +226,8 @@ test.describe('Actor page (#630)', () => {
     await page.close();
   });
 
-  test('deletes an actor its stories can do without, and says which use case needs one', async ({ adminContext, request }) => {
+  test('deletes an actor its stories can do without, and says which use case needs one', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(422, '/api/commands/DeleteActor');
     const ts = Date.now();
     const teller = await createActor(request, PROJECT_NAME, `Teller ${ts}`);
     const count = await createStory(request, PROJECT_NAME, `Count the cash ${ts}`, 'Success', '', teller.name);

@@ -58,8 +58,4 @@ public record EditActorInput(
         @AllowedValues(ActorKind.class)
         String kind
 ) {
-    /** Without the #611 kind. */
-    public EditActorInput(String projectName, Long actorId, String name, String description, Integer version) {
-        this(projectName, actorId, name, description, version, null);
-    }
 }

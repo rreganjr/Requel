@@ -91,7 +91,7 @@ Run what the change touches. Don't hand over a commit until they pass.
 | `modules/**` | `mvn clean verify` |
 | `requel-angular/**`, except `e2e/` | In `requel-angular/`: `npm run lint`, `npx tsc -p tsconfig.app.json --noEmit`, `npx tsc -p tsconfig.spec.json --noEmit`, `CI=1 npm test -- --watch=false` |
 | Routes, lazy loading, templates, dependencies or build settings | Also `npx ng build --configuration development` |
-| `requel-angular/e2e/**` | `npx tsc -p tsconfig.e2e.json --noEmit`, then the specs you touched |
+| `requel-angular/e2e/**` | In `requel-angular/`: `npm run lint`, `npx tsc -p tsconfig.e2e.json --noEmit`, then the specs you touched |
 | Anything a user sees or clicks | The Playwright specs for it. The full suite runs in CI |
 
 ### Say what you checked

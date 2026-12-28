@@ -152,7 +152,8 @@ test.describe('Story page (#626)', () => {
     await page.close();
   });
 
-  test('a save over a change it has not heard of is refused, keeps the text and offers the other version', async ({ adminContext, request }) => {
+  test('a save over a change it has not heard of is refused, keeps the text and offers the other version', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditStory');
     const story = await createStory(request, PROJECT_NAME, `Not over theirs ${Date.now()}`, 'Success', 'As opened.', 'Buddy');
     const page = await adminContext.newPage();
     await page.route('**/api/events/stream**', route => route.abort());
@@ -172,7 +173,8 @@ test.describe('Story page (#626)', () => {
     await page.close();
   });
 
-  test('a refused save and a refused way out keep the text; discarding it is asked about once', async ({ adminContext, request }) => {
+  test('a refused save and a refused way out keep the text; discarding it is asked about once', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditStory');
     const story = await createStory(request, PROJECT_NAME, `Not lost ${Date.now()}`, 'Success', 'As saved.', 'Buddy');
     const page = await adminContext.newPage();
     const editor = new StoryEditorPage(page);

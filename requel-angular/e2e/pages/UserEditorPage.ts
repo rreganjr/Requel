@@ -72,7 +72,7 @@ export class UserEditorPage {
     const input = this.organizationSelect().locator('input');
     await input.fill(org);
     const option = this.page.getByRole('option', { name: org, exact: true });
-    if (await option.isVisible({ timeout: 1000 }).catch(() => false)) {
+    if (await option.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true, () => false)) {
       await option.click();
     } else {
       await this.page.getByRole('option').first().click();

@@ -83,7 +83,8 @@ test.describe('Scenario steps (#628)', () => {
     await page.close();
   });
 
-  test('a page that is behind keeps a newer wording, and a refused save has the other changes with it when it is saved again', async ({ adminContext, request }) => {
+  test('a page that is behind keeps a newer wording, and a refused save has the other changes with it when it is saved again', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditScenario');
     const { pay, names, ids, ts } = await sharedStep(request, 'behind');
     const page = await adminContext.newPage();
     const editor = new ScenarioEditorPage(page);
@@ -164,7 +165,8 @@ test.describe('Scenario steps (#628)', () => {
     await page.close();
   });
 
-  test('a copy whose shared step lost its other scenario is refused, and can be put back', async ({ adminContext, request }) => {
+  test('a copy whose shared step lost its other scenario is refused, and can be put back', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditScenario');
     const { pay, cash, names, ids, ts } = await sharedStep(request, 'last');
     const page = await adminContext.newPage();
     const editor = new ScenarioEditorPage(page);

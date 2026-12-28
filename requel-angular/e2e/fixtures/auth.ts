@@ -1,12 +1,17 @@
 import { test as base, expect, Browser, BrowserContext, Page } from '@playwright/test';
 import { addCoverageReport } from 'monocart-reporter';
 import * as path from 'path';
+import { ApiErrors } from './api-errors';
 
 export { expect };
 
 type AuthFixtures = {
   adminContext: BrowserContext;
   projectContext: BrowserContext;
+  /** #653: the `/api` calls that failed. Tell it about one the test provokes: `apiErrors.expect(409, '/api/...')`. */
+  apiErrors: ApiErrors;
+  /** #653: whether a 5xx the test didn't expect fails it (`server`) or is only reported. */
+  apiGate: string;
   _coverage: void;
 };
 
@@ -65,15 +70,31 @@ function instrumentContext(ctx: BrowserContext, testInfo: ReturnType<typeof test
 }
 
 export const test = base.extend<AuthFixtures>({
+  apiErrors: [
+    async ({ apiGate }, use, testInfo) => {
+      const errors = new ApiErrors();
+      await use(errors);
+      await errors.report(testInfo, apiGate);
+    },
+    { auto: true },
+  ],
+  apiGate: [process.env['E2E_API_GATE'] ?? 'report', { option: true }],
+
+  request: async ({ request, apiErrors }, use) => {
+    apiErrors.watchRequests(request);
+    await use(request);
+  },
+
   // Collect Chromium V8 coverage per test and feed it to monocart-reporter.
   // Only active when COVERAGE_ENABLED=true (set by playwright.coverage.config.ts).
   // Coverage must be attached to the actual pages created by browser.newContext()
   // and admin/project contexts, not Playwright's unused default page fixture.
   _coverage: [
-    async ({ browser }, use) => {
+    async ({ browser, apiErrors }, use) => {
       const originalNewContext = browser.newContext.bind(browser);
       browser.newContext = async (...args: Parameters<Browser['newContext']>) => {
         const ctx = await originalNewContext(...args);
+        apiErrors.watchContext(ctx);
         if (process.env['COVERAGE_ENABLED'] === 'true') {
           instrumentContext(ctx, test.info());
         }

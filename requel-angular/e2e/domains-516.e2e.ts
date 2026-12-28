@@ -76,7 +76,8 @@ test.describe('Domains in a project (#516)', () => {
     }
   });
 
-  test('a domain is previewed before it is added, and an update reviewed before it is applied (#644)', async ({ adminContext, request }) => {
+  test('a domain is previewed before it is added, and an update reviewed before it is applied (#644)', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/AddDomain');
     const name = `E2E Project Domains 644 ${Date.now()}`;
     const key = 'e2e-domain-644';
     // A later version each run, since a server keeps the domains earlier runs loaded.

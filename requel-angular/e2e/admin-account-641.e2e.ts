@@ -107,7 +107,8 @@ test.describe('Admin and My account (#641)', () => {
     await page.context().close();
   });
 
-  test('a user is granted API access on the Roles tab, and uses it', async ({ adminContext, browser, request }) => {
+  test('a user is granted API access on the Roles tab, and uses it', async ({ adminContext, browser, request, apiErrors }) => {
+    apiErrors.expect(401, '/api/auth/me');
     const username = `e2e-641-api-${STAMP}`;
     await createUser(request, username, `Avery ${STAMP}`, PASSWORD);
 

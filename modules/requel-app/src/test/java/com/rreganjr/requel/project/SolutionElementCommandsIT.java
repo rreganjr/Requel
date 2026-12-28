@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -41,11 +42,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.annotation.command.EditNoteCommand;
+import com.rreganjr.requel.project.command.AddGlossaryTermRefererCommand;
+import com.rreganjr.requel.project.command.DeleteGlossaryTermCommand;
 import com.rreganjr.requel.project.command.DeleteProjectCommand;
 import com.rreganjr.requel.project.command.DeleteSolutionElementCommand;
+import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
+import com.rreganjr.requel.project.command.EditModelRelationshipCommand;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.EditSolutionElementCommand;
 import com.rreganjr.requel.project.command.MoveSolutionElementCommand;
+import com.rreganjr.requel.project.command.ReplaceTermTextCommand;
 import com.rreganjr.requel.user.User;
 
 /**
@@ -249,7 +255,108 @@ public class SolutionElementCommandsIT extends AbstractIntegrationTestCase {
 		assertFalse(shop.isExternal());
 	}
 
+	/**
+	 * #653: a term kept one of two linked items that have the same type and name, so the other was
+	 * missing from Used in, Replace skipped it, and deleting the term failed on the link it still had.
+	 */
+	@Test
+	void aTermKeepsItemsOfOneNameInDifferentPlaces() throws Exception {
+		Project project = createProject("se-same-name");
+		SolutionElement backup = create(project, "Backup", SolutionElementKind.SYSTEM, null);
+		List<ProjectOrDomainEntity> linked = new ArrayList<>();
+		for (String name : List.of("Shop", "Back Office")) {
+			SolutionElement api = create(project, "API", SolutionElementKind.CONTAINER,
+					create(project, name, SolutionElementKind.SYSTEM, null));
+			EditModelRelationshipCommand relate = getProjectCommandFactory().newEditModelRelationshipCommand();
+			relate.setEditedBy(admin);
+			relate.setProjectOrDomain(reload(project));
+			relate.setFrom(api);
+			relate.setTo(backup);
+			relate.setText("Copies its data to.");
+			linked.add(api);
+			linked.add(getCommandHandler().execute(relate).getModelRelationship());
+		}
+		GlossaryTerm term = term(project, null, "Web service");
+		GlossaryTerm synonym = term(project, term, "API");
+		for (ProjectOrDomainEntity item : linked) {
+			link(synonym, item);
+		}
+		List<Long> ids = linked.stream().map(ProjectOrDomainEntity::getId).sorted().toList();
+		assertEquals(4, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM terms_referers WHERE term_id = ?",
+				Integer.class, synonym.getId()));
+		assertEquals(ids, inTransaction(() -> getProjectRepository()
+				.findById(GlossaryTerm.class, synonym.getId()).getReferers().stream()
+				.map(ProjectOrDomainEntity::getId).sorted().toList()));
+
+		ReplaceTermTextCommand replace = getProjectCommandFactory().newReplaceTermTextCommand();
+		replace.setEditedBy(admin);
+		replace.setProject(reload(project));
+		replace.setGlossaryTerm(term);
+		replace.setSynonym(synonym);
+		replace.setTargets(linked.stream().map(item -> new ReplaceTermTextCommand.Target(
+				item instanceof SolutionElement ? "SolutionElement" : "ModelRelationship", item.getId())).toList());
+		assertEquals(linked.stream().filter(SolutionElement.class::isInstance).map(ProjectOrDomainEntity::getId)
+				.sorted().toList(), getCommandHandler().execute(replace).getApplied().stream()
+						.map(ReplaceTermTextCommand.Outcome::entityId).sorted().toList(),
+				"both elements; a relationship is named by its ends and isn't replaced (#633)");
+		assertEquals(2, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM solution_elements WHERE"
+				+ " projectordomain_id = ? AND name = 'Web service'", Integer.class, project.getId()));
+
+		DeleteGlossaryTermCommand delete = getProjectCommandFactory().newDeleteGlossaryTermCommand();
+		delete.setEditedBy(admin);
+		delete.setGlossaryTerm(getProjectRepository().findById(GlossaryTerm.class, synonym.getId()));
+		getCommandHandler().execute(delete);
+		assertEquals(0, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM solution_elements_glossary_terms"
+				+ " WHERE glossary_terms_id = ?", Integer.class, synonym.getId()));
+	}
+
+	/**
+	 * #653: linking a term to a part of a system failed when the system and a relationship with it were
+	 * linked already. The system is then loaded as a proxy, and the merge that followed replaced its row
+	 * with a new one, which Hibernate can't do in this set (#386).
+	 */
+	@Test
+	void aTermLinkedToASystemCanAlsoBeLinkedToItsParts() throws Exception {
+		Project project = createProject("se-system-and-part");
+		SolutionElement shop = create(project, "Fare Shop", SolutionElementKind.SYSTEM, null);
+		EditModelRelationshipCommand relate = getProjectCommandFactory().newEditModelRelationshipCommand();
+		relate.setEditedBy(admin);
+		relate.setProjectOrDomain(reload(project));
+		relate.setFrom(create(project, "Bank", SolutionElementKind.SYSTEM, null));
+		relate.setTo(shop);
+		relate.setText("Checks the fare with.");
+		GlossaryTerm term = term(project, null, "fare");
+		// the relationship first: loading it is what makes its end a proxy
+		List<ProjectOrDomainEntity> items = List.of(
+				getCommandHandler().execute(relate).getModelRelationship(), shop,
+				create(project, "Fare Site", SolutionElementKind.CONTAINER, shop));
+		for (ProjectOrDomainEntity item : items) {
+			link(term, item);
+		}
+		assertEquals(items.stream().map(ProjectOrDomainEntity::getId).sorted().toList(),
+				inTransaction(() -> getProjectRepository().findById(GlossaryTerm.class, term.getId())
+						.getReferers().stream().map(ProjectOrDomainEntity::getId).sorted().toList()));
+	}
+
 	// ---- helpers ----------------------------------------------------------------------------
+
+	private void link(GlossaryTerm term, ProjectOrDomainEntity item) throws Exception {
+		AddGlossaryTermRefererCommand command = getProjectCommandFactory().newAddGlossaryTermRefererCommand();
+		command.setEditedBy(admin);
+		command.setGlossaryTerm(getProjectRepository().findById(GlossaryTerm.class, term.getId()));
+		command.setReferer(getProjectRepository().get(item));
+		getCommandHandler().execute(command);
+	}
+
+	private GlossaryTerm term(Project project, GlossaryTerm canonical, String name) throws Exception {
+		EditGlossaryTermCommand command = getProjectCommandFactory().newEditGlossaryTermCommand();
+		command.setEditedBy(admin);
+		command.setProjectOrDomain(reload(project));
+		command.setName(name);
+		command.setText(name + ".");
+		command.setCanonicalTerm(canonical);
+		return getCommandHandler().execute(command).getGlossaryTerm();
+	}
 
 	private SolutionElement create(Project project, String name, SolutionElementKind kind,
 			SolutionElement parent) throws Exception {

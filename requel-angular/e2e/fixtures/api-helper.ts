@@ -321,6 +321,7 @@ export async function itemKey(api: APIRequestContext, projectName: string, path:
   return ((await res.json()) as { entityKey: string }).entityKey;
 }
 
+/** Without the version, so that what the test changed on the goal since doesn't stop the cleanup. */
 export async function deleteGoal(
   api: APIRequestContext,
   goal: GoalFixture
@@ -329,7 +330,6 @@ export async function deleteGoal(
   await command(api, token, 'DeleteGoal', {
     projectName: goal.projectName,
     goalId: goal.id,
-    version: goal.version,
   });
 }
 
@@ -423,6 +423,7 @@ export async function updateStory(
   return { ...story, version: entity.version, name: entity.name };
 }
 
+/** Without the version, like `deleteGoal`. */
 export async function deleteStory(
   api: APIRequestContext,
   story: StoryFixture
@@ -431,7 +432,6 @@ export async function deleteStory(
   await command(api, token, 'DeleteStory', {
     projectName: story.projectName,
     storyId: story.id,
-    version: story.version,
   });
 }
 

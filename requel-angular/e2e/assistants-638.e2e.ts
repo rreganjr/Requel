@@ -104,7 +104,9 @@ test.describe('Assistants page (#638)', () => {
     await page.close();
   });
 
-  test('a refused re-run and a refused setting say why and can be tried again', async ({ adminContext }) => {
+  test('a refused re-run and a refused setting say why and can be tried again', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(500, '/api/commands/EditProjectAssistantSetting');
+    apiErrors.expect(500, '/api/commands/AnalyzeProject');
     const page = await adminContext.newPage();
     await page.goto(PAGE);
     await page.route('**/api/commands/*', route => route.fulfill({ status: 500, contentType: 'application/json',

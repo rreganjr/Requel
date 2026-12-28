@@ -1,4 +1,5 @@
-import { test, expect, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures/auth';
 import { createUser } from './fixtures/api-helper';
 
 /**
@@ -23,7 +24,8 @@ async function signIn(page: Page, username: string, password: string): Promise<v
 }
 
 test.describe('Forced password change (#381)', () => {
-  test('a flagged user must change their password before anything else', async ({ browser, request }) => {
+  test('a flagged user must change their password before anything else', async ({ browser, request, apiErrors }) => {
+    apiErrors.expect(422, '/api/auth/password');
     const username = `e2e-pwc-${Date.now()}`;
     const first = 'FirstPass123!';
     const second = 'SecondPass456!';

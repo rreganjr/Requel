@@ -219,7 +219,8 @@ test.describe('Stakeholders (#631)', () => {
     await page.close();
   });
 
-  test('a save over permissions it has not heard of is refused, and saving again keeps both changes', async ({ adminContext, request }) => {
+  test('a save over permissions it has not heard of is refused, and saving again keeps both changes', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditUserStakeholder');
     const kim = await person(request, 'Kim Duarte', [key('Goal', 'Edit'), key('Story', 'Edit')]);
     const page = await adminContext.newPage();
     await page.route('**/api/events/stream**', route => route.abort());

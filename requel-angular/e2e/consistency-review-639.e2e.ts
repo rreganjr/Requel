@@ -193,7 +193,8 @@ test.describe('Consistency review (#639)', () => {
     await page.close();
   });
 
-  test('an address with an item that is gone, or a way back that is not in the project', async ({ adminContext }) => {
+  test('an address with an item that is gone, or a way back that is not in the project', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(404, '/api/ai/corpus/scope');
     const page = await adminContext.newPage();
     await page.goto(`${REVIEW}?root=GO-ZZZZZZ`);
     await expect(page.getByTestId('review-root-missing')).toContainText('Goal not found');

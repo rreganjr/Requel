@@ -95,7 +95,7 @@ land before #653.
 | 38 | #655 Make headings, labels and body text consistent, and correct the design guide | 8 *est.* | After the last redesign. Correct the design guide, then move styling that pages repeat, looks and layout, into shared styles. Plan: `655-consistent-text-styles-plan.md`. |
 | 39 | #694 Split `CLAUDE.md` by area and keep the Claude skills in git | 3 *est.* | Docs, scripts and one CI setting. Before #695 and #653. Plan: `694-split-claude-md-plan.md`. |
 | 40 | #695 Make CI faster: start the Playwright job with the backend job, and run the backend tests in two JVMs | 2 *est.* | After #694. Before #653, which changes the same CI job. Plan: `695-faster-ci-plan.md`. |
-| 41 | #653 Bring 2.3's new code back over the 80% coverage floor, and tighten the Playwright checks | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. Also records failed API calls in each Playwright test, keeps the report of a retried test, and checks the tests' types. |
+| 41 | #653 Bring 2.3's new code back over the 80% coverage floor, and tighten the Playwright checks | 2 *est.* | Last before `2.3.0-rc1`. Collects the gaps from PRs that merged with `codecov/patch` red. Also records failed API calls in each Playwright test, keeps the report of a retried test, and checks the tests' types. Also fixes the glossary links of items with the same type and name, with a migration. Plan: `653-coverage-and-checks-plan.md`. |
 | 42 | #683 Update the user guide for 2.3 | 5 *est.* | Written after #655. Its PR stays open through the release candidates and merges with `2.3.0`, because a change to `website/` on `release/2.3` is published at once. Text, screenshots, a page for the Model page, and "What's new in 2.3". |
 
 ## Scope
@@ -234,7 +234,7 @@ These don't set an order. Whichever ticket merges second refreshes its patch fir
 | `project-workspace.ts`, the Project tools list and the brief's links | #619, #622, #638, #639, #640, #644 |
 | `propose-model-587` Playwright spec | #619, #621 |
 | `ProjectCommandRegistrar` and the gateway classes | Any ticket that adds a command or a read |
-| `db/migration/` | #646, #647, and #649, and #619 if its review finds it needs one. `V66` is the next number, after #647's `V65` |
+| `db/migration/` | #646, #647, #649, #653, and #619 if its review finds it needs one. `V67` is the next number, after #653's `V66` |
 
 ## Conventions the redesigns share
 
@@ -248,7 +248,7 @@ These don't set an order. Whichever ticket merges second refreshes its patch fir
 ## Release mechanics
 
 - **Migrations:** planned work takes the next integer after `V59` on `release/2.3`. A 2.2.x
-  hotfix that needs one takes `V59.1` on `master`. #611, #613, #646, #647, #648, and #649 need migrations. #610 does
+  hotfix that needs one takes `V59.1` on `master`. #611, #613, #646, #647, #648, #649, and #653 need migrations. #610 does
   not: `trigger_type` is a `varchar(16)`. A ticket takes its number when its PR is ready to
   merge, not when its branch is cut.
 - **XML formats:** #611, #613, #647, and #648 change `project.xsd`, each with a round-trip test.

@@ -173,7 +173,8 @@ test.describe('Goal page (#627)', () => {
     await page.close();
   });
 
-  test('the list and the graph are each at their own address, and the list works when the graph does not', async ({ adminContext, request }) => {
+  test('the list and the graph are each at their own address, and the list works when the graph does not', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(500, '/diagrams/goals');
     const goal = await relatedGoal(request, 'Two views');
     const page = await adminContext.newPage();
     const editor = new GoalEditorPage(page);
@@ -224,7 +225,8 @@ test.describe('Goal page (#627)', () => {
     await page.close();
   });
 
-  test('a save over a change it has not heard of is refused, keeps the text and offers the other version', async ({ adminContext, request }) => {
+  test('a save over a change it has not heard of is refused, keeps the text and offers the other version', async ({ adminContext, request, apiErrors }) => {
+    apiErrors.expect(409, '/api/commands/EditGoal');
     const goal = await createGoal(request, PROJECT_NAME, `Not over theirs ${Date.now()}`, 'As opened.');
     const page = await adminContext.newPage();
     await page.route('**/api/events/stream**', route => route.abort());

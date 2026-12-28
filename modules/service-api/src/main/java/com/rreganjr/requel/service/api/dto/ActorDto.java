@@ -64,20 +64,4 @@ public record ActorDto(
     public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories, ReviewDto review, String entityKey, String kind) {
         this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, review, entityKey, kind, null, null, null);
     }
-
-    /** Without the #611 kind. */
-    public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories, ReviewDto review, String entityKey) {
-        this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, review, entityKey, null);
-    }
-
-    /** Without the #542 key. */
-    public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories, ReviewDto review) {
-        this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, review, null);
-    }
-
-    /** Without the review status (#501): the builders that don't need it. */
-    public ActorDto(Long id, int version, String name, String text, String createdBy, List<EntityReferenceDto> goals, List<EntityReferenceDto> referencedByUseCases, List<EntityReferenceDto> referencedByStories) {
-        this(id, version, name, text, createdBy, goals, referencedByUseCases, referencedByStories, null);
-    }
-
 }

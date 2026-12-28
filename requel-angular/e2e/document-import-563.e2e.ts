@@ -42,7 +42,8 @@ test.afterAll(async ({ request }) => {
 
 test.describe('Import from Word and PDF (#563)', () => {
 
-  test('a .docx and a PDF are accepted up to the AI check; a .pptx is refused for its type', async ({ request }) => {
+  test('a .docx and a PDF are accepted up to the AI check; a .pptx is refused for its type', async ({ request, apiErrors }) => {
+    apiErrors.expect(400, '/api/commands/StartDocumentImport');
     const docx = await uploadImportFile(request, PROJECT_NAME, {
       name: 'library.docx',
       mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

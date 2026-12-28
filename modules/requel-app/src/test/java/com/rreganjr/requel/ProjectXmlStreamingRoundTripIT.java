@@ -1396,6 +1396,13 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(byName.get("Buyer" + suffix).getKind())
 				.isEqualTo(com.rreganjr.requel.project.ActorKind.PERSON);
 		assertThat(byName.get("Buyer" + suffix).getChosenKind()).isNull();
+
+		// #653: a hand edit
+		String unknown = xml.replace("kind=\"SYSTEM\"", "kind=\"ROBOT\"");
+		assertThatThrownBy(() -> importProject(unknown.getBytes(StandardCharsets.UTF_8), projectUser,
+				originalProject.getName() + " Unknown kind " + Instant.now().toEpochMilli()))
+				.hasStackTraceContaining("actor Payments" + suffix
+						+ ": Unknown actor kind ROBOT: expected PERSON or SYSTEM");
 	}
 
 	/**
@@ -1612,19 +1619,35 @@ class ProjectXmlStreamingRoundTripIT {
 					"API", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, parent, null, null),
 					"Calls the one in " + system, null, List.of());
 		}
-		entityManager.flush();
+		String termName = "Same name " + UUID.randomUUID();
+		createGlossaryTerm(originalProject, termName, "A term every item mentions.", projectUser);
+		Project original = linkTermToEveryItem(termName, originalProject.getName(), projectUser);
 
-		Project reimported = importProject(exportProject(originalProject), projectUser,
-				originalProject.getName() + " Same Name " + Instant.now().toEpochMilli());
-		entityManager.flush();
+		byte[] exported = exportProject(original);
+		// #653: an export from before items had keys
+		byte[] withoutKeys = new String(exported, StandardCharsets.UTF_8).replaceAll(" key=\"[^\"]+\"", "")
+				.getBytes(StandardCharsets.UTF_8);
+		assertThat(withoutKeys.length).isLessThan(exported.length);
+		for (byte[] file : List.of(exported, withoutKeys)) {
+			Project imported = importProject(file, projectUser,
+					original.getName() + " Same Name " + UUID.randomUUID());
+			entityManager.flush();
+			entityManager.clear();
+			Project reimported = projectRepository.findProjectByName(imported.getName());
 
-		assertThat(reimported.getSolutionElements())
-				.extracting(e -> e.getName() + (e.getParent() == null ? "" : " in " + e.getParent().getName()))
-				.containsExactlyInAnyOrder("Shop", "Back Office", "API in Shop", "API in Back Office");
-		assertThat(reimported.getModelRelationships())
-				.extracting(r -> r.getText() + ": "
-						+ ((com.rreganjr.requel.project.SolutionElement) r.getTo()).getParent().getName())
-				.containsExactlyInAnyOrder("Calls the one in Shop: Shop", "Calls the one in Back Office: Back Office");
+			assertThat(reimported.getSolutionElements())
+					.extracting(e -> e.getName() + (e.getParent() == null ? "" : " in " + e.getParent().getName()))
+					.containsExactlyInAnyOrder("Shop", "Back Office", "API in Shop", "API in Back Office");
+			assertThat(reimported.getModelRelationships())
+					.extracting(r -> r.getText() + ": "
+							+ ((com.rreganjr.requel.project.SolutionElement) r.getTo()).getParent().getName())
+					.containsExactlyInAnyOrder("Calls the one in Shop: Shop",
+							"Calls the one in Back Office: Back Office");
+			assertThat(findTermByName(reimported, termName).getReferers()).as("#653: the term keeps both")
+					.extracting(ProjectOrDomainEntity::getId)
+					.containsExactlyInAnyOrderElementsOf(itemsOf(reimported).map(ProjectOrDomainEntity::getId)
+							.toList());
+		}
 	}
 
 	/** Issue #583: a file whose relationship joins two actors is refused, saying why. */
