@@ -74,10 +74,6 @@ None of these is changed by this ticket. The guide describes what the app does t
 changed.
 
 - **An import can't update an item written in Requel.** It is shown as an update, and then fails (`ai-review.html`).
-- **A new install has a second user, `project`, with a known password** that it never has to change
-  (`getting-started.html`). The administrator's own password has to be changed at the first sign-in.
-- **Deleting a use case deletes scenarios and steps that others use.** Only another use case's primary scenario is
-  spared (`stakeholders.html`).
 - **Lists, the overview, Open issues and an item's issues don't update by themselves** (`getting-started.html`,
   `issues.html`). The item's text and the counts in the sidebar do.
 - **Only goals and the project can be tagged on their pages** (`requirements.html`). The API, MCP and the CLI can tag
@@ -85,6 +81,8 @@ changed.
 - **A step has no Review with AI button,** though there is a definition for reviewing steps. The API, MCP and the CLI can
   ask for one.
 - **The overview had two names.** #653 made it "Project overview" on every page.
+- **A new install had a second user, `project`, with a known password.** #701 creates it only for development.
+- **Deleting a use case took scenarios and steps that others used.** #701 keeps them (`stakeholders.html`).
 
 ## Out of scope
 
