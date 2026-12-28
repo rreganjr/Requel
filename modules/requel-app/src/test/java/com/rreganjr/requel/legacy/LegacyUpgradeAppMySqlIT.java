@@ -136,7 +136,9 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 
 	@Test
 	void theOldUsersSignInWithTheirOldPasswords() throws Exception {
-		signIn("project", "project").andExpect(jsonPath("$.user.mustChangePassword").value(false));
+		// #701: a new install has no such user, but an upgraded one keeps it. It has its first password,
+		// so it has to change it, like admin below.
+		signIn("project", "project").andExpect(jsonPath("$.user.mustChangePassword").value(true));
 	}
 
 	@Test

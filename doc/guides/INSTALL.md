@@ -49,7 +49,7 @@ reach the server.
    clients and `requel login --oauth` are refused for that account in the meantime. Requel
    checks this at every startup: while the admin password is still `admin`, the next sign-in has
    to change it (`requel.admin.force-password-change=false` turns the check off; the `dev`
-   profile does).
+   profile does). `admin` is the only account you can sign in with until you add more.
 
 MySQL is published on host port 3307 if you need to reach it directly. `docker compose down`
 stops both containers and keeps the data; `docker compose down --volumes` deletes it.
@@ -118,6 +118,10 @@ reset endpoints.
   migrations. Upgrading from 2.0.2 or earlier signs everyone out once; sign in again.
   A project started from a domain that has since been updated (2.2 ships Web Application
   version 3) offers the update from its overview: **Add a domain** in Project tools.
+- **The `project` user:** before 2.3, every install also came with a user called `project`, whose
+  password was `project` too. A new install doesn't have it any more. An upgraded one keeps it.
+  If it still has that password, it has to change it at the next sign-in, and its API tokens are
+  refused until then. If nobody uses it, sign in as `admin` and give it a password nobody knows.
 - **From 1.2:** start 2.2 on the same database (MySQL 8.4). 1.2 already has Flyway history,
   so 2.2 migrates it in place on first start; logins and projects carry over.
 - **From 1.0.1, 1.0.2 or 1.1.0:** these databases have no Flyway history, so Requel won't

@@ -21,6 +21,7 @@
 package com.rreganjr.requel.user.impl.repository.init;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Component;
 
@@ -32,6 +33,10 @@ import com.rreganjr.requel.user.command.EditUserCommand;
 import com.rreganjr.requel.user.exception.NoSuchUserException;
 
 /**
+ * Creates the {@code project} user, which can create projects, if it doesn't exist. #701: only where
+ * {@code requel.dev.project-user.enabled} is on, which is the dev and test profiles. The Playwright
+ * tests sign in with it, and its password is known to everyone.
+ *
  * @author ron
  */
 @Component("projectUserInitializer")
@@ -41,23 +46,30 @@ public class ProjectUserInitializer extends AbstractSystemInitializer {
 	private final UserRepository userRepository;
 	private final EditUserCommand command;
 	private final CommandHandler commandHandler;
+	private final boolean enabled;
 
 	/**
 	 * @param userRepository
 	 * @param commandHandler
 	 * @param command
+	 * @param enabled whether this install has the user at all
 	 */
 	@Autowired
 	public ProjectUserInitializer(UserRepository userRepository, CommandHandler commandHandler,
-			EditUserCommand command) {
+			EditUserCommand command,
+			@Value("${requel.dev.project-user.enabled:false}") boolean enabled) {
 		super(100);
 		this.userRepository = userRepository;
 		this.commandHandler = commandHandler;
 		this.command = command;
+		this.enabled = enabled;
 	}
 
 	@Override
 	public void initialize() {
+		if (!enabled) {
+			return;
+		}
 		try {
 			userRepository.findUserByUsername("project");
 		} catch (NoSuchUserException e) {

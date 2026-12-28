@@ -1121,7 +1121,6 @@
             <projectPermissions/>
             <user id="USR_2">
                 <username>project</username>
-                <password>46f86faa6bbf9ac94a7e459509a20ed0</password>
                 <name>Builtin Project User</name>
                 <emailAddress>project@requel.invalid</emailAddress>
                 <organization name="Requel"/>

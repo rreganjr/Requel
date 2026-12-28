@@ -28,16 +28,16 @@ async function resetAdminPassword(): Promise<void> {
  * canonical state before the test suite runs (name, password, and crucially
  * roles = [ProjectUserRole] only). Guards against state drift that breaks
  * adminGuard tests when the project user has inadvertently been granted
- * SystemAdminUserRole on a developer's local database. Only registered when
- * the server is started with --requel.dev.reset-project.enabled=true; if the
- * endpoint is absent (404) the call is silently skipped.
+ * SystemAdminUserRole on a developer's local database. The user and the endpoint
+ * exist only when the server is started with --spring.profiles.active=dev; without
+ * it (404) the call is skipped.
  */
 async function resetProjectUser(): Promise<void> {
   const ctx = await request.newContext({ baseURL: BASE_URL });
   try {
     const res = await ctx.post('/api/dev/reset-project');
     if (res.status() === 404) {
-      console.warn('[global-setup] /api/dev/reset-project not available — start the server with --spring.profiles.active=dev (or --requel.dev.reset-project.enabled=true) to auto-reset the project user to canonical state before each run');
+      console.warn('[global-setup] /api/dev/reset-project not available — start the server with --spring.profiles.active=dev, which creates the project user and resets it before each run');
     }
   } finally {
     await ctx.dispose();
