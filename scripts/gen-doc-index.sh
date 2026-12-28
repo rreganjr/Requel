@@ -3,7 +3,8 @@
 #
 # Issue state is NEVER stored in the files -- the issue is the source of truth and this
 # script reads it fresh. One `gh issue list` call covers the whole release; do not add a
-# per-issue lookup (see the GraphQL budget note in CLAUDE.md).
+# per-issue lookup (see the GraphQL budget note in
+# doc/guides/DEVELOPMENT_WORKFLOW.md).
 #
 #   ./scripts/gen-doc-index.sh          # release from the root pom
 #   ./scripts/gen-doc-index.sh 2.1      # explicit

@@ -5,7 +5,7 @@
 # values (esp. Story Points / Story Points (Retro)) and the issue's open/closed
 # state. Read-only; changes nothing.
 #
-# Usage:  ./probe-project.sh           # release 2.0 by convention
+# Usage:  ./probe-project.sh           # the root pom.xml's release
 #         ./probe-project.sh 2.0
 #         REQUEL_PROJECT_TITLE="Requel" ./probe-project.sh   # if your project is titled just "Requel"
 #

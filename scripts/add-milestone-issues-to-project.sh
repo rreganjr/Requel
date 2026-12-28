@@ -13,7 +13,7 @@
 #          If the token is missing the 'project' scope this script will try to
 #          fix it (see ensure_project_scope below) before adding anything.
 # Usage:
-#   ./add-milestone-issues-to-project.sh            # release 2.0
+#   ./add-milestone-issues-to-project.sh            # the root pom.xml's release
 #   ./add-milestone-issues-to-project.sh 2.1        # release 2.1
 #   DRY_RUN=1 ./add-milestone-issues-to-project.sh  # show what would be added
 #

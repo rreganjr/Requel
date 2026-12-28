@@ -20,7 +20,7 @@
 # Prereqs: ./setup-project.sh <release> has created the project + fields.
 #          Token: classic, scopes project + repo + read:org.
 # Usage:
-#   ./backfill-points.sh              # release 2.0, only issues missing a retro
+#   ./backfill-points.sh              # the root pom.xml's release, only issues missing a retro
 #   ./backfill-points.sh 2.1          # release 2.1
 #   ./backfill-points.sh 2.0 --recompute
 #

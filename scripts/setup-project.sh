@@ -13,7 +13,7 @@
 #   - jq installed.
 #
 # Usage:
-#   ./setup-project.sh                 # release defaults to 2.0
+#   ./setup-project.sh                 # the root pom.xml's release
 #   ./setup-project.sh 2.1             # set up the Requel 2.1 project
 #   ./setup-project.sh 2.1 --add-milestone   # also add that milestone's issues
 #

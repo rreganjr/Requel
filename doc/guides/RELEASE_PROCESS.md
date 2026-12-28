@@ -5,8 +5,8 @@ users between planned versions. Requel ships as a jar and a Docker image that pe
 and may stay on, so every release is a version someone might run for a long time: releases
 are deliberate, versioned and tagged, not continuous.
 
-The per-ticket lifecycle (review, plan, branch, verify, commit, PR, retro) is in `CLAUDE.md`
-under **Development Workflow**. This guide covers the release around it.
+The per-ticket lifecycle (review, plan, branch, verify, commit, PR, retro) is in
+[DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md). This guide covers the release around it.
 
 ## Summary
 
@@ -109,8 +109,8 @@ branch forward into it until it ships.
 These changes go straight onto a release branch or `master` with no ticket branch and no
 PR. Line 1 of the commit is still the issue URL, so the retro counts it.
 
-- **Documentation only**: `doc/**/*.md` and markdown files at the repo root (`README.md`,
-  `CLAUDE.md`). CI skips these pushes (see [What CI does](#what-ci-does)), so a PR would
+- **Documentation only**: `doc/**/*.md`, markdown files at the repo root (`README.md`), every
+  `CLAUDE.md`, and the Claude skills in `.claude/skills/`. CI skips these pushes (see [What CI does](#what-ci-does)), so a PR would
   only add review overhead.
 - **Maintainer scripts**: `scripts/**`, the board, retro, issue and release helpers. Nothing
   in the build or the tests runs them, so CI skips these pushes too.
@@ -128,7 +128,8 @@ The steps below cut 2.1.0; substitute the version. Open a **Release 2.1.0** issu
 `v2.1` milestone first: the version-bump commits carry its URL, and it is a place for
 notes that don't belong to one ticket.
 
-1. **Close the scope.** Nothing open is left on the milestone:
+1. **Close the scope.** Nothing is left open on the milestone but the Release issue, and during
+   the candidates whatever the release plan keeps open until the final release:
    ```bash
    gh issue list --repo rreganjr/Requel --milestone v2.1 --state open
    ```
@@ -140,7 +141,7 @@ notes that don't belong to one ticket.
    git fetch origin
    git log --oneline origin/release/2.1..origin/master
    ```
-3. **Release candidate.** Set the version, commit, tag:
+3. **Release candidate.** Set the version and commit it:
    ```bash
    git switch release/2.1
    git pull origin release/2.1
@@ -148,6 +149,10 @@ notes that don't belong to one ticket.
    git add $(git ls-files '*pom.xml') docker-compose.yml docker-compose.local-ai.yml modules/requel-cli/src/main/java/com/rreganjr/requel/cli/RequelCli.java
    git commit -m "https://github.com/rreganjr/Requel/issues/<release-issue>" -m "Version 2.1.0-rc1"
    git push origin release/2.1
+   ```
+   Check that the root `pom.xml` says `2.1.0-rc1`. The workflows don't: they publish whatever
+   version it has under the tag's name. Then tag it:
+   ```bash
    git tag -a v2.1.0-rc1 -m "Requel 2.1.0-rc1"
    git push origin v2.1.0-rc1
    ```
@@ -202,7 +207,7 @@ A hotfix patches the latest shipped release. The steps below ship 2.1.1.
    [user-facing docs](#user-facing-versions) change into the last fix's PR, so the release
    costs no extra CI run. When several fixes ship together, the bump rides with whichever
    merges last.
-4. **Tag on `master`:**
+4. **Tag on `master`,** once its root `pom.xml` says `2.1.1`:
    ```bash
    git switch master
    git pull origin master
@@ -289,7 +294,7 @@ changed, so versions are allocated with more than one branch in mind:
   `release/2.2`. Flyway refuses it as out of order: recreate the database, or start once
   with `--spring.flyway.out-of-order=true`.
 - The standing rule still holds: never edit or renumber an applied migration
-  (`CLAUDE.md`, **Development Guardrails**).
+  (`CLAUDE.md`, **Rules for all code**).
 
 ## Support policy
 
@@ -302,7 +307,7 @@ move forward.
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `ci.yml` | every push and PR to `master` and `release/**`, except ones that only touch `doc/**/*.md`, root `*.md`, `scripts/**` or the website's pages, styles and images | full Maven build, unit + integration tests, Angular lint + unit tests, e2e |
+| `ci.yml` | every push and PR to `master` and `release/**`, except ones that only touch `doc/**/*.md`, root `*.md`, any `CLAUDE.md`, `.claude/**`, `scripts/**` or the website's pages, styles and images | full Maven build, unit + integration tests, Angular lint + unit tests, e2e |
 | `release.yml` | a `v*` tag | full build + tests, then a GitHub Release with generated notes and the app and `requel-cli` jars attached; `-rc` tags are pre-releases |
 | `container-publish.yml` | a `v*` tag | build + tests, docker-compose smoke test, push `rreganjr/requel:<version>`; final tags (no `-` suffix) also push `:latest` |
 | `pages.yml` | pushes touching `website/**` | publishes `website/`, which hosts the project XSD that exports point to |

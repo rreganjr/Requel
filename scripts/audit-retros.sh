@@ -8,7 +8,7 @@
 #   [OK]        closed issue whose retro matches the calc
 # Changes nothing. Use clear-open-retros.sh / backfill-points.sh to act on it.
 #
-# Usage:  ./audit-retros.sh            # release 2.0
+# Usage:  ./audit-retros.sh            # the root pom.xml's release
 #         ./audit-retros.sh 2.0
 #
 set -euo pipefail

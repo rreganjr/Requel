@@ -21,7 +21,7 @@ reading to find out *why* something is the way it is, read the second.
 | Folder | What belongs there |
 |---|---|
 | `architecture/` | How the system is built: authorization, module boundaries, the annotation registry, the import/unmarshalling strategy, the user/stakeholder model, dictionary loading, solution elements. |
-| `guides/` | How to run and operate it: releases, Docker, Maven toolchains, test coverage, connecting an MCP client, AI assistant setup, the agent runbook, the domain file format. |
+| `guides/` | How to run and operate it: releases, Docker, Maven toolchains, test coverage, connecting an MCP client, AI assistant setup, the ticket workflow, the domain file format. |
 | `ui/` | The Angular layer as a system: design guide, shared components, bundle posture, zoneless readiness. |
 | `work/<release>/` | Everything tied to a ticket in that release — `<issue>-<slug>-plan.md`, reviews, rollups, issue drafts. `<release>` is the reactor version's major.minor from the root `pom.xml`. |
 | `work/backlog/` | Proposals and epics not yet scheduled to a release. When one gets an issue, it moves into that release's folder. |
@@ -54,8 +54,8 @@ Run it after closing issues:
 ```
 
 Generating the index also runs `scripts/check-doc-links.sh`, which resolves every markdown
-link under `doc/` and in the two root documents (`README.md`, `CLAUDE.md`) and fails on a
-broken one. It needs no GitHub access and can be run on its own:
+link under `doc/`, in the root `README.md`, in every `CLAUDE.md` and in the Claude skills
+(`.claude/skills/`), and fails on a broken one. It needs no GitHub access and can be run on its own:
 
 ```bash
 ./scripts/check-doc-links.sh

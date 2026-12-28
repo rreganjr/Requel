@@ -1,7 +1,17 @@
 ---
 name: issue-retro
-version: 2.0.0
-description: Retroactively assign Story Points (Retro) to closed GitHub issues for a Requel release, derived from how many distinct days work was actually committed for each issue. Use whenever someone asks to "do an issue retro", "retro my issues", "add retro points", "score the closed issues for 2.0", "backfill story points for release X", "what should I point issue #N at", or wants to fill the Story Points (Retro) field on a release's GitHub Project. Takes a RELEASE as input (defaults to 2.0) and matches issues by milestone. Do NOT use this to set the initial Story Points estimate (that stays the developer's call / 0 when not pre-estimated), to point still-open work, or to write any value without review — it always proposes numbers first and writes only what is approved. Even if someone just says "what's the retro for #43?", use this skill.
+version: 2.1.0
+description: >-
+  Retroactively assign Story Points (Retro) to closed GitHub issues for a Requel release, derived
+  from how many distinct days work was actually committed for each issue. Use whenever someone asks
+  to "do an issue retro", "retro my issues", "add retro points", "score the closed issues for 2.0",
+  "backfill story points for release X", "what should I point issue #N at", or wants to fill the
+  Story Points (Retro) field on a release's GitHub Project. Takes a RELEASE as input (defaults to
+  the one in the root pom.xml) and matches issues by milestone. Do NOT use this to set the initial
+  Story Points estimate (that stays the developer's call / 0 when not pre-estimated), to point
+  still-open work, or to write any value without review — it always proposes numbers first and
+  writes only what is approved. Even if someone just says "what's the retro for #43?", use this
+  skill.
 ---
 
 # Issue Retro (GitHub Projects, per-release)
@@ -24,7 +34,8 @@ A single **RELEASE** input drives everything by naming convention:
 | project title | `Requel <RELEASE>` | `Requel 2.0` |
 
 So you only ever pass the release; the milestone (which issues belong to it) and the project (where points
-get written) follow. All three are overridable via env vars (`REQUEL_RELEASE`, `REQUEL_MILESTONE`,
+get written) follow. Without one, the scripts use the major.minor of the root `pom.xml`: the release the
+current branch is for. All three are overridable via env vars (`REQUEL_RELEASE`, `REQUEL_MILESTONE`,
 `REQUEL_PROJECT_TITLE`) if naming ever diverges. Config + helpers live in `scripts/retro-lib.sh`.
 
 ## Why commit-days
@@ -122,7 +133,8 @@ Ask the user to approve, adjust, or drop rows. Offer all-or-subset. Honour scale
 ./scripts/set-points.sh <issue#> 0            # initial 0, retro auto-computed
 ./scripts/set-points.sh <issue#> 0 <retro>    # override the computed retro
 ```
-`set-points.sh` writes to the project for the current `REQUEL_RELEASE`. To backfill an entire release at
+`set-points.sh` writes to the project of the root `pom.xml`'s release, or of `REQUEL_RELEASE` when that is
+set. To backfill an entire release at
 once: `./scripts/backfill-points.sh <release>` (loops the milestone's closed issues). Backfill only fills
 gaps — it skips issues that already carry a retro, and passes each issue's existing initial estimate back
 through rather than zeroing it. Use `--recompute` to deliberately re-derive retros that are already set.
