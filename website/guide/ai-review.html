@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>AI review &mdash; Requel 2.0 user guide</title>
-<meta name="description" content="Use an AI model to review Requel 2.0 requirements: per-item reviews, project-wide policies, corpus analysis, the definitions behind them, and what leaves your server." />
+<title>AI review &mdash; Requel user guide</title>
+<meta name="description" content="Review requirements with an AI model, check a whole project for consistency, draft requirements from a document or an idea, and control what leaves your server." />
 <link rel="icon" type="image/png" href="../images/logo_robot.png" />
 <link rel="stylesheet" href="../site.css" />
 </head>
@@ -15,7 +15,7 @@
     <img src="../images/logo_robot.png" alt="" />
     <div>
       <h1><a href="../index.html">Requel</a></h1>
-      <p>User guide for Requel 2.0</p>
+      <p>User guide</p>
     </div>
   </div>
 </header>
@@ -26,6 +26,7 @@
     <li><a href="getting-started.html">Getting started</a></li>
     <li><a href="projects.html">Projects</a></li>
     <li><a href="requirements.html">Requirements</a></li>
+    <li><a href="model.html">Model</a></li>
     <li><a href="stakeholders.html">Stakeholders</a></li>
     <li><a href="issues.html">Issues and discussion</a></li>
     <li><a href="ai-review.html" aria-current="page">AI review</a></li>
@@ -36,159 +37,134 @@
 
 <main>
   <h1>AI review</h1>
-  <p class="lead">An AI model of your choice reviews requirements and raises its findings as issues, next to the built-in checks.</p>
+  <p class="lead">An AI model of your choice reviews requirements, compares them with each other, and drafts new ones for you to check.</p>
   <section id="setup">
     <h2>Turning it on</h2>
-    <p>AI review is off until an administrator configures a provider on the server: OpenAI,
-      Anthropic, Google Gemini, or a local model (Ollama or another OpenAI-compatible server) so no
-      text leaves your network. See
+    <p>AI is off until an administrator sets up a provider on the server: OpenAI, Anthropic, Google Gemini,
+      or a local model, so that no text leaves your network. See
       <a href="https://github.com/rreganjr/Requel/blob/master/doc/guides/AI_ASSISTANT_SETUP.md">AI
-      assistant setup</a>.</p>
-    <p>Once it is on, the <strong>Assistants</strong> panel on each project&rsquo;s overview gains
-      <em>AI review</em> and <em>Policies</em> switches, so a project can turn each one off.</p>
-  </section>
-
-  <section id="what">
-    <h2>What it does</h2>
-    <dl>
-      <dt>Reviews</dt>
-      <dd>Read one goal, story, actor, use case, scenario, step or glossary term, with the items
-        around it, and report problems: ambiguity, missing detail, wording that can&rsquo;t be
-        tested, a mechanism where an outcome should be.</dd>
-      <dt>Policies</dt>
-      <dd>One rule checked across every kind of item. The bundled terminology policy flags an
-        alternate glossary name used where the canonical term belongs, and a term used against its
-        definition. Policy findings are tagged <em>Policy: &lt;name&gt;</em>.</dd>
-      <dt>Corpus analysis</dt>
-      <dd>Looks across a set of items for problems between them (below).</dd>
-    </dl>
-    <p>Findings arrive as ordinary <a href="issues.html">issues</a>, discussed and resolved the same
-      way.</p>
+      assistant setup</a>. Each project can then switch its own reviews off, on the
+      <a href="issues.html#assistants">Assistants</a> page.</p>
+    <p>The model only suggests. Its findings are ordinary <a href="issues.html">issues</a>, and what it
+      drafts is added only after you have reviewed it.</p>
   </section>
 
   <section id="request">
-    <h2>Requesting a review</h2>
-    <p>A review runs only when someone asks for one; editing a requirement never sends it to the
-      model. In Requel 2.0 a review is requested through the API, as the person you are logged in
-      as (a <a href="integrations.html#tokens">personal access token</a> works):</p>
-<pre><code>curl -X POST "http://localhost:8080/api/ai/reviews?entityType=Goal&amp;entityId=2" \
-  -H "Authorization: Bearer $REQUEL_TOKEN"</code></pre>
-    <p>It runs in the background. Its issues appear on the item when it finishes, and
-      <code>GET</code> on the same URL reports the run&rsquo;s status. You need to be a stakeholder on
-      the project (or a system administrator).</p>
+    <h2>Review one item</h2>
+    <p>Open a goal, story, actor, use case, scenario, glossary term or model item and choose <strong>Review
+      with AI</strong>, beside its form. For a use case, choose <strong>Edit use case</strong> first. For a
+      scenario, it is on the <strong>Details</strong> tab. It reads the item with the items around it and reports problems: ambiguity, missing
+      detail, wording that can&rsquo;t be tested, or a solution where a need should be. The review runs in
+      the background, and its issues appear with the item&rsquo;s <a href="issues.html">notes and issues</a>
+      when it is done. Save the item first, because the
+      saved text is what is reviewed.</p>
+    <p>A review runs only when someone asks for one. Editing an item never sends it to the model.</p>
+    <p>A <strong>policy</strong> is one rule checked on every kind of item. Policies run with the review.
+      The one that comes with Requel flags an alternate glossary name used in place of the preferred one,
+      and a term used against its definition. Its issues are marked with the policy&rsquo;s name.</p>
   </section>
 
-  <section id="corpus">
-    <h2>Corpus analysis</h2>
-    <p>The <strong>Corpus analysis</strong> panel on the project overview looks for requirements
-      that conflict with or repeat each other. Pick what to analyse (the whole project, or one goal
-      or use case and what hangs off it), then:</p>
+  <section id="consistency">
+    <h2>Consistency review</h2>
+    <p>A <strong>Consistency review</strong> looks across items for ones that repeat each other, disagree, or
+      need a link. For the whole project, open it from Project tools, where <strong>View items in scope</strong> lists
+      exactly what will be compared. For part of it, choose <strong>Review consistency</strong> on a goal or
+      a use case. That takes in the items around it, and the page lists them.</p>
+    <figure class="shot">
+      <img src="../images/guide/consistency-review.png" alt="The Consistency review page: what is compared, and a choice between Scan wording and Review with AI." loading="lazy" />
+    </figure>
+    <p>Choose how to review:</p>
     <ul>
-      <li><strong>Find overlaps</strong> compares wording, with no AI: similar items that differ in
-        a number, take opposite sides (<em>must</em> / <em>must not</em>), or say the same
-        thing.</li>
-      <li><strong>Analyse with AI</strong> sends an index of the set to the model, in one call, to
-        judge those pairs and find others. It is shown only when AI review is on for the server
-        and allowed for the project.</li>
+      <li><strong>Scan wording</strong> compares wording on the server, without AI: similar items that differ
+        in a number, take opposite sides (<em>must</em> and <em>must not</em>), or say the same thing. Its
+        issues are advisory.</li>
+      <li><strong>Review with AI</strong> sends the items&rsquo; names, excerpts and the text of likely
+        matches to the model, which can also find ones that are worded differently. Its issues must be
+        resolved.</li>
     </ul>
-    <p>Each finding is one issue shown on every item it involves, with <em>Also on</em> links
-      between them.</p>
+    <p>The results stay on the page&rsquo;s <strong>Latest results</strong> tab. Each finding is one issue,
+      shown on every item it involves.</p>
   </section>
 
   <section id="import">
-    <h2>Importing requirements from a document</h2>
-    <p><strong>Import</strong>, at the top of the project overview, reads a document and finds the
-      goals, stories, actors, use cases (with their steps) and glossary terms in it. Upload a
-      Markdown (<code>.md</code>), text (<code>.txt</code>), Word (<code>.docx</code>) or PDF
-      file, or paste the text with a title. A Word document keeps its headings, lists and tables;
-      a PDF&rsquo;s repeated headers, footers and page numbers are left out. A scanned PDF (an
-      image of text) can&rsquo;t be read, and an old Word <code>.doc</code> has to be saved as
-      <code>.docx</code> first. Nothing is created until you have reviewed what was found:</p>
-    <ul>
-      <li>Each candidate shows the words of the document it came from. One whose words aren&rsquo;t
-        in the document is flagged, since the model may have made it up.</li>
-      <li>A candidate named like something the project already has is shown as an update, with the
-        current text beside the imported one.</li>
-      <li><strong>Accept</strong>, <strong>Edit</strong> (then accept) or <strong>Reject</strong>
-        each one, or accept or reject a whole group. Decisions are saved as you go, so you can come
-        back to an import from the Import page.</li>
-      <li><strong>Apply</strong> creates or updates the accepted ones, each linked to the document
-        as its source, then adds the goals and actors each story and use case names. A candidate
-        you can&rsquo;t edit (no Edit on goals, say) is reported and the rest still apply.</li>
-    </ul>
-    <p>Import a revised version under the same title and the requirements it changed are updated;
-      one you edited in Requel since is left as it is and an issue carries the new wording. The
-      import uses the project&rsquo;s AI settings: it is off when AI is off, and refused when the
-      project doesn&rsquo;t allow sending its text to an external provider. The same steps are the
-      <code>StartDocumentImport</code>, <code>getImportSession</code>,
-      <code>DecideImportCandidates</code> and <code>ApplyDocumentImport</code> MCP tools and
-      <code>requel import</code> on the command line.</p>
+    <h2>Import requirements from a document</h2>
+    <p><strong>Import from a document</strong>, in Project tools, finds the goals, stories, actors, use cases
+      with their steps, and glossary terms in a document. You need Edit on the project, and on each kind of item you add.</p>
+    <ol>
+      <li>Upload a text, Markdown, Word (<code>.docx</code>) or PDF file, or paste the text. A scanned PDF is
+        an image and can&rsquo;t be read, and an old Word <code>.doc</code> has to be saved as
+        <code>.docx</code> first.</li>
+      <li>Choose <strong>Extract requirements</strong>. The model reads the document in the background.</li>
+      <li>Review what it found, one candidate at a time. Each one shows the words of the document it came
+        from. One whose words aren&rsquo;t in the document is flagged, because the model may have made it
+        up. A candidate named like an item you already have is shown as an update, with both texts.</li>
+      <li><strong>Include</strong> it, <strong>Edit</strong> it, or <strong>Exclude</strong> it. Your
+        decisions are saved as you go, so you can stop, and come back from the import page or the project
+        overview. An import nobody has touched for 14 days is deleted, unless your administrator set another
+        number.</li>
+      <li>Choose <strong>Apply changes</strong>. The included ones are added or updated, and the ones you
+        haven&rsquo;t decided stay for later.</li>
+    </ol>
+    <figure class="shot">
+      <img src="../images/guide/import-review.png" alt="Reviewing an import: the candidates on the left, and the selected one with the sentence of the document it came from and buttons to include, edit or exclude it." loading="lazy" />
+    </figure>
+    <p>Each item keeps a link to the document as its <a href="requirements.html#sources">source</a>. Import a
+      newer version under the same title, and the items it changed are updated. One that you edited in
+      Requel since is left as it is, and an issue has the new wording. An import can&rsquo;t update an item
+      you wrote in Requel yourself: exclude that candidate, and change the item on its own page.</p>
   </section>
 
   <section id="idea">
-    <h2>Drafting requirements from an idea</h2>
-    <p>No document yet? Switch the Import page to <strong>From an idea</strong> and describe the
-      project in a few sentences: who it is for, what they need to do and why. The AI assistant
-      drafts the goals, stories, actors, use cases and glossary terms the idea implies, and you
-      review them the same way as an import. A new project can start this way too: the New project
-      wizard&rsquo;s last step, <strong>Start from an idea</strong>, takes the idea and opens the
-      draft as soon as the project is created.</p>
-    <ul>
-      <li>A candidate that comes from your words quotes them.</li>
-      <li>One the assistant inferred is marked <strong>Inferred</strong> and says what it
-        <strong>assumes</strong>, so you can tell a guess from what you said before accepting
-        it.</li>
-      <li>Applied requirements are linked to the idea&rsquo;s title as their source, so drafting
-        again under the same title updates them.</li>
-    </ul>
-    <p>Drafting uses the same AI settings as an import, and the wizard step only appears when it
-      is available. On the command line it is
-      <code>requel import start --mode propose</code>.</p>
+    <h2>Draft requirements from an idea</h2>
+    <p>No document yet? <strong>Expand from an idea</strong>, in Project tools, takes a few sentences: who it
+      is for, what they need to do, and why. The model drafts the requirements the idea implies, and you
+      review them the same way. A new project can <a href="projects.html#create">start this way</a>
+      too.</p>
+    <p>A candidate that comes from your words quotes them. One the model added is marked
+      <strong>Inferred</strong> and says what it assumes, so you can tell a guess from what you said.</p>
   </section>
 
   <section id="definitions">
     <h2>AI definitions</h2>
-    <p>Every review, policy and corpus analysis follows a <em>definition</em>: the instructions to
-      the model, which kinds of item it covers, what context it reads and which findings it may
-      report. Requel ships a set; <strong>Manage AI definitions</strong> on the overview lists the
-      ones in effect.</p>
+    <p>Every review, policy and Consistency review follows a <em>definition</em>: the instructions to the
+      model, the kinds of item it covers, what it reads, and what it may report. The <strong>AI
+      definitions</strong> tab of the <strong>Assistants</strong> page lists the ones in effect, and where
+      each comes from.</p>
     <figure class="shot">
-      <img src="../images/guide/definitions.png" alt="The AI definitions page listing the bundled reviews, the terminology policy and the corpus analysis, each with Customize." loading="lazy" />
+      <img src="../images/guide/definitions.png" alt="The AI definitions tab: each definition with its type, source, the kinds of item it is in effect for, and Customize." loading="lazy" />
     </figure>
     <ul>
-      <li><strong>Customize</strong> copies a bundled definition into the project to edit. When a
-        newer bundled version ships, the copy says so.</li>
-      <li><strong>Revert</strong> drops the copy and goes back to the bundled one.</li>
-      <li><strong>New definition</strong> writes the project&rsquo;s own review, policy or corpus
-        analysis.</li>
-      <li><em>Local AI provider only</em> keeps a definition&rsquo;s work on the server.</li>
+      <li><strong>Customize</strong> copies a bundled definition into the project, for you to change.
+        <strong>Compare</strong> shows your copy next to the one it would go back to, and
+        <strong>Revert</strong>, on the copy&rsquo;s page, goes back to it. When a newer bundled version
+        ships, the copy says so.</li>
+      <li><strong>New definition</strong> writes the project&rsquo;s own.</li>
+      <li><strong>Local AI provider only</strong> stops a definition being used with a hosted
+        provider.</li>
     </ul>
     <figure class="shot tall">
-      <img src="../images/guide/definition-editor.png" alt="The AI goal review definition: entity types, context it reads, instructions and finding types." loading="lazy" />
+      <img src="../images/guide/definition-editor.png" alt="The AI goal review definition: the kinds of item, the context it reads, the instructions and the finding types." loading="lazy" />
     </figure>
-    <p>Changing definitions needs the <em>AI definitions</em> stakeholder permission
-      (<a href="stakeholders.html#permissions">Stakeholders</a>). Requel still checks what the model
-      returns, but a badly written definition can raise misleading issues.</p>
-    <p><strong>Organization definitions.</strong> An administrator can set an organization&rsquo;s
-      house standard under <strong>Admin &rarr; Organizations</strong>: customize a bundled
-      definition or add one, and every project in the organization starts from it. The project
-      sees it marked <em>Organization</em> and can still customize it or switch it off; reverting
-      the project&rsquo;s copy goes back to the organization&rsquo;s.</p>
+    <p>Changing them needs the <a href="stakeholders.html#permissions">AI definitions permission</a>. Requel
+      still checks what the model returns, but a badly written definition can raise misleading issues.</p>
+    <p>An administrator can set an organization&rsquo;s own definitions under <strong>Admin &rarr;
+      Organizations</strong>. Every project of the organization starts from them, and can still customize
+      each one or switch it off.</p>
   </section>
 
   <section id="data">
     <h2>What leaves your server</h2>
-    <p><strong>AI data handling</strong>, in the overview&rsquo;s Assistants panel, sets it per
+    <p>The <strong>Data handling</strong> tab of the <strong>Assistants</strong> page sets it for the
       project:</p>
     <ul>
-      <li><strong>Allow external AI providers.</strong> Off, the project&rsquo;s reviews fail rather
-        than send its text to a hosted provider. A local model is always allowed.</li>
-      <li><strong>Masking</strong> of credentials, email addresses, phone numbers, US social
-        security numbers and payment card numbers. Masked text is replaced with a placeholder
-        before any provider sees it.</li>
+      <li><strong>Allow external AI providers.</strong> With this off, nothing of the project is sent to a
+        hosted provider, and its reviews and imports are refused. A local model is always allowed.</li>
+      <li><strong>Mask sensitive text.</strong> Credentials, email addresses, phone numbers, US Social
+        Security numbers and payment card numbers are replaced with a placeholder before any model sees
+        them. Each can be switched off.</li>
     </ul>
-    <p>Usernames are never sent; the people in a discussion appear as <code>user-1</code>,
-      <code>user-2</code> and so on.</p>
+    <p>Usernames are never sent. The people in a discussion are <code>user-1</code>, <code>user-2</code> and
+      so on.</p>
   </section>
 
   <nav class="pager" aria-label="Previous and next page">

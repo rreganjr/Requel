@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Model &mdash; Requel user guide</title>
+<meta name="description" content="Describe the systems, containers and components that meet the requirements, relate them to each other and to actors, and see them as C4 diagrams." />
+<link rel="icon" type="image/png" href="../images/logo_robot.png" />
+<link rel="stylesheet" href="../site.css" />
+</head>
+<body class="guide">
+
+<header class="brand">
+  <div class="brand-inner">
+    <img src="../images/logo_robot.png" alt="" />
+    <div>
+      <h1><a href="../index.html">Requel</a></h1>
+      <p>User guide</p>
+    </div>
+  </div>
+</header>
+
+<nav class="guide-nav" aria-label="User guide">
+  <ul>
+    <li><a href="index.html">Contents</a></li>
+    <li><a href="getting-started.html">Getting started</a></li>
+    <li><a href="projects.html">Projects</a></li>
+    <li><a href="requirements.html">Requirements</a></li>
+    <li><a href="model.html" aria-current="page">Model</a></li>
+    <li><a href="stakeholders.html">Stakeholders</a></li>
+    <li><a href="issues.html">Issues and discussion</a></li>
+    <li><a href="ai-review.html">AI review</a></li>
+    <li><a href="reports.html">Reports</a></li>
+    <li><a href="integrations.html">API, MCP and CLI</a></li>
+  </ul>
+</nav>
+
+<main>
+  <h1>Model</h1>
+  <p class="lead">What is built to meet the requirements: the systems, their parts, and how they talk to each other.</p>
+  <section id="what">
+    <h2>What the model is for</h2>
+    <p>Goals, stories and use cases say what is needed. The model says what is built: which part of the
+      solution does what, and which <a href="requirements.html#use-cases">use cases</a> it helps realize.
+      It is optional. With one, you get diagrams that stay up to date, a link from each requirement to the
+      part that meets it, and the <a href="reports.html#design">design and tasks</a> reports.</p>
+    <p>The model follows <a href="https://c4model.com/">C4</a>. It has two kinds of item:</p>
+    <dl>
+      <dt>Solution elements</dt>
+      <dd>Four levels, each inside the one before: a <strong>system</strong> has
+        <strong>containers</strong> (a web app, a service, a database), a container has
+        <strong>components</strong>, and a component has <strong>modules</strong>. A system someone else
+        builds is marked <strong>External</strong>.</dd>
+      <dt>Relationships</dt>
+      <dd>One element, or an <a href="requirements.html#actors">actor</a>, uses or talks to another
+        element: &ldquo;Rider uses the ticket machine&rdquo;. A relationship can name its technology, such
+        as HTTPS, and the use cases it realizes.</dd>
+    </dl>
+  </section>
+
+  <section id="page">
+    <h2>The Model page</h2>
+    <p>Open <strong>Model</strong> from the project tree in the sidebar. It has four tabs, and what you
+      select stays selected from one to the next.</p>
+    <figure class="shot">
+      <img src="../images/guide/model.png" alt="The Model page on the Diagram tab: the solution elements on the left, and the context diagram of the Requel system on the right with Requel selected." loading="lazy" />
+    </figure>
+    <dl>
+      <dt>Diagram</dt>
+      <dd>Choose a <strong>System</strong> and a <strong>C4 view</strong>: the system in its context, or its
+        containers. The diagrams stop at containers, so components and modules aren&rsquo;t drawn. Click a
+        box or a line to select it, then open it from the bar below. The layout is automatic. <strong>Export</strong> saves the view for
+        PlantUML.</dd>
+      <dt>Elements</dt>
+      <dd>The elements as a tree, with the selected one beside it: its description, technology, what is
+        inside it and its relationships. Drag an element onto another to move it, or use <strong>Move
+        to&hellip;</strong>. Only moves that fit the levels are allowed.</dd>
+      <dt>Relationships</dt>
+      <dd>Every relationship with its technology, use cases and review status.</dd>
+      <dt>Findings</dt>
+      <dd>What the model is missing, such as an element with no description or a relationship with no
+        technology. Open the item to fix it. Findings are only shown here. They aren&rsquo;t
+        issues.</dd>
+    </dl>
+  </section>
+
+  <section id="build">
+    <h2>Build a model</h2>
+    <ol>
+      <li>Choose <strong>Add to model &rarr; New system</strong> and name it. If someone else builds it,
+        tick <strong>External</strong>.</li>
+      <li>On the <strong>Elements</strong> tab, select the system and choose <strong>Add
+        container</strong>. Do the same inside a container for its components.</li>
+      <li>Choose <strong>Add to model &rarr; New relationship</strong>. Pick the <strong>From</strong> and
+        <strong>To</strong> ends, say what flows between them, and add the use cases it realizes.</li>
+    </ol>
+    <p>There is one relationship in each direction between two items, so add another use case to the one
+      that is there. An element can&rsquo;t be related to itself or to something it is inside.
+      Deleting an element deletes everything inside it and the relationships at them. The use cases
+      stay.</p>
+    <p>Elements and relationships are items like any other: they have
+      <a href="requirements.html#keys">keys</a>,
+      <a href="requirements.html#review">review and approval</a> and
+      <a href="issues.html">notes and issues</a>.</p>
+  </section>
+
+  <section id="propose">
+    <h2>Let AI propose one</h2>
+    <p><strong>Propose a model</strong> asks the server&rsquo;s AI model to draft elements and relationships
+      from the project&rsquo;s requirements. You review them the way you
+      <a href="ai-review.html#import">review an import</a>: each one says which requirements it comes from
+      and marks what the AI invented, such as a technology no requirement names. Nothing is added until you
+      apply it. Applying closes the proposal, so decide on everything first. This needs
+      <a href="ai-review.html#setup">AI to be on</a>.</p>
+  </section>
+
+  <section id="where">
+    <h2>Where the model shows up</h2>
+    <ul>
+      <li>A use case&rsquo;s <strong>Traceability</strong> tab lists the relationships that realize it, under
+        <strong>Realized by</strong>.</li>
+      <li>The goal matrix in <a href="projects.html#traceability">Traceability</a> has columns for elements
+        and relationships.</li>
+      <li>The <a href="reports.html">reports</a> Structurizr DSL, design and tasks are made from it.</li>
+    </ul>
+  </section>
+
+  <nav class="pager" aria-label="Previous and next page">
+    <a class="prev" href="requirements.html">&larr; Requirements</a>
+    <a class="next" href="stakeholders.html">Stakeholders &rarr;</a>
+  </nav>
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <p>The screenshots show the sample project
+      (<a href="https://github.com/rreganjr/Requel/blob/master/doc/samples/Requel.xml">Requel.xml</a>)
+      and are retaken for each release by <code>scripts/guide-screenshots.mjs</code>.</p>
+    <p>Requel is free software, released under the
+      <a href="https://github.com/rreganjr/Requel/blob/master/LICENSE">GNU General Public License v3</a>.
+      Found a mistake in this guide? <a href="https://github.com/rreganjr/Requel/issues">Open an issue</a>.</p>
+  </div>
+</footer>
+
+</body>
+</html>

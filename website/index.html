@@ -24,8 +24,8 @@
 
   <div class="status">
     <span class="tag">Released</span>
-    <span class="msg">Requel 2.2.0 is out. Get the jars from
-      <a href="https://github.com/rreganjr/Requel/releases/tag/v2.2.0">Releases</a> or run the
+    <span class="msg">Requel 2.3.0 is out. Get the jars from
+      <a href="https://github.com/rreganjr/Requel/releases/tag/v2.3.0">Releases</a> or run the
       <a href="https://hub.docker.com/r/rreganjr/requel">rreganjr/requel</a> image; see
       <a href="https://github.com/rreganjr/Requel/blob/master/doc/guides/INSTALL.md">Installing and running</a>.</span>
   </div>
@@ -49,6 +49,43 @@
         solutions, and tracking decisions. It applies natural language processing to the requirements
         to detect and report ambiguity and complexity, and identifies potentially significant terms to
         assist in building a glossary and making the requirements more understandable and consistent.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>What&rsquo;s new in 2.3</h2>
+    <div class="card">
+      <ul class="features">
+        <li><strong>Every page redesigned.</strong> An item opens on its text, with its links and its
+          discussion on tabs. The project overview shows what needs attention, how much is approved and
+          where links are missing. Lists keep their filters when you go back, and the whole project can be
+          searched from any page.</li>
+        <li><strong>Go back to a baseline.</strong> Restore a baseline over its project, not only as a new
+          one, and choose whether access, the dictionary and other settings go back with it. Export a
+          project&rsquo;s whole baseline history to one file and import it on another server.</li>
+        <li><strong>Consistency review.</strong> Compare a whole project, or the items around one goal or
+          use case, for requirements that repeat or disagree. See what will be compared first, and choose a
+          wording scan or an AI review.</li>
+        <li><strong>Domains you can edit.</strong> Administrators write a domain&rsquo;s items and
+          questions in the app and publish them as a new version. A domain can bring model elements and
+          stakeholders, and ask questions that are answered in your own words. Everyone can preview a
+          domain before adding it.</li>
+        <li><strong>A model you can work in.</strong> Select a box or a line in a C4 diagram to open it, and
+          see what the model is missing on its own tab. Actors can be systems, which the diagrams draw as
+          external systems.</li>
+        <li><strong>Links that last.</strong> An item&rsquo;s address uses its key, so a link still works
+          after an export and import or a restored baseline.</li>
+        <li><strong>Drafts before anything is created.</strong> A new project starts empty, from a domain,
+          from a document or from an idea, and nothing is saved until the last step. Reviewing an import
+          keeps the candidates you haven&rsquo;t decided.</li>
+        <li><strong>Discussions in the open issues list.</strong> Read an issue&rsquo;s positions and
+          arguments without leaving the list, and answer a domain&rsquo;s open-text questions there.</li>
+        <li><strong>Shared steps made clear.</strong> See which scenarios use a step before you change it, or
+          use a copy in one of them. Merge all the steps in a row by the same actor at once.</li>
+        <li><strong>Also:</strong> choose which checks to run again, a page for the documents and tickets
+          requirements came from, a glossary that shows where each name is used and replaces wording in
+          bulk, and one My account page for your profile, preferences and access tokens.</li>
+      </ul>
     </div>
   </section>
 
@@ -146,7 +183,7 @@
 
   <section>
     <h2>User guide</h2>
-    <p>How to use Requel 2.0, with screenshots of the sample project.</p>
+    <p>How to use Requel, with screenshots of the sample project.</p>
     <div class="links">
       <a class="tile" href="./guide/index.html">
         <span class="title">Contents and concepts</span>
@@ -154,15 +191,19 @@
       </a>
       <a class="tile" href="./guide/getting-started.html">
         <span class="title">Getting started</span>
-        <span class="desc">Log in, find your way around, add users.</span>
+        <span class="desc">Sign in, find your way around, add users.</span>
       </a>
       <a class="tile" href="./guide/projects.html">
         <span class="title">Projects</span>
-        <span class="desc">Create, import, export and delete projects; the overview.</span>
+        <span class="desc">Create, search, import and export projects; traceability, baselines and domains.</span>
       </a>
       <a class="tile" href="./guide/requirements.html">
         <span class="title">Requirements</span>
         <span class="desc">Goals, stories, actors, use cases, scenarios, glossary and tags.</span>
+      </a>
+      <a class="tile" href="./guide/model.html">
+        <span class="title">Model</span>
+        <span class="desc">The systems and containers that meet the requirements, and their C4 diagrams.</span>
       </a>
       <a class="tile" href="./guide/stakeholders.html">
         <span class="title">Stakeholders</span>
@@ -170,15 +211,15 @@
       </a>
       <a class="tile" href="./guide/issues.html">
         <span class="title">Issues and discussion</span>
-        <span class="desc">Notes, issues, positions and arguments; the built-in checks.</span>
+        <span class="desc">Notes, issues, positions and arguments; open issues; the built-in checks.</span>
       </a>
       <a class="tile" href="./guide/ai-review.html">
         <span class="title">AI review</span>
-        <span class="desc">Reviews, policies and corpus analysis, and what leaves your server.</span>
+        <span class="desc">Reviews, Consistency review, and requirements drafted from a document or an idea.</span>
       </a>
       <a class="tile" href="./guide/reports.html">
         <span class="title">Reports</span>
-        <span class="desc">Specifications and tickets from XSLT templates.</span>
+        <span class="desc">Turn a project into a specification, a ticket or files for coding agents.</span>
       </a>
       <a class="tile" href="./guide/integrations.html">
         <span class="title">API, MCP and CLI</span>
@@ -222,7 +263,7 @@
       <div class="links">
         <a class="tile" href="./integration/2.1/project.xsd">
           <span class="title">project.xsd &mdash; 2.1</span>
-          <span class="desc">Current schema, used by Requel 2.1 exports.</span>
+          <span class="desc">Current schema, used by exports since Requel 2.1.</span>
         </a>
         <a class="tile" href="./integration/2.0/project.xsd">
           <span class="title">project.xsd &mdash; 2.0</span>
@@ -244,8 +285,8 @@
     <div class="card">
       <p>Requel began as a master&rsquo;s thesis project at the Harvard Extension School (ALM, 2009).
         The thesis covers the background on requirements engineering and why it matters. The 2009
-        user guide describes Requel 1.0; for 2.0 see the <a href="./guide/index.html">user
-        guide</a> above.</p>
+        user guide describes Requel 1.0; for the current version see the
+        <a href="./guide/index.html">user guide</a> above.</p>
       <div class="links">
         <a class="tile" href="https://github.com/rreganjr/Requel/raw/master/doc/archive/2009-thesis/ThesisFinalColor.pdf">
           <span class="title">Thesis document (PDF)</span>

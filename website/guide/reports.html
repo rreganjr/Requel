@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Reports &mdash; Requel 2.0 user guide</title>
-<meta name="description" content="Turn a Requel 2.0 project into a document, such as an HTML requirements specification or a Markdown ticket, with XSLT report templates." />
+<title>Reports &mdash; Requel user guide</title>
+<meta name="description" content="Run a report on a project, what each bundled report makes, and how to write your own with an XSLT template." />
 <link rel="icon" type="image/png" href="../images/logo_robot.png" />
 <link rel="stylesheet" href="../site.css" />
 </head>
@@ -15,7 +15,7 @@
     <img src="../images/logo_robot.png" alt="" />
     <div>
       <h1><a href="../index.html">Requel</a></h1>
-      <p>User guide for Requel 2.0</p>
+      <p>User guide</p>
     </div>
   </div>
 </header>
@@ -26,6 +26,7 @@
     <li><a href="getting-started.html">Getting started</a></li>
     <li><a href="projects.html">Projects</a></li>
     <li><a href="requirements.html">Requirements</a></li>
+    <li><a href="model.html">Model</a></li>
     <li><a href="stakeholders.html">Stakeholders</a></li>
     <li><a href="issues.html">Issues and discussion</a></li>
     <li><a href="ai-review.html">AI review</a></li>
@@ -39,10 +40,17 @@
   <p class="lead">Turn a project into a document: a requirements specification, a ticket, or your own format.</p>
   <section id="run">
     <h2>Run a report</h2>
-    <p>A project&rsquo;s <strong>Reports</strong> page lists its report templates. <strong>Run</strong>
-      builds the document from the project as it is now and downloads it.</p>
+    <p>A project&rsquo;s <strong>Reports</strong> page lists its report templates, with what each one
+      makes and its file type. A report is built from the project as it is now:</p>
+    <ul>
+      <li><strong>Run &amp; download</strong> builds the file and downloads it in one click.</li>
+      <li><strong>Configure run</strong> is there instead when the report has settings, such as the tag
+        for Gherkin Features. Fill in what you need and choose <strong>Generate report</strong>, then
+        <strong>Download file</strong>. If the run fails, the reason is shown and what you typed is
+        kept, so you can change it and <strong>Try again</strong>.</li>
+    </ul>
     <figure class="shot">
-      <img src="../images/guide/reports.png" alt="The project's reports page listing HTML Specification, HTML Specification (bundled) and Ticket (Markdown), each with Edit and Run." loading="lazy" />
+      <img src="../images/guide/reports.png" alt="The Reports page: each report template with a short description, its key, its file type, and Run &amp; download or Configure run." loading="lazy" />
     </figure>
     <p>Every project gets nine:</p>
     <dl>
@@ -53,8 +61,8 @@
       <dd>The project as Markdown, to paste into an issue tracker.</dd>
       <dt>Gherkin Features</dt>
       <dd>The use cases as a Gherkin <code>.feature</code> file for Cucumber, behave or Reqnroll.
-        <strong>Run</strong> asks for a <em>tag</em>; give one to export only the use cases with
-        that tag, or leave it empty for all of them. <a href="#gherkin">How it maps.</a></dd>
+        <strong>Configure run</strong> asks for a <em>tag</em>: give one to export only the use cases
+        with that tag, or leave it empty for all of them. <a href="#gherkin">How it maps.</a></dd>
       <dt>ReqIF</dt>
       <dd>The project as a ReqIF 1.2 <code>.reqif</code> file to import into DOORS, Polarion,
         codebeamer or another requirements tool. <a href="#reqif">How it maps.</a></dd>
@@ -66,8 +74,8 @@
       <dd>An <code>AGENTS.md</code> for the root of a code repository: what every coding-agent
         session should know about the project. <a href="#agents">What it holds.</a></dd>
       <dt>Structurizr DSL</dt>
-      <dd>The solution model as a Structurizr DSL workspace: the C4 model as code, with the same
-        views the Model page draws.</dd>
+      <dd>The <a href="model.html">solution model</a> as a Structurizr DSL workspace: the C4 model as
+        code, with the same views the Model page draws.</dd>
       <dt>design</dt>
       <dd>A <code>design.md</code> for spec-driven tools: each system&rsquo;s context and container
         views, its containers and the use cases each realizes, and the constraints. Named in lower
@@ -109,7 +117,7 @@
       review status. The links between requirements become ReqIF relations. The file has one
       specification with chapters for goals, actors, stories, use cases (with their scenarios and
       steps) and the glossary.</p>
-    <p>The file needs a project exported from Requel 2.2 or later. Every element&rsquo;s
+    <p>Every element&rsquo;s
       timestamp is the time of the run, so a re-import always counts as newer.
       <code>requel report Requel reqif -o requel.reqif</code> runs it from the
       <a href="integrations.html#cli">CLI</a>.</p>
@@ -150,7 +158,7 @@
   <section id="design">
     <h2>Design and tasks</h2>
     <p>With <a href="#ears">Requirements (EARS)</a> these are the three files Kiro and GitHub Spec
-      Kit work from. Both come from the project&rsquo;s solution model, on its Model page.</p>
+      Kit work from. Both come from the project&rsquo;s <a href="model.html">solution model</a>.</p>
     <p><code>design.md</code> draws each system the project builds as Mermaid diagrams, its
       context view and its container view, the way the Model page draws them. Then each
       container: its technology, what it does, the use cases it realizes and what it uses. A
@@ -172,18 +180,21 @@
       <a href="projects.html#import-and-export">XML export</a>, so it can produce any text format:
       HTML, Markdown, CSV, another XML.</p>
     <ul>
-      <li><strong>New Document</strong> creates one: give it a name and paste the stylesheet, or
-        <strong>Upload XSLT</strong> to load a <code>.xsl</code>/<code>.xslt</code> file.</li>
-      <li><strong>Edit</strong> opens an existing one. A bundled template renders the latest version
-        that ships with Requel; saving your own text in it detaches it, and from then on your text
-        is used.</li>
+      <li><strong>New report template</strong> creates one: give it a name and paste the stylesheet,
+        or choose <strong>Upload XSLT</strong> to load a <code>.xsl</code> or <code>.xslt</code>
+        file.</li>
+      <li><strong>Edit template</strong>, in a report&rsquo;s row menu, opens an existing one. A
+        bundled template always renders the latest version that ships with Requel. If you save your
+        own text in it, your text is used from then on.</li>
+      <li>You can run a report from its own page too. It uses the saved template, without your
+        unsaved changes.</li>
     </ul>
     <p>Start from a bundled template, or from the
       <a href="../integration/2.1/project.xsd">project schema</a>, to see the elements you can
-      select. If a run fails, the message names the cause.</p>
-    <p>A template&rsquo;s top-level <code>xsl:param</code>s are its parameters. <strong>Run</strong>
-      asks for each one, and the API, MCP and CLI pass them by name
-      (Requel sets <code>projectVersion</code> and <code>generatedAt</code>).</p>
+      select.</p>
+    <p>A template&rsquo;s top-level <code>xsl:param</code>s are its parameters. <strong>Configure
+      run</strong> asks for each one, and the API, MCP and CLI pass them by name. Requel sets
+      <code>projectVersion</code> and <code>generatedAt</code> itself.</p>
   </section>
 
   <nav class="pager" aria-label="Previous and next page">

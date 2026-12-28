@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Stakeholders &mdash; Requel 2.0 user guide</title>
-<meta name="description" content="Add the people and groups with a stake in a Requel 2.0 project, and set what each user may change." />
+<title>Stakeholders &mdash; Requel user guide</title>
+<meta name="description" content="Add the people and groups with a stake in a project, link the goals they care about, and set what each user may change." />
 <link rel="icon" type="image/png" href="../images/logo_robot.png" />
 <link rel="stylesheet" href="../site.css" />
 </head>
@@ -15,7 +15,7 @@
     <img src="../images/logo_robot.png" alt="" />
     <div>
       <h1><a href="../index.html">Requel</a></h1>
-      <p>User guide for Requel 2.0</p>
+      <p>User guide</p>
     </div>
   </div>
 </header>
@@ -26,6 +26,7 @@
     <li><a href="getting-started.html">Getting started</a></li>
     <li><a href="projects.html">Projects</a></li>
     <li><a href="requirements.html">Requirements</a></li>
+    <li><a href="model.html">Model</a></li>
     <li><a href="stakeholders.html" aria-current="page">Stakeholders</a></li>
     <li><a href="issues.html">Issues and discussion</a></li>
     <li><a href="ai-review.html">AI review</a></li>
@@ -38,62 +39,72 @@
   <h1>Stakeholders</h1>
   <p class="lead">Who has a say in the requirements, and what each person may change.</p>
   <section id="kinds">
-    <h2>Users and non-users</h2>
-    <p>A project&rsquo;s <strong>Stakeholders</strong> page lists everyone with a stake in it.</p>
-    <ul>
-      <li><strong>Add User</strong> adds a Requel user. They can then open the project, and their
-        permissions decide what they can change.</li>
-      <li><strong>Add Non-User</strong> records a person or group who doesn&rsquo;t log in, such as
-        a customer or a regulator, with a name and description, so goals can be tied to them.</li>
-    </ul>
-    <p>Either kind can be linked to the goals they care about, from the stakeholder&rsquo;s
-      <strong>Goals</strong> section. The automated assistants appear here as users too, because
-      the issues they raise are recorded as theirs.</p>
+    <h2>Two kinds of stakeholder</h2>
+    <p>A project&rsquo;s <strong>Stakeholders</strong> page lists everyone with a stake in it.
+      <strong>Add stakeholder</strong> asks which kind to add:</p>
+    <dl>
+      <dt>Add a project user</dt>
+      <dd>Someone with a Requel account. They can then open the project, and their
+        <a href="#permissions">permissions</a> decide what they can change.</dd>
+      <dt>Add without a linked account</dt>
+      <dd>A person or group who doesn&rsquo;t sign in, such as a customer or a regulator, with a name and a
+        description, so goals can be tied to them.</dd>
+    </dl>
     <figure class="shot">
-      <img src="../images/guide/stakeholders.png" alt="The stakeholders list: user stakeholders, including the assistants, and one non-user stakeholder." loading="lazy" />
+      <img src="../images/guide/stakeholders.png" alt="The Stakeholders list: each stakeholder with a key, type, team and number of goals, and buttons to show all, project users or those without an account." loading="lazy" />
     </figure>
+    <p>Open a stakeholder to change their details. The <strong>Goals</strong> tab links the goals they care
+      about. A project user can also have a <strong>team</strong>, and their contact details come from
+      their account. The automated assistants are listed as project users too, because the issues they
+      raise are recorded as theirs.</p>
   </section>
 
   <section id="permissions">
-    <h2>Permissions</h2>
-    <p>Open a user stakeholder to set their team and permissions. Each row is a kind of item; the
-      columns are:</p>
+    <h2>Project access</h2>
+    <p>The <strong>Project access</strong> tab of a project user sets what they may change. Tick what they
+      need and choose <strong>Save access</strong>. The list starts with the requirements. Choose
+      <strong>Solution model</strong>, <strong>Project</strong> or <strong>All item types</strong> above it
+      to see the rest. Each row is a kind of item, and the columns are:</p>
     <dl>
       <dt>Edit</dt>
       <dd>Create and change items of that kind.</dd>
       <dt>Delete</dt>
       <dd>Remove them.</dd>
       <dt>Grant</dt>
-      <dd>Give or take away that row&rsquo;s permissions for other stakeholders, but only the ones
-        the granter holds.</dd>
+      <dd>Give or take away that row&rsquo;s permissions for other stakeholders, but only the ones they
+        have themselves. It also takes <em>Edit</em> on stakeholders.</dd>
       <dt>Approve</dt>
-      <dd>Approve items of that kind, or revoke their approval (see
-        <a href="requirements.html#review">Review and approval</a>). Only goals, stories, use
-        cases, scenarios, actors and glossary terms have it. Project owners (whoever holds
-        Grant on the project) were given it when it was introduced.</dd>
+      <dd>Approve items of that kind, or revoke their approval
+        (<a href="requirements.html#review">Review and approval</a>).</dd>
     </dl>
-    <p>Some permissions come with others, and the editor shows it as you tick:</p>
+    <p>Some permissions come with others, and the page shows it as you tick:</p>
     <ul>
-      <li>A permission that is <strong>included</strong> with one you ticked is shown ticked and
-        greyed, with a line saying why. Editing a use case creates its primary scenario and
-        actor, so <em>UseCase Edit</em> brings <em>Scenario Edit</em> and <em>Actor Edit</em>.</li>
-      <li>A <strong>delete marked *</strong> happens as part of another one. Deleting a use case
-        deletes the scenarios, steps, notes and issues that only it owns; the notes under the grid
-        say exactly what.</li>
+      <li>A permission marked <strong>Included</strong> comes with another one, and the row says which.
+        Editing a use case creates its primary scenario and actor, so <em>Edit</em> on use cases includes
+        <em>Edit</em> on scenarios and actors.</li>
+      <li>A delete marked <strong>*</strong> happens as part of another one. Deleting a use case also
+        deletes its scenarios and their steps, even ones that another use case or scenario uses. Only
+        another use case&rsquo;s primary scenario stays. <strong>Permission details</strong> says what each
+        permission covers.</li>
     </ul>
     <figure class="shot">
-      <img src="../images/guide/stakeholder-permissions.png" alt="The permissions grid with UseCase Edit and Delete ticked: Actor and Scenario Edit shown as included, Scenario and Annotation Delete marked with an asterisk, and the explanations below." loading="lazy" />
-      <figcaption>UseCase Edit and Delete ticked: what comes with them is greyed or starred and
-        explained below the grid.</figcaption>
+      <img src="../images/guide/stakeholder-permissions.png" alt="The Project access tab with Edit and Delete ticked for use cases, and Edit on actors and scenarios shown as included with them." loading="lazy" />
     </figure>
-    <p><strong>AI definitions</strong> lets the person change the instructions the
-      <a href="ai-review.html#definitions">AI review</a> follows in this project.</p>
-    <div class="note">The person who creates or imports a project gets every permission. Give
-      others only what they need; with Grant they can pass on what they hold.</div>
+    <p>Everyone on the project can read all of it. A few permissions reach further than their row:</p>
+    <ul>
+      <li><strong>Project, Edit</strong> covers the project&rsquo;s own details, imports, baselines, the
+        dictionary and the assistants&rsquo; settings.</li>
+      <li><strong>Notes and issues, Edit</strong> covers taking part in the discussion, resolving issues
+        and running checks.</li>
+      <li><strong>AI definitions</strong> covers the instructions the
+        <a href="ai-review.html#definitions">AI review</a> follows.</li>
+    </ul>
+    <div class="note">Whoever creates or imports a project gets every permission. Give others only what
+      they need. With Grant they can pass on what they have.</div>
   </section>
 
   <nav class="pager" aria-label="Previous and next page">
-    <a class="prev" href="requirements.html">&larr; Requirements</a>
+    <a class="prev" href="model.html">&larr; Model</a>
     <a class="next" href="issues.html">Issues and discussion &rarr;</a>
   </nav>
 </main>
