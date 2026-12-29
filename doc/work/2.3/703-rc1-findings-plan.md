@@ -15,8 +15,10 @@ found them is [`624-rc1-test.md`](624-rc1-test.md).
 - **A consistency review lists each item once,** and only what that review found.
 - **The Projects page fits a phone.**
 - **A page opens with the focus nowhere,** unless it moves the focus itself, and the appearance settings give it back.
+- **Spring Boot is 3.5.16,** the last free release of its line. This isn't a finding of the test. It is here because
+  `2.3.0-rc2` gets a full test anyway.
 
-Only the consistency review is new in 2.3. The others are in 2.2.0 too.
+Of the problems, only the consistency review is new in 2.3. The others are in 2.2.0 too.
 
 ## Decisions
 
@@ -37,6 +39,9 @@ Each can be changed before the merge.
    shows it.
 5. **What was lost stays lost.** A file or baseline that was made without some answers can't bring them back. Nor does
    this change part questions that share an option already, because nothing says which of them it belonged to.
+6. **Spring Boot 3.5.14 to 3.5.16, and no further.** Only patch versions change: Spring 6.2.19, Security 6.5.11, Tomcat
+   10.1.55, Hibernate 6.6.53, Jackson 2.21.4. Free releases of 3.5 ended in June 2026, so the next step is Boot 4.2, which
+   is a ticket for 2.4.
 
 ## What was wrong
 
@@ -68,6 +73,7 @@ Each can be changed before the merge.
    `CorpusAnalysisService` lists each item of an issue once.
 5. **`app-data-table.ts`:** the toolbar wraps.
 6. **`stray-autofocus.ts`,** called in `app.config.ts`. `appearance-menu.ts` returns the focus when it closes.
+7. **`pom.xml`:** the Spring Boot parent.
 
 ## Tests
 
@@ -92,6 +98,13 @@ Also checked on the finished change:
 - **The steps that showed each problem on the rc1 image,** in the new build. On a new install: the file from a new
   organization is imported, a second import keeps all 124 answers, and a written "Yes" leaves the domain's questions
   alone. On an upgraded 2.2.0 database: a restore and its undo keep all 40 answers, and both people's "I agree." show.
+
+Spring Boot 3.5.16 came after those, so these were run again with it:
+
+- `mvn clean verify` with Docker: the same 2,281 tests, no failure, no MySQL test skipped.
+- A 2.2.0 database upgrades and starts. The restore and its undo, the import from a new organization and the written "Yes"
+  give the same results as above, with no error in the log.
+- The Playwright suite runs in CI. Nothing in `requel-angular/` changed.
 
 ## Out of scope
 
