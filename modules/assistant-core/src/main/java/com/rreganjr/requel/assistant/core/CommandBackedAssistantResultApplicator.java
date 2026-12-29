@@ -52,10 +52,13 @@ import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.AnnotationRepository;
 import com.rreganjr.requel.annotation.Argument;
 import com.rreganjr.requel.annotation.Issue;
-import com.rreganjr.requel.annotation.NoSuchPositionException;
 import com.rreganjr.requel.annotation.Note;
 import com.rreganjr.requel.annotation.Position;
 import com.rreganjr.requel.annotation.impl.AbstractAnnotation;
+import com.rreganjr.requel.annotation.impl.AddWordToDictionaryPosition;
+import com.rreganjr.requel.annotation.impl.ChangeSpellingPosition;
+import com.rreganjr.requel.annotation.impl.PositionImpl;
+import com.rreganjr.requel.annotation.impl.PositionTypes;
 import com.rreganjr.requel.annotation.impl.RewriteNamePosition;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.annotation.command.DeleteArgumentCommand;
@@ -918,6 +921,7 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		}
 
 		EditPositionCommand command;
+		Class<? extends PositionImpl> type = PositionImpl.class;
 		if ("CHANGE_SPELLING".equalsIgnoreCase(kind)) {
 			EditChangeSpellingPositionCommand changeSpelling = annotationCommandFactory
 					.newEditChangeSpellingPositionCommand();
@@ -926,13 +930,15 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 				changeSpelling.setProposedWord(proposedWord);
 			}
 			command = changeSpelling;
+			type = ChangeSpellingPosition.class;
 		} else if ("ADD_WORD_TO_DICTIONARY".equalsIgnoreCase(kind)) {
 			command = annotationCommandFactory.newEditAddWordToDictionaryPositionCommand();
+			type = AddWordToDictionaryPosition.class;
 		} else {
 			command = annotationCommandFactory.newEditPositionCommand();
 		}
 
-		Position existing = tryFindPosition(grouping, text);
+		Position existing = tryFindPosition(grouping, text, type);
 		if (existing != null) {
 			command.setPosition(existing);
 		}
@@ -1677,13 +1683,15 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		return type.isInstance(parent) ? type.cast(parent) : null;
 	}
 
-	private Position tryFindPosition(Object grouping, String text) {
-		try {
-			return annotationRepository.findPosition(grouping, text);
-		} catch (NoSuchPositionException e) {
-			return null;
-		}
+	/**
+	 * The lowest-id position with this text that does the same thing. Another type isn't the same
+	 * answer: a domain question's "Yes" adds that question's requirements (#703).
+	 */
+	private Position tryFindPosition(Object grouping, String text, Class<? extends PositionImpl> type) {
+		return annotationRepository.findPositions(grouping, text).stream()
+				.filter(position -> PositionTypes.isExactly(type, position)).findFirst().orElse(null);
 	}
+
 
 	// ---- small utilities ------------------------------------------------------
 

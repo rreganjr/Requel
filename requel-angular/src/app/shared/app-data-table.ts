@@ -153,7 +153,7 @@ export interface RowAction<T = unknown> {
     } @else if (showToolbar) {
       <div class="dt-toolbar rq-row-wrap rq-between rq-gap-4">
         @if (title) { <h2 class="rq-subheading dt-title">{{ title }}</h2> }
-        <div class="rq-row">
+        <div class="rq-row-wrap">
           <p-iconfield>
             <p-inputicon styleClass="pi pi-search" />
             <input pInputText type="text" [(ngModel)]="searchText"

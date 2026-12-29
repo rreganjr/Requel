@@ -1,0 +1,113 @@
+# #703 The problems found in 2.3.0-rc1
+
+https://github.com/rreganjr/Requel/issues/703
+
+Branch `703-rc1-findings` from `release/2.3`. PR to `release/2.3`. No migration. `2.3.0-rc2` is cut after it. The test that
+found them is [`624-rc1-test.md`](624-rc1-test.md).
+
+## Summary
+
+- **An export has every answer and every argument.** Answers and arguments were compared by their text, so a set kept
+  only one of those that read the same.
+- **An answer someone writes is no longer another question's option.** Writing "Yes" under an issue could give one domain
+  question the "Yes" of another, with that one's requirements.
+- **A project whose organization is new to the server can be imported,** with its new users.
+- **A consistency review lists each item once,** and only what that review found.
+- **The Projects page fits a phone.**
+- **A page opens with the focus nowhere,** unless it moves the focus itself, and the appearance settings give it back.
+
+Only the consistency review is new in 2.3. The others are in 2.2.0 too.
+
+## Decisions
+
+Each can be changed before the merge.
+
+1. **An answer, or an argument, is itself and nothing else.** Two are the same when they are the same instance or have the
+   same id, as #607 decided for notes and issues. #607 left answers out, because a project shares them by text on purpose.
+   It still does: a command that wants to reuse one looks for it with a query.
+2. **Arguments too, which wasn't in the first version of the issue.** When a second person wrote "I agree." under an
+   answer that had one, it was saved, but nobody saw it and exports left it out. It has the same cause. The ones that
+   were hidden show up after the upgrade, because they were always in the database.
+3. **The focus is fixed once, for the whole app.** Optimus UI marks every button and drop-down that doesn't say
+   otherwise. `ignoreUnsetAutofocus` changes that in the library's own directive, before the app starts. #642 turned it
+   off for the two sign-in buttons, and those two settings are gone. A test fails when the library no longer needs it.
+4. **A written answer reuses only a plain one, or one its issue has already.** An option of a domain question, and an
+   assistant's fix, do something when they are chosen, so another issue's isn't the same answer. The assistants follow
+   the same rule. This wasn't in the first version of the issue either: the review of this change found it, and rc1
+   shows it.
+5. **What was lost stays lost.** A file or baseline that was made without some answers can't bring them back. Nor does
+   this change part questions that share an option already, because nothing says which of them it belonged to.
+
+## What was wrong
+
+- **Answers.** `ProjectImpl.getAllProjectEntityIssuePositions()` collects them in a `HashSet`. `PositionImpl` compared by
+  text, and its hash was the date, creator and text. After an import, all of those are the same for each "Yes" in the
+  project. The issues in the file still referred to the ones left out, and an import skips a reference it can't find.
+- **Arguments.** `ArgumentImpl` compared by answer and text. Hibernate loads an answer's arguments into a `HashSet`.
+- **Written answers.** `EditPositionCommandImpl` looked for a position with the same text in the whole project, of any
+  type. With one match it used that, and with several it merged them into the oldest. The options of domain questions are
+  such positions. In a project from Web Application, a "Yes" under a goal's issue gave "Should people find the site
+  through search engines?" the "Yes" of the question about personal data.
+- **Organization.** `ImportProjectStreamingCommandImpl` made it without saving it. `UserAssembler` didn't find it, and
+  made it again.
+- **Consistency review.** A run finds its earlier findings by the issues it reported. That also found the ones that
+  another kind of run made of the same issue, such as an item's own AI review.
+- **Projects page.** The search box and the two buttons couldn't wrap.
+- **Focus.** `AutoFocus` leaves the `autofocus` attribute off only for `false`, and an input nobody set is `undefined`. A
+  browser gives the focus to the first element that has it.
+
+## Steps
+
+1. **`PositionImpl`, `ArgumentImpl`:** `equals`, `hashCode` and `compareTo`. `UnsavedOrder` holds what they share with
+   `AbstractAnnotation`, which works as before.
+2. **`EditPositionCommandImpl.sameAnswers`** and `CommandBackedAssistantResultApplicator.tryFindPosition` ask
+   `PositionTypes.isExactly` what a position is.
+3. **`ImportProjectStreamingCommandImpl.resolveProjectOrganization`** saves a new organization and registers it for the
+   import.
+4. **`AssistantRunReadService.corpusFindings`** leaves out findings that another kind of run made.
+   `CorpusAnalysisService` lists each item of an issue once.
+5. **`app-data-table.ts`:** the toolbar wraps.
+6. **`stray-autofocus.ts`,** called in `app.config.ts`. `appearance-menu.ts` returns the focus when it closes.
+
+## Tests
+
+| Test | What it proves |
+|---|---|
+| `AnnotationIdentityTest` | Two answers, or arguments, with the same text, date and creator are two. The order is as before |
+| `ProjectXmlStreamingRoundTripIT.sameTextPositionsOfTwoIssuesSurviveOneImportAfterAnother` | Two imports in a row keep every answer, and each one the file refers to is in it |
+| `RestoreBaselineOverProjectIT.questionsWithTheSameAnswersKeepThemThroughARestoreAndItsUndo`, on H2 and on MySQL | A restore and *Before restore* keep the answers, and the "I agree." of two people |
+| `DomainOptionApplyIT.anAnswerSomeoneWritesIsNotTheOptionOfAQuestion` | A written "Yes" is its own, two issues still share it, and each question's "Yes" adds what that question adds |
+| `CommandBackedAssistantResultApplicatorTest.aSuggestedAnswerReusesOnlyOneThatDoesTheSame` | An assistant's "Yes" isn't an option either |
+| `ProjectXmlStreamingRoundTripIT.importsAProjectAndItsUserFromAnOrganizationThatIsNewHere` | One organization is made, for the project and the user |
+| `AssistantRunReadServiceTest`, `CorpusAnalysisServiceTest` | Another run's finding is left out, and an item is listed once |
+| `stray-autofocus.spec.ts` | Only a control that asks for the focus is marked, and it gets it |
+| `projects.e2e.ts` | Nothing on the page runs off a 390 px screen. After a load the first Tab reaches "Skip to content". Escape puts the focus back on the button of the appearance settings |
+
+Also checked on the finished change:
+
+- **Each new backend test fails on the old code.**
+- `mvn clean verify` with Docker: 2,281 tests in `requel-app`, no failure, no MySQL test skipped.
+- The Angular unit tests: 2,873, no failure. Lint and types are clean.
+- The whole Playwright suite on a new database: 372 tests, no retry, no failed call that a test didn't expect.
+- **The steps that showed each problem on the rc1 image,** in the new build. On a new install: the file from a new
+  organization is imported, a second import keeps all 124 answers, and a written "Yes" leaves the domain's questions
+  alone. On an upgraded 2.2.0 database: a restore and its undo keep all 40 answers, and both people's "I agree." show.
+
+## Out of scope
+
+- **The date an answer was made.** An import still gives answers and arguments the date of the import, as before.
+- **A tag that nothing has, in a Gherkin report.** The file has the project and no feature in it. It isn't an error.
+
+## Acceptance
+
+| Criterion | Where |
+|---|---|
+| An export has every answer of every issue, and no reference to one that isn't in the file | `ProjectXmlStreamingRoundTripIT` |
+| A restore and its undo, and two imports in a row, keep every answer | `RestoreBaselineOverProjectIT`, `ProjectXmlStreamingRoundTripIT` |
+| Two people's arguments with the same text are both shown and exported | `RestoreBaselineOverProjectIT`, `AnnotationIdentityTest` |
+| A written answer never takes the place of a domain question's option | `DomainOptionApplyIT` |
+| A project from a new organization is imported, with new users in it, and one organization is made | `ProjectXmlStreamingRoundTripIT` |
+| A consistency review lists each item of an issue once | `AssistantRunReadServiceTest`, `CorpusAnalysisServiceTest` |
+| At 390 px nothing on the Projects page runs off the side | `projects.e2e.ts` |
+| The first Tab goes to "Skip to content", and fields that ask for the focus still get it | `projects.e2e.ts`, `stray-autofocus.spec.ts` |
+| Closing the appearance settings puts the focus back on their button | `projects.e2e.ts` |

@@ -23,6 +23,7 @@ package com.rreganjr.requel.assistant.core;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -46,11 +47,14 @@ import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.Argument;
 import com.rreganjr.requel.annotation.Position;
+import com.rreganjr.requel.annotation.impl.IgnorePosition;
+import com.rreganjr.requel.annotation.impl.PositionImpl;
 import com.rreganjr.requel.annotation.impl.RewriteNamePosition;
 import com.rreganjr.requel.annotation.command.DeleteArgumentCommand;
 import com.rreganjr.requel.annotation.command.DeleteIssueCommand;
 import com.rreganjr.requel.annotation.command.DeletePositionCommand;
 import com.rreganjr.requel.annotation.command.EditArgumentCommand;
+import com.rreganjr.requel.annotation.command.EditPositionCommand;
 import com.rreganjr.requel.annotation.command.EditRewriteNamePositionCommand;
 import com.rreganjr.requel.annotation.command.ResolveIssueCommand;
 import com.rreganjr.requel.annotation.AnnotationRepository;
@@ -1069,6 +1073,44 @@ class CommandBackedAssistantResultApplicatorTest {
 		verify(resolve).setAnnotatable(goal);
 		verify(commandHandler).execute(resolve);
 		assertThat(issueFinding.getState()).isEqualTo(AssistantFindingState.AUTO_RESOLVED.name());
+	}
+
+	/** #703: a "Yes" that adds a domain's requirements isn't the "Yes" an assistant suggests. */
+	@Test
+	void aSuggestedAnswerReusesOnlyOneThatDoesTheSame() throws Exception {
+		EntityRef goalRef = EntityRef.of("Goal", 1L);
+		Issue issue = stubIssueCommand().getIssue();
+		PositionImpl plain = new PositionImpl("Yes", null);
+		when(annotationRepository.findPositions(any(), eq("Yes")))
+				.thenReturn(List.of(new IgnorePosition("Yes", null), plain));
+		when(annotationRepository.findPositions(any(), eq("No")))
+				.thenReturn(List.of(new IgnorePosition("No", null)));
+		EditPositionCommand yes = mock(EditPositionCommand.class);
+		EditPositionCommand no = mock(EditPositionCommand.class);
+		when(annotationCommandFactory.newEditPositionCommand()).thenReturn(yes, no);
+		for (EditPositionCommand command : List.of(yes, no)) {
+			when(commandHandler.execute(command)).thenReturn(command);
+			when(command.getPosition()).thenReturn(plain);
+		}
+
+		String issueKey = "ai-review:Goal:1:worth";
+		applicatorLoading(goalRef, mock(ProjectOrDomainEntity.class)).apply(context(),
+				AssistantResult.builder().assistantId("ai-review")
+						.annotationAction(new AnnotationAction(issueKey,
+								AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE, goalRef, null,
+								"Is it worth it?", "LOW", 0.9, List.of(), Map.of()))
+						.annotationAction(new AnnotationAction(issueKey + ":yes",
+								AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, goalRef,
+								issueKey, "Yes", null, null, List.of(), Map.of()))
+						.annotationAction(new AnnotationAction(issueKey + ":no",
+								AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, goalRef,
+								issueKey, "No", null, null, List.of(), Map.of()))
+						.build(), CleanupPolicy.MANUAL, goalRef);
+
+		verify(yes).setPosition(plain);
+		verify(yes).setIssue(issue);
+		verify(no, never()).setPosition(any());
+		verify(no).setText("No");
 	}
 
 	@Test

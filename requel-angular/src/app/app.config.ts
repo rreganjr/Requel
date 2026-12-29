@@ -27,6 +27,9 @@ import { routes } from './app.routes';
 import { authInterceptor } from './core/auth.interceptor';
 import { RequelTitleStrategy } from './core/requel-title-strategy';
 import { reloadOnStaleChunk } from './core/stale-chunk-reload';
+import { ignoreUnsetAutofocus } from './core/stray-autofocus';
+
+ignoreUnsetAutofocus();
 
 export const appConfig: ApplicationConfig = {
   providers: [

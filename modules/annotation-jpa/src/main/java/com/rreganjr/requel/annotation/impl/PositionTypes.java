@@ -20,6 +20,7 @@
  */
 package com.rreganjr.requel.annotation.impl;
 
+import org.hibernate.Hibernate;
 import org.hibernate.proxy.HibernateProxy;
 
 import com.rreganjr.repository.jpa.ProxyTypes;
@@ -68,6 +69,19 @@ public final class PositionTypes {
 	public static String typeNameOf(Position position) {
 		String entityName = rawTypeNameOf(position);
 		return entityName == null ? null : prettyName(entityName);
+	}
+
+	/**
+	 * Whether the position is of exactly this type. A plain answer, one that does nothing when it is
+	 * chosen, is a {@code PositionImpl}; the options of a domain question and the assistants' fixes
+	 * are its subclasses.
+	 *
+	 * @param position
+	 *            possibly proxied
+	 */
+	public static boolean isExactly(Class<? extends PositionImpl> type, Position position) {
+		// A lazy proxy can know only the declared type, so ask what is behind it.
+		return type.getName().equals(rawTypeNameOf((Position) Hibernate.unproxy(position)));
 	}
 
 	/**

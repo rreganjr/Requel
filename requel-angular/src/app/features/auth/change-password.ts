@@ -87,7 +87,7 @@ const FAILED = "Your password wasn't changed. Try again in a few minutes.";
                     (click)="onCancel()">Cancel</button>
           }
           <p-button type="submit" label="Change password" data-testid="change-password-submit" [loading]="saving()"
-                    [disabled]="saving()" [buttonProps]="{ autofocus: false }" />
+                    [disabled]="saving()" />
         </div>
       </form>
     </app-auth-page>

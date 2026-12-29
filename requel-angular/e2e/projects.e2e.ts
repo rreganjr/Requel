@@ -42,6 +42,50 @@ test.describe('Project management', () => {
     await page.close();
   });
 
+  test('a page opens with the focus nowhere, and the appearance settings give it back (#703)', async ({ adminContext }) => {
+    const page = await adminContext.newPage();
+    const projectsPage = new ProjectsPage(page);
+
+    await projectsPage.goto();
+    await projectsPage.expectCreateActionsVisible();
+    // Nothing to observe: a control that takes the focus does it right after it is drawn.
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+
+    const appearance = page.getByRole('button', { name: 'Appearance settings' });
+    await appearance.focus();
+    await page.keyboard.press('Enter');
+    const settings = page.getByRole('dialog', { name: 'Appearance' });
+    await expect(settings.getByRole('radio').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeHidden();
+    await expect(appearance).toBeFocused();
+
+    await page.close();
+  });
+
+  test('the page fits a phone (#703)', async ({ adminContext }) => {
+    const page = await adminContext.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const projectsPage = new ProjectsPage(page);
+
+    await projectsPage.goto();
+    await projectsPage.expectCreateActionsVisible();
+    for (const action of ['project-list-new-project', 'project-list-import-button']) {
+      const box = (await page.getByTestId(action).boundingBox())!;
+      expect(box.x + box.width, action).toBeLessThanOrEqual(390);
+    }
+    // The page scrolls inside its own area, so ask that too.
+    expect(await page.evaluate(() => {
+      const main = document.getElementById('main-content')!;
+      return [document.documentElement.scrollWidth, main.scrollWidth - main.clientWidth];
+    }), 'nothing runs off the side').toEqual([390, 0]);
+
+    await page.close();
+  });
+
   test('restricted project user without createProjects permission hides New Project and Import actions', async ({ browser, request }) => {
     const username = `e2e-project-restricted-${Date.now()}`;
     const password = 'RestrictedProject123!';

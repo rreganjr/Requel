@@ -187,14 +187,16 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
             targetProject = existingProject;
             if (metadata.organizationName() != null
                     && restores(com.rreganjr.requel.project.RestorePart.ORGANIZATION)) {
-                Organization resolvedOrg = resolveProjectOrganization(createdBy, metadata.organizationName());
+                Organization resolvedOrg = resolveProjectOrganization(createdBy, metadata.organizationName(),
+                        unitOfWork);
                 targetProject.setOrganization(resolvedOrg);
             }
             if (metadata.description() != null || isRestore()) {
                 targetProject.setText(metadata.description());
             }
         } else {
-            Organization organization = resolveProjectOrganization(createdBy, metadata.organizationName());
+            Organization organization = resolveProjectOrganization(createdBy, metadata.organizationName(),
+                    unitOfWork);
             targetProject = new ProjectImpl(resolveProjectName(metadata.name()), createdBy, organization);
             if (metadata.description() != null) {
                 targetProject.setText(metadata.description());
@@ -1158,14 +1160,21 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         }
     }
 
-    private Organization resolveProjectOrganization(User createdBy, String organizationName) {
+    /**
+     * The organization by its name, or a new one. A new one is saved and registered at once, so that
+     * the file's users who belong to it get the same one (#703).
+     */
+    private Organization resolveProjectOrganization(User createdBy, String organizationName,
+            ImportUnitOfWork unitOfWork) {
         if (!StringUtils.hasText(organizationName)) {
             return ((com.rreganjr.requel.user.User) createdBy).getOrganization();
         }
         try {
             return getUserRepository().findOrganizationByName(organizationName);
         } catch (NoSuchOrganizationException ignored) {
-            return new OrganizationImpl(organizationName);
+            Organization organization = getUserRepository().persist(new OrganizationImpl(organizationName));
+            unitOfWork.register(Organization.class, organizationName, organization);
+            return organization;
         }
     }
 

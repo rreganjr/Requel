@@ -65,7 +65,7 @@ const NOT_OPENED: SignInError = { heading: "Requel didn't open", credentials: fa
         </app-field>
         <!-- Not disabled while a field is empty: a browser that filled them in may not have told the form yet. -->
         <p-button type="submit" label="Sign in" data-testid="login-submit" [loading]="loading()" [disabled]="loading()"
-                  [fluid]="true" [buttonProps]="{ autofocus: false }" />
+                  [fluid]="true" />
       </form>
       <p below class="help rq-quiet"><strong>Need help signing in?</strong> Contact your Requel administrator.</p>
     </app-auth-page>

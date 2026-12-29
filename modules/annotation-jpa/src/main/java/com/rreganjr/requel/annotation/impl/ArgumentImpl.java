@@ -21,7 +21,9 @@
 package com.rreganjr.requel.annotation.impl;
 
 import java.io.Serializable;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.Objects;
 
 import com.rreganjr.platform.identity.User;
 import jakarta.persistence.CascadeType;
@@ -166,18 +168,35 @@ public class ArgumentImpl implements Argument, Serializable {
 		this.dateCreated = dateCreated;
 	}
 
+	/** Not mapped: property access maps only the getters. */
+	private final transient long unsavedOrder = UnsavedOrder.next();
+
+	/**
+	 * By date, creator and text. Two different arguments never compare as 0, even when all three are
+	 * the same: two people can write "I agree." (#703).
+	 */
 	@Override
 	public int compareTo(Argument o) {
+		if (this == o) {
+			return 0;
+		}
 		ArgumentImpl other = (ArgumentImpl) o;
-		int issueCompare = (getPosition() == null ? -1 : getPosition().compareTo(
-				other.getPosition()));
-		int dateCompare = (getDateCreated() == null ? -1 : getDateCreated().compareTo(
-				other.getDateCreated()));
-		int createdByCompare = (getCreatedBy() == null ? -1 : getCreatedBy().compareTo(
-				other.getCreatedBy()));
-		return (issueCompare != 0 ? issueCompare : (dateCompare != 0 ? dateCompare
-				: (createdByCompare != 0 ? createdByCompare : (getText() == null ? -1 : getText()
-						.compareTo(other.getText())))));
+		int compare = Comparator.nullsFirst(Comparator.<Date> naturalOrder())
+				.compare(getDateCreated(), other.getDateCreated());
+		if (compare != 0) {
+			return compare;
+		}
+		compare = Comparator.nullsFirst(Comparator.<User> naturalOrder())
+				.compare(getCreatedBy(), other.getCreatedBy());
+		if (compare != 0) {
+			return compare;
+		}
+		compare = Comparator.nullsFirst(Comparator.<String> naturalOrder())
+				.compare(getText(), other.getText());
+		if (compare != 0) {
+			return compare;
+		}
+		return UnsavedOrder.compare(getId(), unsavedOrder, other.getId(), other.unsavedOrder);
 	}
 
 	private Integer tmpHashCode = null;
@@ -185,48 +204,25 @@ public class ArgumentImpl implements Argument, Serializable {
 	@Override
 	public int hashCode() {
 		if (tmpHashCode == null) {
-			if (getId() != null) {
-				tmpHashCode = Integer.valueOf(getId().hashCode());
-			}
-			final int prime = 31;
-			int result = 1;
-			result = prime * result + ((getPosition() == null) ? 0 : getPosition().hashCode());
-			result = prime * result + ((getText() == null) ? 0 : getText().hashCode());
-			tmpHashCode = Integer.valueOf(result);
+			tmpHashCode = getId() != null ? getId().hashCode() : Objects.hashCode(getText());
 		}
 		return tmpHashCode.intValue();
 	}
 
+	/**
+	 * The same argument: the same instance, or two with the same id (an entity and its proxy, say),
+	 * as for annotations (#607). Compared by text, a second person's "I agree." was the first one's:
+	 * it was saved, but nobody saw it, and an export left it out (#703).
+	 */
 	@Override
 	public boolean equals(Object obj) {
 		if (this == obj) {
 			return true;
 		}
-		if (obj == null) {
+		if (!(obj instanceof ArgumentImpl other)) {
 			return false;
 		}
-		if (!getClass().isAssignableFrom(obj.getClass())) {
-			return false;
-		}
-		final ArgumentImpl other = (ArgumentImpl) obj;
-		if ((getId() != null) && getId().equals(other.getId())) {
-			return true;
-		}
-		if (getPosition() == null) {
-			if (other.getPosition() != null) {
-				return false;
-			}
-		} else if (!getPosition().equals(other.getPosition())) {
-			return false;
-		}
-		if (getText() == null) {
-			if (other.getText() != null) {
-				return false;
-			}
-		} else if (!getText().equals(other.getText())) {
-			return false;
-		}
-		return true;
+		return getId() != null && getId().equals(other.getId());
 	}
 
 	/**

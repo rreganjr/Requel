@@ -42,6 +42,7 @@ import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
   imports: [Dialog],
   template: `
     <button
+      #toggle
       type="button"
       class="icon-btn"
       aria-label="Appearance settings"
@@ -56,6 +57,7 @@ import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
       header="Appearance"
       [visible]="open()"
       (visibleChange)="open.set($event)"
+      (onHide)="toggle.focus()"
       [modal]="true"
       [draggable]="false"
       [resizable]="false"

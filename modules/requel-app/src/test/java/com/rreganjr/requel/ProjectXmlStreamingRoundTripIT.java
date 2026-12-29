@@ -544,6 +544,104 @@ class ProjectXmlStreamingRoundTripIT {
 	}
 
 	/**
+	 * Issue #703: two questions, each with its own "Yes" and "No", keep them through one import and
+	 * then another. An import makes all of them at once, for the same user, and the next export used
+	 * to write only one "Yes" and one "No": the other question pointed at positions that weren't in
+	 * the file, and lost them when it was imported.
+	 */
+	@Test
+	@Transactional
+	void sameTextPositionsOfTwoIssuesSurviveOneImportAfterAnother() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project original = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+		Goal free = createGoal(original, "Free entry " + ts, "Entry costs nothing.", projectUser);
+		Goal quick = createGoal(original, "Quick entry " + ts, "Entry takes a minute.", projectUser);
+		for (Goal goal : List.of(free, quick)) {
+			com.rreganjr.requel.annotation.Issue question = entityManager.find(
+					com.rreganjr.requel.annotation.impl.IssueImpl.class, addIssue(original, goal,
+							projectUser, "Is " + goal.getName() + " worth it?").getId());
+			for (String text : List.of("Yes", "No")) {
+				com.rreganjr.requel.annotation.impl.PositionImpl answer =
+						new com.rreganjr.requel.annotation.impl.PositionImpl(text, projectUser);
+				answer.getIssues().add(question);
+				entityManager.persist(answer);
+				question.getPositions().add(answer);
+			}
+		}
+		entityManager.flush();
+
+		String from = original.getName();
+		for (String to : List.of(from + " once", from + " twice")) {
+			entityManager.clear();
+			byte[] file = exportProject(projectRepository.findProjectByName(from));
+			String xml = new String(file, StandardCharsets.UTF_8);
+			assertThat(idsMatching(xml, "<[\\w:]*positionRef>([^<]+)<")).as("every answer is in the file")
+					.isSubsetOf(idsMatching(xml, "[pP]osition [^>]*\\bid=\"([^\"]+)\""));
+			assertXmlMatchesProjectSchema(file);
+			importProject(file, projectUser, to);
+			entityManager.flush();
+			entityManager.clear();
+			for (Goal goal : List.of(free, quick)) {
+				assertThat(issueWithText(issuesOnGoal(to, goal), "Is " + goal.getName() + " worth it?")
+						.getPositions()).as(to + ": " + goal.getName())
+						.extracting(com.rreganjr.requel.annotation.Position::getText)
+						.containsExactlyInAnyOrder("Yes", "No");
+			}
+			from = to;
+		}
+	}
+
+	private static Set<String> idsMatching(String xml, String pattern) {
+		return java.util.regex.Pattern.compile(pattern).matcher(xml).results()
+				.map(match -> match.group(1)).collect(Collectors.toSet());
+	}
+
+	/**
+	 * Issue #703: a project from another server, whose organization is new here, with a user who is
+	 * new here too and belongs to it. The project's organization wasn't saved yet when the user's was
+	 * looked up, so it was made twice and the import failed.
+	 */
+	@Test
+	@Transactional
+	void importsAProjectAndItsUserFromAnOrganizationThatIsNewHere() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project original = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+		String username = "mover-" + ts;
+		EditUserCommand user = userCommandFactory.newEditUserCommand();
+		user.setUsername(username);
+		user.setPassword("mover-password");
+		user.setRepassword("mover-password");
+		user.setName("Moving User");
+		user.setEmailAddress(username + "@example.com");
+		user.setOrganizationName("Old Place " + ts);
+		user.addUserRoleName(ProjectUserRole.getRoleName(ProjectUserRole.class));
+		commandHandler.execute(user);
+		createUserStakeholder(original, projectUser, username);
+		entityManager.flush();
+		String organization = "New Place " + ts;
+		String xml = new String(exportProject(original), StandardCharsets.UTF_8)
+				.replaceAll("(<(?:\\w+:)?organization [^>]*name=\")[^\"]*", "$1" + organization)
+				.replace(username, "new-" + username);
+
+		Project imported = importProject(xml.getBytes(StandardCharsets.UTF_8), projectUser,
+				original.getName() + " moved");
+		entityManager.flush();
+		entityManager.clear();
+
+		imported = projectRepository.findProjectByName(imported.getName());
+		assertThat(imported.getOrganization().getName()).isEqualTo(organization);
+		assertThat(userRepository.findUserByUsername("new-" + username).getOrganization())
+				.isEqualTo(imported.getOrganization());
+		assertThat(entityManager.createQuery(
+				"select count(o) from OrganizationImpl o where o.name = :name", Long.class)
+				.setParameter("name", organization).getSingleResult()).isEqualTo(1L);
+	}
+
+	/**
 	 * Issue #271: an issue's severity is exported and imported, and a file exported before #271
 	 * (no {@code severity} attribute) imports each issue with its kind's default.
 	 */
