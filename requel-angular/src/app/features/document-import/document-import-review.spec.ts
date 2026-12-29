@@ -107,6 +107,13 @@ describe('DocumentImportReviewComponent (#503, #619)', () => {
   const rows = (fixture: Fixture) => all(fixture, 'import-candidate').map(r => r.dataset['candidate']);
   const applyButton = (fixture: Fixture) => one(fixture, 'import-apply').querySelector('button')!;
 
+  function find(fixture: Fixture, typed: string) {
+    const box = one(fixture, 'import-find') as HTMLInputElement;
+    box.value = typed;
+    box.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
   async function choose(fixture: Fixture, name: string) {
     row(fixture, name).click();
     await settle(fixture);
@@ -192,19 +199,51 @@ describe('DocumentImportReviewComponent (#503, #619)', () => {
       one(fixture, 'import-no-match').querySelector('button')!.click();
       await settle(fixture);
       expect(rows(fixture)).toHaveLength(3);
+      expect(row(fixture, 'Loans end on time').getAttribute('aria-current')).toBe('true');
       expect(document.activeElement?.textContent).toBe('Candidates');
     });
 
     it('finds a candidate by its name or text, edited or not', async () => {
       const fixture = await open(changed({ 2: { editedPayload: { name: 'Borrower', text: 'Someone with a card' } } }));
-      const find = one(fixture, 'import-find') as HTMLInputElement;
       for (const [typed, found] of [['TOOL', ['Borrow a tool']], ['card', ['Member']], ['member', ['Member', 'Borrow a tool']]] as const) {
-        find.value = typed;
-        find.dispatchEvent(new Event('input'));
-        fixture.detectChanges();
+        find(fixture, typed);
         expect(rows(fixture)).toEqual(found);
       }
       expect(row(fixture, 'Member').textContent).toContain('Borrower');
+    });
+
+    it('#703: selects the first one listed when the search or a filter hides the selected one', async () => {
+      const fixture = await open(changed({ 2: { decision: 'ACCEPTED' } }));
+      const name = () => one(fixture, 'import-inspector').querySelector('h2')!.textContent;
+      await choose(fixture, 'Loans end on time');
+      find(fixture, 'loans');
+      expect(name()).toBe('Loans end on time'); // still listed
+      find(fixture, 'member');
+      expect(rows(fixture)).toEqual(['Member', 'Borrow a tool']);
+      expect(name()).toBe('Member');
+      expect(row(fixture, 'Member').getAttribute('aria-current')).toBe('true');
+
+      // The filter hides the one the search had selected.
+      await click(fixture, 'import-filter-review');
+      expect(rows(fixture)).toEqual(['Borrow a tool']);
+      expect(name()).toBe('Borrow a tool');
+
+      // What is included is the one the list shows.
+      await click(fixture, 'import-candidate-accept');
+      expect(service['decide']).toHaveBeenLastCalledWith('proj1', 7, [3], 'ACCEPTED', undefined);
+    });
+
+    it('#703: selects nothing while nothing is listed, not even after a reload, and one again afterwards', async () => {
+      const fixture = await open();
+      find(fixture, 'nothing has this text');
+      expect(all(fixture, 'import-no-match')).toHaveLength(1);
+      expect(all(fixture, 'import-inspector')).toHaveLength(0);
+      events.next({ targetType: 'ImportSession', targetId: 7 } as StreamEventEnvelope);
+      await settle(fixture);
+      expect(service['get']).toHaveBeenCalledTimes(2);
+      expect(all(fixture, 'import-inspector')).toHaveLength(0);
+      find(fixture, '');
+      expect(one(fixture, 'import-inspector').querySelector('h2')!.textContent).toBe(rows(fixture)[0]);
     });
 
     it("includes or excludes a type's shown candidates, leaving applied and already decided ones out", async () => {
@@ -215,10 +254,7 @@ describe('DocumentImportReviewComponent (#503, #619)', () => {
       await click(fixture, 'import-accept-all-Goal');
       expect(service['decide']).toHaveBeenLastCalledWith('proj1', 7, [3, 4], 'ACCEPTED', undefined);
 
-      const find = one(fixture, 'import-find') as HTMLInputElement;
-      find.value = 'four';
-      find.dispatchEvent(new Event('input'));
-      fixture.detectChanges();
+      find(fixture, 'four');
       await click(fixture, 'import-reject-all-Goal');
       expect(service['decide']).toHaveBeenLastCalledWith('proj1', 7, [4], 'REJECTED', undefined);
     });
@@ -314,6 +350,17 @@ describe('DocumentImportReviewComponent (#503, #619)', () => {
       await click(fixture, 'import-back-to-list');
       expect(review.classList).not.toContain('detail-open');
       expect(document.activeElement).toBe(row(fixture, 'Borrow a tool'));
+    });
+
+    it("#703: starts another candidate's text at its top, and leaves it where it is after a decision", async () => {
+      const fixture = await open();
+      const body = () => one(fixture, 'import-inspector').querySelector<HTMLElement>('.body')!;
+      await choose(fixture, 'Borrow a tool');
+      body().scrollTop = 40;
+      await click(fixture, 'import-candidate-accept');
+      expect(body().scrollTop).toBe(40);
+      await choose(fixture, 'Member');
+      expect(body().scrollTop).toBe(0);
     });
 
     it('leaves the focus on the row when both panes show', async () => {

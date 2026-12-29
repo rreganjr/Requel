@@ -15,10 +15,11 @@ found them is [`624-rc1-test.md`](624-rc1-test.md).
 - **A consistency review lists each item once,** and only what that review found.
 - **The Projects page fits a phone.**
 - **A page opens with the focus nowhere,** unless it moves the focus itself, and the appearance settings give it back.
+- **In the review of a document, the selected item stays in view** beside a long list, and is always one the list shows.
 - **Spring Boot is 3.5.16,** the last free release of its line. This isn't a finding of the test. It is here because
   `2.3.0-rc2` gets a full test anyway.
 
-Of the problems, only the consistency review is new in 2.3. The others are in 2.2.0 too.
+Of the problems, the consistency review and the review of a document are new in 2.3. The others are in 2.2.0 too.
 
 ## Decisions
 
@@ -41,7 +42,10 @@ Each can be changed before the merge.
    this change part questions that share an option already, because nothing says which of them it belonged to.
 6. **Spring Boot 3.5.14 to 3.5.16, and no further.** Only patch versions change: Spring 6.2.19, Security 6.5.11, Tomcat
    10.1.55, Hibernate 6.6.53, Jackson 2.21.4. Free releases of 3.5 ended in June 2026, so the next step is Boot 4.2, which
-   is a ticket for 2.4.
+   is #705, for 2.4.
+7. **The selected item stays when a decision takes it off the list.** Under *To review*, including one removes it there.
+   It stays selected, as before, so the decision can be seen and taken back. Only a search or a filter that hides the
+   selected one selects another. These two problems were found last, by importing a real document.
 
 ## What was wrong
 
@@ -60,6 +64,9 @@ Each can be changed before the merge.
 - **Projects page.** The search box and the two buttons couldn't wrap.
 - **Focus.** `AutoFocus` leaves the `autofocus` attribute off only for `false`, and an input nobody set is `undefined`. A
   browser gives the focus to the first element that has it.
+- **Review of a document.** The panel with the selected item was at the top of the page, however far down the list was
+  scrolled. With 36 items, choosing one near the end showed nothing. A search changed the list and not the selection, so
+  the panel's **Include** was for an item that the list no longer showed.
 
 ## Steps
 
@@ -74,6 +81,9 @@ Each can be changed before the merge.
 5. **`app-data-table.ts`:** the toolbar wraps.
 6. **`stray-autofocus.ts`,** called in `app.config.ts`. `appearance-menu.ts` returns the focus when it closes.
 7. **`pom.xml`:** the Spring Boot parent.
+8. **`document-import-review.ts`:** the panel sticks to the top, no higher than the space above the apply bar. A search or a
+   filter selects the first item listed when it hides the selected one. **`review-inspector.ts`:** the text scrolls between
+   the name and the buttons.
 
 ## Tests
 
@@ -88,6 +98,8 @@ Each can be changed before the merge.
 | `AssistantRunReadServiceTest`, `CorpusAnalysisServiceTest` | Another run's finding is left out, and an item is listed once |
 | `stray-autofocus.spec.ts` | Only a control that asks for the focus is marked, and it gets it |
 | `projects.e2e.ts` | Nothing on the page runs off a 390 px screen. After a load the first Tab reaches "Skip to content". Escape puts the focus back on the button of the appearance settings |
+| `document-import-review.spec.ts` | A search or a filter that hides the selected item selects the first one listed, and none when nothing is listed |
+| `document-import-503.e2e.ts` | Beside 35 items, the whole panel is in view for the last one, above the apply bar. It fails on the build before this |
 
 Also checked on the finished change:
 
@@ -104,7 +116,13 @@ Spring Boot 3.5.16 came after those, so these were run again with it:
 - `mvn clean verify` with Docker: the same 2,281 tests, no failure, no MySQL test skipped.
 - A 2.2.0 database upgrades and starts. The restore and its undo, the import from a new organization and the written "Yes"
   give the same results as above, with no error in the log.
-- The Playwright suite runs in CI. Nothing in `requel-angular/` changed.
+
+The review of a document came last. Only the Angular side changed, so these were run again with everything in it:
+
+- The Angular unit tests: 2,876, no failure. Lint and types are clean.
+- The whole Playwright suite on a new database: 373 tests, no retry, no failed call that a test didn't expect.
+- The page at several window sizes, in light and dark, and with an error in the apply bar: the buttons are always in view beside
+  the list. On a phone the item takes the list's place, as before.
 
 ## Out of scope
 
@@ -124,3 +142,4 @@ Spring Boot 3.5.16 came after those, so these were run again with it:
 | At 390 px nothing on the Projects page runs off the side | `projects.e2e.ts` |
 | The first Tab goes to "Skip to content", and fields that ask for the focus still get it | `projects.e2e.ts`, `stray-autofocus.spec.ts` |
 | Closing the appearance settings puts the focus back on their button | `projects.e2e.ts` |
+| In the review of a document, the selected item is in view and is one the list shows | `document-import-503.e2e.ts`, `document-import-review.spec.ts` |

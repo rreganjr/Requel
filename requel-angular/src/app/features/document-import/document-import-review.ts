@@ -178,7 +178,7 @@ export const IMPORT_POLL_MS = 3000;
               <p-iconfield class="find">
                 <p-inputicon styleClass="pi pi-search" />
                 <input pInputText type="search" placeholder="Find a candidate" aria-label="Find a candidate"
-                       [value]="search()" (input)="search.set($any($event.target).value)" data-testid="import-find" />
+                       [value]="search()" (input)="find($any($event.target).value)" data-testid="import-find" />
               </p-iconfield>
             </div>
             <div class="columns">
@@ -186,7 +186,7 @@ export const IMPORT_POLL_MS = 3000;
                 <div class="chips rq-wrap" role="group" aria-label="Show">
                   @for (f of filters(); track f.key) {
                     <button type="button" class="rq-filter-chip" [attr.aria-pressed]="filter() === f.key"
-                            [attr.data-testid]="'import-filter-' + f.key" (click)="filter.set(f.key)">{{ f.label }} {{ f.count }}</button>
+                            [attr.data-testid]="'import-filter-' + f.key" (click)="showOnly(f.key)">{{ f.label }} {{ f.count }}</button>
                   }
                 </div>
                 @for (g of groups(); track g.type) {
@@ -281,6 +281,10 @@ export const IMPORT_POLL_MS = 3000;
       margin-bottom: var(--rq-space-3); }
     .find input { width: 100%; }
     .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; gap: var(--rq-space-4); }
+    /* #703: beside a long list the selected candidate stays in view, between the top and the apply bar. */
+    .detail { position: sticky; top: 0;
+      --review-detail-max: max(20rem, calc(100dvh - 11.5rem - var(--review-errors, 0rem))); }
+    .review:has(+ .apply-bar .bar-error *) { --review-errors: 5rem; }
     .chips { padding: var(--rq-space-3) var(--rq-space-4); }
     .group-head { gap: 0 var(--rq-space-3);
       padding: var(--rq-space-1) var(--rq-space-4); border-top: 1px solid var(--rq-card-border); background: var(--rq-canvas-bg); }
@@ -306,6 +310,7 @@ export const IMPORT_POLL_MS = 3000;
 
     @media (max-width: 64rem) {
       .columns { grid-template-columns: minmax(0, 1fr); }
+      .detail { position: static; --review-detail-max: none; }
       .detail-open .list, .detail-open .list-head, .review:not(.detail-open) .detail { display: none; }
       .find { flex: 1 1 100%; }
     }
@@ -391,6 +396,8 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
       .map(type => ({ type, label: IMPORT_TYPE_LABELS[type] ?? type, candidates: shown.filter(c => c.entityType === type) }))
       .filter(g => g.candidates.length > 0);
   });
+
+  private readonly listed = computed(() => this.groups().flatMap(g => g.candidates));
 
   /** What Apply changes would do, before it is done; the result says what it did. */
   readonly preview = computed(() => {
@@ -508,7 +515,7 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
   private show(session: ImportSessionDto): void {
     this.session.set(session);
     if (this.selected()) return;
-    const listed = IMPORT_ENTITY_TYPES.flatMap(type => session.candidates.filter(c => c.entityType === type));
+    const listed = this.listed();
     this.selectedId.set((listed.find(isToReview) ?? listed.find(isUnresolved) ?? listed[0])?.id ?? null);
   }
 
@@ -524,9 +531,29 @@ export class DocumentImportReviewComponent implements OnInit, OnDestroy {
     }
   }
 
+  find(text: string): void {
+    this.search.set(text);
+    this.selectListed();
+  }
+
+  showOnly(filter: FilterKey): void {
+    this.filter.set(filter);
+    this.selectListed();
+  }
+
+  /**
+   * #703: the first one listed, when the search or the filter has just hidden the selected one: its Include
+   * and Exclude would be taken for those of what the list shows. One that a decision takes off the list
+   * stays selected, so the decision can be seen and taken back.
+   */
+  private selectListed(): void {
+    if (!this.listed().some(c => c.id === this.selectedId())) this.selectedId.set(this.listed()[0]?.id ?? null);
+  }
+
   showAll(): void {
     this.search.set('');
     this.filter.set('all');
+    this.selectListed();
     this.focusOnceShown(() => this.listHeading()?.nativeElement);
   }
 

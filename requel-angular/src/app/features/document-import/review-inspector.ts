@@ -19,7 +19,7 @@
  *
  */
 import {
-  ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, viewChild,
+  ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ButtonModule } from '@openng/optimus-ui/button';
@@ -71,7 +71,7 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
         </div>
       </header>
 
-      <div class="part body rq-stack rq-gap-3">
+      <div #body class="part body rq-stack rq-gap-3 rq-focus-inset" tabindex="0" role="region" aria-label="Details">
         @if (c.applyMessage) {
           <div class="rq-strip" [class.problem]="unresolved()" data-testid="import-candidate-message">
             <h3 class="rq-label">{{ applied() ? 'When it was applied' : 'Not applied' }}</h3>
@@ -186,6 +186,10 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
   `,
   styles: [`
     :host { display: block; }
+    /* #703: no higher than the page gives it. The text scrolls, between the name and the buttons. */
+    section { display: flex; flex-direction: column; max-height: var(--review-detail-max, none); }
+    .body { flex: 0 1 auto; min-height: 5rem; overflow-y: auto; }
+    header, .actions { flex: none; }
     p, h3, blockquote { margin: 0; }
     h3 { margin-bottom: var(--rq-space-1); }
     .back { display: none; margin-bottom: var(--rq-space-3); }
@@ -230,6 +234,7 @@ export class ReviewInspectorComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly include = viewChild<ElementRef<HTMLElement>>('include');
+  private readonly body = viewChild<ElementRef<HTMLElement>>('body');
 
   readonly payload = computed(() => effectivePayload(this.candidate()));
   readonly model = computed(() => isModelItem(this.candidate()));
@@ -251,6 +256,17 @@ export class ReviewInspectorComponent {
 
   readonly typeName = typeName;
   readonly stepText = stepText;
+
+  private readonly candidateId = computed(() => this.candidate().id);
+
+  constructor() {
+    // Another candidate's text starts at its top, however far the last one was scrolled.
+    effect(() => {
+      this.candidateId();
+      const body = this.body()?.nativeElement;
+      if (body) body.scrollTop = 0;
+    });
+  }
 
   /** The button goes away with the decision it takes back, so the focus moves to Include. */
   decideLater(): void {

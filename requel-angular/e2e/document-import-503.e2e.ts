@@ -121,6 +121,53 @@ test.describe('Document import (#503)', () => {
     await page.close();
   });
 
+  test('#703: beside a long list the selected candidate stays in view, and is one the list shows', async ({ adminContext, request }) => {
+    const sessionId = await createImportFixture(request, PROJECT_NAME);
+    const page = await adminContext.newPage();
+    await page.setViewportSize({ width: 1280, height: 640 });
+    // The fixture's five, and thirty goals with more text than there is room for.
+    await page.route(`**/api/projects/*/imports/${sessionId}`, async route => {
+      const response = await route.fetch();
+      const session = await response.json();
+      const goal = session.candidates[0];
+      const more = Array.from({ length: 30 }, (_, i) => ({ ...goal, id: 900_000 + i, ordinal: 100 + i, name: `Long goal ${i + 1}`,
+        payload: { ...goal.payload, name: `Long goal ${i + 1}`, text: 'Every tool comes back on time. '.repeat(120) } }));
+      await route.fulfill({ response, json: { ...session, candidates: [...session.candidates, ...more] } });
+    });
+    await page.goto(`/projects/${enc}/imports/${sessionId}`);
+    await expect(page.getByTestId('import-candidate')).toHaveCount(35);
+
+    // Far down the list, the whole panel is in view: its name, and its buttons above the apply bar.
+    await candidate(page, 'Long goal 30').click();
+    const inspector = page.getByTestId('import-inspector');
+    const name = inspector.getByRole('heading', { level: 2 });
+    await expect(name).toHaveText('Long goal 30');
+    await expect(name).toBeInViewport({ ratio: 1 });
+    const include = page.getByTestId('import-candidate-accept');
+    await expect(include).toBeInViewport({ ratio: 1 });
+    const [button, bar] = await Promise.all([include.boundingBox(), page.getByTestId('import-apply-bar').boundingBox()]);
+    expect(button!.y + button!.height).toBeLessThanOrEqual(bar!.y);
+
+    // The text scrolls inside it, and another candidate's starts at its top.
+    const details = inspector.getByRole('region', { name: 'Details' });
+    await details.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => details.evaluate(e => e.scrollTop)).toBeGreaterThan(0);
+    await candidate(page, 'Long goal 29').click();
+    await expect(name).toHaveText('Long goal 29');
+    await expect.poll(() => details.evaluate(e => e.scrollTop)).toBe(0);
+
+    // A search that hides the selected one selects the one it lists.
+    await page.getByTestId('import-find').fill('Member picks');
+    await expect(page.getByTestId('import-no-match')).toBeVisible();
+    await expect(inspector).toHaveCount(0);
+    await page.getByTestId('import-find').fill('Borrow a tool');
+    await expect(page.getByTestId('import-candidate')).toHaveCount(1);
+    await expect(name).toHaveText('Borrow a tool');
+
+    await page.close();
+  });
+
   test('#619: apply some, find the rest from the overview, and apply those without repeating any', async ({ adminContext, request }) => {
     const project = `${PROJECT_NAME}-subset`;
     await createProject(request, project, 'Apply an import in two parts #619');
