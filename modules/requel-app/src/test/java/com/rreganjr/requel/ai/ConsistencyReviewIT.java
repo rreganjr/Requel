@@ -90,7 +90,7 @@ import com.rreganjr.requel.user.command.EditUserCommand;
 public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 
 	private static final Path FAKE_CLI_DIR = createFakeCli();
-	private static final Pattern INDEXED = Pattern.compile("\"ref\"\\s*:\\s*\"(\\w+:\\d+)\"");
+	private static final Pattern INDEXED = Pattern.compile("\"ref\"\\s*:\\s*\"(\\w+:[\\w-]+)\"");
 
 	@DynamicPropertySource
 	static void cliCommand(DynamicPropertyRegistry registry) {
@@ -156,6 +156,7 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 		ScenarioDto inner = scenario(name, "Check the card " + ts,
 				List.of(Map.of("name", "scan the card " + ts, "text", "")));
 		Long shared = inner.steps().get(0).id();
+		String sharedKey = inner.steps().get(0).entityKey();
 		UseCaseDto useCase = (UseCaseDto) execute("EditUseCase", Map.of("projectName", name, "name",
 				"Borrow a tool " + ts, "primaryActorName", "Member " + ts));
 		execute("EditScenario", Map.of("projectName", name, "scenarioId", useCase.scenarioId(),
@@ -175,13 +176,13 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 		assertThat(sent(project, "USE_CASE", useCase.entityKey())).isEqualTo(refs(ofUseCase));
 		assertThat(types(ofUseCase)).containsExactly("UseCase", "Actor", "Scenario", "Step");
 		assertThat(refs(ofUseCase)).as("a step in two of its scenarios is there once")
-				.contains("Step:" + shared, "Scenario:" + inner.id()).hasSize(6);
+				.contains("Step:" + sharedKey, "Scenario:" + inner.entityKey()).hasSize(6);
 		assertThat(ofUseCase.path("total").asInt()).isEqualTo(6);
 
 		JsonNode ofGoal = scope(editorToken, project, "GOAL", root.entityKey());
 		assertThat(sent(project, "GOAL", root.id().toString())).isEqualTo(refs(ofGoal))
-				.containsExactlyInAnyOrder("Goal:" + root.id(), "Goal:" + parent.id(),
-						"Goal:" + child.id(), "UseCase:" + useCase.id());
+				.containsExactlyInAnyOrder("Goal:" + root.entityKey(), "Goal:" + parent.entityKey(),
+						"Goal:" + child.entityKey(), "UseCase:" + useCase.entityKey());
 		JsonNode first = ofGoal.path("groups").path(0).path("items").path(0);
 		assertThat(first.path("entityKey").asText()).as("the root comes first")
 				.isEqualTo(root.entityKey());
@@ -311,9 +312,9 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 		int count = 0;
 		for (JsonNode group : scope.path("groups")) {
 			for (JsonNode item : group.path("items")) {
-				refs.add(item.path("entityType").asText() + ":" + item.path("id").asLong());
 				assertThat(item.path("name").asText()).isNotBlank();
 				assertThat(item.path("entityKey").asText()).isNotBlank();
+				refs.add(item.path("entityType").asText() + ":" + item.path("entityKey").asText());
 				count++;
 			}
 		}

@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
@@ -77,6 +79,9 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 
 	@Autowired
 	private CommandGateway commandGateway;
+
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
 	private User admin;
 	private String ts;
@@ -319,7 +324,47 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 				.doesNotContain("Approve");
 	}
 
+	/**
+	 * #703: an upgrade that brings new permissions gives them to an owner in every project. The
+	 * owner's stakeholders of different projects are equal, and a set of them kept only the first.
+	 */
+	@Test
+	void startupBackfillsEveryProjectOfTheSameOwner() throws Exception {
+		List<Project> owned = List.of(newProject("Owned A " + ts), newProject("Owned B " + ts),
+				newProject("Owned C " + ts));
+		String ids = owned.stream().map(p -> p.getId().toString()).collect(Collectors.joining(","));
+		// as they were before 2.0 and 2.2 added these permissions
+		int removed = jdbcTemplate.update("delete from stakeholders_permissions where stakeholder_id in"
+				+ " (select id from stakeholders where projectordomain_id in (" + ids + "))"
+				+ " and stakeholder_permission_id in (select id from stakeholder_permissions where"
+				+ " permission_type = 'Approve' or entity_type like '%.SolutionElement'"
+				+ " or entity_type like '%.ModelRelationship' or entity_type like '%.AssistantDefinition')");
+		assertThat(removed).isGreaterThan(3 * 6);
+		for (Project one : owned) {
+			assertThat(permissions(one).toString()).doesNotContain("SolutionElement", "Approve");
+		}
+
+		initializeBaselineData(); // runs StakeholderPermissionsInitializer, as at startup
+
+		for (Project one : owned) {
+			JsonNode held = permissions(one);
+			assertThat(held.path("SolutionElement").toString()).as(one.getName())
+					.contains("Edit", "Delete", "Grant", "Approve");
+			assertThat(held.path("ModelRelationship").toString()).as(one.getName())
+					.contains("Edit", "Delete", "Grant", "Approve");
+			assertThat(held.path("AssistantDefinition").toString()).as(one.getName()).contains("Edit");
+			assertThat(held.path("Goal").toString()).as(one.getName()).contains("Approve");
+		}
+	}
+
 	// ---- helpers --------------------------------------------------------------------------------
+
+	/** What admin may do in a project, by type. */
+	private JsonNode permissions(Project one) throws Exception {
+		return objectMapper.readTree(mockMvc.perform(get("/api/projects/{name}/my-permissions", one.getName())
+				.header("Authorization", "Bearer " + adminToken)).andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString()).path("permissions");
+	}
 
 	private Project newProject(String name) throws Exception {
 		EditProjectCommand cmd = getProjectCommandFactory().newEditProjectCommand();

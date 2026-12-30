@@ -28,7 +28,7 @@ import java.util.List;
  * candidate pairs in rank order with both texts in full and the finder's hints.
  *
  * @param set the set kind (PROJECT, GOAL, USE_CASE)
- * @param root the set's root, {@code Type:id}
+ * @param root the set's root: {@code Project}, or the ref of the goal or use case
  */
 public record CorpusPack(String set, String root, List<IndexEntry> index,
 		List<CandidateEntry> candidates, Notes notes) {
@@ -36,7 +36,8 @@ public record CorpusPack(String set, String root, List<IndexEntry> index,
 	/**
 	 * One member of the set.
 	 *
-	 * @param ref {@code Type:id}, the form a finding names its participants in
+	 * @param ref the type and the key, such as {@code Goal:GO-7Q2K9M}: the form a finding names its
+	 *            participants in. Never a database id, which means nothing to a reader (#703)
 	 * @param text the member's text, cut to the index length ({@code "..."} marks a cut)
 	 * @param linkedTo the members it is structurally linked to (its scenario, its actor, ...)
 	 */

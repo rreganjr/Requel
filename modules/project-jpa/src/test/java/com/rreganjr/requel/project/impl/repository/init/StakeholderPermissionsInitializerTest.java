@@ -71,7 +71,7 @@ class StakeholderPermissionsInitializerTest {
 		UserStakeholder without = owner(projectEdit, projectDelete);
 		UserStakeholder already = owner(projectEdit, projectDelete, definitionEdit);
 		when(repository.findUserStakeholdersWithPermission(projectEdit))
-				.thenReturn(new java.util.LinkedHashSet<>(List.of(without, already)));
+				.thenReturn(List.of(without, already));
 
 		new StakeholderPermissionsInitializer(repository).initialize();
 
@@ -108,7 +108,7 @@ class StakeholderPermissionsInitializerTest {
 		UserStakeholder writer = owner(useCaseEdit);
 		UserStakeholder closed = owner(useCaseEdit, scenarioEdit, actorEdit);
 		when(repository.findUserStakeholdersWithPermission(useCaseEdit))
-				.thenReturn(new java.util.LinkedHashSet<>(List.of(writer, closed)));
+				.thenReturn(List.of(writer, closed));
 
 		new StakeholderPermissionsInitializer(repository).initialize();
 

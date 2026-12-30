@@ -16,6 +16,9 @@ found them is [`624-rc1-test.md`](624-rc1-test.md).
 - **The Projects page fits a phone.**
 - **A page opens with the focus nowhere,** unless it moves the focus itself, and the appearance settings give it back.
 - **In the review of a document, the selected item stays in view** beside a long list, and is always one the list shows.
+- **A consistency review calls items by their names,** never by a database id, and is told to be short and plain.
+- **An upgrade gives new permissions to a user in all their projects.** It gave them in one, so in the others the user
+  couldn't propose a model, add to it or approve anything.
 - **Spring Boot is 3.5.16,** the last free release of its line. This isn't a finding of the test. It is here because
   `2.3.0-rc2` gets a full test anyway.
 
@@ -45,7 +48,15 @@ Each can be changed before the merge.
    is #705, for 2.4.
 7. **The selected item stays when a decision takes it off the list.** Under *To review*, including one removes it there.
    It stays selected, as before, so the decision can be seen and taken back. Only a search or a filter that hides the
-   selected one selects another. These two problems were found last, by importing a real document.
+   selected one selects another. These two problems were found by importing a real document.
+8. **The model gets keys, and the reader gets names.** A consistency review sent each item as `Goal:1395`, by its database
+   id. The model sees `Goal:GO-7Q2K9M` now, and is told to write the type and the name. If it writes a ref anyway, the
+   server puts the name in its place. Only refs that were sent are replaced, so a number of the document's own, such as
+   "US-7", stays. An item's own AI review still gets ids: it is about one item, so it has little reason to use them, and
+   there a "Step 3" can't be told from an id.
+9. **Permissions are fixed where they are looked up, not in how two stakeholders compare.** Two stakeholders of one user are
+   equal in every project. Inside a project that is right, and every other set of them is of one project. Only this query is
+   about all projects, so it returns a list. Nothing else changes, and the next start of the server adds what is missing.
 
 ## What was wrong
 
@@ -67,6 +78,12 @@ Each can be changed before the merge.
 - **Review of a document.** The panel with the selected item was at the top of the page, however far down the list was
   scrolled. With 36 items, choosing one near the end showed nothing. A search changed the list and not the selection, so
   the panel's **Include** was for an item that the list no longer showed.
+- **Wording of a consistency review.** The model had nothing but the database id and the name to call an item by, and
+  nothing told it to leave the id out. A finding said "Goal 1395", which means nothing to a reader. It was also long, and
+  mixed the problem with side remarks that another item had already settled.
+- **Permissions after an upgrade.** `StakeholderPermissionsInitializer` gives new permissions at every start to those who
+  hold the ones they follow from. `findUserStakeholdersWithPermission` put these people in a `HashSet`, and
+  `UserStakeholderImpl` compares by user. So each user was in it once, with one project.
 
 ## Steps
 
@@ -84,6 +101,11 @@ Each can be changed before the merge.
 8. **`document-import-review.ts`:** the panel sticks to the top, no higher than the space above the apply bar. A search or a
    filter selects the first item listed when it hides the selected one. **`review-inspector.ts`:** the text scrolls between
    the name and the buttons.
+9. **`CorpusPackBuilder`, `CorpusMembers`:** a member goes by its type and key. **`ItemNames`** puts names in place of refs in
+   the issue, its positions and the run's summary. The message for a set that is too large names it too, not its id.
+10. **`corpus-relationships.json`,** version 3: names and never refs, two to four short sentences, one problem to a finding,
+    and nothing that another item settles. An installation gets it when it starts.
+11. **`ProjectRepository.findUserStakeholdersWithPermission`** returns a list.
 
 ## Tests
 
@@ -99,6 +121,8 @@ Each can be changed before the merge.
 | `stray-autofocus.spec.ts` | Only a control that asks for the focus is marked, and it gets it |
 | `projects.e2e.ts` | Nothing on the page runs off a 390 px screen. After a load the first Tab reaches "Skip to content". Escape puts the focus back on the button of the appearance settings |
 | `document-import-review.spec.ts` | A search or a filter that hides the selected item selects the first one listed, and none when nothing is listed |
+| `ItemNamesTest`, `CorpusAnalysisAssistantTest`, `CorpusPackBuilderTest`, `CorpusAnalysisIT` | The model gets keys and no database id. The issue, its positions and the summary have names. A run again still finds the same issue |
+| `ReviewApprovalIT.startupBackfillsEveryProjectOfTheSameOwner` | A start gives an owner of three projects the missing permissions in each |
 | `document-import-503.e2e.ts` | Beside 35 items, the whole panel is in view for the last one, above the apply bar. It fails on the build before this |
 
 Also checked on the finished change:
@@ -124,6 +148,17 @@ The review of a document came last. Only the Angular side changed, so these were
 - The page at several window sizes, in light and dark, and with an error in the apply bar: the buttons are always in view beside
   the list. On a phone the item takes the list's place, as before.
 
+The wording of the consistency review came after that, and changed only the server:
+
+- `mvn clean verify` with Docker: 2,281 tests in `requel-app`, no failure, no MySQL test skipped.
+- How a real model follows the new instructions is for row 3.2 of the rc2 test.
+
+The permissions after an upgrade came last, and changed only the server too:
+
+- `mvn clean verify` with Docker: 2,282 tests in `requel-app`, no failure, no MySQL test skipped.
+- A 2.1.0 database with three projects of one user. After an upgrade to rc1, one of them has the 14 new permissions. After
+  an upgrade to this build, all three do. When this build starts on the database that rc1 upgraded, the other two get them.
+
 ## Out of scope
 
 - **The date an answer was made.** An import still gives answers and arguments the date of the import, as before.
@@ -142,4 +177,6 @@ The review of a document came last. Only the Angular side changed, so these were
 | At 390 px nothing on the Projects page runs off the side | `projects.e2e.ts` |
 | The first Tab goes to "Skip to content", and fields that ask for the focus still get it | `projects.e2e.ts`, `stray-autofocus.spec.ts` |
 | Closing the appearance settings puts the focus back on their button | `projects.e2e.ts` |
+| A consistency review names its items, and shows no database id | `CorpusAnalysisIT`, `ItemNamesTest` |
+| After an upgrade, a user has the new permissions in every project | `ReviewApprovalIT` |
 | In the review of a document, the selected item is in view and is one the list shows | `document-import-503.e2e.ts`, `document-import-review.spec.ts` |

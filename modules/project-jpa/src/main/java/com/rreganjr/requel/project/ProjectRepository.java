@@ -304,9 +304,11 @@ public interface ProjectRepository extends Repository {
 	 *            a stakeholder permission definition.
 	 * @return every {@link UserStakeholder} that has been granted the supplied
 	 *         permission (used to backfill {@code Project[Delete]} to existing
-	 *         project owners, issue #240).
+	 *         project owners, issue #240). A list, because these are of all projects, and
+	 *         one user's stakeholders in two projects are equal: a set kept only one of
+	 *         them, so an upgrade gave a user new permissions in one project (#703).
 	 */
-	public Set<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission);
+	public List<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission);
 
 	/**
 	 * #631: how many goals each of a project's stakeholders is linked to, in one query, so the list
