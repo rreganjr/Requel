@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>API, MCP and CLI &mdash; Requel 2.0 user guide</title>
-<meta name="description" content="Work with Requel 2.0 from scripts and AI clients: personal access tokens, the REST API, the MCP server and the requel-cli command-line tool." />
+<title>API, MCP and CLI &mdash; Requel user guide</title>
+<meta name="description" content="Work with Requel from scripts and AI clients: personal access tokens, the REST API, the MCP server and the requel-cli command-line tool." />
 <link rel="icon" type="image/png" href="../images/logo_robot.png" />
 <link rel="stylesheet" href="../site.css" />
 </head>
@@ -15,7 +15,7 @@
     <img src="../images/logo_robot.png" alt="" />
     <div>
       <h1><a href="../index.html">Requel</a></h1>
-      <p>User guide for Requel 2.0</p>
+      <p>User guide</p>
     </div>
   </div>
 </header>
@@ -26,6 +26,7 @@
     <li><a href="getting-started.html">Getting started</a></li>
     <li><a href="projects.html">Projects</a></li>
     <li><a href="requirements.html">Requirements</a></li>
+    <li><a href="model.html">Model</a></li>
     <li><a href="stakeholders.html">Stakeholders</a></li>
     <li><a href="issues.html">Issues and discussion</a></li>
     <li><a href="ai-review.html">AI review</a></li>
@@ -36,7 +37,7 @@
 
 <main>
   <h1>API, MCP and CLI</h1>
-  <p class="lead">Everything the web UI does is available to scripts and AI clients, under the same permissions.</p>
+  <p class="lead">Almost everything the web UI does is available to scripts and AI clients, under the same permissions.</p>
   <section id="how">
     <h2>One gateway, three ways in</h2>
     <p>The web UI, the MCP server and <code>requel-cli</code> all go through the same commands and
@@ -44,21 +45,24 @@
       <a href="stakeholders.html#permissions">stakeholder permissions</a> decide what it may read
       and change, and every change is recorded in the audit log under their name. Give an AI client
       or a script its own user with only the permissions it needs.</p>
+    <p>The CLI and MCP clients can&rsquo;t manage users, project access or AI definitions, and can&rsquo;t
+      import a project file. Do those in the web UI.</p>
   </section>
 
   <section id="tokens">
     <h2>Personal access tokens</h2>
     <p>Scripts, CI jobs and AI clients that can&rsquo;t open a browser use a personal access token.
-      An administrator first gives the user the <code>manageApiTokens</code> permission
-      (<a href="getting-started.html#users">users</a>). Then, in <strong>Menu &rarr;
-      Settings</strong>:</p>
+      An administrator first allows the user to have them
+      (<a href="getting-started.html#users">users</a>). Then, on the <strong>API access</strong> tab of
+      <a href="getting-started.html#account">My account</a>:</p>
     <ol>
-      <li><strong>New token</strong>, give it a name (what will use it) and an expiry.</li>
+      <li>Choose <strong>New token</strong>, give it a name that says what will use it, and choose when it
+        expires.</li>
       <li>Copy the token (it starts <code>reqpat_</code>). It is shown only once.</li>
       <li>Send it as <code>Authorization: Bearer reqpat_&hellip;</code>.</li>
     </ol>
     <figure class="shot">
-      <img src="../images/guide/settings.png" alt="The Settings page with the sidebar options and the Personal Access Tokens section." loading="lazy" />
+      <img src="../images/guide/api-access.png" alt="The API access tab of My account: the personal access tokens and the New token button." loading="lazy" />
     </figure>
     <p>The list shows when each token was last used. <strong>Revoke</strong> stops one working at
       once.</p>
@@ -85,8 +89,7 @@
       goal graph, in Mermaid or PlantUML (<code>getDiagram</code>), import requirements from a document
       (<code>StartDocumentImport</code>, then <code>getImportSession</code>,
       <code>DecideImportCandidates</code> and <code>ApplyDocumentImport</code>) and make changes
-      as tools. It also
-      offers prompts that clients show as slash commands: <code>review-project</code>,
+      as tools. It also offers prompts that clients show as slash commands: <code>review-project</code>,
       <code>emit-ticket</code>, and, when writes are on, <code>ingest-document</code> and
       <code>reverse-engineer-feature</code>, which builds a feature&rsquo;s requirements from its
       code and the issues behind it. Its resources,
@@ -109,11 +112,10 @@
 
   <section id="cli">
     <h2><code>requel-cli</code></h2>
-    <p>A command-line client for the same queries and commands. Download
-      <code>requel-cli-2.2.0.jar</code> from the
-      <a href="https://github.com/rreganjr/Requel/releases/tag/v2.2.0">2.2.0 release</a>; it needs
-      Java 17 or later.</p>
-<pre><code>alias requel='java -jar ~/Downloads/requel-cli-2.2.0.jar'
+    <p>A command-line client for the same queries and commands. Download the <code>requel-cli</code> jar
+      from the <a href="https://github.com/rreganjr/Requel/releases/latest">latest release</a>, with the
+      same version as your server. It needs Java 17 or later.</p>
+<pre><code>alias requel='java -jar ~/Downloads/requel-cli-2.3.0.jar'
 requel --version</code></pre>
     <p>Sign in once per server; the CLI remembers it:</p>
 <pre><code>export REQUEL_URL=http://localhost:8080
@@ -123,10 +125,13 @@ requel open-issues Requel
 requel traceability Requel            # the goal matrix and the gaps
 requel baselines Requel               # the project's baselines
 requel baseline-diff Requel 12        # what changed since baseline 12
-requel entity-key Requel GO-7Q2K9M    # the item a key names
+requel baselines export Requel requel-history.zip       # every baseline, in one file
+requel baselines import Requel requel-history.zip        # add them to a project
+requel entity-key Requel GO-7Q2K9M    # the item a key names, with its id
 requel diagram Requel usecases > use-cases.mmd                  # the use case diagram, as Mermaid
 requel diagram Requel sequence --use-case UC-6PZ68X --format plantuml > checkout.puml
 requel diagram Requel goals --goal GO-7Q2K9M --depth 2 > goals.mmd     # a goal and the goals near it
+requel review request Requel Goal 42 --wait   # ask for an AI review of the goal with id 42
 requel import start -p Requel --file spec.md --wait   # extract requirements from a document (.md, .txt, .docx, .pdf)
 requel import start -p Requel --file idea.txt --mode propose --wait   # draft them from an idea
 requel import show -p Requel --session 4              # review what was found
