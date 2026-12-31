@@ -36,11 +36,16 @@ import jakarta.validation.constraints.NotNull;
         + " entity, or raises a conflict issue if the entity was edited in Requel since. Each"
         + " candidate is authorized and applied on its own, so one refused or failed candidate"
         + " doesn't undo the others. The session is deleted afterwards unless a candidate is left"
-        + " CONFLICT or AMBIGUOUS. Returns each candidate's outcome: CREATED, UPDATED, UNCHANGED,"
-        + " CONFLICT, AMBIGUOUS, REFUSED or FAILED.",
+        + " CONFLICT or AMBIGUOUS. With keepRemaining true it is also kept while a candidate is"
+        + " still to review, or was refused or failed: the applied ones become APPLIED and are not"
+        + " applied again, and a later apply takes the ones accepted since. Returns each"
+        + " candidate's outcome: CREATED, UPDATED, UNCHANGED, CONFLICT, AMBIGUOUS, REFUSED or"
+        + " FAILED.",
         authorization = "Edit on the project, and Edit on each candidate's entity type")
 public record ApplyDocumentImportInput(
         @NotBlank String projectName,
-        @NotNull Long sessionId
+        @NotNull Long sessionId,
+        /** #619: keep the session while something in it is left to do; null means false. */
+        Boolean keepRemaining
 ) {
 }

@@ -1,13 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
-import { of, BehaviorSubject } from 'rxjs';
+import { of, throwError, BehaviorSubject } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { ProjectWorkspaceComponent } from './project-workspace';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
-import { ProjectAssistantsService } from '../../core/project-assistants.service';
-import { CorpusService } from '../../core/corpus.service';
 import { ProjectDto } from '../../models/project';
 import { Component, Input, output } from '@angular/core';
 import { AnnotationsSectionComponent } from '../../shared/annotations-section';
@@ -33,30 +31,55 @@ function makeProject(over: Partial<ProjectDto> = {}): ProjectDto {
   } as ProjectDto;
 }
 
-import { importBannerText } from './project-workspace';
+import { importAttention } from './project-workspace';
 import { ImportSessionDto } from '../../models/document-import';
 
-describe('importBannerText (#609)', () => {
+/** The text shown, element by element: a template keeps no space between two elements. */
+const textOf = (root: Element | null | undefined) => {
+  if (!root) return undefined;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const parts: string[] = [];
+  while (walk.nextNode()) parts.push(walk.currentNode.textContent!.trim());
+  return parts.filter(Boolean).join(' ').replace(/\s+/g, ' ');
+};
+
+describe('importAttention (#609)', () => {
   const s = (over: Partial<ImportSessionDto>) => ({ id: 1, sourceTitle: 'Brief', status: 'READY', pending: 17,
     accepted: 0, mode: 'EXTRACT', ...over }) as ImportSessionDto;
-  it('names an idea draft, an import and accepted candidates left', () => {
-    expect(importBannerText(s({ mode: 'PROPOSE' }))).toBe('A draft from your idea is ready to review: 17 candidates.');
-    expect(importBannerText(s({}))).toBe('An import of "Brief" is ready to review: 17 candidates.');
-    expect(importBannerText(s({ accepted: 4 }))).toBe('4 accepted candidates from "Brief" aren\'t applied yet.');
-    expect(importBannerText(s({ accepted: 1 }))).toBe('1 accepted candidate from "Brief" isn\'t applied yet.');
+  const text = (over: Partial<ImportSessionDto>) => {
+    const row = importAttention(s(over));
+    return `${row.title} | ${row.detail} | ${row.linkLabel}`;
+  };
+
+  it('tells an import, an idea draft and a proposed model apart, naming the source', () => {
+    expect(text({})).toBe('Import ready to review | Brief · 17 candidates pending | Review import');
+    expect(text({ mode: 'PROPOSE' })).toBe('Draft from your idea ready to review | Brief · 17 candidates pending | Review import');
+    expect(text({ mode: 'MODEL', pending: 1 })).toBe('Proposed model ready to review | Brief · 1 candidate pending | Review import');
+  });
+
+  it('says included candidates still have to be applied', () => {
+    expect(text({ accepted: 4 })).toBe('Import not applied yet | Brief · 4 included candidates to apply | Apply import');
+    expect(text({ accepted: 1 })).toBe('Import not applied yet | Brief · 1 included candidate to apply | Apply import');
+  });
+
+  it('#619: says when all that is left is what an apply could not finish', () => {
+    expect(text({ status: 'APPLIED', pending: 0, accepted: 2, unresolved: 2 }))
+      .toBe('Import partly applied | Brief · 2 candidates to resolve | Resolve import');
+    expect(text({ pending: 3, accepted: 1, unresolved: 1 })).toContain('3 candidates pending');
+    expect(text({ pending: 3, accepted: 3, unresolved: 1 })).toContain('2 included candidates to apply');
   });
 
   it('#614: counts only the candidates that would change something', () => {
-    expect(importBannerText(s({ pending: 5, unchangedPending: 3 }))).toBe('An import of "Brief" is ready to review: 2 candidates.');
-    expect(importBannerText(s({ pending: 5, accepted: 3, unchangedPending: 5, unchangedAccepted: 1 })))
-      .toBe('2 accepted candidates from "Brief" aren\'t applied yet.');
-    expect(importBannerText(s({ pending: 5, accepted: 2, unchangedPending: 1, unchangedAccepted: 2 })))
-      .toBe('An import of "Brief" is ready to review: 4 candidates.');
+    expect(text({ pending: 5, unchangedPending: 3 })).toContain('2 candidates pending');
+    expect(text({ pending: 5, accepted: 3, unchangedPending: 5, unchangedAccepted: 1 }))
+      .toContain('2 included candidates to apply');
+    expect(text({ pending: 5, accepted: 2, unchangedPending: 1, unchangedAccepted: 2 })).toContain('4 candidates pending');
   });
 });
 
 describe('ProjectWorkspaceComponent (#154)', () => {
   let getProject: ReturnType<typeof vi.fn>;
+  let downloadProjectXml: ReturnType<typeof vi.fn>;
   let httpGet: ReturnType<typeof vi.fn>;
   let canDeleteFn: ReturnType<typeof vi.fn>;
   let canEditFn: ReturnType<typeof vi.fn>;
@@ -71,21 +94,12 @@ describe('ProjectWorkspaceComponent (#154)', () => {
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), snapshot: { fragment } } },
-        { provide: ProjectService, useValue: { getProject } },
+        { provide: ProjectService, useValue: { getProject, downloadProjectXml } },
         { provide: HttpClient, useValue: { get: httpGet } },
         { provide: PermissionService, useValue: {
           loadForProject: vi.fn().mockResolvedValue(undefined),
           canDelete: canDeleteFn,
           canEdit: canEditFn,
-        } },
-        { provide: ProjectAssistantsService, useValue: {
-          list: vi.fn().mockResolvedValue([]),
-          setEnabled: vi.fn(),
-          analyzeProject: vi.fn(),
-        } },
-        { provide: CorpusService, useValue: {
-          latest: vi.fn().mockResolvedValue(null),
-          request: vi.fn(),
         } },
       ],
     });
@@ -99,15 +113,36 @@ describe('ProjectWorkspaceComponent (#154)', () => {
 
   const flush = () => new Promise(r => setTimeout(r, 0));
 
+  async function shown() {
+    const fixture = setup();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const at = (id: string) => el.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const text = (id: string) => textOf(at(id));
+    return { fixture, el, at, text };
+  }
+
+  /** What each read under the project answers, by the end of its URL; [] for the rest. */
+  const answer = (answers: Record<string, unknown>) => vi.fn().mockImplementation((url: string) => {
+    const key = Object.keys(answers).find(end => String(url).endsWith(end));
+    const value = key ? answers[key] : [];
+    return value instanceof Error ? throwError(() => value) : of(value);
+  });
+
   beforeEach(() => {
     getProject = vi.fn().mockResolvedValue(makeProject({ goalCount: 3, stakeholderCount: 2 }));
+    downloadProjectXml = vi.fn().mockResolvedValue(new Blob(['<project/>']));
     httpGet = vi.fn().mockReturnValue(of([]));
     canDeleteFn = vi.fn().mockReturnValue(false);
     canEditFn = vi.fn().mockReturnValue(false);
     fragment = null;
   });
 
-  it('#614: shows no banner for an import that would change nothing', async () => {
+  it('#614: shows no row for an import that would change nothing', async () => {
     httpGet = vi.fn().mockImplementation((url: string) => of(String(url).endsWith('/imports')
       ? [{ id: 9, sourceTitle: 'Library brief', status: 'READY', pending: 5, accepted: 0, mode: 'EXTRACT',
           unchangedPending: 5, unchangedAccepted: 0 }]
@@ -117,7 +152,7 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     await flush();
     await flush();
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-import-banner"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-import-row"]')).toBeNull();
   });
 
   it('#614: scrolls to the annotations once they have rendered, for a link to #annotations', async () => {
@@ -138,6 +173,9 @@ describe('ProjectWorkspaceComponent (#154)', () => {
       fixture.detectChanges();
       await new Promise(r => setTimeout(r, 120));
       expect(scrolled).toHaveBeenCalledTimes(1);
+      // #615: the section is behind its entry, which the link opens.
+      const entry = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-tool-annotations"]')!;
+      expect(entry.getAttribute('aria-expanded')).toBe('true');
     } finally {
       Element.prototype.scrollIntoView = original;
     }
@@ -177,55 +215,138 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     }
   });
 
-  it('#609: shows a banner for an import waiting on review, linked to it', async () => {
-    httpGet = vi.fn().mockImplementation((url: string) => of(String(url).endsWith('/imports')
-      ? [{ id: 7, sourceTitle: 'Acme', status: 'READY', pending: 17, accepted: 0, mode: 'PROPOSE' },
-         { id: 8, sourceTitle: 'Old', status: 'EXTRACTING', pending: 0, accepted: 0, mode: 'EXTRACT' }]
-      : []));
-    const fixture = setup();
-    fixture.detectChanges();
-    await flush();
-    await flush();
-    fixture.detectChanges();
-    const banners = Array.from((fixture.nativeElement as HTMLElement)
-      .querySelectorAll('[data-testid="workspace-import-banner"]')) as HTMLElement[];
-    expect(banners).toHaveLength(1);
-    expect(banners[0].textContent).toContain('A draft from your idea is ready to review: 17 candidates.');
-    expect(banners[0].querySelector('a')!.getAttribute('href')).toBe('/projects/Acme/imports/7');
+  it('#609: lists each import waiting on the user, linked to its session', async () => {
+    httpGet = answer({ '/imports': [
+      { id: 7, sourceTitle: 'Acme', status: 'READY', pending: 17, accepted: 0, mode: 'PROPOSE' },
+      { id: 8, sourceTitle: 'Old', status: 'EXTRACTING', pending: 0, accepted: 0, mode: 'EXTRACT' },
+      { id: 9, sourceTitle: 'Spec.pdf', status: 'READY', pending: 0, accepted: 2, mode: 'EXTRACT' },
+      { id: 10, sourceTitle: 'Rules', status: 'APPLIED', pending: 0, accepted: 1, unresolved: 1, mode: 'EXTRACT' },
+      { id: 11, sourceTitle: 'Done', status: 'APPLIED', pending: 0, accepted: 0, applied: 3, mode: 'EXTRACT' }] });
+    const { el } = await shown();
+    const rows = Array.from(el.querySelectorAll('[data-testid="workspace-import-row"]'));
+    expect(rows.map(r => r.querySelector('.attention-title')!.textContent)).toEqual(
+      ['Draft from your idea ready to review', 'Import not applied yet', 'Import partly applied']);
+    const links = rows.map(r => r.querySelector('a')!);
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['/projects/Acme/imports/7', '/projects/Acme/imports/9',
+      '/projects/Acme/imports/10']);
+    expect(links.map(a => a.getAttribute('aria-label'))).toEqual(['Review import: Acme', 'Apply import: Spec.pdf',
+      'Resolve import: Rules']);
   });
 
-  it('renders a count card per artifact type with the project counts', async () => {
-    const fixture = setup();
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    const goals = el.querySelector('[data-testid="count-goals"]') as HTMLAnchorElement;
-    expect(goals?.textContent).toContain('3');
-    expect(goals?.getAttribute('href')).toContain('/goals');
-    expect(el.querySelectorAll('.count-card').length).toBe(11); // #584: Model
-    const dictionary = el.querySelector('[data-testid="count-dictionary"]') as HTMLAnchorElement;
-    expect(dictionary?.getAttribute('href')).toContain('/dictionary');
-    // sanity on the model too
+  it('lists all 11 artifact types in order with their counts, zeros included (#615)', async () => {
+    const { fixture, el, at } = await shown();
+    const links = Array.from(el.querySelectorAll('[data-testid="workspace-artifacts"] a')) as HTMLAnchorElement[];
+    expect(links.map(a => a.querySelector('.cell-label')!.textContent)).toEqual(['Goals', 'Stories', 'Use cases',
+      'Stakeholders', 'Actors', 'Scenarios', 'Steps', 'Model', 'Glossary', 'Dictionary', 'Reports']);
+    expect(links.map(a => a.getAttribute('href'))).toEqual(['goals', 'stories', 'use-cases', 'stakeholders', 'actors',
+      'scenarios', 'steps', 'model', 'terms', 'dictionary', 'reports'].map(s => `/projects/Acme/${s}`));
+    expect(at('count-goals')!.textContent).toContain('3');
+    expect(at('count-reports')!.querySelector('.artifact-count')!.textContent).toBe('0');
     expect(fixture.componentInstance.counts().find(c => c.segment === 'goals')?.count).toBe(3);
   });
 
-  it('links to the traceability page from the header (#497)', async () => {
-    const fixture = setup();
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const link = fixture.nativeElement.querySelector('[data-testid="workspace-traceability"]') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toMatch(/\/traceability$/);
+  it('links to the traceability page beside the coverage, even when that failed (#497, #615)', async () => {
+    const { at } = await shown();
+    expect(at('workspace-coverage-failed')).not.toBeNull();
+    expect(at('workspace-traceability')!.getAttribute('href')).toBe('/projects/Acme/traceability');
   });
 
-  it('links to the baselines page from the header (#500)', async () => {
-    const fixture = setup();
+  it('starts Project tools with the three ways to add content, then the other tools in order (#615, #619)', async () => {
+    const { el, at } = await shown();
+    expect(Array.from(el.querySelectorAll('.tool-name')).map(n => n.textContent)).toEqual(['Import from a document',
+      'Expand from an idea', 'Add a domain', 'Export project XML', 'Baseline history', 'Assistants', 'Consistency review',
+      'References', 'Project notes & issues']);
+    expect(at('workspace-import')!.getAttribute('href')).toBe('/projects/Acme/imports');
+    expect(at('workspace-import-idea')!.getAttribute('href')).toBe('/projects/Acme/imports?mode=idea');
+    expect(at('workspace-tool-domains')!.getAttribute('href')).toBe('/projects/Acme/domains'); // #644
+    expect(at('workspace-baselines')!.getAttribute('href')).toBe('/projects/Acme/baselines');
+    expect(at('workspace-tool-consistency')!.getAttribute('href')).toBe('/projects/Acme/consistency-review'); // #639
+    expect(at('workspace-tool-references')!.getAttribute('href')).toBe('/projects/Acme/references'); // #640
+  });
+
+  it('opens a tool under its entry, and only hides it when closed (#615)', async () => {
+    const { fixture, at } = await shown();
+    const entry = at('workspace-tool-annotations')!;
+    expect(entry.getAttribute('aria-expanded')).toBe('false');
+    expect(at('workspace-project-annotations')).toBeNull();
+    entry.click();
     fixture.detectChanges();
+    expect(entry.getAttribute('aria-expanded')).toBe('true');
+    const panel = document.getElementById(entry.getAttribute('aria-controls')!) ?? at('workspace-project-annotations')!.closest('li')!;
+    expect(panel.contains(at('workspace-project-annotations'))).toBe(true);
+    expect(panel.hidden).toBe(false);
+    entry.click();
+    fixture.detectChanges();
+    expect(entry.getAttribute('aria-expanded')).toBe('false');
+    expect(at('workspace-project-annotations')).not.toBeNull();
+    expect(panel.hidden).toBe(true);
+  });
+
+  it('closes the tools when another project is opened (#615)', async () => {
+    const { fixture, at } = await shown();
+    at('workspace-tool-annotations')!.click();
+    fixture.detectChanges();
+    paramMap$.next(convertToParamMap({ name: 'Other' }));
     await flush();
     fixture.detectChanges();
-    const link = fixture.nativeElement.querySelector('[data-testid="workspace-baselines"]') as HTMLAnchorElement;
-    expect(link.getAttribute('href')).toMatch(/\/baselines$/);
+    expect(at('workspace-project-annotations')).toBeNull();
+    expect(at('workspace-tool-annotations')!.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('ignores a project that arrives after another was opened (#615)', async () => {
+    let release!: (p: unknown) => void;
+    getProject.mockImplementation((name: string) => name === 'Acme'
+      ? new Promise(r => { release = r; }) : Promise.resolve(makeProject({ name: 'Other', goalCount: 8 })));
+    const { fixture, at } = await shown();
+    paramMap$.next(convertToParamMap({ name: 'Other' }));
+    await flush();
+    release(makeProject({ goalCount: 3 }));
+    await flush();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.project()?.name).toBe('Other');
+    expect(at('count-goals')!.textContent).toContain('8');
+  });
+
+  describe('Export project XML (#615)', () => {
+    let saved: string[];
+    beforeEach(() => {
+      saved = [];
+      URL.createObjectURL = vi.fn(() => 'blob:mock');
+      URL.revokeObjectURL = vi.fn();
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        saved.push(this.download);
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('downloads the project under its name', async () => {
+      const { fixture, at } = await shown();
+      fixture.componentInstance.projectName = 'Acme & Co';
+      at('project-export')!.click();
+      await flush();
+      expect(downloadProjectXml).toHaveBeenCalledWith('Acme & Co');
+      expect(saved).toEqual(['Acme___Co.xml']);
+      expect(fixture.componentInstance.exporting()).toBe(false);
+    });
+
+    it('says why when it fails, and can be tried again', async () => {
+      downloadProjectXml.mockRejectedValueOnce(new Error('server down'));
+      const { fixture, at, text } = await shown();
+      at('project-export')!.click();
+      await flush();
+      fixture.detectChanges();
+      expect(text('project-export-error')).toContain('Export failed: server down');
+      expect(saved).toEqual([]);
+      await fixture.componentInstance.onExport();
+      fixture.detectChanges();
+      expect(at('project-export-error')?.textContent ?? '').not.toContain('server down');
+      expect(saved).toEqual(['Acme.xml']);
+    });
+
+    it('is offered to someone who can only read the project', async () => {
+      const { at } = await shown();
+      expect(at('project-export')).not.toBeNull();
+    });
   });
 
   it('has a Steps card with the plain-step count linking to the list (#505)', async () => {
@@ -252,8 +373,17 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     const el = fixture.nativeElement as HTMLElement;
     const panel = el.querySelector('[data-testid="workspace-review"]')!;
     expect(panel).not.toBeNull();
-    expect(panel.querySelector('[data-testid="workspace-review-totals"]')!.textContent!.replace(/\s+/g, ' '))
-      .toContain('3 approved, 1 in review, 3 draft; 1 changed since approval');
+    expect(textOf(panel.querySelector('[data-testid="workspace-review-totals"]')))
+      .toBe('3 approved 1 in review 3 draft 1 changed since approval');
+    // The bar is the three states; changed is counted beside it.
+    expect(Array.from(panel.querySelectorAll<HTMLElement>('.review-bar > span')).map(b => b.style.flexGrow))
+      .toEqual(['3', '1', '3']);
+    const details = panel.querySelector<HTMLButtonElement>('[data-testid="workspace-review-details"]')!;
+    const list = panel.querySelector<HTMLElement>('#' + details.getAttribute('aria-controls'))!;
+    expect([details.getAttribute('aria-expanded'), list.hidden]).toEqual(['false', true]);
+    details.click();
+    fixture.detectChanges();
+    expect([details.getAttribute('aria-expanded'), list.hidden]).toEqual(['true', false]);
     expect(panel.querySelector('[data-testid="workspace-review-actors"]')).toBeNull();
     const goals = panel.querySelector('[data-testid="workspace-review-goals"]')!;
     expect(goals.textContent!.replace(/\s+/g, ' ')).toContain('3 approved, 1 in review, 2 draft');
@@ -280,7 +410,11 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(model.getAttribute('href')).toBe('/projects/Acme/model');
     const rows = Array.from(el.querySelectorAll('[data-testid="workspace-review"] li')).map(li => li.getAttribute('data-testid'));
     expect(rows).toEqual(['workspace-review-goals', 'workspace-review-model-elements', 'workspace-review-model-relationships']);
-    expect(el.querySelector('[data-testid="workspace-review-model-elements"] a')!.getAttribute('href')).toBe('/projects/Acme/model');
+    // #621: each to its own tab of the Model page.
+    expect(el.querySelector('[data-testid="workspace-review-model-elements"] a')!.getAttribute('href')).toBe('/projects/Acme/model?tab=elements');
+    expect(el.querySelector('[data-testid="workspace-review-model-relationships"] a')!.getAttribute('href'))
+      .toBe('/projects/Acme/model?tab=relationships');
+    expect(el.querySelector('[data-testid="workspace-review-goals"] a')!.getAttribute('href')).toBe('/projects/Acme/goals');
   });
 
   it('has no Review status panel without a summary', async () => {
@@ -291,41 +425,52 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-review"]')).toBeNull();
   });
 
-  it('summarizes open issues with a must-resolve count', async () => {
-    httpGet = vi.fn().mockReturnValue(of([
-      { mustBeResolved: true }, { mustBeResolved: false }, { mustBeResolved: true },
-    ]));
-    const fixture = setup();
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.openIssueCount()).toBe(3);
-    expect(fixture.componentInstance.mustResolveCount()).toBe(2);
-    const panel = fixture.nativeElement.querySelector('[data-testid="workspace-open-issues"]');
-    expect(panel?.textContent).toContain('3 open');
+  it('shows the blocking and total open counts together, linked to the issues that block (#615, #622)', async () => {
+    httpGet = answer({ '/open-issues': [{ mustBeResolved: true }, { mustBeResolved: false }, { mustBeResolved: true }] });
+    const { at, text } = await shown();
+    expect(text('workspace-open-issues')).toBe('2 blocking issues 3 open issues across the project View blocking issues');
+    expect(at('workspace-open-issues-link')!.getAttribute('href')).toBe('/projects/Acme/open-issues?scope=required');
+    expect(at('workspace-attention-empty')).toBeNull();
   });
 
-  it('derives next actions: resolve blockers, add first goal/stakeholder', async () => {
+  it('shows open issues when none is blocking (#615)', async () => {
+    httpGet = answer({ '/open-issues': [{ mustBeResolved: false }] });
+    const { at, text } = await shown();
+    expect(text('workspace-open-issues')).toContain('1 open issue None is blocking.');
+    expect(at('workspace-open-issues-link')!.getAttribute('href')).toBe('/projects/Acme/open-issues');
+  });
+
+  it('says nothing needs attention only when that is known (#615)', async () => {
+    expect((await shown()).text('workspace-attention-empty')).toBe('Nothing needs your attention.');
+    TestBed.resetTestingModule();
+    httpGet = answer({ '/open-issues': new Error('boom') });
+    const failed = await shown();
+    expect(failed.at('workspace-attention-empty')).toBeNull();
+    expect(failed.text('workspace-open-issues')).toContain("Open issues couldn't be counted");
+  });
+
+  it('prompts for the first goal and stakeholder, after the blocking issues', async () => {
     getProject = vi.fn().mockResolvedValue(makeProject({ goalCount: 0, stakeholderCount: 0 }));
-    httpGet = vi.fn().mockReturnValue(of([{ mustBeResolved: true }]));
-    const fixture = setup();
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const labels = fixture.componentInstance.nextActions().map(a => a.label);
-    expect(labels).toContain('Resolve 1 blocking issue');
-    expect(labels).toContain('Add your first goal');
-    expect(labels).toContain('Add a stakeholder');
+    httpGet = answer({ '/open-issues': [{ mustBeResolved: true }] });
+    const { fixture, at } = await shown();
+    expect(fixture.componentInstance.attention().map(a => a.title)).toEqual(
+      ['1 blocking issue', 'Add your first goal', 'Add a stakeholder']);
+    expect(at('workspace-first-goal-link')!.getAttribute('href')).toBe('/projects/Acme/goals');
+    expect(at('workspace-first-stakeholder-link')!.getAttribute('href')).toBe('/projects/Acme/stakeholders');
   });
 
-  it('has an Edit action pointing at the editor route', async () => {
-    const fixture = setup();
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const edit = fixture.nativeElement.querySelector('[data-testid="workspace-edit"]') as HTMLAnchorElement;
-    expect(edit).not.toBeNull();
-    expect(edit.getAttribute('href')).toContain('/edit');
+  it('shows Edit project to someone who can edit the project, and to nobody else (#615)', async () => {
+    expect((await shown()).at('workspace-edit')).toBeNull();
+    TestBed.resetTestingModule();
+    canEditFn = vi.fn((type: string) => type === 'Project');
+    expect((await shown()).at('workspace-edit')!.getAttribute('href')).toBe('/projects/Acme/edit');
+  });
+
+  it('shows the description when there is one (#615)', async () => {
+    expect((await shown()).at('workspace-description')).toBeNull();
+    TestBed.resetTestingModule();
+    getProject = vi.fn().mockResolvedValue(makeProject({ description: 'Fares and access.' }));
+    expect((await shown()).text('workspace-description')).toBe('Fares and access.');
   });
 
   it('has the project search box in the header (#504)', async () => {
@@ -346,17 +491,9 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(fixture.componentInstance.errorMessage()).toBe('Failed to load the project workspace.');
   });
 
-  it('shows the Assistants panel and passes it the Project and Annotation edit permissions (#268)', async () => {
-    canEditFn = vi.fn((type: string) => type === 'Annotation');
-    const fixture = setup();
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[data-testid="workspace-assistants"]')).not.toBeNull();
-    expect(fixture.componentInstance.canEditProject()).toBe(false);
-    expect(fixture.componentInstance.canAnalyze()).toBe(true);
-    expect(canEditFn).toHaveBeenCalledWith('Project');
-    expect(canEditFn).toHaveBeenCalledWith('Annotation');
+  it('links to the Assistants page (#638)', async () => {
+    const { at } = await shown();
+    expect(at('workspace-tool-assistants')!.getAttribute('href')).toBe('/projects/Acme/assistants');
   });
 
   it('hides the Delete action when the user lacks Project[Delete]', async () => {
@@ -385,13 +522,13 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(fixture.componentInstance.deleteVisible()).toBe(true);
     expect(fixture.componentInstance.deleteTarget()).toEqual({ name: 'Acme', version: 0 });
   });
-  it('shows the notes and issues on the project itself, reloaded after a domain change (#516)', async () => {
-    const fixture = setup();
+
+  it('opens the notes and issues on the project itself, reloaded with the coverage after a domain change (#516)', async () => {
+    const { fixture, at } = await shown();
+    expect(at('workspace-project-annotations')).toBeNull();
+    at('workspace-tool-annotations')!.click();
     fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('[data-testid="workspace-project-annotations"]')).toBeTruthy();
+    expect(at('workspace-project-annotations')!.id).toBe('annotations');
     const { By } = await import('@angular/platform-browser');
     const stub = fixture.debugElement.query(By.directive(StubAnnotationsComponent))
       .componentInstance as StubAnnotationsComponent;
@@ -399,7 +536,10 @@ describe('ProjectWorkspaceComponent (#154)', () => {
     expect(stub.entityId).toBe(1);
     expect(stub.projectName).toBe('Acme');
 
+    const coverageReads = () => httpGet.mock.calls.filter(([url]) => String(url).endsWith('/traceability/summary')).length;
+    const before = coverageReads();
     await fixture.componentInstance.refreshAfterDomain();
     expect(stub.reloads).toBe(1);
+    expect(coverageReads()).toBe(before + 1);
   });
 });

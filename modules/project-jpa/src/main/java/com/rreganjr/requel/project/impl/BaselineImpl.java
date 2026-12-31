@@ -42,11 +42,12 @@ import org.hibernate.type.SqlTypes;
 
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.project.Baseline;
+import com.rreganjr.requel.project.BaselineStore;
 import com.rreganjr.requel.project.BaselineTrigger;
 import com.rreganjr.requel.user.impl.UserImpl;
 
 /**
- * #500: a row of {@code project_baselines} (Flyway V47). The project is referred to by id with no
+ * #500: a row of {@code project_baselines} (Flyway V47, V63). The project is referred to by id with no
  * foreign key, like {@code ignored_findings}; DeleteProject removes the rows explicitly. The
  * gzipped export is in {@link BaselineContentImpl}, so listing never reads it.
  */
@@ -60,7 +61,9 @@ public class BaselineImpl implements Baseline {
 	private String name;
 	private BaselineTrigger trigger;
 	private User createdBy;
+	private String createdByName;
 	private Date dateCreated;
+	private Date dateImported;
 	private String contentFingerprint;
 	private String exportSha256;
 	private long sizeBytes;
@@ -74,7 +77,17 @@ public class BaselineImpl implements Baseline {
 		this.contentFingerprint = contentFingerprint;
 		this.exportSha256 = exportSha256;
 		this.sizeBytes = sizeBytes;
+		this.createdByName = createdBy == null ? null : createdBy.getUsername();
 		this.dateCreated = new Date();
+	}
+
+	/** #649: one from an archive, as it was taken. */
+	public BaselineImpl(Long projectId, BaselineStore.ImportedBaseline imported) {
+		this(projectId, imported.name(), imported.trigger(), imported.createdBy(),
+				imported.contentFingerprint(), imported.exportSha256(), imported.xmlGz().length);
+		this.createdByName = imported.createdByName();
+		this.dateCreated = imported.dateCreated();
+		this.dateImported = new Date();
 	}
 
 	protected BaselineImpl() {
@@ -134,6 +147,27 @@ public class BaselineImpl implements Baseline {
 
 	protected void setCreatedBy(User createdBy) {
 		this.createdBy = createdBy;
+	}
+
+	@Override
+	@Column(name = "created_by_name", nullable = true, length = 255)
+	public String getCreatedByName() {
+		return createdByName;
+	}
+
+	protected void setCreatedByName(String createdByName) {
+		this.createdByName = createdByName;
+	}
+
+	@Override
+	@Column(name = "date_imported", nullable = true)
+	@Temporal(TemporalType.TIMESTAMP)
+	public Date getDateImported() {
+		return dateImported;
+	}
+
+	protected void setDateImported(Date dateImported) {
+		this.dateImported = dateImported;
 	}
 
 	@Override

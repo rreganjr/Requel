@@ -44,16 +44,21 @@ import com.rreganjr.requel.annotation.Annotatable;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.Issue;
 import com.rreganjr.requel.annotation.Note;
+import com.rreganjr.requel.annotation.command.DeleteIssueCommand;
 import com.rreganjr.requel.annotation.command.EditIssueCommand;
 import com.rreganjr.requel.annotation.command.EditNoteCommand;
+import com.rreganjr.requel.project.command.AddScenarioToStoryCommand;
 import com.rreganjr.requel.project.command.AddScenarioToUseCaseCommand;
 import com.rreganjr.requel.project.command.DeleteGoalCommand;
+import com.rreganjr.requel.project.command.DeleteProjectCommand;
 import com.rreganjr.requel.project.command.DeleteScenarioCommand;
 import com.rreganjr.requel.project.command.DeleteUseCaseCommand;
 import com.rreganjr.requel.project.command.EditGoalCommand;
+import com.rreganjr.requel.project.command.EditMergeAllStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.EditScenarioCommand;
 import com.rreganjr.requel.project.command.EditScenarioStepCommand;
+import com.rreganjr.requel.project.command.EditStoryCommand;
 import com.rreganjr.requel.project.command.EditUseCaseCommand;
 import com.rreganjr.requel.project.command.SetPrimaryScenarioOnUseCaseCommand;
 import com.rreganjr.requel.user.User;
@@ -198,6 +203,91 @@ public class DeleteCascadeIT extends AbstractIntegrationTestCase {
         assertNotNull(getProjectRepository().findById(Scenario.class, doomedOwnScenarioId));
     }
 
+    /**
+     * #701: a use case's scenarios and steps used to go with it even when something else used them.
+     * Only what nothing else uses goes, and a scenario that stays keeps all of its steps.
+     */
+    @Test
+    void deleteUseCaseKeepsWhatSomethingElseUses() throws Exception {
+        User admin = getUserRepository().findUserByUsername("admin");
+        long ts = System.currentTimeMillis();
+        Project project = createProject(admin, "uc-keeps-" + ts);
+        String actorName = "uc-keeps-actor-" + ts;
+        UseCase doomed = createUseCase(admin, project, "Buy a ticket " + ts, actorName,
+                "own step " + ts, "shared step " + ts);
+        List<Long> doomedSteps = stepIds(doomed.getScenario().getId());
+        Long ownStep = doomedSteps.get(0);
+        Long sharedStep = doomedSteps.get(1);
+        UseCase keeper = createUseCase(admin, project, "Top up a card " + ts, actorName,
+                "keeper step " + ts);
+        Long keeperStep = stepIds(keeper.getScenario().getId()).get(0);
+        setSteps(admin, project, keeper.getScenario(), sharedStep, keeperStep);
+
+        // each of these is an additional scenario of the doomed use case
+        Scenario sharedAdditional = createScenario(admin, project, "in both " + ts, ScenarioType.Alternative);
+        Scenario nested = createScenario(admin, project, "nested " + ts, ScenarioType.Alternative);
+        Scenario ofAStory = createScenario(admin, project, "of a story " + ts, ScenarioType.Alternative,
+                "story step " + ts);
+        Scenario inOfAStory = createScenario(admin, project, "in of a story " + ts, ScenarioType.Alternative,
+                "deep step " + ts);
+        setSteps(admin, project, ofAStory, stepIds(ofAStory.getId()).get(0), inOfAStory.getId());
+        Scenario onlyHere = createScenario(admin, project, "only here " + ts, ScenarioType.Alternative,
+                "only here step " + ts);
+        Scenario inOnlyHere = createScenario(admin, project, "in only here " + ts, ScenarioType.Alternative,
+                "in only here step " + ts);
+        setSteps(admin, project, onlyHere, stepIds(onlyHere.getId()).get(0), inOnlyHere.getId(), sharedStep);
+        for (Scenario additional : List.of(sharedAdditional, nested, ofAStory, onlyHere)) {
+            addScenarioToUseCase(admin, doomed, additional);
+        }
+        // and these are what else uses them
+        addScenarioToUseCase(admin, keeper, sharedAdditional);
+        Scenario outer = createScenario(admin, project, "outer " + ts, ScenarioType.Alternative);
+        setSteps(admin, project, outer, nested.getId());
+        EditStoryCommand story = getProjectCommandFactory().newEditStoryCommand();
+        story.setEditedBy(admin);
+        story.setStoryContainer(project);
+        story.setName("story " + ts);
+        story.setText("story");
+        story.setStoryTypeName(StoryType.Success.name());
+        Story theStory = getCommandHandler().execute(story).getStory();
+        AddScenarioToStoryCommand accept = getProjectCommandFactory().newAddScenarioToStoryCommand();
+        accept.setEditedBy(admin);
+        accept.setStory(theStory);
+        accept.setScenario(ofAStory);
+        getCommandHandler().execute(accept);
+
+        List<Long> doomedOnly = new ArrayList<>(List.of(doomed.getScenario().getId(), ownStep,
+                onlyHere.getId(), stepIds(onlyHere.getId()).get(0), inOnlyHere.getId()));
+        doomedOnly.addAll(stepIds(inOnlyHere.getId()));
+        List<Long> kept = new ArrayList<>(List.of(sharedStep, keeperStep, sharedAdditional.getId(),
+                nested.getId(), outer.getId(), ofAStory.getId(), inOfAStory.getId()));
+        kept.addAll(stepIds(inOfAStory.getId()));
+        List<Long> storySteps = stepIds(ofAStory.getId());
+
+        deleteUseCase(admin, doomed);
+
+        assertEquals(List.of(), remaining(doomedOnly), "what only the use case used is gone");
+        assertEquals(kept, remaining(kept), "what something else uses is not");
+        assertEquals(List.of(sharedStep, keeperStep), stepIds(keeper.getScenario().getId()),
+                "the other use case still has the shared step, in its place");
+        assertEquals(List.of(nested.getId()), stepIds(outer.getId()));
+        assertEquals(storySteps, stepIds(ofAStory.getId()), "a scenario that stays keeps its steps");
+        assertEquals(List.of(sharedAdditional.getId()), jdbcTemplate.queryForList(
+                "SELECT scenario_id FROM usecase_scenarios WHERE usecase_id = ?", Long.class, keeper.getId()));
+        assertEquals(List.of(ofAStory.getId()), jdbcTemplate.queryForList(
+                "SELECT scenario_id FROM story_scenarios WHERE story_id = ?", Long.class, theStory.getId()));
+
+        // the last use case that uses them takes them with it
+        deleteUseCase(admin, getProjectRepository().findById(UseCase.class, keeper.getId()));
+        assertEquals(List.of(), remaining(List.of(sharedStep, keeperStep, sharedAdditional.getId())));
+
+        DeleteProjectCommand deleteProject = getProjectCommandFactory().newDeleteProjectCommand();
+        deleteProject.setEditedBy(admin);
+        deleteProject.setProject(getProjectRepository().findById(Project.class, project.getId()));
+        getCommandHandler().execute(deleteProject);
+        assertEquals(List.of(), remaining(kept), "a project takes everything with it");
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
@@ -211,6 +301,54 @@ public class DeleteCascadeIT extends AbstractIntegrationTestCase {
                 "SELECT COUNT(*) FROM annotation_annotatable WHERE annotatable_type = 'Goal'"
                         + " AND annotatable_id = ?",
                 Integer.class, goalId);
+    }
+
+    /**
+     * #613: a Merge all position's merges are rows of their own under {@code positions}, so they
+     * have to go with it when its issue, or the whole project, is deleted.
+     */
+    @Test
+    void aMergeAllPositionsMergesGoWithItsIssueAndWithItsProject() throws Exception {
+        User admin = getUserRepository().findUserByUsername("admin");
+        long ts = System.currentTimeMillis();
+        Project project = createProject(admin, "merge-all-" + ts);
+        Goal goal = createGoal(admin, project, "merge-all-goal-" + ts);
+        Issue first = addIssue(admin, project, goal, "first " + ts);
+        Issue second = addIssue(admin, project, goal, "second " + ts);
+        Long firstPosition = addMergeAll(admin, first, "Merge all first " + ts);
+        Long secondPosition = addMergeAll(admin, second, "Merge all second " + ts);
+        assertEquals(List.of("A and B", "A and B and C"), mergedNames(firstPosition));
+
+        DeleteIssueCommand deleteIssue = getAnnotationCommandFactory().newDeleteIssueCommand();
+        deleteIssue.setEditedBy(admin);
+        deleteIssue.setIssue(first);
+        getCommandHandler().execute(deleteIssue);
+
+        assertEquals(List.of(), mergedNames(firstPosition));
+        assertEquals(2, mergedNames(secondPosition).size(), "the other issue's are left");
+
+        DeleteProjectCommand deleteProject = getProjectCommandFactory().newDeleteProjectCommand();
+        deleteProject.setEditedBy(admin);
+        deleteProject.setProject(getProjectRepository().findProjectByName(project.getName()));
+        getCommandHandler().execute(deleteProject);
+
+        assertEquals(List.of(), mergedNames(secondPosition));
+    }
+
+    protected Long addMergeAll(User actor, Issue issue, String text) throws Exception {
+        EditMergeAllStepsPositionCommand cmd = getProjectCommandFactory()
+                .newEditMergeAllStepsPositionCommand();
+        cmd.setEditedBy(actor);
+        cmd.setIssue(issue);
+        cmd.setText(text);
+        cmd.setMerges(List.of(new StepMerge("A and B", "A", "B"),
+                new StepMerge("A and B and C", "A and B", "C")));
+        return getCommandHandler().execute(cmd).getPosition().getId();
+    }
+
+    protected List<String> mergedNames(Long positionId) {
+        return jdbcTemplate.queryForList("SELECT proposed_name FROM position_step_merges"
+                + " WHERE position_id = ? ORDER BY ordinal", String.class, positionId);
     }
 
     private Project createProject(User owner, String name) throws Exception {
@@ -247,6 +385,38 @@ public class DeleteCascadeIT extends AbstractIntegrationTestCase {
         getCommandHandler().execute(cmd);
     }
 
+    /** A scenario's steps and sub-scenarios, in order. */
+    private List<Long> stepIds(Long scenarioId) {
+        return jdbcTemplate.queryForList(
+                "SELECT step_id FROM scenario_steps WHERE scenario_id = ? ORDER BY step_index", Long.class, scenarioId);
+    }
+
+    /** The ones of these scenarios and steps that still exist, in the same order. */
+    private List<Long> remaining(List<Long> ids) {
+        return ids.stream().filter(id -> jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM scenarios WHERE id = ?", Integer.class, id) > 0).toList();
+    }
+
+    /** Gives a scenario these steps and sub-scenarios, which all exist already. */
+    private void setSteps(User actor, Project project, Scenario scenario, Long... stepIds) throws Exception {
+        List<EditScenarioStepCommand> stepCommands = new ArrayList<>();
+        for (Long stepId : stepIds) {
+            EditScenarioStepCommand stepCmd = getProjectCommandFactory().newEditScenarioStepCommand();
+            stepCmd.setEditedBy(actor);
+            stepCmd.setProjectOrDomain(project);
+            stepCmd.setStep(getProjectRepository().findById(Step.class, stepId));
+            stepCmd.setReferenceOnly(true);
+            stepCommands.add(stepCmd);
+        }
+        EditScenarioCommand cmd = getProjectCommandFactory().newEditScenarioCommand();
+        cmd.setEditedBy(actor);
+        cmd.setProjectOrDomain(project);
+        cmd.setScenario(getProjectRepository().findById(Scenario.class, scenario.getId()));
+        cmd.setStepCommands(stepCommands);
+        getCommandHandler().execute(cmd);
+        assertEquals(List.of(stepIds), stepIds(scenario.getId()));
+    }
+
     private void deleteUseCase(User actor, UseCase useCase) throws Exception {
         DeleteUseCaseCommand cmd = getProjectCommandFactory().newDeleteUseCaseCommand();
         cmd.setEditedBy(actor);
@@ -254,8 +424,8 @@ public class DeleteCascadeIT extends AbstractIntegrationTestCase {
         getCommandHandler().execute(cmd);
     }
 
-    private UseCase createUseCase(User actor, Project project, String name,
-            String primaryActorName, String... stepNames) throws Exception {
+    private List<EditScenarioStepCommand> newSteps(User actor, Project project, String... stepNames)
+            throws Exception {
         List<EditScenarioStepCommand> stepCommands = new ArrayList<>();
         for (String stepName : stepNames) {
             EditScenarioStepCommand stepCmd = getProjectCommandFactory()
@@ -267,25 +437,31 @@ public class DeleteCascadeIT extends AbstractIntegrationTestCase {
             stepCmd.setScenarioTypeName(ScenarioType.Primary.name());
             stepCommands.add(stepCmd);
         }
+        return stepCommands;
+    }
+
+    private UseCase createUseCase(User actor, Project project, String name,
+            String primaryActorName, String... stepNames) throws Exception {
         EditUseCaseCommand cmd = getProjectCommandFactory().newEditUseCaseCommand();
         cmd.setEditedBy(actor);
         cmd.setProjectOrDomain(project);
         cmd.setName(name);
         cmd.setText("use case");
         cmd.setPrimaryActorName(primaryActorName);
-        cmd.setStepCommands(stepCommands);
+        cmd.setStepCommands(newSteps(actor, project, stepNames));
         cmd = getCommandHandler().execute(cmd);
         return cmd.getUseCase();
     }
 
-    private Scenario createScenario(User actor, Project project, String name, ScenarioType type)
-            throws Exception {
+    private Scenario createScenario(User actor, Project project, String name, ScenarioType type,
+            String... stepNames) throws Exception {
         EditScenarioCommand cmd = getProjectCommandFactory().newEditScenarioCommand();
         cmd.setEditedBy(actor);
         cmd.setProjectOrDomain(project);
         cmd.setName(name);
         cmd.setText("scenario");
         cmd.setScenarioTypeName(type.name());
+        cmd.setStepCommands(newSteps(actor, project, stepNames));
         cmd = getCommandHandler().execute(cmd);
         return cmd.getScenario();
     }

@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.project.command;
 
+import java.util.List;
+
 import com.rreganjr.platform.command.EditCommand;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectScopedCommand;
@@ -34,4 +36,11 @@ public interface AnalyzeProjectCommand extends EditCommand, ProjectScopedCommand
 		ProjectAnalysisRequestSource {
 
 	void setProject(Project project);
+
+	/**
+	 * Issue #638: run only these checks, for this run, even one the project has switched off.
+	 *
+	 * @param assistantIds ids of the project's automatic checks, or {@code null} for an ordinary run
+	 */
+	void setAssistantIds(List<String> assistantIds);
 }

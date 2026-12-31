@@ -57,7 +57,9 @@ import com.rreganjr.requel.assistant.api.UserRef;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingEntity;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingRepository;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingState;
+import com.rreganjr.requel.assistant.core.persistence.AssistantRunEntity;
 import com.rreganjr.requel.assistant.core.persistence.AssistantRunRepository;
+import com.rreganjr.requel.assistant.core.persistence.ReportedAnnotations;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.command.ProjectCommandFactory;
 import com.rreganjr.requel.user.UserRepository;
@@ -79,6 +81,7 @@ class CorpusCleanupTest {
 	private final AnnotationRepository annotationRepository = mock(AnnotationRepository.class);
 	private final AssistantFindingRepository findingRepository = mock(
 			AssistantFindingRepository.class);
+	private final AssistantRunRepository runRepository = mock(AssistantRunRepository.class);
 	private final List<AssistantFindingEntity> active = new ArrayList<>();
 	private CommandBackedAssistantResultApplicator applicator;
 
@@ -92,7 +95,7 @@ class CorpusCleanupTest {
 				.thenReturn(active);
 		applicator = new CommandBackedAssistantResultApplicator(commandHandler,
 				annotationCommandFactory, mock(ProjectCommandFactory.class), annotationRepository,
-				mock(UserRepository.class), findingRepository, mock(AssistantRunRepository.class),
+				mock(UserRepository.class), findingRepository, runRepository,
 				List.of(loader), Clock.fixed(NOW, ZoneOffset.UTC));
 	}
 
@@ -254,5 +257,23 @@ class CorpusCleanupTest {
 				&& row.isStaleTogether()));
 		verify(findingRepository, atLeastOnce()).save(argThat((AssistantFindingEntity row) -> row != null
 				&& "k2".equals(row.getIdempotencyKey()) && !row.isStaleTogether()));
+	}
+
+	/** #639: the issues a corpus run reports are kept with it; another kind of run's aren't. */
+	@Test
+	void theIssuesACorpusRunReportsAreKeptWithTheRun() throws Exception {
+		stubIssueCommand(42L);
+		AssistantRunEntity run = new AssistantRunEntity(UUID.randomUUID(), FINDER, "RUNNING", NOW, NOW);
+		when(runRepository.findById(any())).thenReturn(Optional.of(run));
+		AnnotationAction one = issue("k1", EntityRef.of("Goal", 1L), Map.of());
+		AnnotationAction two = issue("k2", EntityRef.of("Goal", 2L), Map.of());
+
+		apply(CleanupPolicy.MANUAL, Map.of(), one, two);
+		assertThat(ReportedAnnotations.kept(run)).isFalse();
+		apply(CleanupPolicy.MANUAL, scope("Goal:1", "Goal:2"));
+		assertThat(ReportedAnnotations.kept(run)).as("a clean run says so").isTrue();
+		assertThat(ReportedAnnotations.of(run)).isEmpty();
+		apply(CleanupPolicy.MANUAL, scope("Goal:1", "Goal:2"), one, two);
+		assertThat(ReportedAnnotations.of(run)).as("one issue, two items").containsExactly(42L);
 	}
 }

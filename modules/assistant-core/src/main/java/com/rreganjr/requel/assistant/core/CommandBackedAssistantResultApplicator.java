@@ -27,6 +27,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,10 +52,13 @@ import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.AnnotationRepository;
 import com.rreganjr.requel.annotation.Argument;
 import com.rreganjr.requel.annotation.Issue;
-import com.rreganjr.requel.annotation.NoSuchPositionException;
 import com.rreganjr.requel.annotation.Note;
 import com.rreganjr.requel.annotation.Position;
 import com.rreganjr.requel.annotation.impl.AbstractAnnotation;
+import com.rreganjr.requel.annotation.impl.AddWordToDictionaryPosition;
+import com.rreganjr.requel.annotation.impl.ChangeSpellingPosition;
+import com.rreganjr.requel.annotation.impl.PositionImpl;
+import com.rreganjr.requel.annotation.impl.PositionTypes;
 import com.rreganjr.requel.annotation.impl.RewriteNamePosition;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.annotation.command.DeleteArgumentCommand;
@@ -83,11 +87,14 @@ import com.rreganjr.requel.assistant.core.persistence.AssistantFindingEntity;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingRepository;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingState;
 import com.rreganjr.requel.assistant.core.persistence.AssistantRunRepository;
+import com.rreganjr.requel.assistant.core.persistence.ReportedAnnotations;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
+import com.rreganjr.requel.project.StepMerge;
 import com.rreganjr.requel.project.command.AddGlossaryTermRefererCommand;
 import com.rreganjr.requel.project.command.EditAddActorToProjectPositionCommand;
+import com.rreganjr.requel.project.command.EditMergeAllStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditMergeStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditSetStepActorPositionCommand;
 import com.rreganjr.requel.project.command.EditAddActorToUseCasePositionCommand;
@@ -320,6 +327,9 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		// stale findings on each target can be reconciled afterward.
 		Map<EntityRef, Set<String>> producedKeysByTarget = new HashMap<EntityRef, Set<String>>();
 		int newFindings = 0;
+		// #639: the issues a corpus run reports, kept with the run; null for any other run
+		Set<EntityRef> corpusScope = corpusScope(result);
+		Set<Long> reportedIssues = corpusScope == null ? null : new LinkedHashSet<Long>();
 		Set<String> ignoredKeys = ignoredKeys(context);
 		Set<String> ignoredShareKeys = ignoredShareKeys(ignoredKeys);
 		// Issue #268: an assistant that failed on part of the entity says so. Its findings still
@@ -367,6 +377,10 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 						action.actionKey());
 				if (applied.annotationId() != null) {
 					annotationIds.add(applied.annotationId());
+					if (reportedIssues != null && action.actionType()
+							== AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE) {
+						reportedIssues.add(applied.annotationId());
+					}
 				}
 				if (action.targetRef() != null) {
 					producedKeysByTarget
@@ -385,14 +399,13 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 			}
 		}
 
-		bumpFindingsCount(context.runId(), newFindings);
+		recordFindings(context.runId(), newFindings, reportedIssues);
 		if (incomplete) {
 			log.info("Result of {} for run {} is incomplete (failed: {}); not reconciling stale"
 					+ " findings", result.assistantId(), context.runId(),
 					result.metadata().get("failedProperties"));
 		} else {
 			prunePositionsNotReported(result, createdByActionKey, editedBy);
-			Set<EntityRef> corpusScope = corpusScope(result);
 			if (corpusScope != null) {
 				reconcileCorpusFindings(result.assistantId(), cleanupPolicy, corpusScope,
 						producedKeysByTarget, editedBy, context);
@@ -894,6 +907,10 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 			return applyMergeStepsPosition(action, issue, text, editedBy, createdByActionKey);
 		}
 
+		if ("MERGE_ALL_STEPS".equalsIgnoreCase(kind)) {
+			return applyMergeAllStepsPosition(action, issue, text, editedBy, createdByActionKey);
+		}
+
 		if ("SET_STEP_ACTOR".equalsIgnoreCase(kind)) {
 			return applySetStepActorPosition(action, issue, text, editedBy, createdByActionKey);
 		}
@@ -904,6 +921,7 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		}
 
 		EditPositionCommand command;
+		Class<? extends PositionImpl> type = PositionImpl.class;
 		if ("CHANGE_SPELLING".equalsIgnoreCase(kind)) {
 			EditChangeSpellingPositionCommand changeSpelling = annotationCommandFactory
 					.newEditChangeSpellingPositionCommand();
@@ -912,13 +930,15 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 				changeSpelling.setProposedWord(proposedWord);
 			}
 			command = changeSpelling;
+			type = ChangeSpellingPosition.class;
 		} else if ("ADD_WORD_TO_DICTIONARY".equalsIgnoreCase(kind)) {
 			command = annotationCommandFactory.newEditAddWordToDictionaryPositionCommand();
+			type = AddWordToDictionaryPosition.class;
 		} else {
 			command = annotationCommandFactory.newEditPositionCommand();
 		}
 
-		Position existing = tryFindPosition(grouping, text);
+		Position existing = tryFindPosition(grouping, text, type);
 		if (existing != null) {
 			command.setPosition(existing);
 		}
@@ -972,6 +992,33 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		command.setProposedName(stringMeta(action, "proposedName"));
 		command.setExpectedName(stringMeta(action, "expectedName"));
 		command.setExpectedSecondName(stringMeta(action, "expectedSecondName"));
+		command.setEditedBy(editedBy);
+		command = commandHandler.execute(command);
+		Position position = command.getPosition();
+		createdByActionKey.put(action.actionKey(), position);
+		return new AppliedAction(position.getId());
+	}
+
+	/**
+	 * #613: a position that makes every merge its issue offers, listed in order in the action's
+	 * {@code merges}. The command finds the one on the issue, so a re-run updates it in place.
+	 */
+	private AppliedAction applyMergeAllStepsPosition(AnnotationAction action, Issue issue,
+			String text, User editedBy, Map<String, Object> createdByActionKey) throws Exception {
+		List<StepMerge> merges = new ArrayList<>();
+		if (action.metadata().get("merges") instanceof List<?> listed) {
+			for (Object each : listed) {
+				Map<?, ?> merge = (Map<?, ?>) each;
+				merges.add(new StepMerge((String) merge.get("proposedName"),
+						(String) merge.get("expectedName"),
+						(String) merge.get("expectedSecondName")));
+			}
+		}
+		EditMergeAllStepsPositionCommand command = projectCommandFactory
+				.newEditMergeAllStepsPositionCommand();
+		command.setIssue(issue);
+		command.setText(text);
+		command.setMerges(merges);
 		command.setEditedBy(editedBy);
 		command = commandHandler.execute(command);
 		Position position = command.getPosition();
@@ -1304,12 +1351,16 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		return annotation instanceof Note;
 	}
 
-	private void bumpFindingsCount(UUID runId, int newFindings) {
-		if (newFindings <= 0) {
+	/** Count the run's new findings, and keep the issues a corpus run reported (#639). */
+	private void recordFindings(UUID runId, int newFindings, Set<Long> reportedIssues) {
+		if (newFindings <= 0 && reportedIssues == null) {
 			return;
 		}
 		runRepository.findById(runId.toString()).ifPresent(run -> {
 			run.setFindingsCount(run.getFindingsCount() + newFindings);
+			if (reportedIssues != null) {
+				ReportedAnnotations.add(run, reportedIssues);
+			}
 			runRepository.save(run);
 		});
 	}
@@ -1632,13 +1683,15 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		return type.isInstance(parent) ? type.cast(parent) : null;
 	}
 
-	private Position tryFindPosition(Object grouping, String text) {
-		try {
-			return annotationRepository.findPosition(grouping, text);
-		} catch (NoSuchPositionException e) {
-			return null;
-		}
+	/**
+	 * The lowest-id position with this text that does the same thing. Another type isn't the same
+	 * answer: a domain question's "Yes" adds that question's requirements (#703).
+	 */
+	private Position tryFindPosition(Object grouping, String text, Class<? extends PositionImpl> type) {
+		return annotationRepository.findPositions(grouping, text).stream()
+				.filter(position -> PositionTypes.isExactly(type, position)).findFirst().orElse(null);
 	}
+
 
 	// ---- small utilities ------------------------------------------------------
 

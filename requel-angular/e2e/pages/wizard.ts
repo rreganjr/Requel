@@ -26,7 +26,7 @@ async function activeStepKey(page: Page): Promise<string | null> {
  * and one `save()` serves both flows.
  *
  * Clicks target the inner `<button>` rather than the `p-button` host: the host is a custom
- * element whose box can be intercepted by PrimeNG's toast overlay, which appears right after
+ * element whose box can be intercepted by Optimus UI's toast overlay, which appears right after
  * the step-1 save and made an earlier version of this helper hang until the test timeout.
  *
  * Progress is asserted per step - after each click the active step must change or the wizard

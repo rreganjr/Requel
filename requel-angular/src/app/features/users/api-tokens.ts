@@ -21,58 +21,56 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, TemplateRef, ViewChild, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
-import { MessageModule } from 'primeng/message';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { MessageModule } from '@openng/optimus-ui/message';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { InlineErrorComponent } from '../../shared/app-inline-error';
+import { LoadingStateComponent } from '../../shared/loading-state';
 import { notBlank } from '../../shared/form-errors';
-import { SelectModule } from 'primeng/select';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { TokenService } from '../../core/token.service';
 import { ApiTokenDto } from '../../models/api-token';
 import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-table';
 
 /**
  * Personal access token management (#73, Slice 6): list, create (showing the one-time plaintext),
- * and revoke the current user's tokens. Hosted as a section of the Settings page, rendered only for
- * users with the ProjectUserRole (gated by the host).
+ * and revoke the current user's tokens. #641: My account's API access tab, whose address is open only to a
+ * user with the `manageApiTokens` permission.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-api-tokens',
   standalone: true,
   imports: [DatePipe, ReactiveFormsModule, ButtonModule, DialogModule, InputTextModule, MessageModule, SubmitErrorComponent,
-    SelectModule, InlineErrorComponent, AppDataTableComponent],
+    SelectModule, InlineErrorComponent, LoadingStateComponent, AppDataTableComponent],
   template: `
     <!-- Cell templates for the token table's columns (static, so the columns can be built in ngOnInit). -->
     <ng-template #statusCell let-t>
-      <span class="status status-{{ t.status.toLowerCase() }}">{{ t.status }}</span>
+      <span class="rq-label status-{{ t.status.toLowerCase() }}">{{ t.status }}</span>
     </ng-template>
     <ng-template #createdCell let-t>{{ t.createdAt | date:'short' }}</ng-template>
     <ng-template #lastUsedCell let-t>{{ t.lastUsedAt ? (t.lastUsedAt | date:'short') : '—' }}</ng-template>
     <ng-template #expiresCell let-t>{{ t.expiresAt ? (t.expiresAt | date:'short') : 'Never' }}</ng-template>
 
-    <div class="api-tokens" data-testid="api-tokens">
-      <div class="section-header">
-        <h2 class="rq-section-title">Personal Access Tokens</h2>
-        <p-button label="New token" icon="pi pi-plus" data-testid="pat-new"
-                  (onClick)="openCreate()" />
-      </div>
-      <p class="hint">
-        Use a token as a bearer credential for MCP/API clients (e.g. mcp-remote). It acts as you and
-        can be revoked at any time.
-      </p>
+    <div class="api-tokens rq-stack rq-gap-4" data-testid="api-tokens">
+      <app-submit-error [message]="errorMessage()" testid="api-tokens-error" [retryable]="loadFailed()" (retry)="load()" />
+      <div role="status" aria-live="polite">@if (successMessage()) { <p-message severity="success" [text]="successMessage()" /> }</div>
 
-      <div class="message-slot">
-        <app-submit-error [message]="errorMessage()" testid="api-tokens-error" />
-        <div role="status" aria-live="polite">@if (successMessage()) { <p-message severity="success" [text]="successMessage()" /> }</div>
+      <section class="rq-panel" aria-labelledby="tokensTitle">
+      <div class="rq-panel-head section-header rq-wrap rq-between rq-gap-3">
+        <div>
+          <h2 id="tokensTitle" class="rq-heading">Personal access tokens</h2>
+          <p>Use a token as a bearer credential for MCP and API clients, such as mcp-remote. It acts as you, and you can
+            revoke it at any time.</p>
+        </div>
+        <p-button label="New token" icon="pi pi-plus" data-testid="pat-new" (onClick)="openCreate()" />
       </div>
-
-      @if (loading()) {
-        <p>Loading…</p>
+      @if (loading() && tokens().length === 0) {
+        <div class="rq-panel-body"><app-loading-state label="Loading the tokens…" /></div>
       } @else if (tokens().length === 0) {
-        <p class="empty">No tokens yet.</p>
+        @if (!loadFailed()) { <p class="rq-panel-body empty rq-quiet" data-testid="pat-empty">No tokens yet.</p> }
       } @else {
         <app-data-table [value]="tokens()" [columns]="columns" [showToolbar]="false"
                         [paginator]="false" [rowClickable]="false" testid="pat-table"
@@ -89,15 +87,16 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
           </ng-template>
         </app-data-table>
       }
+      </section>
 
       <p-dialog header="New personal access token" [(visible)]="createDialogVisible"
-                [modal]="true" [focusOnShow]="true" closeAriaLabel="Close"
-                [style]="{ width: '32rem' }" (onHide)="onDialogHide()">
+                [modal]="true" [focusOnShow]="true" closeAriaLabel="Close" [draggable]="false"
+                [style]="{ width: '32rem' }" [breakpoints]="{ '640px': '95vw' }" (onHide)="onDialogHide()">
         @if (createdToken() === null) {
           <div [formGroup]="createForm">
             <app-submit-error [message]="createError()" testid="pat-create-error" />
-            <div class="field">
-              <label for="patName">Name</label>
+            <div class="field rq-stack rq-gap-1">
+              <label class="rq-label" for="patName">Name</label>
               <input id="patName" pInputText formControlName="name" data-testid="pat-name"
                      placeholder="e.g. claude-desktop"
                      [attr.aria-invalid]="nameErr.message() ? 'true' : null"
@@ -106,12 +105,12 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
                                 [submitted]="submitted()" [overrides]="{ required: 'Name is required.' }"
                                 testid="pat-name-error" />
             </div>
-            <div class="field">
-              <label for="patExpiry">Expires in</label>
+            <div class="field rq-stack rq-gap-1">
+              <label class="rq-label" for="patExpiry">Expires in</label>
               <p-select inputId="patExpiry" [options]="expiryOptions" optionLabel="label"
                         optionValue="value" formControlName="expiresInDays" data-testid="pat-expiry" />
             </div>
-            <div class="dialog-actions">
+            <div class="dialog-actions rq-row rq-end">
               <p-button label="Create" icon="pi pi-check" data-testid="pat-create"
                         [loading]="creating()" (onClick)="submitCreate()" />
             </div>
@@ -119,13 +118,13 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
         } @else {
           <p-message severity="warn"
                      text="Copy this token now — it will not be shown again." />
-          <div class="token-display">
+          <div class="token-display rq-row">
             <code data-testid="pat-plaintext">{{ createdToken() }}</code>
             <p-button [label]="copied() ? 'Copied' : 'Copy'"
                       [icon]="copied() ? 'pi pi-check' : 'pi pi-copy'"
                       [text]="true" (onClick)="copy()" />
           </div>
-          <div class="dialog-actions">
+          <div class="dialog-actions rq-row rq-end">
             <p-button label="Done" data-testid="pat-done" (onClick)="closeCreated()" />
           </div>
         }
@@ -133,24 +132,18 @@ import { AppDataTableComponent, DataTableColumn } from '../../shared/app-data-ta
     </div>
   `,
   styles: [`
-    .api-tokens { margin-top: 2rem; }
-    .section-header { display: flex; align-items: center; justify-content: space-between; }
-    .section-header h2 { margin: 0; }
-    .hint { color: var(--p-text-muted-color); margin: 0.25rem 0 1rem; }
-    /* Reserve fixed space (a single message line ≈ 2.13rem) so showing/clearing a
-       status message never shifts the table below it. */
-    .message-slot { min-height: 2.25rem; margin-bottom: 0.5rem; display: flex; align-items: center; }
-    .message-slot p-message { width: 100%; }
-    .status { font-size: 0.8rem; font-weight: 600; }
+    .api-tokens { max-width: var(--rq-page-max); }
+    .api-tokens > :empty, [role='status']:empty { display: none; }
+    .section-header { align-items: flex-start; }
+    .section-header > div { flex: 1 1 20rem; }
     .status-active { color: var(--rq-tag-success-fg); }
-    .status-expired { color: var(--p-text-muted-color); }
     .status-revoked { color: var(--rq-tag-danger-fg); }
-    .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 1rem; }
-    .field label { font-weight: 600; }
-    .token-display { display: flex; align-items: center; gap: 0.5rem; margin: 0.75rem 0; }
-    .token-display code { flex: 1; padding: 0.5rem; background: var(--p-content-hover-background); border-radius: 4px; word-break: break-all; }
-    .dialog-actions { display: flex; justify-content: flex-end; margin-top: 0.5rem; }
-    .empty { color: var(--p-text-muted-color); }
+    .field { margin-bottom: var(--rq-space-4); }
+    .token-display { margin: var(--rq-space-3) 0; }
+    .token-display code { flex: 1; padding: var(--rq-space-2); background: var(--p-content-hover-background);
+      border-radius: var(--rq-radius-sm); word-break: break-all; }
+    .dialog-actions { margin-top: var(--rq-space-2); }
+    .empty { margin: 0; }
   `]
 })
 export class ApiTokensComponent implements OnInit {
@@ -165,6 +158,7 @@ export class ApiTokensComponent implements OnInit {
 
   readonly tokens = signal<ApiTokenDto[]>([]);
   readonly loading = signal(false);
+  readonly loadFailed = signal(false);
   readonly creating = signal(false);
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
@@ -205,10 +199,12 @@ export class ApiTokensComponent implements OnInit {
 
   async load(): Promise<void> {
     this.loading.set(true);
+    this.loadFailed.set(false);
     this.errorMessage.set('');
     try {
       this.tokens.set(await this.tokenService.list());
     } catch {
+      this.loadFailed.set(true);
       this.errorMessage.set('Failed to load tokens.');
     } finally {
       this.loading.set(false);

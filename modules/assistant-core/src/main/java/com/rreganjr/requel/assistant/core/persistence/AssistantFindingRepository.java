@@ -77,4 +77,7 @@ public interface AssistantFindingRepository
 
 	/** Issue #266: every finding a run reported, on any target (a corpus run's participants). */
 	List<AssistantFindingEntity> findByLastSeenRunIdOrderByCreatedAtAscIdAsc(String lastSeenRunId);
+
+	/** Issue #639: the findings linked to any of {@code appliedAnnotationIds}, in any state. */
+	List<AssistantFindingEntity> findByAppliedAnnotationIdIn(Collection<Long> appliedAnnotationIds);
 }

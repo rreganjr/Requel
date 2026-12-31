@@ -33,6 +33,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -279,7 +280,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		ResponseEntity<?> response = run(createGenerator("Not XSLT", "not a stylesheet", null));
 		assertEquals(422, response.getStatusCode().value());
 		run(generator(TICKET));
-		assertEquals(before, exportFiles(tmp), "the temporary export is deleted, on failure too");
+		assertEquals(Set.of(), leftBehind(tmp, before), "the temporary export is deleted, on failure too");
 	}
 
 	// --- the Gherkin generator (#496) ----------------------------------------------------------
@@ -574,7 +575,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 	private ResponseEntity<?> run(ReportGenerator generator) {
 		return new TransactionTemplate(transactionManager).execute(status -> {
 			status.setRollbackOnly();
-			return projectQueryController.runReport(project.getName(), generator.getId(), null);
+			return projectQueryController.runReport(project.getName(), generator.getId().toString(), null);
 		});
 	}
 
@@ -587,7 +588,7 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 		}
 		return new TransactionTemplate(transactionManager).execute(status -> {
 			status.setRollbackOnly();
-			return projectQueryController.runReport(project.getName(), generator.getId(), params);
+			return projectQueryController.runReport(project.getName(), generator.getId().toString(), params);
 		});
 	}
 
@@ -637,6 +638,20 @@ public class ReportGenerationIT extends AbstractIntegrationTestCase {
 			to++;
 		}
 		return rendered.substring(from, to);
+	}
+
+	/**
+	 * The export files in the folder that weren't there before and stay there. #695: a test in the other
+	 * JVM can have an export of its own in the same folder for a moment, so a new file gets time to go.
+	 */
+	private static Set<String> leftBehind(File dir, Set<String> before) throws InterruptedException {
+		Set<String> left = new HashSet<>(exportFiles(dir));
+		left.removeAll(before);
+		for (int i = 0; i < 50 && !left.isEmpty(); i++) {
+			Thread.sleep(100);
+			left.retainAll(exportFiles(dir));
+		}
+		return left;
 	}
 
 	private static Set<String> exportFiles(File dir) {

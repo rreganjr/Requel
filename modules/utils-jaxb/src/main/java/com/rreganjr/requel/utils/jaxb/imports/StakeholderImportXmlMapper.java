@@ -44,13 +44,17 @@ public class StakeholderImportXmlMapper {
             }
         }
         return new StakeholderImportDraft(xml.getId(), xml.getCreatedBy(), xml.getUser().getId(),
-                new java.util.HashSet<>(xml.getAnnotationRefs()), permissionKeys);
+                new java.util.HashSet<>(xml.getAnnotationRefs()), permissionKeys)
+                .withEntityKey(xml.getEntityKey()).withGoals(xml.getGoalRefs())
+                .withGlossaryTerms(xml.getGlossaryTermRefs());
     }
 
     public StakeholderImportDraft toDraft(NonUserStakeholderImportXml xml) {
         NonUserStakeholderImportDraft nonuser = nonUserMapper.toDraft(xml);
         return new StakeholderImportDraft(nonuser.getExternalId(), nonuser.getCreatedByExternalId(),
-                nonuser.getName(), nonuser.getText(), nonuser.getAnnotationExternalIds());
+                nonuser.getName(), nonuser.getText(), nonuser.getAnnotationExternalIds())
+                .withEntityKey(nonuser.getEntityKey()).withGoals(xml.getGoalRefs())
+                .withGlossaryTerms(xml.getGlossaryTermRefs());
     }
 
     public UserImportDraft toUserDraft(StakeholderImportXml xml) {

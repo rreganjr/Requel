@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/auth';
+import { listUrl } from './pages/BaseListPage';
 import { createProject, createGoal, deleteGoal, GoalFixture } from './fixtures/api-helper';
 import { GoalListPage, GoalEditorPage } from './pages/GoalEditorPage';
 
@@ -39,7 +40,7 @@ test.describe('Dirty guard', () => {
     await page.getByTestId('goal-back').click();
 
     // Guard returned false — navigation cancelled; still on goal editor
-    await expect(page).toHaveURL(/\/goals\/\d+$/);
+    await expect(page).toHaveURL(/\/goals\/[A-Z]{2}-\w{6}$/);
 
     await page.close();
   });
@@ -64,7 +65,7 @@ test.describe('Dirty guard', () => {
     await page.getByTestId('goal-back').click();
 
     // Guard returned true — navigation allowed; back on goal list
-    await page.waitForURL(`**/projects/${encodeURIComponent(PROJECT_NAME)}/goals`);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'goals'));
 
     await page.close();
   });

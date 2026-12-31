@@ -1,8 +1,8 @@
 # UI Design Guide — Requel Angular Frontend
 
 This document defines the layout, navigation, visual design, and component patterns
-for the Angular replacement of the Echo2 UI. It is the source of truth for all UI
-implementation decisions.
+of the Angular app. It is the source of truth for all UI implementation decisions.
+What each shared component and class is for is in `SHARED_UI_COMPONENTS.md`.
 
 ---
 
@@ -26,7 +26,8 @@ The application uses a fixed **header + sidebar + main content** layout.
 ```
 
 - **Header**: full width, fixed top, ~48px height
-- **Sidebar**: fixed left, ~280px width, scrolls independently, collapsible (future)
+- **Sidebar**: fixed left, 280px width, each group scrolls independently. The header's menu button
+  hides and shows it, and the browser remembers which
 - **Main content**: fills remaining space, scrolls independently
 
 ---
@@ -34,17 +35,18 @@ The application uses a fixed **header + sidebar + main content** layout.
 ## 2. Header
 
 ### Structure
-- **Left**: Logo image + "REQUEL" app name text
-  - Logo: `logo_fembot_demun_mini.png` (robot figure + styled text)
+- **Left**: the button that hides and shows the sidebar, the logo (`logo_robot.png`) and "REQUEL",
+  a button back to the previous page, and the breadcrumb
   - Clicking logo/app name navigates to the default landing page
-- **Right**: Account menu button
-  - Shows a compact trigger (user icon + "Menu" label or hamburger icon)
-  - Dropdown contains: Edit Account, separator, Logout
+- **Right**: **Search project** on a project's pages (#632), the appearance button for the theme and the
+  accent color, and the account menu
+  - Its trigger is the signed-in user's name (#641)
+  - Dropdown contains: My account, separator, Sign out
   - Future: Help link in dropdown
 
 ### Design Notes
 - No top-level navigation links in the header — all navigation lives in the sidebar
-- Header background uses the primary brand color (dark blue, see Color section)
+- The header's background is a dark shade of the accent color, in light and dark mode (see §5)
 - Logo and text are white/light against the dark header
 
 ---
@@ -61,19 +63,20 @@ Visible when the user has `SystemAdminUserRole`.
 
 - **Header**: "Admin" with a settings/cog icon
 - **Content**:
-  - **List Users** link — opens the user list table in main content
-  - **Create User** link — opens the user editor in create mode
+  - One link for each page: **Users**, **Tags**, **Installation dictionary**, **Organizations** and
+    **Maintenance** (#641). A page's own main button makes a new one, such as **New user**.
 
 #### 3.2 Projects Panel (project users only)
 Visible when the user has `ProjectUserRole`.
 
 - **Header**: "Projects" with a folder icon
 - **Content** (top section — actions):
-  - **New** button — opens the project editor in create mode; **only shown** if the user
+  - **New** button — opens the new-project wizard; **only shown** if the user
     has the `createProjects` permission on their `ProjectUserRole`
   - **Import** button — triggers XML file upload; **only shown** if the user
     has the `createProjects` permission (import creates a new project)
   - **List** link — opens the searchable project list table in main content
+  - **Domains** link — opens the domains catalog (#644)
 - **Content** (below actions — project tree):
   - Only projects where the user is a `UserStakeholder` appear in the tree
     (admins with `SystemAdminUserRole` see all projects)
@@ -93,44 +96,36 @@ Visible when the user has `ProjectUserRole`.
     and count badge. Clicking opens a searchable list table for that entity type
     in main content.
 
-#### 3.2.1 Project Activity & Recency (TODO — design decisions needed)
+#### 3.2.1 Project Activity & Recency
 
-The sidebar tree should surface the projects the user is most likely to care about
-right now. This requires tracking "activity" per project, but what counts as
-activity and for whom is an open question.
+The sidebar tree lists the projects the user is most likely to care about right now (#678). The
+project list page has every project, by name.
 
-**Activity sources (candidates):**
+1. **Whose activity?** Anyone's. If other stakeholders are working on a project you're part of, that
+   project moves to the top.
 
-| Activity | Who cares? | Notes |
-|----------|-----------|-------|
-| User's own edits to project entities | The editing user | Strongest signal — "I was just working on this" |
-| Edits by *other* stakeholders on the same project | All stakeholders | Weaker signal — may cause noise if a project has many active editors |
-| Annotation responses (future) — someone replies to your issue, position, or argument | The original author | High-value signal — this is a direct interaction with *you* |
-| New annotations/issues on entities you edited | The entity editor | Medium signal — someone is questioning or discussing your work |
-| Being added as a stakeholder to a new project | The new stakeholder | One-time event — the project should appear prominently at first |
+2. **What counts:** every command on the project sent through the API, from the app, the CLI or MCP.
+   What an assistant writes on its own doesn't count. Every stakeholder can read every item type, so
+   no change is left out for some of them.
 
-**Decisions:**
+3. **Order:** the last changed first. Two changed in the same second are in name order.
 
-1. **Whose activity?** Recent means "recently edited by anyone" — any edit to
-   any entity within the project counts. This is a collaborative tool; if other
-   stakeholders are actively working on a project you're part of, that project
-   should float to the top.
+4. **Sidebar tree cap:** no more than `sidebarProjectLimit` projects (§3.2.3).
 
-2. **Activity scope:** A user only cares about activity on entity types they can
-   see. If a stakeholder has no permissions for Scenarios, then Scenario edits
-   should not affect that project's recency for them. Activity that's invisible
-   to a user shouldn't drive their sidebar ordering.
+5. **Staleness:** a project with no activity for longer than `sidebarProjectStaleness` (§3.2.3) is
+   left out.
 
-3. **Sidebar tree cap:** The tree caps at a configurable number of projects
-   (default 10). When the user has more projects than the cap, show the N most
-   recent with a "Show all" link that opens the full project list table in main
-   content. The cap is stored in user preferences (see below).
+6. **The open project** is always listed, whatever the settings say, as the sidebar marks the current
+   page under it. It is on top of the cap, so opening a project doesn't push another one out.
 
-4. **Staleness:** Projects with no recent activity are hidden from the sidebar
-   tree. The staleness threshold is configurable per user (see `sidebarProjectStaleness`
-   in §3.2.3). Options: 1, 3, 6, 9, 12 months, or "Always show". Default: 3 months.
-   Projects hidden by staleness still appear in the full project list table
-   (the "Show all" link and List view).
+7. **Show all (N)** ends the tree when a project is left out. It opens the project list page, and N is
+   how many projects that has.
+
+A saved preference changes the tree at once, without a reload.
+
+**Where the date comes from:** `lastActivityAt` on the project reads is the project's latest
+`command_audit_log.executed_at`, or the date it was created when it has none. The project list reads it
+for all its projects with one query.
 
 #### 3.2.3 User Preferences (separate from User entity)
 
@@ -164,40 +159,10 @@ shouldn't touch the auth model.
 
 See `doc/work/2.0/UI_REFACTOR_PLAN.md` for implementation phasing.
 
-**Tracking mechanism:**
+#### 3.2.2 Notification Indicators (future)
 
-The per-user activity scope decision rules out a single `lastActivityAt` column
-on the project — different stakeholders with different permissions would compute
-different recency for the same project. Instead:
-
-- **Per-entity-type activity timestamps on the project.** Track a
-  `lastActivityAt` per entity type within the project. This could be:
-  - A `project_entity_activity` table: `(project_id, entity_type, last_activity_at)`
-    — one row per project × entity type, updated on any create/edit/delete of
-    that entity type within the project (~10 entity types × N projects)
-  - Or columns on the project itself (`lastGoalActivityAt`,
-    `lastStoryActivityAt`, etc.) — simpler but rigid
-- **Query computes per-user recency.** When loading the sidebar tree, the
-  server joins the user's stakeholder permissions against the activity timestamps
-  and computes `MAX(last_activity_at)` across only the entity types the user has
-  at least one permission for. This becomes the sort key.
-- **Update mechanism.** After any command that creates/edits/deletes a project
-  entity, upsert the `project_entity_activity` row for that entity type. This
-  can be done in the command itself, or as a lightweight post-commit hook in the
-  command handler chain (similar to how `AnalysisInvokingCommandHandler` triggers
-  NLP after writes).
-
-**Example:** Stakeholder A has permissions for Goals and Stories. Stakeholder B
-has permissions for Goals and Scenarios. A Goal edit at 3pm and a Scenario edit
-at 4pm would give: A sees the project with recency 3pm (Goals), B sees recency
-4pm (Scenarios). Both see the Goal edit, but only B sees the Scenario edit for
-sorting purposes.
-
-#### 3.2.2 Notification Indicators (future — with annotation/discussion feature)
-
-When the annotation/IBIS discussion feature is implemented (see Section 9), the
-sidebar should indicate that a project has **unread responses** directed at the
-current user.
+Not built. The sidebar should indicate that a project has **unread responses** directed
+at the current user in a discussion (see Section 9).
 
 **What triggers a notification indicator:**
 - Someone adds a Position to an Issue you created
@@ -206,7 +171,7 @@ current user.
 - (Future) explicit @-mention in annotation text
 
 **Visual treatment:**
-- A small badge or dot on the project name in the sidebar tree (e.g., PrimeNG
+- A small badge or dot on the project name in the sidebar tree (e.g., Optimus UI
   `p-badge` with severity `danger`, or a simple colored dot)
 - The project should sort to the top of the tree (or at least above projects
   with no notifications)
@@ -220,13 +185,12 @@ current user.
   `hasUnread: boolean` or `unreadCount: number` field per project
 - Polling or SSE push to keep the indicator current without manual refresh
 
-> **TODO:** Design the notification data model and API surface when the
-> annotation feature (Section 9) is being implemented. The sidebar indicator
-> is a consumer of that system, not the driver.
+> **TODO:** Design the notification data model and API surface first. The sidebar
+> indicator is a consumer of that system, not the driver.
 
 ### Sidebar Behavior
 - Accordion allows multiple panels open simultaneously
-- Panel state persists during session (future: localStorage)
+- Which panels and projects are open is kept in the browser's local storage
 - Project tree loads on login/navigation and refreshes after mutations
 - Sidebar has a subtle right border separating it from main content
 
@@ -239,90 +203,91 @@ from sidebar clicks or direct URL entry.
 
 ### View Types
 
-#### 4.1 List Table View
-Used for: Users, Projects, Stakeholders, Goals, Stories, Actors, Use Cases, Glossary Terms
+#### 4.1 List page
+Used for: the project lists (Goals, Stories, Use cases, ...), Projects, and Admin's lists
 
-- **Page header**: Entity type name (e.g., "Users", "Goals for [Project Name]")
-- **Search bar**: Text input for filtering the table (searches across visible columns)
-- **Table**: PrimeNG DataTable with:
-  - Sortable column headers
-  - Row hover highlight
-  - Row click navigates to editor
-  - Pagination (20 rows default)
-- **Action buttons**: Contextual (e.g., "New Goal" for goals within a project)
+- `app-list-page` around `app-data-table`: the title with the page's main button beside it, the filters,
+  the table, and an empty state that says what to do next
+- An item's name is a link. Rows aren't clickable as a whole
+- The filter text, filters, sort and page are in the URL (#632), so Back and a copied link agree
+- See "Project lists" in `SHARED_UI_COMPONENTS.md`
 
-#### 4.2 Editor/Detail View
-Used for: User editor, Project editor, Goal editor, Story editor, etc.
+#### 4.2 Item page
+Used for: a goal, story, use case, scenario, step, actor, stakeholder, glossary term, ...
 
-- **Page header**: "[Entity Type]: [Name]" or "New [Entity Type]"
-- **Form layout**: Two-column grid for short fields, full-width for text areas
-- **Action bar**: Save and Cancel buttons at the bottom of the form
-- **Feedback**: Success/error messages displayed above the form using PrimeNG Message
-- **Unsaved changes guard**: All editors must protect against accidental data loss
-  when the user navigates away from a dirty form (see §7.10 Unsaved Changes Guard)
+- `app-entity-editor`: the way back, the item's name as the title, its key and review status, its tabs, and
+  **Notes & issues** as the last tab
+- Someone who can edit gets the form, and anyone else gets the text to read (#626)
+- **Unsaved changes guard**: every form protects against losing what was typed (see §7.11)
 
-#### 4.3 Annotation/Discussion View (future)
-Used for: IBIS-style issues, positions, arguments on any entity
+#### 4.3 Discussions
+Used for: the issues, positions and arguments on an item
 
-- Will be a standard panel/sidebar that attaches to any editor view
-- Described in Section 9
+- On the item's **Notes & issues** tab, and in place on **Open issues** (#622). See Section 9
 
 ---
 
 ## 5. Color Palette
 
-> **TODO**: Finalize palette. Starting values derived from the Echo2 logo/branding.
+Colors come from two places: the Optimus UI preset (`theme/requel-preset.ts`, the `--p-*` variables), and the
+app's own tokens at the top of `styles.scss` (`--rq-*`). `src/app/theme/README.md` has the ramps.
 
-### Brand Colors
-| Token                 | Value       | Usage                                    |
-|-----------------------|-------------|------------------------------------------|
-| `--rq-brand-primary`  | `#1a1a7e`   | Header background, primary actions        |
-| `--rq-brand-light`    | `#3b3bbf`   | Hover states on primary elements          |
-| `--rq-brand-dark`     | `#0e0e52`   | Active/pressed states                     |
-
-### Semantic Colors
-| Token                 | Value       | Usage                                    |
-|-----------------------|-------------|------------------------------------------|
-| `--rq-success`        | (PrimeNG)   | Success messages, save confirmation       |
-| `--rq-warning`        | (PrimeNG)   | Validation warnings                       |
-| `--rq-danger`         | (PrimeNG)   | Error messages, delete actions            |
-| `--rq-info`           | (PrimeNG)   | Informational badges, hints               |
-
-### Surface Colors
-| Token                 | Value       | Usage                                    |
-|-----------------------|-------------|------------------------------------------|
-| `--rq-sidebar-bg`     | (TBD)       | Sidebar background                        |
-| `--rq-header-bg`      | `#1a1a7e`   | Header background (= brand primary)       |
-| `--rq-header-text`    | `#ffffff`   | Header text and icons                     |
-| `--rq-content-bg`     | (PrimeNG)   | Main content background (surface-ground)  |
-| `--rq-border`         | (PrimeNG)   | Borders, dividers (surface-200)           |
+| Token | Usage |
+|-------|-------|
+| `--p-primary-color` | Links, the main button, what is selected. The user picks the accent color (#159) |
+| `--p-text-color` | Text |
+| `--rq-text-muted-color` | Text that matters less. The one grey: use no other |
+| `--rq-text-heading-color` | Titles and headings |
+| `--rq-canvas-bg` / `--rq-card-bg` | The page / the panels and cards on it |
+| `--rq-card-border` | Borders and dividers |
+| `--rq-tint-bg` | A quiet tint of the accent: strips, table heads, a hovered row |
+| `--rq-header-bg` / `--rq-header-fg` | The header bar |
+| `--rq-tag-{primary,success,info,warning,danger,neutral}-{bg,fg}` | Tags, chips, counts and messages, by severity |
+| `--rq-field-error-fg` | Validation errors |
 
 ### Notes
-- Defer to PrimeNG Aura preset tokens where possible (`--p-*` variables)
-- Custom tokens (`--rq-*`) are only for Requel-specific branding
-- Dark mode is out of scope for initial release
+- A component names no color of its own. `no-hard-coded-colours.spec.ts` fails on one
+- Text is at least AA against its background in both modes. The `*.a11y.spec.ts` files and the UI review walk run axe
+- **Dark mode** is the user's choice, or follows the system (#159). Most tokens change with the preset. The
+  few with a value of their own are set again under `.rq-dark` in `styles.scss`, and nowhere else
 
 ---
 
 ## 6. Typography
 
-> **TODO**: Finalize font choices.
+The font is **Figtree**, bundled with the app, at a base size of 14px. One size and weight for each kind of
+text (#655), each from a class in `styles.scss`:
 
-| Element               | Font                          | Size / Weight            |
-|-----------------------|-------------------------------|--------------------------|
-| Body text             | PrimeNG default (system font) | 14px / 400               |
-| Page header (h2)      | PrimeNG default               | 24px / 600               |
-| Section header (h3)   | PrimeNG default               | 18px / 600               |
-| Sidebar panel header  | PrimeNG default               | 14px / 600               |
-| Sidebar tree item     | PrimeNG default               | 13px / 400               |
-| Table header          | PrimeNG default               | 13px / 600               |
-| Table body            | PrimeNG default               | 14px / 400               |
-| Form label            | PrimeNG default               | 14px / 500               |
-| Button label          | PrimeNG default               | 14px / 500               |
+| Kind | Size / weight | Class | Where |
+|------|---------------|-------|-------|
+| Page title | 28 to 51.8px, by the window's width / 700 | `rq-page-title` | The page's `h1`, from `app-page-header` |
+| Section heading | 21.7px / 700 | `rq-heading` | A section of the page, and a panel's `rq-panel-head` |
+| Sub-heading | 16.8px / 700 | `rq-subheading` | Inside a panel, a card or a strip, and in an `rq-form-head` |
+| Item name | 14px / 600 | `rq-item-name` | What a row, a card or a choice is called. `rq-item-link` when it is a link |
+| Body | 14px / 400 | none | What text is without a class |
+| Quiet body | 14px / 400, grey | `rq-quiet` | Body text that matters less |
+| Label | 12.25px / 600 | `rq-label` | Field labels and legends, from `app-field` in a form |
+| Helper text | 12.25px / 400, grey | `rq-helper` | Hints, notes, a fact under a name. The sidebar's links and projects are this size |
+| Table text | 14px / 400, header 600 | none | From the preset |
+| Small print | 10.5px / 500, grey | `rq-caption` | "Saved by" lines. Tags, chips and keys are this size too |
+
+Pick the class by what the text is, not by its size, and the heading element (`h2`, `h3`) by where it is in the
+page's outline.
+
+### Exceptions
+
+| What | Size | Why |
+|------|------|-----|
+| The title of a sign-in page | 28 to 31.5px | It is in a narrow card |
+| REQUEL in the header bar (`rq-brand`) | 17.5px | The product's name, not a heading |
+| An item's own text (`rq-prose`) | 14.9px | It is there to be read at length |
+| The labels in a C4 diagram | 12 to 15px | Mermaid measures them before the drawing is on the page, where no token has a value |
 
 ### Notes
-- Rely on PrimeNG's `--p-font-family` for consistency
-- No custom web fonts in initial release — system font stack is fine
+- A component sets no size or weight by hand. Where a class can't be used, it reads a `--rq-*` token.
+  `no-hand-set-text.spec.ts` fails otherwise
+- An icon beside text takes its size from it: `--rq-icon-sm`, or `--rq-icon-xs` for a chevron. One that stands
+  alone is `--rq-icon-lg` or `--rq-icon-xl`
 
 ---
 
@@ -330,7 +295,7 @@ Used for: IBIS-style issues, positions, arguments on any entity
 
 ### 7.1 Buttons
 
-| Variant       | PrimeNG Severity | Usage                                     |
+| Variant       | Optimus UI Severity | Usage                                     |
 |---------------|------------------|-------------------------------------------|
 | Primary       | (default)        | Save, Submit, primary action per view      |
 | Secondary     | `secondary`      | Cancel, Back, alternative actions          |
@@ -346,7 +311,7 @@ Used for: IBIS-style issues, positions, arguments on any entity
 
 ### 7.2 Sidebar Accordion
 
-**PrimeNG component**: `p-accordion` with `[multiple]="true"`
+**Optimus UI component**: `p-accordion` with `[multiple]="true"`
 
 - Panels have icon + label in header
 - Content area has action links/buttons at top, then scrollable content
@@ -354,92 +319,69 @@ Used for: IBIS-style issues, positions, arguments on any entity
 
 ### 7.3 Data Tables (List Views)
 
-**PrimeNG component**: `p-table`
+**Optimus UI component**: `p-table`
 
-- Always include:
-  - Search/filter input above the table
-  - Sortable column headers
-  - Row hover + selectable rows (click to navigate)
-  - Pagination (default 20 rows)
-  - Empty state message
-- Optional:
-  - Column-level filters for large datasets
-  - Multi-select for bulk actions (future)
+Use `app-data-table`, not `p-table` itself. It has:
+
+- A filter box above the table, with the page's own filters beside it
+- Sortable column headers, pages, and an empty state
+- The item's name as a link, and a `⋯` menu for a row's actions
+- Where a page needs them: ticked rows for bulk actions (#507), rows that open in place (#622), and rows under
+  headings (#635)
 
 ### 7.4 Editor Forms
 
-- Two-column grid layout for short fields (name, organization, status)
-- Full-width rows for text areas (description, body text)
-- Labels above inputs (not inline/floating)
-- Required fields marked with PrimeNG validation styling
-- Action buttons (Save, Cancel) in a row below the form
+- Every field is an `app-field`, which ties the label, the hint and the error to the control. Two short fields
+  share a line in an `app-field-group`
+- The label is beside the control where there is room for both and above it where there isn't. In a panel with
+  `rq-panel-fields` it is always above
+- A required field has a red asterisk after its label
+- Save is in the head of the form's panel (`rq-form-head`), which stays in view. Other forms have it in a row at
+  the foot
 
 ### 7.5 Page Headers
 
-Every main content view starts with a page header:
-
-```html
-<div class="page-header">
-  <h2>Page Title</h2>
-  <div class="page-actions">
-    <!-- contextual action buttons -->
-  </div>
-</div>
-```
+`app-page-header` renders the page's title, its only `h1`. `app-list-page` and `app-entity-editor` include it.
+The line of text under a title is an `rq-lead`.
 
 - Title on the left, action buttons on the right
-- Consistent spacing below before content starts
+- A title wraps rather than being cut off, since a name can be 255 characters
 
 ### 7.6 Section Headers
 
-Used within editors or detail views to group related fields:
-
 ```html
-<h3 class="section-header">Section Name</h3>
+<h2 class="rq-heading">Project coverage</h2>
+<h2 class="rq-subheading">Edit goal</h2>
 ```
 
-- Subtle bottom border or spacing to separate from content
-- No excessive visual weight
+See §6 for which one. Neither has a margin of its own: the section around it spaces it.
 
 ### 7.7 Search Bar
 
-Standard search input used above list tables:
+A list's filter box is part of `app-data-table`: "Filter goals", over the table's left edge.
 
-```html
-<div class="search-bar">
-  <span class="p-input-icon-left">
-    <i class="pi pi-search"></i>
-    <input pInputText placeholder="Search..." />
-  </span>
-</div>
-```
-
-- Filters the table client-side by searching across all visible text columns
-- Debounced input (200-300ms) to avoid excessive re-renders
+- Filters the table client-side across its text columns, as the user types
+- When nothing matches, it offers to clear the filters or to search the whole project
 
 ### 7.8 Count Badges
 
-Used in sidebar tree items to show entity counts:
+How many there are of something, beside its name, on a tab or in a filter:
 
 ```html
-<span class="entity-count">{{ count }}</span>
+Actors <span class="rq-count">4</span>
 ```
-
-- Small, muted text or PrimeNG `p-badge` with `severity="secondary"`
-- Appears next to entity type name: "Goals (12)"
 
 ### 7.9 Feedback Messages
 
-**PrimeNG component**: `p-message`
-
-- Displayed above the form/table content area
-- Severity: `success`, `error`, `warn`, `info`
-- Auto-dismiss success messages after 5 seconds (future)
-- Error messages persist until user action
+- What went wrong with a save goes above the form, in `app-submit-error`. A field's own error goes under the
+  field. A page that can't load shows `app-error-state` in place of its content
+- An error stays until the user acts on it
+- A success that the page doesn't show by itself is a toast, which goes away by itself
+- A change by someone else is an `app-update-banner` when there are unsaved changes, and otherwise just shows
 
 ### 7.10 Confirmation Dialogs
 
-**PrimeNG component**: `p-confirmDialog`
+**Optimus UI component**: `p-confirmDialog`
 
 - Required for: delete operations, discarding unsaved changes
 - Shows clear description of the action and its consequences
@@ -447,63 +389,45 @@ Used in sidebar tree items to show entity counts:
 
 ### 7.11 Unsaved Changes Guard
 
-All editor forms must handle navigation away from a dirty (modified) form. This
-applies to sidebar clicks, route changes, and any action that would replace the
-current editor content.
+A form with unsaved changes asks before the user leaves it, whether by a link, the sidebar or Back.
 
-**Behavior:**
-- **Form is clean** (no unsaved changes): navigation proceeds immediately — the
-  editor reloads with the new entity
-- **Form is dirty** (user has made changes): a confirmation dialog appears:
-  - **Header**: "Unsaved Changes"
-  - **Message**: "You have unsaved changes. Save before switching?"
-  - **"Save & Switch"** button: saves the current form, then navigates to the
-    new entity on success
-  - **"Cancel"** button: dismisses the dialog and returns the user to the
-    current (unsaved) form, restoring the original URL
-
-**Implementation pattern:**
-- Subscribe to `route.paramMap` (not `route.snapshot`) so the component reacts
-  to same-route param changes (e.g., `/projects/A` → `/projects/B` reuses the
-  component)
-- Track dirty state via Angular's `NgForm.dirty`
-- Use PrimeNG `ConfirmationService.confirm()` for the dialog
-- On cancel, navigate back to the original entity URL with `replaceUrl: true`
-  to clean up the browser history entry created by the sidebar click
-- After loading new data, call `form.markAsPristine()` to reset dirty state
-
-**Applies to:** Project editor, User editor, Stakeholder editor, Goal editor,
-Story editor, Actor editor, Use Case editor, Scenario editor, Glossary Term
-editor — all forms that allow editing and can be reached via sidebar or in-page
-navigation.
+- The route has `dirtyCheckGuard`, and the page says whether it has any with `hasUnsavedChanges()`
+- The browser's own dialog asks: "You have unsaved changes. Leave this page and discard them?"
+- Moving between the tabs of an item's page asks nothing, since what was typed is kept
+- When the item changes elsewhere, the fields that the user left alone take the new values (`rebaseForm`), and the
+  user is told when both changed the same one
 
 ---
 
 ## 8. Spacing and Layout Tokens
 
-> **TODO**: Finalize specific values. Use PrimeNG spacing scale as baseline.
+| Token | Value | Usage |
+|-------|-------|-------|
+| `--rq-space-1` | 0.25rem | Tight gaps |
+| `--rq-space-2` | 0.5rem | The usual gap between things side by side |
+| `--rq-space-3` | 0.75rem | Inside a row |
+| `--rq-space-4` | 1rem | Inside a panel, and between panels |
+| `--rq-space-6` | 1.5rem | Between a page's sections |
+| `--rq-space-8` | 2rem | Around a page outside the app, such as sign-in |
+| `--rq-radius-sm` / `-md` / `-lg` | 4 / 6 / 8px | Small tags / controls and cards / panels |
+| `--rq-page-max` / `--rq-editor-max` | 76rem / 48rem | The widest a page / an editor gets |
+| `--rq-target-min` / `-comfortable` | 24 / 36px | The smallest a control can be to click (WCAG 2.5.8) |
 
-| Token                   | Value   | Usage                                  |
-|-------------------------|---------|----------------------------------------|
-| `--rq-spacing-xs`       | 0.25rem | Tight gaps (badge padding)             |
-| `--rq-spacing-sm`       | 0.5rem  | Compact gaps (between inline elements) |
-| `--rq-spacing-md`       | 1rem    | Standard gap (form fields, sections)   |
-| `--rq-spacing-lg`       | 1.5rem  | Between major sections                 |
-| `--rq-spacing-xl`       | 2rem    | Page-level padding                     |
-| `--rq-sidebar-width`    | 280px   | Sidebar panel width                    |
-| `--rq-header-height`    | 48px    | Header bar height                      |
+A rem is 14px. Set things out with the shared classes (`rq-row`, `rq-stack`, `rq-between`, ...) before writing a
+rule: "Shared page styles" in `SHARED_UI_COMPONENTS.md` lists them. `no-copied-styles.spec.ts` fails when a
+component repeats one.
 
 ---
 
-## 9. Annotation/Discussion UI (Future — IBIS Model)
+## 9. Annotation/Discussion UI (IBIS Model)
 
-Requel supports an IBIS-style discussion layer on any project entity. This will be
-a reusable component attached to editor views.
+Requel has an IBIS-style discussion layer on every project entity. `app-annotations-section` shows it on an
+item's **Notes & issues** tab, and `app-issue-discussion` shows one issue in place on **Open issues** (#622).
 
 ### Structure
 ```
 +------------------------------------------+
-| Annotations for: [Entity Name]           |
+| Annotations        [Add Note] [Add Issue] |
 +------------------------------------------+
 | > Issue: "Is this goal testable?"        |
 |   > Position: "Reword to include..."     |
@@ -512,78 +436,76 @@ a reusable component attached to editor views.
 |   > Position: "Add acceptance criteria"  |
 | > Note: "Discussed in meeting 3/10"      |
 +------------------------------------------+
-| [+ Add Issue]  [+ Add Note]              |
-+------------------------------------------+
 ```
 
 ### Design Notes
 - Collapsible tree of Issues > Positions > Arguments
-- Visual indicators for argument type (supports = green accent, opposes = red accent)
-- Inline editing of annotation text
-- Issue status indicator (open, resolved)
-- Standard component that appears as a panel/section within any entity editor
-
-> **TODO**: Define specific PrimeNG components and layout for annotation UI.
+- An argument's support is a tag with an icon and words, not only a color
+- An issue shows its severity, whether it must be resolved, and whether it may no longer apply (stale). The most
+  severe come first
+- Resolving an issue is choosing one of its positions
 
 ---
 
 ## 10. Login Page
 
-- Centered card layout on a full-page background
-- Logo prominently displayed above the form
-- Username and password fields
-- Login button (primary)
-- Error message for invalid credentials
-- No registration link (admin creates accounts)
+- The Requel bar over one centered card, `app-auth-page`, shared with the password change page (#642)
+- Username and password fields, each with its label above it, and a button that shows the password
+- **Sign in** button (primary)
+- One message over the form when it fails. Wrong credentials, too many attempts and a server that didn't
+  answer read differently, and none says which of the two fields was wrong
+- No registration or recovery link: a line under the card points to the Requel administrator
 
 ---
 
-## 11. Responsive Behavior (Future)
+## 11. Responsive Behavior
 
-> Not in scope for initial release. The app targets desktop/laptop browsers.
+The app works from a phone's width up. The UI review walk (`npm run ui-review`) takes every page at 1440px and at
+390px.
 
-- Sidebar collapses to icon-only or overlay on smaller screens
-- Tables switch to card layout on mobile
-- Forms stack to single column
+- Below 768px the sidebar starts hidden, the breadcrumb goes away, and **Search project** is only an icon
+- Rows wrap, and a form's label moves above its control
+- A table keeps its columns and scrolls sideways within itself. The page doesn't
+- A component goes by the room it has, with a container query, before the window's width
 
 ---
 
-## 12. PrimeNG Configuration
+## 12. Optimus UI Configuration
 
-- **Theme preset**: Aura (via `@primeuix/themes/aura`)
-- **Icon library**: PrimeIcons (`primeicons/primeicons.css`)
-- **Key components used**: Accordion, Tree, DataTable, InputText, Textarea, Select,
-  Password, Button, Checkbox, Message, ConfirmDialog, Badge, Menu/Menubar
+- **Theme preset**: Aura (via `@openng/optimus-ui-themes/aura`)
+- **Icon library**: OpenNG icons (`@openng/icons/openng-icons.css`), which keep the `pi pi-*` class names
+- **Key components used**: Button, InputText, Textarea, Select, MultiSelect, Checkbox, RadioButton,
+  ToggleSwitch, SelectButton, Password, Dialog, ConfirmDialog, Table, Paginator, Tree, Accordion, Menu, Message,
+  Toast, Tooltip
 
 ### Customization Approach
-- Override PrimeNG design tokens via CSS custom properties where needed
-- Prefer PrimeNG's built-in `--p-*` variables over hardcoded values
-- Define Requel-specific tokens (`--rq-*`) only for branding not covered by PrimeNG
+- Override Optimus UI design tokens via CSS custom properties where needed
+- Prefer Optimus UI's built-in `--p-*` variables over hardcoded values
+- Define Requel-specific tokens (`--rq-*`) only for branding not covered by Optimus UI
 
 ---
 
 ## 13. File Organization
 
 ```
-requel-angular/src/
-  app/
-    core/              — services, guards, interceptors
-    models/            — TypeScript interfaces (DTOs)
-    features/
-      auth/            — login, layout shell, dashboard
-      users/           — user list, user editor, edit account
-      projects/        — project list, project editor, project tree sidebar
-      (future)
-      goals/           — goal list, goal editor
-      stories/         — story list, story editor
-      actors/          — actor list, actor editor
-      usecases/        — use case list, use case editor
-      glossary/        — glossary term list, glossary editor
-      annotations/     — shared annotation/discussion component
-    shared/            — reusable components (search-bar, page-header, etc.)
-  assets/
-    images/            — logo, icons
-  environments/        — API base URL config
+requel-angular/
+  src/
+    styles.scss        — the app's tokens and shared classes
+    app/
+      core/            — services and guards
+      models/          — TypeScript interfaces (DTOs)
+      shared/          — reusable components (page header, data table, field, ...)
+      theme/           — the Optimus UI preset, and the tests that keep styles to the shared ones
+      features/        — a folder for each part of the app:
+        admin/  auth/  users/                                       — installation and accounts
+        projects/  search/  open-issues/  traceability/  baselines/ — the project
+        goals/  stories/  use-cases/  scenarios/  steps/            — its items
+        actors/  stakeholders/  terms/  dictionary/  references/
+        model/  domains/  document-import/  reports/
+        assistants/  consistency/                                   — checks and AI review
+    environments/      — API base URL config
+  public/images/       — logo, icons
+  e2e/                 — Playwright specs, page objects, and the UI review walk
 ```
 
 ---
@@ -591,23 +513,22 @@ requel-angular/src/
 ## 14. Implementation Notes
 
 - All components use Angular standalone component pattern
-- Two-way binding via `[(ngModel)]` with `FormsModule` (not reactive forms)
-- Signals for component state (Angular 17+ signals API)
+- Forms are reactive forms (`ReactiveFormsModule`). `[(ngModel)]` is for a control outside a form, such as a filter
+- Signals for component state, and zoneless change detection
 - Navigation drives content — sidebar clicks update the route, main content
   renders the routed component
-- Entity editors receive context from route params (e.g., `/projects/:name`,
-  `/projects/:projectName/goals/:goalName`)
+- Item pages receive context from route params (e.g., `/projects/:name/goals/:goalId`), where the id is the
+  item's key, such as `GO-7Q2K9M` (#648)
 
-### Entity References: ID-Based, Not Name-Based
+### Entity References: By Id or Key, Not Name
 
-The shift from name-based to id-based references is a recurring pattern when
-moving from server-side UI (Echo2) to client-server API (Angular + REST). Echo2
-worked with live Hibernate-managed entity references — identity was implicit in
-the object graph. The API layer serializes to JSON, so identity must be explicit.
+A link to an item's page uses its key, which survives an export, an import and a restore (#648):
+`entityRoute(...)` in `shared/entity-routes.ts` makes one. A link by id still opens the item, and the address
+then changes to the key.
 
-**Rule:** Every entity reference crossing the API boundary should use `id` for
-unambiguous identification. Use `name` only for display or when creating new
-entities that don't yet have an id.
+**Rule:** Every entity reference in a command should use `id` for unambiguous
+identification. Use `name` only for display or when creating new entities that
+don't yet have an id.
 
 - Dropdowns that select existing entities should bind to the entity object (or
   its `id`), not just the display name

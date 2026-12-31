@@ -18,27 +18,31 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, OnInit, computed,
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, computed,
   inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MessageService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
-import { InputTextModule } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
-import { TextareaModule } from 'primeng/textarea';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { Confirmation, ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CheckboxModule } from '@openng/optimus-ui/checkbox';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { InputTextModule } from '@openng/optimus-ui/inputtext';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { AssistantDefinitionsService } from '../../core/assistant-definitions.service';
 import { PermissionService } from '../../core/permission.service';
 import { ListPageComponent } from '../../shared/list-page';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
+import { escapeHtml } from '../../shared/escape-html';
+import { carriedListState, openedFromList } from '../../shared/list-return';
+import { DefinitionCompareComponent } from '../assistants/definition-compare';
 import {
   CONTEXT_PROVIDERS, CORPUS_PROVIDERS, CORPUS_SET_KINDS, DEFINITION_RISK, DefinitionDraft, EXTRACT_PROVIDERS,
   EXTRACT_TARGETS, isImportKind,
-  DefinitionKind, DefinitionScope, definitionLayer, definitionsPath,
-  ProjectDefinitionDto, REVIEWABLE_TYPES, kindLabel,
+  DefinitionKind, DefinitionScope, coverageLabel, definitionLayer, definitionsLink, definitionsPath,
+  ProjectDefinitionDto, REVIEWABLE_TYPES, kindLabel, layerVersion,
 } from '../../models/assistant-definition';
 import { CommandResult, FieldViolation } from '../../models/command';
 import { isStaleVersion } from '../../core/command.service';
@@ -53,31 +57,56 @@ const INSTRUCTION_CHARS = 64000;
  * /projects/:name/definitions/:key, or a new one at .../definitions/new (#370: or an
  * organization's at /organizations/:name/definitions/:key, with route data
  * `definitionScope: 'organization'`). A bundled definition is
- * shown read-only with Customize; the project's copy is edited beside the bundled baseline it came
- * from. A refused save shows each problem on its field; a stale one says someone else changed it.
+ * shown read-only with Customize. A copy is edited in the form, and with `view=compare` (#638) shown
+ * beside what would apply if it were reverted. A refused save shows each problem on its field; a stale
+ * one says someone else changed it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-definition-editor',
   standalone: true,
   imports: [AutoGrowDirective, FormsModule, AppFieldComponent, AppFieldControlDirective, RouterLink, ButtonModule, CheckboxModule, InputTextModule, SelectModule,
-            TextareaModule, ListPageComponent, SubmitErrorComponent],
+            TextareaModule, ListPageComponent, SubmitErrorComponent, ConfirmDialogModule, DefinitionCompareComponent],
+  providers: [ConfirmationService],
   template: `
-    <app-list-page [title]="title()" [showSearch]="false">
+    <app-list-page [title]="title()" layout="open" [showSearch]="false" [description]="summary()">
+      <a before class="rq-action-link back" [routerLink]="back().commands" [queryParams]="back().queryParams"
+         [state]="{ returning: true }" data-testid="definition-back">
+        <i class="pi pi-arrow-left" aria-hidden="true"></i> AI definitions
+      </a>
+      <ng-container ngProjectAs="[actions]">
+        @if (target(); as t) {
+          @if (comparing()) {
+            <p-button [label]="revertLabel()" severity="secondary" [outlined]="true" [loading]="saving()"
+                      (onClick)="askRevert()" data-testid="definition-revert" />
+            <a class="p-button" [routerLink]="[]" [state]="carried" data-testid="definition-edit">
+              <i class="pi pi-pencil" aria-hidden="true"></i> Edit {{ scope().kind }} copy
+            </a>
+          } @else {
+            <a class="p-button p-button-outlined" [routerLink]="[]" [queryParams]="{ view: 'compare' }" [state]="carried"
+               data-testid="definition-compare">
+              <i class="pi pi-arrows-h" aria-hidden="true"></i> Compare with {{ layerName(t) }}
+            </a>
+          }
+        }
+      </ng-container>
       @if (!canManage()) {
-        <p class="hint" data-testid="definition-forbidden">
+        <p class="hint rq-quiet" data-testid="definition-forbidden">
           You don't have permission to manage AI definitions in this project.
         </p>
       } @else {
-        <p class="hint">
-          <a [routerLink]="path()">All AI definitions</a>
-        </p>
-        <p class="hint" data-testid="definition-risk">{{ risk }}</p>
+        @if (!comparing()) { <p class="hint rq-quiet" data-testid="definition-risk">{{ risk }}</p> }
         <app-submit-error [message]="errorMessage()" testid="definition-error"
                           [retryable]="loadFailed()" (retry)="load()" />
-        @if (loaded()) {
+        @if (loaded() && comparing()) {
+          @if (hasUnsavedChanges()) {
+            <p class="hint rq-quiet" data-testid="definition-compare-unsaved">Your unsaved changes aren't in this comparison. They are
+              still in the form.</p>
+          }
+          <app-definition-compare [definition]="current()!" [target]="target()!" [scope]="scope()" />
+        } @else if (loaded()) {
           @if (readOnly()) {
-            <p class="hint" data-testid="definition-bundled-note">
+            <p class="hint rq-quiet" data-testid="definition-bundled-note">
               This is {{ current()?.source === 'ORGANIZATION' ? "the organization's" : 'the bundled' }}
               definition. Customize it to change it for this {{ scope().kind }}.
             </p>
@@ -86,7 +115,7 @@ const INSTRUCTION_CHARS = 64000;
           }
           @if (!isNew() && layer()?.note; as note) {
             <p class="newer" data-testid="definition-newer">
-              {{ note }}; this copy was made from v{{ current()?.forkedFromVersion }}. Revert and
+              {{ note }}. This copy was made from v{{ current()?.forkedFromVersion }}. Revert and
               customize again to start from it.
             </p>
           }
@@ -104,10 +133,8 @@ const INSTRUCTION_CHARS = 64000;
                 @if (fieldErrors()['key']) { <small class="field-error" data-testid="error-key">{{ fieldErrors()['key'] }}</small> }
               </app-field>
             } @else {
-              <p class="hint" data-testid="definition-identity">
+              <p class="hint rq-quiet" data-testid="definition-identity">
                 {{ kindLabel(draft.kind) }} · {{ draft.key }} · v{{ current()?.version }}
-                · {{ current()?.inEffectFor?.length ? 'in effect for ' + current()!.inEffectFor.join(', ')
-                     : 'not in effect' }}
               </p>
             }
 
@@ -118,8 +145,8 @@ const INSTRUCTION_CHARS = 64000;
               @if (fieldErrors()['displayName']) { <small class="field-error">{{ fieldErrors()['displayName'] }}</small> }
             </app-field>
 
-            <fieldset>
-              <legend>{{ draft.kind === 'CORPUS' ? 'Sets it analyzes' : 'Entity types' }}
+            <fieldset class="rq-wrap">
+              <legend class="rq-label">{{ draft.kind === 'CORPUS' ? 'Sets it analyzes' : 'Entity types' }}
                 ({{ draft.kind === 'POLICY' ? 'none: every type' : 'none: the fallback' }})</legend>
               @for (t of scopeOptions(); track t) {
                 <span class="check">
@@ -133,8 +160,8 @@ const INSTRUCTION_CHARS = 64000;
               @if (fieldErrors()['scope']) { <small class="field-error" data-testid="error-scope">{{ fieldErrors()['scope'] }}</small> }
             </fieldset>
 
-            <fieldset>
-              <legend>Context it reads</legend>
+            <fieldset class="rq-wrap">
+              <legend class="rq-label">Context it reads</legend>
               @for (p of providerOptions(); track p) {
                 <span class="check">
                   <p-checkbox [inputId]="'provider-' + p" [binary]="true"
@@ -152,15 +179,15 @@ const INSTRUCTION_CHARS = 64000;
               <textarea appFieldControl pTextarea id="def-instructions" name="instructions" rows="12"
                         [(ngModel)]="draft.instructions" [disabled]="readOnly()"
                         data-testid="definition-instructions"></textarea>
-              <span class="count" data-testid="instructions-count">
+              <span class="count rq-helper" data-testid="instructions-count">
                 {{ draft.instructions.length }} / {{ instructionChars }} characters</span>
               @if (fieldErrors()['instructions']) { <small class="field-error" data-testid="error-instructions">{{ fieldErrors()['instructions'] }}</small> }
             </app-field>
 
-            <fieldset>
-              <legend>Finding types</legend>
+            <fieldset class="rq-wrap">
+              <legend class="rq-label">Finding types</legend>
               @for (v of draft.vocabulary; track $index) {
-                <div class="vocab-row">
+                <div class="vocab-row rq-wrap">
                   <input pInputText class="vocab-type" [name]="'vocab-type-' + $index" [(ngModel)]="v.type"
                          placeholder="TYPE" [disabled]="readOnly()" aria-label="Finding type"
                          [attr.data-testid]="'vocab-type-' + $index" />
@@ -183,8 +210,8 @@ const INSTRUCTION_CHARS = 64000;
               @if (fieldErrors()['vocabulary']) { <small class="field-error" data-testid="error-vocabulary">{{ fieldErrors()['vocabulary'] }}</small> }
             </fieldset>
 
-            <fieldset>
-              <legend>Where it runs</legend>
+            <fieldset class="rq-wrap">
+              <legend class="rq-label">Where it runs</legend>
               <span class="check">
                 <p-checkbox inputId="def-local" name="localOnly" [binary]="true"
                             [(ngModel)]="draft.localOnly" [disabled]="readOnly()"
@@ -204,55 +231,48 @@ const INSTRUCTION_CHARS = 64000;
                           data-testid="definition-save" />
                 @if (!isNew() && layer()?.hasBelow) {
                   <p-button [label]="revertLabel()" severity="secondary" [outlined]="true"
-                            (onClick)="revert()" [disabled]="saving()" data-testid="definition-revert" />
+                            (onClick)="askRevert()" [disabled]="saving()" data-testid="definition-revert" />
                 }
                 @if (!isNew() && !layer()?.hasBelow) {
                   <p-button label="Delete" severity="danger" [outlined]="true"
-                            (onClick)="remove()" [disabled]="saving()" data-testid="definition-delete" />
+                            (onClick)="askRemove()" [disabled]="saving()" data-testid="definition-delete" />
                 }
               </div>
             }
           </form>
-
-          @if (baseline() && !readOnly()) {
-            <h2 class="section-title">{{ baseline()!.source === 'ORGANIZATION' ? 'Organization' : 'Bundled' }}
-              baseline (v{{ baseline()!.version }})</h2>
-            <pre class="baseline" data-testid="definition-baseline">{{ baseline()!.instructions }}</pre>
-          }
         }
       }
     </app-list-page>
+    @if (confirming()) { <p-confirmDialog /> }
   `,
   styles: [`
-    .hint { margin: 0 0 0.75rem; color: var(--p-text-muted-color); }
+    .hint { margin: 0 0 0.75rem; }
     .newer { color: var(--rq-tag-warning-fg); }
     /* #527: the editor width and the shared field rows (app-field), like the other editors. */
     .definition-form { display: flex; flex-direction: column; max-width: var(--rq-editor-max); }
     app-field input, app-field textarea, app-field p-select { width: 100%; }
     /* Checkbox groups keep fieldset + legend (a group has no single label), drawn as rows. */
     fieldset { border: 0; border-bottom: 1px solid var(--rq-field-divider); margin: 0;
-      padding: var(--rq-space-3) 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; }
-    legend { padding: 0; margin-bottom: var(--rq-space-2); font-size: var(--rq-text-label-size);
-      font-weight: var(--rq-text-label-weight); }
+      padding: var(--rq-space-3) 0; gap: 0.5rem 1rem; }
+    legend { padding: 0; margin-bottom: var(--rq-space-2); }
     .check { display: inline-flex; gap: 0.35rem; align-items: center; }
     /* A finding type: the code wide enough for the longest bundled one (34 characters, plus the
        input's padding), the
        description a textarea between two and six lines; on a narrow window they stack. */
-    .vocab-row { display: flex; flex-wrap: wrap; gap: 0.5rem; flex-basis: 100%; align-items: flex-start; }
+    .vocab-row { flex-basis: 100%; align-items: flex-start; }
     .vocab-type { flex: 0 1 calc(35ch + 1.75rem); min-width: 0; font-family: var(--p-font-family-mono, monospace); }
     .vocab-desc { flex: 1 1 16rem; min-width: 0; min-height: 3.5em; max-height: 9em;
       overflow-y: auto !important; resize: vertical; }
-    .count { display: block; color: var(--p-text-muted-color); font-size: 0.8rem; margin-top: 0.25rem; }
+    .count { display: block; margin-top: 0.25rem; }
     .field-error { display: block; color: var(--rq-field-error-fg); }
     .form-actions { display: flex; gap: 0.5rem; margin-top: var(--rq-space-4); }
-    .section-title { margin: 1.5rem 0 0.5rem; font-size: 1.1rem; }
-    .baseline { white-space: pre-wrap; background: var(--p-surface-100); padding: 0.75rem;
-      border-radius: 6px; max-height: 24rem; overflow: auto; }
+    .back { margin-bottom: var(--rq-space-3); }
   `]
 })
 export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable {
   readonly current = signal<ProjectDefinitionDto | null>(null);
-  readonly baseline = signal<ProjectDefinitionDto | null>(null);
+  /** #638: what applies if this copy is reverted; null when there is nothing to revert. */
+  readonly target = signal<ProjectDefinitionDto | null>(null);
   readonly loaded = signal(false);
   readonly loadFailed = signal(false);
   readonly saving = signal(false);
@@ -263,11 +283,25 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
   /** #370: a project's definition, or an organization's (SystemAdmin, gated by the route). */
   readonly scope = signal<DefinitionScope>({ kind: 'project', name: '' });
   readonly path = computed(() => definitionsPath(this.scope()));
-  /** What the service takes: a project's name, or the organization scope. */
-  private target(): string | DefinitionScope {
+  /** #638: the page is the comparison with {@link target} (`view=compare`), when there is one. */
+  private readonly view = signal<string | null>(null);
+  readonly comparing = computed(() => this.view() === 'compare' && this.target() !== null);
+  /** The list this was opened from, as it was, or the list. */
+  readonly back = computed<{ commands: string[]; queryParams: Params }>(() => {
     const scope = this.scope();
-    return scope.kind === 'project' ? scope.name : scope;
-  }
+    return (scope.kind === 'project' ? openedFromList(this.router, scope.name, 'assistants')
+      : openedFromList(this.router, scope.name, 'definitions', 'organizations')) ?? definitionsLink(scope);
+  });
+  /** Under the title: what it is in effect for. */
+  readonly summary = computed(() => {
+    const d = this.current();
+    if (!d || this.isNew()) return '';
+    return d.enabled === false ? `Off in ${this.scope().name}, so not in effect.`
+      : d.inEffectFor.length ? `In effect for ${lowerFirst(coverageLabel(d.inEffectFor))} in ${this.scope().name}.`
+      : `Not in effect in ${this.scope().name}: other definitions cover its types.`;
+  });
+  readonly confirming = signal(false);
+  readonly carried = carriedListState();
   readonly canManage = computed(() => this.scope().kind === 'organization'
     || this.permissionService.canEdit('AssistantDefinition'));
   readonly layer = computed(() => {
@@ -275,15 +309,17 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     return d == null ? null : definitionLayer(d, this.scope().kind);
   });
   readonly readOnly = computed(() => !this.isNew() && this.layer()?.writable === false);
-  readonly revertLabel = computed(() => this.layer()?.below === 'the bundled definition'
-    ? 'Revert to bundled' : 'Revert to the organization\'s');
+  readonly revertLabel = computed(() => {
+    const target = this.target();
+    return target ? `Revert to ${this.layerName(target)}` : 'Revert';
+  });
   readonly title = computed(() => this.isNew() ? 'New AI definition'
     : this.current()?.displayName ?? 'AI definition');
 
   readonly kinds = [
     { label: 'Policy (a rule checked on every entity it applies to)', value: 'POLICY' },
     { label: 'Review (one per entity type)', value: 'REVIEW' },
-    { label: 'Corpus analysis (relationships across a set)', value: 'CORPUS' },
+    { label: 'Consistency review (relationships across a set)', value: 'CORPUS' },
   ];
   readonly risk = DEFINITION_RISK;
   readonly instructionChars = INSTRUCTION_CHARS;
@@ -299,8 +335,10 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
   private readonly service = inject(AssistantDefinitionsService);
   private readonly permissionService = inject(PermissionService);
   private readonly messageService = inject(MessageService);
+  private readonly confirmationService = inject(ConfirmationService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   static empty(kind: DefinitionKind): DefinitionDraft {
     return {
@@ -324,6 +362,21 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
         await this.load();
       }
     });
+    this.route.queryParamMap?.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const was = this.comparing();
+        this.view.set(params.get('view'));
+        // The link that was followed is gone; the one back is in its place.
+        if (this.loaded() && was !== this.comparing()) {
+          setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(
+            this.comparing() ? '[data-testid="definition-edit"]' : '[data-testid="definition-compare"]')?.focus());
+        }
+      });
+  }
+
+  /** The layer a revert goes to, in a word: "bundled" or "organization". */
+  layerName(d: ProjectDefinitionDto): string {
+    return d.source === 'ORGANIZATION' ? 'organization' : 'bundled';
   }
 
   /** True when the form differs from what was last loaded or saved (dirtyCheckGuard). */
@@ -353,9 +406,9 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     }
     this.isNew.set(false);
     try {
-      const detail = await this.service.get(this.target(), this.key);
+      const detail = await this.service.get(this.scope(), this.key);
       this.show(detail.definition);
-      this.baseline.set(detail.bundled);
+      this.target.set(detail.revertsTo ?? null);
       this.loaded.set(true);
     } catch {
       this.loadFailed.set(true);
@@ -389,8 +442,8 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     this.clearErrors();
     try {
       const result = this.isNew()
-        ? await this.service.create(this.target(), this.draft)
-        : await this.service.edit(this.target(), this.current()!.lockVersion, this.draft);
+        ? await this.service.create(this.scope(), this.draft)
+        : await this.service.edit(this.scope(), this.current()!.lockVersion, this.draft);
       if (result.success && result.entity) {
         this.messageService.add({ severity: 'success', life: 3000,
           summary: this.isNew() ? `Created "${result.entity.displayName}"` : 'Saved' });
@@ -398,7 +451,9 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
           this.saved = JSON.stringify(this.draft);
           this.router.navigate(this.path().concat(result.entity.key));
         } else {
-          this.show(result.entity);
+          // A write doesn't answer with the project's switch, which it leaves as it was.
+          const enabled = this.current()?.enabled ?? null;
+          this.show({ ...result.entity, enabled, inEffectFor: enabled === false ? [] : result.entity.inEffectFor });
         }
       } else {
         this.showFailure(result.violations, result.error, isStaleVersion(result));
@@ -413,7 +468,7 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     this.saving.set(true);
     this.clearErrors();
     try {
-      const result = await this.service.fork(this.target(), this.key);
+      const result = await this.service.fork(this.scope(), this.key);
       if (result.success) {
         await this.load();
       } else {
@@ -424,14 +479,88 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     }
   }
 
+  /** #638: a revert says what it deletes and what applies after it. */
+  askRevert(): void {
+    const [current, target] = [this.current(), this.target()];
+    if (!current || !target) return;
+    this.confirm({
+      header: `Revert to ${layerVersion(target.source, target.version)}?`,
+      message: `This deletes the ${this.scope().kind}'s copy (v${current.version}). `
+        + (current.enabled === false
+          ? `The ${layerVersion(target.source, target.version)} definition takes its place, still switched off in ${this.scope().name}.`
+          : `The ${layerVersion(target.source, target.version)} definition then applies in ${this.scope().name}.`),
+      acceptLabel: 'Revert', accept: () => void this.revert(),
+    });
+  }
+
+  askRemove(): void {
+    this.confirm({
+      header: 'Delete this definition?',
+      message: `"${this.current()?.displayName}" stops applying in ${this.scope().name}. The issues it raised stay.`,
+      acceptLabel: 'Delete', accept: () => void this.remove(),
+    });
+  }
+
+  /** The button that asked, to give the focus back when the page stays. */
+  private opener: HTMLElement | null = null;
+
+  private focusOpener(): void {
+    setTimeout(() => this.opener?.focus());
+  }
+
+  private confirm(question: Confirmation): void {
+    const active = document.activeElement;
+    this.opener = active instanceof HTMLElement ? active : null;
+    this.confirming.set(true);
+    // Once the dialog is there to hear it.
+    setTimeout(() => this.confirmationService.confirm({
+      rejectLabel: 'Cancel', rejectButtonStyleClass: 'p-button-outlined p-button-secondary',
+      reject: () => {
+        this.confirming.set(false);
+        this.focusOpener();
+      },
+      ...question,
+      message: escapeHtml(question.message ?? ''),
+      accept: () => {
+        this.confirming.set(false);
+        question.accept?.();
+      },
+    }));
+  }
+
+  /**
+   * The copy's own version stops a revert of a copy someone else changed. A change to the layer below
+   * doesn't touch it, so what a revert brings back is read again first: if it isn't what was shown, the
+   * page shows it and nothing is reverted.
+   */
   async revert(): Promise<void> {
-    const below = this.layer()?.below ?? 'the bundled definition';
-    await this.drop(() => this.service.revert(this.target(), this.key,
-      this.current()!.lockVersion), `Reverted to ${below}`);
+    const shown = this.target();
+    this.saving.set(true);
+    this.clearErrors();
+    try {
+      const detail = await this.service.get(this.scope(), this.key);
+      const target = detail.revertsTo ?? null;
+      if (target?.source !== shown?.source || target?.version !== shown?.version) {
+        this.target.set(target);
+        this.errorMessage.set(target
+          ? `What a revert brings back has changed: it is ${layerVersion(target.source, target.version)} now. Compare again, then revert.`
+          : 'There is nothing below this copy to revert to any more.');
+        this.focusOpener();
+        return;
+      }
+    } catch {
+      this.errorMessage.set("Couldn't check what a revert brings back. Nothing was changed. Try again.");
+      this.focusOpener();
+      return;
+    } finally {
+      this.saving.set(false);
+    }
+    await this.drop(() => this.service.revert(this.scope(), this.key, this.current()!.lockVersion),
+      `Reverted to ${shown ? layerVersion(shown.source, shown.version) : 'the definition below'}`);
   }
 
   async remove(): Promise<void> {
-    await this.drop(() => this.service.delete(this.target(), this.key,
+    await this.drop(() => this.service.delete(this.scope(), this.key,
       this.current()!.lockVersion), 'Deleted');
   }
 
@@ -444,9 +573,10 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
       if (result.success) {
         this.messageService.add({ severity: 'success', summary: done, life: 3000 });
         this.saved = JSON.stringify(this.draft);
-        this.router.navigate(this.path());
+        this.router.navigate(this.back().commands, { queryParams: this.back().queryParams, state: { returning: true } });
       } else {
         this.showFailure(result.violations, result.error, isStaleVersion(result));
+        this.focusOpener();
       }
     } finally {
       this.saving.set(false);
@@ -498,4 +628,8 @@ export class ProjectDefinitionEditorComponent implements OnInit, DirtyCheckable 
     this.fieldErrors.set(byField);
     this.otherErrors.set(other);
   }
+}
+
+function lowerFirst(text: string): string {
+  return text[0].toLowerCase() + text.slice(1);
 }

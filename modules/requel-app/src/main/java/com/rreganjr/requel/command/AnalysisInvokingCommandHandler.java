@@ -21,6 +21,7 @@
 package com.rreganjr.requel.command;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,8 +68,16 @@ public class AnalysisInvokingCommandHandler implements CommandHandler {
 		if (executedCommand instanceof ProjectAnalysisRequestSource projectSource) {
 			if (projectSource.getAnalysisProject() != null) {
 				try {
-					analysisRequestDispatcher.dispatchProject(projectSource.getAnalysisProject(),
-							projectSource.getAnalysisTriggeredBy());
+					Optional<List<String>> selection = projectSource.getAnalysisSelection();
+					if (selection.isPresent()) {
+						analysisRequestDispatcher.dispatchProject(
+								projectSource.getAnalysisProject(),
+								projectSource.getAnalysisTriggeredBy(), selection.get());
+					} else {
+						analysisRequestDispatcher.dispatchProject(
+								projectSource.getAnalysisProject(),
+								projectSource.getAnalysisTriggeredBy());
+					}
 				} catch (Exception e) {
 					log.warn("Project analysis dispatch failed for command {}: {}",
 							command.getClass().getSimpleName(), e.getMessage(), e);

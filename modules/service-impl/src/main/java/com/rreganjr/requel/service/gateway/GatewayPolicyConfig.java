@@ -63,6 +63,11 @@ public class GatewayPolicyConfig {
             "SetReviewStatus", "Approve", "RevokeApproval",
             // #500: baselines. Restore creates a project, gated like import by createProjects.
             "CreateBaseline", "EditBaseline", "DeleteBaseline", "RestoreBaseline",
+            // #610: Project[Delete], like DeleteProject; input-guarded, so it can't restore
+            // stakeholders, which would change who has access, or the assistants' definitions
+            "RestoreBaselineOverProject",
+            // #649: Project[Edit], like taking a baseline
+            "ImportBaselineHistory",
             // #503: document import
             "StartDocumentImport", "DecideImportCandidates", "ApplyDocumentImport",
             "DiscardDocumentImport",
@@ -150,19 +155,25 @@ public class GatewayPolicyConfig {
             // with the risk said where they do it; never driven by an external client.
             "CreateAssistantDefinition", "EditAssistantDefinition", "ForkAssistantDefinition",
             "RevertAssistantDefinition", "DeleteAssistantDefinition",
+            // Domain drafts (#646): the app's editor for a domain. An external client writes the
+            // file and loads it with LoadDomain.
+            "SaveDomainDraft", "DiscardDomainDraft", "RebaseDomainDraft", "PublishDomainDraft",
             // File transfer / generation (not plain JSON commands)
             "ImportProject", "ExportProject", "GenerateReport",
             // Assistant and structural-internal commands: authorized (by inheritance, or as
             // cascade steps, #75) but never driven by an external client
             "ReplaceGlossaryTerm", "EditAddWordToGlossaryPosition", "EditAddActorToProjectPosition",
             "RemoveUnneedLexicalIssues", "EditLexicalIssue", "EditChangeSpellingPosition",
-            "EditRewriteNamePosition", "EditMergeStepsPosition", "EditSetStepActorPosition",
+            "EditRewriteNamePosition", "EditMergeStepsPosition", "EditMergeAllStepsPosition",
+            "EditSetStepActorPosition",
             "EditAddActorToUseCasePosition",
             "EditAddWordToDictionaryPosition", "RemoveAnnotationFromAnnotatable");
 
     @Bean
-    public CommandPolicy gatewayCommandPolicy(ProjectRepository projectRepository) {
+    public CommandPolicy gatewayCommandPolicy(ProjectRepository projectRepository,
+            com.rreganjr.requel.project.BaselineStore baselineStore) {
         CommandPolicy base = new DefaultCommandPolicy(ALLOWED, DENIED);
-        return new NonUserStakeholderDeletePolicy(base, projectRepository);
+        return new BaselineRestorePolicy(new NonUserStakeholderDeletePolicy(base, projectRepository),
+                projectRepository, baselineStore);
     }
 }

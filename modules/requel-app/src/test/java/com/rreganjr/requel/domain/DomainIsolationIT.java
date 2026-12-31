@@ -64,6 +64,9 @@ public class DomainIsolationIT extends AbstractIntegrationTestCase {
 	private MockMvc mockMvc;
 
 	@Autowired
+	private com.rreganjr.requel.project.DomainLoader loader;
+
+	@Autowired
 	private ObjectMapper objectMapper;
 
 	@Autowired
@@ -119,6 +122,25 @@ public class DomainIsolationIT extends AbstractIntegrationTestCase {
 	void findByIdDoesntReturnTheDomainsGoal() {
 		assertThatThrownBy(() -> getProjectRepository().findById(Goal.class, goalId))
 				.isInstanceOf(EntityException.class);
+	}
+
+	/** #645: nor a domain's stakeholders, elements and relationships. */
+	@Test
+	void aProjectDoesntSeeTheDomainsModelOrStakeholders() throws Exception {
+		loader.load(DomainLoaderIT.rekey(DomainLoaderIT.read(DomainLoaderIT.MODEL_FIXTURE), "fixture-model-isolation",
+				"Fixture Model Isolation"), getUserRepository().findUserByUsername(User.ASSISTANT_USERNAME));
+		Map<Class<?>, String> tables = Map.of(com.rreganjr.requel.project.SolutionElement.class, "solution_elements",
+				com.rreganjr.requel.project.ModelRelationship.class, "model_relationships",
+				com.rreganjr.requel.project.NonUserStakeholder.class, "stakeholders");
+		for (Map.Entry<Class<?>, String> type : tables.entrySet()) {
+			Long id = jdbcTemplate.queryForObject("SELECT MIN(e.id) FROM " + type.getValue()
+					+ " e JOIN pods p ON p.id = e.projectordomain_id WHERE p.domain_key = 'fixture-model-isolation'",
+					Long.class);
+			assertThatThrownBy(() -> getProjectRepository().findById(type.getKey(), id)).as(type.getValue())
+					.isInstanceOf(EntityException.class);
+		}
+		assertThat(body("/api/projects/" + project + "/stakeholders")).doesNotContain("Finance Team");
+		assertThat(body("/api/projects/" + project + "/search?q=Finance")).doesNotContain("Finance Team");
 	}
 
 	@Test

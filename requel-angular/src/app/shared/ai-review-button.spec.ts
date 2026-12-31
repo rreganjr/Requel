@@ -122,6 +122,15 @@ describe('AiReviewButtonComponent', () => {
     expect(button(el)!.disabled).toBe(false);
   });
 
+  it('says where the findings are on a page that has them on another tab (#627)', async () => {
+    reviews.latest.mockResolvedValueOnce(null).mockResolvedValue(run('SUCCEEDED', 'run-1', [finding('ISSUE')]));
+    const el = await create({ findingsPlace: 'under Notes & issues' });
+    button(el)!.click();
+    await settle(12);
+    fixture.detectChanges();
+    expect(status(el)).toBe('AI review done: 1 issue, under Notes & issues.');
+  });
+
   it('waits for its own run, not an older finished one', async () => {
     reviews.latest
       .mockResolvedValueOnce(run('SUCCEEDED', 'old'))  // on load

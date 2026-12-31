@@ -139,6 +139,25 @@ export async function addDomain(api: APIRequestContext, projectName: string, dom
   return command(api, token, 'AddDomain', { projectName, domainKey });
 }
 
+/** #640: record a source of a project as admin (RecordSource), as an import or an AI client does. */
+export async function recordSource(api: APIRequestContext, projectName: string, source: { system: string; externalId: string;
+    title?: string; kind?: string; note?: string; locatorType?: 'URL' | 'PATH'; locator?: string; contentHash?: string }): Promise<void> {
+  await command(api, await getAdminToken(api), 'RecordSource', { projectName, ...source });
+}
+
+/** #640: link an item to a fragment of a recorded source as admin (LinkSource). */
+export async function linkSource(api: APIRequestContext, projectName: string, link: { entityType: string; entityId: number; system: string;
+    externalId: string; fragment?: string; fragmentText?: string; relation?: 'DERIVED_FROM' | 'CITES' }): Promise<void> {
+  await command(api, await getAdminToken(api), 'LinkSource', { projectName, ...link });
+}
+
+/** #640: record as admin that one source defers to another (AddSourceAuthority). Each is [system, external id]. */
+export async function deferSource(api: APIRequestContext, projectName: string, source: readonly [string, string],
+                                  to: readonly [string, string], note?: string): Promise<void> {
+  await command(api, await getAdminToken(api), 'AddSourceAuthority', { projectName, system: source[0], externalId: source[1],
+    defersToSystem: to[0], defersToExternalId: to[1], note });
+}
+
 export async function createProject(
   api: APIRequestContext,
   name: string,
@@ -222,6 +241,47 @@ export async function exportProjectXml(
   return res.text();
 }
 
+/** #648: import an exported project under a new name (ImportProject, as a file upload). */
+export async function importProjectXml(api: APIRequestContext, xml: string, name: string): Promise<void> {
+  const token = await getAdminToken(api);
+  const res = await api.post(`${BASE_URL}/api/commands/ImportProject`, {
+    headers: { Authorization: `Bearer ${token}` },
+    multipart: {
+      input: { name: 'input.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ name })) },
+      file: { name: 'project.xml', mimeType: 'application/xml', buffer: Buffer.from(xml, 'utf-8') },
+    },
+  });
+  if (!res.ok()) {
+    throw new Error(`Importing '${name}' failed: ${res.status()} ${await res.text()}`);
+  }
+}
+
+/**
+ * #633: a copy of a project in which the named items are linked to glossary terms. The glossary check makes
+ * these links, and the e2e backend has no dictionary to run it with, so they go in through an import. The
+ * last item with a name gets its links. Returns the copy's terms by name.
+ */
+export async function copyWithTermLinks(
+  api: APIRequestContext, projectName: string, copyName: string, links: Record<string, string[]>
+): Promise<Record<string, TermFixture>> {
+  let xml = await exportProjectXml(api, projectName);
+  const glossary = xml.slice(xml.indexOf('<glossary>'), xml.indexOf('</glossary>'));
+  const refTo = (term: string) => {
+    const entry = glossary.split('</term>').find(t => t.includes(`<name>${term}</name>`))!;
+    return `<glossaryTermRef>${/<term [^>]*\bid="([^"]+)"/.exec(entry)![1]}</glossaryTermRef>`;
+  };
+  const NONE = '<glossaryTerms/>';
+  for (const [item, terms] of Object.entries(links)) {
+    const at = xml.lastIndexOf(NONE, xml.lastIndexOf(`<name>${item}</name>`));
+    xml = `${xml.slice(0, at)}<glossaryTerms>${terms.map(refTo).join('')}</glossaryTerms>${xml.slice(at + NONE.length)}`;
+  }
+  await importProjectXml(api, xml, copyName);
+  const res = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(copyName)}/terms`,
+    { headers: { Authorization: `Bearer ${await getAdminToken(api)}` } });
+  const terms = await res.json() as Omit<TermFixture, 'projectName'>[];
+  return Object.fromEntries(terms.map(t => [t.name, { id: t.id, version: t.version, name: t.name, projectName: copyName }]));
+}
+
 export async function createGoal(
   api: APIRequestContext,
   projectName: string,
@@ -238,6 +298,30 @@ export async function createGoal(
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
 }
 
+/**
+ * #648: the id of the item whose page is open. The address holds the item's key, and the commands
+ * that clean up after a test take its id.
+ */
+export async function itemIdFromUrl(api: APIRequestContext, url: string): Promise<number> {
+  const match = /\/projects\/([^/]+)\/.*\/([A-Z]{2}-\w{6})(?:[?#]|$)/.exec(url);
+  if (!match) {
+    throw new Error(`No item key in URL: ${url}`);
+  }
+  const token = await getAdminToken(api);
+  const res = await api.get(`${BASE_URL}/api/projects/${match[1]}/entities/by-key/${match[2]}`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  return ((await res.json()) as { id: number }).id;
+}
+
+/** #648: an item's key, which its page's address ends with. `path` is its read, such as 'goals'. */
+export async function itemKey(api: APIRequestContext, projectName: string, path: string, id: number): Promise<string> {
+  const token = await getAdminToken(api);
+  const res = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(projectName)}/${path}/${id}`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  return ((await res.json()) as { entityKey: string }).entityKey;
+}
+
+/** Without the version, so that what the test changed on the goal since doesn't stop the cleanup. */
 export async function deleteGoal(
   api: APIRequestContext,
   goal: GoalFixture
@@ -246,15 +330,13 @@ export async function deleteGoal(
   await command(api, token, 'DeleteGoal', {
     projectName: goal.projectName,
     goalId: goal.id,
-    version: goal.version,
   });
 }
 
 /**
- * Update an existing goal via the EditGoal command (passing goalId + version
- * triggers the update path; without them the same command creates). Returns
- * a refreshed fixture with the bumped version so the caller can chain further
- * updates without an optimistic-lock conflict.
+ * Update an existing goal via the EditGoal command, as another session would (passing goalId +
+ * version triggers the update path; without them the same command creates). Reads its version
+ * first: what was linked to the goal meanwhile has bumped it.
  */
 export async function updateGoal(
   api: APIRequestContext,
@@ -263,10 +345,12 @@ export async function updateGoal(
   newText?: string
 ): Promise<GoalFixture> {
   const token = await getAdminToken(api);
+  const current = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(goal.projectName)}/goals/${goal.id}`,
+    { headers: { Authorization: `Bearer ${token}` } });
   const result = await command(api, token, 'EditGoal', {
     projectName: goal.projectName,
     goalId: goal.id,
-    version: goal.version,
+    version: ((await current.json()) as { version: number }).version,
     name: newName,
     text: newText ?? newName,
   });
@@ -323,6 +407,23 @@ export async function createStory(
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
 }
 
+/** Rename or rewrite a story, as another session would. Reads its version first. */
+export async function updateStory(
+  api: APIRequestContext,
+  story: StoryFixture,
+  change: { name?: string; text?: string }
+): Promise<StoryFixture> {
+  const version = await getStoryVersion(api, story);
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditStory', {
+    projectName: story.projectName, storyId: story.id, version, name: change.name ?? story.name,
+    ...(change.text != null ? { text: change.text } : {}),
+  });
+  const entity = result['entity'] as { id: number; version: number; name: string };
+  return { ...story, version: entity.version, name: entity.name };
+}
+
+/** Without the version, like `deleteGoal`. */
 export async function deleteStory(
   api: APIRequestContext,
   story: StoryFixture
@@ -331,7 +432,6 @@ export async function deleteStory(
   await command(api, token, 'DeleteStory', {
     projectName: story.projectName,
     storyId: story.id,
-    version: story.version,
   });
 }
 
@@ -458,6 +558,22 @@ export async function createActor(
   });
   const entity = result['entity'] as { id: number; version: number; name: string };
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
+}
+
+/** #630 */
+export async function updateActor(
+  api: APIRequestContext,
+  actor: ActorFixture,
+  change: { name?: string; text?: string; kind?: 'PERSON' | 'SYSTEM' }
+): Promise<ActorFixture> {
+  const version = await getActorVersion(api, actor);
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditActor', {
+    projectName: actor.projectName, actorId: actor.id, version, name: change.name ?? actor.name,
+    ...(change.text != null ? { description: change.text } : {}), ...(change.kind ? { kind: change.kind } : {}),
+  });
+  const entity = result['entity'] as { id: number; version: number; name: string };
+  return { ...actor, version: entity.version, name: entity.name };
 }
 
 /** #584: a solution element; kind is SYSTEM, CONTAINER, COMPONENT or MODULE, and parentId is required below a system. */
@@ -920,6 +1036,11 @@ export async function createTerm(
   return { id: entity.id, version: entity.version, name: entity.name, projectName };
 }
 
+/** Renames a term, or changes its definition, as someone else would. */
+export async function updateTerm(api: APIRequestContext, term: TermFixture, change: { name?: string; text?: string }): Promise<void> {
+  await command(api, await getAdminToken(api), 'EditGlossaryTerm', { projectName: term.projectName, termId: term.id, ...change });
+}
+
 export async function deleteTerm(
   api: APIRequestContext,
   term: TermFixture
@@ -1002,6 +1123,16 @@ export async function deleteReport(
   });
 }
 
+export async function createNonUserStakeholder(
+  api: APIRequestContext,
+  projectName: string,
+  name: string
+): Promise<{ id: number }> {
+  const token = await getAdminToken(api);
+  const result = await command(api, token, 'EditNonUserStakeholder', { projectName, name, text: '' });
+  return { id: (result['entity'] as { id: number }).id };
+}
+
 /**
  * Add a user stakeholder to a project with exactly the given permissions (#319). Keys are
  * `<entity interface FQN>[<Edit|Delete|Grant>]`, e.g. `com.rreganjr.requel.project.Goal[Edit]`.
@@ -1021,6 +1152,42 @@ export async function addUserStakeholder(
     version: null,
   });
   return (result['entity'] as { id: number }).id;
+}
+
+export interface StakeholderDetail {
+  id: number;
+  version: number;
+  name: string;
+  userDetails?: { username: string; teamName?: string | null; permissionKeys: string[] } | null;
+  nonUserDetails?: { text: string } | null;
+}
+
+/** #631: a stakeholder as admin reads it. */
+export async function getStakeholder(api: APIRequestContext, projectName: string, id: number): Promise<StakeholderDetail> {
+  const token = await getAdminToken(api);
+  const res = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(projectName)}/stakeholders/${id}`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok()) throw new Error(`getStakeholder failed: ${res.status()} ${await res.text()}`);
+  return await res.json() as StakeholderDetail;
+}
+
+/**
+ * #631: change a stakeholder as admin, from outside the page: a project user by username (what isn't
+ * given stays as it is), or one without an account by id.
+ */
+export async function editStakeholder(api: APIRequestContext, projectName: string, who: string | number,
+                                      change: { teamName?: string; permissionKeys?: string[]; text?: string }): Promise<void> {
+  const token = await getAdminToken(api);
+  if (typeof who === 'number') {
+    const now = await getStakeholder(api, projectName, who);
+    await command(api, token, 'EditNonUserStakeholder', { projectName, stakeholderId: who, name: now.name, version: now.version, ...change });
+    return;
+  }
+  const res = await api.get(`${BASE_URL}/api/projects/${encodeURIComponent(projectName)}/stakeholders`,
+    { headers: { Authorization: `Bearer ${token}` } });
+  const now = (await res.json() as StakeholderDetail[]).find(s => s.userDetails?.username === who)!;
+  await command(api, token, 'EditUserStakeholder',
+    { projectName, username: who, teamName: now.userDetails!.teamName ?? null, version: now.version, ...change });
 }
 
 export interface DictionaryWordFixture {

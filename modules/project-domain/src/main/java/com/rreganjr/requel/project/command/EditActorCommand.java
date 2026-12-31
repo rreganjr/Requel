@@ -24,6 +24,7 @@ import java.util.Set;
 
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.ActorContainer;
+import com.rreganjr.requel.project.ActorKind;
 
 /**
  * @author ron
@@ -43,6 +44,13 @@ public interface EditActorCommand extends EditTextEntityCommand {
 	 * @return
 	 */
 	public Actor getActor();
+
+	/**
+	 * #611: set whether the actor is a person or another system.
+	 *
+	 * @param kind the kind, or null to leave it as it is
+	 */
+	public void setKind(ActorKind kind);
 
 	/**
 	 * set a single container. helper that creates a set and adds the single

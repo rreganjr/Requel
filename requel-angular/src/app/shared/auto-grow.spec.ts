@@ -74,4 +74,42 @@ describe('AutoGrowDirective (#609)', () => {
     textarea.dispatchEvent(new Event('input'));
     expect(textarea.style.height).not.toBe('77px');
   });
+
+  it('#626: leaves a hidden textarea alone, and measures it when it is shown again', async () => {
+    const observed: (() => void)[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { observed.push(callback); }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    try {
+      const { fixture, textarea } = await open();
+      let width = 400;
+      Object.defineProperty(textarea, 'offsetWidth', { configurable: true, get: () => width });
+      textarea.checkVisibility = () => width > 0;
+      Object.defineProperty(textarea, 'scrollHeight', { configurable: true, get: () => width ? 480 : 0 });
+      const shown = async () => { observed.forEach(callback => callback()); await new Promise(r => requestAnimationFrame(r)); };
+      await shown();
+      expect(textarea.style.height).toBe('480px');
+
+      width = 0;
+      fixture.componentInstance.text.setValue('changed while hidden');
+      await flush();
+      expect(textarea.style.height).toBe('480px');
+
+      // As wide as before, with more text.
+      width = 400;
+      Object.defineProperty(textarea, 'scrollHeight', { configurable: true, get: () => 640 });
+      await shown();
+      expect(textarea.style.height).toBe('640px');
+
+      // Narrower, with the same text on more lines.
+      width = 300;
+      Object.defineProperty(textarea, 'scrollHeight', { configurable: true, get: () => 800 });
+      await shown();
+      expect(textarea.style.height).toBe('800px');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

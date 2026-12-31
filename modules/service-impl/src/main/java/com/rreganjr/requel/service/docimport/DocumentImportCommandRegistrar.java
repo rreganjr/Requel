@@ -78,7 +78,8 @@ public class DocumentImportCommandRegistrar {
 		registry.registerWithBuilder("ApplyDocumentImport", ApplyDocumentImportInput.class,
 				(ApplyDocumentImportInput input) -> new DocumentImportCommand(
 						projectRepository.findProjectByName(input.projectName()),
-						cmd -> service.apply(cmd.getProject(), input.sessionId())),
+						cmd -> service.apply(cmd.getProject(), input.sessionId(),
+								Boolean.TRUE.equals(input.keepRemaining()))),
 				cmd -> ((DocumentImportCommand) cmd).getResult());
 		registry.registerWithBuilder("DiscardDocumentImport", DiscardDocumentImportInput.class,
 				(DiscardDocumentImportInput input) -> new DocumentImportCommand(

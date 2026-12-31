@@ -9,7 +9,7 @@ import { Page, expect } from '@playwright/test';
  * `wizard-cancel` and `wizard-error`.
  *
  * Note the nav buttons carry their testid directly (the nav is hand-rolled), while
- * Continue/Cancel are PrimeNG `p-button`s whose testid lands on the host — hence the
+ * Continue/Cancel are Optimus UI `p-button`s whose testid lands on the host — hence the
  * extra `button` descendant for those two.
  */
 export class FormWizardPage {
@@ -38,6 +38,11 @@ export class FormWizardPage {
 
   cancelButton() {
     return this.page.getByTestId('wizard-cancel').locator('button');
+  }
+
+  /** #619: Back, in the New project wizard, whose steps are in a row above the panel. */
+  backButton() {
+    return this.page.getByTestId('wizard-back').locator('button');
   }
 
   error() {
@@ -70,8 +75,8 @@ export class FormWizardPage {
     await expect(this.continueButton()).toBeDisabled();
   }
 
-  /** The Continue button reads "Done" on the last step. */
-  async expectContinueLabel(label: 'Continue' | 'Done'): Promise<void> {
+  /** The Continue button reads "Done" on the last step, unless the step names what it does. */
+  async expectContinueLabel(label: string): Promise<void> {
     await expect(this.continueButton()).toContainText(label);
   }
 

@@ -213,6 +213,22 @@ public class GatewayQueryController {
         return queryGateway.diffBaselines(name, from, to);
     }
 
+    /** #649: every baseline of the project, as one zip. */
+    @GetMapping(value = "/projects/{name}/baselines/archive")
+    public void exportBaselineHistory(@PathVariable String name,
+            jakarta.servlet.http.HttpServletResponse response) throws java.io.IOException {
+        response.setContentType("application/zip");
+        try {
+            queryGateway.exportBaselineHistory(name, response.getOutputStream());
+        } catch (RuntimeException e) {
+            // Nothing sent yet: a refusal is JSON, which can't be written as application/zip.
+            if (!response.isCommitted()) {
+                response.reset();
+            }
+            throw e;
+        }
+    }
+
     /** #503: the project's document import sessions, newest first. */
     @GetMapping("/projects/{name}/imports")
     public java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(

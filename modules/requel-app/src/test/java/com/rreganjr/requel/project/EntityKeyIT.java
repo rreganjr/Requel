@@ -67,7 +67,8 @@ import com.rreganjr.requel.user.User;
  * converting a step to a scenario gives the scenario a key; two entities drawing the same key are
  * resolved by the retry; the gateway, REST and search find an entity by key; export and import
  * keep keys, give keys to an older file, and reject bad ones; and the startup backfill keys rows
- * saved before keys existed.
+ * saved before keys existed. #648: stakeholders and reports have keys too, and every item read
+ * takes an id or a key.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @AutoConfigureMockMvc
@@ -287,6 +288,10 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 		scenario("Return " + ts, List.of("Clerk takes the item back " + ts, "Clerk refunds " + ts));
 		jdbc.update("update goals set entity_key = null where projectordomain_id = ?", project.getId());
 		jdbc.update("update scenarios set entity_key = null where projectordomain_id = ?", project.getId());
+		stakeholder("Auditors " + ts);
+		report("Summary " + ts);
+		jdbc.update("update stakeholders set entity_key = null where projectordomain_id = ?", project.getId());
+		jdbc.update("update reports set entity_key = null where projectordomain_id = ?", project.getId());
 
 		((SystemInitializer) applicationContext.getBean("entityKeyBackfillInitializer")).initialize();
 
@@ -300,6 +305,204 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 			String prefix = "com.rreganjr.requel.project.Scenario".equals(row.get("type")) ? "SC" : "SP";
 			assertThat((String) row.get("entity_key")).matches(prefix + "-[0-9A-Z]{6}");
 		}
+		assertThat(jdbc.queryForList("select entity_key from stakeholders where projectordomain_id = ?",
+				String.class, project.getId())).hasSizeGreaterThanOrEqualTo(2)
+				.allMatch(k -> k.matches("SH-[0-9A-Z]{6}")).doesNotHaveDuplicates();
+		assertThat(jdbc.queryForList("select entity_key from reports where projectordomain_id = ?",
+				String.class, project.getId())).isNotEmpty()
+				.allMatch(k -> k.matches("RP-[0-9A-Z]{6}")).doesNotHaveDuplicates();
+	}
+
+	/** #648: a stakeholder and a report get keys too, and an edit keeps them. */
+	@Test
+	void aStakeholderAndAReportHaveKeys() throws Exception {
+		JsonNode auditors = stakeholder("Auditors " + ts);
+		assertKey(auditors, "SH");
+		JsonNode renamed = ok(command("EditNonUserStakeholder", Map.of("projectName", project.getName(),
+				"stakeholderId", id(auditors), "name", "Examiners " + ts, "text", "",
+				"version", auditors.get("version").asInt())));
+		assertThat(renamed.get("entityKey").asText()).isEqualTo(auditors.get("entityKey").asText());
+		assertKey(report("Summary " + ts), "RP");
+		// the project's creator is a user stakeholder; the bundled generators are reports
+		for (JsonNode listed : read("/stakeholders")) {
+			assertKey(listed, "SH");
+		}
+		for (JsonNode listed : read("/reports")) {
+			assertKey(listed, "RP");
+		}
+	}
+
+	/** #648 AC: every item read takes the id or the key, in any case, and returns the same item. */
+	@Test
+	void everyItemReadTakesAnIdOrAKey() throws Exception {
+		Map<String, JsonNode> items = oneOfEach();
+		assertThat(items).hasSize(11);
+		for (Map.Entry<String, JsonNode> item : items.entrySet()) {
+			String key = item.getValue().get("entityKey").asText();
+			JsonNode byId = read(item.getKey() + "/" + id(item.getValue()));
+			assertThat(byId.get("entityKey").asText()).as(item.getKey()).isEqualTo(key);
+			assertThat(read(item.getKey() + "/" + key)).as(item.getKey()).isEqualTo(byId);
+			assertThat(read(item.getKey() + "/" + key.toLowerCase())).as(item.getKey()).isEqualTo(byId);
+
+			JsonNode ref = read("/entities/by-key/" + key);
+			assertThat(ref.get("id").asLong()).as(item.getKey()).isEqualTo(id(item.getValue()));
+			assertThat(read("/search?q=" + key).at("/results/0/entityKey").asText()).isEqualTo(key);
+		}
+		String report = items.get("/reports").get("entityKey").asText();
+		assertThat(httpStatus("/reports/" + report + "/run")).isEqualTo(200);
+		assertThat(read("/search?q=" + report + "&type=ReportGenerator").get("total").asInt()).isEqualTo(1);
+		assertThat(read("/search?q=" + ts + "&type=ReportGenerator").get("total").asInt())
+				.as("a report is found only by its key").isZero();
+		String useCase = items.get("/use-cases").get("entityKey").asText();
+		assertThat(httpStatus("/use-cases/" + useCase + "/diagrams/activity"))
+				.isEqualTo(httpStatus("/use-cases/" + id(items.get("/use-cases")) + "/diagrams/activity"));
+	}
+
+	/** #648 AC: a key of another type is a 404 that says what the key is; an unknown one is a 404. */
+	@Test
+	void aKeyOfAnotherTypeIsA404NamingTheType() throws Exception {
+		Map<String, JsonNode> items = oneOfEach();
+		String goal = items.get("/goals").get("entityKey").asText();
+		String actor = items.get("/actors").get("entityKey").asText();
+		for (String path : items.keySet()) {
+			boolean goals = "/goals".equals(path);
+			String key = goals ? actor : goal;
+			assertThat(notFoundMessage(path + "/" + key)).as(path)
+					.startsWith(key + " is " + (goals ? "an actor" : "a goal") + ", not a");
+			assertThat(notFoundMessage(path + "/" + key.substring(0, 3) + "ZZZZZZ")).as(path).contains("ZZZZZZ");
+			assertThat(notFoundMessage(path + "/not-a-key")).as(path).contains("not-a-key");
+			assertThat(httpStatus(path + "/999999999")).as(path).isEqualTo(404);
+		}
+		assertThat(notFoundMessage("/reports/" + goal + "/run")).isEqualTo(goal + " is a goal, not a report.");
+		assertThat(notFoundMessage("/scenarios/" + items.get("/steps").get("entityKey").asText()))
+				.endsWith(" is a step, not a scenario.");
+	}
+
+	/** #648 AC: a key opens nothing its reader can't already open by id. */
+	@Test
+	void aKeyNeedsTheSameAccessAsAnId() throws Exception {
+		Map<String, JsonNode> items = oneOfEach();
+		String outsider = "keys-outsider-" + ts;
+		com.rreganjr.requel.user.command.EditUserCommand command = getUserCommandFactory().newEditUserCommand();
+		command.setEditedBy(admin);
+		command.setUsername(outsider);
+		command.setPassword(outsider);
+		command.setRepassword(outsider);
+		command.setName(outsider);
+		command.setEmailAddress(outsider + "@example.com");
+		command.setPhoneNumber("");
+		command.setOrganizationName("KeyOrg");
+		command.addUserRoleName("ProjectUserRole");
+		getCommandHandler().execute(command);
+		adminToken = login(outsider, outsider);
+		String goal = items.get("/goals").get("entityKey").asText();
+		for (Map.Entry<String, JsonNode> item : items.entrySet()) {
+			String key = item.getValue().get("entityKey").asText();
+			assertThat(httpStatus(item.getKey() + "/" + key)).as(item.getKey()).isEqualTo(403);
+			assertThat(httpStatus(item.getKey() + "/" + id(item.getValue()))).as(item.getKey()).isEqualTo(403);
+		}
+		assertThat(httpStatus("/stories/" + goal)).as("a wrong-type key says nothing").isEqualTo(403);
+	}
+
+	/** #648: the reads that name another item by id carry its key, for the link to it. */
+	@Test
+	void referencesCarryTheKeyOfTheItemTheyName() throws Exception {
+		Map<String, JsonNode> items = oneOfEach();
+		JsonNode goal = items.get("/goals");
+		JsonNode other = goal("Win customers " + ts);
+		ok(command("EditGoalRelation", Map.of("projectName", project.getName(), "fromGoalName",
+				goal.get("name").asText(), "toGoalName", other.get("name").asText(), "relationType",
+				"Supports")));
+		assertThat(read("/goals/" + id(goal)).at("/relationsFromThisGoal/0/goalKey"))
+				.isEqualTo(other.get("entityKey"));
+		assertThat(read("/goals/" + id(other)).at("/relationsToThisGoal/0/goalKey"))
+				.isEqualTo(goal.get("entityKey"));
+
+		ok(command("EditIssue", Map.of("projectName", project.getName(), "entityType", "Goal", "entityId",
+				id(goal), "text", "How many? " + ts, "mustBeResolved", true)));
+		assertThat(read("/open-issues").findValuesAsText("entityKey"))
+				.contains(goal.get("entityKey").asText());
+		assertThat(read("/search?q=How many&type=Issue").at("/results/0/onEntityKey"))
+				.isEqualTo(goal.get("entityKey"));
+	}
+
+	/** #648 AC: stakeholder and report keys survive export and import; an older file gets keys. */
+	@Test
+	void stakeholderAndReportKeysSurviveExportAndImport() throws Exception {
+		String stakeholder = stakeholder("Auditors " + ts).get("entityKey").asText();
+		String report = report("Summary " + ts).get("entityKey").asText();
+		String xml = export();
+		assertThat(keysIn(xml)).contains(stakeholder, report);
+
+		Project before = project;
+		try {
+			project = importXml(xml, "links-" + ts);
+			assertThat(read("/stakeholders/" + stakeholder).get("name").asText()).isEqualTo("Auditors " + ts);
+			assertThat(read("/reports/" + report).get("name").asText()).isEqualTo("Summary " + ts);
+
+			project = importXml(KEY_ATTRIBUTE.matcher(xml).replaceAll(""), "older-links-" + ts);
+			for (JsonNode listed : read("/stakeholders")) {
+				assertKey(listed, "SH");
+			}
+			for (JsonNode listed : read("/reports")) {
+				assertKey(listed, "RP");
+			}
+			assertThat(httpStatus("/stakeholders/" + stakeholder)).isEqualTo(404);
+		} finally {
+			project = before;
+		}
+
+		String wrong = xml.replace("key=\"" + stakeholder + "\"", "key=\"GO-" + stakeholder.substring(3) + "\"");
+		assertThatThrownBy(() -> importXml(wrong, "wrong-" + ts)).hasStackTraceContaining("Auditors " + ts)
+				.hasStackTraceContaining("SH- key");
+	}
+
+	/** One item of every type with a key, by the path of its read. */
+	private Map<String, JsonNode> oneOfEach() throws Exception {
+		Map<String, JsonNode> items = new java.util.LinkedHashMap<>();
+		String name = project.getName();
+		items.put("/goals", goal("Fewer returns " + ts));
+		JsonNode actor = ok(command("EditActor", Map.of("projectName", name, "name", "Clerk" + ts,
+				"description", "")));
+		items.put("/actors", actor);
+		items.put("/stories", ok(command("EditStory", Map.of("projectName", name, "name", "Story " + ts,
+				"text", "", "storyTypeName", "Success"))));
+		items.put("/use-cases", ok(command("EditUseCase", Map.of("projectName", name, "name",
+				"Use case " + ts, "text", "", "primaryActorName", "Clerk" + ts))));
+		JsonNode scenario = scenario("Checkout " + ts, List.of("Clerk scans " + ts));
+		items.put("/scenarios", scenario);
+		items.put("/steps", scenario.at("/steps/0"));
+		items.put("/terms", ok(command("EditGlossaryTerm", Map.of("projectName", name, "name", "till" + ts,
+				"text", "the cash drawer"))));
+		JsonNode element = ok(command("EditSolutionElement", Map.of("projectName", name, "name", "Shop " + ts,
+				"kind", "SYSTEM")));
+		items.put("/solution-elements", element);
+		items.put("/relationships", ok(command("EditModelRelationship", Map.of("projectName", name,
+				"fromType", "Actor", "fromId", id(actor), "toType", "SolutionElement", "toId", id(element),
+				"description", "Uses it"))));
+		items.put("/stakeholders", stakeholder("Auditors " + ts));
+		items.put("/reports", report("Summary " + ts));
+		return items;
+	}
+
+	private JsonNode stakeholder(String name) throws Exception {
+		return ok(command("EditNonUserStakeholder", Map.of("projectName", project.getName(), "name", name,
+				"text", "")));
+	}
+
+	private JsonNode report(String name) throws Exception {
+		return ok(command("EditReportGenerator", Map.of("projectName", project.getName(), "name", name,
+				"text", "<xsl:stylesheet version=\"1.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+						+ "<xsl:template match=\"/\"><p>ok</p></xsl:template></xsl:stylesheet>")));
+	}
+
+	/** The message of a 404. */
+	private String notFoundMessage(String path) throws Exception {
+		MvcResult result = mockMvc.perform(get("/api/projects/" + project.getName() + path)
+				.header("Authorization", "Bearer " + adminToken)).andReturn();
+		String body = result.getResponse().getContentAsString();
+		assertThat(result.getResponse().getStatus()).as(path + ": " + body).isEqualTo(404);
+		return objectMapper.readTree(body).get("error").asText();
 	}
 
 	private static void assertKey(JsonNode entity, String prefix) {

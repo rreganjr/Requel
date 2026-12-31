@@ -42,4 +42,17 @@ describe('ScenarioService', () => {
     req.flush(steps);
     expect(await promise).toEqual(steps);
   });
+
+  it('nameTakenBy() looks through the steps and the scenarios, but not at the item itself (#628)', async () => {
+    const ask = (name: string, id: number | null) => {
+      const answer = service.nameTakenBy('P', name, id);
+      httpMock.expectOne('/api/projects/P/steps').flush([{ id: 40, name: 'Download the receipt' }]);
+      httpMock.expectOne('/api/projects/P/scenarios').flush([{ id: 9, name: 'Failed login' }]);
+      return answer;
+    };
+    expect(await ask(' download THE receipt ', null)).toBe('step');
+    expect(await ask('failed login', 40)).toBe('scenario');
+    expect(await ask('Download the receipt', 40)).toBeNull();
+    expect(await ask('Something else', null)).toBeNull();
+  });
 });

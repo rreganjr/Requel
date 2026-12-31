@@ -23,7 +23,7 @@ package com.rreganjr.requel.project;
 /**
  * @author ron
  */
-public interface ReportGenerator extends TextEntity, Comparable<ReportGenerator> {
+public interface ReportGenerator extends TextEntity, Keyed, Comparable<ReportGenerator> {
 
 	/**
 	 * Issue #275: the key of the bundled generator this one renders ("project-html",

@@ -39,19 +39,36 @@ public class NonUserStakeholderImportXml {
     @XmlAttribute(name = "createdBy")
     private String createdBy;
 
+    /** #648: the entity's key; absent in exports from before 2.3. */
+    @XmlAttribute(name = "key")
+    private String entityKey;
+
     @XmlElement(name = "name", namespace = "http://www.rreganjr.com/requel")
     private String name;
 
     @XmlElement(name = "text", namespace = "http://www.rreganjr.com/requel")
     private String text;
 
+    /** #610: the stakeholder's goals, which the import used to drop. */
+    @XmlElementWrapper(name = "goals", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "goalRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> goalRefs = new ArrayList<>();
+
     @XmlElementWrapper(name = "annotations", namespace = "http://www.rreganjr.com/requel")
     @XmlElement(name = "annotationRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> annotationRefs = new ArrayList<>();
 
+    /** #688: the glossary terms the item is linked to, which the import used to drop. */
+    @XmlElementWrapper(name = "glossaryTerms", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "glossaryTermRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> glossaryTermRefs = new ArrayList<>();
+
     public String getId() { return id; }
     public String getCreatedBy() { return createdBy; }
+    public String getEntityKey() { return entityKey; }
     public String getName() { return name; }
     public String getText() { return text; }
+    public List<String> getGoalRefs() { return goalRefs; }
     public List<String> getAnnotationRefs() { return annotationRefs; }
+    public List<String> getGlossaryTermRefs() { return glossaryTermRefs; }
 }

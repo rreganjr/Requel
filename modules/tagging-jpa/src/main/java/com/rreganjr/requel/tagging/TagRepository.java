@@ -72,6 +72,25 @@ public interface TagRepository extends Repository {
 	List<Tag> findTagsOnEntity(String taggableType, Long taggableId);
 
 	/**
+	 * #610: the tags on many entities of one type, in one query.
+	 *
+	 * @param taggableType the registry discriminator (e.g. {@code "Goal"})
+	 * @param taggableIds the entities' ids
+	 * @return the tags by entity id; an entity with none isn't in it
+	 */
+	java.util.Map<Long, List<Tag>> findTagsOnEntities(String taggableType,
+			java.util.Collection<Long> taggableIds);
+
+	/**
+	 * #610: take every tag off the entities, leaving the tags. The rows go by native delete, so a
+	 * tag already loaded still lists the entities: clear the session or reload it after.
+	 *
+	 * @param taggableType the registry discriminator (e.g. {@code "Goal"})
+	 * @param taggableIds the entities' ids
+	 */
+	void removeTagsFromEntities(String taggableType, java.util.Collection<Long> taggableIds);
+
+	/**
 	 * #577
 	 *
 	 * @param tagId        the tag's id

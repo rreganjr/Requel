@@ -54,6 +54,8 @@ import com.rreganjr.requel.assistant.core.persistence.AssistantRunEntity;
 import com.rreganjr.requel.assistant.legacynlp.StepSequenceAssistant;
 import com.rreganjr.requel.command.AnalysisRequestDispatcher;
 import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.service.api.dto.PositionDto;
+import com.rreganjr.requel.service.command.AnnotationCommandRegistrar;
 import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.ScenarioType;
 import com.rreganjr.requel.project.Step;
@@ -355,7 +357,7 @@ public class StepSequenceAssistantIT extends AbstractLexicalAssistantTest {
 				SYSTEM_SAVES));
 		runQueued(scenario, null);
 		Issue issue = openSequenceIssue(scenario.getId());
-		assertEquals(3, issue.getPositions().size());
+		assertEquals(4, issue.getPositions().size(), "two merges, Merge all (#613) and leave");
 
 		resolve(issue, positionWithText(issue, MERGE), null, projectUser());
 		runQueued(scenario, null);
@@ -363,6 +365,126 @@ public class StepSequenceAssistantIT extends AbstractLexicalAssistantTest {
 		Issue remaining = openSequenceIssue(scenario.getId());
 		assertTrue(remaining.getText().contains("are both system steps"), remaining.getText());
 		assertFalse(remaining.getText().contains("are both by Host"), remaining.getText());
+	}
+
+	// ---- #613: every merge at once --------------------------------------------------------------
+
+	private static final String SYSTEM_MERGED = "The system shows the stream to the viewers and"
+			+ " saves the recording";
+	private static final String MERGE_ALL = "Merge all: \"" + MERGED + "\"; \"" + SYSTEM_MERGED
+			+ "\".";
+
+	@Test
+	void mergeAllMakesEveryMergeAndAReRunRaisesNothing() throws Exception {
+		Scenario scenario = newScenario(List.of(HOST_STARTS, HOST_SHARES, SYSTEM_SHOWS,
+				SYSTEM_SAVES));
+		runQueued(scenario, null);
+		Issue issue = openSequenceIssue(scenario.getId());
+		Long sharesId = stepNamed(scenario, HOST_SHARES).getId();
+		Position all = positionWithText(issue, MERGE_ALL);
+		assertEquals("MergeAllStepsPosition", dto(all).positionType());
+		assertEquals(List.of(
+				new PositionDto.StepMergeDto(HOST_STARTS, HOST_SHARES, MERGED),
+				new PositionDto.StepMergeDto(SYSTEM_SHOWS, SYSTEM_SAVES, SYSTEM_MERGED)),
+				dto(all).merges());
+		assertEquals(List.of(), dto(positionWithText(issue, MERGE)).merges());
+
+		resolve(issue, all, null, projectUser());
+
+		assertEquals(List.of(MERGED, SYSTEM_MERGED), stepNames(scenario));
+		assertEquals(null, freshStep(sharesId), "a dropped step, used nowhere else, is deleted");
+		assertTrue(sequenceIssues(scenario.getId()).stream().allMatch(Issue::isResolved));
+		runQueued(scenario, null);
+		assertEquals(List.of(), openSequenceIssues(scenario.getId()));
+	}
+
+	@Test
+	void mergeAllTurnsThreeStepsInARowIntoOne() throws Exception {
+		Scenario scenario = newScenario(List.of(HOST_STARTS, HOST_SHARES, HOST_ENDS, SYSTEM_SAVES));
+		runQueued(scenario, null);
+		Issue issue = openSequenceIssue(scenario.getId());
+		String merged = MERGED + " and ends the livestream";
+
+		resolve(issue, positionWithText(issue, "Merge all: \"" + merged + "\"."), null, projectUser());
+
+		assertEquals(List.of(merged, SYSTEM_SAVES), stepNames(scenario));
+		runQueued(scenario, null);
+		assertEquals(List.of(), openSequenceIssues(scenario.getId()));
+	}
+
+	/** All or nothing: the first pair still fits, the second doesn't, and nothing changes. */
+	@Test
+	void mergeAllIsRefusedOnceOneOfItsStepsIsRenamedAndChangesNothing() throws Exception {
+		Scenario scenario = newScenario(List.of(HOST_STARTS, HOST_SHARES, SYSTEM_SHOWS,
+				SYSTEM_SAVES));
+		runQueued(scenario, null);
+		Issue issue = openSequenceIssue(scenario.getId());
+		Position all = positionWithText(issue, MERGE_ALL);
+		renameStep(stepNamed(scenario, SYSTEM_SAVES), "The system stores the recording");
+
+		EntityValidationException refused = assertThrows(EntityValidationException.class,
+				() -> resolve(issue, all, null, projectUser()));
+
+		assertTrue(refused.toString().contains("no longer has \"" + SYSTEM_SHOWS
+				+ "\" followed by \"" + SYSTEM_SAVES + "\""), refused.toString());
+		assertEquals(List.of(HOST_STARTS, HOST_SHARES, SYSTEM_SHOWS,
+				"The system stores the recording"), stepNames(scenario));
+		assertFalse(openSequenceIssues(scenario.getId()).isEmpty(), "the issue stays open");
+	}
+
+	/** As a single merge does: the other scenario keeps a step that is dropped here. */
+	@Test
+	void mergeAllLeavesAnotherScenarioThatUsesADroppedStepAloneAsASingleMergeDoes()
+			throws Exception {
+		Scenario scenario = newScenario(List.of(HOST_STARTS, HOST_SHARES, SYSTEM_SHOWS,
+				SYSTEM_SAVES));
+		Scenario other = newScenario(List.of());
+		setSteps(other, List.of(stepNamed(scenario, HOST_SHARES)));
+		runQueued(scenario, null);
+		Issue issue = openSequenceIssue(scenario.getId());
+
+		resolve(issue, positionWithText(issue, MERGE_ALL), null, projectUser());
+
+		assertEquals(List.of(MERGED, SYSTEM_MERGED), stepNames(scenario));
+		assertEquals(List.of(HOST_SHARES), stepNames(other));
+	}
+
+	@Test
+	void mergeAllIsRefusedOnceAStepItRenamesIsSharedAsASingleMergeIs() throws Exception {
+		Scenario scenario = newScenario(List.of(HOST_STARTS, HOST_SHARES, SYSTEM_SHOWS,
+				SYSTEM_SAVES));
+		runQueued(scenario, null);
+		Issue issue = openSequenceIssue(scenario.getId());
+		Position all = positionWithText(issue, MERGE_ALL);
+		Scenario other = newScenario(List.of());
+		setSteps(other, List.of(stepNamed(scenario, SYSTEM_SHOWS)));
+
+		assertThrows(EntityValidationException.class,
+				() -> resolve(issue, all, null, projectUser()));
+		assertEquals(List.of(HOST_STARTS, HOST_SHARES, SYSTEM_SHOWS, SYSTEM_SAVES),
+				stepNames(scenario));
+	}
+
+	@Test
+	void aReRunKeepsTheSameMergeAllPosition() throws Exception {
+		Scenario scenario = newScenario(List.of(HOST_STARTS, HOST_SHARES, SYSTEM_SHOWS,
+				SYSTEM_SAVES));
+		runQueued(scenario, null);
+		Long first = positionWithText(openSequenceIssue(scenario.getId()), MERGE_ALL).getId();
+
+		runPostEdit(scenario);
+
+		Issue issue = openSequenceIssue(scenario.getId());
+		Position again = positionWithText(issue, MERGE_ALL);
+		assertEquals(first, again.getId());
+		assertEquals(4, issue.getPositions().size());
+		assertEquals(2, dto(again).merges().size());
+	}
+
+	/** The position as the API returns it. */
+	private PositionDto dto(Position position) {
+		return inTransaction(() -> AnnotationCommandRegistrar.toPositionDto(
+				getAnnotationRepository().get(position)));
 	}
 
 	private java.util.Set<String> positionTexts(Issue issue) {

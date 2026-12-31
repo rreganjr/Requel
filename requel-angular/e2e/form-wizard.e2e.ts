@@ -10,6 +10,7 @@ import {
   GoalFixture,
   ActorFixture,
   StoryFixture,
+  itemIdFromUrl,
 } from './fixtures/api-helper';
 import { GoalListPage, GoalEditorPage } from './pages/GoalEditorPage';
 import { StoryListPage, StoryEditorPage } from './pages/StoryEditorPage';
@@ -87,18 +88,10 @@ test.afterEach(async ({ request }) => {
   }
 });
 
-/** Pull the created entity's id out of the URL after the wizard finishes. */
-function idFromUrl(url: string, segment: string): number {
-  const match = url.match(new RegExp(`/${segment}/(\\d+)`));
-  if (!match) {
-    throw new Error(`No ${segment} id in URL: ${url}`);
-  }
-  return parseInt(match[1], 10);
-}
-
 test.describe('Goal create wizard', () => {
   test('walks all three steps, adding a tag-free relation before the first manual save', async ({
     adminContext,
+    request,
   }) => {
     const goalName = `e2e-wizard-goal-${Date.now()}`;
     const page = await adminContext.newPage();
@@ -137,10 +130,10 @@ test.describe('Goal create wizard', () => {
     await editor.expectRelationInTable(relationTargetGoal!.name);
 
     await wizard.expectContinueLabel('Done');
-    await wizard.finish(/\/goals\/\d+/);
+    await wizard.finish(/\/goals\/[A-Z]{2}-\w{6}/);
 
     goalToCleanup = {
-      id: idFromUrl(page.url(), 'goals'),
+      id: await itemIdFromUrl(request, page.url()),
       version: 0,
       name: goalName,
       projectName: PROJECT_NAME,
@@ -150,6 +143,7 @@ test.describe('Goal create wizard', () => {
     // relation that used to require a second visit.
     await editor.expectNameValue(goalName);
     await editor.expectDescriptionValue('Created through the wizard');
+    await editor.openTab('related');
     await editor.expectRelationInTable(relationTargetGoal!.name);
 
     await listPage.goto(PROJECT_NAME);
@@ -158,7 +152,7 @@ test.describe('Goal create wizard', () => {
     await page.close();
   });
 
-  test('stepping back to Details and committing again does not 409', async ({ adminContext }) => {
+  test('stepping back to Details and committing again does not 409', async ({ adminContext, request }) => {
     // The regression the version contract exists for: the create-time version is spent
     // once the goal is saved, so a second commit must send the refreshed one.
     const goalName = `e2e-wizard-goal-revisit-${Date.now()}`;
@@ -197,10 +191,10 @@ test.describe('Goal create wizard', () => {
     await wizard.expectActiveStep('tags');
 
     await wizard.skipToStep('relations');
-    await wizard.finish(/\/goals\/\d+/);
+    await wizard.finish(/\/goals\/[A-Z]{2}-\w{6}/);
 
     goalToCleanup = {
-      id: idFromUrl(page.url(), 'goals'),
+      id: await itemIdFromUrl(request, page.url()),
       version: 0,
       name: revisedName,
       projectName: PROJECT_NAME,
@@ -213,6 +207,7 @@ test.describe('Goal create wizard', () => {
 
   test('cancel on an optional step leaves the already-created goal intact', async ({
     adminContext,
+    request,
   }) => {
     // Documented consequence of commit-on-step-1: abandoning the wizard after Details
     // leaves a saved, valid, named goal rather than nothing.
@@ -233,7 +228,7 @@ test.describe('Goal create wizard', () => {
     await listPage.expectGoalInTable(goalName);
     await listPage.clickGoal(goalName);
     goalToCleanup = {
-      id: idFromUrl(page.url(), 'goals'),
+      id: await itemIdFromUrl(request, page.url()),
       version: 0,
       name: goalName,
       projectName: PROJECT_NAME,
@@ -274,6 +269,7 @@ test.describe('Goal create wizard', () => {
 test.describe('Story create wizard', () => {
   test('walks all three steps, attaching a goal and skipping the actors step', async ({
     adminContext,
+    request,
   }) => {
     const storyName = `e2e-wizard-story-${Date.now()}`;
     const page = await adminContext.newPage();
@@ -311,10 +307,10 @@ test.describe('Story create wizard', () => {
     // Step 3 — skip Additional Actors entirely.
     await wizard.skipToStep('actors');
     await wizard.expectContinueLabel('Done');
-    await wizard.finish(/\/stories\/\d+/);
+    await wizard.finish(/\/stories\/[A-Z]{2}-\w{6}/);
 
     storyToCleanup = {
-      id: idFromUrl(page.url(), 'stories'),
+      id: await itemIdFromUrl(request, page.url()),
       version: 0,
       name: storyName,
       projectName: PROJECT_NAME,
@@ -325,7 +321,10 @@ test.describe('Story create wizard', () => {
     await editor.expectTextValue('Created through the wizard');
     await editor.expectStoryTypeValue('Exception');
     await editor.expectPrimaryActorValue(actorFixture!.name);
+    await editor.openTab('traceability');
     await editor.expectGoalInTable(relationTargetGoal!.name);
+    await editor.openTab('actors');
+    await expect(page.getByTestId('story-primary-actor-row')).toContainText(actorFixture!.name);
     await editor.expectAdditionalActorNotInTable(actorFixture!.name);
 
     await listPage.goto(PROJECT_NAME);
@@ -334,7 +333,7 @@ test.describe('Story create wizard', () => {
     await page.close();
   });
 
-  test('stepping back to Details and committing again does not 409', async ({ adminContext }) => {
+  test('stepping back to Details and committing again does not 409', async ({ adminContext, request }) => {
     const storyName = `e2e-wizard-story-revisit-${Date.now()}`;
     const revisedName = `${storyName}-revised`;
     const page = await adminContext.newPage();
@@ -367,10 +366,10 @@ test.describe('Story create wizard', () => {
     await wizard.expectActiveStep('goals');
 
     await wizard.skipToStep('actors');
-    await wizard.finish(/\/stories\/\d+/);
+    await wizard.finish(/\/stories\/[A-Z]{2}-\w{6}/);
 
     storyToCleanup = {
-      id: idFromUrl(page.url(), 'stories'),
+      id: await itemIdFromUrl(request, page.url()),
       version: 0,
       name: revisedName,
       projectName: PROJECT_NAME,
@@ -453,7 +452,7 @@ test.describe('Edit forms after the migration', () => {
     await editor.fillName(storyName);
     await editor.save();
     storyToCleanup = {
-      id: idFromUrl(page.url(), 'stories'),
+      id: await itemIdFromUrl(request, page.url()),
       version: 0,
       name: storyName,
       projectName: PROJECT_NAME,

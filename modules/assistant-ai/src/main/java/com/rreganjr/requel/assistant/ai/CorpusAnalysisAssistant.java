@@ -49,6 +49,7 @@ import com.rreganjr.requel.assistant.core.corpus.CorpusCandidateFinder;
 import com.rreganjr.requel.assistant.core.corpus.CorpusCandidateFinder.ScoredPair;
 import com.rreganjr.requel.assistant.core.corpus.CorpusCandidateFinder.Settings;
 import com.rreganjr.requel.assistant.core.corpus.CorpusFinderAssistant;
+import com.rreganjr.requel.assistant.core.corpus.CorpusCandidateFinder.Member;
 import com.rreganjr.requel.assistant.core.corpus.CorpusMembers;
 import com.rreganjr.requel.assistant.core.corpus.CorpusMembers.CorpusSet;
 import com.rreganjr.requel.assistant.core.corpus.CorpusPack;
@@ -76,6 +77,8 @@ import com.rreganjr.requel.project.UseCase;
  * <ul>
  * <li>A set whose index is over {@code requel.ai.corpus.max-input-chars} is refused: the run
  * fails with the overflow named, and nothing is analysed or cleaned up.</li>
+ * <li>What a finding says calls its items by name, whatever the model called them ({@link ItemNames}).
+ * </li>
  * <li>A participant outside the set is dropped and counted; a finding left with fewer than two is
  * dropped. Evidence is checked against the participants' text as sent.</li>
  * <li>Findings with the same type and participants are merged, so a relationship is raised once.
@@ -162,7 +165,7 @@ public class CorpusAnalysisAssistant
 		}
 		Project project = projectOf(target);
 		if (project == null || runtime.corpusPackBuilder == null) {
-			throw new AssistantException("A corpus analysis runs on a project, a goal or a use case"
+			throw new AssistantException("A consistency review runs on a project, a goal or a use case"
 					+ (runtime.corpusPackBuilder == null ? " (no corpus pack builder)" : ""));
 		}
 		CorpusMembers.SetKind kind = CorpusMembers.SetKind.of(target);
@@ -180,7 +183,7 @@ public class CorpusAnalysisAssistant
 		Built built;
 		try {
 			built = runtime.corpusPackBuilder.build(set, kind.name(), root,
-					label(root), project.getId(), candidates, limits.getMaxInputChars(),
+					label(set, root), project.getId(), candidates, limits.getMaxInputChars(),
 					limits.getIndexTextChars());
 		} catch (CorpusTooLargeException e) {
 			throw new AssistantException(e.getMessage(), e);
@@ -209,7 +212,7 @@ public class CorpusAnalysisAssistant
 			} catch (AiAnalysisException e) {
 				log.warn("Corpus analysis {} failed for run {}: {}", definition.key(),
 						context.runId(), e.getMessage(), e);
-				throw new AssistantException("AI corpus analysis failed: " + e.getMessage(), e);
+				throw new AssistantException("AI consistency review failed: " + e.getMessage(), e);
 			}
 			base.persistUsage(context.runId(), response.usage());
 			return List.of(map(context, set, pack, sentText, candidates, response));
@@ -219,14 +222,19 @@ public class CorpusAnalysisAssistant
 	AssistantResult map(AssistantContext context, CorpusSet set, CorpusPack pack,
 			Map<EntityRef, String> sentText, List<ScoredPair> candidates,
 			AiAnalysisResponse response) {
+		ItemNames names = new ItemNames(set.members());
 		AssistantResult.Builder result = AssistantResult.builder().assistantId(assistantId())
-				.runId(context.runId()).summary(summary(response.summary(), pack.notes()));
+				.runId(context.runId())
+				.summary(summary(names.in(response.summary()), pack.notes()));
 		if (response.messages() != null) {
 			response.messages().forEach(result::message);
 		}
 		Map<String, EntityRef> members = new HashMap<>();
-		for (CorpusMembersRef member : CorpusMembersRef.of(set)) {
-			members.put(member.ref(), member.entityRef());
+		for (Member member : set.members()) {
+			members.put(CorpusPackBuilder.ref(member), member.ref());
+			if (member.key() != null) {
+				members.put(member.key(), member.ref()); // a model that leaves the type out
+			}
 		}
 		int unresolved = 0;
 		int unverified = 0;
@@ -247,7 +255,8 @@ public class CorpusAnalysisAssistant
 					}
 				}
 			}
-			String text = DefinitionExecutorAssistant.boundedText(finding.suggestedIssueText());
+			String text = DefinitionExecutorAssistant
+					.boundedText(names.in(finding.suggestedIssueText()));
 			if (participants.size() < 2 || text == null) {
 				dropped++;
 				continue;
@@ -279,7 +288,7 @@ public class CorpusAnalysisAssistant
 			actions.forEach(result::annotationAction);
 			String issueKey = actions.get(0).actionKey();
 			for (String position : finding.suggestedPositions()) {
-				String positionText = DefinitionExecutorAssistant.boundedText(position);
+				String positionText = DefinitionExecutorAssistant.boundedText(names.in(position));
 				if (positionText != null) {
 					result.annotationAction(new AnnotationAction(
 							issueKey + ":pos:" + DefinitionExecutorAssistant.hash(positionText),
@@ -305,7 +314,7 @@ public class CorpusAnalysisAssistant
 		if (pack.notes().partial()) {
 			result.message(AssistantMessage.warning("Sent " + pack.notes().candidatesSent() + " of "
 					+ pack.notes().candidatesFound() + " candidate pairs; the rest were not"
-					+ " analysed (requel.ai.corpus.max-input-chars)"));
+					+ " reviewed (requel.ai.corpus.max-input-chars)"));
 		}
 		if (unresolved + dropped > 0) {
 			result.message(AssistantMessage.warning(unresolved + " participant(s) not in the set; "
@@ -372,16 +381,17 @@ public class CorpusAnalysisAssistant
 				.path("properties").path("participants").path("items");
 		if (items instanceof ObjectNode node) {
 			ArrayNode values = node.putArray("enum");
-			for (String ref : set.scope()) {
-				values.add(ref);
+			for (Member member : set.members()) {
+				values.add(CorpusPackBuilder.ref(member));
 			}
 		}
 		return schema;
 	}
 
-	private static String label(EntityRef root) {
-		return ("UseCase".equals(root.entityType()) ? "Use case" : root.entityType()) + " "
-				+ root.entityId();
+	/** How a refusal names the set: {@code this project}, or {@code Goal "Two-week loans"}. */
+	private static String label(CorpusSet set, EntityRef root) {
+		Member member = set.member(root);
+		return member == null ? "this project" : RelationshipFindings.label(root, member.name());
 	}
 
 	private static Project projectOf(Object target) {
@@ -391,16 +401,5 @@ public class CorpusAnalysisAssistant
 		ProjectOrDomain owner = target instanceof Goal goal ? goal.getProjectOrDomain()
 				: target instanceof UseCase useCase ? useCase.getProjectOrDomain() : null;
 		return owner instanceof Project project ? project : null;
-	}
-
-	/** A member's {@code Type:id} and its reference. */
-	private record CorpusMembersRef(String ref, EntityRef entityRef) {
-		static List<CorpusMembersRef> of(CorpusSet set) {
-			List<CorpusMembersRef> refs = new ArrayList<>();
-			for (var member : set.members()) {
-				refs.add(new CorpusMembersRef(CorpusPackBuilder.ref(member.ref()), member.ref()));
-			}
-			return refs;
-		}
 	}
 }

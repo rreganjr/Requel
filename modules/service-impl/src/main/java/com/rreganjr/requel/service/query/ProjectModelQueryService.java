@@ -241,7 +241,8 @@ public class ProjectModelQueryService {
 		ActorModel actor(Actor a) {
 			count("actors", a.getName(), a.getText());
 			return new ActorModel(a.getId(), ProjectQueryController.keyOf(a), a.getName(),
-					a.getText(), tags(a), refs(a.getGoals()));
+					a.getText(), tags(a), refs(a.getGoals()),
+					a.getKind() == com.rreganjr.requel.project.ActorKind.SYSTEM ? a.getKind().name() : null);
 		}
 
 		StoryModel story(Story s) {

@@ -18,10 +18,11 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
-import { InputText } from 'primeng/inputtext';
-import { IconField } from 'primeng/iconfield';
-import { InputIcon } from 'primeng/inputicon';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { IconField } from '@openng/optimus-ui/iconfield';
+import { InputIcon } from '@openng/optimus-ui/inputicon';
 import { PageHeaderComponent } from './page-header';
 import { AppCardComponent } from './app-card';
 
@@ -29,18 +30,23 @@ import { AppCardComponent } from './app-card';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-list-page',
   standalone: true,
-  host: { '[class.lp-fill]': 'fill' },
-  imports: [PageHeaderComponent, InputText, IconField, InputIcon, AppCardComponent],
+  host: { '[class.lp-fill]': 'fill', '[class.lp-open]': "layout === 'open'" },
+  imports: [NgTemplateOutlet, PageHeaderComponent, InputText, IconField, InputIcon, AppCardComponent],
   template: `
     <div class="list-page-wrap">
-      <div class="page-header">
-        <app-page-header [title]="title" [eyebrow]="eyebrow" />
-        <div class="page-actions">
+      <ng-content select="[before]" />
+      <div class="page-header rq-row rq-between rq-gap-4">
+        <div>
+          <app-page-header [title]="title" [eyebrow]="eyebrow" />
+          @if (description) { <p class="rq-lead">{{ description }}</p> }
+          <ng-content select="[summary]" />
+        </div>
+        <div class="page-actions rq-row">
           <ng-content select="[actions]" />
         </div>
       </div>
       @if (showSearch) {
-        <div class="list-toolbar">
+        <div class="list-toolbar rq-row">
           <p-iconfield>
             <p-inputicon styleClass="pi pi-search" />
             <input pInputText [value]="searchText" [placeholder]="searchPlaceholder"
@@ -49,7 +55,12 @@ import { AppCardComponent } from './app-card';
           </p-iconfield>
         </div>
       }
-      <app-card [fill]="fill"><ng-content /></app-card>
+      @if (layout === 'open') {
+        <ng-container [ngTemplateOutlet]="body" />
+      } @else {
+        <app-card [fill]="fill"><ng-container [ngTemplateOutlet]="body" /></app-card>
+      }
+      <ng-template #body><ng-content /></ng-template>
     </div>
   `,
   // Compact, consistent list-page toolbar (issue #127): the title/actions row
@@ -57,14 +68,14 @@ import { AppCardComponent } from './app-card';
   // action placement match across migrated list pages (Goals, Stories, …).
   styles: [`
     .page-header {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: var(--rq-space-4); margin-bottom: var(--rq-space-4);
-    }
-    .page-actions { display: flex; align-items: center; gap: var(--rq-space-2); }
-    .list-toolbar {
-      display: flex; align-items: center; gap: var(--rq-space-2);
       margin-bottom: var(--rq-space-4);
     }
+    .list-toolbar {
+      margin-bottom: var(--rq-space-4);
+    }
+    /* #632: the project pages' layout, with a large title and the content on the page itself. */
+    :host.lp-open .page-header { flex-wrap: wrap; margin-bottom: var(--rq-space-6); }
+    :host.lp-open .page-actions { flex-wrap: wrap; }
     /* Fill mode (#221): page + wrap flex-column so the card can claim height. */
     :host.lp-fill { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
     :host.lp-fill .list-page-wrap { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
@@ -74,6 +85,14 @@ export class ListPageComponent {
   @Input() title = '';
   /** Optional context line (project name / artifact type) shown above the title. */
   @Input() eyebrow = '';
+  /** A line or two under the title (#632). */
+  @Input() description = '';
+  /**
+   * #632: `open` is the layout the project lists and project search share: a large title with the
+   * view switch and the main action beside it, and the content straight on the page rather than in
+   * one card. A `[before]` slot takes a link above the title, and `[summary]` a line of facts under it.
+   */
+  @Input() layout: 'card' | 'open' = 'card';
   @Input() showSearch = true;
   /**
    * Opt-in fill mode (#221): make the page a bounded-height flex column so the

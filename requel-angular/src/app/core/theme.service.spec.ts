@@ -3,10 +3,10 @@ import { TestBed } from '@angular/core/testing';
 import { ThemeService } from './theme.service';
 
 // Keep the service's updatePrimaryPalette call a no-op so tests don't mutate the
-// global PrimeNG theme. Tests assert observable outcomes (signals + persistence),
+// global Optimus UI theme. Tests assert observable outcomes (signals + persistence),
 // NOT this mock - under the full suite another spec can load the real module into
 // the cache, so the service's call may not hit this file's mock.
-vi.mock('@primeuix/themes', () => ({
+vi.mock('@openng/optimus-ui-themes', () => ({
   updatePrimaryPalette: vi.fn(() => ({})),
   definePreset: vi.fn(() => ({})),
 }));

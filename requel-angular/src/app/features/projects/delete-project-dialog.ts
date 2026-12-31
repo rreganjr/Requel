@@ -20,11 +20,12 @@
  */
 import { Component, EventEmitter, Input, Output, signal, computed, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
-import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { CheckboxModule } from '@openng/optimus-ui/checkbox';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ProjectService } from '../../core/project.service';
+import { saveProjectXml } from '../../core/download';
 import { CommandService, refusalMessage } from '../../core/command.service';
 
 /** The minimal project identity the delete flow needs: a name to target and a version to lock on. */
@@ -61,15 +62,15 @@ export interface DeleteProjectTarget {
               [style]="{ width: '32rem' }" appendTo="body"
               header="Delete project" data-testid="delete-project-dialog">
       @if (project) {
-        <div class="dpd-body">
+        <div class="rq-stack rq-gap-4">
           <p class="dpd-warning" data-testid="delete-project-warning">
             <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-            Deleting <strong>{{ project.name }}</strong> permanently removes the project and
-            <strong>all</strong> of its goals, stories, actors, scenarios, use cases, glossary terms,
-            reports, and stakeholders. This cannot be undone.
+            <span>Deleting <strong>{{ project.name }}</strong> permanently removes the project and
+              <strong>all</strong> of its goals, stories, actors, scenarios, use cases, glossary terms,
+              reports, and stakeholders. This cannot be undone.</span>
           </p>
 
-          <div class="dpd-backup">
+          <div class="rq-row">
             <p-checkbox [binary]="true" inputId="dpd-export-first"
                         [ngModel]="exportFirst()" (ngModelChange)="onExportFirstChange($event)"
                         [disabled]="deleting()" data-testid="delete-project-export-first" />
@@ -78,7 +79,7 @@ export interface DeleteProjectTarget {
 
           @if (exportFirst()) {
             @if (exported()) {
-              <p class="dpd-exported" data-testid="delete-project-exported">
+              <p class="dpd-exported rq-row rq-quiet" data-testid="delete-project-exported">
                 <i class="pi pi-check-circle" aria-hidden="true"></i>
                 Backup downloaded — {{ project.name }}.xml
               </p>
@@ -93,7 +94,7 @@ export interface DeleteProjectTarget {
 
           <app-submit-error [message]="errorMessage()" testid="delete-project-error" />
 
-          <div class="dpd-actions">
+          <div class="dpd-actions rq-row rq-end">
             <p-button label="Cancel" [text]="true" severity="secondary"
                       [disabled]="deleting()" data-testid="delete-project-cancel"
                       (onClick)="onCancel()" />
@@ -108,19 +109,16 @@ export interface DeleteProjectTarget {
   `,
   styles: [`
     :host { display: block; }
-    .dpd-body { display: flex; flex-direction: column; gap: var(--rq-space-4); }
     .dpd-warning {
       margin: 0; display: flex; gap: var(--rq-space-2); align-items: flex-start;
       color: var(--p-text-color);
     }
     .dpd-warning .pi { color: var(--rq-tag-danger-fg); margin-top: 0.15rem; flex: 0 0 auto; }
-    .dpd-backup { display: flex; align-items: center; gap: var(--rq-space-2); }
     .dpd-exported {
-      margin: 0; display: flex; align-items: center; gap: var(--rq-space-2);
-      color: var(--p-text-secondary-color);
+      margin: 0;
     }
     .dpd-exported .pi { color: var(--rq-tag-success-fg); }
-    .dpd-actions { display: flex; justify-content: flex-end; gap: var(--rq-space-2); margin-top: var(--rq-space-2); }
+    .dpd-actions { margin-top: var(--rq-space-2); }
   `]
 })
 export class DeleteProjectDialogComponent {
@@ -177,7 +175,7 @@ export class DeleteProjectDialogComponent {
     this.errorMessage.set(null);
     try {
       const blob = await this.projectService.downloadProjectXml(this.project.name);
-      this.saveBlob(blob, `${this.project.name}.xml`);
+      saveProjectXml(blob, this.project.name);
       this.exported.set(true);
     } catch (err: unknown) {
       this.errorMessage.set(err instanceof Error ? err.message : 'Could not download the backup.');
@@ -215,7 +213,7 @@ export class DeleteProjectDialogComponent {
   }
 
   onVisibleChange(value: boolean): void {
-    // PrimeNG emits false on Esc / mask / close-icon. Ignore any close while a
+    // Optimus UI emits false on Esc / mask / close-icon. Ignore any close while a
     // delete is in flight so the operation can finish deterministically.
     if (!value && this.deleting()) return;
     this._visible = value;
@@ -233,20 +231,5 @@ export class DeleteProjectDialogComponent {
     this.exported.set(false);
     this.deleting.set(false);
     this.errorMessage.set(null);
-  }
-
-  private saveBlob(blob: Blob, filename: string): void {
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    anchor.rel = 'noopener';
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    // Revoke on a delay, never synchronously: a same-tick revoke can cancel the
-    // in-flight blob download in Chromium (and Playwright then never sees the
-    // download start), so give the browser time to consume the object URL first.
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
 }

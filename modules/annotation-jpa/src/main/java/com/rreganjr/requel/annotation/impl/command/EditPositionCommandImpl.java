@@ -36,6 +36,7 @@ import com.rreganjr.requel.annotation.Position;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.annotation.command.EditPositionCommand;
 import com.rreganjr.requel.annotation.impl.PositionImpl;
+import com.rreganjr.requel.annotation.impl.PositionTypes;
 import com.rreganjr.platform.identity.User;
 
 /**
@@ -117,8 +118,7 @@ public class EditPositionCommandImpl extends AbstractEditCommand implements Edit
 			// point — dropping it left `position` null on the found path, and the add below
 			// then threw a NullPointerException (issue #281).
 			if (issue != null) {
-				List<Position> matches = getAnnotationRepository()
-						.findPositions(issue.getGroupingObject(), getText());
+				List<Position> matches = sameAnswers(issue.getGroupingObject(), issue);
 				if (matches.isEmpty()) {
 					position = getRepository().persist(new PositionImpl(getText(), editedBy));
 				} else if (matches.size() == 1) {
@@ -153,6 +153,26 @@ public class EditPositionCommandImpl extends AbstractEditCommand implements Edit
 	}
 
 	/**
+	 * The positions with this text that an answer someone writes can be, lowest id first: the one the
+	 * issue has already, whatever it does, or else the plain ones of the project. Not an option of
+	 * another issue (#703): several domain questions have a "Yes", and each adds its own
+	 * requirements. Reusing one of those, or merging them, gave one question the "Yes" of another.
+	 */
+	private List<Position> sameAnswers(Object groupingObject, Issue issue) {
+		List<Position> matches = getAnnotationRepository().findPositions(groupingObject, getText());
+		if (issue != null) {
+			for (Position match : matches) {
+				if (!PositionTypes.isExactly(PositionImpl.class, match) && issue.getPositions().stream()
+						.anyMatch(position -> match.getId().equals(position.getId()))) {
+					return List.of(match);
+				}
+			}
+		}
+		return matches.stream().filter(match -> PositionTypes.isExactly(PositionImpl.class, match))
+				.toList();
+	}
+
+	/**
 	 * #284: renaming a position onto another's text is one of the two ways duplicates are created
 	 * — this branch had no uniqueness check at all. Refuse it, and name the position that already
 	 * holds the text so the caller can act on it.
@@ -161,18 +181,14 @@ public class EditPositionCommandImpl extends AbstractEditCommand implements Edit
 		if (getText().equals(position.getText())) {
 			return;
 		}
-		Object groupingObject = null;
-		if (issue != null) {
-			groupingObject = issue.getGroupingObject();
-		} else if (!position.getIssues().isEmpty()) {
-			groupingObject = position.getIssues().iterator().next().getGroupingObject();
-		}
+		Issue on = issue != null || position.getIssues().isEmpty() ? issue
+				: position.getIssues().iterator().next();
+		Object groupingObject = on == null ? null : on.getGroupingObject();
 		if (groupingObject == null) {
 			// Nothing to be unique within.
 			return;
 		}
-		for (Position existing : getAnnotationRepository().findPositions(groupingObject,
-				getText())) {
+		for (Position existing : sameAnswers(groupingObject, on)) {
 			if (!existing.getId().equals(position.getId())) {
 				throw EntityException.uniquenessConflict(null,
 						"The text conflicts with an existing Position: position "

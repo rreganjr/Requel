@@ -25,6 +25,7 @@ package com.rreganjr.requel.service.api.dto;
  * finding about a relationship).
  *
  * @param type the entity type, e.g. {@code Goal}, {@code UseCase}
+ * @param entityKey #648: the key it is cited and linked by; null for a type without one
  */
-public record AnnotationSubjectDto(String type, Long id, String name) {
+public record AnnotationSubjectDto(String type, Long id, String name, String entityKey) {
 }

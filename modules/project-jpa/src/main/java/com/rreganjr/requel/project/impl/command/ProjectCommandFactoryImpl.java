@@ -58,6 +58,7 @@ import com.rreganjr.requel.project.command.DeleteStoryCommand;
 import com.rreganjr.requel.project.command.DeleteUseCaseCommand;
 import com.rreganjr.requel.project.command.EditActorCommand;
 import com.rreganjr.requel.project.command.EditAddActorToProjectPositionCommand;
+import com.rreganjr.requel.project.command.EditMergeAllStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditMergeStepsPositionCommand;
 import com.rreganjr.requel.project.command.EditSetStepActorPositionCommand;
 import com.rreganjr.requel.project.command.EditAddActorToUseCasePositionCommand;
@@ -355,6 +356,12 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	}
 
 	@Override
+	public EditMergeAllStepsPositionCommand newEditMergeAllStepsPositionCommand() {
+		return (EditMergeAllStepsPositionCommand) getCreationStrategy().newInstance(
+				EditMergeAllStepsPositionCommandImpl.class);
+	}
+
+	@Override
 	public EditSetStepActorPositionCommand newEditSetStepActorPositionCommand() {
 		return (EditSetStepActorPositionCommand) getCreationStrategy().newInstance(
 				EditSetStepActorPositionCommandImpl.class);
@@ -444,6 +451,12 @@ public class ProjectCommandFactoryImpl extends AbstractCommandFactory implements
 	public com.rreganjr.requel.project.command.RestoreBaselineCommand newRestoreBaselineCommand() {
 		return (com.rreganjr.requel.project.command.RestoreBaselineCommand) getCreationStrategy()
 				.newInstance(RestoreBaselineCommandImpl.class);
+	}
+
+	@Override
+	public com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand newRestoreBaselineOverProjectCommand() {
+		return (com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand) getCreationStrategy()
+				.newInstance(RestoreBaselineOverProjectCommandImpl.class);
 	}
 
 	@Override

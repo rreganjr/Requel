@@ -145,6 +145,17 @@ class RequirementsDigestTest {
 				""");
 	}
 
+	/** #611: marked, so a proposal relates to the actor instead of proposing the system again. */
+	@Test
+	void marksAnActorThatIsASystem() {
+		Project project = mock(Project.class);
+		Actor payments = actor("Payment Provider", "AC-PAYPR1", "Takes the payments.");
+		when(payments.getKind()).thenReturn(com.rreganjr.requel.project.ActorKind.SYSTEM);
+		doReturn(Set.of(payments)).when(project).getActors();
+		assertThat(RequirementsDigest.render(project, Set.of()))
+				.contains("Payment Provider (system): Takes the payments.");
+	}
+
 	@Test
 	void saysNoneWhereThereIsNothing() {
 		Project project = project("Empty", null);

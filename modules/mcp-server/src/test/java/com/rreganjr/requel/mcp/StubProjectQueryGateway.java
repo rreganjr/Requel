@@ -47,7 +47,7 @@ class StubProjectQueryGateway implements QueryGateway {
 	@Override
 	public List<com.rreganjr.requel.service.api.dto.DomainSummaryDto> listDomains() {
 		return List.of(new com.rreganjr.requel.service.api.dto.DomainSummaryDto("web-application",
-				"Web Application", "A starter for a website", 2, 12, 4, false));
+				"Web Application", "A starter for a website", 2, 12, 4, false, 5, 2));
 	}
 
 	@Override
@@ -99,7 +99,7 @@ class StubProjectQueryGateway implements QueryGateway {
 			return List.of();
 		}
 		return List.of(new OpenIssueDto(5L, "What is the SLA?", true, "MEDIUM", "Goal", 10L,
-				"Improve login", null, false));
+				"Improve login", null, false, "GO-7Q2K9M"));
 	}
 
 	@Override
@@ -162,7 +162,7 @@ class StubProjectQueryGateway implements QueryGateway {
 	@Override
 	public List<com.rreganjr.requel.service.api.dto.BaselineDto> listBaselines(String projectName) {
 		return List.of(new com.rreganjr.requel.service.api.dto.BaselineDto(3L, "Signed off", "MANUAL",
-				"Ron", new java.util.Date(0), "abc123abc123", 900L));
+				"Ron", new java.util.Date(0), "abc123abc123", 900L, "ron", null));
 	}
 
 	@Override
@@ -196,7 +196,8 @@ class StubProjectQueryGateway implements QueryGateway {
 						new java.util.Date(0)),
 				null,
 				List.of(new com.rreganjr.requel.service.api.dto.BaselineDiffDto.EntityChangeDto("Goal", 10L,
-						"Improve login", "ADDED", List.of(), List.of(), List.of(), List.of(), null, null)),
+						"Improve login", "ADDED", List.of(), List.of(), List.of(), List.of(), null, null,
+						"GO-7Q2K9M")),
 				List.of());
 	}
 

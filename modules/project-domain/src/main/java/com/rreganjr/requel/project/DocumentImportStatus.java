@@ -22,7 +22,8 @@ package com.rreganjr.requel.project;
 
 /**
  * #503: where a document import stands. Sessions that are applied cleanly or discarded are
- * deleted, so {@code APPLIED} is only seen on one an apply left with a candidate to resolve.
+ * deleted, so {@code APPLIED} is only seen on one an apply left with a candidate to resolve. A
+ * session kept because candidates are still to review (#619) stays {@code READY}.
  */
 public enum DocumentImportStatus {
 	/** The AI provider is extracting candidates from the document. */

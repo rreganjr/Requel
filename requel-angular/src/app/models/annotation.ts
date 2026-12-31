@@ -33,7 +33,25 @@ export interface PositionDto {
   createdBy: string | null;
   positionType: string;
   arguments: ArgumentDto[];
+  /** #613: what a MergeAllStepsPosition does, in order; empty for every other type. */
+  merges?: { firstName: string; secondName: string; mergedName: string }[];
+  /** #647: what an AnswerDomainQuestionPosition does with the written answer; null for every other type. */
+  domainAnswer?: DomainAnswerDto | null;
 }
+
+/** #647: a written answer is always kept with its question; it can also fill a field of an item. */
+export interface DomainAnswerDto {
+  /** The field, or null when the answer is only kept. */
+  fills: DomainAnswerField | null;
+  /** The item it filled, while the project has it. */
+  item: { entityType: string; id: number; name: string; entityKey?: string | null } | null;
+}
+
+/** The name of a stakeholder without an account. */
+export type DomainAnswerField = 'STAKEHOLDER_NAME';
+
+/** The type of the position that answers a domain's open-text question. */
+export const ANSWER_POSITION = 'AnswerDomainQuestionPosition';
 
 export interface NoteDto {
   id: number;
@@ -55,6 +73,8 @@ export interface AnnotationSubjectDto {
   type: string;
   id: number;
   name: string | null;
+  /** #648: the entity's key, for the link to it. */
+  entityKey?: string | null;
 }
 
 /** Issue severity (#271). The server orders every issue list by it, HIGH first. */
@@ -125,4 +145,4 @@ export const STALE_LABEL = 'May no longer apply';
 
 /** Tooltip on the stale badge (#270). */
 export const STALE_TOOLTIP = 'An assistant raised this against text that has since changed, or a'
-  + ' later analysis no longer reports it. Re-run analysis, or resolve it if it no longer applies.';
+  + ' later analysis no longer reports it. Re-run the checks, or resolve it if it no longer applies.';

@@ -23,11 +23,21 @@ export interface UserPreferencesDto {
   sidebarProjectStaleness: string;
 }
 
+export const DEFAULT_PREFERENCES: UserPreferencesDto = {
+  sidebarProjectLimit: 10,
+  sidebarProjectStaleness: 'THREE_MONTHS',
+};
+
+/** #678: how long each staleness setting is; `ALWAYS`, and one this version doesn't know, has none. */
+export const STALENESS_MONTHS: Readonly<Record<string, number | undefined>> = {
+  ONE_MONTH: 1, THREE_MONTHS: 3, SIX_MONTHS: 6, NINE_MONTHS: 9, TWELVE_MONTHS: 12,
+};
+
 export const STALENESS_OPTIONS = [
-  { label: '1 Month', value: 'ONE_MONTH' },
-  { label: '3 Months', value: 'THREE_MONTHS' },
-  { label: '6 Months', value: 'SIX_MONTHS' },
-  { label: '9 Months', value: 'NINE_MONTHS' },
-  { label: '12 Months', value: 'TWELVE_MONTHS' },
-  { label: 'Always Show', value: 'ALWAYS' },
+  { label: '1 month', value: 'ONE_MONTH' },
+  { label: '3 months', value: 'THREE_MONTHS' },
+  { label: '6 months', value: 'SIX_MONTHS' },
+  { label: '9 months', value: 'NINE_MONTHS' },
+  { label: '12 months', value: 'TWELVE_MONTHS' },
+  { label: 'Always show', value: 'ALWAYS' },
 ];

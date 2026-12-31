@@ -41,6 +41,22 @@ export interface C4ViewDto {
   system: EntityReferenceDto;
   type: C4ViewType;
   title: string;
+  /** #621: the elements, actors and relationships the view shows. */
+  items: EntityReferenceDto[];
+}
+
+/** #621: something in a drawing that stands for one item of the model. */
+export interface C4NodeDto {
+  /** The class on a node or boundary, or a line's `data-id`; the server makes it up. */
+  marker: string;
+  shape: 'node' | 'boundary' | 'line';
+  item: EntityReferenceDto;
+}
+
+/** #621: a C4 view to select in: the Mermaid source as ever, and the drawing with its nodes. */
+export interface C4DrawingDto extends DiagramDto {
+  drawing: string;
+  nodes: C4NodeDto[];
 }
 
 /** #585: something Structurizr's inspections found, about an element or relationship. */

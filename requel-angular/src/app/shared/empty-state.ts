@@ -19,7 +19,7 @@
  *
  */
 import { Component, EventEmitter, Input, Output, ChangeDetectionStrategy } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
  * Shared empty state (issue #131, UI/UX review Finding 2.4). Replaces bare "No X
@@ -40,7 +40,7 @@ import { ButtonModule } from 'primeng/button';
  * API:
  * - `title` — short headline (e.g. "No goals yet").
  * - `message` — one-line guidance on what to do next.
- * - `icon` — optional PrimeNG icon name (e.g. "pi-flag"); omitted by default.
+ * - `icon` — optional Optimus UI icon name (e.g. "pi-flag"); omitted by default.
  * - `actionLabel` / `actionIcon` — the CTA button text/icon.
  * - `showAction` — host-provided permission gate for the CTA.
  * - `(action)` — emitted when the CTA is clicked.
@@ -51,11 +51,11 @@ import { ButtonModule } from 'primeng/button';
   standalone: true,
   imports: [ButtonModule],
   template: `
-    <div class="empty-state" [attr.data-testid]="testid">
+    <div class="empty-state rq-stack" [attr.data-testid]="testid">
       @if (icon) {
         <i class="empty-state__icon pi {{ icon }}" aria-hidden="true"></i>
       }
-      <p class="empty-state__title rq-section-title">{{ title }}</p>
+      <p class="empty-state__title rq-subheading">{{ title }}</p>
       @if (message) {
         <p class="empty-state__message rq-caption">{{ message }}</p>
       }
@@ -68,11 +68,10 @@ import { ButtonModule } from 'primeng/button';
   styles: [`
     :host { display: block; }
     .empty-state {
-      display: flex; flex-direction: column; align-items: center; text-align: center;
-      gap: var(--rq-space-2);
+      align-items: center; text-align: center;
       padding: var(--rq-space-8) var(--rq-space-4);
     }
-    .empty-state__icon { font-size: 1.75rem; color: var(--rq-text-muted-color); }
+    .empty-state__icon { font-size: var(--rq-icon-xl); color: var(--rq-text-muted-color); }
     .empty-state__title { margin: 0; }
     .empty-state__message { margin: 0; max-width: 32rem; }
     .empty-state p-button { margin-top: var(--rq-space-2); }
@@ -83,7 +82,7 @@ export class EmptyStateComponent {
   @Input() title = '';
   /** One-line guidance on what to do next. */
   @Input() message = '';
-  /** Optional PrimeNG icon name (e.g. "pi-flag"). */
+  /** Optional Optimus UI icon name (e.g. "pi-flag"). */
   @Input() icon = '';
   /** CTA button label; the button only renders when this is set and showAction is true. */
   @Input() actionLabel = '';

@@ -20,6 +20,9 @@
  */
 package com.rreganjr.requel.service.api.dto;
 
+import java.util.Date;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -48,9 +51,12 @@ public record ProjectDto(
         ReviewSummaryDto reviewSummary,
         // #584: the solution model's size, for the Model entry's count.
         int solutionElementCount,
-        int modelRelationshipCount
+        int modelRelationshipCount,
+        // #678: when anyone last changed the project through the API, or when it was created if
+        // nobody has. On the list and the single-project read; absent from a command's result.
+        @JsonFormat(shape = JsonFormat.Shape.STRING) Date lastActivityAt
 ) {
-    /** Without the model counts (#584). */
+    /** Without the model counts (#584) and the last activity (#678). */
     public ProjectDto(Long id, int version, String name, String description, String organizationName,
             String createdBy, String status, int stakeholderCount, int goalCount, int storyCount,
             int actorCount, int useCaseCount, int scenarioCount, int stepCount,
@@ -59,7 +65,7 @@ public record ProjectDto(
         this(id, version, name, description, organizationName, createdBy, status, stakeholderCount,
                 goalCount, storyCount, actorCount, useCaseCount, scenarioCount, stepCount,
                 glossaryTermCount, reportGeneratorCount, dictionaryWordCount, canDelete,
-                reviewSummary, 0, 0);
+                reviewSummary, 0, 0, null);
     }
 
     /** Without the review summary (#501): the project list and the builders that don't need it. */
@@ -70,7 +76,8 @@ public record ProjectDto(
             boolean canDelete) {
         this(id, version, name, description, organizationName, createdBy, status, stakeholderCount,
                 goalCount, storyCount, actorCount, useCaseCount, scenarioCount, stepCount,
-                glossaryTermCount, reportGeneratorCount, dictionaryWordCount, canDelete, null, 0, 0);
+                glossaryTermCount, reportGeneratorCount, dictionaryWordCount, canDelete, null, 0, 0,
+                null);
     }
 
 }

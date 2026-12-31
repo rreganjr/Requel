@@ -102,6 +102,17 @@ export class AuthService {
     }
   }
 
+  /**
+   * #641: the signed-in user's account was saved, here or by themselves as an administrator, so their name
+   * in the shell and what their permissions show follow without signing in again. Anyone else is ignored.
+   */
+  accountSaved(saved: UserDto | null | undefined): void {
+    if (saved && saved.username === this.user()?.username) {
+      localStorage.setItem(USER_KEY, JSON.stringify(saved));
+      this.user.set(saved);
+    }
+  }
+
   logout(): void {
     this.clearSession();
     this.router.navigate(['/login']);

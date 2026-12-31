@@ -18,9 +18,10 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Injectable } from '@angular/core';
+import { Injectable, Injector, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
+import { ArtifactNameService } from './artifact-name.service';
 
 /**
  * Sets the document title from each route's static `title` (#142), formatted as `"<title> · Requel"`.
@@ -28,6 +29,9 @@ import { RouterStateSnapshot, TitleStrategy } from '@angular/router';
  */
 @Injectable({ providedIn: 'root' })
 export class RequelTitleStrategy extends TitleStrategy {
+  /** The router needs this strategy to start, and the name service needs the router, so it is looked up later. */
+  private readonly injector = inject(Injector);
+
   constructor(private readonly title: Title) {
     super();
   }
@@ -35,7 +39,9 @@ export class RequelTitleStrategy extends TitleStrategy {
   override updateTitle(snapshot: RouterStateSnapshot): void {
     // Prefer an entity name resolved onto the deepest route (artifact editors,
     // via artifactNameResolver) over the static route title (#154).
-    const routeTitle = this.resolvedEntityName(snapshot) ?? this.buildTitle(snapshot);
+    // #625: and the name the page's editor has set since over that, which a tab of the page keeps.
+    const routeTitle = (snapshot.url ? this.injector.get(ArtifactNameService).nameFor(snapshot.url) : null)
+      ?? this.resolvedEntityName(snapshot) ?? this.buildTitle(snapshot);
     this.title.setTitle(routeTitle ? `${routeTitle} · Requel` : 'Requel');
   }
 

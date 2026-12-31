@@ -37,6 +37,7 @@ import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.ActorContainer;
+import com.rreganjr.requel.project.ActorKind;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
@@ -62,6 +63,7 @@ public class EditActorCommandImpl extends AbstractEditProjectOrDomainEntityComma
 	private Set<ActorContainer> addActorContainers;
 	private Actor actor;
 	private String text;
+	private ActorKind kind;
 
 	/**
 	 * @param assistantManager
@@ -123,6 +125,11 @@ public class EditActorCommandImpl extends AbstractEditProjectOrDomainEntityComma
 	}
 
 	@Override
+	public void setKind(ActorKind kind) {
+		this.kind = kind;
+	}
+
+	@Override
 	public void execute() {
 		User editedBy = getProjectRepository().get(getEditedBy());
 		Set<ActorContainer> containers = null;
@@ -155,18 +162,21 @@ public class EditActorCommandImpl extends AbstractEditProjectOrDomainEntityComma
 		}
 		projectOrDomain = getRepository().get(projectOrDomain);
 
-		// check for uniqueness
-		try {
-			Actor existing = getProjectRepository().findActorByProjectOrDomainAndName(
-					projectOrDomain, getName());
-			if (actorImpl == null) {
-				throw EntityException.uniquenessConflict(Actor.class, existing, FIELD_NAME,
-						EntityExceptionActionType.Creating);
-			} else if (!existing.equals(actorImpl)) {
-				throw EntityException.uniquenessConflict(Actor.class, existing, FIELD_NAME,
-						EntityExceptionActionType.Updating);
+		// Check for uniqueness. Skipped when no name was supplied: a null name means "leave it as it
+		// is", and the finder trims the name. EditGoalCommandImpl guards the same way (#251).
+		if ((getName() != null) && !getName().trim().isEmpty()) {
+			try {
+				Actor existing = getProjectRepository().findActorByProjectOrDomainAndName(
+						projectOrDomain, getName());
+				if (actorImpl == null) {
+					throw EntityException.uniquenessConflict(Actor.class, existing, FIELD_NAME,
+							EntityExceptionActionType.Creating);
+				} else if (!existing.equals(actorImpl)) {
+					throw EntityException.uniquenessConflict(Actor.class, existing, FIELD_NAME,
+							EntityExceptionActionType.Updating);
+				}
+			} catch (NoSuchEntityException e) {
 			}
-		} catch (NoSuchEntityException e) {
 		}
 
 		// Enforce the caller-supplied optimistic-lock version on update (issue #108).
@@ -190,6 +200,10 @@ public class EditActorCommandImpl extends AbstractEditProjectOrDomainEntityComma
 			if (getText() != null) {
 				actorImpl.setText(getText());
 			}
+		}
+
+		if (kind != null) {
+			actorImpl.setChosenKind(kind);
 		}
 
 		actorImpl.getReferers().add(projectOrDomain);

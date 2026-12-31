@@ -23,15 +23,22 @@ package com.rreganjr.requel.gateway.rest;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
+import com.rreganjr.requel.gateway.GatewayFile;
 import com.rreganjr.requel.gateway.GatewayRequest;
 import com.rreganjr.requel.gateway.GatewayResult;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Map;
+import org.springframework.core.io.AbstractResource;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
-
-import java.util.Map;
 
 /**
  * REST-backed {@link CommandGateway}: dispatches write commands to a running Requel via
@@ -68,13 +75,14 @@ public class RestCommandGateway implements CommandGateway {
     public GatewayResult execute(GatewayRequest request) throws GatewayException {
         String clientId = request.clientId() != null ? request.clientId() : DEFAULT_CLIENT_ID;
         Object input = request.input() != null ? request.input() : Map.of();
+        boolean withFile = request.file() != null;
 
         try {
             Object result = http.post()
                     .uri("/api/gateway/commands/{commandType}", request.commandType())
-                    .contentType(MediaType.APPLICATION_JSON)
+                    .contentType(withFile ? MediaType.MULTIPART_FORM_DATA : MediaType.APPLICATION_JSON)
                     .header("X-Requel-Client", clientId)
-                    .body(input)
+                    .body(withFile ? parts(input, request.file()) : input)
                     .retrieve()
                     .body(Object.class);
             return new GatewayResult(request.commandType(), result);
@@ -86,6 +94,36 @@ public class RestCommandGateway implements CommandGateway {
             throw new GatewayException(GatewayException.Kind.EXECUTION_ERROR,
                     "Failed to reach Requel: " + e.getMessage(), e);
         }
+    }
+
+    /** #649: the input as a JSON part, and the file. */
+    private static MultiValueMap<String, Object> parts(Object input, GatewayFile file) {
+        HttpHeaders json = new HttpHeaders();
+        json.setContentType(MediaType.APPLICATION_JSON);
+        MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
+        parts.add("input", new HttpEntity<>(input, json));
+        parts.add("file", new AbstractResource() {
+            @Override
+            public String getDescription() {
+                return file.name();
+            }
+
+            @Override
+            public String getFilename() {
+                return file.name();
+            }
+
+            @Override
+            public long contentLength() {
+                return file.size();
+            }
+
+            @Override
+            public InputStream getInputStream() throws IOException {
+                return file.content().open();
+            }
+        });
+        return parts;
     }
 
     /**
@@ -117,6 +155,14 @@ public class RestCommandGateway implements CommandGateway {
     }
 
     private static String fallbackMessage(RestClientResponseException e) {
+        try { // refused before it reached the gateway, such as a file over the server's limit
+            Object message = e.getResponseBodyAs(Map.class).get("message");
+            if (message instanceof String text && !text.isBlank()) {
+                return text;
+            }
+        } catch (RuntimeException ignored) {
+            // not JSON
+        }
         String body = e.getResponseBodyAsString();
         return (body != null && !body.isBlank()) ? body : e.getStatusText();
     }

@@ -23,15 +23,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { CheckboxModule } from 'primeng/checkbox';
-import { DialogModule } from 'primeng/dialog';
-import { SelectModule } from 'primeng/select';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { CheckboxModule } from '@openng/optimus-ui/checkbox';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { AppCardComponent } from '../../shared/app-card';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
@@ -55,10 +53,11 @@ import { ModelRelationshipDto } from '../../models/model-relationship';
 import {
   CHILD_KIND, hasTechnology, SOLUTION_ELEMENT_KIND_LABELS, SolutionElementDto, SolutionElementKind,
 } from '../../models/solution-element';
-import { allowedParents } from './model-rules';
+import { MoveElementDialogComponent } from './move-element-dialog';
 import { C4ViewsComponent } from './c4-views';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
+import { carriedListState, returnToList } from '../../shared/list-return';
 
 const KINDS: readonly SolutionElementKind[] = ['SYSTEM', 'CONTAINER', 'COMPONENT', 'MODULE'];
 
@@ -77,8 +76,8 @@ const STALE_VERSION_MESSAGE =
   standalone: true,
   imports: [AutoGrowDirective, EntityEditorComponent, EntityEditorBodyDirective, AppCardComponent, AppFieldComponent,
             AppFieldControlDirective, ReviewStatusComponent, AiReviewButtonComponent, TermsUsedComponent,
-            RouterLink, ReactiveFormsModule, FormsModule, ButtonModule, InputText, TextareaModule,
-            CheckboxModule, DialogModule, SelectModule, ConfirmDialogModule, C4ViewsComponent],
+            RouterLink, ReactiveFormsModule, ButtonModule, InputText, TextareaModule,
+            CheckboxModule, ConfirmDialogModule, C4ViewsComponent, MoveElementDialogComponent],
   providers: [ConfirmationService],
   template: `
     <div class="solution-element-editor" data-testid="element-editor">
@@ -107,20 +106,20 @@ const STALE_VERSION_MESSAGE =
         <ng-template rqEditorBody>
           <app-card>
             <dl class="placement">
-              <dt>Kind</dt>
-              <dd data-testid="element-kind">{{ kindLabel() }}</dd>
+              <dt class="rq-label">Kind</dt>
+              <dd class="rq-row" data-testid="element-kind">{{ kindLabel() }}</dd>
               @if (kind() !== 'SYSTEM') {
-                <dt>In</dt>
-                <dd>
+                <dt class="rq-label">In</dt>
+                <dd class="rq-row">
                   @if (parent(); as p) {
-                    <a class="entity-link" data-testid="element-parent"
-                       [routerLink]="['/projects', projectName, 'model', 'elements', p.id]">{{ p.name }}</a>
+                    <a class="rq-link" data-testid="element-parent"
+                       [state]="modelState" [routerLink]="['/projects', projectName, 'model', 'elements', p.entityKey ?? p.id]">{{ p.name }}</a>
                   } @else {
-                    <span class="muted" data-testid="element-parent">-</span>
+                    <span class="rq-quiet" data-testid="element-parent">-</span>
                   }
                   @if (!isNew() && canEdit()) {
                     <p-button label="Move to…" icon="pi pi-arrows-alt" size="small" [text]="true"
-                              data-testid="element-move" (onClick)="openMove()" />
+                              data-testid="element-move" (onClick)="moveDialog.open()" />
                   }
                 </dd>
               }
@@ -141,7 +140,7 @@ const STALE_VERSION_MESSAGE =
             }
 
             @if (kind() === 'SYSTEM') {
-              <div class="external-row">
+              <div class="external-row rq-row">
                 <p-checkbox [formControl]="form.controls.external" [binary]="true" inputId="external"
                             data-testid="element-external" />
                 <label for="external">External: a system the project uses but doesn't build</label>
@@ -155,7 +154,7 @@ const STALE_VERSION_MESSAGE =
             </app-field>
             <app-terms-used [projectName]="projectName" [name]="form.controls.name.value" [text]="form.controls.text.value" />
 
-            <div class="form-actions">
+            <div class="form-actions rq-row-wrap">
               @if (canEdit()) {
                 <p-button [label]="isNew() ? 'Create' : 'Save'" icon="pi pi-check" data-testid="element-save"
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
@@ -169,8 +168,8 @@ const STALE_VERSION_MESSAGE =
 
           @if (!isNew()) {
             <section class="section" data-testid="element-children">
-              <div class="section-header">
-                <h2 class="rq-section-title">Contains</h2>
+              <div class="section-header rq-row rq-between">
+                <h2 class="rq-subheading">Contains</h2>
                 @if (canEdit()) {
                   <p-button [label]="'Add ' + childLabel()" icon="pi pi-plus" size="small" [outlined]="true"
                             data-testid="element-add-child" (onClick)="onAddChild()" />
@@ -179,18 +178,18 @@ const STALE_VERSION_MESSAGE =
               @if (children().length) {
                 <ul class="plain-list">
                   @for (c of children(); track c.id) {
-                    <li><a class="entity-link" data-testid="element-child-link"
-                           [routerLink]="['/projects', projectName, 'model', 'elements', c.id]">{{ c.name }}</a></li>
+                    <li><a class="rq-link" data-testid="element-child-link"
+                           [state]="modelState" [routerLink]="['/projects', projectName, 'model', 'elements', c.entityKey ?? c.id]">{{ c.name }}</a></li>
                   }
                 </ul>
               } @else {
-                <p class="muted">Nothing inside it yet.</p>
+                <p class="rq-quiet">Nothing inside it yet.</p>
               }
             </section>
 
             <section class="section" data-testid="element-relationships">
-              <div class="section-header">
-                <h2 class="rq-section-title">Relationships</h2>
+              <div class="section-header rq-row rq-between">
+                <h2 class="rq-subheading">Relationships</h2>
                 @if (canEditRelationships()) {
                   <p-button label="New relationship from here" icon="pi pi-plus" size="small" [outlined]="true"
                             data-testid="element-new-relationship" (onClick)="onNewRelationship()" />
@@ -202,13 +201,13 @@ const STALE_VERSION_MESSAGE =
                 <ul class="plain-list">
                   @for (r of relationships(); track r.id) {
                     <li data-testid="element-relationship-row">
-                      <a class="entity-link" [routerLink]="['/projects', projectName, 'model', 'relationships', r.id]">{{ r.from.name }} → {{ r.to.name }}</a>
-                      @if (r.technology) { <span class="muted"> · {{ r.technology }}</span> }
+                      <a class="rq-link" [state]="modelState" [routerLink]="['/projects', projectName, 'model', 'relationships', r.entityKey ?? r.id]">{{ r.from.name }} → {{ r.to.name }}</a>
+                      @if (r.technology) { <span class="rq-quiet"> · {{ r.technology }}</span> }
                     </li>
                   }
                 </ul>
               } @else {
-                <p class="muted">No relationships at this element.</p>
+                <p class="rq-quiet">No relationships at this element.</p>
               }
             </section>
 
@@ -219,23 +218,8 @@ const STALE_VERSION_MESSAGE =
           }
         </ng-template>
         <ng-container ngProjectAs="[after]">
-          <p-dialog header="Move to…" [modal]="true" [(visible)]="moveVisible" [style]="{ width: '420px' }"
-                    data-testid="element-move-dialog">
-            @if (moveOptions().length) {
-              <label for="move-parent" class="move-label">New parent for {{ elementName() }}</label>
-              <p-select inputId="move-parent" [options]="moveOptions()" optionLabel="label" optionValue="value"
-                        [ngModel]="moveTarget()" (ngModelChange)="moveTarget.set($event)"
-                        placeholder="Choose a parent" appendTo="body" styleClass="move-select"
-                        data-testid="element-move-select" />
-            } @else {
-              <p class="muted" data-testid="element-move-none">There is nowhere else this element can go.</p>
-            }
-            <ng-template #footer>
-              <p-button label="Cancel" severity="secondary" [text]="true" (onClick)="moveVisible = false" />
-              <p-button label="Move" icon="pi pi-check" data-testid="element-move-confirm"
-                        [disabled]="moveTarget() == null || moving()" [loading]="moving()" (onClick)="onMove()" />
-            </ng-template>
-          </p-dialog>
+          <app-move-element-dialog #moveDialog [projectName]="projectName" [element]="element()" [elements]="allElements()"
+                                   (moved)="loadElement(false)" (refused)="showError($event)" />
           <p-confirmDialog />
         </ng-container>
       </app-entity-editor>
@@ -243,17 +227,13 @@ const STALE_VERSION_MESSAGE =
   `,
   styles: [`
     .placement { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0 0 1rem; max-width: 700px; }
-    .placement dt { font-weight: 600; }
-    .placement dd { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
-    .external-row { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0 1rem; }
-    .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .placement dd { margin: 0; }
+    .external-row { margin: 0.5rem 0 1rem; }
+    .form-actions { margin-top: 1rem; }
     .section { margin-top: 2rem; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .section-header { margin-bottom: 0.5rem; }
     .plain-list { margin: 0; padding-left: 1.25rem; }
     .plain-list li { margin: 0.25rem 0; }
-    .entity-link { color: var(--p-primary-color); text-decoration: underline; }
-    .muted { color: var(--p-text-muted-color); }
-    .move-label { display: block; margin-bottom: 0.5rem; }
   `]
 })
 export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
@@ -262,7 +242,7 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
   readonly isNew = signal(false);
   readonly kind = signal<SolutionElementKind>('SYSTEM');
   /** The parent: the loaded element's, or for a new one the element named by ?parentId. */
-  readonly parent = signal<{ id: number; name: string } | null>(null);
+  readonly parent = signal<{ id: number; name: string; entityKey?: string | null } | null>(null);
   readonly allElements = signal<SolutionElementDto[]>([]);
   readonly relationships = signal<ModelRelationshipDto[]>([]);
   readonly review = signal<ReviewDto | null>(null);
@@ -275,11 +255,8 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
   readonly updateAvailable = signal(false);
   readonly saving = signal(false);
   readonly submitted = signal(false);
-  readonly moving = signal(false);
-  readonly moveTarget = signal<number | null>(null);
   /** #585: bumped on every load, so the system's views follow its changes. */
   readonly viewsRefresh = signal(0);
-  moveVisible = false;
 
   readonly canEdit = computed(() => this.permissionService.canEdit('SolutionElement'));
   readonly canDelete = computed(() => this.permissionService.canDelete('SolutionElement'));
@@ -291,15 +268,6 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
   readonly showTechnology = computed(() => hasTechnology(this.kind()));
   readonly childLabel = computed(() => SOLUTION_ELEMENT_KIND_LABELS[CHILD_KIND[this.kind()]].toLowerCase());
   readonly children = computed(() => this.element()?.children ?? []);
-  /** The parents a move may pick, labelled with their kind. */
-  readonly moveOptions = computed(() => {
-    const e = this.element();
-    if (!e) return [];
-    return allowedParents(e, this.allElements()).map(p => ({
-      label: `${p.name} (${SOLUTION_ELEMENT_KIND_LABELS[p.kind]})`, value: p.id,
-    }));
-  });
-
   readonly nameMaxLength = ARTIFACT_NAME_MAX_LENGTH;
   readonly nameErrors = { required: 'An element needs a name.' };
   readonly form = new FormGroup({
@@ -312,8 +280,12 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
   });
 
   elementId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   version: number | null = null;
   projectName = '';
+  /** #621: where on the Model page this was opened from, kept while moving between its editors. */
+  protected readonly modelState = carriedListState();
   private sseBound = false;
 
   private readonly route = inject(ActivatedRoute);
@@ -358,18 +330,18 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
         if (this.kind() !== 'SYSTEM' && Number.isFinite(parentId) && parentId > 0) {
           await this.loadElements();
           const p = this.allElements().find(e => e.id === parentId);
-          if (p) this.parent.set({ id: p.id, name: p.name });
+          if (p) this.parent.set({ id: p.id, name: p.name, entityKey: p.entityKey });
         }
         return;
       }
       this.isNew.set(false);
-      const parsedId = routeId(idParam);
-      if (parsedId == null) {
+      this.pageRef = itemRef(idParam);
+      if (this.pageRef == null) {
         this.loading.set(false);
         this.notFound.set(true);
         return;
       }
-      this.elementId = parsedId;
+      this.elementId = typeof this.pageRef === 'number' ? this.pageRef : null;
       await this.permissionService.loadForProject(this.projectName);
       await this.loadElement();
     });
@@ -426,7 +398,7 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
     }
   }
 
-  private async loadElement(skeleton = true): Promise<void> {
+  protected async loadElement(skeleton = true): Promise<void> {
     if (skeleton) {
       this.loading.set(true);
       this.loadError.set(null);
@@ -434,14 +406,15 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
     }
     try {
       const [e, all, relationships] = await Promise.all([
-        this.elementService.getElement(this.projectName, this.elementId!),
+        this.elementService.getElement(this.projectName, this.elementId ?? this.pageRef!),
         this.elementService.listElements(this.projectName).catch(() => [] as SolutionElementDto[]),
         this.relationshipService.listRelationships(this.projectName).catch(() => [] as ModelRelationshipDto[]),
       ]);
+      this.elementId = e.id;
       this.element.set(e);
       this.version = e.version;
       this.kind.set(e.kind);
-      this.parent.set(e.parent?.id != null ? { id: e.parent.id, name: e.parent.name } : null);
+      this.parent.set(e.parent?.id != null ? { id: e.parent.id, name: e.parent.name, entityKey: e.parent.entityKey } : null);
       this.takeReview(e);
       this.allElements.set(all);
       this.viewsRefresh.update(n => n + 1);
@@ -483,7 +456,7 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
     });
   }
 
-  private showError(message: string | null): void {
+  protected showError(message: string | null): void {
     this.errorMessage.set(message);
     this.retryable.set(false);
   }
@@ -531,7 +504,8 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
       if (this.isNew()) {
         this.projectService.notifyTreeChanged();
         if (saved) {
-          this.router.navigate(['/projects', this.projectName, 'model', 'elements', saved.id], { replaceUrl: true });
+          this.router.navigate(['/projects', this.projectName, 'model', 'elements', saved.entityKey ?? saved.id],
+            { replaceUrl: true, state: this.modelState });
         }
         return;
       }
@@ -548,40 +522,9 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
     }
   }
 
-  openMove(): void {
-    this.moveTarget.set(null);
-    this.moveVisible = true;
-  }
-
-  async onMove(): Promise<void> {
-    const target = this.moveTarget();
-    if (target == null || this.elementId == null) return;
-    this.moving.set(true);
-    try {
-      const result = await this.commandService.execute('MoveSolutionElement', {
-        projectName: this.projectName,
-        solutionElementId: this.elementId,
-        parentId: target,
-      });
-      if (result.success) {
-        this.moveVisible = false;
-        const to = this.allElements().find(e => e.id === target)?.name ?? 'its new parent';
-        this.messageService.add({ severity: 'success', summary: 'Moved', detail: `Moved to ${to}.` });
-        this.announcer.announce(`${this.elementName()} moved to ${to}.`);
-        this.projectService.notifyTreeChanged();
-        await this.loadElement(false);
-      } else {
-        this.showError(refusalMessage(result, 'The move failed.'));
-        this.moveVisible = false;
-      }
-    } finally {
-      this.moving.set(false);
-    }
-  }
-
   onAddChild(): void {
     this.router.navigate(['/projects', this.projectName, 'model', 'elements', 'new'],
-      { queryParams: { kind: CHILD_KIND[this.kind()], parentId: this.elementId } });
+      { queryParams: { kind: CHILD_KIND[this.kind()], parentId: this.elementId }, state: this.modelState });
   }
 
   /** "New relationship from here", or #609 "to here": the form opens with that end chosen. */
@@ -589,7 +532,7 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
     this.router.navigate(['/projects', this.projectName, 'model', 'relationships', 'new'],
       { queryParams: end === 'from'
         ? { fromType: 'SolutionElement', fromId: this.elementId }
-        : { toType: 'SolutionElement', toId: this.elementId } });
+        : { toType: 'SolutionElement', toId: this.elementId }, state: this.modelState });
   }
 
   onDelete(): void {
@@ -604,7 +547,7 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
         if (result.success) {
           this.projectService.notifyTreeChanged();
           this.form.markAsPristine();
-          this.router.navigate(['/projects', this.projectName, 'model']);
+          returnToList(this.router, this.projectName, 'model');
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }
@@ -613,6 +556,6 @@ export class SolutionElementEditorComponent implements OnInit, OnDestroy, DirtyC
   }
 
   onBack(): void {
-    this.router.navigate(['/projects', this.projectName, 'model']);
+    returnToList(this.router, this.projectName, 'model');
   }
 }

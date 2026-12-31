@@ -11,9 +11,14 @@ export class SettingsPage {
     return this.page.getByTestId('settings-staleness');
   }
 
+  /**
+   * The sidebar reads the preferences as well (#678), and the page's own read, which fills the form, can be
+   * the later one. What is typed before that is lost, so this waits for both.
+   */
   async goto(): Promise<void> {
+    let reads = 0;
     await Promise.all([
-      this.page.waitForResponse(r => r.url().includes('/user-preferences') && r.status() === 200),
+      this.page.waitForResponse(r => r.url().includes('/user-preferences') && r.status() === 200 && ++reads === 2),
       this.page.goto('/settings'),
     ]);
   }
@@ -24,7 +29,7 @@ export class SettingsPage {
   async fillProjectLimit(limit: number): Promise<void> {
     const input = this.projectLimit();
     await input.click({ clickCount: 3 }); // select all current text
-    await input.pressSequentially(String(limit)); // PrimeNG responds to real key events
+    await input.pressSequentially(String(limit)); // Optimus UI responds to real key events
   }
 
   /**
@@ -76,6 +81,6 @@ export class SettingsPage {
   }
 
   async expectSuccessMessage(): Promise<void> {
-    await expect(this.page.locator('app-settings p-message')).toBeVisible();
+    await expect(this.page.getByText('Preferences saved.', { exact: true })).toBeVisible();
   }
 }

@@ -33,6 +33,7 @@ public class ReportGeneratorImportXmlMapper {
         return ReportGeneratorImportDraft.builder()
                 .externalId(xml.getId())
                 .createdByExternalId(xml.getCreatedBy())
+                .entityKey(xml.getEntityKey())
                 .name(xml.getName())
                 .text(xml.getText())
                 .builtinKey(xml.getBuiltin())

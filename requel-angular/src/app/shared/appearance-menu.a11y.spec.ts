@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { AppearanceMenuComponent } from './appearance-menu';
 import { expectNoAxeViolations, getOpenDialog } from './testing/a11y';
 
-vi.mock('@primeuix/themes', () => ({
+vi.mock('@openng/optimus-ui-themes', () => ({
   updatePrimaryPalette: vi.fn(() => ({})),
   definePreset: vi.fn(() => ({})),
 }));

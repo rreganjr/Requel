@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { BaseListPage } from './BaseListPage';
+import { BaseListPage, listUrl } from './BaseListPage';
 import { FormWizardPage } from './FormWizardPage';
 
 export class StoryListPage extends BaseListPage {
@@ -16,18 +16,18 @@ export class StoryListPage extends BaseListPage {
   }
 
   async searchFor(name: string): Promise<void> {
-    await this.searchWithPlaceholder('Search stories...', name);
+    await this.searchWithPlaceholder('Filter stories', name);
   }
 
   async clickNewStory(): Promise<void> {
-    await this.clickNewButton('New Story', '**/stories/new');
+    await this.clickNewButton('New story', '**/stories/new');
   }
 
   async clickStory(name: string): Promise<void> {
     await this.searchFor(name);
     // BaseListPage's readySelector defaults to '#name', which the story editor no longer
     // has — since #158 its form is app-field rows with generated ids.
-    await this.clickTableRow(name, /\/stories\/\d+/, '[data-testid="story-name"]');
+    await this.clickTableRow(name, /\/stories\/[A-Z]{2}-\w{6}/, '[data-testid="story-name"]');
   }
 
   async expectStoryInTable(name: string): Promise<void> {
@@ -50,7 +50,8 @@ export class StoryListPage extends BaseListPage {
  * Page object for the story editor.
  *
  * Since #158 the create route (`/stories/new`) renders a 3-step `app-form-wizard`
- * (Details → Goals → Additional Actors) while the edit route keeps a single card.
+ * (Details → Goals → Additional Actors). Since #626 a saved story has tabs, and opens on its form for
+ * someone who can edit it, or on its prose for anyone else (`openTab`, `reader`).
  * The form controls are `app-field` rows whose ids are generated for plain inputs,
  * so those are located by `data-testid` rather than the old static `#name` / `#text`.
  * The two `p-select`s keep their explicit `inputId`s (`storyTypeInput`,
@@ -61,6 +62,16 @@ export class StoryEditorPage {
 
   constructor(private page: Page) {
     this.wizard = new FormWizardPage(page);
+  }
+
+  async openTab(tab: 'story' | 'traceability' | 'actors' | 'notes'): Promise<void> {
+    await this.page.getByTestId(`story-editor-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`story-editor-panel-${tab}`)).toBeVisible();
+  }
+
+  /** The story as someone who can't edit it reads it. */
+  reader() {
+    return this.page.getByTestId('story-reader');
   }
 
   private goalRows(name: string) {
@@ -96,7 +107,7 @@ export class StoryEditorPage {
   }
 
   /**
-   * Select a story type via PrimeNG p-select.
+   * Select a story type via Optimus UI p-select.
    * Clicks the dropdown trigger, then selects the matching option.
    */
   async selectStoryType(type: 'Success' | 'Exception'): Promise<void> {
@@ -127,7 +138,7 @@ export class StoryEditorPage {
     if (await this.wizard.isPresent()) {
       await this.commitDetails();
       await this.wizard.skipToStep('actors');
-      await this.wizard.finish(/\/stories\/\d+/);
+      await this.wizard.finish(/\/stories\/[A-Z]{2}-\w{6}/);
       return;
     }
     const [response] = await Promise.all([
@@ -155,14 +166,14 @@ export class StoryEditorPage {
   }
 
   /**
-   * Assert both `p-select` rows point their label at the input PrimeNG renders inside
+   * Assert both `p-select` rows point their label at the input Optimus UI renders inside
    * the wrapper — the wrapper case `app-field`'s `controlId` exists for.
    */
   async expectSelectsAccessiblyLabelled(): Promise<void> {
     await expect(this.page.locator('label[for="storyTypeInput"]')).toContainText('Type');
     await expect(this.page.locator('#storyTypeInput')).toHaveCount(1);
     await expect(this.page.locator('label[for="storyPrimaryActorInput"]')).toContainText(
-      'Primary Actor'
+      'Primary actor'
     );
     await expect(this.page.locator('#storyPrimaryActorInput')).toHaveCount(1);
   }
@@ -223,7 +234,7 @@ export class StoryEditorPage {
 
   async navigateBack(projectName: string): Promise<void> {
     await this.page.getByTestId('story-back').click();
-    await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/stories`);
+    await this.page.waitForURL(listUrl(projectName, 'stories'));
   }
 
   async expectNameValue(name: string): Promise<void> {

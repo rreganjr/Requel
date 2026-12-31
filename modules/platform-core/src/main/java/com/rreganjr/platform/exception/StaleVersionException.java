@@ -25,7 +25,8 @@ package com.rreganjr.platform.exception;
  * #345: a distinct type so {@code RetryOnLockFailuresCommandHandler} does not retry it (the
  * caller's version stays stale, so every retry fails the same way) and the API can report it as a
  * conflict (HTTP 409, gateway {@code CONFLICT}). Lock-acquisition failures and Hibernate's own
- * stale-state failures stay plain {@link EntityLockException}s and are still retried.
+ * stale-state failures are plain {@link EntityLockException}s
+ * ({@link EntityLockException#concurrentUpdate}, #659) and are retried.
  */
 public class StaleVersionException extends EntityLockException {
 	static final long serialVersionUID = 0;

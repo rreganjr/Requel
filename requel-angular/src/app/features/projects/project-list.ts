@@ -20,8 +20,8 @@
  */
 import { Component, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
-import { MessageModule } from 'primeng/message';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { MessageModule } from '@openng/optimus-ui/message';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ProjectDto } from '../../models/project';
 import { ProjectService } from '../../core/project.service';
@@ -36,6 +36,7 @@ import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-proj
   selector: 'app-project-list',
   standalone: true,
   imports: [ListPageComponent, AppDataTableComponent, ButtonModule, MessageModule, SubmitErrorComponent, FileUploadButtonComponent, DeleteProjectDialogComponent],
+  host: { class: 'rq-fill' },
   template: `
     <app-list-page title="Projects" [fill]="true" [showSearch]="false">
       <app-submit-error [message]="errorMessage()" testid="project-list-error" />
@@ -51,7 +52,7 @@ import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-proj
                       emptyMessage="Create a project to start capturing goals, stories, and use cases — or import an existing one."
                       emptyIcon="pi-folder-open" emptyActionLabel="New Project"
                       [showEmptyAction]="canCreateProjects()" (emptyAction)="onNewProject()">
-        <div toolbarActions class="project-toolbar-actions">
+        <div toolbarActions class="rq-row">
           @if (canCreateProjects()) {
             <p-button label="New Project" icon="pi pi-plus" data-testid="project-list-new-project" (onClick)="onNewProject()" />
             <app-file-upload-button label="Import" [outlined]="true" [loading]="importing()"
@@ -69,12 +70,6 @@ import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-proj
                                  (deleted)="onProjectDeleted()" />
     }
   `,
-  styles: [`
-    /* Fill mode (#221): claim main-content's height so the data-table body
-       scrolls between a pinned header and the paginator. */
-    :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .project-toolbar-actions { display: flex; align-items: center; gap: var(--rq-space-2); }
-  `]
 })
 export class ProjectListComponent implements OnInit {
 

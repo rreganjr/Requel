@@ -26,6 +26,7 @@ import java.util.List;
 
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.project.Domain;
+import com.rreganjr.requel.project.DomainAnswerField;
 import com.rreganjr.requel.project.DomainOption;
 import com.rreganjr.requel.project.DomainQuestion;
 
@@ -60,15 +61,19 @@ public class DomainQuestionImpl implements DomainQuestion, Serializable {
 	private int ordinal;
 	private String text;
 	private IssueSeverity severity;
+	private String questionRef;
+	private boolean openText;
+	private DomainAnswerField answerField;
 	private List<DomainOption> options = new ArrayList<>();
 
 	public DomainQuestionImpl(DomainImpl domain, DomainOptionImpl parentOption, int ordinal,
-			String text, IssueSeverity severity) {
+			String text, IssueSeverity severity, String questionRef) {
 		this.domain = domain;
 		this.parentOption = parentOption;
 		this.ordinal = ordinal;
 		this.text = text;
 		this.severity = severity;
+		this.questionRef = questionRef;
 		domain.getQuestions().add(this);
 		if (parentOption != null) {
 			parentOption.getRaisedQuestions().add(this);
@@ -142,6 +147,43 @@ public class DomainQuestionImpl implements DomainQuestion, Serializable {
 
 	protected void setSeverity(IssueSeverity severity) {
 		this.severity = severity;
+	}
+
+	@Override
+	@Column(name = "question_ref", length = 100)
+	public String getQuestionRef() {
+		return questionRef;
+	}
+
+	protected void setQuestionRef(String questionRef) {
+		this.questionRef = questionRef;
+	}
+
+	@Override
+	@Column(name = "open_text", nullable = false)
+	public boolean isOpenText() {
+		return openText;
+	}
+
+	protected void setOpenText(boolean openText) {
+		this.openText = openText;
+	}
+
+	@Override
+	@Enumerated(EnumType.STRING)
+	@Column(name = "answer_field", length = 40)
+	public DomainAnswerField getAnswerField() {
+		return answerField;
+	}
+
+	protected void setAnswerField(DomainAnswerField answerField) {
+		this.answerField = answerField;
+	}
+
+	/** #647: the question is answered in writing, and the answer fills {@code field}, or nothing when null. */
+	public void answeredInWriting(DomainAnswerField field) {
+		setOpenText(true);
+		setAnswerField(field);
 	}
 
 	@Override

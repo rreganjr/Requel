@@ -51,8 +51,23 @@ public record ImportSessionDto(
         /** #614: of the pending candidates, those that would change nothing (shown Unchanged). */
         int unchangedPending,
         /** #614: of the accepted candidates not applied yet, those that would change nothing. */
-        int unchangedAccepted
+        int unchangedAccepted,
+        /** #619: candidates an apply is done with; they aren't in {@code accepted}. */
+        int applied,
+        /** #619: of the accepted candidates, those an apply left in conflict, ambiguous, refused or failed. */
+        int unresolved
 ) {
+    /** Without the #619 applied and unresolved counts. */
+    public ImportSessionDto(Long id, String projectName, String sourceTitle, String fileName,
+            String mediaType, String status, String errorSummary, String createdBy, Date dateCreated,
+            Date dateUpdated, int candidateCount, int accepted, int rejected, int pending,
+            List<String> warnings, List<ImportCandidateDto> candidates, String mode,
+            int unchangedPending, int unchangedAccepted) {
+        this(id, projectName, sourceTitle, fileName, mediaType, status, errorSummary, createdBy,
+                dateCreated, dateUpdated, candidateCount, accepted, rejected, pending, warnings,
+                candidates, mode, unchangedPending, unchangedAccepted, 0, 0);
+    }
+
     /** Without the #614 unchanged counts. */
     public ImportSessionDto(Long id, String projectName, String sourceTitle, String fileName,
             String mediaType, String status, String errorSummary, String createdBy, Date dateCreated,

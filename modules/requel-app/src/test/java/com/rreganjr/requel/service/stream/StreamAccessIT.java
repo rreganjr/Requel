@@ -26,8 +26,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import javax.sql.DataSource;
 
@@ -45,9 +54,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
+import com.rreganjr.requel.project.DocumentImportStore;
 import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.ImportMode;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.StakeholderPermissionType;
 import com.rreganjr.requel.project.command.EditGoalCommand;
@@ -56,6 +68,7 @@ import com.rreganjr.requel.project.command.EditUserStakeholderCommand;
 import com.rreganjr.requel.project.impl.GoalImpl;
 import com.rreganjr.requel.project.impl.ProjectImpl;
 import com.rreganjr.requel.project.impl.StakeholderPermissionImpl;
+import com.rreganjr.requel.project.impl.UserStakeholderImpl;
 import com.rreganjr.requel.user.User;
 import com.rreganjr.requel.user.command.EditUserCommand;
 
@@ -82,7 +95,13 @@ class StreamAccessIT extends AbstractIntegrationTestCase {
 	@Autowired
 	private DataSource dataSource;
 
+	@Autowired
+	private DocumentImportStore documentImports;
+
 	private String member;
+	private String outsider;
+	private String memberProject;
+	private Long memberStakeholder;
 	private String memberToken;
 	private String outsiderToken;
 	private String adminToken;
@@ -97,7 +116,8 @@ class StreamAccessIT extends AbstractIntegrationTestCase {
 		initializeBaselineData();
 		User admin = getUserRepository().findUserByUsername("admin");
 		ts = System.currentTimeMillis();
-		Project mine = newProject(admin, "stream-access-a-" + ts);
+		memberProject = "stream-access-a-" + ts;
+		Project mine = newProject(admin, memberProject);
 		Project theirs = newProject(admin, "stream-access-b-" + ts);
 		memberProjectId = idOf(mine);
 		otherProjectId = idOf(theirs);
@@ -105,10 +125,10 @@ class StreamAccessIT extends AbstractIntegrationTestCase {
 		otherGoal = idOf(newGoal(admin, theirs, "Stream goal B " + ts));
 
 		member = "stream-member-" + ts;
-		String outsider = "stream-outsider-" + ts;
+		outsider = "stream-outsider-" + ts;
 		createUser(member);
 		createUser(outsider);
-		addStakeholder(mine, member);
+		memberStakeholder = addStakeholder(mine, member);
 
 		memberToken = login(member, member);
 		outsiderToken = login(outsider, outsider);
@@ -209,6 +229,101 @@ class StreamAccessIT extends AbstractIntegrationTestCase {
 		subscribe(adminToken, "admin", "Goal", otherGoal).andExpect(status().isOk());
 	}
 
+	// ---- every type the editors subscribe to (#660) ---------------------------------------------
+
+	/** A literal first argument: {@code addSubscription('Goal', id)}. */
+	private static final Pattern LITERAL_SUBSCRIPTION = Pattern.compile("addSubscription\\('(\\w+)'");
+
+	/**
+	 * Issue #660: the stakeholder page subscribed to a type the server refused, and nothing noticed.
+	 * This reads the types from the Angular sources, so a page that subscribes to a new one fails here
+	 * until the server accepts it and {@link #oneItemOfEachType} has an item to prove it with.
+	 */
+	@Test
+	void theServerAcceptsEveryTypeTheEditorsSubscribeTo() throws Exception {
+		Set<String> subscribed = typesTheEditorsSubscribeTo();
+		assertThat(subscribed).as("types read from the Angular sources").contains("Goal", "Stakeholder");
+		Map<String, List<Long>> items = oneItemOfEachType();
+		assertThat(items.keySet()).as("an item here for every type the editors subscribe to")
+				.containsAll(subscribed);
+
+		for (String type : subscribed) {
+			for (Long id : items.get(type)) {
+				assertThat(subscribe(memberToken, member, type, id).andReturn().getResponse().getStatus())
+						.as("a member subscribes to %s:%d", type, id).isEqualTo(200);
+				assertThat(subscribe(outsiderToken, outsider, type, id).andReturn().getResponse().getStatus())
+						.as("an outsider subscribes to %s:%d", type, id).isEqualTo(403);
+			}
+		}
+	}
+
+	private static Set<String> typesTheEditorsSubscribeTo() throws IOException {
+		Path app = Path.of("").toAbsolutePath();
+		while (app != null && !Files.isDirectory(app.resolve("requel-angular/src/app"))) {
+			app = app.getParent();
+		}
+		assertThat(app).as("the repository root, above " + Path.of("").toAbsolutePath()).isNotNull();
+		Set<String> types = new TreeSet<>();
+		try (Stream<Path> files = Files.walk(app.resolve("requel-angular/src/app"))) {
+			for (Path file : files.filter(f -> f.toString().endsWith(".ts") && !f.toString().endsWith(".spec.ts")
+					&& !f.endsWith("event-stream.service.ts")).toList()) {
+				String source = Files.readString(file);
+				Matcher literal = LITERAL_SUBSCRIPTION.matcher(source);
+				int found = 0;
+				for (; literal.find(); found++) {
+					types.add(literal.group(1));
+				}
+				assertThat(found).as("%s names each type it subscribes to, so this test can read it", file)
+						.isEqualTo(source.split("addSubscription\\(", -1).length - 1);
+			}
+		}
+		return types;
+	}
+
+	/** The ids to subscribe to, by type, all in the member's project. */
+	private Map<String, List<Long>> oneItemOfEachType() throws Exception {
+		Map<String, List<Long>> items = new HashMap<>();
+		items.put("Goal", List.of(memberGoal));
+		items.put("Story", List.of(create("EditStory", Map.of("name", "Story", "text", "t",
+				"storyTypeName", "Success"))));
+		Long actor = create("EditActor", Map.of("name", "Rider"));
+		items.put("Actor", List.of(actor));
+		items.put("UseCase", List.of(create("EditUseCase", Map.of("name", "Board", "text", "t",
+				"primaryActorName", "Rider"))));
+		JsonNode scenario = command("EditScenario", Map.of("name", "Boards", "text", "t", "scenarioTypeName",
+				"Primary", "steps", List.of(Map.of("name", "Rider taps", "scenarioTypeName", "Primary",
+						"isScenario", false))));
+		items.put("Scenario", List.of(scenario.get("id").asLong()));
+		items.put("Step", List.of(scenario.get("steps").get(0).get("id").asLong()));
+		items.put("GlossaryTerm", List.of(create("EditGlossaryTerm", Map.of("name", "Fare"))));
+		Long system = create("EditSolutionElement", Map.of("name", "Gate", "kind", "SYSTEM"));
+		items.put("SolutionElement", List.of(system));
+		items.put("ModelRelationship", List.of(create("EditModelRelationship", Map.of("fromType", "Actor",
+				"fromId", actor, "toType", "SolutionElement", "toId", system, "description", "taps"))));
+		items.put("Stakeholder", List.of(memberStakeholder,
+				create("EditNonUserStakeholder", Map.of("name", "Transit board", "text", "t"))));
+		items.put("ImportSession", List.of(documentImports.create(memberProjectId, ImportMode.EXTRACT, "Notes",
+				"notes.txt", "text/plain", "text", getUserRepository().findUserByUsername("admin")).getId()));
+		return items;
+	}
+
+	private Long create(String command, Map<String, Object> input) throws Exception {
+		return command(command, input).get("id").asLong();
+	}
+
+	/** Runs a command on the member's project as the admin, and returns the entity it answers with. */
+	private JsonNode command(String command, Map<String, Object> input) throws Exception {
+		Map<String, Object> body = new HashMap<>(input);
+		body.put("projectName", memberProject);
+		MvcResult result = mockMvc.perform(post("/api/commands/" + command)
+				.header("Authorization", "Bearer " + adminToken)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(body))).andReturn();
+		assertThat(result.getResponse().getStatus())
+				.as("%s: %s", command, result.getResponse().getContentAsString()).isEqualTo(200);
+		return objectMapper.readTree(result.getResponse().getContentAsString()).get("entity");
+	}
+
 	// ---- helpers ------------------------------------------------------------------------------
 
 	private ResultActions subscribe(String token, String owner, String type, Long id) throws Exception {
@@ -263,7 +378,7 @@ class StreamAccessIT extends AbstractIntegrationTestCase {
 		getCommandHandler().execute(command);
 	}
 
-	private void addStakeholder(Project project, String username) throws Exception {
+	private Long addStakeholder(Project project, String username) throws Exception {
 		User admin = getUserRepository().findUserByUsername("admin");
 		EditUserStakeholderCommand command = getProjectCommandFactory()
 				.newEditUserStakeholderCommand();
@@ -272,7 +387,8 @@ class StreamAccessIT extends AbstractIntegrationTestCase {
 		command.setUsername(username);
 		command.setStakeholderPermissions(Set.of(StakeholderPermissionImpl
 				.generatePermissionKey(Goal.class, StakeholderPermissionType.Edit)));
-		getCommandHandler().execute(command);
+		return ((UserStakeholderImpl) Hibernate.unproxy(getCommandHandler().execute(command).getStakeholder()))
+				.getId();
 	}
 
 	private static Long idOf(Object entity) {

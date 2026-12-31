@@ -74,6 +74,8 @@ public class EditScenarioStepCommandImpl extends AbstractEditProjectOrDomainEnti
 	private String actorRoleName;
 	private String actorName;
 	private List<Scenario> stepSequenceTargets = List.of();
+	private boolean referenceOnly;
+	private Step copiedStep;
 
 	/**
 	 * @param assistantManager
@@ -131,6 +133,26 @@ public class EditScenarioStepCommandImpl extends AbstractEditProjectOrDomainEnti
 	@Override
 	public void setActorName(String actorName) {
 		this.actorName = actorName;
+	}
+
+	@Override
+	public void setReferenceOnly(boolean referenceOnly) {
+		this.referenceOnly = referenceOnly;
+	}
+
+	@Override
+	public boolean isReferenceOnly() {
+		return referenceOnly;
+	}
+
+	@Override
+	public void setCopiedStep(Step copiedStep) {
+		this.copiedStep = copiedStep;
+	}
+
+	@Override
+	public Step getCopiedStep() {
+		return copiedStep;
 	}
 
 	/** The value "NONE" for an actor role: clear it, so the wording names the actor (#468). */
@@ -191,6 +213,10 @@ public class EditScenarioStepCommandImpl extends AbstractEditProjectOrDomainEnti
 		ProjectOrDomain projectOrDomain = getProjectRepository().get(getProjectOrDomain());
 
 		refuseNameCollision(projectOrDomain, stepImpl);
+
+		// #628: EditScenarioStep has always taken the caller's version, but nothing compared it, so an
+		// old copy of a shared step overwrote a newer edit. A step edited within EditScenario has none.
+		stepImpl = checkExpectedVersion(stepImpl);
 
 		if (stepImpl == null) {
 			stepImpl = getProjectRepository()

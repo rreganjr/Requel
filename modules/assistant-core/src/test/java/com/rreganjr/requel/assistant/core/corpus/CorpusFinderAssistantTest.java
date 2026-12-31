@@ -60,7 +60,7 @@ import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.SwitchableAssistantCatalog;
 import com.rreganjr.requel.project.UseCase;
 
-/** Issue #266, stage 1: "Find overlaps" over a mocked project. */
+/** Issue #266, stage 1: the wording scan over a mocked project. */
 class CorpusFinderAssistantTest {
 
 	private static final EntityRef G1 = EntityRef.of("Goal", 1L);
@@ -114,7 +114,7 @@ class CorpusFinderAssistantTest {
 		assertThat(assistant.handlesTask(null)).isFalse();
 		assertThat(assistant.handlesTask("REVIEW")).isFalse();
 		assertThat(assistant.cleanupPolicy()).isEqualTo(CleanupPolicy.AUTO_RESOLVE_IF_UNTOUCHED);
-		assertThat(assistant.displayName()).isEqualTo("Find overlaps");
+		assertThat(assistant.displayName()).isEqualTo("Wording scan");
 		assertThat(assistant.group()).isEqualTo(SwitchableAssistantCatalog.CORPUS);
 		assertThat(assistant.settings()).isEqualTo(new Settings(0.35, 0.20, 0.5));
 	}
@@ -126,7 +126,7 @@ class CorpusFinderAssistantTest {
 
 		assertThat(result.assistantId()).isEqualTo("corpus-finder");
 		assertThat(result.runId()).isEqualTo(context.runId());
-		assertThat(result.summary()).isEqualTo("5 entities; 1 possible conflicts, 1 possible overlaps");
+		assertThat(result.summary()).isEqualTo("5 items; 1 possible conflict, 1 possible overlap");
 		assertThat(result.metadata()).containsEntry("members", 5).containsEntry("candidates", 2)
 				.containsEntry(CommandBackedAssistantResultApplicator.CORPUS_SCOPE,
 						List.of("Goal:1", "Goal:2", "Goal:3", "Goal:4", "Goal:5"));
@@ -152,7 +152,7 @@ class CorpusFinderAssistantTest {
 	void aGoalRunCoversOnlyTheGoalSet() throws AssistantException {
 		AssistantResult result = assistant.analyze(context(), goal1);
 
-		assertThat(result.summary()).isEqualTo("1 entities; 0 possible conflicts, 0 possible overlaps");
+		assertThat(result.summary()).isEqualTo("1 item; 0 possible conflicts, 0 possible overlaps");
 		assertThat(result.annotationActions()).isEmpty();
 		assertThat(result.metadata()).containsEntry(CommandBackedAssistantResultApplicator.CORPUS_SCOPE,
 				List.of("Goal:1"));

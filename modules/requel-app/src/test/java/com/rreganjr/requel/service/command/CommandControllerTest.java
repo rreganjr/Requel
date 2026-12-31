@@ -230,6 +230,23 @@ class CommandControllerTest {
                 .andExpect(jsonPath("$.error").value("STALE_VERSION"));
     }
 
+    /**
+     * #659: a command that kept losing a race isn't a stale version, so the editors keep what was
+     * typed and show the message instead of reloading.
+     */
+    @Test
+    void aCommandThatKeptLosingARaceReturnsConflictAndSaysToTryAgain() throws Exception {
+        stubCommandThrows("EditGoal", EntityLockException.concurrentUpdate(null, null, null,
+                EntityExceptionActionType.Updating));
+
+        mockMvc.perform(post("/api/commands/EditGoal")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("CONFLICT"))
+                .andExpect(jsonPath("$.message").value("This item is being updated. Try again in a moment."));
+    }
+
     @Test
     void entityValidationExceptionReturnsUnprocessableEntity() throws Exception {
         EntityValidationException ex = EntityValidationException.validationFailed(

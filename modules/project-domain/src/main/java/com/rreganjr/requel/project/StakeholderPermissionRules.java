@@ -137,7 +137,7 @@ public final class StakeholderPermissionRules {
 		String annotationDelete = key(Annotation.class, StakeholderPermissionType.Delete);
 		rules.add(new OwnedDelete(key(UseCase.class, StakeholderPermissionType.Delete),
 				key(Scenario.class, StakeholderPermissionType.Delete),
-				"Deleting a use case deletes its scenarios and steps that no other use case uses."));
+				"Deleting a use case deletes its scenarios and steps that nothing else uses."));
 		rules.add(new OwnedDelete(key(Scenario.class, StakeholderPermissionType.Edit),
 				key(Scenario.class, StakeholderPermissionType.Delete),
 				"Removing a step from a scenario deletes the step when no other scenario uses it."));

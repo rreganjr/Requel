@@ -30,6 +30,6 @@ public class NonUserStakeholderImportXmlMapper {
             throw new ImportException("non-user stakeholder XML payload is required");
         }
         return new NonUserStakeholderImportDraft(xml.getId(), xml.getCreatedBy(), xml.getName(),
-                xml.getText(), new java.util.HashSet<>(xml.getAnnotationRefs()));
+                xml.getText(), new java.util.HashSet<>(xml.getAnnotationRefs()), xml.getEntityKey());
     }
 }

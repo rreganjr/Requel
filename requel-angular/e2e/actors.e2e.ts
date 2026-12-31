@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/auth';
+import { listUrl } from './pages/BaseListPage';
 import {
   createProject, deleteProject,
   createActor, deleteActor, getActorVersion, ActorFixture,
@@ -6,6 +7,7 @@ import {
   createStory, deleteStory, getStoryVersion, StoryFixture,
   createUseCase, deleteUseCase, getUseCaseVersion, UseCaseFixture,
   addGoalToActor,
+  itemIdFromUrl,
 } from './fixtures/api-helper';
 import { ActorListPage, ActorEditorPage } from './pages/ActorEditorPage';
 import { StoryEditorPage } from './pages/StoryEditorPage';
@@ -62,7 +64,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Actor management', () => {
 
-  test('create actor → appears in actor list', async ({ adminContext }) => {
+  test('create actor → appears in actor list', async ({ adminContext, request }) => {
     const actorName = `e2e-actor-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const listPage = new ActorListPage(page);
@@ -75,13 +77,9 @@ test.describe('Actor management', () => {
     await editorPage.fillDescription('Actor created by E2E test');
     await editorPage.save(); // "Create" button for new actor
 
-    await page.waitForURL(/\/actors\/\d+/);
+    await page.waitForURL(/\/actors\/[A-Z]{2}-\w{6}/);
 
-    const url = page.url();
-    const idMatch = url.match(/\/actors\/(\d+)/);
-    if (idMatch) {
-      actorToCleanup = { id: parseInt(idMatch[1], 10), version: 0, name: actorName, projectName: PROJECT_NAME };
-    }
+    actorToCleanup = { id: await itemIdFromUrl(request, page.url()), version: 0, name: actorName, projectName: PROJECT_NAME };
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectActorInTable(actorName);
@@ -105,7 +103,7 @@ test.describe('Actor management', () => {
     await editorPage.fillName(newName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/actors\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/actors\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectNameValue(newName);
 
     await page.close();
@@ -123,11 +121,11 @@ test.describe('Actor management', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
+    const originalUrl = page.url();
     await editorPage.copy();
 
     // copy() waits for the CopyActor API response; Angular navigates to the copy's URL.
-    // Wait for navigation to a different actor ID than the original.
-    await page.waitForURL(url => !url.toString().includes(`/actors/${actor.id}`));
+    await page.waitForURL(url => /\/actors\/AC-\w{6}$/.test(url.pathname) && url.href !== originalUrl);
 
     // Navigate to list and wait for 2 data rows — toHaveCount auto-waits for Angular
     // This project is fresh (beforeAll creates it empty) so only this test's actors exist.
@@ -137,17 +135,7 @@ test.describe('Actor management', () => {
     await listPage.searchFor(actorName);
     await expect.poll(() => listPage.countActorRows(actorName)).toBe(2);
 
-    // Cleanup the copy by deleting it via API (id is in current URL)
-    const copyUrl = page.url();
-    const copyIdMatch = copyUrl.match(/\/actors\/(\d+)/);
-    if (copyIdMatch && parseInt(copyIdMatch[1], 10) !== actor.id) {
-      await deleteActor(request, {
-        id: parseInt(copyIdMatch[1], 10),
-        version: 0,
-        name: `Copy of ${actorName}`,
-        projectName: PROJECT_NAME,
-      });
-    }
+    // The copy goes with the project (afterAll).
 
     await page.close();
   });
@@ -166,7 +154,7 @@ test.describe('Actor management', () => {
 
     await editorPage.delete();
 
-    await page.waitForURL(/\/actors$/);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'actors'));
     await listPage.expectActorNotInTable(actorName);
 
     await page.close();
@@ -210,14 +198,14 @@ test.describe('Actor management', () => {
 
     await editorPage.navigateBack(PROJECT_NAME);
     // navigateBack already waits for the URL — re-asserting keeps the test self-documenting.
-    expect(page.url()).toMatch(/\/actors$/);
+    expect(page.url()).toMatch(listUrl(PROJECT_NAME, 'actors'));
 
     await page.close();
   });
 
 });
 
-test.describe('Actor sub-tables', () => {
+test.describe('Actor traceability', () => {
 
   test('add goal to actor → appears in goals table', async ({ adminContext, request }) => {
     const actorName = `e2e-actor-goal-add-${Date.now()}`;
@@ -234,6 +222,7 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
+    await editorPage.openTab('traceability');
     await editorPage.addGoal(goalName);
     await editorPage.expectGoalInTable(goalName);
 
@@ -256,6 +245,7 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
+    await editorPage.openTab('traceability');
     await editorPage.expectGoalInTable(goalName);
     await editorPage.removeGoal(goalName);
     await editorPage.expectGoalNotInTable(goalName);
@@ -280,22 +270,22 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
+    await editorPage.openTab('traceability');
     await editorPage.expectGoalInTable(goalName);
     await editorPage.clickGoal(goalName);
 
-    await page.waitForURL(/\/goals\/\d+$/);
+    await page.waitForURL(/\/goals\/[A-Z]{2}-\w{6}$/);
     await goalEditorPage.expectNameValue(goalName);
 
     await page.close();
   });
 
-  test('click referenced-by use case link → navigates to use case editor', async ({ adminContext, request }) => {
+  test('click a use case the actor is in → navigates to its page', async ({ adminContext, request }) => {
     const actorName = `e2e-actor-refuc-${Date.now()}`;
     const ucName = `e2e-actor-refuc-uc-${Date.now()}`;
     const actor = await createActor(request, PROJECT_NAME, actorName);
     // The use case must reference this actor as primary or additional — the
-    // simplest path is creating the UC with this actor as primary; the backend
-    // wires up the referenced-by link automatically.
+    // simplest path is creating the UC with this actor as primary.
     const uc = await createUseCase(request, PROJECT_NAME, ucName, '', actorName);
     actorToCleanup = actor;
     ucToCleanup = uc;
@@ -308,16 +298,17 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
-    await editorPage.expectReferencedByUseCase(ucName);
-    await editorPage.clickReferencedByUseCase(ucName);
+    await editorPage.openTab('traceability');
+    await editorPage.expectUse('use-case', ucName, 'Primary actor');
+    await editorPage.openUse('use-case', ucName);
 
-    await page.waitForURL(/\/use-cases\/\d+$/);
-    await ucEditorPage.expectNameValue(ucName);
+    await page.waitForURL(/\/use-cases\/[A-Z]{2}-\w{6}$/);
+    await ucEditorPage.expectName(ucName);
 
     await page.close();
   });
 
-  test('click referenced-by story link → navigates to story editor', async ({ adminContext, request }) => {
+  test('click a story the actor is in → navigates to its page', async ({ adminContext, request }) => {
     const actorName = `e2e-actor-refstory-${Date.now()}`;
     const storyName = `e2e-actor-refstory-name-${Date.now()}`;
     const actor = await createActor(request, PROJECT_NAME, actorName);
@@ -333,10 +324,11 @@ test.describe('Actor sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickActor(actorName);
 
-    await editorPage.expectReferencedByStory(storyName);
-    await editorPage.clickReferencedByStory(storyName);
+    await editorPage.openTab('traceability');
+    await editorPage.expectUse('story', storyName, 'Primary actor');
+    await editorPage.openUse('story', storyName);
 
-    await page.waitForURL(/\/stories\/\d+$/);
+    await page.waitForURL(/\/stories\/[A-Z]{2}-\w{6}$/);
     await storyEditorPage.expectNameValue(storyName);
 
     await page.close();
@@ -360,18 +352,12 @@ test.describe('Clearing the description (#316)', () => {
     await listPage.clickActor(actorName);
 
     await editorPage.fillDescription('Description that will be cleared');
-    await Promise.all([
-      page.waitForResponse(r => r.url().includes('/api/commands/EditActor')),
-      editorPage.save(),
-    ]);
+    await editorPage.save();
 
     await editorPage.fillDescription('');
-    await Promise.all([
-      page.waitForResponse(r => r.url().includes('/api/commands/EditActor')),
-      editorPage.save(),
-    ]);
+    await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/actors\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/actors\/[A-Z]{2}-\w{6}$/.test(r.url()));
     // The name check waits for the form to populate, so the empty check can't pass early.
     await editorPage.expectNameValue(actorName);
     await expect(page.locator('#text')).toHaveValue('');

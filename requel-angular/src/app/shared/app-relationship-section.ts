@@ -23,14 +23,20 @@ import {
   ChangeDetectionStrategy, Component, ContentChild, ElementRef, EventEmitter,
   Input, Output, TemplateRef, ViewChild, signal
 } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { RouterLink } from '@angular/router';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { AppTagComponent } from './app-tag';
+import { RqTone } from './severity';
+
+/** #630: a word about a row's link to the item, such as an actor's role in a use case. */
+export interface RelationshipTag { label: string; tone: RqTone }
 
 /**
  * Shared relationship-section pattern (issue #130, 2.3). Renders one
  * add / list / remove block with a single consistent structure and control
  * style, replacing the markup that was copy-pasted across the artifact editors.
  *
- * A section is: a header (an optional `rq-section-title` gated by {@link showHeading}
+ * A section is: a header (an optional `rq-subheading` gated by {@link showHeading}
  * for wizard reuse, plus one standardized **Add** button), a table of linked rows
  * (column headers from {@link headers}, data cells from a projected
  * `<ng-template #row let-item>`, plus a trailing standardized **remove** button),
@@ -43,37 +49,75 @@ import { ButtonModule } from 'primeng/button';
  * {@link announceAdded} / {@link announceRemoved}, which announce politely and
  * return focus to the Add button — generalising the focus handling that
  * previously lived only in goal-editor.
+ *
+ * #625: `layout="rows"` is the look of the redesigned pages: a panel with the heading in it and a
+ * row per item, each one link with the item's icon, its name and "Open". The host then gives
+ * {@link rowText}, {@link rowLink} and {@link rowIcon} instead of a `#row` template.
  */
 @Component({
   selector: 'app-relationship-section',
   standalone: true,
-  imports: [ButtonModule, NgTemplateOutlet],
+  imports: [AppTagComponent, ButtonModule, NgTemplateOutlet, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="rq-rel-section" [attr.data-testid]="testid">
-      <div class="rq-rel-header">
+    <div class="rq-rel-section" [class.rq-panel]="layout === 'rows'" [attr.data-testid]="testid">
+      <div class="rq-rel-header rq-row-wrap rq-between">
         @if (showHeading) {
-          <div class="rq-rel-titles">
+          <div class="rq-rel-titles rq-stack">
             @if (headingLevel === 3) {
-              <h3 class="rq-section-title">{{ title }}</h3>
+              <h3 class="rq-subheading">{{ title }}</h3>
             } @else {
-              <h2 class="rq-section-title">{{ title }}</h2>
+              <h2 class="rq-subheading">{{ title }}</h2>
             }
             @if (description) {
-              <p class="rq-rel-description" [attr.data-testid]="testid + '-description'">{{ description }}</p>
+              <p class="rq-rel-description rq-helper" [attr.data-testid]="testid + '-description'">{{ description }}</p>
             }
           </div>
         }
-        @if (canAdd) {
-          <p-button #addButton [label]="addLabel" icon="pi pi-plus" size="small"
-                    [attr.data-testid]="addTestid" (onClick)="add.emit()" />
-        }
+        <div class="rq-wrap">
+          @if (canAdd) {
+            <p-button #addButton [label]="addLabel" icon="pi pi-plus" size="small"
+                      [severity]="layout === 'rows' ? 'secondary' : undefined" [outlined]="layout === 'rows'"
+                      [attr.data-testid]="addTestid" (onClick)="add.emit()" />
+          }
+          <ng-content select="[headerAction]" />
+        </div>
       </div>
 
       @if (!canAdd && unsavedHint) {
-        <p class="rq-rel-hint" [attr.data-testid]="testid + '-hint'">{{ unsavedHint }}</p>
+        <p class="rq-rel-hint rq-quiet" [attr.data-testid]="testid + '-hint'">{{ unsavedHint }}</p>
       } @else if (!items.length) {
-        <p class="rq-rel-empty" [attr.data-testid]="testid + '-empty'">{{ emptyText }}</p>
+        <p class="rq-rel-empty rq-quiet" [attr.data-testid]="testid + '-empty'">{{ emptyText }}</p>
+      } @else if (layout === 'rows') {
+        <ul class="rq-rel-rows rq-plain-list">
+          @for (item of items; track trackBy(item)) {
+            <li class="rq-row" [attr.data-testid]="rowTestid">
+              @if (rowLink(item); as link) {
+                <a class="rq-rel-row rq-row rq-gap-3 rq-focus-inset" [routerLink]="link" [attr.data-testid]="linkTestid">
+                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
+                  <span class="rq-rel-row-text rq-wrap">
+                    <span class="rq-rel-row-name rq-item-name">{{ rowText(item) }}</span>&ngsp;
+                    @if (rowTag(item); as tag) { <app-tag [label]="tag.label" [tone]="tag.tone" />&ngsp; }
+                    @if (rowMeta(item); as meta) { <span class="rq-rel-row-meta rq-helper">{{ meta }}</span> }
+                  </span>&ngsp;
+                  <span class="rq-rel-row-open" aria-hidden="true">Open <i class="pi pi-arrow-right"></i></span>
+                </a>
+              } @else {
+                <span class="rq-rel-row rq-row rq-gap-3">
+                  <span class="rq-icon-tile" aria-hidden="true"><i [class]="iconOf(item)"></i></span>
+                  <span class="rq-rel-row-text rq-wrap"><span class="rq-rel-row-name rq-item-name">{{ rowText(item) }}</span></span>
+                </span>
+              }
+              @if (canRemove && canRemoveRow(item)) {
+                <p-button icon="pi pi-trash" [text]="true" [rounded]="true" severity="danger" size="small"
+                          [attr.data-testid]="removeTestid" [ariaLabel]="removeAriaLabel(item)"
+                          (onClick)="remove.emit(item)" />
+              } @else if (canRemove) {
+                <span class="rq-rel-no-remove" aria-hidden="true"></span>
+              }
+            </li>
+          }
+        </ul>
       } @else {
         <table class="rq-rel-table" [class.rq-rel-fixed]="!!colWidths?.length">
           @if (colWidths?.length) {
@@ -121,12 +165,10 @@ import { ButtonModule } from 'primeng/button';
   styles: [`
     :host { display: block; margin-top: var(--rq-space-6, 1.5rem); }
     .rq-rel-header {
-      display: flex; justify-content: space-between; align-items: center;
-      gap: var(--rq-space-4, 1rem); margin-bottom: var(--rq-space-2, 0.5rem); flex-wrap: wrap;
+      gap: var(--rq-space-4, 1rem); margin-bottom: var(--rq-space-2, 0.5rem);
     }
-    .rq-rel-header .rq-section-title { margin: 0; }
-    .rq-rel-titles { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
-    .rq-rel-description { margin: 0; font-size: 0.8125rem; font-weight: 400; color: var(--p-text-muted-color); }
+    .rq-rel-titles { gap: 0.125rem; min-width: 0; }
+    .rq-rel-description { margin: 0; }
     .rq-rel-table { width: 100%; border-collapse: collapse; }
     .rq-rel-table.rq-rel-fixed { table-layout: fixed; }
     .rq-rel-table.rq-rel-fixed td { overflow-wrap: anywhere; }
@@ -138,12 +180,30 @@ import { ButtonModule } from 'primeng/button';
     /* The icon remove button otherwise renders taller than a text row, adding an
        "empty row" gap in editable lists that the read-only (canRemove=false) list
        doesn't have. Zero the cell padding and compact the button so every list
-       shares one tight row rhythm. !important beats PrimeNG's p-button-sm sizing. */
+       shares one tight row rhythm. !important beats Optimus UI's p-button-sm sizing. */
     .rq-rel-table td.rq-rel-actions-col { padding-top: 0; padding-bottom: 0; }
     .rq-rel-actions-col ::ng-deep .p-button {
       width: 1.5rem !important; height: 1.5rem !important; padding: 0 !important;
     }
-    .rq-rel-hint, .rq-rel-empty { color: var(--p-text-muted-color); margin: 0.5rem 0; }
+    .rq-panel .rq-rel-header { margin: 0; padding: var(--rq-space-4); }
+    .rq-panel .rq-rel-hint, .rq-panel .rq-rel-empty { margin: 0; padding: 0 var(--rq-space-4) var(--rq-space-4); }
+    .rq-rel-rows li {
+      padding-right: var(--rq-space-2);
+      border-top: 1px solid var(--rq-card-border);
+    }
+    /* As wide as the remove button, so that "Open" lines up with the rows that have one. */
+    .rq-rel-no-remove { flex: none; width: 2rem; }
+    .rq-rel-row {
+      flex: 1; min-width: 0;
+      padding: var(--rq-space-3) var(--rq-space-4); text-decoration: none; color: inherit;
+    }
+    a.rq-rel-row:hover { background: var(--rq-tint-bg); }
+    .rq-rel-row-text { flex: 1; min-width: 0; align-items: baseline; gap: 0 var(--rq-space-2); }
+    .rq-rel-row-open {
+      flex: none; display: inline-flex; align-items: center; gap: var(--rq-space-2);
+      font-weight: var(--rq-font-weight-semibold); color: var(--p-primary-color);
+    }
+    .rq-rel-hint, .rq-rel-empty { margin: 0.5rem 0; }
     .rq-visually-hidden {
       position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
@@ -151,7 +211,18 @@ import { ButtonModule } from 'primeng/button';
   `]
 })
 export class RelationshipSectionComponent<T = unknown> {
-  /** Section title (rendered as an rq-section-title when {@link showHeading}). */
+  /** `rows` for the panel of links on the redesigned pages (#625); `table` everywhere else. */
+  @Input() layout: 'table' | 'rows' = 'table';
+  /** `rows`: an item's name, its page (null for no link), a muted note after the name, and the icon: one for all of them, or each its own. */
+  @Input() rowText: (row: T) => string = () => '';
+  @Input() rowLink: (row: T) => unknown[] | null = () => null;
+  @Input() rowMeta: (row: T) => string | null = () => null;
+  /** `rows`: a tag after an item's name (#630). */
+  @Input() rowTag: (row: T) => RelationshipTag | null = () => null;
+  @Input() rowIcon: string | ((row: T) => string) = '';
+  /** `rows`: data-testid for each row's link. */
+  @Input() linkTestid?: string;
+  /** Section title (rendered as an rq-subheading when {@link showHeading}). */
   @Input() title = '';
   /** Show the heading. Wizard steps pass false (the panel supplies its own h2). */
   @Input() showHeading = true;
@@ -203,6 +274,10 @@ export class RelationshipSectionComponent<T = unknown> {
 
   /** Polite live-region text; a signal so OnPush updates on imperative announce. */
   readonly statusMessage = signal('');
+
+  protected iconOf(row: T): string {
+    return typeof this.rowIcon === 'string' ? this.rowIcon : this.rowIcon(row);
+  }
 
   /** Announce a successful add and return focus to the Add button. */
   announceAdded(name: string): void { this.announce('Added ' + name); }

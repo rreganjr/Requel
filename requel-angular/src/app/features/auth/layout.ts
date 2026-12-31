@@ -22,10 +22,11 @@ import { Component, computed, DestroyRef, effect, inject, OnInit, signal, Change
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Location } from '@angular/common';
 import { NavigationEnd, Router, RouterOutlet, RouterLink } from '@angular/router';
+import { listReturn, projectNameOf } from '../../shared/list-return';
 import { filter, map } from 'rxjs';
-import { ButtonModule } from 'primeng/button';
-import { MenuModule } from 'primeng/menu';
-import { ToastModule } from 'primeng/toast';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { MenuModule } from '@openng/optimus-ui/menu';
+import { ToastModule } from '@openng/optimus-ui/toast';
 import { AuthService } from '../../core/auth.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { PermissionService } from '../../core/permission.service';
@@ -33,7 +34,7 @@ import { AnnouncerService } from '../../core/announcer.service';
 import { SidebarNavComponent } from '../../shared/sidebar-nav';
 import { BreadcrumbComponent } from '../../shared/breadcrumb';
 import { AppearanceMenuComponent } from '../../shared/appearance-menu';
-import { MenuItem, MessageService } from 'primeng/api';
+import { MenuItem, MessageService } from '@openng/optimus-ui/api';
 
 /**
  * localStorage key for whether the user has collapsed the whole sidebar (the
@@ -93,8 +94,8 @@ function persistSidebarCollapsed(collapsed: boolean): void {
     <p-toast />
     <a class="skip-link" href="#main-content">Skip to content</a>
     <div class="layout" [class.sidebar-collapsed]="sidebarCollapsed()">
-      <header class="app-header">
-        <div class="header-left">
+      <header class="app-header rq-row rq-between rq-gap-4">
+        <div class="header-left rq-row">
           <button type="button" class="icon-btn sidebar-toggle"
                   [attr.aria-expanded]="!sidebarCollapsed()"
                   aria-controls="app-sidebar"
@@ -103,9 +104,9 @@ function persistSidebarCollapsed(collapsed: boolean): void {
                   (click)="toggleSidebar()">
             <i class="pi pi-bars" aria-hidden="true"></i>
           </button>
-          <a routerLink="/" class="header-brand" data-testid="header-brand">
+          <a routerLink="/" class="header-brand rq-row" data-testid="header-brand">
             <img src="images/logo_robot.png" alt="" class="header-logo" />
-            <span class="header-title">REQUEL</span>
+            <span class="rq-brand">REQUEL</span>
           </a>
           @if (showBack()) {
             <!-- Distinct a11y name from the editors' own "Back" buttons (back to
@@ -122,12 +123,22 @@ function persistSidebarCollapsed(collapsed: boolean): void {
           </div>
         </div>
 
-        <div class="header-right">
+        <div class="header-right rq-row">
+          @if (projectSearch(); as search) {
+            <!-- #632: on every page of a project; from one of its lists it brings a way back. -->
+            <a class="header-search" [routerLink]="search.link" [queryParams]="search.queryParams"
+               [class.active]="search.active" [attr.aria-current]="search.active ? 'page' : null"
+               aria-label="Search project" title="Search project" data-testid="header-search">
+              <i class="pi pi-search" aria-hidden="true"></i>
+              <span class="header-search-label">Search project</span>
+            </a>
+          }
           <app-appearance-menu />
-          <p-button [text]="true" icon="pi pi-bars"
-                    [label]="'Menu'" class="account-trigger"
+          <!-- #641: named for who is signed in, as the approved pages show it. -->
+          <p-button [text]="true" icon="pi pi-chevron-down" iconPos="right" [label]="accountName()"
+                    [ariaLabel]="accountName() + ', account menu'" class="account-trigger" data-testid="account-menu"
                     (onClick)="accountMenu.toggle($event)" />
-          <p-menu #accountMenu [model]="accountMenuItems()" [popup]="true" />
+          <p-menu #accountMenu [model]="accountMenuItems" [popup]="true" />
         </div>
       </header>
 
@@ -135,7 +146,7 @@ function persistSidebarCollapsed(collapsed: boolean): void {
         <aside id="app-sidebar" class="sidebar" [hidden]="sidebarCollapsed()">
           <app-sidebar-nav />
         </aside>
-        <main id="main-content" class="main-content" tabindex="-1">
+        <main id="main-content" class="main-content rq-fill" tabindex="-1">
           <router-outlet />
         </main>
       </div>
@@ -177,10 +188,6 @@ function persistSidebarCollapsed(collapsed: boolean): void {
     }
 
     .app-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
       height: 48px;
       padding: 0 1rem;
       background: var(--rq-header-bg);
@@ -190,9 +197,6 @@ function persistSidebarCollapsed(collapsed: boolean): void {
 
     .header-left,
     .header-right {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
       min-width: 0;
     }
 
@@ -212,9 +216,6 @@ function persistSidebarCollapsed(collapsed: boolean): void {
     }
 
     .header-brand {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
       text-decoration: none;
       color: var(--rq-header-fg);
     }
@@ -223,38 +224,29 @@ function persistSidebarCollapsed(collapsed: boolean): void {
       height: 32px;
     }
 
-    .header-title {
-      font-weight: 700;
-      font-size: 1.25rem;
-      letter-spacing: 0.05em;
-    }
-
-    /* Inline icon buttons in the header brand bar. Colors read the header
-       foreground token so the bar stays token-driven (no literals). */
-    .icon-btn {
+    .header-search {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      width: 32px;
+      gap: var(--rq-space-2);
       height: 32px;
-      padding: 0;
-      border: none;
-      background: transparent;
-      color: var(--rq-header-fg);
-      border-radius: var(--rq-radius-sm);
-      cursor: pointer;
-    }
-    .icon-btn:hover:not(:disabled) {
+      padding: 0 var(--rq-space-3);
+      border: 1px solid color-mix(in srgb, var(--rq-header-fg) 45%, transparent);
+      border-radius: var(--rq-radius-md);
       background: var(--rq-header-hover-bg);
+      color: var(--rq-header-fg);
+      font-weight: var(--rq-font-weight-semibold);
+      text-decoration: none;
+      white-space: nowrap;
     }
-    .icon-btn:focus-visible {
-      outline: 2px solid var(--rq-header-fg);
-      outline-offset: 2px;
+    .header-search:hover { border-color: var(--rq-header-fg); }
+    .header-search.active { background: var(--rq-header-fg); color: var(--rq-header-bg); }
+    .header-search:focus-visible { outline: 2px solid var(--rq-header-fg); outline-offset: 2px; }
+    @media (max-width: 767.98px) {
+      .header-search { width: 32px; padding: 0; justify-content: center; }
+      .header-search-label { display: none; }
     }
-    .icon-btn:disabled {
-      opacity: 0.5;
-      cursor: default;
-    }
+
+    /* .icon-btn, the bar's icon buttons, is in global styles.scss: the appearance menu has one too. */
 
     /* .account-trigger .p-button color lives in global styles.scss (#126). */
 
@@ -282,15 +274,13 @@ function persistSidebarCollapsed(collapsed: boolean): void {
     }
 
     .main-content {
-      flex: 1;
-      min-height: 0;
       /* A flex column so an opt-in fill page (e.g. a scrollable list, #221) can
          claim the height and scroll its own body. A single non-fill child keeps
          its natural height and this container still scrolls it when tall. */
-      display: flex;
-      flex-direction: column;
       overflow-y: auto;
-      padding: 1.5rem;
+      /* A variable for what sticks to the top of this scroller, over its padding (rq-form-head). */
+      --rq-content-pad: 1.5rem;
+      padding: var(--rq-content-pad);
       /* Light blue-gray canvas; list/editor content sits on white cards. */
       background: var(--rq-canvas-bg);
     }
@@ -315,20 +305,30 @@ export class LayoutComponent implements OnInit {
   private readonly currentUrl;
   readonly showBack;
 
-  readonly accountMenuItems = computed<MenuItem[]>(() => {
-    const user = this.authService.user();
-    return [
-      {
-        label: user?.name ?? user?.username ?? 'Account',
-        items: [
-          { label: 'Settings', icon: 'pi pi-cog', routerLink: '/settings' },
-          { label: 'Edit Account', icon: 'pi pi-user-edit', routerLink: '/account' },
-          { separator: true },
-          { label: 'Logout', icon: 'pi pi-sign-out', command: () => this.authService.logout() }
-        ]
-      }
-    ];
+  /** #632: the search link of the project this page is in, or null outside one. */
+  readonly projectSearch = computed(() => {
+    const url = this.currentUrl();
+    const projectName = projectNameOf(this.router, url);
+    if (projectName == null) return null;
+    const link = ['/projects', projectName, 'search'];
+    const tree = this.router.parseUrl(url);
+    const active = this.router.serializeUrl(this.router.createUrlTree(link)) === url.split(/[?#]/)[0];
+    return {
+      link, active,
+      queryParams: active ? tree.queryParams : listReturn(this.router, url, projectName) ? { from: url } : {},
+    };
   });
+
+  readonly accountName = computed(() => {
+    const user = this.authService.user();
+    return user?.name || user?.username || 'Account';
+  });
+
+  readonly accountMenuItems: MenuItem[] = [
+    { label: 'My account', icon: 'pi pi-user', routerLink: '/account' },
+    { separator: true },
+    { label: 'Sign out', icon: 'pi pi-sign-out', command: () => this.authService.logout() },
+  ];
 
   constructor(
     authService: AuthService,

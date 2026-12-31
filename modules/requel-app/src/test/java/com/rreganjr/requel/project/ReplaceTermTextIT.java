@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,8 @@ import com.rreganjr.requel.gateway.GatewayResult;
 import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
 import com.rreganjr.requel.project.command.EditGoalCommand;
 import com.rreganjr.requel.project.command.EditProjectCommand;
+import com.rreganjr.requel.project.command.EditScenarioStepCommand;
+import com.rreganjr.requel.project.command.EditSolutionElementCommand;
 import com.rreganjr.requel.project.command.EditStoryCommand;
 import com.rreganjr.requel.project.command.EditUserStakeholderCommand;
 import com.rreganjr.requel.project.impl.GlossaryTermImpl;
@@ -133,6 +136,108 @@ public class ReplaceTermTextIT extends AbstractIntegrationTestCase {
 				.containsExactlyInAnyOrder("Rehearse", "Dry-run event checklist");
 	}
 
+	/** #633: grouped by wording, with an item that says both names under both. */
+	@Test
+	void theTermDetailListsTheItemsThatUseEachWording() throws Exception {
+		User admin = getUserRepository().findUserByUsername("admin");
+		Project project = getProjectRepository().findProjectByName(projectName);
+		Story both = newStory(admin, project, "Both", "The dry-run webinar, once the Dry-run event.");
+		GlossaryTerm synonym = getProjectRepository().findById(GlossaryTerm.class, synonymId);
+		// Linked to the alternate only, as the glossary check links text that uses the old name.
+		EditGlossaryTermCommand link = getProjectCommandFactory().newEditGlossaryTermCommand();
+		link.setEditedBy(admin);
+		link.setProjectOrDomain(project);
+		link.setGlossaryTerm(synonym);
+		link.setName("Dry-run event");
+		link.setCanonicalTerm(getProjectRepository().findById(GlossaryTerm.class, termId));
+		link.setReferers(new HashSet<>(Set.of(both)));
+		getCommandHandler().execute(link);
+
+		JsonNode preferred = term(termId);
+		assertThat(names(preferred.path("nameUses"))).containsExactly("Both");
+		assertThat(names(preferred.path("synonymUses").get(0).path("referers")))
+				.containsExactly("Both", "Dry-run event checklist", "Rehearse");
+		// Linked, and says neither.
+		assertThat(names(preferred.path("referers"))).contains("Launch").doesNotContain("Both");
+
+		// The alternate's own page finds the same items for its name.
+		JsonNode alternate = term(synonymId);
+		assertThat(names(alternate.path("nameUses"))).containsExactly("Both", "Dry-run event checklist", "Rehearse");
+		assertThat(alternate.path("synonymUses")).isEmpty();
+
+		JsonNode listed = json(mockMvc.perform(get("/api/projects/" + projectName + "/terms")
+				.header("Authorization", "Bearer " + login("admin", "admin"))));
+		listed.forEach(t -> assertThat(t.has("nameUses")).as("the list doesn't look for uses").isFalse());
+	}
+
+	/** #633: the types whose edits are their own, or another type's: a system in the model, and a step. */
+	@Test
+	void theReplacementReachesASolutionElementAndAStep() throws Exception {
+		User admin = getUserRepository().findUserByUsername("admin");
+		Project project = getProjectRepository().findProjectByName(projectName);
+		EditSolutionElementCommand system = getProjectCommandFactory().newEditSolutionElementCommand();
+		system.setEditedBy(admin);
+		system.setProjectOrDomain(project);
+		system.setKind(SolutionElementKind.SYSTEM);
+		system.setName("Dry-run event recorder");
+		system.setText("Records the dry-run event.");
+		system.setTechnology("OBS");
+		SolutionElement recorder = getCommandHandler().execute(system).getSolutionElement();
+		EditScenarioStepCommand edit = getProjectCommandFactory().newEditScenarioStepCommand();
+		edit.setEditedBy(admin);
+		edit.setProjectOrDomain(getProjectRepository().findProjectByName(projectName));
+		edit.setName("Open the dry-run event");
+		edit.setText("");
+		edit.setScenarioTypeName(ScenarioType.Primary.name());
+		Step step = getCommandHandler().execute(edit).getStep();
+		EditGlossaryTermCommand link = getProjectCommandFactory().newEditGlossaryTermCommand();
+		link.setEditedBy(admin);
+		link.setProjectOrDomain(getProjectRepository().findProjectByName(projectName));
+		link.setGlossaryTerm(getProjectRepository().findById(GlossaryTerm.class, synonymId));
+		link.setAddReferers(Set.of(recorder, step));
+		getCommandHandler().execute(link);
+		assertThat(names(term(termId).path("synonymUses").get(0).path("referers")))
+				.contains("Dry-run event recorder", "Open the dry-run event");
+
+		ReplaceTermTextResultDto result = replace(login("admin", "admin"),
+				List.of(ref("SolutionElement", recorder.getId()), ref("Step", step.getId())));
+		assertThat(result.applied()).hasSize(2);
+		SolutionElement replaced = getProjectRepository().findById(SolutionElement.class, recorder.getId());
+		assertThat(replaced.getName()).isEqualTo("Dry-run webinar recorder");
+		assertThat(replaced.getText()).isEqualTo("Records the dry-run webinar.");
+		assertThat(replaced.getTechnology()).isEqualTo("OBS");
+		assertThat(getProjectRepository().findById(Step.class, step.getId()).getName()).isEqualTo("Open the dry-run webinar");
+	}
+
+	/** #633: a preview of other words is refused as a whole, before anything is written. */
+	@Test
+	void aReplaceReviewedBeforeARenameIsRefusedAndChangesNothing() throws Exception {
+		String token = login("admin", "admin");
+		Map<String, Object> reviewed = new HashMap<>(Map.of("projectName", projectName, "termId", termId,
+				"synonymId", synonymId, "referers", List.of(ref("Goal", goal.getId()), ref("Story", story.getId())),
+				"expectedSynonymName", "Dry-run event", "expectedTermName", "Dry-run webinar"));
+		User admin = getUserRepository().findUserByUsername("admin");
+		Project project = getProjectRepository().findProjectByName(projectName);
+		rename(admin, project, getProjectRepository().findById(GlossaryTerm.class, termId), "Dress rehearsal");
+
+		JsonNode refused = objectMapper.readTree(command(token, reviewed).andExpect(status().isConflict())
+				.andReturn().getResponse().getContentAsString());
+		assertThat(refused.path("error").asText()).isEqualTo("STALE_VERSION");
+		assertThat(refused.path("message").asText())
+				.isEqualTo("\"Dry-run webinar\" is now \"Dress rehearsal\", so nothing was replaced.");
+		assertThat(getProjectRepository().findById(Goal.class, goal.getId()).getText())
+				.isEqualTo("Hold the dry-run event a week before.");
+
+		reviewed.put("expectedTermName", "Dress rehearsal");
+		reviewed.put("expectedSynonymName", "Dry-run Event");
+		command(token, reviewed).andExpect(status().isConflict());
+
+		reviewed.put("expectedSynonymName", "Dry-run event");
+		command(token, reviewed).andExpect(status().isOk());
+		assertThat(getProjectRepository().findById(Goal.class, goal.getId()).getText())
+				.isEqualTo("Hold the dress rehearsal a week before.");
+	}
+
 	@Test
 	void aTermWithNoSynonymsHasNoUses() throws Exception {
 		User admin = getUserRepository().findUserByUsername("admin");
@@ -200,6 +305,11 @@ public class ReplaceTermTextIT extends AbstractIntegrationTestCase {
 	}
 
 	// --- helpers ---
+
+	private JsonNode term(Long id) throws Exception {
+		return json(mockMvc.perform(get("/api/projects/" + projectName + "/terms/" + id)
+				.header("Authorization", "Bearer " + login("admin", "admin"))));
+	}
 
 	private static Map<String, Object> ref(String type, Long id) {
 		return Map.of("entityType", type, "id", id);

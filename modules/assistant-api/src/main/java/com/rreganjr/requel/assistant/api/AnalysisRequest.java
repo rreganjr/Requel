@@ -36,6 +36,13 @@ import java.util.Optional;
 public record AnalysisRequest(EntityRef targetRef, EntityRef projectRef, UserRef triggeringUser,
 		UserRef assistantUser, String taskType, Locale locale, Map<String, Object> attributes) {
 
+	/**
+	 * Issue #638: the attribute holding the ids of the only checks an ordinary run (no task type)
+	 * is for, as an immutable list. Without it the run follows the project's switches. It is
+	 * stored with the queued run like every attribute.
+	 */
+	public static final String SELECTED_ASSISTANTS = "selectedAssistants";
+
 	public AnalysisRequest {
 		Objects.requireNonNull(targetRef, "targetRef");
 		Objects.requireNonNull(triggeringUser, "triggeringUser");

@@ -26,6 +26,8 @@ import java.util.TreeSet;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
@@ -56,6 +58,7 @@ import org.xml.sax.SAXException;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.tagging.Taggable;
 import com.rreganjr.requel.project.ActorContainer;
+import com.rreganjr.requel.project.ActorKind;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.platform.identity.User;
@@ -77,6 +80,7 @@ public class ActorImpl extends AbstractKeyedEntity implements Actor, Taggable {
 
 	private Set<ActorContainer> referers = new TreeSet<ActorContainer>(ActorContainer.COMPARATOR);
 	private Set<Goal> goals = new TreeSet<Goal>();
+	private ActorKind chosenKind;
 
 	/**
 	 * @param projectOrDomain
@@ -114,6 +118,25 @@ public class ActorImpl extends AbstractKeyedEntity implements Actor, Taggable {
 	@XmlAttribute(name = "id")
 	public String getXmlId() {
 		return "ACT_" + getId();
+	}
+
+	@Override
+	@Transient
+	@XmlTransient
+	public ActorKind getKind() {
+		return chosenKind == null ? ActorKind.PERSON : chosenKind;
+	}
+
+	@Override
+	@Enumerated(EnumType.STRING)
+	@Column(name = "kind", length = 16)
+	@XmlAttribute(name = "kind")
+	public ActorKind getChosenKind() {
+		return chosenKind;
+	}
+
+	public void setChosenKind(ActorKind chosenKind) {
+		this.chosenKind = chosenKind;
 	}
 
 	@Transient

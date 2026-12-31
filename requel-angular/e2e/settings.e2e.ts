@@ -51,12 +51,12 @@ test.describe('Settings / preferences', () => {
     });
 
     await settings.goto();
-    await settings.selectStaleness('6 Months');
+    await settings.selectStaleness('6 months');
     await settings.save();
 
     await reloadAndWaitForGet(page, r => r.url().includes('/user-preferences'));
 
-    await expect(page.getByTestId('settings-staleness')).toContainText('6 Months', { timeout: 10000 });
+    await expect(page.getByTestId('settings-staleness')).toContainText('6 months', { timeout: 10000 });
 
     await page.close();
   });
@@ -68,7 +68,7 @@ test.describe('Settings / preferences', () => {
     // Set non-default values and save so we have something to reset.
     await settings.goto();
     await settings.fillProjectLimit(25);
-    await settings.selectStaleness('6 Months');
+    await settings.selectStaleness('6 months');
     await settings.save();
 
     // Reset and verify the PUT resolves with defaults applied.
@@ -77,7 +77,7 @@ test.describe('Settings / preferences', () => {
     await reloadAndWaitForGet(page, r => r.url().includes('/user-preferences'));
 
     await settings.expectProjectLimit(10);
-    await settings.expectStaleness('3 Months');
+    await settings.expectStaleness('3 months');
 
     await page.close();
   });

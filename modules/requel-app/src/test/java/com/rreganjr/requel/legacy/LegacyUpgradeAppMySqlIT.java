@@ -136,7 +136,9 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 
 	@Test
 	void theOldUsersSignInWithTheirOldPasswords() throws Exception {
-		signIn("project", "project").andExpect(jsonPath("$.user.mustChangePassword").value(false));
+		// #701: a new install has no such user, but an upgraded one keeps it. It has its first password,
+		// so it has to change it, like admin below.
+		signIn("project", "project").andExpect(jsonPath("$.user.mustChangePassword").value(true));
 	}
 
 	@Test
@@ -232,8 +234,8 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 	 * </ul>
 	 */
 	private static final Set<String> IGNORED = Set.of("id", "version", "characters", "maxCharacters",
-			"dateCreated", "createdAt", "updatedAt", "projectName", "createdBy", "mustBeResolved",
-			"positionType", "entityKey");
+			"dateCreated", "createdAt", "updatedAt", "lastActivityAt", "projectName", "createdBy",
+			"mustBeResolved", "positionType", "entityKey");
 
 	private static JsonNode normalize(JsonNode node) {
 		if (node instanceof ObjectNode object) {

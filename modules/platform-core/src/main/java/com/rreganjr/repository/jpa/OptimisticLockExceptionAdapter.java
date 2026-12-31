@@ -25,6 +25,10 @@ import com.rreganjr.platform.exception.EntityExceptionAdapter;
 import com.rreganjr.platform.exception.EntityLockException;
 
 /**
+ * Converts every kind of lock failure raised while a transaction runs (a deadlock, a lock wait, a
+ * row changed by another transaction). #659: not a stale version, which only the commands' own
+ * version checks raise; that one is never retried.
+ *
  * @author ron
  */
 public class OptimisticLockExceptionAdapter implements EntityExceptionAdapter {
@@ -39,7 +43,7 @@ public class OptimisticLockExceptionAdapter implements EntityExceptionAdapter {
 	@Override
 	public EntityLockException convert(Throwable original, Class<?> entityType, Object entity,
 			EntityExceptionActionType actionType) {
-		return EntityLockException.staleEntity(entityType, entity, actionType);
+		return EntityLockException.concurrentUpdate(original, entityType, entity, actionType);
 	}
 
 }

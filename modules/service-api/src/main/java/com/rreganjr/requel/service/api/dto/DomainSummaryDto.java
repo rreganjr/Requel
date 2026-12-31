@@ -25,7 +25,7 @@ package com.rreganjr.requel.service.api.dto;
  *
  * @param key           the key it is known by, e.g. web-application
  * @param version       the version of its content
- * @param entityCount   how many goals, actors, stories, use cases, scenarios and terms it holds
+ * @param entityCount   how many items of every type it holds; steps come with their scenarios
  * @param questionCount how many questions it asks, the ones options raise included
  */
 public record DomainSummaryDto(
@@ -36,6 +36,10 @@ public record DomainSummaryDto(
         int entityCount,
         int questionCount,
         /** #516: hidden domains are listed only for a system administrator. */
-        boolean hidden
+        boolean hidden,
+        /** #644: how many entities its base set has, which every project it is added to gets. */
+        int starterItemCount,
+        /** #644: how many questions it asks at first, before any answer raises more. */
+        int initialQuestionCount
 ) {
 }

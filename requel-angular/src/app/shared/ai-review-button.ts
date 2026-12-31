@@ -20,8 +20,8 @@
  */
 import { ChangeDetectionStrategy, Component, OnChanges, OnDestroy, SimpleChanges, input, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ButtonModule } from 'primeng/button';
-import { TooltipModule } from 'primeng/tooltip';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { AiReviewService, AiReviewTarget } from '../core/ai-review.service';
 import { AiReviewRun, EDITOR_REVIEWABLE_TYPES } from '../models/ai-review';
 
@@ -54,12 +54,11 @@ const SAVE_FIRST = 'Save first: the review reads the saved text.';
                   (onClick)="requestReview()" />
       </span>
     }
-    <span class="ai-review-status" role="status" aria-live="polite"
+    <span class="ai-review-status rq-helper" role="status" aria-live="polite"
           data-testid="ai-review-status">{{ status() }}</span>
   `,
   styles: [`
     :host { display: inline-flex; align-items: center; gap: var(--rq-space-2); flex-wrap: wrap; }
-    .ai-review-status { color: var(--p-text-secondary-color); font-size: 0.875rem; }
     .ai-review-status:empty { display: none; }
   `]
 })
@@ -68,6 +67,8 @@ export class AiReviewButtonComponent implements OnChanges, OnDestroy {
   readonly entityId = input<number | null>(null);
   /** The editor's form has unsaved changes. */
   readonly dirty = input(false);
+  /** Where on the page the findings are, for the status: a page with tabs has them on another one (#627). */
+  readonly findingsPlace = input('in Annotations below');
   /** Milliseconds between checks of a followed run; tests set it low. */
   readonly pollMs = input(3000);
   /** Checks before giving up on a run (100 x 3 s = 5 minutes). */
@@ -178,7 +179,7 @@ export class AiReviewButtonComponent implements OnChanges, OnDestroy {
   private finish(target: AiReviewTarget, run: AiReviewRun): void {
     this.following.set(false);
     if (run.status === 'SUCCEEDED') {
-      this.status.set('AI review done: ' + findingsLabel(run) + '.');
+      this.status.set('AI review done: ' + findingsLabel(run, this.findingsPlace()) + '.');
       this.reviews.notifyCompleted(target);
     } else {
       this.status.set('AI review failed' + (run.errorSummary ? ': ' + run.errorSummary : '') + '.');
@@ -198,12 +199,12 @@ export class AiReviewButtonComponent implements OnChanges, OnDestroy {
 }
 
 /** "2 issues and 1 note, in Annotations below", or "no findings". */
-function findingsLabel(run: AiReviewRun): string {
+function findingsLabel(run: AiReviewRun, place: string): string {
   const issues = run.findings.filter(f => f.kind === 'ISSUE').length;
   const notes = run.findings.length - issues;
   if (issues + notes === 0) return 'no findings';
   const parts = [];
   if (issues) parts.push(issues + (issues === 1 ? ' issue' : ' issues'));
   if (notes) parts.push(notes + (notes === 1 ? ' note' : ' notes'));
-  return parts.join(' and ') + ', in Annotations below';
+  return parts.join(' and ') + ', ' + place;
 }

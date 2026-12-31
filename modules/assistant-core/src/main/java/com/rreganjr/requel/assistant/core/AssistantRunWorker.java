@@ -225,6 +225,10 @@ public class AssistantRunWorker {
 		AssistantRunRecord record = recordValue.get();
 
 		runStore.markRunning(runId);
+		if (isCancelled(runId)) {
+			log.info("Assistant run {} was cancelled before it started; not run", runId);
+			return;
+		}
 		try {
 			// Phase 1 - analyze. Reads the target and runs every matching assistant; no
 			// finding is written, so no annotation / join-table locks are taken while the
@@ -279,6 +283,12 @@ public class AssistantRunWorker {
 			runStore.markFailed(runId, e);
 			throw new AssistantWorkerException("Assistant run failed: " + runId, e);
 		}
+	}
+
+	/** #610: whether something cancelled the run, such as a restore over its project. */
+	private boolean isCancelled(UUID runId) {
+		return runStore.findRun(runId)
+				.map(run -> run.status() == AssistantRunStatus.CANCELLED).orElse(false);
 	}
 
 	/**
@@ -519,6 +529,11 @@ public class AssistantRunWorker {
 				request.locale(), clock, attributes);
 		List<RequelAssistant<?>> matched = assistantRegistry.findAssistantsFor(target, context);
 		if (matched.isEmpty()) {
+			if (context.taskType() == null
+					&& context.attributes().containsKey(AnalysisRequest.SELECTED_ASSISTANTS)) {
+				return new Analysis("None of the chosen checks analyses a "
+						+ entityTypeName(target) + ".");
+			}
 			// #486: name the entity type, not the Java class (a Hibernate proxy's, often).
 			return new Analysis("No assistant analyses a " + entityTypeName(target) + " here.");
 		}
@@ -653,6 +668,11 @@ public class AssistantRunWorker {
 				return Outcome.cancelled("Project#" + projectRef.entityId()
 						+ " could not be locked before applying; findings discarded");
 			}
+		}
+		// #610: a restore over the project cancels its runs while it holds the lock just taken. The
+		// project is still there, so only the run's own status says that what was analyzed is gone.
+		if (isCancelled(record.runId())) {
+			return Outcome.cancelled("The run was cancelled while the analysis ran; findings discarded");
 		}
 
 		if (loadTarget(request).isEmpty()) {

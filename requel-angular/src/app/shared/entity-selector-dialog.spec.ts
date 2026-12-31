@@ -116,6 +116,69 @@ describe('EntitySelectorDialogComponent', () => {
     expect(closedSpy).toHaveBeenCalled();
   });
 
+  describe('#643: closing', () => {
+    let opener: HTMLButtonElement;
+    let elsewhere: HTMLInputElement;
+
+    beforeEach(() => {
+      opener = document.body.appendChild(document.createElement('button'));
+      elsewhere = document.body.appendChild(document.createElement('input'));
+      opener.focus();
+      comp.visible = true;
+      comp.projectName = 'proj1';
+      comp.entityType = 'Goal';
+      comp.ngOnChanges({ visible: new SimpleChange(false, true, false) });
+    });
+
+    afterEach(() => {
+      opener.remove();
+      elsewhere.remove();
+    });
+
+    it('returns focus to the opener after a selection and emits closed once', () => {
+      const closedSpy = vi.fn();
+      comp.closed.subscribe(closedSpy);
+      opener.blur();
+      comp.onSelect({ data: { entityType: 'Goal', id: 1, name: 'Goal A' } });
+      comp.onHidden();
+      expect(document.activeElement).toBe(opener);
+      expect(closedSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns focus to the opener and emits closed when dismissed', () => {
+      const closedSpy = vi.fn();
+      comp.closed.subscribe(closedSpy);
+      opener.blur();
+      comp.onHidden();
+      expect(document.activeElement).toBe(opener);
+      expect(closedSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns focus from a control still inside the closing picker', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const search = document.querySelector<HTMLElement>('[data-testid="entity-selector-search"]')!;
+      search.focus();
+      expect(document.activeElement).toBe(search);
+      comp.onHidden();
+      expect(document.activeElement).toBe(opener);
+    });
+
+    it('leaves focus alone when the selection moved it, as the goal relation dialog does', () => {
+      comp.onSelect({ data: { entityType: 'Goal', id: 1, name: 'Goal A' } });
+      elsewhere.focus();
+      comp.onHidden();
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    it('does nothing when the opener is gone', () => {
+      opener.blur();
+      opener.remove();
+      comp.onHidden();
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
   it('#584: lists solution elements with their kind as the type', async () => {
     comp.visible = true;
     comp.projectName = 'proj1';

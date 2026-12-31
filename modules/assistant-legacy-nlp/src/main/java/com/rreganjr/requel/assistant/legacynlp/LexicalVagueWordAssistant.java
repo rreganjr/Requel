@@ -136,6 +136,11 @@ public class LexicalVagueWordAssistant implements RequelAssistant<TextEntity> {
 		return "Vague words";
 	}
 
+	@Override
+	public String description() {
+		return "Flags wording that may need a measurable definition.";
+	}
+
 	/** #348: a glossary term with a canonical term is a synonym of it. */
 	static boolean isSynonym(TextEntity target) {
 		return target instanceof GlossaryTerm term && term.getCanonicalTerm() != null;

@@ -39,6 +39,7 @@ import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectAssistantSettingsStore;
 import com.rreganjr.requel.project.SwitchableAssistantCatalog;
+import com.rreganjr.requel.project.command.AnalyzeProjectCommand;
 import com.rreganjr.requel.project.command.DeleteProjectCommand;
 import com.rreganjr.requel.project.command.EditProjectAssistantSettingCommand;
 
@@ -58,16 +59,19 @@ public class ProjectAssistantSettingsIT extends AbstractLexicalAssistantTest {
 	private JdbcTemplate jdbcTemplate;
 
 	@Test
-	public void theLexicalAssistantsAndTheStepSequenceCheckAreSwitchable() {
-		// #455: the step-sequence check joins the four lexical assistants
+	public void theLexicalAssistantsAndTheStepChecksAreSwitchable() {
+		// #455: the step-sequence check joins the four lexical assistants, and #638 the step wording
 		assertEquals(Set.of("legacy-lexical", "legacy-lexical-vague-word",
 				"legacy-lexical-glossary-term", "legacy-lexical-complexity",
-				"legacy-step-sequence"),
+				"legacy-step-sequence", "legacy-step-structure"),
 				Set.copyOf(catalog.switchableAssistants().stream()
 						.map(SwitchableAssistantCatalog.SwitchableAssistant::assistantId).toList()));
 		assertTrue(catalog.switchableAssistants().stream()
 				.noneMatch(a -> a.displayName().equals(a.assistantId())),
 				"each has a display name");
+		assertTrue(catalog.switchableAssistants().stream().allMatch(a -> a.automatic()
+				&& a.description() != null && !a.description().isBlank()),
+				"each runs after an edit and says what it does");
 	}
 
 	@Test
@@ -106,6 +110,40 @@ public class ProjectAssistantSettingsIT extends AbstractLexicalAssistantTest {
 
 		assertEquals(1, spellingIssues(goal.getId(), "groal").size(),
 				"a switched-off assistant doesn't clear what it raised");
+	}
+
+	/**
+	 * Issue #638: a re-run of chosen checks touches only what those checks found. The goal's
+	 * vague word is edited away while that check is off, so its next run would close the issue: a
+	 * spelling run must leave it, and choosing the check, though still off, closes it.
+	 */
+	@Test
+	public void aRunOfChosenChecksLeavesTheOthersFindingsAndTheSettingsAlone() throws Exception {
+		ensureDictionaryLoaded();
+		User user = projectUser();
+		Project project = newProject("SettingsChosen");
+		Goal goal = newGoal(project, user, "clerk intake " + stamp(),
+				"The clerk should record it.");
+		assertTrue(openVagueIssue(goal.getId()), "a vague-word issue to protect");
+		setEnabled(project, user, VAGUE, false);
+		setEnabled(project, user, SPELLING, false);
+		editGoal(goal, user, "groal intake " + stamp(), "The clerk records it.");
+		assertTrue(openVagueIssue(goal.getId()));
+		assertTrue(spellingIssues(goal.getId(), "groal").isEmpty());
+
+		rerun(project, user, goal, List.of(SPELLING));
+		assertEquals(1, spellingIssues(goal.getId(), "groal").size(),
+				"a check that is off runs when it is chosen");
+		assertTrue(openVagueIssue(goal.getId()), "a spelling run can't close a vague-word issue");
+
+		rerun(project, user, goal, List.of(VAGUE));
+		assertFalse(openVagueIssue(goal.getId()), "its own check closes it");
+		assertEquals(Set.of(SPELLING, VAGUE), settingsStore.disabledAssistants(project.getId()),
+				"the project's settings are as they were");
+
+		// The next edit follows the settings: spelling is off, so a new unknown word isn't raised.
+		editGoal(goal, user, "groal intaek " + stamp(), "The clerk records it.");
+		assertTrue(spellingIssues(goal.getId(), "intaek").isEmpty());
 	}
 
 	/**
@@ -158,6 +196,23 @@ public class ProjectAssistantSettingsIT extends AbstractLexicalAssistantTest {
 	}
 
 	// ---- fixtures -------------------------------------------------------------------------
+
+	private static final String VAGUE = "legacy-lexical-vague-word";
+
+	/** Re-run the chosen checks on the project, and do the goal's queued run. */
+	private void rerun(Project project, User user, Goal goal, List<String> assistantIds)
+			throws Exception {
+		AnalyzeProjectCommand command = getProjectCommandFactory().newAnalyzeProjectCommand();
+		command.setEditedBy(user);
+		command.setProject(project);
+		command.setAssistantIds(assistantIds);
+		getCommandHandler().execute(command);
+		runLatestQueuedRun(goal.getId());
+	}
+
+	private boolean openVagueIssue(Long goalId) {
+		return vagueIssues(goalId, "should").stream().anyMatch(issue -> !issue.isResolved());
+	}
 
 	private void setEnabled(Project project, User user, String assistantId, boolean enabled)
 			throws Exception {

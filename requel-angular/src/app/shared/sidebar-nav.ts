@@ -22,17 +22,21 @@ import { Component, computed, OnInit, signal, untracked, ViewChild, ElementRef, 
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { AccordionModule } from 'primeng/accordion';
-import { ButtonModule } from 'primeng/button';
-import { TreeModule } from 'primeng/tree';
-import { BadgeModule } from 'primeng/badge';
-import { TreeNode } from 'primeng/api';
+import { AccordionModule } from '@openng/optimus-ui/accordion';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TreeModule } from '@openng/optimus-ui/tree';
+import { BadgeModule } from '@openng/optimus-ui/badge';
+import { TreeNode } from '@openng/optimus-ui/api';
 import { AuthService } from '../core/auth.service';
 import { EventStreamService } from '../core/event-stream.service';
 import { AnnouncerService } from '../core/announcer.service';
+import { PreferencesService } from '../core/preferences.service';
 import { ProjectService } from '../core/project.service';
 import { ProjectDto, ProjectTreeNode } from '../models/project';
+import { DEFAULT_PREFERENCES } from '../models/preferences';
 import { FileUploadButtonComponent } from './file-upload-button';
+import { projectNameOf } from './list-return';
+import { sidebarProjects } from './sidebar-projects';
 
 /**
  * localStorage key for the names of projects the user has expanded in the
@@ -49,6 +53,15 @@ const SIDEBAR_EXPANDED_PROJECTS_KEY = 'requel_sidebar_expanded_projects';
  */
 const SIDEBAR_GROUPS_KEY = 'requel_sidebar_groups';
 const DEFAULT_OPEN_GROUPS = ['admin', 'projects'];
+
+/** #641: Admin's pages. `also` is another address of the same one. */
+const ADMIN_LINKS: readonly { path: string; label: string; icon: string; also?: string }[] = [
+  { path: '/users', label: 'Users', icon: 'pi pi-users' },
+  { path: '/global-tags', label: 'Tags', icon: 'pi pi-tags', also: '/tag-categories' },
+  { path: '/dictionary', label: 'Installation dictionary', icon: 'pi pi-book' },
+  { path: '/organizations', label: 'Organizations', icon: 'pi pi-building' },
+  { path: '/maintenance', label: 'Maintenance', icon: 'pi pi-wrench' },
+];
 
 function loadOpenGroups(): string[] {
   try {
@@ -104,39 +117,27 @@ function persistExpandedProjectNames(names: Set<string>): void {
   selector: 'app-sidebar-nav',
   standalone: true,
   imports: [AccordionModule, ButtonModule, TreeModule, BadgeModule, RouterLink, RouterLinkActive, FileUploadButtonComponent],
+  host: { class: 'rq-fill' },
   template: `
-    <nav aria-label="Primary" class="sidebar-nav-root">
+    <nav aria-label="Primary" class="sidebar-nav-root rq-fill">
     <p-accordion [multiple]="true" [value]="openGroups()"
                  (valueChange)="onGroupsChange($event)">
 
       @if (isAdmin()) {
         <p-accordion-panel value="admin">
           <p-accordion-header>
-            <span class="panel-header"><i class="pi pi-cog"></i> Admin</span>
+            <span class="panel-header rq-row"><i class="pi pi-cog"></i> Admin</span>
           </p-accordion-header>
           <p-accordion-content>
-            <div class="panel-actions">
-              <a routerLink="/users" routerLinkActive="active" class="sidebar-link" aria-label="List users">
-                <i class="pi pi-list"></i> List Users
-              </a>
-              <a routerLink="/users/new" routerLinkActive="active" class="sidebar-link" aria-label="Create user">
-                <i class="pi pi-plus"></i> Create User
-              </a>
-              <a routerLink="/global-tags" routerLinkActive="active" class="sidebar-link" aria-label="Manage global tags">
-                <i class="pi pi-tags"></i> Global Tags
-              </a>
-              <a routerLink="/tag-categories" routerLinkActive="active" class="sidebar-link" aria-label="Manage tag categories">
-                <i class="pi pi-sitemap"></i> Tag Categories
-              </a>
-              <a routerLink="/dictionary" routerLinkActive="active" class="sidebar-link" aria-label="Manage the installation dictionary">
-                <i class="pi pi-language"></i> Installation Dictionary
-              </a>
-              <a routerLink="/organizations" routerLinkActive="active" class="sidebar-link" aria-label="Manage organizations' AI definitions">
-                <i class="pi pi-building"></i> Organizations
-              </a>
-              <a routerLink="/maintenance" routerLinkActive="active" class="sidebar-link" aria-label="Run maintenance tasks">
-                <i class="pi pi-wrench"></i> Maintenance
-              </a>
+            <!-- #641: one entry for each of Admin's five pages; Tags has two addresses. -->
+            <div class="panel-actions admin-links rq-row-wrap rq-gap-1">
+              @for (link of adminLinks; track link.path) {
+                <a [routerLink]="link.path" class="sidebar-link rq-row" [class.active]="adminPage() === link.path"
+                   [attr.aria-current]="adminPage() === link.path ? 'page' : null"
+                   [attr.data-testid]="'sidebar-admin' + link.path.replace('/', '-')">
+                  <i [class]="link.icon" aria-hidden="true"></i> {{ link.label }}
+                </a>
+              }
             </div>
           </p-accordion-content>
         </p-accordion-panel>
@@ -145,10 +146,10 @@ function persistExpandedProjectNames(names: Set<string>): void {
       @if (hasProjectRole()) {
         <p-accordion-panel value="projects">
           <p-accordion-header>
-            <span class="panel-header"><i class="pi pi-folder"></i> Projects</span>
+            <span class="panel-header rq-row"><i class="pi pi-folder"></i> Projects</span>
           </p-accordion-header>
           <p-accordion-content>
-            <div class="panel-actions">
+            <div class="panel-actions rq-row-wrap rq-gap-1">
               @if (canCreateProjects()) {
                 <p-button label="New" ariaLabel="New project" icon="pi pi-plus" size="small"
                           [text]="true" (onClick)="onNewProject()" />
@@ -158,16 +159,16 @@ function persistExpandedProjectNames(names: Set<string>): void {
                                         inputTestid="sidebar-import-input"
                                         (fileSelected)="onImportFile($event)" />
               }
-              <a routerLink="/projects" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link" aria-label="List projects">
+              <a routerLink="/projects" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="sidebar-link rq-row" aria-label="List projects">
                 <i class="pi pi-list"></i> List
               </a>
-              <a routerLink="/domains" routerLinkActive="active" class="sidebar-link" aria-label="Browse domains" data-testid="sidebar-domains">
+              <a routerLink="/domains" routerLinkActive="active" class="sidebar-link rq-row" aria-label="Browse domains" data-testid="sidebar-domains">
                 <i class="pi pi-th-large"></i> Domains
               </a>
             </div>
 
             @if (loading()) {
-              <div class="tree-loading">Loading projects...</div>
+              <div class="tree-loading rq-helper">Loading projects...</div>
             } @else {
               <p-tree [value]="projectTreeNodes()"
                       selectionMode="single" [metaKeySelection]="false"
@@ -176,8 +177,13 @@ function persistExpandedProjectNames(names: Set<string>): void {
                       (onNodeUnselect)="onNodeSelect($event)"
                       (onNodeExpand)="onNodeExpand($event)"
                       (onNodeCollapse)="onNodeCollapse($event)"
-                      [pt]="treePt"
+                      [pt]="treePt" [emptyMessage]="leftOut() ? 'No recently changed projects' : ''"
                       styleClass="sidebar-tree" data-testid="sidebar-tree" />
+              @if (leftOut()) {
+                <!-- #678: the settings on My account leave some projects out. -->
+                <a routerLink="/projects" class="sidebar-link show-all rq-row" data-testid="sidebar-show-all"
+                   [attr.aria-label]="'Show all (' + projects().length + ') projects'">Show all ({{ projects().length }})</a>
+              }
             }
           </p-accordion-content>
         </p-accordion-panel>
@@ -188,31 +194,24 @@ function persistExpandedProjectNames(names: Set<string>): void {
   `,
   styles: [`
     .panel-header {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-weight: 600;
-      font-size: 14px;
+      font-weight: var(--rq-font-weight-semibold);
+      font-size: var(--rq-text-body-size);
     }
 
     .panel-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem;
       padding: 0 0.25rem 0.5rem 0.25rem;
       border-bottom: 1px solid var(--p-surface-200);
       margin-bottom: 0.5rem;
     }
 
+    .admin-links { flex-direction: column; align-items: stretch; }
+
     .sidebar-link {
-      display: flex;
-      align-items: center;
       gap: 0.4rem;
       padding: 0.35rem 0.5rem;
       text-decoration: none;
       color: var(--p-text-color);
-      font-size: 13px;
+      font-size: var(--rq-text-helper-size);
       border-radius: 4px;
     }
 
@@ -220,43 +219,27 @@ function persistExpandedProjectNames(names: Set<string>): void {
       background: var(--p-surface-100);
     }
 
+    /* Starts where the projects' rows do. */
+    .show-all { flex: 0 0 auto; padding-inline-start: 2.25rem; color: var(--p-primary-color); }
+
     /* Active-item highlight (#154). routerLinkActive marks the current route. */
     .sidebar-link.active {
       background: var(--p-highlight-background, var(--p-surface-100));
       color: var(--p-primary-color);
-      font-weight: var(--rq-font-weight-semibold, 600);
-    }
-
-    /* #224 — the sidebar is a fixed-height column (see layout .sidebar); the
-       nav host and its root fill it so the accordion (styled in global
-       styles.scss) can give each open group its own scroll. */
-    :host {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-    }
-
-    .sidebar-nav-root {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
+      font-weight: var(--rq-font-weight-semibold);
     }
 
     .tree-loading {
       padding: 0.5rem;
-      font-size: 13px;
-      color: var(--p-text-secondary-color);
     }
 
-    /* .sidebar-tree PrimeNG p-tree overrides live in global styles.scss (#126). */
+    /* .sidebar-tree Optimus UI p-tree overrides live in global styles.scss (#126). */
   `]
 })
 export class SidebarNavComponent implements OnInit {
 
   /**
-   * #519: PrimeNG renders each node's expand/collapse toggle as a nameless button with
+   * #519: Optimus UI renders each node's expand/collapse toggle as a nameless button with
    * tabindex -1. Keyboard and screen-reader users expand from the treeitem itself (arrow keys,
    * aria-expanded), so the toggle is a mouse affordance only: hide it from assistive tech
    * instead of leaving an unnamed button on every page (axe button-name, critical).
@@ -264,7 +247,8 @@ export class SidebarNavComponent implements OnInit {
   readonly treePt = { nodeToggleButton: { 'aria-hidden': 'true' } };
 
   readonly loading = signal(false);
-  private readonly projects = signal<ProjectDto[]>([]);
+  /** Every project the user can read. The tree has the ones their settings leave (#678). */
+  readonly projects = signal<ProjectDto[]>([]);
 
   /**
    * Names of projects the user has expanded in the tree. Seeded from
@@ -272,9 +256,9 @@ export class SidebarNavComponent implements OnInit {
    * the tree's expand/collapse events so the persisted set stays in sync
    * with what the user actually sees.
    *
-   * Read via `untracked()` inside `projectTreeNodes` so toggling a single
+   * Read via `untracked()` inside `projectNodes` so toggling a single
    * project doesn't force every node to be re-created — the expand/collapse
-   * is already reflected visually by PrimeNG's own click handler; we only
+   * is already reflected visually by Optimus UI's own click handler; we only
    * need the set when the tree is rebuilt (initial load, SSE refresh).
    */
   private readonly expandedProjects = signal<Set<string>>(loadExpandedProjectNames());
@@ -312,6 +296,12 @@ export class SidebarNavComponent implements OnInit {
     persistOpenGroups(groups);
   }
 
+  /** #609: the current URL, so the tree highlights the page shown rather than the last click. */
+  private readonly urlRouter = inject(Router);
+  private readonly url = toSignal(
+    this.urlRouter.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.urlRouter.url)),
+    { initialValue: this.urlRouter.url });
+
   /**
    * Build tree nodes: each project is a parent node, entity groups are children.
    * Project name click → open editor. Entity group click → open list (future).
@@ -319,23 +309,40 @@ export class SidebarNavComponent implements OnInit {
    * `expanded` is seeded from the persisted set so a tree rebuild (SSE refresh
    * or page reload) leaves the user's open projects open.
    */
-  readonly projectTreeNodes = computed<TreeNode[]>(() => {
-    const projects = this.projects();
+  private readonly projectNodes = computed(() => {
     const expanded = untracked(() => this.expandedProjects());
-    return projects.map(project => ({
+    return new Map<ProjectDto, TreeNode>(this.projects().map(project => [project, {
       label: project.name,
       icon: 'pi pi-folder',
       expanded: expanded.has(project.name),
       data: { type: 'project', name: project.name },
       children: this.entityGroups(project)
-    }));
+    }]));
   });
 
-  /** #609: the current URL, so the tree highlights the page shown rather than the last click. */
-  private readonly urlRouter = inject(Router);
-  private readonly url = toSignal(
-    this.urlRouter.events.pipe(filter(e => e instanceof NavigationEnd), map(() => this.urlRouter.url)),
-    { initialValue: this.urlRouter.url });
+  private readonly preferencesService = inject(PreferencesService);
+  /** #678: the project the page shown is in, on any of its pages. */
+  private readonly openProject = computed(() => projectNameOf(this.urlRouter, this.url()));
+
+  /**
+   * #678: the projects the user's settings leave, the last changed first. A project keeps its node when
+   * a setting or the open project changes, so the tree redraws, and drops the focus, only on a reload.
+   */
+  readonly projectTreeNodes = computed<TreeNode[]>(() => {
+    const nodes = this.projectNodes();
+    return sidebarProjects(this.projects(), this.preferencesService.preferences(), this.openProject())
+      .map(project => nodes.get(project)!);
+  }, { equal: (a, b) => a.length === b.length && a.every((node, i) => node === b[i]) });
+
+  /** #678: the tree doesn't have every project, so it ends with a link to the list, which does. */
+  readonly leftOut = computed(() => this.projectTreeNodes().length < this.projects().length);
+
+  readonly adminLinks = ADMIN_LINKS;
+  /** #641: the Admin entry the page shown is under, by its path. */
+  readonly adminPage = computed(() => {
+    const first = '/' + this.url().split(/[?#]/)[0].split('/')[1];
+    return ADMIN_LINKS.find(link => link.path === first || link.also === first)?.path ?? null;
+  });
 
   /**
    * #609: the node for the page shown: a project's section for its list and the entities in it
@@ -364,6 +371,7 @@ export class SidebarNavComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     if (this.hasProjectRole()) {
+      this.preferencesLoaded = this.loadPreferences();
       await this.loadProjects();
     }
     this.projectService.onTreeChanged.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadProjects());
@@ -451,13 +459,29 @@ export class SidebarNavComponent implements OnInit {
     }
   }
 
+  /** #678: the tree waits for it, so it doesn't show the default projects first. */
+  private preferencesLoaded: Promise<void> = Promise.resolve();
+  private loads = 0;
+
+  /** The defaults when they can't be read, not those of whoever was signed in before. */
+  private async loadPreferences(): Promise<void> {
+    try {
+      await this.preferencesService.load();
+    } catch {
+      this.preferencesService.preferences.set(DEFAULT_PREFERENCES);
+    }
+  }
+
   async loadProjects(): Promise<void> {
+    // #678: only the latest answer counts. Two changes close together load the list twice, and an
+    // earlier answer that arrives last would put the projects back in their old order.
+    const load = ++this.loads;
     this.loading.set(true);
     try {
-      const projects = await this.projectService.listProjects();
-      this.projects.set(projects);
+      const [projects] = await Promise.all([this.projectService.listProjects(), this.preferencesLoaded]);
+      if (load === this.loads) this.projects.set(projects);
     } finally {
-      this.loading.set(false);
+      if (load === this.loads) this.loading.set(false);
     }
   }
 

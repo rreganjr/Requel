@@ -29,7 +29,6 @@ import com.rreganjr.requel.imports.project.StoryImportDraft;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.impl.StoryImpl;
-import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.user.UserRepository;
 import java.util.Optional;
@@ -71,8 +70,8 @@ public class StoryAssembler implements AggregateAssembler<StoryImportDraft, Stor
                 com.rreganjr.requel.project.StoryType.valueOf(draft.getStoryType()));
 
         // Register early for cross references (e.g., usecases)
-        ReviewImports.apply(story, draft.getReview(), unitOfWork, userRepository); // #501
         EntityKeyImports.apply(story, draft.getEntityKey(), unitOfWork); // #542
+        ReviewImports.apply(story, draft.getReview(), unitOfWork, userRepository); // #501
         unitOfWork.register(StoryImpl.class, draft.getExternalId(), story);
         unitOfWork.register(com.rreganjr.requel.project.Story.class, draft.getExternalId(), story);
 
@@ -103,7 +102,7 @@ public class StoryAssembler implements AggregateAssembler<StoryImportDraft, Stor
                     .ifPresent(story::setPrimaryActor);
         }
 
-        attachGlossaryTerms(story, draft.getGlossaryTermExternalIds(), unitOfWork);
+        GlossaryTermImports.attach(story, draft.getGlossaryTermExternalIds(), unitOfWork);
 
         return story;
     }
@@ -137,13 +136,5 @@ public class StoryAssembler implements AggregateAssembler<StoryImportDraft, Stor
             }
         }
         return defaultCreatedBy;
-    }
-
-    private void attachGlossaryTerms(StoryImpl story, java.util.Set<String> termIds, ImportUnitOfWork unitOfWork) {
-        termIds.forEach(termId -> unitOfWork.resolve(GlossaryTermImpl.class, termId)
-                .ifPresent(term -> {
-                    story.getGlossaryTerms().add(term);
-                    term.getReferers().add(story);
-                }));
     }
 }

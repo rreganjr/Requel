@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.user.impl.repository.init;
 
+import java.util.Map;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Scope;
@@ -34,12 +36,13 @@ import com.rreganjr.requel.user.exception.NoSuchUserException;
 
 /**
  * Issue #381: require the built-in admin to change its password while it is still the default.
+ * #701: and the {@code project} user, which every install had until 2.3.
  *
  * <p>Runs on every startup, after {@link AdminUserInitializer} (order 100) has created the admin
- * on a fresh install. If {@code admin}'s password is still {@code admin}, the account is flagged
+ * on a fresh install. If an account's password is still its first one, the account is flagged
  * "must change password", so its first sign-in can do nothing until it is changed. That one check
- * covers a fresh install, an upgrade from a release without the flag, and an admin set back to
- * the default later. An install whose admin password was already changed is left alone, and
+ * covers a fresh install, an upgrade from a release without the flag, and an account set back to
+ * the default later. An account whose password was already changed is left alone, and
  * nothing is stored to record that the check ran.</p>
  *
  * <p>{@code requel.admin.force-password-change=false} turns it off; the test and dev profiles do,
@@ -49,46 +52,50 @@ import com.rreganjr.requel.user.exception.NoSuchUserException;
 @Scope("prototype")
 public class DefaultAdminPasswordInitializer extends AbstractSystemInitializer {
 
-	static final String ADMIN_USERNAME = "admin";
-	static final String DEFAULT_ADMIN_PASSWORD = "admin";
+	/** The first password of each built-in account someone can sign in with, by username. */
+	private static final Map<String, String> DEFAULT_PASSWORDS = Map.of("admin", "admin", "project", "project");
 
 	private final UserRepository userRepository;
 	private final boolean enabled;
-	private final String username;
+	private final Map<String, String> defaultPasswords;
 
 	@Autowired
 	public DefaultAdminPasswordInitializer(UserRepository userRepository,
 			@Value("${requel.admin.force-password-change:true}") boolean enabled) {
-		this(userRepository, enabled, ADMIN_USERNAME);
+		this(userRepository, enabled, DEFAULT_PASSWORDS);
 	}
 
 	/**
-	 * For tests: check another account, so the shared admin of an integration-test context stays
+	 * For tests: check other accounts, so the shared users of an integration-test context stay
 	 * unflagged.
 	 */
-	public DefaultAdminPasswordInitializer(UserRepository userRepository, boolean enabled, String username) {
+	public DefaultAdminPasswordInitializer(UserRepository userRepository, boolean enabled,
+			Map<String, String> defaultPasswords) {
 		super(110);
 		this.userRepository = userRepository;
 		this.enabled = enabled;
-		this.username = username;
+		this.defaultPasswords = defaultPasswords;
 	}
 
 	@Override
 	@Transactional(propagation = Propagation.REQUIRED)
 	public void initialize() {
-		if (!enabled) {
-			return;
+		if (enabled) {
+			defaultPasswords.forEach(this::requireChange);
 		}
-		User admin;
+	}
+
+	private void requireChange(String username, String defaultPassword) {
+		User user;
 		try {
-			admin = userRepository.findUserByUsername(username);
+			user = userRepository.findUserByUsername(username);
 		} catch (NoSuchUserException e) {
 			return;
 		}
-		if (!admin.isMustChangePassword() && admin.isPassword(DEFAULT_ADMIN_PASSWORD)) {
-			log.warn("The admin account still has the default password; it must be changed at the next sign-in.");
-			admin.setMustChangePassword(true);
-			userRepository.merge(admin);
+		if (!user.isMustChangePassword() && user.isPassword(defaultPassword)) {
+			log.warn("The " + username + " account still has the default password; it must be changed at the next sign-in.");
+			user.setMustChangePassword(true);
+			userRepository.merge(user);
 		}
 	}
 }

@@ -20,6 +20,9 @@
  */
 package com.rreganjr.requel.project.command;
 
+import java.util.List;
+import java.util.Optional;
+
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.project.Project;
 
@@ -42,4 +45,13 @@ public interface ProjectAnalysisRequestSource {
 	 *         writes mirrors this user.
 	 */
 	User getAnalysisTriggeredBy();
+
+	/**
+	 * Issue #638: the ids of the only checks this run is for, whatever the project's switches say.
+	 *
+	 * @return the validated ids, or empty for an ordinary run, which follows the switches.
+	 */
+	default Optional<List<String>> getAnalysisSelection() {
+		return Optional.empty();
+	}
 }

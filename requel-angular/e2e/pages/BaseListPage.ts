@@ -2,6 +2,15 @@ import { Locator, Page, Response, expect } from '@playwright/test';
 
 type ResponseMatcher = string | ((response: Response) => boolean);
 
+/**
+ * One of a project's lists, with or without its state: an item's page goes back to the list with the
+ * filter, sort and page it was opened from (#632).
+ */
+export function listUrl(projectName: string, section: string): RegExp {
+  const path = `/projects/${encodeURIComponent(projectName)}/${section}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`${path}(\\?.*)?$`);
+}
+
 export abstract class BaseListPage {
   protected constructor(protected readonly page: Page) {}
 
@@ -34,7 +43,15 @@ export abstract class BaseListPage {
   }
 
   protected tableRowsWithText(text: string): Locator {
-    return this.page.locator('p-table tbody tr', { hasText: text });
+    return this.page.getByRole('row').filter({ hasText: text });
+  }
+
+  /** Click a row and wait for its page's address. */
+  protected async openTableRow(text: string, targetUrl: string | RegExp): Promise<void> {
+    const row = this.tableRowsWithText(text).first();
+    await expect(row).toBeVisible();
+    await row.click();
+    await this.page.waitForURL(targetUrl);
   }
 
   /**
@@ -46,10 +63,7 @@ export abstract class BaseListPage {
    * `'[data-testid="goal-name"]'`. #132 will move the rest over the same way.
    */
   protected async clickTableRow(text: string, targetUrl: string | RegExp, readySelector = '#name'): Promise<void> {
-    const row = this.tableRowsWithText(text).first();
-    await expect(row).toBeVisible();
-    await row.click();
-    await this.page.waitForURL(targetUrl);
+    await this.openTableRow(text, targetUrl);
     await expect(this.page.locator(readySelector)).not.toHaveValue('');
   }
 

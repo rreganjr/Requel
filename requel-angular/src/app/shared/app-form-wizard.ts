@@ -22,7 +22,7 @@ import { AfterContentInit, Component, ContentChild, ContentChildren, ElementRef,
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormGroup } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { AppCardComponent } from './app-card';
 
 /** Process-wide counter so each wizard's heading id is unique. */
@@ -76,6 +76,15 @@ export class AppWizardStepComponent {
   /** Skippable step: Continue is never blocked and no completion is required. */
   @Input() optional = false;
 
+  /** #619: the panel's heading; the step's label when empty. */
+  @Input() heading = '';
+
+  /** #619: a line under the panel's heading. */
+  @Input() description = '';
+
+  /** #619: what Continue says on this step; "Continue", or "Done" on the last, when empty. */
+  @Input() continueLabel = '';
+
   /** The step's body, supplied as the child `<ng-template>`. */
   @ContentChild(TemplateRef) content?: TemplateRef<unknown>;
 }
@@ -101,7 +110,7 @@ export interface WizardCommitRequest {
  * A two-column card: vertical step nav on the left, the active step's fields on the
  * right, a Cancel / Continue footer underneath.
  *
- * ## Why this does not wrap PrimeNG's `p-stepper`
+ * ## Why this does not wrap Optimus UI's `p-stepper`
  *
  * The plan originally specified wrapping `p-stepper` the way `app-data-table` wraps
  * `p-table`, to inherit its keyboard nav. That does not work: in PrimeNG 21.1.3
@@ -141,9 +150,9 @@ export interface WizardCommitRequest {
   imports: [ButtonModule, NgTemplateOutlet, AppCardComponent],
   template: `
     <app-card>
-      <div class="app-wizard">
+      <div class="app-wizard" [class.is-top]="layout === 'top'">
         <nav class="app-wizard-nav" [attr.aria-label]="navLabel">
-          <ol class="app-wizard-steps">
+          <ol class="app-wizard-steps rq-plain-list" [class.rq-wrap]="layout === 'top'">
             @for (step of stepList(); track step.key; let i = $index) {
               <li class="app-wizard-step">
                 <button
@@ -166,13 +175,13 @@ export interface WizardCommitRequest {
                       {{ i + 1 }}
                     }
                   </span>
-                  <span class="app-wizard-step-text">
+                  <span class="app-wizard-step-text" [class.rq-row-wrap]="layout === 'top'">
                     <span class="app-wizard-step-label">{{ step.label }}</span>
                     @if (step.optional) {
-                      <span class="app-wizard-step-optional">Optional</span>
+                      <span class="app-wizard-step-optional rq-caption">Optional</span>
                     }
                     @if (step.helper) {
-                      <span class="app-wizard-step-helper">{{ step.helper }}</span>
+                      <span class="app-wizard-step-helper rq-caption">{{ step.helper }}</span>
                     }
                   </span>
                   @if (isStepComplete(step)) {
@@ -188,13 +197,17 @@ export interface WizardCommitRequest {
           <section class="app-wizard-panel" [attr.aria-labelledby]="headingId">
             <h2
               #panelHeading
-              class="rq-section-title app-wizard-panel-title"
+              class="app-wizard-panel-title"
+              [class]="layout === 'top' ? 'rq-heading' : 'rq-subheading'"
               [id]="headingId"
               tabindex="-1"
               [attr.data-testid]="'wizard-panel-' + step.key"
             >
-              {{ step.label }}
+              {{ step.heading || step.label }}
             </h2>
+            @if (step.description) {
+              <p class="app-wizard-panel-description rq-quiet">{{ step.description }}</p>
+            }
 
             @if (errorMessage()) {
               <p class="app-wizard-error" role="alert" data-testid="wizard-error">
@@ -204,17 +217,30 @@ export interface WizardCommitRequest {
 
             <ng-container [ngTemplateOutlet]="step.content ?? null" />
 
-            <div class="app-wizard-footer">
+            <div class="app-wizard-footer rq-row rq-end">
+              @if (layout === 'top' && activeIndex() > 0) {
+                <p-button
+                  label="Back"
+                  icon="pi pi-chevron-left"
+                  severity="secondary"
+                  [text]="true"
+                  [disabled]="busy()"
+                  data-testid="wizard-back"
+                  (onClick)="onBack()"
+                />
+              } @else {
+                <p-button
+                  label="Cancel"
+                  severity="secondary"
+                  [text]="true"
+                  [disabled]="busy()"
+                  data-testid="wizard-cancel"
+                  (onClick)="onCancel()"
+                />
+              }
               <p-button
-                label="Cancel"
-                severity="secondary"
-                [text]="true"
-                [disabled]="busy()"
-                data-testid="wizard-cancel"
-                (onClick)="onCancel()"
-              />
-              <p-button
-                [label]="isLastStep(activeIndex()) ? 'Done' : 'Continue'"
+                [label]="step.continueLabel || (isLastStep(activeIndex()) ? 'Done' : 'Continue')"
+                [icon]="layout === 'top' ? 'pi pi-arrow-right' : ''"
                 [disabled]="!canContinue(step)"
                 [loading]="busy()"
                 data-testid="wizard-continue"
@@ -230,11 +256,10 @@ export interface WizardCommitRequest {
     :host { display: block; }
     .app-wizard {
       display: grid;
-      grid-template-columns: minmax(11rem, 14rem) 1fr;
+      grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
       gap: var(--rq-space-6);
       align-items: start;
     }
-    .app-wizard-steps { list-style: none; margin: 0; padding: 0; }
     .app-wizard-step + .app-wizard-step { margin-top: var(--rq-space-1); }
     .app-wizard-step-button {
       display: flex;
@@ -255,10 +280,6 @@ export interface WizardCommitRequest {
       cursor: default;
     }
     .app-wizard-step-button.is-active { background: var(--rq-wizard-step-active-bg); }
-    .app-wizard-step-button:focus-visible {
-      outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color);
-      outline-offset: var(--rq-focus-ring-offset);
-    }
     .app-wizard-step-marker {
       display: inline-flex;
       align-items: center;
@@ -274,33 +295,41 @@ export interface WizardCommitRequest {
       background: var(--rq-wizard-marker-complete-bg);
       color: var(--rq-wizard-marker-complete-fg);
     }
-    .app-wizard-step-text { display: block; }
+    .app-wizard-step-text:not(.rq-row-wrap) { display: block; }
     .app-wizard-step-label { display: block; font-weight: var(--rq-font-weight-medium); }
     .app-wizard-step-optional,
     .app-wizard-step-helper {
       display: block;
-      color: var(--rq-text-muted-color);
-      font-size: var(--rq-font-size-xs);
     }
     .app-wizard-panel-title { margin: 0 0 var(--rq-space-4); }
-    .app-wizard-panel-title:focus-visible {
-      outline: var(--rq-focus-ring-width) solid var(--rq-focus-ring-color);
-      outline-offset: var(--rq-focus-ring-offset);
-    }
     .app-wizard-error {
       margin: 0 0 var(--rq-space-4);
       color: var(--rq-field-error-fg);
       font-size: var(--rq-text-helper-size);
     }
-    .app-wizard-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--rq-space-2);
-      margin-top: var(--rq-space-6);
-    }
+    .app-wizard-footer { margin-top: var(--rq-space-6); }
 
-    @container (max-width: 40rem) {
-      .app-wizard { grid-template-columns: 1fr; }
+    .app-wizard-panel-description { margin: calc(-1 * var(--rq-space-3)) 0 var(--rq-space-4); }
+
+    /* #619: the steps in a row above the panel, each with a bar under it. */
+    .is-top { grid-template-columns: 1fr; }
+    .is-top .app-wizard-steps { gap: var(--rq-space-2) var(--rq-space-4); }
+    .is-top .app-wizard-step { flex: 1 1 9rem; margin: 0; }
+    .is-top .app-wizard-step-button { align-items: center; height: 100%; border-radius: 0;
+      border-bottom: 2px solid var(--rq-card-border); }
+    .is-top .app-wizard-step-button.is-complete { border-bottom-color: var(--rq-tag-success-fg); }
+    .is-top .app-wizard-step-button.is-active { background: none; border-bottom-color: var(--p-primary-color);
+      color: var(--p-primary-color); }
+    .is-top .is-active .app-wizard-step-marker { background: var(--p-primary-color);
+      color: var(--p-primary-contrast-color); }
+    .is-top .app-wizard-step-text { gap: 0 var(--rq-space-2); }
+    .is-top .app-wizard-footer { justify-content: space-between; padding-top: var(--rq-space-4);
+      border-top: 1px solid var(--rq-card-border); }
+
+    /* On a phone the steps go above the panel: beside it, the fields ran off the window (#631). By the
+       window's width, since no page sets up a container around the wizard. */
+    @media (max-width: 48rem) {
+      .app-wizard { grid-template-columns: minmax(0, 1fr); gap: var(--rq-space-4); }
     }
   `],
 })
@@ -320,6 +349,9 @@ export class AppFormWizardComponent implements AfterContentInit {
 
   /** Accessible name for the step nav. */
   @Input() navLabel = 'Steps';
+
+  /** #619: the steps beside the panel, or in a row above it with Back in place of Cancel after the first. */
+  @Input() layout: 'side' | 'top' = 'side';
 
   /** Fires on Continue. See {@link WizardCommitRequest}. */
   @Output() stepCommit = new EventEmitter<WizardCommitRequest>();
@@ -473,6 +505,24 @@ export class AppFormWizardComponent implements AfterContentInit {
       return;
     }
     this.cancelled.emit();
+  }
+
+  /** #619: to the step before. Nothing entered is lost: the host holds it. */
+  onBack(): void {
+    const previous = this.stepList()[this.activeIndex() - 1];
+    if (previous && !this.busy()) {
+      this.goTo(previous.key);
+    }
+  }
+
+  /**
+   * #619: open a step to fix what a later step's commit was refused for, and say why there. Ends
+   * the commit in flight, as {@link WizardCommitRequest.fail} does.
+   */
+  returnTo(key: string, message: string): void {
+    this.busy.set(false);
+    this.goTo(key);
+    this.errorMessage.set(message);
   }
 
   /** Step-nav activation (click, Enter, Space). Locked steps are inert. */

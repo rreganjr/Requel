@@ -1,6 +1,5 @@
 import { Download, Page, expect } from '@playwright/test';
 import { BaseListPage } from './BaseListPage';
-import { completeCreateWizard } from './wizard';
 
 export class ProjectsPage extends BaseListPage {
   constructor(page: Page) {
@@ -52,6 +51,16 @@ export class ProjectsPage extends BaseListPage {
     await this.clickProject(name);
     await this.page.getByTestId('workspace-edit').click();
     await this.page.waitForURL(`**/projects/${encodeURIComponent(name)}/edit`);
+  }
+
+  /** #615: open one of the overview's in-page tools, such as `annotations`, if it's closed. */
+  async openTool(tool: 'annotations'): Promise<void> {
+    const entry = this.page.getByTestId(`workspace-tool-${tool}`);
+    await expect(entry).toBeVisible();
+    if (await entry.getAttribute('aria-expanded') !== 'true') {
+      await entry.click();
+    }
+    await expect(entry).toHaveAttribute('aria-expanded', 'true');
   }
 
   async expectCreateActionsVisible(): Promise<void> {
@@ -132,6 +141,7 @@ export class ProjectsPage extends BaseListPage {
   }
 }
 
+/** Editing a project. Creating one is {@link NewProjectPage}. */
 export class ProjectEditorPage {
   constructor(private page: Page) {}
 
@@ -154,12 +164,7 @@ export class ProjectEditorPage {
   }
 
   async save(): Promise<void> {
-    // Create is a wizard since #173; edit still has a Save button.
-    if (await completeCreateWizard(this.page, /\/api\/commands\/EditProject/)) {
-      return;
-    }
     await this.page.getByTestId('project-save').click();
-    // wait for navigation away from /new or for save to complete
     await this.page.waitForLoadState('domcontentloaded');
   }
 
@@ -177,25 +182,13 @@ export class ProjectEditorPage {
     await this.page.getByTestId('project-cancel').click();
   }
 
-  /**
-   * Click the Export button and return the resulting browser download.
-   * The Angular UI calls window.open(exportUrl, '_blank'), and the export
-   * endpoint sends Content-Disposition: attachment, so the browser fires a
-   * download event we can capture.
-   */
-  async clickExportAndCaptureDownload(): Promise<Download> {
-    const downloadPromise = this.page.waitForEvent('download');
-    await this.page.getByTestId('project-export').click();
-    return await downloadPromise;
-  }
-
   async expectHeaderContains(text: string): Promise<void> {
     await expect(this.page.locator('h2, .page-title, .editor-title')).toContainText(text);
   }
 
   async delete(): Promise<void> {
     await this.page.getByRole('button', { name: 'Delete' }).click();
-    // PrimeNG confirmation dialog — click Accept
+    // Optimus UI confirmation dialog — click Accept
     await this.page.getByRole('button', { name: 'Yes' }).click();
     await this.page.waitForURL('**/projects');
   }

@@ -257,6 +257,162 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 				project.getId()).getGlossaryTerms().isEmpty()), "the rejected term isn't created");
 	}
 
+	// ---- #619: applying some and keeping the rest ---------------------------------------------------
+
+	@Test
+	void applyingSomeWithKeepRemainingKeepsTheRestAndALaterApplyDoesNotRepeatThem() throws Exception {
+		Project project = project("Subset");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Subset");
+		Long goalCandidate = byName(session, "Loans end on time").id();
+		decide(project, session, List.of(goalCandidate, byName(session, "Member").id()), "ACCEPTED",
+				null);
+		decide(project, session, List.of(byName(session, "Loan").id()), "REJECTED", null);
+
+		ApplyDocumentImportResultDto first = applyKeepingRest(project, session);
+
+		assertEquals(2, first.created(), first.toString());
+		assertTrue(first.sessionKept());
+		assertEquals(2, first.remaining(), "the other goal and the use case");
+		ImportSessionDto kept = queryGateway.getImportSession(project.getName(), session.id());
+		assertEquals("READY", kept.status(), "there is still something to review");
+		assertEquals(2, kept.applied(), kept.toString());
+		assertEquals(0, kept.accepted(), kept.toString());
+		assertEquals(2, kept.pending(), kept.toString());
+		assertEquals(1, kept.rejected(), kept.toString());
+		assertEquals(0, kept.unresolved(), kept.toString());
+		assertEquals("APPLIED", byId(kept, goalCandidate).decision());
+		assertEquals("CREATED", byId(kept, goalCandidate).applyStatus());
+
+		// an applied one is final, and nobody else can set it
+		assertThrows(GatewayException.class,
+				() -> decide(project, kept, List.of(goalCandidate), "REJECTED", null));
+		assertThrows(GatewayException.class, () -> decide(project, kept,
+				List.of(byName(kept, "Borrow a tool").id()), "APPLIED", null));
+
+		decide(project, kept, List.of(byName(kept, "Tools stay in good repair").id(),
+				byName(kept, "Borrow a tool").id()), "ACCEPTED", null);
+		ApplyDocumentImportResultDto second = applyKeepingRest(project, kept);
+
+		assertEquals(2, second.created(), second.toString());
+		assertEquals(2, second.candidates().size(), "only the ones accepted since");
+		assertFalse(second.sessionKept(), "a rejected candidate doesn't hold the session");
+		assertEquals(0, second.remaining());
+		assertTrue(store.find(session.id()).isEmpty());
+		assertEquals(2, inTransaction(() -> getProjectRepository().findById(Project.class,
+				project.getId()).getGoals().size()), "no goal twice");
+		assertEquals(Set.of("Loans end on time"), inTransaction(() -> useCase(project,
+				"Borrow a tool").getGoals().stream().map(Goal::getName).collect(Collectors.toSet())),
+				"linked to the goal the first apply created");
+	}
+
+	@Test
+	void aUseCaseAppliedBeforeTheGoalItServesIsLinkedWhenTheGoalIsApplied() throws Exception {
+		Project project = project("SubsetLink");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Links later");
+		Long useCase = byName(session, "Borrow a tool").id();
+		decide(project, session, List.of(useCase), "ACCEPTED", null);
+		applyKeepingRest(project, session);
+		ImportSessionDto kept = queryGateway.getImportSession(project.getName(), session.id());
+		assertEquals("Not in the project, so not linked: goal Loans end on time.",
+				byId(kept, useCase).applyMessage());
+
+		decide(project, kept, List.of(byName(kept, "Loans end on time").id()), "ACCEPTED", null);
+		ApplyDocumentImportResultDto second = applyKeepingRest(project, kept);
+
+		assertEquals(1, second.created(), second.toString());
+		assertEquals(Set.of("Loans end on time"), inTransaction(() -> useCase(project,
+				"Borrow a tool").getGoals().stream().map(Goal::getName).collect(Collectors.toSet())));
+		assertNull(byId(queryGateway.getImportSession(project.getName(), session.id()), useCase)
+				.applyMessage(), "nothing is missing any more");
+	}
+
+	@Test
+	void aCandidateAppliedWithoutTheFlagCountsAsAppliedWhateverItsDecision() throws Exception {
+		Project project = project("SubsetMixed");
+		addStakeholder(project, noGoals, keys(StakeholderPermissionType.Edit, Project.class,
+				Actor.class, UseCase.class, Scenario.class, GlossaryTerm.class, Story.class));
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Mixed", noGoals);
+		decide(project, session, List.of(byName(session, "Member").id()), "ACCEPTED", null);
+		// as an apply without the flag leaves it in a session kept for a conflict
+		inTransaction(() -> {
+			store.recordApply(byName(session, "Member").id(), "CREATED", null, 1L);
+			return null;
+		});
+		decide(project, session, List.of(byName(session, "Member").id()), "PENDING", null);
+
+		ImportSessionDto read = queryGateway.getImportSession(project.getName(), session.id());
+
+		assertEquals(1, read.applied(), read.toString());
+		assertEquals(4, read.pending(), read.toString());
+	}
+
+	@Test
+	void withoutKeepRemainingAnApplyStillDeletesTheSessionWithCandidatesPending() throws Exception {
+		Project project = project("SubsetOld");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Subset, old way");
+		decide(project, session, List.of(byName(session, "Member").id()), "ACCEPTED", null);
+
+		ApplyDocumentImportResultDto applied = apply(project, session);
+
+		assertEquals(1, applied.created(), applied.toString());
+		assertFalse(applied.sessionKept());
+		assertEquals(0, applied.remaining());
+		assertTrue(store.find(session.id()).isEmpty());
+	}
+
+	@Test
+	void keepRemainingKeepsRefusedCandidatesToResolve() throws Exception {
+		Project project = project("SubsetRefused");
+		addStakeholder(project, noGoals, keys(StakeholderPermissionType.Edit, Project.class,
+				Actor.class, UseCase.class, Scenario.class, GlossaryTerm.class, Story.class));
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto session = extract(project, "Refused goals", noGoals);
+		decide(project, session, ids(session), "ACCEPTED", null);
+
+		ApplyDocumentImportResultDto applied = applyKeepingRest(project, session);
+
+		assertEquals(2, applied.refused(), applied.toString());
+		assertEquals(2, applied.remaining());
+		assertTrue(applied.sessionKept());
+		ImportSessionDto kept = queryGateway.getImportSession(project.getName(), session.id());
+		assertEquals("APPLIED", kept.status(), "nothing left to review");
+		assertEquals(3, kept.applied(), kept.toString());
+		assertEquals(2, kept.unresolved(), kept.toString());
+
+		// rejecting them leaves nothing to do, so the next apply finishes the session
+		decide(project, kept, kept.candidates().stream().filter(c -> "Goal".equals(c.entityType()))
+				.map(ImportCandidateDto::id).toList(), "REJECTED", null);
+		ApplyDocumentImportResultDto done = applyKeepingRest(project, kept);
+		assertEquals(0, done.created(), done.toString());
+		assertFalse(done.sessionKept());
+	}
+
+	@Test
+	void unchangedCandidatesLeftPendingDoNotHoldTheSession() throws Exception {
+		Project project = project("SubsetUnchanged");
+		reply(libraryCandidates("Loans end on time", "Every tool comes back on time."));
+		ImportSessionDto first = extract(project, "Library");
+		decide(project, first, ids(first), "ACCEPTED", null);
+		apply(project, first);
+		List<Map<String, Object>> v2 = libraryCandidates("Loans end on time",
+				"Every tool comes back within fourteen days.");
+		v2.get(0).put("sourceExcerpt", "Members borrow tools for up to two weeks.");
+		reply(v2);
+		ImportSessionDto second = extract(project, "Library");
+		assertEquals(4, second.unchangedPending(), second.toString());
+		decide(project, second, List.of(byName(second, "Loans end on time").id()), "ACCEPTED", null);
+
+		ApplyDocumentImportResultDto applied = applyKeepingRest(project, second);
+
+		assertEquals(1, applied.updated(), applied.toString());
+		assertFalse(applied.sessionKept(), "the other four would change nothing");
+		assertTrue(store.find(second.id()).isEmpty());
+	}
+
 	// ---- re-import ------------------------------------------------------------------------------
 
 	@Test
@@ -962,6 +1118,14 @@ public class DocumentImportIT extends AbstractIntegrationTestCase {
 		return (ApplyDocumentImportResultDto) gateway.execute(new GatewayRequest(
 				"ApplyDocumentImport", Map.of("projectName", project.getName(), "sessionId",
 						session.id()))).result();
+	}
+
+	/** #619: apply the accepted ones and keep the session for the others. */
+	private ApplyDocumentImportResultDto applyKeepingRest(Project project, ImportSessionDto session)
+			throws GatewayException {
+		return (ApplyDocumentImportResultDto) gateway.execute(new GatewayRequest(
+				"ApplyDocumentImport", Map.of("projectName", project.getName(), "sessionId",
+						session.id(), "keepRemaining", true))).result();
 	}
 
 	private static List<Long> ids(ImportSessionDto session) {

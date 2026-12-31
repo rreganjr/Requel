@@ -20,7 +20,6 @@
  */
 package com.rreganjr.requel.project.impl.command;
 
-import java.util.HashSet;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,40 +29,16 @@ import org.springframework.stereotype.Controller;
 import com.rreganjr.command.Command;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.platform.command.AuthorizableCommand;
-import com.rreganjr.platform.command.CascadeAuthorizable;
 import com.rreganjr.platform.command.AuthorizationRequirement;
 import com.rreganjr.platform.command.AuthorizationRequirement.RequiresStakeholderPermissionOrSystemAdminRole;
-import com.rreganjr.platform.command.EditCommand;
 import com.rreganjr.platform.exception.EntityExceptionActionType;
 import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.platform.identity.User;
-import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
-import com.rreganjr.requel.annotation.command.DeleteAnnotationGroupCommand;
-import com.rreganjr.requel.annotation.command.RemoveAnnotationFromAnnotatableCommand;
-import com.rreganjr.requel.project.Actor;
-import com.rreganjr.requel.project.GlossaryTerm;
-import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.ProjectScopedCommand;
-import com.rreganjr.requel.project.ProjectTeam;
-import com.rreganjr.requel.project.ReportGenerator;
-import com.rreganjr.requel.project.Scenario;
-import com.rreganjr.requel.project.Stakeholder;
-import com.rreganjr.requel.project.Step;
-import com.rreganjr.requel.project.Story;
-import com.rreganjr.requel.project.UseCase;
-import com.rreganjr.requel.project.command.DeleteActorCommand;
-import com.rreganjr.requel.project.command.DeleteGlossaryTermCommand;
-import com.rreganjr.requel.project.command.DeleteGoalCommand;
 import com.rreganjr.requel.project.command.DeleteProjectCommand;
-import com.rreganjr.requel.project.command.DeleteReportGeneratorCommand;
-import com.rreganjr.requel.project.command.DeleteScenarioCommand;
-import com.rreganjr.requel.project.command.DeleteScenarioStepCommand;
-import com.rreganjr.requel.project.command.DeleteStakeholderCommand;
-import com.rreganjr.requel.project.command.DeleteStoryCommand;
-import com.rreganjr.requel.project.command.DeleteUseCaseCommand;
 import com.rreganjr.requel.project.command.ProjectCommandFactory;
 import com.rreganjr.requel.project.impl.assistant.AssistantFacade;
 import com.rreganjr.requel.user.UserRepository;
@@ -82,6 +57,11 @@ import com.rreganjr.requel.user.impl.SystemAdminUserRole;
  * {@code Project[Delete]} holder needs no child's {@code Edit}/{@code Delete} - reusing their tested
  * reference cleanup and per-entity audit, then clears the project's own
  * annotations and teams and deletes the project row.
+ *
+ * <p>
+ * The content goes through {@link ProjectContentDeletion}, which a restore over the project (#610)
+ * shares. The annotations and plain steps, which a project has most of, are the exception to the
+ * above: they go first, in bulk.
  *
  * <p>
  * Delete order is reference-safe: use-cases (which delete their own scenarios and
@@ -130,6 +110,15 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 	public void setDocumentImportStore(
 			com.rreganjr.requel.project.DocumentImportStore documentImportStore) {
 		this.documentImportStore = documentImportStore;
+	}
+
+	private com.rreganjr.requel.annotation.AnnotationRepository annotationRepository;
+
+	/** #610: deletes the project's annotations together. */
+	@org.springframework.beans.factory.annotation.Autowired
+	public void setAnnotationRepository(
+			com.rreganjr.requel.annotation.AnnotationRepository annotationRepository) {
+		this.annotationRepository = annotationRepository;
 	}
 
 	private Project project;
@@ -199,132 +188,12 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 		// them belongs to the tagging module (it owns TagRepository, which project-jpa
 		// does not depend on) - a follow-up, not this command.
 
-		// 0) #583 Relationships, before the actors, elements and use cases at their ends.
-		for (com.rreganjr.requel.project.ModelRelationship relationship : new java.util.ArrayList<>(
-				project.getModelRelationships())) {
-			com.rreganjr.requel.project.command.DeleteModelRelationshipCommand command =
-					getProjectCommandFactory().newDeleteModelRelationshipCommand();
-			command.setModelRelationship(relationship);
-			executeStep(command, editedBy);
-		}
-
-		// 1) Use-cases first (#247). DeleteUseCase deletes the use-case's own primary and
-		// additional scenarios (and their steps) with it: scenarios a use case owns are not
-		// reliably reachable from project.getScenarios(), and one that IS also there must
-		// not be deleted while usecases.scenario_id / usecase_scenarios still reference it.
-		for (UseCase useCase : new HashSet<UseCase>(project.getUseCases())) {
-			DeleteUseCaseCommand command = getProjectCommandFactory().newDeleteUseCaseCommand();
-			command.setUseCase(useCase);
-			executeStep(command, editedBy);
-		}
-
-		// 2) Remaining scenarios and steps. Delete plain (non-scenario) steps first, then
-		// every scenario-typed entity (top-level plus any nested as a step).
-		// Walk scenarios and their steps via the domain interfaces (the impl's
-		// getAllScenariosAndSteps() is not exposed on Project).
-		Set<Step> allScenariosAndSteps = new HashSet<Step>(project.getScenarios());
-		// Issue #325: plus every step row that carries this project's id, found by query. A step
-		// dropped from a scenario's list before #325 was never deleted, so no scenario reaches
-		// it, and on MySQL the leftover row's projectordomain_id FK refused the final delete.
-		allScenariosAndSteps.addAll(getProjectRepository().findStepsByProjectOrDomain(project));
-		java.util.Deque<Scenario> toExamine = new java.util.ArrayDeque<Scenario>(
-				project.getScenarios());
-		while (!toExamine.isEmpty()) {
-			Scenario current = toExamine.pop();
-			for (Step step : current.getSteps()) {
-				if (allScenariosAndSteps.add(step) && step instanceof Scenario nested) {
-					toExamine.add(nested);
-				}
-			}
-		}
-		for (Step step : allScenariosAndSteps) {
-			if (!(step instanceof Scenario)) {
-				DeleteScenarioStepCommand command = getProjectCommandFactory()
-						.newDeleteScenarioStepCommand();
-				command.setScenarioStep(step);
-				executeStep(command, editedBy);
-			}
-		}
-		Set<Scenario> scenarios = new HashSet<Scenario>(project.getScenarios());
-		for (Step step : allScenariosAndSteps) {
-			if (step instanceof Scenario scenario) {
-				scenarios.add(scenario);
-			}
-		}
-		for (Scenario scenario : scenarios) {
-			DeleteScenarioCommand command = getProjectCommandFactory().newDeleteScenarioCommand();
-			command.setScenario(scenario);
-			executeStep(command, editedBy);
-		}
-
-		// 3) Stories.
-		for (Story story : new HashSet<Story>(project.getStories())) {
-			DeleteStoryCommand command = getProjectCommandFactory().newDeleteStoryCommand();
-			command.setStory(story);
-			executeStep(command, editedBy);
-		}
-
-		// 4) Actors.
-		for (Actor actor : new HashSet<Actor>(project.getActors())) {
-			DeleteActorCommand command = getProjectCommandFactory().newDeleteActorCommand();
-			command.setActor(actor);
-			executeStep(command, editedBy);
-		}
-
-		// 4b) #582 Solution elements: each system takes its subtree, deepest first.
-		for (com.rreganjr.requel.project.SolutionElement element : new java.util.ArrayList<>(
-				project.getSolutionElements())) {
-			if (element.getParent() != null) {
-				continue;
-			}
-			com.rreganjr.requel.project.command.DeleteSolutionElementCommand command =
-					getProjectCommandFactory().newDeleteSolutionElementCommand();
-			command.setSolutionElement(element);
-			executeStep(command, editedBy);
-		}
-
-		// 5) Goals (containers above have emptied their referer sets).
-		for (Goal goal : new HashSet<Goal>(project.getGoals())) {
-			DeleteGoalCommand command = getProjectCommandFactory().newDeleteGoalCommand();
-			command.setGoal(goal);
-			executeStep(command, editedBy);
-		}
-
-		// 6) Glossary terms (after the entities that refer to them).
-		for (GlossaryTerm term : new HashSet<GlossaryTerm>(project.getGlossaryTerms())) {
-			DeleteGlossaryTermCommand command = getProjectCommandFactory()
-					.newDeleteGlossaryTermCommand();
-			command.setGlossaryTerm(term);
-			executeStep(command, editedBy);
-		}
-
-		// 7) Report generators.
-		for (ReportGenerator reportGenerator : new HashSet<ReportGenerator>(
-				project.getReportGenerators())) {
-			DeleteReportGeneratorCommand command = getProjectCommandFactory()
-					.newDeleteReportGeneratorCommand();
-			command.setReportGenerator(reportGenerator);
-			executeStep(command, editedBy);
-		}
-
-		// 8) Stakeholders - user and non-user alike. This severs the project
-		// association only; no User row is ever deleted (see DeleteStakeholder).
-		for (Stakeholder stakeholder : new HashSet<Stakeholder>(project.getStakeholders())) {
-			DeleteStakeholderCommand command = getProjectCommandFactory()
-					.newDeleteStakeholderCommand();
-			command.setStakeholder(stakeholder);
-			executeStep(command, editedBy);
-		}
-
-		// 9) Teams (no per-entity command). Detach members (a @ManyToMany join)
-		// and delete the team row.
-		for (ProjectTeam team : new HashSet<ProjectTeam>(project.getTeams())) {
-			ProjectTeam managedTeam = getRepository().get(team);
-			managedTeam.getMembers().clear();
-			project.getTeams().remove(team);
-			removeAllAnnotationsBeforeDelete(managedTeam, editedBy);
-			getRepository().delete(managedTeam);
-		}
+		ProjectContentDeletion deletion = new ProjectContentDeletion(this, project, editedBy);
+		project = deletion.deleteAnnotationsAndSteps(annotationRepository, Set.of());
+		// 1-7) Everything the requirements are made of, in an order that survives the foreign keys.
+		deletion.deleteRequirements();
+		// 8, 9) Stakeholders and teams. No User row is ever deleted.
+		deletion.deleteStakeholdersAndTeams(null);
 
 		// 10) The project's own dictionary words (issue #313). project_dictionary_words is keyed
 		// by the project's id and nothing references it, so it only has to go before the project
@@ -359,43 +228,13 @@ public class DeleteProjectCommandImpl extends AbstractEditProjectCommand impleme
 			baselineStore.deleteForProject(project.getId());
 		}
 
-		// 11) The project's own annotations.
-		for (Annotation annotation : new HashSet<Annotation>(project.getAnnotations())) {
-			RemoveAnnotationFromAnnotatableCommand command = CascadeAuthorizable.cascade(this,
-					getAnnotationCommandFactory().newRemoveAnnotationFromAnnotatableCommand());
-			command.setEditedBy(editedBy);
-			command.setAnnotatable(project);
-			command.setAnnotation(annotation);
-			getCommandHandler().execute(command);
-		}
-
-		// 12) Whatever is still grouped under the project: annotations an assistant filed
-		// against an entity deleted before its findings were applied, or left unlinked by
-		// earlier bugs. annotations.grouping_object_id is an @Any with no foreign key, so a
-		// survivor is an orphan row - and, if it was loaded during the cascade, a commit
-		// failure ("references an unsaved transient instance of 'null'"). #247.
-		DeleteAnnotationGroupCommand deleteAnnotationGroup = getAnnotationCommandFactory()
-				.newDeleteAnnotationGroupCommand();
-		deleteAnnotationGroup.setGroupingObject(project);
-		deleteAnnotationGroup.setEditedBy(editedBy);
-		CascadeAuthorizable.cascade(this, deleteAnnotationGroup);
-		getCommandHandler().execute(deleteAnnotationGroup);
+		// 11, 12) The project's annotations: its own, and whatever is still grouped under it.
+		deletion.deleteAnnotations(Set.of());
 
 		// 13) Finally, the project row itself (#247: after a database-state sweep of any
 		// annotation linked to the project since it was loaded).
 		removeAllAnnotationsBeforeDelete(project, editedBy);
 		getRepository().delete(project);
-	}
-
-	/**
-	 * Run a step of this project delete: attribute it to the acting user and authorize it by this
-	 * command's requirement (issue #75) - Project[Delete], or the administrator role - rather than
-	 * the child's own permission. Everything in the project is the project's to delete.
-	 */
-	private void executeStep(EditCommand command, User editedBy) throws Exception {
-		command.setEditedBy(editedBy);
-		CascadeAuthorizable.cascade(this, command);
-		getCommandHandler().execute((Command) command);
 	}
 
 	@Override

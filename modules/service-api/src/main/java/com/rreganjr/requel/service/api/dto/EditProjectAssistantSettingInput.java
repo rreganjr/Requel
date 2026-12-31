@@ -32,7 +32,8 @@ import jakarta.validation.constraints.NotBlank;
  * @param enabled whether the assistant runs in the project
  */
 @CommandDescription("Switches one of the project's assistants (spelling, vague words, glossary"
-        + " candidates, complex sentences) on or off. A switched-off assistant stops running in"
+        + " candidates, complex sentences, actor and system turns, step and scenario wording, or"
+        + " an AI definition) on or off. A switched-off assistant stops running in"
         + " the project; the issues it already raised stay as they are.")
 public record EditProjectAssistantSettingInput(
         @NotBlank String projectName,

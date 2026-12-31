@@ -113,6 +113,11 @@ public class LexicalComplexityAssistant implements RequelAssistant<TextEntity> {
 	}
 
 	@Override
+	public String description() {
+		return "Flags sentences that may be difficult to read.";
+	}
+
+	@Override
 	public AssistantResult analyze(AssistantContext context, TextEntity target) {
 		String entityType = target.getProjectOrDomainEntityInterface().getSimpleName();
 		EntityRef targetRef = EntityRef.of(entityType, target.getId());

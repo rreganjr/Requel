@@ -23,20 +23,24 @@ package com.rreganjr.requel.service.api.dto;
 import java.util.List;
 
 /**
- * One of a project's sources as the project sees it (issue #273): the source, how many entities
- * were derived from and cite it, and the sources directly above and below it in precedence.
+ * One of a project's sources as the project sees it (issue #273): the source, what is linked to
+ * it, and the sources directly above and below it in precedence.
  *
- * @param source       the source
- * @param derivedCount entities with a DERIVED_FROM link to it
- * @param citedByCount entities with a CITES link to it
- * @param defersTo     the sources it defers to directly
- * @param outranks     the sources that defer to it directly
+ * @param source           the source
+ * @param derivedCount     DERIVED_FROM links to it: an entity has one for each fragment
+ * @param citedByCount     CITES links to it, one for each fragment too
+ * @param defersTo         the sources it defers to directly
+ * @param outranks         the sources that defer to it directly
+ * @param derivedItemCount entities derived from it, each counted once (#640)
+ * @param citingItemCount  entities that cite it, each counted once (#640)
  */
 public record ProjectSourceDto(
         ExternalSourceDto source,
         long derivedCount,
         long citedByCount,
         List<SourceRefDto> defersTo,
-        List<SourceRefDto> outranks
+        List<SourceRefDto> outranks,
+        long derivedItemCount,
+        long citingItemCount
 ) {
 }

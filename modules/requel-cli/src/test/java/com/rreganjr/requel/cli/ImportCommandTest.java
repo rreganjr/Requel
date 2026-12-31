@@ -469,6 +469,18 @@ class ImportCommandTest {
 		assertThat(captured(show::call, ExitCode.SUCCESS)[0]).contains("\"warnings\" : [");
 	}
 
+	/** #619: an import applied in part in the web app says how many are done; others read as before. */
+	@Test
+	void theSummaryCountsAppliedCandidatesOnlyWhenThereAreSome() {
+		assertThat(ImportCommand.summary(session("READY", List.of(candidate(1L, "PENDING")))))
+				.endsWith("1 candidates (0 accepted, 0 rejected, 1 pending)");
+		ImportSessionDto partly = new ImportSessionDto(7L, "Demo", "library.md", "library.md",
+				"text/markdown", "READY", null, "ron", new Date(0), new Date(0), 5, 0, 1, 2, List.of(),
+				List.of(), "EXTRACT", 0, 0, 2, 0);
+		assertThat(ImportCommand.summary(partly))
+				.endsWith("5 candidates (0 accepted, 1 rejected, 2 pending, 2 applied)");
+	}
+
 	@Test
 	void applyReportsEachOutcomeKeepsAConflictedImportAndFailsOnARefusal() throws Exception {
 		ImportCandidateDto refused = new ImportCandidateDto(3L, 3, "Goal", "Audit", Map.of(), null,

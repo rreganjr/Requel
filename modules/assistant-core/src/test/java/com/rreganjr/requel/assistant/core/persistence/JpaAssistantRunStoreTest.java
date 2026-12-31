@@ -30,6 +30,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -85,6 +86,7 @@ class JpaAssistantRunStoreTest {
 		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "QUEUED",
 				fixedNow.minusSeconds(1), fixedNow.minusSeconds(1));
 		when(repository.findById(entity.getId())).thenReturn(Optional.of(entity));
+		when(repository.findForUpdate(entity.getId())).thenReturn(Optional.of(entity));
 
 		store.markRunning(entity.getRunId());
 
@@ -101,6 +103,7 @@ class JpaAssistantRunStoreTest {
 		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "RUNNING",
 				fixedNow.minusSeconds(2), fixedNow.minusSeconds(1));
 		when(repository.findById(entity.getId())).thenReturn(Optional.of(entity));
+		when(repository.findForUpdate(entity.getId())).thenReturn(Optional.of(entity));
 
 		store.markFailed(entity.getRunId(), new IllegalStateException("boom"));
 
@@ -118,6 +121,7 @@ class JpaAssistantRunStoreTest {
 		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "RUNNING",
 				fixedNow.minusSeconds(2), fixedNow.minusSeconds(1));
 		when(repository.findById(entity.getId())).thenReturn(Optional.of(entity));
+		when(repository.findForUpdate(entity.getId())).thenReturn(Optional.of(entity));
 
 		store.recordResultSummary(entity.getRunId(), "x".repeat(5000));
 		assertThat(entity.getResultSummary()).hasSize(JpaAssistantRunStore.RESULT_SUMMARY_LENGTH)
@@ -151,6 +155,7 @@ class JpaAssistantRunStoreTest {
 		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "RUNNING",
 				fixedNow.minusSeconds(2), fixedNow.minusSeconds(1));
 		when(repository.findById(entity.getId())).thenReturn(Optional.of(entity));
+		when(repository.findForUpdate(entity.getId())).thenReturn(Optional.of(entity));
 
 		store.markFailed(entity.getRunId(),
 				new IllegalStateException("AI CLI exited with status 2; stderr: " + "e".repeat(3000)));
@@ -168,6 +173,7 @@ class JpaAssistantRunStoreTest {
 		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "RUNNING",
 				fixedNow.minusSeconds(2), fixedNow.minusSeconds(1));
 		when(repository.findById(entity.getId())).thenReturn(Optional.of(entity));
+		when(repository.findForUpdate(entity.getId())).thenReturn(Optional.of(entity));
 
 		store.markPartial(entity.getRunId(), "legacy-lexical failed: " + "x".repeat(2000));
 
@@ -184,6 +190,7 @@ class JpaAssistantRunStoreTest {
 		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "RUNNING",
 				fixedNow.minusSeconds(2), fixedNow.minusSeconds(1));
 		when(repository.findById(entity.getId())).thenReturn(Optional.of(entity));
+		when(repository.findForUpdate(entity.getId())).thenReturn(Optional.of(entity));
 
 		store.markPartial(entity.getRunId(), "legacy-lexical failed");
 		assertThat(entity.getErrorSummary()).isEqualTo("legacy-lexical failed");
@@ -227,6 +234,24 @@ class JpaAssistantRunStoreTest {
 		assertThat(record.request().attributes()).isEqualTo(Map.of("source", "unit-test"));
 	}
 
+	/** #638: a run rebuilt from storage has the checks it was queued with, in order. */
+	@Test
+	void theChosenChecksSurviveTheQueue() {
+		AssistantRunRepository repository = mock(AssistantRunRepository.class);
+		JpaAssistantRunStore store = new JpaAssistantRunStore(repository, fixedClock);
+		List<String> chosen = List.of("legacy-lexical", "legacy-lexical-vague-word");
+		store.queueRun(new AnalysisRequest(EntityRef.of("Goal", 42L), EntityRef.of("Project", 7L),
+				new UserRef(3L, "ron"), new UserRef(11L, "assistant"), null, Locale.ROOT,
+				Map.of(AnalysisRequest.SELECTED_ASSISTANTS, chosen)));
+		ArgumentCaptor<AssistantRunEntity> captor = ArgumentCaptor.forClass(AssistantRunEntity.class);
+		verify(repository).save(captor.capture());
+		UUID runId = captor.getValue().getRunId();
+		when(repository.findById(runId.toString())).thenReturn(Optional.of(captor.getValue()));
+
+		assertThat(store.findRun(runId).orElseThrow().request().attributes())
+				.containsEntry(AnalysisRequest.SELECTED_ASSISTANTS, chosen);
+	}
+
 	@Test
 	void queueRunSurvivesMissingProjectAndTaskType() {
 		AssistantRunRepository repository = mock(AssistantRunRepository.class);
@@ -254,7 +279,7 @@ class JpaAssistantRunStoreTest {
 		JpaAssistantRunStore store = new JpaAssistantRunStore(repository, fixedClock);
 		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "RUNNING",
 				fixedNow.minusSeconds(2), fixedNow.minusSeconds(1));
-		when(repository.findById(any())).thenReturn(Optional.of(entity));
+		when(repository.findForUpdate(any())).thenReturn(Optional.of(entity));
 
 		store.markSkipped(entity.getRunId(), "no assistants registered");
 
@@ -274,7 +299,7 @@ class JpaAssistantRunStoreTest {
 		JpaAssistantRunStore store = new JpaAssistantRunStore(repository, fixedClock);
 		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "RUNNING",
 				fixedNow.minusSeconds(2), fixedNow.minusSeconds(1));
-		when(repository.findById(any())).thenReturn(Optional.of(entity));
+		when(repository.findForUpdate(any())).thenReturn(Optional.of(entity));
 
 		store.markCancelled(entity.getRunId(),
 				"Project#7 was deleted while the analysis ran; findings discarded");
@@ -299,8 +324,11 @@ class JpaAssistantRunStoreTest {
 		AssistantRunEntity neverStarted = new AssistantRunEntity(UUID.randomUUID(), "test", "QUEUED",
 				fixedNow.minusSeconds(5), fixedNow.minusSeconds(5));
 		when(repository.findById(succeeded.getId())).thenReturn(Optional.of(succeeded));
+		when(repository.findForUpdate(succeeded.getId())).thenReturn(Optional.of(succeeded));
 		when(repository.findById(failed.getId())).thenReturn(Optional.of(failed));
+		when(repository.findForUpdate(failed.getId())).thenReturn(Optional.of(failed));
 		when(repository.findById(neverStarted.getId())).thenReturn(Optional.of(neverStarted));
+		when(repository.findForUpdate(neverStarted.getId())).thenReturn(Optional.of(neverStarted));
 
 		store.markSucceeded(succeeded.getRunId());
 		store.markFailed(failed.getRunId(), new IllegalStateException("boom"));
@@ -316,5 +344,36 @@ class JpaAssistantRunStoreTest {
 		return new AnalysisRequest(EntityRef.of("Goal", goalId), EntityRef.of("Project", projectId),
 				new UserRef(triggeringUserId, "ron"), new UserRef(assistantUserId, "assistant"),
 				taskType, Locale.US, Map.of("source", "unit-test"));
+	}
+
+	/** #610: a run a restore cancelled stays cancelled, whatever its worker says next. */
+	@Test
+	void aCancelledRunKeepsItsStatus() {
+		AssistantRunRepository repository = mock(AssistantRunRepository.class);
+		JpaAssistantRunStore store = new JpaAssistantRunStore(repository, fixedClock);
+		AssistantRunEntity entity = new AssistantRunEntity(UUID.randomUUID(), "test", "CANCELLED",
+				fixedNow.minusSeconds(2), fixedNow.minusSeconds(1));
+		when(repository.findForUpdate(entity.getId())).thenReturn(Optional.of(entity));
+
+		store.markRunning(entity.getRunId());
+		store.markSucceeded(entity.getRunId());
+		store.recordResultSummary(entity.getRunId(), "summary");
+		store.recordDefinitions(entity.getRunId(), "k", "1", "BUNDLED");
+		store.recordEvidenceUnverified(entity.getRunId(), 1);
+		store.recordVocabularyMisses(entity.getRunId(), 1);
+		store.recordRedactions(entity.getRunId(), 1, java.util.List.of("EMAIL"));
+
+		assertThat(entity.getStatus()).isEqualTo("CANCELLED");
+		verify(repository, org.mockito.Mockito.never()).save(entity);
+	}
+
+	@Test
+	void cancelForProjectCancelsTheUnfinishedRuns() {
+		AssistantRunRepository repository = mock(AssistantRunRepository.class);
+		JpaAssistantRunStore store = new JpaAssistantRunStore(repository, fixedClock);
+		when(repository.cancelUnfinished(7L, "CANCELLED", java.util.List.of("QUEUED", "RUNNING"),
+				"restored", fixedNow)).thenReturn(3);
+
+		assertThat(store.cancelForProject(7L, "restored")).isEqualTo(3);
 	}
 }

@@ -6,9 +6,9 @@ import {
   setPrimaryScenarioOnUseCase, addScenarioToUseCase,
 } from './fixtures/api-helper';
 
-// #576: the UML diagrams from #575 drawn in the app with Mermaid: the use case editor's Diagrams
-// section (Activity and Sequence) and the Use Cases list's Diagram view, each with a PlantUML
-// download.
+// #576: the UML diagrams from #575 drawn in the app with Mermaid: a use case's scenario as a diagram
+// (Activity and Sequence, beside its steps since #625) and the Use Cases list's Diagram view, each
+// with a PlantUML download.
 
 const PROJECT_NAME = `e2e-diagrams-${Date.now()}`;
 const enc = encodeURIComponent(PROJECT_NAME);
@@ -28,7 +28,7 @@ async function openDiagrams(page: Page, useCaseId: number): Promise<void> {
   ]);
   await Promise.all([
     page.waitForResponse(r => r.url().includes(`/use-cases/${useCaseId}/diagrams/activity`) && r.status() === 200),
-    page.getByTestId('use-case-diagrams-toggle').click(),
+    page.getByTestId('use-case-scenario-view').getByText('Diagram', { exact: true }).click(),
   ]);
 }
 
@@ -76,12 +76,11 @@ test.describe('UML diagrams in the app (#576)', () => {
     const puml = readFileSync(await download.path(), 'utf-8');
     expect(puml.startsWith('@startuml'), puml).toBe(true);
 
-    // The additional scenario can be picked instead of the primary.
-    await page.getByTestId('use-case-diagram-scenario').click();
+    // The additional scenario is drawn when it is picked, as the same type.
     await Promise.all([
       page.waitForResponse(r => r.url().includes(`/use-cases/${uc.id}/diagrams/sequence`)
         && r.url().includes(`scenarioId=${alternate.id}`) && r.status() === 200),
-      page.getByRole('option', { name: `Ticket not found ${ts}` }).click(),
+      page.getByTestId('use-case-scenario-item').filter({ hasText: `Ticket not found ${ts}` }).click(),
     ]);
     await expect(sequence.getByTestId('diagram-svg').locator('svg')).toBeVisible();
     await expect(sequence.getByTestId('diagram-svg')).toContainText(`shows an error ${ts}`);
@@ -101,7 +100,6 @@ test.describe('UML diagrams in the app (#576)', () => {
     const activity = page.getByTestId('use-case-diagram-activity');
     await expect(activity.getByTestId('diagram-svg').locator('svg')).toBeVisible();
     await expect(activity.getByTestId('diagram-svg')).toContainText(`picks an item`);
-    await expect(page.getByTestId('use-case-diagram-scenario')).toHaveCount(0);
     await page.close();
   });
 

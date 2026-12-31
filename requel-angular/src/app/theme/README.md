@@ -1,20 +1,20 @@
 # Requel theme
 
-The Requel brand layer over PrimeNG's Aura preset. This is the single source of
+The Requel brand layer over Optimus UI's Aura preset. This is the single source of
 truth for the app's visual language — colors, radius, typography, and spacing.
 No component may hard-code these values; every component reads from the tokens
 documented here. (GitHub #125; see `doc/work/2.0/124-lookandfeel-plan.md` §1.1.)
 
 ## Two token layers
 
-1. **PrimeNG design tokens** — `requel-preset.ts` (`definePreset` over Aura).
-   Governs everything PrimeNG components render (`--p-*` CSS variables). Wired in
-   `app.config.ts` via `providePrimeNG({ theme: { preset: RequelPreset, ... } })`.
+1. **Optimus UI design tokens** — `requel-preset.ts` (`definePreset` over Aura).
+   Governs everything Optimus UI components render (`--p-*` CSS variables). Wired in
+   `app.config.ts` via `provideOptimus({ theme: { preset: RequelPreset, ... } })`.
 2. **App-level tokens** — `src/styles.scss` `:root` (`--rq-*` CSS variables).
-   Governs app chrome and layout that isn't a PrimeNG component (spacing, radius
+   Governs app chrome and layout that isn't an Optimus UI component (spacing, radius
    scale, type scale, layout widths, focus ring, header bar).
 
-App tokens may reference PrimeNG tokens (e.g. `--rq-header-bg: var(--p-primary-900)`),
+App tokens may reference Optimus UI tokens (e.g. `--rq-header-bg: var(--p-primary-900)`),
 but not the reverse.
 
 ## Locked look-and-feel
@@ -26,11 +26,11 @@ but not the reverse.
 | Content radius | `6px` (inputs, buttons, chips, cards) | preset + `--rq-radius-md` |
 | Font | Figtree Variable @ 14px base | bundled, self-hosted |
 | Canvas | light blue-gray (`surface-50 = #f8fafc`), white cards | preset |
-| Text | body `slate-700`, muted `slate-500`, headings `slate-800` | preset |
+| Text | body `slate-700`, muted `slate-600`, placeholders `slate-500`, headings `slate-800` | preset |
 
 **Provenance.** The primary ramp is Tailwind Blue and the surface ramp is
 Tailwind Slate, both adopted verbatim. To reshape either later, regenerate
-deterministically (e.g. PrimeNG `palette('#1e3a8a')` or an OKLCH lightness
+deterministically (e.g. Optimus UI `palette('#1e3a8a')` or an OKLCH lightness
 sweep), paste the resulting literals into `requel-preset.ts`, and record the
 generator + input hex — never leave a runtime "mix toward white" rule.
 
@@ -39,7 +39,7 @@ generator + input hex — never leave a runtime "mix toward white" rule.
 Figtree is bundled via `@fontsource-variable/figtree` (a dependency in
 `package.json`) and wired into the build through `angular.json` → `styles`. The
 Angular bundler emits the `.woff2` into the app output, so there is **no runtime
-Google Fonts / CDN request**. The family name is `Figtree Variable`; PrimeNG
+Google Fonts / CDN request**. The family name is `Figtree Variable`; Optimus UI
 components inherit it because `styles.scss` sets `--p-font-family: var(--rq-font-family)`.
 
 ## App tokens (`--rq-*`)
@@ -50,19 +50,18 @@ Defined in `src/styles.scss`:
 - **Spacing:** `--rq-space-1|2|3|4|6|8` (0.25rem → 2rem).
 - **Radius:** `--rq-radius-sm` (4px), `--rq-radius-md` (6px, content radius),
   `--rq-radius-lg` (8px).
-- **Type scale (raw steps):** `--rq-font-size-xs|sm|md|lg|xl`.
+- **Type scale (raw steps):** `--rq-font-size-xs|sm|md`.
 - **Font weights:** `--rq-font-weight-normal|medium|semibold|bold`.
-- **Semantic type scale (#127):** role tokens that bundle size + weight +
-  line-height — `--rq-text-{page-title,section-title,body,label,helper,caption}-{size,weight,line}`
-  — plus `--rq-text-heading-color` (slate-800) and `--rq-text-muted-color`
-  (slate-500). Apply them with the role classes `.rq-page-title`,
-  `.rq-section-title`, `.rq-eyebrow`, `.rq-label`, `.rq-helper`, `.rq-caption`
-  (defined in `styles.scss`), or read the tokens directly. `.rq-page-title` is
-  reserved for the single `<h1>` rendered by `app-page-header`. Route pages and
-  shared primitives must use these instead of per-view font-size/weight literals.
+- **Semantic type scale (#127, #655):** one size and weight for each kind of text —
+  `--rq-text-{page-title,heading,subheading,body,label,helper,caption}-…` — plus
+  `--rq-text-heading-color` (slate-800) and `--rq-text-muted-color` (slate-600), the one grey.
+  Templates use the classes that go with them (`.rq-page-title`, `.rq-heading`, `.rq-subheading`,
+  `.rq-label`, `.rq-helper`, `.rq-caption`, ...). `doc/ui/UI_DESIGN_GUIDE.md` §6 lists each one and
+  the exceptions.
+- **Icon sizes:** `--rq-icon-xs|sm` beside text, `--rq-icon-lg|xl` for one that stands alone.
 - **Layout widths:** `--rq-page-max` (76rem), `--rq-editor-max` (48rem).
   Helper class `.rq-page` centers content at `--rq-page-max`.
-- **Focus ring:** `--rq-focus-ring-width|color|offset` (mirror the PrimeNG focus
+- **Focus ring:** `--rq-focus-ring-width|color|offset` (mirror the Optimus UI focus
   tokens for custom controls).
 - **Header chrome:** `--rq-header-bg` (= `--p-primary-900`), `--rq-header-fg`
   (= `--p-surface-0`). Used by the app header/skip-link in
@@ -84,10 +83,8 @@ explicit `.rq-dark` overrides in `styles.scss`; everything else rides the
 `--p-*` aliases. The appearance panel lives in `shared/appearance-menu.ts`.
 **Shipped in v2.0.**
 
-## Scope note
+## Tests
 
-#125 establishes the preset, tokens, font, and dark-mode hook, and converts the
-app header literal as the proof case. Replacing the remaining component-local
-color literals (chips, badges, cards in `goal-list`, `annotations-section`,
-`tag-selector`, …) is tracked in #126, #155 (N2 tag/chip system), and
-#156 (N3 `app-card`).
+- `no-hard-coded-colours.spec.ts` (#519): a component names no color of its own.
+- `no-hand-set-text.spec.ts` (#655): a component sets no text size or weight by hand.
+- `no-copied-styles.spec.ts` (#655): a component doesn't repeat a shared class of `styles.scss`.

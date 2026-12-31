@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import * as path from 'path';
 import { Page } from '@playwright/test';
 import { test, expect } from './fixtures/auth';
 import {
@@ -5,7 +7,10 @@ import {
   createGoal, deleteGoal, GoalFixture,
   createStory, deleteStory, getStoryVersion, StoryFixture,
   createActor, deleteActor, getActorVersion, ActorFixture,
+  addDomain, loadDomain,
   addIssue,
+  addUserStakeholder, createNonUserStakeholder,
+  itemKey,
 } from './fixtures/api-helper';
 
 const PROJECT_NAME = `e2e-open-issues-${Date.now()}`;
@@ -74,7 +79,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Open Issues', () => {
 
-  test('no open issues shows empty-state message and no badge', async ({ adminContext }) => {
+  test('no open issues shows the empty state, and no count of required ones', async ({ adminContext }) => {
     const page = await adminContext.newPage();
 
     await Promise.all([
@@ -83,12 +88,13 @@ test.describe('Open Issues', () => {
     ]);
 
     await expect(page.getByTestId('open-issues-empty')).toContainText('No open issues');
-    await expect(page.getByTestId('open-issues-badge')).toHaveCount(0);
+    await expect(page.getByTestId('open-issues-total')).toHaveText('0 open');
+    await expect(page.getByTestId('open-issues-required-count')).toHaveCount(0);
 
     await page.close();
   });
 
-  test('mixed required and optional issues show badge count and row markers', async ({ adminContext, request }) => {
+  test('mixed required and advisory issues show the counts and row markers', async ({ adminContext, request }) => {
     const requiredIssueText = `Required issue ${Date.now()}`;
     const optionalIssueText = `Optional issue ${Date.now()}`;
 
@@ -105,16 +111,17 @@ test.describe('Open Issues', () => {
       page.goto(`/projects/${encodeURIComponent(PROJECT_NAME)}/open-issues`),
     ]);
 
-    // The badge counts every required open issue in the project, and with a dictionary loaded the
+    // The counts are of every open issue in the project, and with a dictionary loaded the
     // assistants file their own (spelling issues on names like "e2e-open-goal-..."). Compare with
     // what the page was served rather than assuming ours are the only ones.
     const issues = await response.json() as { issueText: string; mustBeResolved: boolean }[];
     expect(issues.some(i => i.issueText === requiredIssueText && i.mustBeResolved)).toBe(true);
     const required = issues.filter(i => i.mustBeResolved).length;
-    await expect(page.getByTestId('open-issues-badge')).toHaveText(String(required));
+    await expect(page.getByTestId('open-issues-total')).toHaveText(`${issues.length} open`);
+    await expect(page.getByTestId('open-issues-required-count')).toContainText(new RegExp(`^${required}\\s+requires? resolution$`));
 
     const requiredRow = page.getByRole('row', { name: new RegExp(requiredIssueText) });
-    await expect(requiredRow.getByTestId('open-issue-required')).toContainText('Yes');
+    await expect(requiredRow.getByTestId('open-issue-required')).toContainText('Required');
 
     const optionalRow = page.getByRole('row', { name: new RegExp(optionalIssueText) });
     await expect(optionalRow.getByTestId('open-issue-optional')).toBeVisible();
@@ -211,8 +218,9 @@ test.describe('Open Issues', () => {
 
     const actorRow = page.getByRole('row', { name: new RegExp(actorIssueText) });
     await actorRow.getByTestId('open-issue-entity-link').click();
-    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/actors/${actorToCleanup.id}$`));
-    await expect(page.locator('#name')).not.toHaveValue('');
+    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/actors/${await itemKey(request, PROJECT_NAME, 'actors', actorToCleanup.id)}\\?tab=notes$`));
+    // #630: an actor opens at the issue, on its Notes & issues tab.
+    await expect(page.getByTestId('annotation-issue').getByText(actorIssueText)).toBeVisible();
 
     await Promise.all([
       page.goBack(),
@@ -222,14 +230,15 @@ test.describe('Open Issues', () => {
 
     const storyRow = page.getByRole('row', { name: new RegExp(storyIssueText) });
     await storyRow.getByTestId('open-issue-entity-link').click();
-    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/stories/${storyToCleanup.id}$`));
-    // Since #158 the story form is app-field rows with generated ids — locate by testid.
-    await expect(page.getByTestId('story-name')).not.toHaveValue('');
+    await page.waitForURL(new RegExp(`/projects/${encodeURIComponent(PROJECT_NAME)}/stories/${await itemKey(request, PROJECT_NAME, 'stories', storyToCleanup.id)}\\?tab=notes$`));
+    // #626: a story opens at the issue, on its Notes & issues tab.
+    await expect(page.getByText(storyIssueText)).toBeVisible();
 
     await page.close();
   });
 
-  test('load failure shows error banner', async ({ adminContext }) => {
+  test('load failure shows error banner', async ({ adminContext, apiErrors }) => {
+    apiErrors.expect(500, '/open-issues');
     const page = await adminContext.newPage();
 
     await page.route(`**/api/projects/${encodeURIComponent(PROJECT_NAME)}/open-issues`, async route => {
@@ -249,4 +258,58 @@ test.describe('Open Issues', () => {
     await page.close();
   });
 
+
+  test('an open-text question is answered in its row, with the stakeholder that is there (#647)', async ({ adminContext, projectContext, request, apiErrors }) => {
+    apiErrors.expect(422, '/api/commands/ResolveIssue');
+    const name = `Open issues 647 ${Date.now()}`;
+    const url = `/projects/${encodeURIComponent(name)}/open-issues`;
+    await createProject(request, name, '');
+    const page = await adminContext.newPage();
+    try {
+      await loadDomain(request, readFileSync(path.resolve(process.cwd(), 'e2e', 'fixtures', 'domain-647.xml'), 'utf-8'));
+      await addDomain(request, name, 'e2e-domain-647');
+      await addUserStakeholder(request, name, 'project', ['com.rreganjr.requel.annotation.Annotation[Edit]']);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(url);
+      const toggle = page.getByRole('button', { name: 'Open issue: Who approves refunds?' });
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      const text = page.getByTestId('issue-answer-text');
+      await expect(text).toBeVisible();
+      await text.focus();
+      await page.keyboard.type('Finance Team');
+      await expect(page.getByTestId('issue-answer-save')).toContainText('add stakeholder');
+      const box = (await page.getByTestId('issue-answer').boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(390);
+
+      // someone adds that stakeholder meanwhile
+      await createNonUserStakeholder(request, name, 'Finance Team');
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('issue-answer-error')).toContainText('already has a stakeholder named "Finance Team"');
+      await expect(text).toHaveValue('Finance Team');
+      await expect(page.getByTestId('issue-answer-existing')).toContainText('Finance Team');
+      await text.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByTestId('open-issues-notice')).toHaveText('Answer saved and linked to the stakeholder “Finance Team”.');
+
+      // without permission to edit stakeholders an answer is only kept
+      const other = await projectContext.newPage();
+      await other.goto(url);
+      await other.getByRole('button', { name: 'Open issue: What makes this shop different?' }).click();
+      await expect(other.getByTestId('issue-answer-save')).toHaveText('Save answer');
+      // the admin answers it first
+      await page.getByRole('button', { name: 'Open issue: What makes this shop different?' }).click();
+      await page.getByTestId('issue-answer-text').fill('Made to order');
+      await page.getByTestId('issue-answer-save').click();
+      await expect(page.getByTestId('open-issues-empty')).toBeVisible();
+      await other.getByTestId('issue-answer-text').fill('Fast delivery');
+      await other.getByTestId('issue-answer-save').click();
+      await expect(other.getByTestId('open-issues-notice')).toHaveText('This question was answered since: "Made to order".');
+      await expect(other.getByTestId('open-issues-empty')).toBeVisible();
+      await other.close();
+    } finally {
+      await page.close();
+      await deleteProject(request, name).catch(() => undefined);
+    }
+  });
 });

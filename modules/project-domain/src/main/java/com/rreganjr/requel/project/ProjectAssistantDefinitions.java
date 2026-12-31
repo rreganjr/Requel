@@ -120,6 +120,21 @@ public interface ProjectAssistantDefinitions {
 		return Optional.empty();
 	}
 
+	/**
+	 * Issue #638: what would apply in {@code projectId} if it reverted its copy of {@code key},
+	 * with what it would then be in effect for. That can differ from the layer the copy was made
+	 * from: a copy of a bundled definition reverts to the organization's once there is one. Empty
+	 * when the project has no copy of it, or nothing is below the copy.
+	 */
+	default Optional<View> revertTarget(Long projectId, String key) {
+		return Optional.empty();
+	}
+
+	/** Issue #638: {@link #revertTarget(Long, String)} for an organization's copy. */
+	default Optional<View> organizationRevertTarget(Long organizationId, String key) {
+		return Optional.empty();
+	}
+
 	/** The bundled definition {@code key} (the baseline a fork came from), or empty. */
 	default Optional<View> bundled(String key) {
 		return Optional.empty();

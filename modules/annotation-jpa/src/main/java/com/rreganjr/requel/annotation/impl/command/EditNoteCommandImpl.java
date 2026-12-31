@@ -86,7 +86,7 @@ public class EditNoteCommandImpl extends AbstractAnnotationCommand implements Ed
 			}
 		} else {
 			noteImpl.setText(getText());
-			noteImpl = getRepository().merge(noteImpl);
+			noteImpl = getAnnotationRepository().mergeAnnotation(noteImpl);
 		}
 		if (annotatable != null) {
 			noteImpl.getAnnotatables().add(annotatable);

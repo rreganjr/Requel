@@ -21,7 +21,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { ModelRelationshipEditorComponent } from './model-relationship-editor';
 import { SolutionElementService } from '../../core/solution-element.service';
 import { ModelRelationshipService } from '../../core/model-relationship.service';
@@ -117,6 +117,18 @@ describe('ModelRelationshipEditorComponent (#584)', () => {
     queryParamMap = convertToParamMap(query);
   }
 
+  it('#648: opens by key, reads by the id after that, and links its ends by their keys', async () => {
+    relationships.getRelationship.mockResolvedValue({ ...REL, from: { ...WEB_REF, entityKey: 'SE-000001' } });
+    paramMap$.next(convertToParamMap({ name: 'proj1', relationshipId: 'RL-7Q2K9M' }));
+    const el = await render();
+    expect(relationships.getRelationship).toHaveBeenLastCalledWith('proj1', 'RL-7Q2K9M');
+    expect(comp.relationshipId).toBe(9);
+    expect(q(el, 'relationship-from')?.getAttribute('href')).toBe('/projects/proj1/model/elements/SE-000001');
+    comp.onIssueResolved();
+    await flush();
+    expect(relationships.getRelationship).toHaveBeenLastCalledWith('proj1', 9);
+  });
+
   it('loads a relationship with its ends as links, each with Change for an editor (#609)', async () => {
     const el = await render();
     expect(comp.title()).toBe('Web App → API');
@@ -162,7 +174,7 @@ describe('ModelRelationshipEditorComponent (#584)', () => {
       projectName: 'proj1', relationshipId: null, description: '', technology: 'HTTPS',
       fromType: 'Actor', fromId: 1, toType: 'SolutionElement', toId: 2, useCaseIds: [],
     });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'relationships', 15], { replaceUrl: true });
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'model', 'relationships', 'RL-7Q2K9M'], { replaceUrl: true });
   });
 
   it('#609: cites the use cases chosen before Create', async () => {
@@ -290,5 +302,23 @@ describe('ModelRelationshipEditorComponent (#584)', () => {
     expect(q(el, 'relationship-save')).toBeNull();
     expect(q(el, 'relationship-delete')).toBeNull();
     expect(q(el, 'relationship-add-use-case')).toBeNull();
+  });
+
+  it('#621: goes back to the Model page as it was left, by its button and after a delete', async () => {
+    const back = [['/projects', 'proj1', 'model'], { queryParams: { tab: 'relationships', at: 'SE-7Q2K9M' }, state: { returning: true } }];
+    history.replaceState({ listUrl: '/projects/proj1/model?tab=relationships&at=SE-7Q2K9M' }, '');
+    try {
+      await render();
+      comp.onBack();
+      expect(router.navigate).toHaveBeenLastCalledWith(...back);
+      vi.mocked(router.navigate).mockClear();
+      const confirm = fixture.debugElement.injector.get(ConfirmationService);
+      vi.spyOn(confirm, 'confirm').mockImplementation(((c: { accept?: () => void }) => { c.accept?.(); return confirm; }) as never);
+      comp.onDelete();
+      await flush();
+      expect(router.navigate).toHaveBeenLastCalledWith(...back);
+    } finally {
+      history.replaceState(null, '');
+    }
   });
 });

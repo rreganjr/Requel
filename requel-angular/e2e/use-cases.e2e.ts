@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/auth';
+import { listUrl } from './pages/BaseListPage';
 import {
   createProject, deleteProject,
   createActor, deleteActor, getActorVersion, ActorFixture,
@@ -9,6 +10,7 @@ import {
   addActorToUseCase, addGoalToUseCase, addStoryToUseCase,
   addScenarioToUseCase, setPrimaryScenarioOnUseCase,
   addStepsToUseCaseScenario, getScenarioStepCount,
+  itemIdFromUrl,
 } from './fixtures/api-helper';
 import { UseCaseListPage, UseCaseEditorPage } from './pages/UseCaseEditorPage';
 import { GoalEditorPage } from './pages/GoalEditorPage';
@@ -71,7 +73,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Use Case management', () => {
 
-  test('create use case → appears in use case list', async ({ adminContext }) => {
+  test('create use case → appears in use case list', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const listPage = new UseCaseListPage(page);
@@ -86,13 +88,9 @@ test.describe('Use Case management', () => {
     await editorPage.fillDescription('Use case created by E2E test');
     await editorPage.save();
 
-    await page.waitForURL(/\/use-cases\/\d+/);
+    await page.waitForURL(/\/use-cases\/[A-Z]{2}-\w{6}/);
 
-    const url = page.url();
-    const idMatch = url.match(/\/use-cases\/(\d+)/);
-    if (idMatch) {
-      ucToCleanup = { id: parseInt(idMatch[1], 10), version: 0, name: ucName, projectName: PROJECT_NAME };
-    }
+    ucToCleanup = { id: await itemIdFromUrl(request, page.url()), version: 0, name: ucName, projectName: PROJECT_NAME };
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectUseCaseInTable(ucName);
@@ -113,11 +111,13 @@ test.describe('Use Case management', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(originalName);
 
+    await editorPage.edit();
     await editorPage.fillName(newName);
     await editorPage.save();
+    await editorPage.expectName(newName);
 
-    await reloadAndWaitForGet(page, r => /\/use-cases\/\d+$/.test(r.url()));
-    await editorPage.expectNameValue(newName);
+    await reloadAndWaitForGet(page, r => /\/use-cases\/[A-Z]{2}-\w{6}$/.test(r.url()));
+    await editorPage.expectName(newName);
 
     await page.close();
   });
@@ -136,7 +136,7 @@ test.describe('Use Case management', () => {
 
     await editorPage.delete();
 
-    await page.waitForURL(/\/use-cases$/);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'use-cases'));
     await listPage.goto(PROJECT_NAME);
     await listPage.expectUseCaseNotInTable(ucName);
 
@@ -158,10 +158,11 @@ test.describe('Use Case management', () => {
     await listPage.clickUseCase(ucName);
 
     try {
+      const originalUrl = page.url();
       await editorPage.copy();
 
       // After copy, the router navigates to the NEW use case — wait for a URL that differs from the original
-      await page.waitForURL(url => url.href.includes('/use-cases/') && !url.href.endsWith(`/use-cases/${uc.id}`));
+      await page.waitForURL(url => /\/use-cases\/UC-\w{6}$/.test(url.pathname) && url.href !== originalUrl);
 
       await listPage.goto(copyProjectName);
       await expect.poll(() => listPage.countUseCaseRows(ucName)).toBe(2);
@@ -173,9 +174,9 @@ test.describe('Use Case management', () => {
 
 });
 
-test.describe('Use Case sub-tables', () => {
+test.describe('Use Case linked items', () => {
 
-  test('add goal → appears in goals table', async ({ adminContext, request }) => {
+  test('add goal → appears among its goals', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-goal-add-${Date.now()}`;
     const goalName = `e2e-uc-goal-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
@@ -189,6 +190,7 @@ test.describe('Use Case sub-tables', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
+    await editorPage.openTab('traceability');
 
     await editorPage.addGoal(goalName);
     await editorPage.expectInTable(goalName);
@@ -196,7 +198,7 @@ test.describe('Use Case sub-tables', () => {
     await page.close();
   });
 
-  test('remove goal → gone from goals table', async ({ adminContext, request }) => {
+  test('remove goal → gone from its goals', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-goal-rm-${Date.now()}`;
     const goalName = `e2e-uc-goalrm-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
@@ -211,6 +213,7 @@ test.describe('Use Case sub-tables', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
+    await editorPage.openTab('traceability');
 
     await editorPage.expectInTable(goalName);
     await editorPage.removeGoal(goalName);
@@ -219,7 +222,7 @@ test.describe('Use Case sub-tables', () => {
     await page.close();
   });
 
-  test('click goal link in use-case goals table → navigates to goal editor', async ({ adminContext, request }) => {
+  test('click goal link → navigates to goal editor', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-goal-nav-${Date.now()}`;
     const goalName = `e2e-uc-goalnav-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
@@ -235,17 +238,18 @@ test.describe('Use Case sub-tables', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
+    await editorPage.openTab('traceability');
 
     await editorPage.expectInTable(goalName);
     await editorPage.clickGoal(goalName);
 
-    await page.waitForURL(/\/goals\/\d+$/);
+    await page.waitForURL(/\/goals\/[A-Z]{2}-\w{6}$/);
     await goalEditorPage.expectNameValue(goalName);
 
     await page.close();
   });
 
-  test('add story → appears in stories table', async ({ adminContext, request }) => {
+  test('add story → appears among its stories', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-story-add-${Date.now()}`;
     const storyName = `e2e-uc-story-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
@@ -259,6 +263,7 @@ test.describe('Use Case sub-tables', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
+    await editorPage.openTab('traceability');
 
     await editorPage.addStory(storyName);
     await editorPage.expectInTable(storyName);
@@ -266,7 +271,7 @@ test.describe('Use Case sub-tables', () => {
     await page.close();
   });
 
-  test('remove story → gone from stories table', async ({ adminContext, request }) => {
+  test('remove story → gone from its stories', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-story-rm-${Date.now()}`;
     const storyName = `e2e-uc-storyrm-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
@@ -281,6 +286,7 @@ test.describe('Use Case sub-tables', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
+    await editorPage.openTab('traceability');
 
     await editorPage.expectInTable(storyName);
     await editorPage.removeStory(storyName);
@@ -289,7 +295,7 @@ test.describe('Use Case sub-tables', () => {
     await page.close();
   });
 
-  test('add additional actor → appears in actors table', async ({ adminContext, request }) => {
+  test('add additional actor → appears among its actors', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-actor-add-${Date.now()}`;
     const actorName = `e2e-uc-actor-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
@@ -303,6 +309,7 @@ test.describe('Use Case sub-tables', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
+    await editorPage.openTab('actors');
 
     await editorPage.addAdditionalActor(actorName);
     await editorPage.expectInTable(actorName);
@@ -310,7 +317,7 @@ test.describe('Use Case sub-tables', () => {
     await page.close();
   });
 
-  test('remove additional actor → gone from actors table', async ({ adminContext, request }) => {
+  test('remove additional actor → gone from its actors', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-actor-rm-${Date.now()}`;
     const actorName = `e2e-uc-actorrm-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
@@ -325,6 +332,7 @@ test.describe('Use Case sub-tables', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
+    await editorPage.openTab('actors');
 
     await editorPage.expectInTable(actorName);
     await editorPage.removeAdditionalActor(actorName);
@@ -333,14 +341,13 @@ test.describe('Use Case sub-tables', () => {
     await page.close();
   });
 
-  test('add additional scenario → appears in scenarios table', async ({ adminContext, request }) => {
+  test('add additional scenario → appears in the list of scenarios', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-scen-add-${Date.now()}`;
     const scenName = `e2e-uc-scen-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
     // Additional scenarios must not be Primary type — ScenarioType enum: PreCondition, Primary, Optional, Alternative, Exception
     const scen = await createScenario(request, PROJECT_NAME, scenName, 'Alternative');
-    ucToCleanup = uc;
-    scenarioToCleanup = scen;
+    ucToCleanup = uc; // and the scenario with it
 
     const page = await adminContext.newPage();
     const listPage = new UseCaseListPage(page);
@@ -350,12 +357,12 @@ test.describe('Use Case sub-tables', () => {
     await listPage.clickUseCase(ucName);
 
     await editorPage.addAdditionalScenario(scenName);
-    await editorPage.expectInTable(scenName);
+    await expect(editorPage.scenarioItem(scenName)).toContainText('Alternative');
 
     await page.close();
   });
 
-  test('remove additional scenario → gone from scenarios table', async ({ adminContext, request }) => {
+  test('remove additional scenario → gone from the list of scenarios', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-scen-rm-${Date.now()}`;
     const scenName = `e2e-uc-scenrm-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
@@ -371,9 +378,11 @@ test.describe('Use Case sub-tables', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
 
-    await editorPage.expectInTable(scenName);
+    await expect(editorPage.scenarioItem(scenName)).toBeVisible();
     await editorPage.removeAdditionalScenario(scenName);
-    await editorPage.expectNotInTable(scenName);
+    await expect(editorPage.scenarioItem(scenName)).toHaveCount(0);
+    // The primary one is shown again, since it is the first.
+    await editorPage.expectScenario(ucName);
 
     await page.close();
   });
@@ -384,10 +393,10 @@ test.describe('Use Case primary scenario', () => {
 
   // EditUseCase always auto-creates a Primary scenario on new use case creation,
   // so useCase().scenarioId is always set. We test that:
-  // (a) the auto-created scenario name is shown in the primary scenario card, and
-  // (b) "Open in Editor" navigates to the scenario editor.
+  // (a) the auto-created scenario is the one shown first, and
+  // (b) Edit scenario opens its editor.
 
-  test('primary scenario shown in card and Open in Editor navigates to scenario editor', async ({ adminContext, request }) => {
+  test('primary scenario is shown first and Edit scenario opens its editor', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-primscen-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
     ucToCleanup = uc;
@@ -400,21 +409,19 @@ test.describe('Use Case primary scenario', () => {
     await listPage.clickUseCase(ucName);
 
     // The scenario is auto-created with the same name as the use case
-    await editorPage.expectPrimaryScenarioName(ucName);
-    await editorPage.openPrimaryScenarioInEditor();
-
-    await expect(page).toHaveURL(/\/scenarios\/\d+/);
+    await editorPage.expectScenario(ucName);
+    await editorPage.editScenario();
+    await expect(page.getByTestId('scenario-back-to-use-case')).toHaveText(`Back to ${ucName}`);
 
     await page.close();
   });
 
-  test('SetPrimaryScenarioOnUseCase → links scenario and shows name in card', async ({ adminContext, request }) => {
+  test('SetPrimaryScenarioOnUseCase → that scenario is shown first', async ({ adminContext, request }) => {
     const ucName = `e2e-uc-setprim-${Date.now()}`;
     const scenName = `e2e-uc-setprim-scen-${Date.now()}`;
     const uc = await createUseCase(request, PROJECT_NAME, ucName);
     const scen = await createScenario(request, PROJECT_NAME, scenName, 'Primary');
-    ucToCleanup = uc;
-    scenarioToCleanup = scen;
+    ucToCleanup = uc; // and the scenario with it
 
     // Link the external scenario as the primary scenario via API
     await setPrimaryScenarioOnUseCase(request, PROJECT_NAME, uc.id, scen.id);
@@ -426,8 +433,7 @@ test.describe('Use Case primary scenario', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
 
-    // The linked scenario name should appear in the primary scenario card
-    await editorPage.expectPrimaryScenarioName(scenName);
+    await editorPage.expectScenario(scenName);
 
     await page.close();
   });
@@ -448,18 +454,19 @@ test.describe('Clearing the description (#316)', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
-    await editorPage.expectNameValue(ucName);
+    await expect(page.getByTestId('use-case-description')).toHaveText('Description that will be cleared');
 
+    await editorPage.edit();
     await editorPage.fillDescription('');
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/api/commands/EditUseCase')),
       editorPage.save(),
     ]);
 
-    await reloadAndWaitForGet(page, r => /\/use-cases\/\d+$/.test(r.url()));
-    // The name check waits for the form to populate, so the empty check can't pass early.
-    await editorPage.expectNameValue(ucName);
-    await expect(page.locator('#text')).toHaveValue('');
+    await reloadAndWaitForGet(page, r => /\/use-cases\/[A-Z]{2}-\w{6}$/.test(r.url()));
+    // The name check waits for the page to load, so the empty check can't pass early.
+    await editorPage.expectName(ucName);
+    await expect(page.getByTestId('use-case-description')).toHaveCount(0);
 
     await page.close();
   });
@@ -482,8 +489,9 @@ test.describe('Saving keeps the primary scenario steps (#325)', () => {
 
     await listPage.goto(PROJECT_NAME);
     await listPage.clickUseCase(ucName);
-    await editorPage.expectNameValue(ucName);
+    await editorPage.expectName(ucName);
 
+    await editorPage.edit();
     await editorPage.fillDescription('Changed description');
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/api/commands/EditUseCase')),

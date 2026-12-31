@@ -19,9 +19,7 @@
  *
  */
 import { describe, expect, it } from 'vitest';
-import {
-  actorRoleChoices, actorRoleFieldsOf, fromActorRoleChoice, readsAs, toActorRoleChoice,
-} from './actor-role';
+import { actionOf, actorOf, actorRoleChoices, actorRoleFieldsOf, fromActorRoleChoice, readsAs, toActorRoleChoice } from './actor-role';
 
 describe('actor-role (#468)', () => {
   it('reads a name with its role filled in', () => {
@@ -54,5 +52,13 @@ describe('actor-role (#468)', () => {
     expect(fromActorRoleChoice('')).toEqual({ actorRole: 'NONE' });
     expect(actorRoleFieldsOf('')).toEqual({ actorRole: null, actorName: null });
     expect(actorRoleFieldsOf('NAMED:Clerk')).toEqual({ actorRole: 'NAMED', actorName: 'Clerk' });
+  });
+
+  it('has who does a step apart from the action, which then starts a line (#628)', () => {
+    expect(actorOf({ actorRole: 'PRIMARY_ACTOR' }, 'Rider')).toBe('Rider');
+    expect(actorOf({ actorRole: 'SYSTEM' })).toBe('The system');
+    expect(actorOf({ actorRole: null }, 'Rider')).toBeNull();
+    expect(actionOf(' taps the card ', { actorRole: 'PRIMARY_ACTOR' })).toBe('Taps the card');
+    expect(actionOf('iPad is charged', null)).toBe('iPad is charged');
   });
 });

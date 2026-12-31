@@ -9,9 +9,8 @@ export class LoginPage {
 
   async login(username: string, password: string): Promise<void> {
     await this.page.locator('#username').fill(username);
-    // p-password renders an inner <input> inside the component
-    await this.page.locator('p-password input').fill(password);
-    await this.page.getByRole('button', { name: 'Login' }).click();
+    await this.page.locator('#password').fill(password);
+    await this.page.getByRole('button', { name: 'Sign in' }).click();
   }
 
   async expectError(message: string): Promise<void> {

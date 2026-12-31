@@ -43,6 +43,7 @@ import com.rreganjr.requel.annotation.spi.AnnotatableTypeRegistry;
 import com.rreganjr.requel.project.DocumentImportSession;
 import com.rreganjr.requel.project.DocumentImportStore;
 import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.NonUserStakeholder;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.UserStakeholder;
@@ -83,6 +84,14 @@ class ProjectStreamTargetAccessTest {
         when(goal.getProjectOrDomain()).thenAnswer(i -> project);
         when(entityManager.find(Goal.class, 5L)).thenReturn(goal);
 
+        when(registry.resolveEntityType("UserStakeholder")).thenReturn(Optional.of(UserStakeholder.class));
+        when(registry.resolveEntityType("NonUserStakeholder")).thenReturn(Optional.of(NonUserStakeholder.class));
+        when(stakeholder.getProjectOrDomain()).thenAnswer(i -> project);
+        when(entityManager.find(UserStakeholder.class, 21L)).thenReturn(stakeholder);
+        NonUserStakeholder group = mock(NonUserStakeholder.class);
+        when(group.getProjectOrDomain()).thenAnswer(i -> project);
+        when(entityManager.find(NonUserStakeholder.class, 22L)).thenReturn(group);
+
         DocumentImportSession session = mock(DocumentImportSession.class);
         when(session.getProjectId()).thenReturn(9L);
         when(imports.find(3L)).thenReturn(Optional.of(session));
@@ -109,6 +118,16 @@ class ProjectStreamTargetAccessTest {
         assertThat(access.canSubscribe("stranger", "Goal:5")).isFalse();
         assertThat(access.canSubscribe("ghost", "Goal:5")).as("a lookup failure is a no").isFalse();
         assertThat(access.canSubscribe("member", "Goal:6")).as("missing entity").isFalse();
+    }
+
+    /** #660: a stakeholder's page listens for "Stakeholder", with or without an account. */
+    @Test
+    void aStakeholderOfEitherKindIsOpenToWhoeverCanReadItsProject() {
+        assertThat(access.canSubscribe("member", "Stakeholder:21")).as("with an account").isTrue();
+        assertThat(access.canSubscribe("member", "Stakeholder:22")).as("without one").isTrue();
+        assertThat(access.canSubscribe("stranger", "Stakeholder:21")).isFalse();
+        assertThat(access.canSubscribe("stranger", "Stakeholder:22")).isFalse();
+        assertThat(access.canSubscribe("member", "Stakeholder:23")).as("missing").isFalse();
     }
 
     @Test

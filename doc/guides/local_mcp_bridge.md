@@ -186,7 +186,8 @@ the same dispatch path, not a second write path.
 - **Allowlist:** project + entity `Edit*`; `Add*/Remove*` association commands;
   `SetPrimaryScenarioOnUseCase`; `EditGoalRelation`; `ConvertStepToScenario`; `Copy*`; entity
   `Delete*`; `EditScenarioStep` (#476), which edits one step in place and so in every scenario
-  that uses it, where `EditScenario` would need every step resent and drops any left out.
+  that uses it. `EditScenario` takes the whole list of steps and drops any left out; a row that has
+  only a `stepId` keeps or links that step as it is, and writes nothing to it (#628).
   `CopyScenarioStep` and `DeleteScenarioStep` stay off; a step is removed from a scenario through
   `EditScenario`; `EditGlossaryTerm`; `EditNonUserStakeholder`; annotation commands (`EditNote`,
   `EditIssue`, …); report commands if desired; `EditSolutionElement`, `MoveSolutionElement` and
@@ -341,8 +342,9 @@ disagree the second wins, and both stay current. This is precedence, not replace
 carry a `note` ("operational detail"), which is shown and never evaluated. Precedence is
 transitive. A self-edge or an edge that would make a cycle is refused. `compareSources` answers
 which of two sources wins (`A`, `B` or `NONE`, with the chain between them), and `listSources`
-returns every source with its kind, note, link counts and direct precedence, plus every edge.
-`RemoveSourceAuthority` removes an edge.
+returns every source with its kind, note, item and link counts and direct precedence, plus every edge.
+`RemoveSourceAuthority` removes an edge. A project's **References** page shows the same sources, what is
+linked to each, and the comparison.
 
 **Removing a reference.** `DeleteSource` removes a source with its citations and edges. It is
 refused while any entity was derived from the source, so provenance is never lost by tidying the

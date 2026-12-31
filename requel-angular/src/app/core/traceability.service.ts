@@ -22,7 +22,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { projectApiUrl } from './api-url';
-import { TraceabilityDto } from '../models/traceability';
+import { TraceabilityCoverageDto, TraceabilityDto } from '../models/traceability';
 
 /** #497: a project's goal matrix and gaps. */
 @Injectable({ providedIn: 'root' })
@@ -31,5 +31,11 @@ export class TraceabilityService {
 
   getTraceability(projectName: string): Promise<TraceabilityDto> {
     return firstValueFrom(this.http.get<TraceabilityDto>(projectApiUrl(projectName, 'traceability')));
+  }
+
+  /** #615: how many entities of each type have a gap, without the matrix or the gaps themselves. */
+  getCoverage(projectName: string): Promise<TraceabilityCoverageDto[]> {
+    return firstValueFrom(
+      this.http.get<TraceabilityCoverageDto[]>(projectApiUrl(projectName, 'traceability', 'summary')));
   }
 }

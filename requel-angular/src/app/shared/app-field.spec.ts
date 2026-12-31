@@ -11,6 +11,7 @@ import { applyCommandErrors } from './form-errors';
     <app-field
       [label]="label"
       [helper]="helper"
+      [helperBelow]="helperBelow"
       [control]="control"
       [divider]="divider"
       [errorMessages]="errorMessages"
@@ -22,6 +23,7 @@ import { applyCommandErrors } from './form-errors';
 class NativeHostComponent {
   label = 'Name';
   helper = '';
+  helperBelow = false;
   divider = true;
   submitted = false;
   errorMessages?: Record<string, string>;
@@ -29,7 +31,7 @@ class NativeHostComponent {
 }
 
 /**
- * Stands in for a PrimeNG wrapper such as `p-select`: the element carrying
+ * Stands in for an Optimus UI wrapper such as `p-select`: the element carrying
  * `appFieldControl` is not itself focusable and holds the real control inside.
  */
 @Component({
@@ -175,6 +177,17 @@ describe('AppFieldComponent (issue #158)', () => {
 
     expect(fieldError(el)).toBeNull();
     expect(control(el)?.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('can show the helper text under the control, still linked (#641)', () => {
+    const el: HTMLElement = render(host => {
+      host.helper = 'Saved as delivery-phase.';
+      host.helperBelow = true;
+    }).nativeElement;
+    const helper = el.querySelector('.app-field-helper');
+    expect(helper?.closest('.app-field-control-col')).not.toBeNull();
+    expect(el.querySelectorAll('.app-field-helper')).toHaveLength(1);
+    expect(control(el)?.getAttribute('aria-describedby')).toBe(helper?.id);
   });
 
   it('links helper text via aria-describedby', () => {

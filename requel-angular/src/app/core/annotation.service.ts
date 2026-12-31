@@ -74,4 +74,9 @@ export class AnnotationService {
   resolveIssue(projectName: string, issueId: number, positionId: number) {
     return this.commandService.execute('ResolveIssue', { projectName, issueId, positionId });
   }
+
+  /** #647: answers a question in writing and, with `item`, adds or links the item the answer names. */
+  answerQuestion(projectName: string, issueId: number, positionId: number, answer: string, item: 'ADD' | 'LINK' | null) {
+    return this.commandService.execute('ResolveIssue', { projectName, issueId, positionId, answer, answerItem: item });
+  }
 }

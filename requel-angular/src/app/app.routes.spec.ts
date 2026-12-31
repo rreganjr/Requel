@@ -2,6 +2,7 @@ import { Route } from '@angular/router';
 import { routes } from './app.routes';
 import { authGuard } from './core/auth.guard';
 import { adminGuard } from './core/admin.guard';
+import { apiTokensGuard } from './core/api-tokens.guard';
 import { dirtyCheckGuard } from './core/dirty-check.guard';
 
 const layout = routes.find(r => r.path === '' && r.children) as Route;
@@ -9,7 +10,7 @@ const children = layout?.children ?? [];
 const byPath = (p: string) => children.find(c => c.path === p);
 
 const EXPECTED = [
-  '', 'account', 'settings',
+  '', 'account', 'settings', 'account/api-access',
   'users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
   'organizations', 'organizations/:name/definitions', 'organizations/:name/definitions/:key',
   'projects', 'projects/new',
@@ -26,11 +27,16 @@ const EXPECTED = [
   'projects/:name/model/relationships/:relationshipId',
   'projects/:name/terms', 'projects/:name/terms/:termId',
   'projects/:name/dictionary',
+  'projects/:name/consistency-review', // #639
+  'projects/:name/assistants', // #638
   'projects/:name/definitions', 'projects/:name/definitions/:key',
   'projects/:name/reports', 'projects/:name/reports/:reportId',
   'projects/:name/open-issues',
+  'projects/:name/references', 'projects/:name/references/:system/:externalId', // #640
   'projects/:name/traceability',
   'projects/:name/baselines',
+  'projects/:name/domains',
+  'projects/:name/domains/:key',
   'projects/:name/baselines/compare',
   'projects/:name/imports', 'projects/:name/imports/:id',
   'projects/:name/search',
@@ -38,12 +44,13 @@ const EXPECTED = [
   'projects/:name',
   // #514
   'domains', 'domains/:key',
+  'domains/:key/edit', // #646
 ];
 
 const ADMIN = ['users', 'users/:username', 'global-tags', 'tag-categories', 'dictionary', 'maintenance',
   'organizations', 'organizations/:name/definitions', 'organizations/:name/definitions/:key'];
 const EDITORS = [
-  'account', 'users/:username', 'projects/new', 'projects/:name/edit',
+  'account', 'settings', 'users/:username', 'projects/new', 'projects/:name/edit',
   'projects/:name/stakeholders/:stakeholderId', 'projects/:name/goals/:goalId',
   'projects/:name/stories/:storyId', 'projects/:name/actors/:actorId',
   'projects/:name/scenarios/:scenarioId', 'projects/:name/use-cases/:useCaseId',
@@ -65,6 +72,11 @@ describe('app routes (#142)', () => {
     expect([...children.map(c => c.path)].sort()).toEqual([...EXPECTED].sort());
   });
 
+  it('opens a domain\'s editor only to an administrator, and asks before changes are left (#646)', () => {
+    expect(byPath('domains/:key/edit')?.canActivate).toContain(adminGuard);
+    expect(byPath('domains/:key/edit')?.canDeactivate).toContain(dirtyCheckGuard);
+  });
+
   it('leaves the domain pages open to anyone signed in (#514)', () => {
     for (const p of ['domains', 'domains/:key']) expect(byPath(p)?.canActivate, p).toBeUndefined();
   });
@@ -73,14 +85,19 @@ describe('app routes (#142)', () => {
     for (const p of ADMIN) expect(byPath(p)?.canActivate, p).toContain(adminGuard);
   });
 
+  it('opens API access only with the token permission (#641)', () => {
+    expect(byPath('account/api-access')?.canActivate).toContain(apiTokensGuard);
+  });
+
   it('keeps the dirty-check canDeactivate guard on every editor', () => {
     for (const p of EDITORS) expect(byPath(p)?.canDeactivate, p).toContain(dirtyCheckGuard);
   });
 
   it('carries a title and data.section on every child, and stays lazy (except the eager dashboard)', () => {
     for (const c of children) {
-      expect(typeof c.title, `title ${c.path}`).toBe('string');
       expect((c.data as { section?: string })?.section, `section ${c.path}`).toBeTruthy();
+      if (c.redirectTo) continue; // #638: an old address, which shows no page of its own
+      expect(typeof c.title, `title ${c.path}`).toBe('string');
       if (c.path !== '') {
         expect(typeof c.loadComponent, `lazy ${c.path}`).toBe('function');
       }

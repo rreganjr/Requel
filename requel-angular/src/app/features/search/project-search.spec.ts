@@ -19,7 +19,7 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter, Params } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Params, Router } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BehaviorSubject } from 'rxjs';
 import { ProjectSearchComponent } from './project-search';
@@ -101,7 +101,7 @@ describe('ProjectSearchComponent (#504)', () => {
     const groups = all(fixture, 'search-group-Goal').concat(all(fixture, 'search-group-Story'),
       all(fixture, 'search-group-Issue'));
     expect(groups).toHaveLength(3);
-    expect(all(fixture, 'search-summary')[0].textContent).toContain('Showing 3 of 3 matches');
+    expect(all(fixture, 'search-summary')[0].textContent).toContain('3 matches in Acme');
     expect(all(fixture, 'search-filter-all')[0].textContent).toContain('3');
     expect(all(fixture, 'search-filter-Goal')[0].getAttribute('aria-current')).toBeNull();
     expect(all(fixture, 'search-filter-all')[0].getAttribute('aria-current')).toBe('page');
@@ -114,21 +114,19 @@ describe('ProjectSearchComponent (#504)', () => {
 
     const snippets = all(fixture, 'search-result-snippet');
     expect(snippets[0].querySelector('mark')!.textContent).toBe('login');
-    expect(snippets[0].textContent).toContain('Text:');
     expect(snippets[1].querySelector('mark')).toBeNull();
     expect(snippets[1].textContent).toContain('Supplies the cafe');
   });
 
-  it('shows each result\'s key, and a search by key as a Key match (#542)', async () => {
+  it('shows each result\'s key, and marks it for a search by key (#542)', async () => {
     const byKey: ProjectSearchResult = { entityType: 'Goal', id: 1, name: 'Speed up login', matchedField: 'key',
       snippet: 'GO-7Q2K9M', matchStart: 0, matchLength: 9, entityKey: 'GO-7Q2K9M' };
     search.mockResolvedValue(page([byKey, { ...STORY, entityKey: 'ST-2M8RXQ' }]));
     const fixture = await open({ q: 'go-7q2k9m' });
 
     expect(all(fixture, 'search-result-key').map(k => k.textContent!.trim())).toEqual(['GO-7Q2K9M', 'ST-2M8RXQ']);
-    const snippets = all(fixture, 'search-result-snippet');
-    expect(snippets[0].textContent).toContain('Key:');
-    expect(snippets[0].querySelector('mark')!.textContent).toBe('GO-7Q2K9M');
+    expect(all(fixture, 'search-result-key')[0].querySelector('mark')!.textContent).toBe('GO-7Q2K9M');
+    expect(all(fixture, 'search-result-snippet')).toHaveLength(1);
   });
 
   it('links each result to its page, an issue to the entity it is on', async () => {
@@ -137,10 +135,29 @@ describe('ProjectSearchComponent (#504)', () => {
 
     const links = all(fixture, 'search-result-link').map(a => a.getAttribute('href'));
     // grouped in type order: Goal, Stakeholder, then Issue
-    expect(links).toEqual(['/projects/Acme/goals/1', '/projects/Acme/stakeholders/4', '/projects/Acme/goals/1']);
+    expect(links).toEqual(['/projects/Acme/goals/1', '/projects/Acme/stakeholders/4', '/projects/Acme/goals/1?tab=notes']);
     expect(all(fixture, 'search-issue-state')[0].textContent).toContain('Resolved');
     expect(fixture.componentInstance.routeFor({ ...ISSUE, onEntityType: 'Project', onEntityId: 9 }))
       .toEqual(['/projects', 'Acme']);
+  });
+
+  it('#625: links an issue on a use case to its Notes & issues tab, and the use case to its first one', async () => {
+    search.mockResolvedValue(page([
+      { ...GOAL, entityType: 'UseCase', id: 30 }, { ...ISSUE, onEntityType: 'UseCase', onEntityId: 30 }]));
+    const fixture = await open({ q: 'login' });
+    expect(all(fixture, 'search-result-link').map(a => a.getAttribute('href')))
+      .toEqual(['/projects/Acme/use-cases/30', '/projects/Acme/use-cases/30?tab=notes']);
+  });
+
+  it('#648: links by key, an issue by the key of what it is on, and shows every type the server finds', async () => {
+    const element: ProjectSearchResult = { ...GOAL, entityType: 'SolutionElement', id: 5, entityKey: 'SE-7Q2K9M' };
+    const relationship: ProjectSearchResult = { ...GOAL, entityType: 'ModelRelationship', id: 6, entityKey: 'RL-7Q2K9M' };
+    const report: ProjectSearchResult = { ...GOAL, entityType: 'ReportGenerator', id: 7, entityKey: 'RP-7Q2K9M' };
+    search.mockResolvedValue(page([element, relationship, report, { ...ISSUE, onEntityKey: 'GO-7Q2K9M' }]));
+    const fixture = await open({ q: 'login' });
+    expect(all(fixture, 'search-result-link').map(a => a.getAttribute('href'))).toEqual([
+      '/projects/Acme/model/elements/SE-7Q2K9M', '/projects/Acme/model/relationships/RL-7Q2K9M',
+      '/projects/Acme/reports/RP-7Q2K9M', '/projects/Acme/goals/GO-7Q2K9M?tab=notes']);
   });
 
   it('filters to a type and keeps every type counted', async () => {
@@ -192,6 +209,76 @@ describe('ProjectSearchComponent (#504)', () => {
     await flush();
     fixture.detectChanges();
     expect(search).toHaveBeenLastCalledWith('Acme', 'speed', { type: null, limit: 200 });
+  });
+
+  it('#632: marks the match in the name, and says what an issue is on', async () => {
+    search.mockResolvedValue(page([GOAL, ISSUE]));
+    const fixture = await open({ q: 'login' });
+    const [goal, issue] = all(fixture, 'search-result');
+    expect(goal.querySelector('a mark')!.textContent).toBe('login');
+    expect(goal.querySelector('[data-testid="search-result-link"]')!.textContent!.trim()).toBe('Speed up login');
+    expect(goal.querySelector('[data-testid="search-result-snippet"]')).toBeNull();
+    expect(issue.querySelector('[data-testid="search-result-on"]')!.textContent!.trim()).toBe('Goal · Speed up login');
+    expect(issue.querySelector('.result-open')!.textContent).toContain('Open goal');
+    expect(fixture.componentInstance.openName({ ...ISSUE, onEntityType: 'Project' })).toBe('project');
+    expect(fixture.componentInstance.typeName('UserStakeholder')).toBe('Stakeholder');
+    expect(fixture.componentInstance.typeName(undefined)).toBe('Item');
+  });
+
+  it('#632: links back to the list it was opened from, with the list as it was', async () => {
+    search.mockResolvedValue(page([GOAL]));
+    const fixture = await open({ q: 'login', from: '/projects/Acme/goals?q=login&review=Draft&sort=-name' });
+    const back = all(fixture, 'search-back')[0];
+    expect(back.textContent!.trim()).toBe('Back to Goals');
+    expect(back.getAttribute('href')).toBe('/projects/Acme/goals?q=login&review=Draft&sort=-name');
+  });
+
+  it.each([undefined, 'https://evil.example/projects/Acme/goals', '//evil.example/projects/Acme/goals',
+    '/projects/Other/goals', '/projects/Acme/goals/1', '/users'])(
+    '#632: has no link back for %s', async from => {
+      search.mockResolvedValue(page([GOAL]));
+      const fixture = await open({ q: 'login', from });
+      expect(all(fixture, 'search-back')).toHaveLength(0);
+    });
+
+  it('#632: a type filter keeps the text and the way back', async () => {
+    search.mockResolvedValue(page([GOAL, STORY]));
+    const fixture = await open({ q: 'login', from: '/projects/Acme/goals' });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const createUrlTree = vi.spyOn(router, 'createUrlTree');
+    all(fixture, 'search-filter-Goal')[0].click();
+    expect(navigate).toHaveBeenCalled();
+    expect(createUrlTree).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: { type: 'Goal' }, queryParamsHandling: 'merge' }));
+  });
+
+  it('#632: ignores answers to a search that is no longer the current one', async () => {
+    let answerOld: (p: ProjectSearchPage) => void = () => undefined;
+    search.mockImplementationOnce(() => new Promise(resolve => answerOld = resolve));
+    const fixture = await open({ q: 'login' });
+    search.mockResolvedValue(page([STORY]));
+    query$.next(convertToParamMap({ q: 'opens' }));
+    await flush();
+    answerOld(page([GOAL, ISSUE]));
+    await flush();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.results()).toEqual([STORY]);
+  });
+
+  it('#632: more results of an older search are dropped, and Load more works again', async () => {
+    search.mockResolvedValueOnce(page([GOAL], 3, { Goal: 3 }));
+    const fixture = await open({ q: 'login' });
+    let answerOld: (p: ProjectSearchPage) => void = () => undefined;
+    search.mockImplementationOnce(() => new Promise(resolve => answerOld = resolve));
+    void fixture.componentInstance.loadMore();
+    search.mockResolvedValue(page([STORY], 2, { Story: 2 }));
+    query$.next(convertToParamMap({ q: 'opens' }));
+    await flush();
+    expect(fixture.componentInstance.loadingMore()).toBe(false);
+    answerOld(page([GOAL], 3, { Goal: 3 }, 1));
+    await flush();
+    expect(fixture.componentInstance.results()).toEqual([STORY]);
   });
 
   it('has no axe violations with results', async () => {

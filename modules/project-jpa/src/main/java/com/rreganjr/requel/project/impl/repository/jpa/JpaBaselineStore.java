@@ -62,6 +62,19 @@ public class JpaBaselineStore implements BaselineStore {
 	}
 
 	@Override
+	public Baseline importBaseline(Long projectId, ImportedBaseline imported) {
+		BaselineImpl baseline = new BaselineImpl(projectId, imported);
+		entityManager.persist(baseline);
+		entityManager.flush();
+		BaselineContentImpl content = new BaselineContentImpl(baseline.getId(), imported.xmlGz());
+		entityManager.persist(content);
+		entityManager.flush();
+		// An import stores many; let go of each one's bytes.
+		entityManager.detach(content);
+		return baseline;
+	}
+
+	@Override
 	@Transactional(propagation = Propagation.REQUIRED, readOnly = true)
 	public Optional<Baseline> find(Long projectId, Long id) {
 		return findImpl(projectId, id).map(Baseline.class::cast);
@@ -107,8 +120,10 @@ public class JpaBaselineStore implements BaselineStore {
 		if (findImpl(projectId, id).isEmpty()) {
 			return Optional.empty();
 		}
-		BaselineContentImpl content = entityManager.find(BaselineContentImpl.class, id);
-		return content == null ? Optional.empty() : Optional.of(content.getXmlGz());
+		// The bytes and not the entity, which would stay in memory: exporting the history reads all.
+		return entityManager.createQuery(
+				"select c.xmlGz from BaselineContentImpl c where c.baselineId = :id", byte[].class)
+				.setParameter("id", id).getResultList().stream().findFirst();
 	}
 
 	@Override
@@ -129,7 +144,7 @@ public class JpaBaselineStore implements BaselineStore {
 	}
 
 	@Override
-	public int pruneAutomatic(Long projectId, int keep) {
+	public int pruneAutomatic(Long projectId, int keep, Long justTaken) {
 		if (projectId == null) {
 			return 0;
 		}
@@ -140,8 +155,9 @@ public class JpaBaselineStore implements BaselineStore {
 		if (automatic.size() <= Math.max(keep, 0)) {
 			return 0;
 		}
-		List<Long> doomed = automatic.subList(Math.max(keep, 0), automatic.size());
-		return deleteByIds(doomed);
+		List<Long> doomed = automatic.subList(Math.max(keep, 0), automatic.size()).stream()
+				.filter(id -> !id.equals(justTaken)).toList();
+		return doomed.isEmpty() ? 0 : deleteByIds(doomed);
 	}
 
 	@Override

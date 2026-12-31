@@ -55,11 +55,24 @@ public record GlossaryTermDto(
         /** #501: the review status and approval; absent where a DTO is built without it. */
         ReviewDto review,
         /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
-        String entityKey
+        String entityKey,
+        /** #648: the preferred term's key, for the link to it. */
+        String canonicalTermKey,
+        /**
+         * #633: the items whose name or text uses this term's own name (detail view only), of those linked
+         * to this term, to an alternate of it or to its preferred term. An item in {@code referers} but not
+         * here has a link from before it, or the term, was reworded.
+         */
+        List<EntityReferenceDto> nameUses
 ) {
+    /** Without the #633 uses of its own name. */
+    public GlossaryTermDto(Long id, int version, String name, String text, String createdBy, Long canonicalTermId, String canonicalTermName, List<EntityReferenceDto> alternateTerms, List<EntityReferenceDto> referers, List<SynonymUseDto> synonymUses, ReviewDto review, String entityKey, String canonicalTermKey) {
+        this(id, version, name, text, createdBy, canonicalTermId, canonicalTermName, alternateTerms, referers, synonymUses, review, entityKey, canonicalTermKey, null);
+    }
+
     /** Without the #542 key. */
     public GlossaryTermDto(Long id, int version, String name, String text, String createdBy, Long canonicalTermId, String canonicalTermName, List<EntityReferenceDto> alternateTerms, List<EntityReferenceDto> referers, List<SynonymUseDto> synonymUses, ReviewDto review) {
-        this(id, version, name, text, createdBy, canonicalTermId, canonicalTermName, alternateTerms, referers, synonymUses, review, null);
+        this(id, version, name, text, createdBy, canonicalTermId, canonicalTermName, alternateTerms, referers, synonymUses, review, null, null);
     }
 
     /** Without the review status (#501): the builders that don't need it. */

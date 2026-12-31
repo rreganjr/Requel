@@ -1,6 +1,7 @@
 /// <reference types="node" />
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { componentSources, withoutComments } from './style-sources';
 
 /**
  * #519: components outside theme/ take colours from tokens, so they follow dark mode and the
@@ -19,27 +20,9 @@ describe('component colours', () => {
   const FUNCTION = /\b(?:rgba?|hsla?)\(/;
   const PALETTE_STOP = /--p-(?!surface-)[a-z]+-\d{2,3}\b/;
 
-  function sources(dir: string): string[] {
-    return readdirSync(dir).flatMap(name => {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) {
-        return relative(root, path) === 'theme' ? [] : sources(path);
-      }
-      return /\.(ts|html|scss|css)$/.test(name) && !name.endsWith('.spec.ts') ? [path] : [];
-    });
-  }
-
-  /** Comments mention issue numbers (#159) and colours in prose; only code counts. */
-  function withoutComments(text: string): string {
-    return text
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/(^|\s)\/\/.*$/gm, '$1');
-  }
-
   it('use no colour literal or fixed palette stop outside theme/', () => {
     const offenders: string[] = [];
-    for (const file of sources(root)) {
+    for (const file of componentSources(root)) {
       withoutComments(readFileSync(file, 'utf-8')).split('\n').forEach((line, i) => {
         if (HEX_WITH_LETTER.test(line) || HEX_IN_DECLARATION.test(line) || FUNCTION.test(line)
             || PALETTE_STOP.test(line)) {

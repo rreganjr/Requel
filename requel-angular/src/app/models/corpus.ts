@@ -18,31 +18,66 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
+import { EntityReferenceDto } from './entity-reference';
 
-/** Issue #266: what a corpus run does. CANDIDATES is "Find overlaps" (no AI). */
+/** Issue #266: how a consistency review compares. CANDIDATES scans the wording (no AI); ANALYSIS asks the AI. */
 export type CorpusMode = 'CANDIDATES' | 'ANALYSIS';
 
-/** Issue #266: the set a corpus run covers. */
+/** Issue #266: what a consistency review covers. */
 export type CorpusSetKind = 'PROJECT' | 'GOAL' | 'USE_CASE';
 
-/** One finding row of a corpus run: one per participant of each relationship. */
-export interface CorpusFindingDto {
-  findingType: string;
-  kind: string;
-  severity: string | null;
-  text: string;
-  state: string;
-  annotationId: number | null;
+/** #639: what to review: a whole project, or what hangs from one of its goals or use cases. */
+export interface CorpusSet {
+  projectId: number;
+  set: CorpusSetKind;
+  /** The goal's or the use case's key or id; null for the whole project. */
+  root: string | null;
 }
 
-/** The latest corpus run (the server's AiReviewDto). */
+/** #639: the items a review would compare, each once, by type and with the root first in its own. */
+export interface CorpusScopeDto {
+  set: CorpusSetKind;
+  root: EntityReferenceDto;
+  total: number;
+  groups: { entityType: string; items: EntityReferenceDto[] }[];
+}
+
+/** An item of an issue: one that has been deleted since has no name. */
+export type CorpusIssueItem = Omit<EntityReferenceDto, 'name'> & { name: string | null };
+
+/** #639: an issue a review reported, as it is now. */
+export interface CorpusIssueDto {
+  id: number;
+  findingType: string;
+  severity: string | null;
+  text: string;
+  mustBeResolved: boolean;
+  resolved: boolean;
+  /** An item has changed since, so it may no longer apply (#270). */
+  stale: boolean;
+  items: CorpusIssueItem[];
+}
+
+/** #639: one run of a consistency review, with its issues. */
 export interface CorpusRunDto {
   runId: string;
-  status: string;
+  set: CorpusSetKind;
+  /** What was reviewed; a goal or use case that has been deleted since has no name. */
+  root: CorpusIssueItem;
+  mode: CorpusMode;
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'SKIPPED' | 'CANCELLED';
   createdAt: string;
   completedAt: string | null;
-  errorKind: string | null;
-  errorSummary: string | null;
   summary: string | null;
-  findings: CorpusFindingDto[];
+  /** Why it failed, was skipped or was cancelled, or which part of it failed. */
+  reason: string | null;
+  /** It finished, with part of it failed. */
+  partial: boolean;
+  /** It failed because there is too much for one AI review. */
+  tooLarge: boolean;
+  /** How many issues it reported, those deleted since included; null for an older run that didn't keep them. */
+  issuesFound: number | null;
+  openIssues: number;
+  /** The issues that still exist, open ones first. */
+  issues: CorpusIssueDto[];
 }

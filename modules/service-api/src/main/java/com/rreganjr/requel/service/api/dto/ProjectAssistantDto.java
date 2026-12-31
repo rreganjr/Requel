@@ -27,11 +27,15 @@ package com.rreganjr.requel.service.api.dto;
  * @param displayName the name to show
  * @param enabled whether it runs in the project
  * @param group the heading its switch shows under, e.g. "Lexical checks" or "AI review" (#263)
+ * @param automatic whether it runs by itself after an edit, and so can be chosen for a re-run (#638)
+ * @param description one sentence saying what it does, or null (#638)
  */
 public record ProjectAssistantDto(
         String assistantId,
         String displayName,
         boolean enabled,
-        String group
+        String group,
+        boolean automatic,
+        String description
 ) {
 }

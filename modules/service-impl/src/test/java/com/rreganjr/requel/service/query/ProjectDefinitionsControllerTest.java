@@ -123,8 +123,26 @@ class ProjectDefinitionsControllerTest {
 		assertThat(body.definition().enabled()).isTrue();
 		assertThat(body.bundled().source()).isEqualTo("BUNDLED");
 		assertThat(body.bundled().enabled()).isNull();
+		assertThat(body.revertsTo()).isNull();
 		assertThat(controller.get("p", "missing").getStatusCode())
 				.isEqualTo(HttpStatus.NOT_FOUND);
+	}
+
+	/** #638: the switch goes by key, so one that is off is still off after a revert. */
+	@Test
+	void theRevertTargetComesWithTheProjectsSwitch() {
+		grant(true);
+		when(definitions.find(7L, "goals")).thenReturn(Optional.of(view("goals", "PROJECT", 3)));
+		when(definitions.revertTarget(7L, "goals"))
+				.thenReturn(Optional.of(view("goals", "ORGANIZATION", 3)));
+		when(settings.disabledAssistants(7L)).thenReturn(Set.of("goals"));
+
+		ProjectDefinitionsController.DefinitionDetailDto body =
+				(ProjectDefinitionsController.DefinitionDetailDto) controller.get("p", "goals")
+						.getBody();
+		assertThat(body.revertsTo().source()).isEqualTo("ORGANIZATION");
+		assertThat(body.revertsTo().enabled()).isFalse();
+		assertThat(body.revertsTo().inEffectFor()).isEmpty();
 	}
 
 	@Test

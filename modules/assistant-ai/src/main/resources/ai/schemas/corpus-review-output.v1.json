@@ -23,7 +23,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The entities the finding is about, as Type:id refs from the index: at least two."
+            "description": "The entities the finding is about, as refs from the index: at least two."
           },
           "severity": {
             "type": [
@@ -54,7 +54,7 @@
           },
           "suggestedIssueText": {
             "type": "string",
-            "description": "The issue to raise: what the relationship is and why it matters, naming the participants."
+            "description": "The issue to raise, for a reader: what each participant says and why it matters. Names, never refs."
           },
           "suggestedPositions": {
             "type": "array",

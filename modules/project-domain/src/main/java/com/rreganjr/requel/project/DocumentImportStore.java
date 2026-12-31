@@ -76,6 +76,9 @@ public interface DocumentImportStore {
 	void recordApply(Long candidateId, String applyStatus, String applyMessage,
 			Long appliedEntityId);
 
+	/** #619: mark a candidate {@code APPLIED}, so a later apply of its session leaves it alone. */
+	void markApplied(Long candidateId);
+
 	void setStatus(Long sessionId, DocumentImportStatus status);
 
 	/** @return true if the session was deleted. */

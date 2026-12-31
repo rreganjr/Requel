@@ -102,4 +102,15 @@ public interface AssistantRunStore {
 	}
 
 	Optional<AssistantRunRecord> findRun(UUID runId);
+
+	/**
+	 * Issue #610: cancel the project's queued and running runs. A cancelled run stays cancelled: no
+	 * later status replaces it, and {@link AssistantRunWorker} neither starts it nor applies what
+	 * it found.
+	 *
+	 * @return how many were cancelled
+	 */
+	default int cancelForProject(Long projectId, String reason) {
+		return 0;
+	}
 }

@@ -437,16 +437,25 @@ public class DocumentImportService {
 		} catch (IllegalArgumentException | NullPointerException e) {
 			throw new IllegalArgumentException("decision must be ACCEPTED, REJECTED or PENDING");
 		}
+		if (value == ImportCandidateDecision.APPLIED) {
+			// #619: only the apply sets it
+			throw new IllegalArgumentException("decision must be ACCEPTED, REJECTED or PENDING");
+		}
 		List<Long> ids = new ArrayList<>(new LinkedHashSet<>(candidateIds));
 		if (editedPayload != null && ids.size() != 1) {
 			throw new IllegalArgumentException("editedPayload is for one candidate at a time.");
 		}
-		Set<Long> inSession = new java.util.HashSet<>();
-		session.getCandidates().forEach(c -> inSession.add(c.getId()));
+		Map<Long, DocumentImportCandidate> inSession = new java.util.HashMap<>();
+		session.getCandidates().forEach(c -> inSession.put(c.getId(), c));
 		for (Long id : ids) {
-			if (!inSession.contains(id)) {
+			DocumentImportCandidate candidate = inSession.get(id);
+			if (candidate == null) {
 				throw new NotFoundInputException("Candidate " + id + " is not in import session "
 						+ sessionId);
+			}
+			if (candidate.getDecision() == ImportCandidateDecision.APPLIED) {
+				throw new IllegalArgumentException("\"" + string(payloadOf(candidate).get("name"))
+						+ "\" is already applied, so its decision can't change.");
 			}
 		}
 		String editedJson = null;
@@ -486,12 +495,20 @@ public class DocumentImportService {
 	private record Outcome(String status, String message, Long entityId) {
 	}
 
+	/** #619: a story or use case an earlier apply of the session created or updated. */
+	private record Earlier(Pending candidate, String status, Long entityId) {
+	}
+
 	/**
 	 * Apply the accepted candidates, each through {@code UpsertFromSource} in its own
 	 * transaction, then the goals and actors stories and use cases name. The session is deleted
 	 * unless a candidate is left in conflict or ambiguous.
+	 *
+	 * @param keepRemaining #619: also keep the session while a candidate is still to review, or was
+	 *        refused or failed, and mark the applied ones so a later apply leaves them alone
 	 */
-	public ApplyDocumentImportResultDto apply(Project project, Long sessionId) {
+	public ApplyDocumentImportResultDto apply(Project project, Long sessionId,
+			boolean keepRemaining) {
 		DocumentImportSession session = requireSession(project, sessionId);
 		requireReviewable(session);
 		String projectName = project.getName();
@@ -504,11 +521,16 @@ public class DocumentImportService {
 			default -> SOURCE_SYSTEM;
 		};
 		List<Pending> pending = new ArrayList<>();
+		List<Earlier> earlier = new ArrayList<>();
 		for (DocumentImportCandidate c : session.getCandidates()) {
-			if (c.getDecision() == ImportCandidateDecision.ACCEPTED
-					&& (c.getApplyStatus() == null || !DONE.contains(c.getApplyStatus()))) {
-				pending.add(new Pending(c.getId(), c.getEntityType(), payloadOf(c),
-						c.getFragment(), c.getFragmentText(), payloadMap(c.getPayloadJson())));
+			Pending candidate = new Pending(c.getId(), c.getEntityType(), payloadOf(c),
+					c.getFragment(), c.getFragmentText(), payloadMap(c.getPayloadJson()));
+			if (c.getDecision() == ImportCandidateDecision.ACCEPTED && !isDone(c)) {
+				pending.add(candidate);
+			} else if (keepRemaining && c.getAppliedEntityId() != null
+					&& Set.of("Story", "UseCase").contains(c.getEntityType())
+					&& Set.of("CREATED", "UPDATED").contains(c.getApplyStatus())) {
+				earlier.add(new Earlier(candidate, c.getApplyStatus(), c.getAppliedEntityId()));
 			}
 		}
 		// #587: systems before their containers, and both before the relationships between them
@@ -543,18 +565,94 @@ public class DocumentImportService {
 				}
 			}
 		}
-		return perCandidate.execute(status -> record(project, sessionId, outcomes));
+		Map<Long, Outcome> relinked = linkEarlier(projectName, pending, outcomes, earlier);
+		return perCandidate.execute(status -> record(project, sessionId, outcomes, relinked,
+				keepRemaining));
+	}
+
+	/**
+	 * #619: the goals and actors this apply created that a story or use case applied before them
+	 * names: linked now, since that one won't be applied again. Only the ones just created, so a
+	 * link the user took away since isn't put back.
+	 *
+	 * @return the outcome of each story and use case linked, with what it still names in vain
+	 */
+	private Map<Long, Outcome> linkEarlier(String projectName, List<Pending> pending,
+			Map<Long, Outcome> outcomes, List<Earlier> earlier) {
+		Map<String, Set<String>> created = new java.util.HashMap<>();
+		for (Pending p : pending) {
+			if ("CREATED".equals(outcomes.get(p.id).status)) {
+				created.computeIfAbsent(p.entityType, type -> new java.util.HashSet<>())
+						.add(DocumentImportTarget.normalize(string(p.payload.get("name"))));
+			}
+		}
+		Map<Long, Outcome> relinked = new LinkedHashMap<>();
+		for (Earlier e : earlier) {
+			Pending c = e.candidate;
+			Map<String, Object> now = Map.of(
+					"goals", namedIn(c.payload.get("goals"), created.get("Goal")),
+					"actors", namedIn(c.payload.get("actors"), created.get("Actor")));
+			if (now.values().stream().allMatch(names -> ((List<?>) names).isEmpty())) {
+				continue;
+			}
+			String problems = link(projectName, new Pending(c.id, c.entityType, now, c.fragment,
+					c.fragmentText, c.proposed), e.entityId);
+			relinked.put(c.id, new Outcome(e.status, problems != null ? problems
+					: perCandidate.execute(status -> notInProject(
+							projectRepository.findProjectByName(projectName), c.payload)), e.entityId));
+		}
+		return relinked;
+	}
+
+	/** The names in {@code value} that are among {@code normalized}. */
+	private static List<String> namedIn(Object value, Set<String> normalized) {
+		return normalized == null ? List.of() : names(value).stream()
+				.filter(n -> normalized.contains(DocumentImportTarget.normalize(n))).toList();
+	}
+
+	/** The goals and actors a payload names that the project lacks, as a message, or null. */
+	private static String notInProject(Project project, Map<String, Object> payload) {
+		List<String> missing = new ArrayList<>();
+		names(payload.get("goals")).stream().filter(n -> byName(project, "Goal", n) == null)
+				.forEach(n -> missing.add("goal " + n));
+		names(payload.get("actors")).stream().filter(n -> byName(project, "Actor", n) == null)
+				.forEach(n -> missing.add("actor " + n));
+		return missing.isEmpty() ? null
+				: "Not in the project, so not linked: " + String.join(", ", missing) + ".";
 	}
 
 	/** Record the outcomes, then delete or keep the session; in its own transaction. */
 	private ApplyDocumentImportResultDto record(Project project, Long sessionId,
-			Map<Long, Outcome> outcomes) {
-		outcomes.forEach((id, o) -> store.recordApply(id, o.status, o.message, o.entityId));
-		DocumentImportSession session = store.find(sessionId).orElseThrow();
-		boolean keep = session.getCandidates().stream()
-				.anyMatch(c -> c.getApplyStatus() != null
-						&& LEFT_TO_RESOLVE.contains(c.getApplyStatus()));
+			Map<Long, Outcome> outcomes, Map<Long, Outcome> relinked, boolean keepRemaining) {
+		DocumentImportSession session = store.find(sessionId).orElse(null);
+		if (session == null) {
+			// another apply, or a discard, finished the session meanwhile
+			return result(sessionId, false, outcomes, List.of(), 0);
+		}
+		Map<Long, DocumentImportCandidate> candidates = new java.util.HashMap<>();
+		session.getCandidates().forEach(c -> candidates.put(c.getId(), c));
+		outcomes.forEach((id, o) -> {
+			// one another apply finished meanwhile keeps that outcome
+			if (DONE.contains(o.status) || candidates.get(id) == null || !isDone(candidates.get(id))) {
+				store.recordApply(id, o.status, o.message, o.entityId);
+			}
+		});
+		relinked.forEach((id, o) -> store.recordApply(id, o.status, o.message, o.entityId));
+		if (keepRemaining) {
+			// every one done, so also those an earlier apply without the flag finished
+			session.getCandidates().stream().filter(DocumentImportService::isDone)
+					.forEach(c -> store.markApplied(c.getId()));
+		}
 		Project current = projectRepository.findProjectByName(project.getName());
+		// a candidate accepted while this ran wasn't applied: it is still to do
+		int toReview = toReview(current, session) + (int) session.getCandidates().stream()
+				.filter(c -> c.getDecision() == ImportCandidateDecision.ACCEPTED
+						&& c.getApplyStatus() == null).count();
+		int unresolved = (int) session.getCandidates().stream().filter(DocumentImportService::isUnresolved)
+				.count();
+		boolean keep = keepRemaining ? toReview + unresolved > 0
+				: session.getCandidates().stream().anyMatch(c -> c.getApplyStatus() != null
+						&& LEFT_TO_RESOLVE.contains(c.getApplyStatus()));
 		List<ImportCandidateDto> applied = new ArrayList<>();
 		String text = squash(session.getText());
 		for (DocumentImportCandidate c : session.getCandidates()) {
@@ -563,15 +661,43 @@ public class DocumentImportService {
 			}
 		}
 		if (keep) {
-			store.setStatus(sessionId, DocumentImportStatus.APPLIED);
+			// #619: still a review while there are candidates to review
+			store.setStatus(sessionId, keepRemaining && toReview > 0 ? DocumentImportStatus.READY
+					: DocumentImportStatus.APPLIED);
 		} else {
 			store.delete(sessionId);
 		}
 		publish(sessionId);
-		return new ApplyDocumentImportResultDto(sessionId, keep, count(outcomes, "CREATED"),
+		return result(sessionId, keep, outcomes, applied, keep ? toReview + unresolved : 0);
+	}
+
+	private static ApplyDocumentImportResultDto result(Long sessionId, boolean kept,
+			Map<Long, Outcome> outcomes, List<ImportCandidateDto> applied, int remaining) {
+		return new ApplyDocumentImportResultDto(sessionId, kept, count(outcomes, "CREATED"),
 				count(outcomes, "UPDATED"), count(outcomes, "UNCHANGED"),
 				count(outcomes, "CONFLICT"), count(outcomes, "AMBIGUOUS"), count(outcomes, REFUSED),
-				count(outcomes, FAILED), applied);
+				count(outcomes, FAILED), applied, remaining);
+	}
+
+	/** Whether an apply created or updated the candidate's entity, or found it unchanged. */
+	private static boolean isDone(DocumentImportCandidate c) {
+		return c.getApplyStatus() != null && DONE.contains(c.getApplyStatus());
+	}
+
+	/** #619: accepted, and the last apply left it in conflict, ambiguous, refused or failed. */
+	private static boolean isUnresolved(DocumentImportCandidate c) {
+		return c.getDecision() == ImportCandidateDecision.ACCEPTED && c.getApplyStatus() != null
+				&& !DONE.contains(c.getApplyStatus());
+	}
+
+	/** #619: the pending candidates that would change something (#614 leaves out the others). */
+	private int toReview(Project project, DocumentImportSession session) {
+		String text = squash(session.getText());
+		java.util.function.BiPredicate<DocumentImportCandidate, ImportCandidateDto> same =
+				sameAsBefore(project, session);
+		return (int) session.getCandidates().stream()
+				.filter(c -> c.getDecision() == ImportCandidateDecision.PENDING && !isDone(c))
+				.filter(c -> !same.test(c, candidateDto(project, c, text))).count();
 	}
 
 	private static int count(Map<Long, Outcome> outcomes, String status) {
@@ -1070,11 +1196,22 @@ public class DocumentImportService {
 		int accepted = 0;
 		int rejected = 0;
 		int pendingCount = 0;
+		int appliedCount = 0;
+		int unresolved = 0;
 		for (DocumentImportCandidate c : candidates) {
+			if (isDone(c)) {
+				// also one applied without keepRemaining, in a session kept for a conflict, whose
+				// decision stays what the reviewer last made it
+				appliedCount++;
+				continue;
+			}
 			switch (c.getDecision()) {
 				case ACCEPTED -> accepted++;
 				case REJECTED -> rejected++;
 				default -> pendingCount++;
+			}
+			if (isUnresolved(c)) {
+				unresolved++;
 			}
 		}
 		// #614: the list counts unchanged candidates too, so the overview leaves an import that
@@ -1092,7 +1229,7 @@ public class DocumentImportService {
 			if (c.unchanged() && c.appliedEntityId() == null) {
 				if ("ACCEPTED".equals(c.decision())) {
 					unchangedAccepted++;
-				} else if (!"REJECTED".equals(c.decision())) {
+				} else if ("PENDING".equals(c.decision())) {
 					unchangedPending++;
 				}
 			}
@@ -1103,7 +1240,8 @@ public class DocumentImportService {
 				session.getCreatedBy() == null ? null : session.getCreatedBy().getUsername(),
 				session.getDateCreated(), session.getDateUpdated(), candidates.size(), accepted,
 				rejected, pendingCount, warnings(session.getWarningsJson()), candidateDtos,
-				session.getMode().name(), unchangedPending, unchangedAccepted);
+				session.getMode().name(), unchangedPending, unchangedAccepted, appliedCount,
+				unresolved);
 	}
 
 	/** #609: finds the links this session's source already gave the project; optional in tests. */

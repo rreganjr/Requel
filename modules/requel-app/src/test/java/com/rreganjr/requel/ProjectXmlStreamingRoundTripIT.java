@@ -187,6 +187,8 @@ class ProjectXmlStreamingRoundTripIT {
 				.next()
 				.getName();
 		ProjectSnapshot originalSnapshot = snapshotProject(originalProject);
+		assertThat(originalSnapshot.glossaryTerms()).singleElement()
+				.satisfies(term -> assertThat(term.referers()).isNotEmpty().isEqualTo(term.linkedItems()));
 		System.out.println("Original project annotations: " + originalSnapshot.annotationCount());
 
 		byte[] exportedBytes = exportProject(originalProject);
@@ -542,6 +544,104 @@ class ProjectXmlStreamingRoundTripIT {
 	}
 
 	/**
+	 * Issue #703: two questions, each with its own "Yes" and "No", keep them through one import and
+	 * then another. An import makes all of them at once, for the same user, and the next export used
+	 * to write only one "Yes" and one "No": the other question pointed at positions that weren't in
+	 * the file, and lost them when it was imported.
+	 */
+	@Test
+	@Transactional
+	void sameTextPositionsOfTwoIssuesSurviveOneImportAfterAnother() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project original = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+		Goal free = createGoal(original, "Free entry " + ts, "Entry costs nothing.", projectUser);
+		Goal quick = createGoal(original, "Quick entry " + ts, "Entry takes a minute.", projectUser);
+		for (Goal goal : List.of(free, quick)) {
+			com.rreganjr.requel.annotation.Issue question = entityManager.find(
+					com.rreganjr.requel.annotation.impl.IssueImpl.class, addIssue(original, goal,
+							projectUser, "Is " + goal.getName() + " worth it?").getId());
+			for (String text : List.of("Yes", "No")) {
+				com.rreganjr.requel.annotation.impl.PositionImpl answer =
+						new com.rreganjr.requel.annotation.impl.PositionImpl(text, projectUser);
+				answer.getIssues().add(question);
+				entityManager.persist(answer);
+				question.getPositions().add(answer);
+			}
+		}
+		entityManager.flush();
+
+		String from = original.getName();
+		for (String to : List.of(from + " once", from + " twice")) {
+			entityManager.clear();
+			byte[] file = exportProject(projectRepository.findProjectByName(from));
+			String xml = new String(file, StandardCharsets.UTF_8);
+			assertThat(idsMatching(xml, "<[\\w:]*positionRef>([^<]+)<")).as("every answer is in the file")
+					.isSubsetOf(idsMatching(xml, "[pP]osition [^>]*\\bid=\"([^\"]+)\""));
+			assertXmlMatchesProjectSchema(file);
+			importProject(file, projectUser, to);
+			entityManager.flush();
+			entityManager.clear();
+			for (Goal goal : List.of(free, quick)) {
+				assertThat(issueWithText(issuesOnGoal(to, goal), "Is " + goal.getName() + " worth it?")
+						.getPositions()).as(to + ": " + goal.getName())
+						.extracting(com.rreganjr.requel.annotation.Position::getText)
+						.containsExactlyInAnyOrder("Yes", "No");
+			}
+			from = to;
+		}
+	}
+
+	private static Set<String> idsMatching(String xml, String pattern) {
+		return java.util.regex.Pattern.compile(pattern).matcher(xml).results()
+				.map(match -> match.group(1)).collect(Collectors.toSet());
+	}
+
+	/**
+	 * Issue #703: a project from another server, whose organization is new here, with a user who is
+	 * new here too and belongs to it. The project's organization wasn't saved yet when the user's was
+	 * looked up, so it was made twice and the import failed.
+	 */
+	@Test
+	@Transactional
+	void importsAProjectAndItsUserFromAnOrganizationThatIsNewHere() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project original = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+		String username = "mover-" + ts;
+		EditUserCommand user = userCommandFactory.newEditUserCommand();
+		user.setUsername(username);
+		user.setPassword("mover-password");
+		user.setRepassword("mover-password");
+		user.setName("Moving User");
+		user.setEmailAddress(username + "@example.com");
+		user.setOrganizationName("Old Place " + ts);
+		user.addUserRoleName(ProjectUserRole.getRoleName(ProjectUserRole.class));
+		commandHandler.execute(user);
+		createUserStakeholder(original, projectUser, username);
+		entityManager.flush();
+		String organization = "New Place " + ts;
+		String xml = new String(exportProject(original), StandardCharsets.UTF_8)
+				.replaceAll("(<(?:\\w+:)?organization [^>]*name=\")[^\"]*", "$1" + organization)
+				.replace(username, "new-" + username);
+
+		Project imported = importProject(xml.getBytes(StandardCharsets.UTF_8), projectUser,
+				original.getName() + " moved");
+		entityManager.flush();
+		entityManager.clear();
+
+		imported = projectRepository.findProjectByName(imported.getName());
+		assertThat(imported.getOrganization().getName()).isEqualTo(organization);
+		assertThat(userRepository.findUserByUsername("new-" + username).getOrganization())
+				.isEqualTo(imported.getOrganization());
+		assertThat(entityManager.createQuery(
+				"select count(o) from OrganizationImpl o where o.name = :name", Long.class)
+				.setParameter("name", organization).getSingleResult()).isEqualTo(1L);
+	}
+
+	/**
 	 * Issue #271: an issue's severity is exported and imported, and a file exported before #271
 	 * (no {@code severity} attribute) imports each issue with its kind's default.
 	 */
@@ -873,6 +973,65 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(imported.getExpectedSecondName()).isEqualTo("Host starts " + ts);
 	}
 
+	/** #613: a MergeAllStepsPosition round-trips with its merges in order. */
+	@Test
+	@Transactional
+	void mergeAllStepsPositionRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Goal goal = originalProject.getGoals().iterator().next();
+		String ts = Long.toString(System.nanoTime());
+		// Not in the names' order, so an order lost on the way shows.
+		java.util.List<com.rreganjr.requel.project.StepMerge> merges = java.util.List.of(
+				new com.rreganjr.requel.project.StepMerge("Zoe signs in and starts", "Zoe signs in", "Zoe starts"),
+				new com.rreganjr.requel.project.StepMerge("Zoe signs in and starts and ends",
+						"Zoe signs in and starts", "Zoe ends"),
+				new com.rreganjr.requel.project.StepMerge("Abe saves and sends", "Abe saves", "Abe sends"));
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(goal);
+		issueCommand.setText("Merge all of me " + ts);
+		issueCommand.setMustBeResolved(false);
+		com.rreganjr.requel.annotation.Issue issue = commandHandler.execute(issueCommand).getIssue();
+		com.rreganjr.requel.project.command.EditMergeAllStepsPositionCommand mergeAll =
+				projectCommandFactory.newEditMergeAllStepsPositionCommand();
+		mergeAll.setEditedBy(projectUser);
+		mergeAll.setIssue(issue);
+		mergeAll.setText("Merge all " + ts);
+		mergeAll.setMerges(merges);
+		commandHandler.execute(mergeAll);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<mergeAllStepsPosition ").contains("<merge ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " MergeAll " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		entityManager.clear();
+
+		com.rreganjr.requel.project.impl.MergeAllStepsPosition imported = projectRepository
+				.findProjectByName(reimported.getName()).getGoals().stream()
+				.filter(candidate -> candidate.getName().equals(goal.getName()))
+				.flatMap(candidate -> candidate.getAnnotations().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Merge all of me " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.project.impl.MergeAllStepsPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.MergeAllStepsPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no MergeAllStepsPosition imported"));
+		assertThat(imported.getMerges()).isEqualTo(merges);
+	}
+
 	/**
 	 * #516: the project's applied domains round-trip, one this server doesn't have included: its
 	 * record is kept, by name, so the overview shows it as not loaded.
@@ -1012,6 +1171,62 @@ class ProjectXmlStreamingRoundTripIT {
 		assertThat(imported.getDomainKey()).isEqualTo("web-application");
 		assertThat(imported.getDomainVersion()).isEqualTo(2);
 		assertThat(imported.getDomainScenarioName()).isEqualTo("Pay for an order");
+	}
+
+	/** #647: a written answer round-trips with its question, what it fills and the item it filled. */
+	@Test
+	@Transactional
+	void answerDomainQuestionPositionRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String ts = Long.toString(System.nanoTime());
+
+		com.rreganjr.requel.annotation.command.EditIssueCommand issueCommand =
+				annotationCommandFactory.newEditIssueCommand();
+		issueCommand.setEditedBy(projectUser);
+		issueCommand.setGroupingObject(originalProject);
+		issueCommand.setAnnotatable(originalProject);
+		issueCommand.setText("Who approves refunds? " + ts);
+		com.rreganjr.requel.annotation.Issue issue = com.rreganjr.repository.jpa.EntityProxyInterceptor
+				.unwrap(commandHandler.execute(issueCommand).getIssue());
+		issue = entityManager.find(com.rreganjr.requel.annotation.impl.IssueImpl.class, issue.getId());
+		com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition answer =
+				new com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition("Customer Operations",
+						entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, projectUser.getId()),
+						"web-shop", 2, "q-refunds", com.rreganjr.requel.project.DomainAnswerField.STAKEHOLDER_NAME);
+		answer.setItemKey("SH-7Q2K9M");
+		entityManager.persist(answer);
+		answer.getIssues().add(issue);
+		issue.getPositions().add(answer);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		assertThat(new String(exportedBytes, StandardCharsets.UTF_8)).as("exported XML")
+				.contains("<answerDomainQuestionPosition ");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Answer " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition imported = reimported
+				.getAnnotations().stream().map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.annotation.Issue.class::isInstance)
+				.map(com.rreganjr.requel.annotation.Issue.class::cast)
+				.filter(candidate -> candidate.getText().equals("Who approves refunds? " + ts))
+				.flatMap(candidate -> candidate.getPositions().stream())
+				.map(org.hibernate.Hibernate::unproxy)
+				.filter(com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition.class::isInstance)
+				.map(com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition.class::cast)
+				.findFirst().orElseThrow(() -> new AssertionError("no AnswerDomainQuestionPosition imported"));
+		assertThat(imported.getText()).isEqualTo("Customer Operations");
+		assertThat(imported.getDomainKey()).isEqualTo("web-shop");
+		assertThat(imported.getDomainVersion()).isEqualTo(2);
+		assertThat(imported.getQuestionRef()).isEqualTo("q-refunds");
+		assertThat(imported.getAnswerField())
+				.isEqualTo(com.rreganjr.requel.project.DomainAnswerField.STAKEHOLDER_NAME);
+		assertThat(imported.getItemKey()).isEqualTo("SH-7Q2K9M");
 	}
 
 	/** #468: the two new positions round-trip with what they change. */
@@ -1242,6 +1457,118 @@ class ProjectXmlStreamingRoundTripIT {
 	}
 
 	/**
+	 * #611 (AC): an actor's kind round-trips, a chosen Person included; an actor with none, as in a
+	 * file from before 2.3, has no attribute and comes back a person nobody chose.
+	 */
+	@Test
+	@Transactional
+	void actorKindsRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String suffix = " " + UUID.randomUUID();
+		Actor payments = createActor(originalProject, "Payments" + suffix, "Takes payments.", projectUser);
+		Actor clerk = createActor(originalProject, "Clerk" + suffix, "Packs orders.", projectUser);
+		createActor(originalProject, "Buyer" + suffix, "Buys things.", projectUser);
+		setKind(payments, com.rreganjr.requel.project.ActorKind.SYSTEM, projectUser);
+		setKind(clerk, com.rreganjr.requel.project.ActorKind.PERSON, projectUser);
+		entityManager.flush();
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported XML").containsPattern("<(\\w+:)?actor [^>]*kind=\"SYSTEM\"")
+				.containsPattern("<(\\w+:)?actor [^>]*kind=\"PERSON\"");
+		assertThat(xml.split("<(\\w+:)?actor [^>]*kind=")).as("only the chosen kinds").hasSize(3);
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Kinds " + Instant.now().toEpochMilli());
+		entityManager.flush();
+
+		java.util.Map<String, Actor> byName = new java.util.HashMap<>();
+		reimported.getActors().forEach(a -> byName.put(a.getName(), a));
+		assertThat(byName.get("Payments" + suffix).getKind())
+				.isEqualTo(com.rreganjr.requel.project.ActorKind.SYSTEM);
+		assertThat(byName.get("Clerk" + suffix).getChosenKind())
+				.isEqualTo(com.rreganjr.requel.project.ActorKind.PERSON);
+		assertThat(byName.get("Buyer" + suffix).getKind())
+				.isEqualTo(com.rreganjr.requel.project.ActorKind.PERSON);
+		assertThat(byName.get("Buyer" + suffix).getChosenKind()).isNull();
+
+		// #653: a hand edit
+		String unknown = xml.replace("kind=\"SYSTEM\"", "kind=\"ROBOT\"");
+		assertThatThrownBy(() -> importProject(unknown.getBytes(StandardCharsets.UTF_8), projectUser,
+				originalProject.getName() + " Unknown kind " + Instant.now().toEpochMilli()))
+				.hasStackTraceContaining("actor Payments" + suffix
+						+ ": Unknown actor kind ROBOT: expected PERSON or SYSTEM");
+	}
+
+	/**
+	 * #648 (AC): a user stakeholder's, a non-user stakeholder's and a report's keys are exported,
+	 * match the schema and come back on import; a file without them imports and gets new ones.
+	 */
+	@Test
+	@Transactional
+	void stakeholderAndReportKeysRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		com.rreganjr.requel.project.command.EditReportGeneratorCommand report = projectCommandFactory
+				.newEditReportGeneratorCommand();
+		report.setEditedBy(projectUser);
+		report.setProjectOrDomain(originalProject);
+		report.setName("Summary " + UUID.randomUUID());
+		report.setText("<xsl:stylesheet version=\"1.0\" xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\"/>");
+		// the command leaves the open transaction's copy of the project's reports as it was
+		com.rreganjr.requel.project.ReportGenerator summary = commandHandler.execute(report).getReportGenerator();
+		entityManager.find(com.rreganjr.requel.project.impl.ProjectImpl.class, originalProject.getId())
+				.getReportGenerators().add(entityManager.find(
+						com.rreganjr.requel.project.impl.ReportGeneratorImpl.class, summary.getId()));
+		entityManager.flush();
+		Set<String> stakeholderKeys = keysOf(originalProject.getStakeholders());
+		Set<String> reportKeys = keysOf(originalProject.getReportGenerators());
+		assertThat(stakeholderKeys).hasSizeGreaterThanOrEqualTo(2).allMatch(k -> k.startsWith("SH-"));
+		assertThat(reportKeys).isNotEmpty().allMatch(k -> k.startsWith("RP-"));
+
+		byte[] exportedBytes = exportProject(originalProject);
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		assertThat(xml).as("exported XML").containsPattern("<(\\w+:)?user-stakeholder [^>]*key=\"SH-")
+				.containsPattern("<(\\w+:)?nonuser-stakeholder [^>]*key=\"SH-")
+				.containsPattern("<(\\w+:)?report [^>]*key=\"RP-");
+		assertXmlMatchesProjectSchema(exportedBytes);
+
+		Project reimported = importProject(exportedBytes, projectUser,
+				originalProject.getName() + " Keys " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		assertThat(keysOf(reimported.getStakeholders())).containsAll(stakeholderKeys);
+		assertThat(keysOf(reimported.getReportGenerators())).containsAll(reportKeys);
+
+		byte[] older = xml.replaceAll(" key=\"(SH|RP)-[0-9A-Z]{6}\"", "").getBytes(StandardCharsets.UTF_8);
+		assertXmlMatchesProjectSchema(older);
+		Project fromOlder = importProject(older, projectUser,
+				originalProject.getName() + " Older " + Instant.now().toEpochMilli());
+		entityManager.flush();
+		assertThat(keysOf(fromOlder.getStakeholders())).hasSameSizeAs(fromOlder.getStakeholders())
+				.allMatch(k -> k.startsWith("SH-")).doesNotContainAnyElementsOf(stakeholderKeys);
+		assertThat(keysOf(fromOlder.getReportGenerators())).hasSameSizeAs(fromOlder.getReportGenerators())
+				.allMatch(k -> k.startsWith("RP-")).doesNotContainAnyElementsOf(reportKeys);
+	}
+
+	private static Set<String> keysOf(java.util.Collection<? extends com.rreganjr.requel.project.Keyed> entities) {
+		return entities.stream().map(com.rreganjr.requel.project.Keyed::getEntityKey)
+				.collect(java.util.stream.Collectors.toSet());
+	}
+
+	private void setKind(Actor actor, com.rreganjr.requel.project.ActorKind kind, User user) throws Exception {
+		com.rreganjr.requel.project.command.EditActorCommand command = projectCommandFactory
+				.newEditActorCommand();
+		command.setEditedBy(user);
+		command.setActor(actor);
+		command.setKind(kind);
+		commandHandler.execute(command);
+	}
+
+	/**
 	 * Issue #583 (AC): an actor-to-container relationship citing two use cases round-trips, with
 	 * its key, technology, description and annotations; so does an element-to-element one.
 	 */
@@ -1296,6 +1623,129 @@ class ProjectXmlStreamingRoundTripIT {
 				.containsExactlyInAnyOrder("Browse" + suffix, "Buy" + suffix);
 		assertThat(back.getAnnotations()).extracting(Annotation::getText).containsExactly("Mostly mobile.");
 		assertThat(byName.get("Web App \u2192 API").getUseCases()).isEmpty();
+	}
+
+	/**
+	 * #688: an item of every type a glossary term can be linked to is still linked after an import, on
+	 * the item and on the term. A use case, a scenario, a step and a stakeholder used to lose it.
+	 */
+	@Test
+	@Transactional
+	void glossaryTermLinksRoundTripForEveryType() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		String suffix = " " + UUID.randomUUID();
+		Actor customer = createActor(originalProject, "Customer" + suffix, "Buys things.", projectUser);
+		com.rreganjr.requel.project.SolutionElement shop = solutionElement(originalProject, projectUser,
+				"Shop", com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+		relationship(originalProject, projectUser, customer, shop, "Shops using", "HTTPS", List.of());
+		String termName = "Every type" + suffix;
+		createGlossaryTerm(originalProject, termName, "A term every item mentions.", projectUser);
+		Project original = linkTermToEveryItem(termName, originalProject.getName(), projectUser);
+		GlossaryTerm term = findTermByName(original, termName);
+		Set<String> linkable = java.util.Arrays.stream(GlossaryTermImpl.class.getMethod("getReferers")
+				.getAnnotationsByType(org.hibernate.annotations.AnyDiscriminatorValue.class))
+				.map(org.hibernate.annotations.AnyDiscriminatorValue::discriminator)
+				// not a ProjectOrDomainEntity, so it can't be linked
+				.filter(type -> !type.equals(Project.class.getName())).collect(Collectors.toSet());
+		assertThat(((GlossaryTermImpl) term).getReferers().stream()
+				.map(item -> item.getProjectOrDomainEntityInterface().getName()).collect(Collectors.toSet()))
+				.as("the types this test links").isEqualTo(linkable);
+		Set<String> linked = referersOf(term);
+		assertThat(itemsLinkedTo(original, term)).isEqualTo(linked);
+
+		byte[] exportedBytes = exportProject(original);
+		assertXmlMatchesProjectSchema(exportedBytes);
+		String reName = original.getName() + " Links " + Instant.now().toEpochMilli();
+		importProject(exportedBytes, projectUser, reName);
+		// A hand edit: links to a term the file doesn't have.
+		String xml = new String(exportedBytes, StandardCharsets.UTF_8);
+		String unlinked = xml.replaceAll("(<(\\w+:)?glossaryTermRef>)[^<]+<", "$1TRM_none<");
+		assertThat(unlinked).isNotEqualTo(xml);
+		String unlinkedName = original.getName() + " Unlinked " + Instant.now().toEpochMilli();
+		importProject(unlinked.getBytes(StandardCharsets.UTF_8), projectUser, unlinkedName);
+		entityManager.flush();
+		entityManager.clear();
+
+		Project reimported = projectRepository.findProjectByName(reName);
+		GlossaryTerm importedTerm = findTermByName(reimported, termName);
+		assertThat(referersOf(importedTerm)).as("the term's side").containsExactlyInAnyOrderElementsOf(linked);
+		assertThat(itemsLinkedTo(reimported, importedTerm)).as("the items' side")
+				.containsExactlyInAnyOrderElementsOf(linked);
+
+		Project withoutLinks = projectRepository.findProjectByName(unlinkedName);
+		GlossaryTerm unlinkedTerm = findTermByName(withoutLinks, termName);
+		assertThat(referersOf(unlinkedTerm)).isEmpty();
+		assertThat(itemsLinkedTo(withoutLinks, unlinkedTerm)).isEmpty();
+		assertThat(withoutLinks.getUseCases()).as("its items still import").hasSameSizeAs(original.getUseCases());
+	}
+
+	private static Set<String> referersOf(GlossaryTerm term) {
+		return ((GlossaryTermImpl) term).getReferers().stream().map(ProjectOrDomainEntity::getDescription)
+				.collect(Collectors.toSet());
+	}
+
+	/** The project's items that have the term among their own. */
+	private static Set<String> itemsLinkedTo(Project project, GlossaryTerm term) {
+		return itemsOf(project).filter(item -> item.getGlossaryTerms().contains(term))
+				.map(ProjectOrDomainEntity::getDescription).collect(Collectors.toSet());
+	}
+
+	/** Every item a glossary term can be linked to, steps too. */
+	private static java.util.stream.Stream<ProjectOrDomainEntity> itemsOf(Project project) {
+		return java.util.stream.Stream.<java.util.Collection<? extends ProjectOrDomainEntity>>of(
+				project.getActors(), project.getGoals(), project.getStories(), project.getUseCases(),
+				project.getScenarios(), project.getStakeholders(), project.getSolutionElements(),
+				project.getModelRelationships(),
+				project.getScenarios().stream().flatMap(scenario -> scenario.getSteps().stream()).toList())
+				.flatMap(java.util.Collection::stream);
+	}
+
+	/** #645: a name is only unique in one place, so an import keeps both, and the arrows to each. */
+	@Test
+	@Transactional
+	void elementsOfOneNameInDifferentPlacesRoundTrip() throws Exception {
+		initializeBaselineData();
+		User projectUser = ensureProjectUserExists();
+		Project originalProject = createSampleProject(projectUser);
+		Actor customer = createActor(originalProject, "Customer " + UUID.randomUUID(), "Buys things.", projectUser);
+		for (String system : List.of("Shop", "Back Office")) {
+			com.rreganjr.requel.project.SolutionElement parent = solutionElement(originalProject, projectUser,
+					system, com.rreganjr.requel.project.SolutionElementKind.SYSTEM, null, null, null);
+			relationship(originalProject, projectUser, customer, solutionElement(originalProject, projectUser,
+					"API", com.rreganjr.requel.project.SolutionElementKind.CONTAINER, parent, null, null),
+					"Calls the one in " + system, null, List.of());
+		}
+		String termName = "Same name " + UUID.randomUUID();
+		createGlossaryTerm(originalProject, termName, "A term every item mentions.", projectUser);
+		Project original = linkTermToEveryItem(termName, originalProject.getName(), projectUser);
+
+		byte[] exported = exportProject(original);
+		// #653: an export from before items had keys
+		byte[] withoutKeys = new String(exported, StandardCharsets.UTF_8).replaceAll(" key=\"[^\"]+\"", "")
+				.getBytes(StandardCharsets.UTF_8);
+		assertThat(withoutKeys.length).isLessThan(exported.length);
+		for (byte[] file : List.of(exported, withoutKeys)) {
+			Project imported = importProject(file, projectUser,
+					original.getName() + " Same Name " + UUID.randomUUID());
+			entityManager.flush();
+			entityManager.clear();
+			Project reimported = projectRepository.findProjectByName(imported.getName());
+
+			assertThat(reimported.getSolutionElements())
+					.extracting(e -> e.getName() + (e.getParent() == null ? "" : " in " + e.getParent().getName()))
+					.containsExactlyInAnyOrder("Shop", "Back Office", "API in Shop", "API in Back Office");
+			assertThat(reimported.getModelRelationships())
+					.extracting(r -> r.getText() + ": "
+							+ ((com.rreganjr.requel.project.SolutionElement) r.getTo()).getParent().getName())
+					.containsExactlyInAnyOrder("Calls the one in Shop: Shop",
+							"Calls the one in Back Office: Back Office");
+			assertThat(findTermByName(reimported, termName).getReferers()).as("#653: the term keeps both")
+					.extracting(ProjectOrDomainEntity::getId)
+					.containsExactlyInAnyOrderElementsOf(itemsOf(reimported).map(ProjectOrDomainEntity::getId)
+							.toList());
+		}
 	}
 
 	/** Issue #583: a file whose relationship joins two actors is refused, saying why. */
@@ -1831,16 +2281,11 @@ class ProjectXmlStreamingRoundTripIT {
 		NonUserStakeholder regulator = findNonUserStakeholderByName(refreshed, nonUserStakeholderName);
 		addNote(refreshed, regulator, creator, "Non-user stakeholder note");
 
-		GlossaryTerm glossaryTerm = createGlossaryTerm(refreshed, "Term " + uniqueifier,
-				"A sample glossary definition.", creator);
-		linkGlossaryTermToEntities(glossaryTerm,
-				findActorByName(refreshed, actorName),
-				findGoalByName(refreshed, goalName),
-				findStoryByName(refreshed, storyName));
-
+		createGlossaryTerm(refreshed, "Term " + uniqueifier, "A sample glossary definition.", creator);
 		addNote(refreshed, refreshed, creator, "Project note");
 
-		Project finalProject = projectRepository.findProjectByName(projectName);
+		// The commands leave this transaction's copy of the project as it was, without the term.
+		Project finalProject = linkTermToEveryItem("Term " + uniqueifier, projectName, creator); // #688
 		assertThat(collectAllProjectAnnotations(finalProject))
 				.as("Project annotations persisted")
 				.isNotEmpty();
@@ -1968,7 +2413,7 @@ private UseCase createUseCase(Project project, String primaryActorName,
 		byte[] exportedBytes = exportedXml.toByteArray();
 		Path tempFile = Files.createTempFile("project-roundtrip-export-", ".xml");
 		Files.write(tempFile, exportedBytes);
-		Path workspaceFile = Path.of("target", "project-roundtrip-export.xml");
+		Path workspaceFile = Path.of("target", "project-streaming-roundtrip-export.xml");
 		Files.createDirectories(workspaceFile.getParent());
 		Files.write(workspaceFile, exportedBytes);
 		System.out.println("Exported project XML written to " + tempFile + " and " + workspaceFile);
@@ -2063,7 +2508,8 @@ private UseCase createUseCase(Project project, String primaryActorName,
 						term.getName(),
 						term.getText(),
 						term.getCanonicalTerm() != null ? term.getCanonicalTerm().getName() : null,
-						countAnnotationsFor(allAnnotations, term)))
+						countAnnotationsFor(allAnnotations, term),
+						referersOf(term), itemsLinkedTo(project, term)))
 				.collect(Collectors.toSet());
 
 		return new ProjectSnapshot(organizationName, createdByUsername, annotationCount, actorSummaries,
@@ -2260,11 +2706,27 @@ private UseCase createUseCase(Project project, String primaryActorName,
 		return command.getGlossaryTerm();
 	}
 
-	private void linkGlossaryTermToEntities(GlossaryTerm term, ProjectOrDomainEntity... entities) {
-		for (ProjectOrDomainEntity entity : entities) {
-			entity.getGlossaryTerms().add(term);
-			((GlossaryTermImpl) term).getReferers().add(entity);
+	/** Links a term with no links to each of the project's items, as analysis does, and reads it again. */
+	private Project linkTermToEveryItem(String termName, String projectName, User editor) throws Exception {
+		entityManager.flush();
+		entityManager.clear();
+		Project project = projectRepository.findProjectByName(projectName);
+		for (ProjectOrDomainEntity item : itemsOf(project).toList()) {
+			com.rreganjr.requel.project.command.AddGlossaryTermRefererCommand command = projectCommandFactory
+					.newAddGlossaryTermRefererCommand();
+			command.setEditedBy(editor);
+			command.setGlossaryTerm(findTermByName(project, termName));
+			command.setReferer(item);
+			commandHandler.execute(command);
 		}
+		entityManager.flush();
+		entityManager.clear();
+		return projectRepository.findProjectByName(projectName);
+	}
+
+	private static GlossaryTerm findTermByName(Project project, String name) {
+		return project.getGlossaryTerms().stream().filter(term -> term.getName().equals(name)).findFirst()
+				.orElseThrow(() -> new IllegalStateException("Term not found: " + name));
 	}
 
 	private String typeName(ScenarioType type) {
@@ -2287,7 +2749,8 @@ private UseCase createUseCase(Project project, String primaryActorName,
 
 	private record NonUserStakeholderSummary(String name, String text, int annotationCount) {}
 
-	private record GlossaryTermSummary(String name, String text, String canonicalTermName, int annotationCount) {}
+	private record GlossaryTermSummary(String name, String text, String canonicalTermName, int annotationCount,
+			Set<String> referers, Set<String> linkedItems) {}
 
 	private record ProjectSnapshot(String organizationName, String createdByUsername, int annotationCount,
 			Set<EntitySummary> actors, Set<EntitySummary> goals, Set<StorySummary> stories,

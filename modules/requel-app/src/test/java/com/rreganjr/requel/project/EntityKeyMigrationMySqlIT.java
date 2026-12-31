@@ -39,7 +39,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * #542: V48 on a real MySQL. Each keyed table has a nullable entity_key and a unique key on
+ * #542: V48 (and, #648, V61 for stakeholders and reports) on a real MySQL. Each keyed table has a nullable entity_key and a unique key on
  * (project, key) named uk_&lt;table&gt;_entity_key, which refuses a repeated key in one project,
  * allows it in another, and allows any number of nulls (rows the startup backfill hasn't keyed
  * yet).
@@ -56,12 +56,13 @@ public class EntityKeyMigrationMySqlIT {
 					"--collation-server=utf8mb4_0900_ai_ci");
 
 	@Test
-	void v48AddsAKeyUniquePerProjectToEachKeyedTable() throws Exception {
+	void eachKeyedTableHasAKeyUniquePerProject() throws Exception {
 		Flyway.configure().dataSource(url(), MYSQL.getUsername(), MYSQL.getPassword())
 				.locations("classpath:db/migration").load().migrate();
 
 		try (Connection c = connect()) {
-			for (String table : List.of("goals", "stories", "actors", "usecases", "scenarios", "terms")) {
+			for (String table : List.of("goals", "stories", "actors", "usecases", "scenarios", "terms",
+					"stakeholders", "reports")) {
 				try (PreparedStatement ps = c.prepareStatement("SELECT is_nullable, character_maximum_length"
 						+ " FROM information_schema.columns WHERE table_schema = DATABASE()"
 						+ " AND table_name = ? AND column_name = 'entity_key'")) {
@@ -94,6 +95,68 @@ public class EntityKeyMigrationMySqlIT {
 			insertGoal(c, 2, "c", "GO-7Q2K9M");
 			SQLException clash = assertThrows(SQLException.class, () -> insertGoal(c, 1, "d", "GO-7Q2K9M"));
 			assertTrue(clash.getMessage().contains("uk_goals_entity_key"), clash.getMessage());
+		}
+	}
+
+	/**
+	 * #648: stakeholders and reports saved before V61 are kept, unkeyed, by the migration, and the
+	 * startup backfill gives each its own key.
+	 */
+	@Test
+	void stakeholdersAndReportsFromBeforeKeysAreKeyedAtStartup() throws Exception {
+		String url = MYSQL.getJdbcUrl().replace("/requel", "/keys648")
+				+ "?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC";
+		try (Connection root = DriverManager.getConnection(url(), "root", MYSQL.getPassword());
+				Statement s = root.createStatement()) {
+			s.execute("CREATE DATABASE keys648");
+			s.execute("GRANT ALL ON keys648.* TO 'requel'@'%'");
+		}
+		flyway(url, "60").migrate();
+		try (Connection c = DriverManager.getConnection(url, MYSQL.getUsername(), MYSQL.getPassword());
+				Statement s = c.createStatement()) {
+			s.execute("SET FOREIGN_KEY_CHECKS = 0");
+			s.execute("INSERT INTO stakeholders (stakeholder_type, projectordomain_id, name, version,"
+					+ " created_by_id, date_created) VALUES"
+					+ " ('com.rreganjr.requel.project.NonUserStakeholder', 1, 'Auditors', 0, 1, NOW(6)),"
+					+ " ('com.rreganjr.requel.project.NonUserStakeholder', 1, 'Shoppers', 0, 1, NOW(6)),"
+					+ " ('com.rreganjr.requel.project.NonUserStakeholder', 2, 'Auditors', 0, 1, NOW(6))");
+			s.execute("INSERT INTO reports (projectordomain_id, name, text, version, created_by_id,"
+					+ " date_created) VALUES (1, 'Summary', '<x/>', 0, 1, NOW(6)),"
+					+ " (1, 'Detail', '<x/>', 0, 1, NOW(6))");
+		}
+		flyway(url, "61").migrate();
+
+		var configuration = new org.hibernate.cfg.Configuration()
+				.setProperty("hibernate.connection.url", url)
+				.setProperty("hibernate.connection.username", MYSQL.getUsername())
+				.setProperty("hibernate.connection.password", MYSQL.getPassword());
+		try (var factory = configuration.buildSessionFactory(); var session = factory.openSession()) {
+			var backfill = new com.rreganjr.requel.project.impl.repository.init.EntityKeyBackfillInitializer();
+			org.springframework.test.util.ReflectionTestUtils.setField(backfill, "entityManager", session);
+			var transaction = session.beginTransaction();
+			backfill.initialize();
+			transaction.commit();
+		}
+
+		try (Connection c = DriverManager.getConnection(url, MYSQL.getUsername(), MYSQL.getPassword())) {
+			assertKeys(c, "stakeholders", "SH", 3);
+			assertKeys(c, "reports", "RP", 2);
+		}
+	}
+
+	private static Flyway flyway(String url, String target) {
+		return Flyway.configure().dataSource(url, MYSQL.getUsername(), MYSQL.getPassword())
+				.locations("classpath:db/migration").target(target).load();
+	}
+
+	private static void assertKeys(Connection c, String table, String prefix, int rows) throws SQLException {
+		try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("SELECT entity_key FROM " + table)) {
+			java.util.Set<String> keys = new java.util.HashSet<>();
+			while (rs.next()) {
+				assertTrue(rs.getString(1).matches(prefix + "-[0-9A-Z]{6}"), table + " " + rs.getString(1));
+				keys.add(rs.getString(1));
+			}
+			assertEquals(rows, keys.size(), table + " keys are distinct");
 		}
 	}
 

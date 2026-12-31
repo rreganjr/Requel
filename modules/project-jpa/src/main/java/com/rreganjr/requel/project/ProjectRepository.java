@@ -20,6 +20,7 @@
  */
 package com.rreganjr.requel.project;
 
+import java.util.List;
 import java.util.Set;
 
 import com.rreganjr.platform.exception.EntityException;
@@ -157,6 +158,32 @@ public interface ProjectRepository extends Repository {
 	public Set<Step> findStepsByProjectOrDomain(ProjectOrDomain projectOrDomain);
 
 	/**
+	 * #649: lock the project's row, as {@link #lockForUpdate} does, without reading the project
+	 * first. On MySQL the first plain read fixes what a transaction sees, so one that comes before
+	 * the lock would hide what the lock's last holder committed.
+	 *
+	 * @return false if there is no such project any more
+	 */
+	boolean lockProject(Long projectId);
+
+	/**
+	 * #610: delete every plain step (not a scenario) of a project whose whole content is being
+	 * deleted, with a few statements rather than one command each: every scenario's list of steps,
+	 * the steps' references to glossary terms, and the steps. Their annotations go first. What was already
+	 * loaded is stale afterwards, so the caller clears the session.
+	 */
+	void deletePlainSteps(ProjectOrDomain projectOrDomain);
+
+	/**
+	 * #610: set when rows were created, for a restore, whose rows are new and whose items aren't.
+	 * The date is written once, when a row is inserted, so this is the only way to change it. Rows
+	 * already loaded keep showing the old one.
+	 *
+	 * @param idsByDate the ids to set each date on, by entity class
+	 */
+	void restoreCreationDates(java.util.Map<Class<?>, java.util.Map<java.util.Date, List<Long>>> idsByDate);
+
+	/**
 	 * Whether any scenario other than {@code except} still has {@code step} in its step list
 	 * (issue #325), so a step dropped from one scenario is only deleted when nothing else uses it.
 	 *
@@ -165,6 +192,25 @@ public interface ProjectRepository extends Repository {
 	 * @return true if another scenario uses the step
 	 */
 	public boolean isStepUsedByAnotherScenario(Step step, Scenario except);
+
+	/**
+	 * #701: the scenarios that have each of these steps or sub-scenarios in their step list. A query
+	 * rather than {@code Step.getUsingScenarios()}, which would still list one that was deleted earlier
+	 * in the same transaction.
+	 *
+	 * @param stepIds ids of steps and scenarios
+	 * @return the ids of the scenarios that use it, by step id; a step nothing uses is left out
+	 */
+	public java.util.Map<Long, Set<Long>> findUsingScenarioIds(java.util.Collection<Long> stepIds);
+
+	/**
+	 * #701: the ones of these scenarios that a use case has, as its primary or as an additional
+	 * scenario, or that a story has as an acceptance scenario.
+	 *
+	 * @param scenarioIds
+	 * @return the ids of the scenarios in use
+	 */
+	public Set<Long> findScenarioIdsUsedByUseCasesOrStories(java.util.Collection<Long> scenarioIds);
 
 	/**
 	 * #468: the steps and scenarios whose actor role names {@code actor}.
@@ -258,9 +304,31 @@ public interface ProjectRepository extends Repository {
 	 *            a stakeholder permission definition.
 	 * @return every {@link UserStakeholder} that has been granted the supplied
 	 *         permission (used to backfill {@code Project[Delete]} to existing
-	 *         project owners, issue #240).
+	 *         project owners, issue #240). A list, because these are of all projects, and
+	 *         one user's stakeholders in two projects are equal: a set kept only one of
+	 *         them, so an upgrade gave a user new permissions in one project (#703).
 	 */
-	public Set<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission);
+	public List<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission);
+
+	/**
+	 * #631: how many goals each of a project's stakeholders is linked to, in one query, so the list
+	 * doesn't load every stakeholder's goals to count them.
+	 *
+	 * @param projectOrDomain
+	 * @return the counts by stakeholder id; a stakeholder with no goals isn't in it.
+	 */
+	public java.util.Map<Long, Integer> countGoalsByStakeholder(ProjectOrDomain projectOrDomain);
+
+	/**
+	 * #630: the use cases and stories that actors take part in, read from what each use case and story
+	 * says its primary and additional actors are. {@link Actor#getReferers()} can't answer that: it
+	 * doesn't say which of the two an actor is, and it can lack an item or keep one it shouldn't.
+	 *
+	 * @param projectOrDomain
+	 * @param actor one actor, or null for all of the project's
+	 * @return one use for each actor and item: use cases, then stories, each by name
+	 */
+	public java.util.List<ActorUse> findActorUses(ProjectOrDomain projectOrDomain, Actor actor);
 
 	/**
 	 * TODO: is this needed because the project or domain already holds its

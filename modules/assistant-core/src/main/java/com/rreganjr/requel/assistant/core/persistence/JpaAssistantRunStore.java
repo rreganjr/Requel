@@ -166,7 +166,7 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 	@Transactional(propagation = Propagation.REQUIRED)
 	public void recordRedactions(UUID runId, int count, java.util.List<String> categories) {
 		Objects.requireNonNull(runId, "runId");
-		runRepository.findById(runId.toString()).ifPresent(entity -> {
+		unfinished(runId).ifPresent(entity -> {
 			entity.setRedactionCount(Math.max(0, count));
 			entity.setRedactionCategories(categories == null || categories.isEmpty() ? null
 					: truncate(String.join(",", categories), 200));
@@ -179,7 +179,7 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 	@Transactional(propagation = Propagation.REQUIRED)
 	public void recordDefinitions(UUID runId, String keys, String versions, String sources) {
 		Objects.requireNonNull(runId, "runId");
-		runRepository.findById(runId.toString()).ifPresent(entity -> {
+		unfinished(runId).ifPresent(entity -> {
 			entity.setTemplateId(truncate(keys, 120));
 			entity.setTemplateVersion(truncate(versions, 40));
 			entity.setTemplateSource(truncate(sources, 80));
@@ -192,7 +192,7 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 	@Transactional(propagation = Propagation.REQUIRED)
 	public void recordEvidenceUnverified(UUID runId, int count) {
 		Objects.requireNonNull(runId, "runId");
-		runRepository.findById(runId.toString()).ifPresent(entity -> {
+		unfinished(runId).ifPresent(entity -> {
 			entity.setEvidenceUnverified(Math.max(0, count));
 			entity.setUpdatedAt(clock.instant());
 			runRepository.save(entity);
@@ -203,7 +203,7 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 	@Transactional(propagation = Propagation.REQUIRED)
 	public void recordVocabularyMisses(UUID runId, int count) {
 		Objects.requireNonNull(runId, "runId");
-		runRepository.findById(runId.toString()).ifPresent(entity -> {
+		unfinished(runId).ifPresent(entity -> {
 			entity.setVocabularyMisses(Math.max(0, count));
 			entity.setUpdatedAt(clock.instant());
 			runRepository.save(entity);
@@ -217,7 +217,7 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 	@Transactional(propagation = Propagation.REQUIRED)
 	public void recordResultSummary(UUID runId, String summary) {
 		Objects.requireNonNull(runId, "runId");
-		runRepository.findById(runId.toString()).ifPresent(entity -> {
+		unfinished(runId).ifPresent(entity -> {
 			entity.setResultSummary(summary == null || summary.isBlank() ? null
 					: truncate(summary, RESULT_SUMMARY_LENGTH));
 			entity.setUpdatedAt(clock.instant());
@@ -231,6 +231,16 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 		Objects.requireNonNull(runId, "runId");
 		return runRepository.findById(runId.toString())
 				.map(entity -> toRecord(entity, null));
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.REQUIRED)
+	public int cancelForProject(Long projectId, String reason) {
+		Objects.requireNonNull(projectId, "projectId");
+		Instant now = clock.instant();
+		return runRepository.cancelUnfinished(projectId, AssistantRunStatus.CANCELLED.name(),
+				java.util.List.of(AssistantRunStatus.QUEUED.name(), AssistantRunStatus.RUNNING.name()),
+				truncate(reason, ERROR_SUMMARY_LENGTH), now);
 	}
 
 	private static String truncate(String value, int max) {
@@ -249,11 +259,21 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 		}
 	}
 
+	/**
+	 * #610: the run to change, unless it was cancelled. Its row is locked, so a change made while a
+	 * restore is cancelling the project's runs waits for it and sees the cancellation. A save writes
+	 * the whole row, so without this any of them would put the old status back.
+	 */
+	private Optional<AssistantRunEntity> unfinished(UUID runId) {
+		return runRepository.findForUpdate(runId.toString())
+				.filter(run -> !AssistantRunStatus.CANCELLED.name().equals(run.getStatus()));
+	}
+
 	private void update(UUID runId, AssistantRunStatus status, String errorSummary,
 			java.util.function.Consumer<AssistantRunEntity> mutator) {
 		Objects.requireNonNull(runId, "runId");
 		Objects.requireNonNull(status, "status");
-		Optional<AssistantRunEntity> found = runRepository.findById(runId.toString());
+		Optional<AssistantRunEntity> found = unfinished(runId);
 		if (found.isEmpty()) {
 			return;
 		}

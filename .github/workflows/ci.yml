@@ -18,6 +18,9 @@ on:
     paths-ignore:
       - "*.md"
       - "doc/**/*.md"
+      # Rules and skills for Claude, wherever they are (#694).
+      - "**/CLAUDE.md"
+      - ".claude/**"
       # Maintainer helpers (board, retro, issue and release scripts): nothing in the build or
       # the test suites runs them.
       - "scripts/**"
@@ -34,6 +37,9 @@ on:
     paths-ignore:
       - "*.md"
       - "doc/**/*.md"
+      # Rules and skills for Claude, wherever they are (#694).
+      - "**/CLAUDE.md"
+      - ".claude/**"
       # Maintainer helpers (board, retro, issue and release scripts): nothing in the build or
       # the test suites runs them.
       - "scripts/**"
@@ -58,8 +64,8 @@ jobs:
   build-and-test:
     name: Build & test
     runs-on: ubuntu-latest
-    # The Maven build with unit + integration tests runs ~25-30 min, so a slow runner (or two
-    # builds at once) hit the old 30-min limit and cancelled healthy runs. Same headroom as E2E.
+    # 32 and 48 min in two runs on 2026-12-27, before requel-app's tests got two JVMs (#695): runners
+    # differ that much in speed. An earlier 30-min limit cancelled healthy runs.
     timeout-minutes: 60
 
     steps:
@@ -100,7 +106,7 @@ jobs:
       - name: Set up Node 22
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "22.22.3"
           cache: npm
           cache-dependency-path: requel-angular/package-lock.json
 
@@ -121,7 +127,8 @@ jobs:
           -Dstyle.color=always
 
       # The frontend-maven-plugin only invokes `ng build`, not `ng test` or
-      # `ng lint`. Run the ESLint import guard (#147) and the Vitest unit suite
+      # `ng lint`. Run ESLint (the import guard, #147, and a missing `await` in the
+      # Playwright tests, #653), the Playwright tests' types and the Vitest unit suite
       # separately using the host-installed Node, sharing one `npm ci`.
       # `--no-watch` makes the runner exit after one pass (default is watch).
       - name: Angular lint + unit tests (Vitest)
@@ -129,6 +136,7 @@ jobs:
         run: |
           npm ci
           npm run lint
+          npx tsc -p tsconfig.e2e.json --noEmit
           npm test -- --no-watch
 
       # Fails when a module with main code is missing from the aggregate, which would leave its
@@ -201,11 +209,11 @@ jobs:
           retention-days: 14
 
   e2e:
+    # Runs beside build-and-test, not after it (#695), so it builds its own jar.
     name: E2E + frontend coverage
-    needs: build-and-test
     runs-on: ubuntu-latest
-    # E2E is serial (workers:1) and coverage-instrumented; ~35 min observed. Give it
-    # headroom over the ~20 min norm without masking a real slowdown.
+    # E2E is serial (workers:1) and coverage-instrumented: 18 and 24 min on 2026-12-27. Give it
+    # headroom without masking a real slowdown.
     timeout-minutes: 60
     services:
       mysql:
@@ -254,7 +262,7 @@ jobs:
       - name: Set up Node 22
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "22.22.3"
           cache: npm
           cache-dependency-path: requel-angular/package-lock.json
 
@@ -271,7 +279,11 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
+      # The summary lists the tests that passed only on a retry, and the API calls that failed
+      # (#653). E2E_API_GATE: `report` only lists them; `server` also fails a test on a 5xx.
       - name: Run Playwright with coverage
+        env:
+          E2E_API_GATE: report
         run: |
           APP_JAR="$(find modules/requel-app/target -maxdepth 1 -name 'requel-app-*.jar' ! -name '*-sources.jar' | head -n 1)"
           java -jar "$APP_JAR" \
@@ -316,7 +328,7 @@ jobs:
           (cd requel-angular && npm run e2e:coverage)
           perl -0pi -e 's#^SF:src/#SF:requel-angular/src/#mg' requel-angular/coverage/lcov.info
 
-      # A green Playwright run proves little on its own (CLAUDE.md, "Writing tests"): the app log
+      # A green Playwright run proves little on its own (requel-angular/e2e/CLAUDE.md): the app log
       # shows whether lock failures were retried. Report the counts on every run (#495).
       - name: Check E2E app log for lock failures
         if: always()
@@ -375,14 +387,15 @@ jobs:
           fail_ci_if_error: false
           use_oidc: true
 
-      - name: Upload Playwright report on failure
-        if: failure()
+      # On a green run too: a test that passed on a retry leaves its trace here (#653). The app log is
+      # its own artifact, above.
+      - name: Upload Playwright report
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: |
             requel-angular/playwright-report/
             requel-angular/test-results/
-            requel-e2e.log
           if-no-files-found: ignore
           retention-days: 14

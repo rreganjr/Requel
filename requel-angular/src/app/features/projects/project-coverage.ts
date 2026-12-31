@@ -1,0 +1,138 @@
+/*
+ * This file is part of Requel - the Collaborative Requirements
+ * Elicitation System.
+ *
+ * Copyright 2026 Ron Regan Jr. All Rights Reserved.
+ *
+ * Requel is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Requel is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with Requel. If not, see <http://www.gnu.org/licenses/>.
+ *
+ */
+import { ChangeDetectionStrategy, Component, OnChanges, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { TraceabilityService } from '../../core/traceability.service';
+import { CoverageBarComponent, CoverageLegendComponent } from '../../shared/coverage-bar';
+import { TraceabilityCoverageDto, coverageRows } from '../../models/traceability';
+
+/** #615: the overview's own order for the types. */
+const ORDER = ['Goal', 'Story', 'UseCase', 'Actor', 'Scenario', 'Stakeholder', 'SolutionElement'];
+
+/**
+ * Traceability coverage on the project overview (#615): per type, how many entities have a gap. It
+ * loads on its own, so a slow or failed read leaves the rest of the overview usable.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-project-coverage',
+  standalone: true,
+  imports: [RouterLink, CoverageBarComponent, CoverageLegendComponent],
+  template: `
+    <section class="ws-strip rq-strip" aria-labelledby="coverage-title" data-testid="workspace-coverage">
+      <div class="strip-head rq-row-wrap">
+        <h2 id="coverage-title" class="rq-subheading">Traceability coverage</h2>
+        @if (counted()) {
+          <app-coverage-legend />
+        }
+        <a class="rq-action-link view-link" [routerLink]="['/projects', projectName(), 'traceability']"
+           data-testid="workspace-traceability">
+          View traceability <i class="pi pi-arrow-right" aria-hidden="true"></i>
+        </a>
+      </div>
+      <div role="status">
+        @switch (state()) {
+          @case ('loading') {
+            <p class="rq-quiet" data-testid="workspace-coverage-loading">Loading coverage…</p>
+          }
+          @case ('failed') {
+            <p class="rq-quiet" data-testid="workspace-coverage-failed">
+              Coverage isn't available right now.
+              <button type="button" class="rq-action-link" data-testid="workspace-coverage-retry"
+                      (click)="load()">Try again</button>
+            </p>
+          }
+        }
+      </div>
+      @if (state() === 'ready') {
+        <ul class="coverage-grid rq-plain-list">
+          @for (c of rows(); track c.type.entityType) {
+            <li [attr.data-testid]="'workspace-coverage-' + c.type.entityType">
+              <h3 class="coverage-label rq-label">{{ c.type.label }}</h3>
+              @switch (c.state) {
+                @case ('counted') {
+                  <app-coverage-bar [eligible]="c.eligible" [gaps]="c.gaps" />
+                  <p class="coverage-count rq-helper"><strong>{{ c.gaps }}</strong> of {{ c.eligible }} with gaps</p>
+                }
+                @case ('none') { <p class="coverage-count rq-helper">None to check</p> }
+                @default { <p class="coverage-count rq-helper">Not available</p> }
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  `,
+  styles: [`
+    :host { display: block; }
+    p { margin: 0; }
+    .ws-strip { margin-bottom: var(--rq-space-6); }
+    .strip-head { gap: var(--rq-space-1) var(--rq-space-4); }
+    .view-link { margin-left: auto; }
+    strong { font-weight: var(--rq-font-weight-semibold); color: var(--p-text-color); }
+    /* Seven across when there is room, fewer as it narrows. */
+    .coverage-grid { margin-top: var(--rq-space-2); display: grid; gap: var(--rq-space-3) var(--rq-space-4);
+      grid-template-columns: repeat(auto-fill, minmax(max(7.5rem, (100% - 6 * var(--rq-space-4)) / 7), 1fr)); }
+    .coverage-label { margin-bottom: var(--rq-space-1); }
+    .coverage-count { margin-top: var(--rq-space-1); }
+  `],
+})
+export class ProjectCoverageComponent implements OnChanges {
+  readonly projectName = input.required<string>();
+
+  private readonly traceability = inject(TraceabilityService);
+  /** How many reads were started: only the latest one's answer is used. */
+  private reads = 0;
+
+  /** #615: what the coverage read answered; null while loading or when it failed. */
+  readonly coverage = signal<TraceabilityCoverageDto[] | null>(null);
+  readonly state = signal<'loading' | 'ready' | 'failed'>('loading');
+  /** Each type in this page's order. */
+  readonly rows = computed(() => coverageRows(this.coverage() ?? [])
+    .sort((a, b) => ORDER.indexOf(a.type.entityType) - ORDER.indexOf(b.type.entityType)));
+  readonly counted = computed(() => this.state() === 'ready'
+    && this.rows().some(r => r.state === 'counted'));
+
+  ngOnChanges(): void {
+    void this.load();
+  }
+
+  /**
+   * #615: the coverage counts. A response for a project that is no longer the one open, or that a
+   * later read overtook, is dropped. A failure is shown as one, never as no gaps.
+   *
+   * @param quietly leave the present counts up until the new ones are in
+   */
+  async load(quietly = false): Promise<void> {
+    const read = ++this.reads;
+    if (!quietly) this.state.set('loading');
+    let counts: TraceabilityCoverageDto[] | null = null;
+    try {
+      const answer = await this.traceability.getCoverage(this.projectName());
+      if (Array.isArray(answer) && answer.length > 0) counts = answer;
+    } catch {
+      // counts stays null
+    }
+    if (read !== this.reads) return;
+    this.coverage.set(counts);
+    this.state.set(counts ? 'ready' : 'failed');
+  }
+}

@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, ActivatedRoute, convertToParamMap, Params } from '@angular/router';
+import { provideRouter, Router, ActivatedRoute, Params } from '@angular/router';
 import { StepListComponent } from './step-list';
 import { ScenarioService } from '../../core/scenario.service';
 import { StepSummaryDto } from '../../models/scenario';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
+import { FakeListRoute } from '../../shared/testing/list-route';
 
 // #505: a shared step, a single-use step, and a step with a HIGH open issue and a named actor.
 const STEPS: StepSummaryDto[] = [
@@ -19,15 +20,14 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 describe('StepListComponent (#505)', () => {
   let listSteps: ReturnType<typeof vi.fn>;
   let router: Router;
+  let route: FakeListRoute;
 
   async function open(queryParams: Params = {}) {
-    TestBed.overrideProvider(ActivatedRoute, { useValue: { snapshot: {
-      paramMap: convertToParamMap({ name: 'proj1' }),
-      queryParamMap: convertToParamMap(queryParams),
-    } } });
+    route = new FakeListRoute(queryParams);
+    TestBed.overrideProvider(ActivatedRoute, route.provider);
     const fixture = TestBed.createComponent(StepListComponent);
     router = TestBed.inject(Router);
-    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    route.follow(router);
     fixture.detectChanges();
     await flush();
     fixture.detectChanges();
@@ -36,8 +36,16 @@ describe('StepListComponent (#505)', () => {
 
   const rows = (fixture: { nativeElement: HTMLElement }) =>
     Array.from(fixture.nativeElement.querySelectorAll('[data-testid="step-row"]')) as HTMLElement[];
-  const names = (fixture: { componentInstance: StepListComponent }) =>
-    fixture.componentInstance.visible().map(s => s.name);
+  const names = (fixture: { nativeElement: HTMLElement; detectChanges(): void }) => {
+    fixture.detectChanges();
+    return Array.from(fixture.nativeElement.querySelectorAll('[data-testid="step-row"] .rq-item-link'))
+      .map(a => a.textContent!.trim());
+  };
+  const type = (fixture: { nativeElement: HTMLElement }, text: string) => {
+    const box = fixture.nativeElement.querySelector<HTMLInputElement>('[data-testid="data-table-search"]')!;
+    box.value = text;
+    box.dispatchEvent(new Event('input'));
+  };
 
   beforeEach(() => {
     listSteps = vi.fn().mockResolvedValue(STEPS);
@@ -57,29 +65,46 @@ describe('StepListComponent (#505)', () => {
     const r = rows(fixture);
     expect(r).toHaveLength(3);
     const text = r.map(row => row.textContent!.replace(/\s+/g, ' '));
-    expect(text[0]).toContain('enters the order');
-    expect(text[0]).toContain('Primary actor');
-    expect(text[0]).toContain('2');
+    // By name.
+    expect(text[1]).toContain('Enters the order');
+    expect(text[1]).toContain('Primary actor');
+    expect(text[1]).toContain('2 scenarios');
+    expect(text[0]).toContain('1 scenario');
     expect(text[2]).toContain('Printer');
-    const severity = r[2].querySelector('[data-testid="step-severity"]')!;
-    expect(severity.textContent).toContain('High');
-    expect(r[2].querySelector('[data-testid="step-open-issues"]')!.textContent).toContain('2');
-    expect(r[1].querySelector('[data-testid="step-severity"]')).toBeNull();
+    const issues = r.map(row => row.querySelector('[data-testid="step-open-issues"]')!.textContent!.trim());
+    expect(issues).toEqual(['0', '0', '2 open, High']);
+    expect(fixture.nativeElement.querySelector('[data-testid="step-list-summary"]')!.textContent).toBe('3 steps · 1 shared across scenarios');
+  });
+
+  it('a shared step\'s count goes to where it is used, and Open step to its page (#628)', async () => {
+    const fixture = await open({ shared: '1' });
+    const row = rows(fixture)[0];
+    expect(rows(fixture)).toHaveLength(1);
+    const count = row.querySelector<HTMLAnchorElement>('[data-testid="step-shared"]')!;
+    expect(count.getAttribute('href')).toBe('/projects/proj1/steps/1#used-in');
+    expect(row.querySelector('[data-testid="step-open"]')!.getAttribute('href')).toBe('/projects/proj1/steps/1');
+    // The link opens the page; the row under it doesn't open it a second time, without the place on it.
+    const follow = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    vi.mocked(router.navigate).mockClear();
+    count.click();
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('"Has open issues" shows only the step with issues, and goes in the URL', async () => {
     const fixture = await open();
     fixture.componentInstance.setWithIssues(true);
     fixture.detectChanges();
-    expect(names(fixture)).toEqual(['prints a receipt']);
+    expect(names(fixture)).toEqual(['Prints a receipt']);
     expect(router.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
-      replaceUrl: true, queryParams: { q: null, type: null, issues: '1', shared: null } }));
+      replaceUrl: true, queryParams: { issues: '1', page: null } }));
+    expect(route.query).toEqual({ issues: '1' });
   });
 
   it('"Shared" shows only the step used by more than one scenario', async () => {
     const fixture = await open();
     fixture.componentInstance.setShared(true);
-    expect(names(fixture)).toEqual(['enters the order']);
+    expect(names(fixture)).toEqual(['Enters the order']);
   });
 
   it('filters by type and by name, including the name as it reads', async () => {
@@ -88,24 +113,27 @@ describe('StepListComponent (#505)', () => {
     fixture.componentInstance.setType('Optional');
     expect(names(fixture)).toEqual(['Clerk counts the shelf']);
     fixture.componentInstance.setType(null);
-    fixture.componentInstance.setQuery('printer');
-    expect(names(fixture)).toEqual(['prints a receipt']);
+    await flush();
+    type(fixture, 'printer');
+    expect(names(fixture)).toEqual(['Prints a receipt']);
+    await flush();
+    expect(route.query).toEqual({ q: 'printer' });
   });
 
   it('restores its filters from the URL', async () => {
     const fixture = await open({ q: 'order', type: 'Primary', shared: '1' });
-    expect(names(fixture)).toEqual(['enters the order']);
+    expect(names(fixture)).toEqual(['Enters the order']);
     const search = fixture.nativeElement.querySelector('[data-testid="data-table-search"]') as HTMLInputElement;
     expect(search.value).toBe('order');
     expect(fixture.componentInstance.shared()).toBe(true);
   });
 
-  it('opens a step page telling it Back comes here', async () => {
-    const fixture = await open();
+  it('opens a step page telling it where Back goes: this list as it is', async () => {
+    const fixture = await open({ q: 'order', shared: '1' });
     rows(fixture)[0].click();
     expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'steps', 1],
-      { state: { fromStepList: true } });
-    const link = rows(fixture)[0].querySelector('a.dt-link') as HTMLAnchorElement;
+      { state: { listUrl: '/projects/proj1/steps?q=order&shared=1' } });
+    const link = rows(fixture)[0].querySelector('a.rq-item-link') as HTMLAnchorElement;
     expect(link.getAttribute('href')).toBe('/projects/proj1/steps/1');
   });
 
@@ -122,7 +150,7 @@ describe('StepListComponent (#505)', () => {
         { provide: ScenarioService, useValue: { listSteps } }],
     });
     const none = await open({ q: 'zzz' });
-    expect(none.nativeElement.textContent).toContain('No steps match');
+    expect(none.nativeElement.textContent).toContain('No steps match “zzz”');
   });
 
   it('shows an error when the steps cannot be loaded', async () => {

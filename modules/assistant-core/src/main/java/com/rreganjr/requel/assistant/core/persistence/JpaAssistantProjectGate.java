@@ -63,8 +63,8 @@ import jakarta.persistence.Query;
  * <p>
  * No {@code NOWAIT} and no lock-timeout hint: MySQL 8 supports {@code NOWAIT} and H2 does
  * not, and waiting is what we want here (see {@link AssistantProjectGate}). The wait is
- * bounded by the database's own lock-wait timeout, and the waiter is a worker thread on the
- * assistant task executor, never a request thread.
+ * bounded by the database's own lock-wait timeout. The waiter is a worker thread on the
+ * assistant task executor, or, since #659, a request that has lost a race and is trying again.
  * </p>
  *
  * <p>

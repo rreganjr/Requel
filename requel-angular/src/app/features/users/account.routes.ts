@@ -19,22 +19,34 @@
  *
  */
 import { Routes } from '@angular/router';
+import { apiTokensGuard } from '../../core/api-tokens.guard';
 import { dirtyCheckGuard } from '../../core/dirty-check.guard';
 import { routeData } from '../../core/route-data';
 
-/** The signed-in user's own account + app settings. Rendered inside the authenticated shell. */
+/**
+ * My account (#641): the signed-in user's profile, preferences and API access, in three tabs. Each tab has
+ * an address of its own, and /settings is the one Preferences has always had.
+ */
 export const accountRoutes: Routes = [
   {
     path: 'account',
-    title: 'Account',
-    data: routeData({ section: 'account', breadcrumb: 'Account' }),
+    title: 'My account',
+    data: routeData({ section: 'account', breadcrumb: 'Profile', parents: [{ label: 'Account' }] }),
     loadComponent: () => import('./edit-account').then(m => m.EditAccountComponent),
     canDeactivate: [dirtyCheckGuard],
   },
   {
     path: 'settings',
-    title: 'Settings',
-    data: routeData({ section: 'account', breadcrumb: 'Settings' }),
+    title: 'Preferences',
+    data: routeData({ section: 'account', breadcrumb: 'Preferences', parents: [{ label: 'Account', link: '/account' }] }),
     loadComponent: () => import('./settings').then(m => m.SettingsComponent),
+    canDeactivate: [dirtyCheckGuard],
+  },
+  {
+    path: 'account/api-access',
+    canActivate: [apiTokensGuard],
+    title: 'API access',
+    data: routeData({ section: 'account', breadcrumb: 'API access', parents: [{ label: 'Account', link: '/account' }] }),
+    loadComponent: () => import('./api-access').then(m => m.ApiAccessComponent),
   },
 ];

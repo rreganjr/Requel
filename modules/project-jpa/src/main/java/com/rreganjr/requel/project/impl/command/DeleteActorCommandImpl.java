@@ -45,9 +45,11 @@ import com.rreganjr.requel.annotation.command.DeletePositionCommand;
 import com.rreganjr.requel.annotation.command.RemoveAnnotationFromAnnotatableCommand;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.ActorContainer;
+import com.rreganjr.requel.project.ActorUse;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.ProjectScopedCommand;
+import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.UseCase;
 import com.rreganjr.requel.project.command.DeleteActorCommand;
 import com.rreganjr.requel.project.command.ProjectCommandFactory;
@@ -103,6 +105,19 @@ public class DeleteActorCommandImpl extends AbstractDeleteProjectEntityCommand i
 		Actor actor = getRepository().get(getActor());
 		// #296: refuse before touching anything if the caller read an older version.
 		refuseStaleDelete(Actor.class, actor, actor.getVersion());
+		// #630: from what the use cases and stories say, since the actor's referers can lack one. An
+		// actor that some item still had as its primary actor was then reported deleted and wasn't.
+		List<ActorUse> uses = getProjectRepository().findActorUses(actor.getProjectOrDomain(), actor);
+		for (ActorUse use : uses) {
+			if (use.primary() && ActorUse.USE_CASE.equals(use.entityType())) {
+				// #341: a validation error (INVALID_INPUT, 422) rather than a RuntimeException,
+				// which callers saw as a server failure.
+				throw EntityValidationException.validationFailed(Actor.class, "actorId",
+						"The actor \"" + actor.getDescription() + "\" is the primary actor for \"UseCase: "
+								+ use.name()
+								+ "\" and cannot be deleted unless the use case is deleted first.");
+			}
+		}
 		User editedBy = getRepository().get(getEditedBy());
 		// #583: the relationships at this actor go with it.
 		deleteRelationshipsAt(actor, editedBy);
@@ -143,6 +158,18 @@ public class DeleteActorCommandImpl extends AbstractDeleteProjectEntityCommand i
 			getCommandHandler().execute(removeGoalFromGoalContainerCommand);
 		}
 		Set<ActorContainer> actorReferers = new HashSet<ActorContainer>(actor.getReferers());
+		for (ActorUse use : uses) {
+			if (ActorUse.USE_CASE.equals(use.entityType())) {
+				actorReferers.add(getProjectRepository().findById(UseCase.class, use.id()));
+			} else {
+				Story story = getProjectRepository().findById(Story.class, use.id());
+				if (use.primary()) {
+					// A story doesn't need a primary actor, so it is left without one.
+					story.setPrimaryActor(null);
+				}
+				actorReferers.add(story);
+			}
+		}
 		for (ActorContainer actorContainer : actorReferers) {
 			RemoveActorFromActorContainerCommand removeActorFromActorContainerCommand = getProjectCommandFactory()
 					.newRemoveActorFromActorContainerCommand();
@@ -152,17 +179,6 @@ public class DeleteActorCommandImpl extends AbstractDeleteProjectEntityCommand i
 			removeActorFromActorContainerCommand.setActor(actor);
 			removeActorFromActorContainerCommand.setActorContainer(actorContainer);
 			getCommandHandler().execute(removeActorFromActorContainerCommand);
-			if (actorContainer instanceof UseCase) {
-				UseCase useCase = (UseCase) actorContainer;
-				if (useCase.getPrimaryActor().equals(actor)) {
-					// #341: a validation error (INVALID_INPUT, 422) rather than a RuntimeException,
-					// which callers saw as a server failure.
-					throw EntityValidationException.validationFailed(Actor.class, "actorId",
-							"The actor \"" + actor.getDescription() + "\" is the primary actor for \""
-									+ useCase.getDescription()
-									+ "\" and cannot be deleted unless the use case is deleted first.");
-				}
-			}
 		}
 		try {
 			AddActorPosition actorPosition = getProjectRepository().findAddActorPosition(

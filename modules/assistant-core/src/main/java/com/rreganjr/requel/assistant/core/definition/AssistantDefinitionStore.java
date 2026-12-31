@@ -289,6 +289,37 @@ public class AssistantDefinitionStore implements ProjectAssistantDefinitions {
 
 	@Override
 	@Transactional(readOnly = true)
+	public java.util.Optional<ProjectAssistantDefinitions.View> revertTarget(Long projectId,
+			String key) {
+		Objects.requireNonNull(projectId, "projectId");
+		Layers layers = layers(projectId);
+		return revertTarget(layers, layers.project, key, false);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public java.util.Optional<ProjectAssistantDefinitions.View> organizationRevertTarget(
+			Long organizationId, String key) {
+		Objects.requireNonNull(organizationId, "organizationId");
+		Layers layers = organizationLayers(organizationId);
+		return revertTarget(layers, layers.organization, key, true);
+	}
+
+	/**
+	 * Issue #638: drop {@code key} from {@code own}, the layer the reader writes, and read what is
+	 * in effect then, the way {@link #views} reads what is in effect now.
+	 */
+	private java.util.Optional<ProjectAssistantDefinitions.View> revertTarget(Layers layers,
+			Map<String, AssistantDefinitionEntity> own, String key, boolean organizationScope) {
+		if (key == null || own.remove(key) == null) {
+			return java.util.Optional.empty();
+		}
+		return views(layers, organizationScope).stream().filter(v -> v.key().equals(key))
+				.findFirst();
+	}
+
+	@Override
+	@Transactional(readOnly = true)
 	public java.util.Optional<ProjectAssistantDefinitions.View> bundled(String key) {
 		AssistantDefinitionEntity row = find(key, null);
 		if (row == null) {

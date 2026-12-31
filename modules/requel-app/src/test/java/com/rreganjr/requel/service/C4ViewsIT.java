@@ -225,6 +225,54 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 		assertThat(tasks).doesNotContain("Not in the model yet");
 	}
 
+	/**
+	 * #611 (AC): a System actor is an external software system in the DSL, which still parses, and in
+	 * design.md, as the app draws it. Choosing Person changes nothing in the DSL.
+	 */
+	@Test
+	void aSystemActorIsAnExternalSystemInTheReports() throws Exception {
+		String projectName = importSample();
+		long api = id(projectName, "API");
+		long payments = ok(command("EditActor", Map.of("projectName", projectName, "name",
+				"Payment Provider", "description", "Takes the payments."))).get("id").asLong();
+		ok(command("EditModelRelationship", Map.of("projectName", projectName, "fromType", "SolutionElement",
+				"fromId", api, "toType", "Actor", "toId", payments, "description", "Charges cards")));
+		String unset = asAdmin(() -> queryGateway.runReport(projectName, "structurizr-dsl", Map.of())).content();
+		assertThat(ok(command("EditActor", Map.of("projectName", projectName, "actorId", payments, "kind",
+				"PERSON"))).get("kind").asText()).isEqualTo("PERSON");
+		assertThat(asAdmin(() -> queryGateway.runReport(projectName, "structurizr-dsl", Map.of())).content())
+				.isEqualTo(unset);
+		assertThat(ok(command("EditActor", Map.of("projectName", projectName, "actorId", payments, "kind",
+				"system"))).get("kind").asText()).isEqualTo("SYSTEM");
+		assertStatus(command("EditActor", Map.of("projectName", projectName, "actorId", payments, "kind",
+				"ROBOT")), 400);
+
+		String dsl = asAdmin(() -> queryGateway.runReport(projectName, "structurizr-dsl", Map.of())).content();
+		assertThat(dsl).containsPattern("act_\\d+ = softwareSystem \"Payment Provider\" \"Takes the payments\\.\""
+				+ " \\{\n            tags \"External\"\n");
+		StructurizrDslParser parser = new StructurizrDslParser();
+		parser.parse(dsl);
+		assertThat(C4Workspace.outline(parser.getWorkspace())).as(dsl).isEqualTo(
+				inTransaction(projectName, p -> C4Workspace.outline(C4Workspace.of(p).workspace())));
+		assertThat(parser.getWorkspace().getModel().getSoftwareSystemWithName("Payment Provider")
+				.hasTag(C4Workspace.EXTERNAL)).isTrue();
+
+		String design = asAdmin(() -> queryGateway.runReport(projectName, "design-md", Map.of())).content();
+		String node = "act_" + payments + "[\"<b>Payment Provider</b><br/>[Software System]<br/>Takes the"
+				+ " payments.\"]:::external";
+		String[] blocks = design.split("```mermaid\n");
+		assertThat(blocks[1]).contains(node);
+		assertThat(blocks[2]).contains(node);
+		assertThat(design.substring(design.indexOf("## External systems")))
+				.containsPattern("- AC-\\w{6} Payment Provider: Takes the payments\\.\n");
+		String agents = asAdmin(() -> queryGateway.runReport(projectName, "agents-md", Map.of())).content();
+		assertThat(agents).containsPattern("- AC-\\w{6} Payment Provider \\(system\\): Takes the payments")
+				.containsPattern("- AC-\\w{6} Project User: ");
+		assertThat(asAdmin(() -> queryGateway.getProjectModel(projectName, "actors")).actors())
+				.filteredOn(a -> a.kind() != null).singleElement()
+				.satisfies(a -> assertThat(a.name()).isEqualTo("Payment Provider"));
+	}
+
 	/** The names of a Mermaid block's nodes and subgraphs' members, from their bold labels. */
 	private static Set<String> mermaidNames(String block) {
 		Set<String> names = new TreeSet<>();
@@ -283,6 +331,43 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 				.startsWith("graph LR");
 		assertThat(ok(rest(projectName, "/diagrams/c4?system=" + key + "&view=container&format=c4plantuml"))
 				.get("text").asText()).contains("Container(", "MySQL");
+	}
+
+	/**
+	 * #621: the interactive read adds the drawing and its nodes to what the view read has, each node
+	 * naming its item by type, id and key; the views say what each shows. The plain read, and so the
+	 * gateway, the CLI and MCP, has neither.
+	 */
+	@Test
+	void theInteractiveReadAddsTheDrawingAndItsNodes() throws Exception {
+		String projectName = importSample();
+		long requel = id(projectName, "Requel");
+		JsonNode plain = ok(rest(projectName, "/diagrams/c4?system=" + requel + "&view=container"));
+		assertThat(plain.fieldNames()).toIterable().containsExactlyInAnyOrder("type", "format", "title", "text");
+		JsonNode drawn = ok(rest(projectName, "/diagrams/c4?system=" + requel + "&view=container&interactive=true"));
+		assertThat(drawn.fieldNames()).toIterable()
+				.containsExactlyInAnyOrder("type", "format", "title", "text", "drawing", "nodes");
+		for (String field : List.of("type", "format", "title", "text")) {
+			assertThat(drawn.get(field)).isEqualTo(plain.get(field));
+		}
+		Set<String> shapes = new TreeSet<>();
+		Set<String> keys = new TreeSet<>();
+		for (JsonNode node : drawn.get("nodes")) {
+			shapes.add(node.get("shape").asText());
+			keys.add(node.get("item").get("entityKey").asText());
+			assertThat(drawn.get("drawing").asText()).contains(node.get("marker").asText());
+			assertThat(node.get("item").get("id").asLong()).isPositive();
+			assertThat(node.get("item").get("entityType").asText())
+					.isIn("Actor", "SolutionElement", "ModelRelationship");
+		}
+		assertThat(shapes).containsExactly("boundary", "line", "node");
+		Set<String> shown = new TreeSet<>();
+		ok(rest(projectName, "/diagrams/c4/views")).get(1).get("items")
+				.forEach(item -> shown.add(item.get("entityKey").asText()));
+		assertThat(shown).isEqualTo(keys);
+
+		assertStatus(rest(projectName, "/diagrams/c4?system=" + requel + "&format=plantuml&interactive=true"), 400);
+		assertStatus(rest(projectName, "/diagrams/c4?system=" + id(projectName, "Email") + "&interactive=true"), 404);
 	}
 
 	@Test

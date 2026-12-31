@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { render, screen } from '@testing-library/angular';
 import { provideRouter } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { AnnotationsSectionComponent } from './annotations-section';
 import { Subject } from 'rxjs';
 import { AiReviewService, AiReviewTarget } from '../core/ai-review.service';
@@ -168,7 +168,7 @@ describe('AnnotationsSectionComponent', () => {
       issues: [
         { id: 4, version: 0, text: 'Possible conflict', mustBeResolved: false, severity: 'LOW', resolved: false,
           resolvedBy: null, resolvedByPosition: null, createdBy: 'assistant', positions: [],
-          source: 'ASSISTANT:corpus-finder', sourceKind: 'CORPUS', sourceName: 'Find overlaps',
+          source: 'ASSISTANT:corpus-finder', sourceKind: 'CORPUS', sourceName: 'Wording scan',
           subjects: [
             { type: 'Goal', id: 1, name: 'Two-week loans' },
             { type: 'Step', id: 5, name: 'The system adds 7 days' },
@@ -183,13 +183,37 @@ describe('AnnotationsSectionComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector('[data-testid="annotation-corpus-badge"]')!.textContent!.trim()).toBe('Find overlaps');
+    expect(el.querySelector('[data-testid="annotation-corpus-badge"]')!.textContent!.trim()).toBe('Wording scan');
     const alsoOn = el.querySelector('[data-testid="annotation-also-on"]')!.textContent!;
     expect(alsoOn).toContain('Step "The system adds 7 days"');
     expect(alsoOn).not.toContain('Two-week loans');
     const links = [...el.querySelectorAll('[data-testid="annotation-also-on-link"]')] as HTMLAnchorElement[];
     expect(links.map(a => a.textContent!.trim())).toEqual(['Use case "Renew a loan"']);
-    expect(links[0].getAttribute('href')).toBe('/projects/proj1/use-cases/9');
+    expect(links[0].getAttribute('href')).toBe('/projects/proj1/use-cases/9?tab=notes');
+  });
+
+  // #647: a domain's open-text question is answered on Open Issues, and links what its answer named.
+  it('links an open-text question to where it is answered, and its answer to the stakeholder', async () => {
+    const question = (id: number, resolved: boolean) => ({ id, version: 0, text: 'Who approves refunds?', mustBeResolved: true, severity: 'LOW',
+      resolved, resolvedBy: resolved ? 'ron' : null, resolvedByPosition: resolved ? 'Customer Operations' : null, createdBy: 'ron', positions: [
+        { id: id + 1, version: 0, text: resolved ? 'Customer Operations' : 'Answer in your own words.', createdBy: 'ron', arguments: [],
+          positionType: 'AnswerDomainQuestionPosition', domainAnswer: { fills: 'STAKEHOLDER_NAME', item: resolved
+            ? { entityType: 'NonUserStakeholder', id: 7, name: 'Customer Operations', entityKey: 'SH-7Q2K9M' } : null } },
+        { id: id + 2, version: 0, text: 'This question doesn\'t apply.', createdBy: 'ron', positionType: 'IgnorePosition', arguments: [] }] });
+    annotationServiceMock.getAnnotations.mockResolvedValue({ notes: [], issues: [question(10, false), question(20, true)] });
+    const { fixture } = await render(AnnotationsSectionComponent, {
+      providers: [...providers(true), provideRouter([])],
+      inputs: { projectName: 'proj1', entityType: 'Project', entityId: 1 }
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const answers = [...el.querySelectorAll('[data-testid="annotation-answer"]')];
+    expect(answers.map(a => a.getAttribute('href'))).toEqual(['/projects/proj1/open-issues?issue=10']);
+    expect([...el.querySelectorAll('[data-testid="annotation-resolve-issue"]')].map(b => b.textContent!.trim())).toEqual(['Ignore']);
+    const items = [...el.querySelectorAll('[data-testid="annotation-answered-item"]')];
+    expect(items.map(i => i.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Stakeholder: Customer Operations']);
+    expect(items[0].querySelector('a')!.getAttribute('href')).toBe('/projects/proj1/stakeholders/SH-7Q2K9M');
   });
 
   // #271: every issue shows its severity as a text label, not color alone.
@@ -535,6 +559,7 @@ describe('AnnotationsSectionComponent (method coverage)', () => {
     expect(comp.resolveLabel('ChangeSpellingPosition')).toBe('Fix Spelling');
     expect(comp.resolveLabel('RewriteNamePosition')).toBe('Rewrite');
     expect(comp.resolveLabel('MergeStepsPosition')).toBe('Merge');
+    expect(comp.resolveLabel('MergeAllStepsPosition')).toBe('Merge all'); // #613
     expect(comp.resolveLabel('SetStepActorPosition')).toBe('Set Actor');
     expect(comp.resolveLabel('AddActorToUseCasePosition')).toBe('Add to Use Case');
     expect(comp.resolveLabel('ApplyDomainOptionPosition')).toBe('Choose');

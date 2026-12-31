@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.rreganjr.requel</groupId>
         <artifactId>Requel-parent</artifactId>
-        <version>2.2.0</version>
+        <version>2.3.0</version>
         <relativePath>../../pom.xml</relativePath>
     </parent>
 
@@ -27,6 +27,11 @@
         <skipAngularCopy>false</skipAngularCopy>
         <!-- Override for coverage packaging, for example Angular development config -->
         <angularBuildArguments>run build</angularBuildArguments>
+        <!-- Surefire and failsafe run this module's test classes in two JVMs at once (#695). It has
+             nearly all of the build's test time. Each JVM has its own H2 databases and Spring
+             contexts, and which class runs in which JVM changes from run to run. Use -DforkCount=1
+             for one JVM, for example on a machine with two processors. -->
+        <forkCount>2</forkCount>
     </properties>
 
     <build>

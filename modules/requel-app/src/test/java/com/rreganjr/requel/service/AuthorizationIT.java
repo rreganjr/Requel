@@ -1169,6 +1169,27 @@ public class AuthorizationIT extends AbstractIntegrationTestCase {
                 .andExpect(status().isOk());
     }
 
+    // Issue #638: a re-run can name its checks; anything but an automatic check is refused.
+    @Test
+    void analyzeProjectTakesOnlyAutomaticChecks() throws Exception {
+        for (Object refused : List.of(List.of(), List.of(" "), List.of("no-such-check"))) {
+            mockMvc.perform(post("/api/commands/AnalyzeProject")
+                            .header("Authorization", "Bearer " + editorToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of(
+                                    "projectName", testProjectName, "assistantIds", refused))))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.violations[0].field").value("assistantIds"));
+        }
+        mockMvc.perform(post("/api/commands/AnalyzeProject")
+                        .header("Authorization", "Bearer " + editorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "projectName", testProjectName,
+                                "assistantIds", List.of("legacy-lexical", "legacy-step-structure")))))
+                .andExpect(status().isOk());
+    }
+
     // Issue #268: switching a project's assistants is a project edit (Project[Edit]); the list
     // is readable by anyone with project access.
     @Test
@@ -1188,7 +1209,8 @@ public class AuthorizationIT extends AbstractIntegrationTestCase {
         mockMvc.perform(get("/api/projects/" + testProjectName + "/assistants")
                         .header("Authorization", "Bearer " + deleterToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$.length()").value(6))
+                .andExpect(jsonPath("$[?(@.automatic == true)].description").value(org.hamcrest.Matchers.hasSize(6)))
                 .andExpect(jsonPath("$[?(@.assistantId == 'legacy-lexical-complexity')].enabled")
                         .value(org.hamcrest.Matchers.contains(false)))
                 .andExpect(jsonPath("$[?(@.assistantId == 'legacy-lexical')].enabled")

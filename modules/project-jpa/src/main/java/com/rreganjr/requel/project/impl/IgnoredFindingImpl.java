@@ -221,4 +221,14 @@ public class IgnoredFindingImpl implements IgnoredFinding {
 	protected void setDateCreated(Date dateCreated) {
 		this.dateCreated = dateCreated;
 	}
+
+	/** #610: see {@code IgnoredFindingStore.restoreCreated}. */
+	public void restoreCreated(User createdBy, Date dateCreated) {
+		if (createdBy != null) {
+			setCreatedBy(createdBy);
+		}
+		if (dateCreated != null) {
+			setDateCreated(dateCreated);
+		}
+	}
 }

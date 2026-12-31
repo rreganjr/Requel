@@ -49,10 +49,10 @@ import com.rreganjr.requel.project.SwitchableAssistantCatalog;
 import com.rreganjr.requel.project.UseCase;
 
 /**
- * Issue #266, stage 1: "Find overlaps". Runs the {@link CorpusCandidateFinder} over a set (a
- * project, or a goal or use case with what hangs off it) and raises each candidate pair as one
- * advisory issue on both entities: a possible conflict, with what each side says, or a possible
- * overlap. No model; serves only {@link #TASK_TYPE}, which is only ever dispatched by hand, so an
+ * Issue #266, stage 1: "Scan wording" (#639; it was "Find overlaps"). Runs the
+ * {@link CorpusCandidateFinder} over a set (a project, or a goal or use case with what hangs off
+ * it) and raises each candidate pair as one advisory issue on both entities: a possible conflict,
+ * with what each side says, or a possible overlap. No model; serves only {@link #TASK_TYPE}, which is only ever dispatched by hand, so an
  * edit never runs it.
  */
 @Component
@@ -98,7 +98,7 @@ public class CorpusFinderAssistant implements RequelAssistant<Object> {
 
 	@Override
 	public String displayName() {
-		return "Find overlaps";
+		return "Wording scan";
 	}
 
 	@Override
@@ -115,7 +115,7 @@ public class CorpusFinderAssistant implements RequelAssistant<Object> {
 			throws AssistantException {
 		Project project = projectOf(target);
 		if (project == null) {
-			throw new AssistantException("Find overlaps runs on a project, a goal or a use case, not "
+			throw new AssistantException("A wording scan runs on a project, a goal or a use case, not "
 					+ target.getClass().getSimpleName());
 		}
 		CorpusSet set = CorpusMembers.of(target, project);
@@ -136,14 +136,19 @@ public class CorpusFinderAssistant implements RequelAssistant<Object> {
 		}
 		AssistantResult.Builder result = AssistantResult.builder().assistantId(ASSISTANT_ID)
 				.runId(context.runId())
-				.summary(set.members().size() + " entities; " + conflicts + " possible conflicts, "
-						+ (candidates.size() - conflicts) + " possible overlaps");
+				.summary(count(set.members().size(), "item") + "; "
+						+ count(conflicts, "possible conflict") + ", "
+						+ count(candidates.size() - conflicts, "possible overlap"));
 		for (AnnotationAction action : actions) {
 			result.annotationAction(action);
 		}
 		return result.metadata(Map.of(CommandBackedAssistantResultApplicator.CORPUS_SCOPE, set.scope(),
 						"members", set.members().size(), "candidates", candidates.size()))
 				.build();
+	}
+
+	private static String count(int n, String noun) {
+		return n + " " + noun + (n == 1 ? "" : "s");
 	}
 
 	static String text(ScoredPair pair, Member a, Member b) {

@@ -117,6 +117,7 @@ public class CopyActorCommandImpl extends AbstractEditProjectCommand
 		ActorImpl newActor = getProjectRepository().persist(
 				new ActorImpl(originalActor.getProjectOrDomain(), editedBy, newName, originalActor
 						.getText()));
+		newActor.setChosenKind(originalActor.getChosenKind()); // #611
 		for (Goal goal : originalActor.getGoals()) {
 			newActor.getGoals().add(goal);
 			goal.getReferers().add(newActor);

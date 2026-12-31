@@ -39,26 +39,30 @@ import com.rreganjr.requel.project.ProjectScopedCommand;
 /**
  * #516: adds a loaded domain to a project (its base set and first questions). Needs what choosing
  * one of its answers needs: {@code Annotation[Edit]} and {@code Edit} on each type it adds, checked
- * before anything changes.
+ * before anything changes. #644: with the version the user reviewed, it is refused when the server has
+ * another.
  */
 public class AddDomainCommand implements AuthorizableCommand, ProjectScopedCommand, CommandMetadataAware {
 
 	private final DomainApplier applier;
 	private final Project project;
 	private final String domainKey;
+	private final Integer expectedVersion;
 	private User editedBy;
 	private CommandMetadata commandMetadata;
 	private DomainAddResult result;
 
-	AddDomainCommand(DomainApplier applier, Project project, String domainKey) {
+	AddDomainCommand(DomainApplier applier, Project project, String domainKey,
+			Integer expectedVersion) {
 		this.applier = applier;
 		this.project = project;
 		this.domainKey = domainKey;
+		this.expectedVersion = expectedVersion;
 	}
 
 	@Override
 	public void execute() throws Exception {
-		result = applier.add(project, domainKey, editedBy);
+		result = applier.add(project, domainKey, expectedVersion, editedBy);
 	}
 
 	public DomainAddResult getResult() {

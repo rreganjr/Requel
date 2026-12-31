@@ -18,8 +18,9 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Routes } from '@angular/router';
-import { dirtyCheckGuard } from '../../core/dirty-check.guard';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { dirtyCheckGuard, whenLeavingTheForm } from '../../core/dirty-check.guard';
 import { routeData } from '../../core/route-data';
 import { artifactNameResolver } from '../../core/resolvers/artifact-name.resolver';
 
@@ -41,7 +42,7 @@ export const projectRoutes: Routes = [
     path: 'projects/new',
     title: 'New project',
     data: routeData({ section: 'project', artifactType: 'project', breadcrumb: 'New project' }),
-    loadComponent: () => import('./project-editor').then(m => m.ProjectEditorComponent),
+    loadComponent: () => import('./new-project').then(m => m.NewProjectComponent),
     canDeactivate: [dirtyCheckGuard],
   },
 
@@ -149,6 +150,8 @@ export const projectRoutes: Routes = [
     resolve: { entityName: artifactNameResolver },
     loadComponent: () => import('../use-cases/use-case-editor').then(m => m.UseCaseEditorComponent),
     canDeactivate: [dirtyCheckGuard],
+    // #625: the form is a query parameter of the page, and leaving it asks about unsaved changes too.
+    runGuardsAndResolvers: whenLeavingTheForm,
   },
 
   // #584: the solution model, one page with its two editors under it.
@@ -177,8 +180,8 @@ export const projectRoutes: Routes = [
 
   {
     path: 'projects/:name/terms',
-    title: 'Terms',
-    data: routeData({ section: 'project', artifactType: 'term', breadcrumb: 'Terms' }),
+    title: 'Glossary',
+    data: routeData({ section: 'project', artifactType: 'term', breadcrumb: 'Glossary' }),
     loadComponent: () => import('../terms/term-list').then(m => m.TermListComponent),
   },
   {
@@ -197,12 +200,28 @@ export const projectRoutes: Routes = [
     loadComponent: () => import('../dictionary/project-dictionary').then(m => m.ProjectDictionaryComponent),
   },
 
-  // Issue #264: the project's AI assistant definitions (AssistantDefinition[Edit])
+  {
+    // #639: requirements that repeat, disagree or need a link; `root` reviews one goal or use case.
+    path: 'projects/:name/consistency-review',
+    title: 'Consistency review',
+    data: routeData({ section: 'project', breadcrumb: 'Consistency review' }),
+    loadComponent: () => import('../consistency/consistency-review').then(m => m.ConsistencyReviewComponent),
+  },
+  {
+    // #638: checks, AI definitions and data handling, one tab each.
+    path: 'projects/:name/assistants',
+    title: 'Assistants',
+    data: routeData({ section: 'project', breadcrumb: 'Assistants' }),
+    loadComponent: () => import('../assistants/assistants-page').then(m => m.AssistantsPageComponent),
+  },
+  // Issue #264: the project's AI assistant definitions (AssistantDefinition[Edit]). #638: the list is a
+  // tab of the Assistants page; its old address, which is also the breadcrumb's, leads there.
   {
     path: 'projects/:name/definitions',
-    title: 'AI definitions',
+    pathMatch: 'full', // or it would take each definition's own address too
     data: routeData({ section: 'project', breadcrumb: 'AI definitions' }),
-    loadComponent: () => import('./project-definitions').then(m => m.ProjectDefinitionsComponent),
+    redirectTo: route => inject(Router).createUrlTree(['/projects', route.params['name'], 'assistants'],
+      { queryParams: { ...route.queryParams, tab: 'definitions' } }),
   },
   {
     path: 'projects/:name/definitions/:key',
@@ -245,9 +264,35 @@ export const projectRoutes: Routes = [
   {
     // #500: baselines, and comparing two of them (or one with now).
     path: 'projects/:name/baselines',
-    title: 'Baselines',
-    data: routeData({ section: 'project', breadcrumb: 'Baselines' }),
+    title: 'Baseline history',
+    data: routeData({ section: 'project', breadcrumb: 'Baseline history' }),
     loadComponent: () => import('../baselines/baseline-list').then(m => m.BaselineListComponent),
+  },
+  {
+    // #640: the project's sources, and one of them by its system and external id (`toSegment`).
+    path: 'projects/:name/references',
+    title: 'References',
+    data: routeData({ section: 'project', breadcrumb: 'References' }),
+    loadComponent: () => import('../references/reference-list').then(m => m.ReferenceListComponent),
+  },
+  {
+    path: 'projects/:name/references/:system/:externalId',
+    title: 'Reference',
+    data: routeData({ section: 'project', breadcrumb: 'Reference' }),
+    loadComponent: () => import('../references/reference-detail').then(m => m.ReferenceDetailComponent),
+  },
+  {
+    // #644: the project's domains, and one of them (or one it could add) previewed.
+    path: 'projects/:name/domains',
+    title: 'Project Domains',
+    data: routeData({ section: 'project', breadcrumb: 'Domains' }),
+    loadComponent: () => import('../domains/project-domains').then(m => m.ProjectDomainsComponent),
+  },
+  {
+    path: 'projects/:name/domains/:key',
+    title: 'Domain',
+    data: routeData({ section: 'project', breadcrumb: 'Domain' }),
+    loadComponent: () => import('../domains/project-domain').then(m => m.ProjectDomainComponent),
   },
   {
     // #503: import requirements from a document, and review an import's candidates.

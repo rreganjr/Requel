@@ -18,26 +18,31 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { Component, computed, OnDestroy, OnInit, signal, ViewChild, ChangeDetectionStrategy, inject, DestroyRef, effect } from '@angular/core';
+import {
+  Component, computed, OnDestroy, OnInit, signal, ViewChild, ChangeDetectionStrategy, inject, DestroyRef, effect,
+  afterNextRender, ElementRef, Injector, untracked, viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ReviewStatusComponent } from '../../shared/review-status';
 import { ReviewDto, ReviewedEntity } from '../../models/review';
-import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
+import {
+  EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState, EntityEditorTab, EntityEditorTabDirective,
+} from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
 import { AppCardComponent } from '../../shared/app-card';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
 import { AnnouncerService } from '../../core/announcer.service';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { TableModule } from 'primeng/table';
-import { TooltipModule } from 'primeng/tooltip';
-import { SelectModule } from 'primeng/select';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { TableModule } from '@openng/optimus-ui/table';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
+import { SelectModule } from '@openng/optimus-ui/select';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { UseCaseDto } from '../../models/use-case';
 import { GoalDto } from '../../models/goal';
 import { ActorDto } from '../../models/actor';
@@ -49,6 +54,8 @@ import { ActorService } from '../../core/actor.service';
 import { ScenarioService } from '../../core/scenario.service';
 import { CommandService, isNetworkError, isStaleVersion, refusalMessage } from '../../core/command.service';
 import { ProjectService } from '../../core/project.service';
+import { carriedListState, openedFromList, returnToList } from '../../shared/list-return';
+import { takeScenarioSaved, useCaseReturnParams } from '../../shared/use-case-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
 import { EntitySelectorDialogComponent } from '../../shared/entity-selector-dialog';
@@ -66,9 +73,11 @@ import { CommandResult } from '../../models/command';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { readsAs } from '../../shared/actor-role';
 import { TermsUsedComponent } from '../../shared/terms-used';
-import { UseCaseDiagramsComponent } from './use-case-diagrams';
+import { UseCaseScenariosComponent } from './use-case-scenarios';
+import { ReviewConsistencyLinkComponent } from '../consistency/review-consistency-link';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, entityRoute, itemRef } from '../../shared/entity-routes';
+import { RelationshipSummaryDto } from '../../models/model-relationship';
 
 
 /** Joins page-level violations that resolved to no control. */
@@ -82,7 +91,7 @@ const STALE_VERSION_MESSAGE =
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-use-case-editor',
   standalone: true,
-  imports: [AutoGrowDirective, UseCaseDiagramsComponent, EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
+  imports: [AutoGrowDirective, UseCaseScenariosComponent, EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, ReviewStatusComponent, ReviewConsistencyLinkComponent, TermsUsedComponent, AiReviewButtonComponent, AppCardComponent, RouterLink, NgTemplateOutlet, ReactiveFormsModule,
             ButtonModule, InputText, TextareaModule, ConfirmDialogModule, TableModule, TooltipModule, SelectModule, RelationshipSectionComponent,
             EntitySelectorDialogComponent, AppFieldComponent, AppFieldControlDirective,
             AppFormWizardComponent, AppWizardStepComponent],
@@ -95,11 +104,20 @@ const STALE_VERSION_MESSAGE =
                          [updateAvailable]="updateAvailable()" updateTestid="use-case-update-banner"
                          [projectName]="projectName" entityType="UseCase" [entityId]="useCaseId" testid="use-case-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
-                         (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
+                         (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()"
+                         [tabs]="tabs()" [showAnnotations]="!editing()" [showSources]="!editing()">
+        <a ngProjectAs="[lead]" class="rq-action-link back-link" [routerLink]="listReturn.commands"
+           [queryParams]="listReturn.queryParams" [state]="{ returning: true }" data-testid="use-case-back">
+          <i class="pi pi-arrow-left" aria-hidden="true"></i> Use cases
+        </a>
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Use cases" icon="pi pi-list" severity="secondary" data-testid="use-case-back"
-                    [outlined]="true" (onClick)="onBack()" />
           @if (!isNew()) {
+            @if (canEdit() && !editing()) {
+              <a class="p-button p-component p-button-outlined p-button-secondary" [routerLink]="[]"
+                 [queryParams]="{ edit: 'details' }" queryParamsHandling="merge" [state]="listState" data-testid="use-case-edit">
+                <i class="pi pi-pencil" aria-hidden="true"></i> Edit use case
+              </a>
+            }
             @if (canEdit()) {
               <p-button label="Copy" icon="pi pi-copy" severity="secondary"
                         [outlined]="true" (onClick)="onCopy()" />
@@ -110,9 +128,22 @@ const STALE_VERSION_MESSAGE =
             }
           }
         </ng-container>
-        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="UseCase"
-                           [entityId]="useCaseId" [version]="version" [review]="isNew() ? null : review()"
-                           (changed)="onReviewChanged($event)" />
+        <ng-container ngProjectAs="[summary]">
+          @if (!isNew()) {
+            <div class="rq-item-summary" [class.uc-summary-form]="editing()">
+              @if (useCase()?.primaryActorName; as actor) {
+                <span class="rq-item-fact" data-testid="use-case-header-actor">Primary actor <strong>{{ actor }}</strong></span>
+              }
+              <app-review-status class="rq-item-review" [projectName]="projectName" entityType="UseCase"
+                                 [entityId]="useCaseId" [version]="version" [review]="review()"
+                                 (changed)="onReviewChanged($event)" />
+            </div>
+            @if (useCase()?.text && !editing()) {
+              <p class="rq-lead uc-text" data-testid="use-case-description">{{ useCase()!.text }}</p>
+            }
+            @if (!editing() && entityKey(); as key) { <app-review-consistency-link class="uc-review" [projectName]="projectName" [itemKey]="key" /> }
+          }
+        </ng-container>
         <ng-template rqEditorBody>
           @if (isNew()) {
             <!--
@@ -163,53 +194,58 @@ const STALE_VERSION_MESSAGE =
               </app-wizard-step>
             </app-form-wizard>
           } @else {
-            <app-card>
+            <app-card data-testid="use-case-edit-form">
               <ng-container [ngTemplateOutlet]="detailsFields" />
 
-              <div class="form-actions">
+              <div class="form-actions rq-row-wrap">
                 <p-button label="Save" icon="pi pi-check" data-testid="use-case-save"
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
+                <p-button label="Cancel" severity="secondary" [outlined]="true" data-testid="use-case-edit-cancel"
+                          (onClick)="stopEditing()" />
                 <!-- #387: beside Save; disabled while there are unsaved changes. -->
                 <app-ai-review-button entityType="UseCase" [entityId]="useCaseId"
                                       [dirty]="hasUnsavedChanges()" />
               </div>
             </app-card>
-
-            <ng-container [ngTemplateOutlet]="scenariosSection"
-                          [ngTemplateOutletContext]="{ heading: true }" />
-            <!-- #576: activity and sequence diagrams of the use case's scenarios. -->
-            @if (useCaseId != null && useCase(); as uc) {
-              <app-use-case-diagrams [projectName]="projectName" [useCaseId]="useCaseId"
-                                     [fileStem]="entityKey() ?? uc.name"
-                                     [primaryScenarioName]="uc.scenarioId ? (primaryScenario()?.name ?? uc.scenarioName ?? '') : null"
-                                     [additionalScenarios]="additionalScenarios()"
-                                     [refreshKey]="diagramRefreshKey()" />
-            }
-            <ng-container [ngTemplateOutlet]="goalsSection"
-                          [ngTemplateOutletContext]="{ heading: true }" />
-            <ng-container [ngTemplateOutlet]="storiesSection"
-                          [ngTemplateOutletContext]="{ heading: true }" />
-            <ng-container [ngTemplateOutlet]="actorsSection"
-                          [ngTemplateOutletContext]="{ heading: true }" />
-            <!-- #583: the relationships in the solution model that realize this use case (read-only). -->
-            @if (relationships().length) {
-              <div class="section" data-testid="use-case-realized-by">
-                <h3>Realized by</h3>
-                <ul class="realized-by">
-                  @for (r of relationships(); track r.id) {
-                    <li data-testid="use-case-realized-by-row">
-                      <!-- #584: each row opens the relationship's editor. -->
-                      <a class="entity-link" data-testid="use-case-realized-by-link"
-                         [routerLink]="['/projects', projectName, 'model', 'relationships', r.id]">{{ r.from.name }} &rarr; {{ r.to.name }}</a>
-                      @if (r.technology) {
-                        <span class="technology"> &middot; {{ r.technology }}</span>
-                      }
-                    </li>
-                  }
-                </ul>
-              </div>
-            }
           }
+        </ng-template>
+
+        <!-- #625: the saved use case, to read. Each tab is built when it is first opened. -->
+        <ng-template rqEditorTab="scenarios">
+          @if (useCase(); as uc) {
+            <app-use-case-scenarios [projectName]="projectName" [useCase]="uc" [canEdit]="canEdit()" [saving]="saving()"
+                                    [saved]="saved()" (savedShown)="saved.set(null)" (add)="showScenarioSelector = true" (removed)="removeScenario($event)"
+                                    (createPrimary)="createPrimaryScenario()" (selectPrimary)="showPrimaryScenarioSelector = true" />
+          }
+        </ng-template>
+        <ng-template rqEditorTab="traceability">
+          <div class="rq-item-sections">
+            <ng-container [ngTemplateOutlet]="goalsSection" [ngTemplateOutletContext]="{ heading: true, layout: 'rows' }" />
+            <ng-container [ngTemplateOutlet]="storiesSection" [ngTemplateOutletContext]="{ heading: true, layout: 'rows' }" />
+            <!-- #583: the relationships in the solution model that realize this use case; edited in the Model (#584). -->
+            <app-relationship-section title="Realized by" layout="rows" [items]="relationships()" [canRemove]="false"
+              emptyText="Nothing in the model realizes this use case yet."
+              testid="use-case-realized-by" rowTestid="use-case-realized-by-row" linkTestid="use-case-realized-by-link"
+              rowIcon="pi pi-share-alt" [rowText]="relationshipText" [rowLink]="relationshipLink" [rowMeta]="relationshipMeta"
+              [trackBy]="refTrackBy" />
+          </div>
+        </ng-template>
+        <ng-template rqEditorTab="actors">
+          <div class="rq-item-sections">
+            <app-relationship-section title="Primary actor" layout="rows" [items]="primaryActor()" [canRemove]="false"
+              emptyText="No primary actor." testid="use-case-primary-actor-section" rowTestid="use-case-primary-actor-row"
+              linkTestid="use-case-primary-actor-link" rowIcon="pi pi-user" [rowText]="nameOf" [rowLink]="actorLink"
+              [trackBy]="refTrackBy">
+              @if (canEdit()) {
+                <a headerAction class="p-button p-component p-button-outlined p-button-secondary p-button-sm" [routerLink]="[]"
+                   [queryParams]="{ edit: 'primary-actor' }" queryParamsHandling="merge" [state]="listState"
+                   data-testid="use-case-change-primary-actor">
+                  <i class="pi pi-pencil" aria-hidden="true"></i> Change primary actor
+                </a>
+              }
+            </app-relationship-section>
+            <ng-container [ngTemplateOutlet]="actorsSection" [ngTemplateOutletContext]="{ heading: true, layout: 'rows' }" />
+          </div>
         </ng-template>
         <ng-container ngProjectAs="[after]">
           <!-- Primary scenario selector (shows only Primary-type scenarios) -->
@@ -299,15 +335,15 @@ const STALE_VERSION_MESSAGE =
 
       <ng-template #scenariosSection let-heading="heading">
         <div class="section">
-          <div class="section-header">
+          <div class="section-header rq-row rq-between">
             @if (heading) {
-              <h2 class="rq-section-title">Primary Scenario</h2>
+              <h2 class="rq-subheading">Primary Scenario</h2>
             }
           </div>
           @if (useCaseId == null) {
-            <p class="no-scenario-hint">Save the use case's details first to add scenarios.</p>
+            <p class="no-scenario-hint rq-quiet">Save the use case's details first to add scenarios.</p>
           } @else if (!useCase()?.scenarioId) {
-            <p class="no-scenario-hint">No primary scenario yet.</p>
+            <p class="no-scenario-hint rq-quiet">No primary scenario yet.</p>
             @if (canEdit()) {
               <div class="primary-scenario-actions">
                 <p-button label="Create New" icon="pi pi-plus" size="small"
@@ -321,17 +357,17 @@ const STALE_VERSION_MESSAGE =
               </div>
             }
           } @else {
-            <div class="primary-scenario-card" data-testid="use-case-primary-scenario-card">
-              <div class="primary-scenario-name" data-testid="use-case-primary-scenario-name">
-                <a class="entity-link" data-testid="use-case-primary-scenario-link"
-                   [routerLink]="['/projects', projectName, 'scenarios', useCase()!.scenarioId!]">
+            <div class="rq-stack" data-testid="use-case-primary-scenario-card">
+              <div class="rq-row-wrap rq-gap-3" data-testid="use-case-primary-scenario-name">
+                <a class="rq-link" data-testid="use-case-primary-scenario-link"
+                   [routerLink]="['/projects', projectName, 'scenarios', useCase()!.scenarioKey ?? useCase()!.scenarioId!]">
                   {{ useCase()!.scenarioName ?? 'Primary Scenario' }}
                 </a>
-                <span class="step-count">({{ useCase()!.scenarioStepCount ?? 0 }} steps)</span>
+                <span class="rq-helper">({{ useCase()!.scenarioStepCount ?? 0 }} steps)</span>
                 <p-button label="Open in Editor" icon="pi pi-arrow-right" size="small"
                           data-testid="use-case-open-primary-scenario"
                           severity="secondary" [outlined]="true"
-                          (onClick)="navigateTo('scenarios', useCase()!.scenarioId!)" />
+                          (onClick)="navigateTo('scenarios', useCase()!.scenarioKey ?? useCase()!.scenarioId!)" />
               </div>
               @if (primaryScenario()?.steps?.length) {
                 <p-table [value]="primaryScenario()!.steps!" styleClass="p-datatable-sm" [rowHover]="false">
@@ -347,7 +383,7 @@ const STALE_VERSION_MESSAGE =
                   </ng-template>
                 </p-table>
               } @else {
-                <p class="no-scenario-hint">No steps yet — open in editor to add them.</p>
+                <p class="no-scenario-hint rq-quiet">No steps yet — open in editor to add them.</p>
               }
             </div>
           }
@@ -364,70 +400,74 @@ const STALE_VERSION_MESSAGE =
             [removeAriaLabel]="scenarioRemoveAria" [trackBy]="refTrackBy"
             (add)="showScenarioSelector = true" (remove)="removeScenario($event)">
             <ng-template #row let-s>
-              <td><a class="entity-link" data-testid="use-case-scenario-link"
-                     [routerLink]="['/projects', projectName, 'scenarios', s.id]">{{ s.displayName ?? s.name }}</a></td>
+              <td><a class="rq-link" data-testid="use-case-scenario-link"
+                     [routerLink]="['/projects', projectName, 'scenarios', s.entityKey ?? s.id]">{{ s.displayName ?? s.name }}</a></td>
               <td>{{ s.scenarioType }}</td>
             </ng-template>
           </app-relationship-section>
         }
       </ng-template>
 
-      <ng-template #goalsSection let-heading="heading">
+      <ng-template #goalsSection let-heading="heading" let-layout="layout">
         <app-relationship-section #ucGoalsSection
-          title="Goals" [showHeading]="heading" [headingLevel]="3"
+          title="Goals" [showHeading]="heading" [headingLevel]="layout ? 2 : 3" [layout]="layout ?? 'table'"
+          rowIcon="pi pi-flag" [rowText]="nameOf" [rowLink]="goalLink" linkTestid="use-case-goal-link" [canRemove]="canEdit()"
           [items]="goals()" [headers]="['Name']"
           [canAdd]="canEdit() && useCaseId != null"
-          addLabel="Add Goal" addTestid="use-case-add-goal"
+          [addLabel]="layout ? 'Add goal' : 'Add Goal'" addTestid="use-case-add-goal"
           removeTestid="use-case-remove-goal" rowTestid="use-case-goal-row" testid="use-case-goals"
           emptyText="No goals."
-          unsavedHint="Save the use case's details first to add goals."
+          [unsavedHint]="unsavedHint('goals')"
           [removeAriaLabel]="ucGoalRemoveAria" [trackBy]="refTrackBy"
           (add)="showGoalSelector = true" (remove)="removeGoal($event)">
           <ng-template #row let-goal>
             <td>
-              <a class="entity-link" data-testid="use-case-goal-link"
-                 [routerLink]="['/projects', projectName, 'goals', goal.id]">{{ goal.name }}</a>
+              <a class="rq-link" data-testid="use-case-goal-link"
+                 [routerLink]="['/projects', projectName, 'goals', goal.entityKey ?? goal.id]">{{ goal.name }}</a>
             </td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
 
-      <ng-template #storiesSection let-heading="heading">
+      <ng-template #storiesSection let-heading="heading" let-layout="layout">
         <app-relationship-section #ucStoriesSection
-          title="Stories" [showHeading]="heading" [headingLevel]="3"
+          title="Stories" [showHeading]="heading" [headingLevel]="layout ? 2 : 3" [layout]="layout ?? 'table'"
+          rowIcon="pi pi-book" [rowText]="nameOf" [rowLink]="storyLink" linkTestid="use-case-story-link" [canRemove]="canEdit()"
           [items]="stories()" [headers]="['Name', 'Type']"
           [canAdd]="canEdit() && useCaseId != null"
-          addLabel="Add Story" addTestid="use-case-add-story"
+          [addLabel]="layout ? 'Add story' : 'Add Story'" addTestid="use-case-add-story"
           removeTestid="use-case-remove-story" rowTestid="use-case-story-row" testid="use-case-stories"
           emptyText="No stories."
-          unsavedHint="Save the use case's details first to add stories."
+          [unsavedHint]="unsavedHint('stories')"
           [removeAriaLabel]="ucStoryRemoveAria" [trackBy]="refTrackBy"
           (add)="showStorySelector = true" (remove)="removeStory($event)">
           <ng-template #row let-story>
             <td>
-              <a class="entity-link" data-testid="use-case-story-link"
-                 [routerLink]="['/projects', projectName, 'stories', story.id]">{{ story.name }}</a>
+              <a class="rq-link" data-testid="use-case-story-link"
+                 [routerLink]="['/projects', projectName, 'stories', story.entityKey ?? story.id]">{{ story.name }}</a>
             </td>
             <td>{{ story.storyType }}</td>
           </ng-template>
         </app-relationship-section>
       </ng-template>
 
-      <ng-template #actorsSection let-heading="heading">
+      <ng-template #actorsSection let-heading="heading" let-layout="layout">
         <app-relationship-section #ucActorsSection
-          title="Additional Actors" [showHeading]="heading" [headingLevel]="3"
+          [title]="layout ? 'Additional actors' : 'Additional Actors'" [showHeading]="heading" [headingLevel]="layout ? 2 : 3"
+          [layout]="layout ?? 'table'" rowIcon="pi pi-user" [rowText]="nameOf" [rowLink]="actorLink"
+          linkTestid="use-case-actor-link" [canRemove]="canEdit()"
           [items]="actors()" [headers]="['Name']"
           [canAdd]="canEdit() && useCaseId != null"
-          addLabel="Add Actor" addTestid="use-case-add-actor"
+          [addLabel]="layout ? 'Add actor' : 'Add Actor'" addTestid="use-case-add-actor"
           removeTestid="use-case-remove-actor" rowTestid="use-case-actor-row" testid="use-case-actors"
           emptyText="No additional actors."
-          unsavedHint="Save the use case's details first to add actors."
+          [unsavedHint]="unsavedHint('actors')"
           [removeAriaLabel]="ucActorRemoveAria" [trackBy]="refTrackBy"
           (add)="showActorSelector = true" (remove)="removeActor($event)">
           <ng-template #row let-actor>
             <td>
-              <a class="entity-link" data-testid="use-case-actor-link"
-                 [routerLink]="['/projects', projectName, 'actors', actor.id]">{{ actor.name }}</a>
+              <a class="rq-link" data-testid="use-case-actor-link"
+                 [routerLink]="['/projects', projectName, 'actors', actor.entityKey ?? actor.id]">{{ actor.name }}</a>
             </td>
           </ng-template>
         </app-relationship-section>
@@ -435,20 +475,16 @@ const STALE_VERSION_MESSAGE =
     </div>
   `,
   styles: [`
-    .form-grid { display: grid; grid-template-columns: 130px 1fr; gap: 0.75rem 1rem; align-items: start; max-width: 700px; }
-    .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .form-actions { margin-top: 1rem; }
     .section { margin-top: 1.5rem; }
-    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .section-header { margin-bottom: 0.5rem; }
     .section-header h3 { margin: 0; }
-    .entity-link { cursor: pointer; color: var(--p-primary-color); text-decoration: underline; }
-    .no-scenario-hint { color: var(--p-text-muted-color); font-style: italic; margin: 0.5rem 0; }
+    .no-scenario-hint { font-style: italic; margin: 0.5rem 0; }
     .primary-scenario-actions { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
-    .primary-scenario-card { display: flex; flex-direction: column; gap: 0.5rem; }
-    .primary-scenario-name { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
-    .step-count { color: var(--p-text-muted-color); font-size: 0.875rem; }
-    .realized-by { margin: 0; padding-left: 1.25rem; }
-    .realized-by li { margin: 0.25rem 0; }
-    .technology { color: var(--p-text-muted-color); }
+    .back-link { margin-bottom: var(--rq-space-3); }
+    .uc-summary-form { margin-bottom: var(--rq-space-4); }
+    .uc-review { margin-top: var(--rq-space-3); }
+    .uc-text { white-space: pre-line; }
   `]
 })
 export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
@@ -510,8 +546,94 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
   actors = signal<ActorDto[]>([]);
   additionalScenarios = signal<ScenarioDto[]>([]);
   primaryScenario = signal<ScenarioDto | null>(null);
-  /** #576: changes on every load or reload, so an open Diagrams section refetches. */
-  readonly diagramRefreshKey = computed(() => [this.useCase(), this.primaryScenario(), this.additionalScenarios()]);
+
+  /** The list to go back to, as it was when the use case was opened from it (#632). */
+  listReturn: { commands: unknown[]; queryParams: Params } = { commands: [], queryParams: {} };
+  protected readonly listState = carriedListState();
+  /** #625: what Save & return in the scenario editor brought back, until it has been shown. */
+  readonly saved = signal(takeScenarioSaved());
+  private readonly reader = viewChild(UseCaseScenariosComponent);
+
+  /**
+   * #625: the form shows instead of the tabs while `edit` is in the URL, so Back leaves it. The value
+   * says which field to start on. Someone who can't edit doesn't get it by its address.
+   */
+  private readonly editParam = signal<string | null>(null);
+  readonly editing = computed(() => !this.isNew() && this.canEdit() && this.editParam() != null);
+  readonly tabs = computed<EntityEditorTab[]>(() => this.isNew() || this.editing() ? [] : [
+    { key: 'scenarios', label: 'Scenarios',
+      count: (this.useCase()?.scenarioId != null ? 1 : 0) + this.additionalScenarios().length },
+    { key: 'traceability', label: 'Traceability',
+      count: this.goals().length + this.stories().length + this.relationships().length },
+    { key: 'actors', label: 'Actors', count: this.primaryActor().length + this.actors().length },
+  ]);
+  private readonly allActors = signal<ActorDto[]>([]);
+  /** The primary actor as a list of one; the use case has only the name. */
+  readonly primaryActor = computed<{ id: number | null; name: string; entityKey?: string | null }[]>(() => {
+    const name = this.useCase()?.primaryActorName;
+    if (!name) return [];
+    const actor = this.allActors().find(a => a.name === name);
+    return [actor ? { id: actor.id, name, entityKey: actor.entityKey } : { id: null, name }];
+  });
+
+  /** Only the wizard's first step has nothing saved yet; without it a reader would see the hint too. */
+  unsavedHint(what: string): string | undefined {
+    return this.useCaseId == null ? `Save the use case's details first to add ${what}.` : undefined;
+  }
+
+  readonly nameOf = (x: { name: string }) => x.name;
+  readonly goalLink = (x: { id: number | null; entityKey?: string | null }) => this.linkTo('Goal', x);
+  readonly storyLink = (x: { id: number | null; entityKey?: string | null }) => this.linkTo('Story', x);
+  readonly actorLink = (x: { id: number | null; entityKey?: string | null }) => this.linkTo('Actor', x);
+  readonly relationshipLink = (x: RelationshipSummaryDto) => this.linkTo('ModelRelationship', x);
+  readonly relationshipText = (x: RelationshipSummaryDto) => `${x.from.name} → ${x.to.name}`;
+  readonly relationshipMeta = (x: RelationshipSummaryDto) => x.technology || 'Model relationship';
+  private linkTo(type: string, x: { id: number | null; entityKey?: string | null }): string[] | null {
+    return entityRoute(this.projectName, type, x.id, x.entityKey);
+  }
+
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** The `edit` the form was last open with, until it is left. */
+  private openedForm: string | null = null;
+  private readonly editSync = effect(() => {
+    const field = this.editing() && this.editorState() === 'ready' ? this.editParam() : null;
+    untracked(() => {
+      if (field) {
+        this.openedForm = field;
+        this.focusField(field === 'primary-actor' ? '#useCasePrimaryActorInput' : '#name');
+      } else if (!this.isNew() && this.editParam() == null) {
+        // The form was left and its changes discarded (the guard asked).
+        if (this.hasUnsavedChanges()) this.resetForm();
+        if (this.openedForm) {
+          this.focusField(`[data-testid="${this.openedForm === 'primary-actor' ? 'use-case-change-primary-actor' : 'use-case-edit'}"]`);
+          this.openedForm = null;
+        }
+      }
+    });
+  });
+
+  private focusField(selector: string): void {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
+  private resetForm(): void {
+    const uc = this.useCase();
+    if (uc) {
+      this.useCaseName.set(uc.name);
+      this.detailsForm.reset({ name: uc.name, primaryActorName: uc.primaryActorName ?? '', text: uc.text ?? '' });
+    }
+    this.submitted.set(false);
+    this.updateAvailable.set(false);
+    this.showError(null);
+  }
+
+  /** Leaves the form. With unsaved changes the guard asks first. */
+  async stopEditing(): Promise<void> {
+    await this.router.navigate([], {
+      relativeTo: this.route, queryParams: { edit: null }, queryParamsHandling: 'merge', replaceUrl: true, state: this.listState,
+    });
+  }
 
   /** #468: a step of this use case's scenario reads with this use case's primary actor. */
   stepReadsAs(step: StepDto): string {
@@ -566,6 +688,8 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
 
   projectName = '';
   useCaseId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   protected version: number | null = null;
   private readonly destroyRef = inject(DestroyRef);
   private sseBound = false;
@@ -587,12 +711,16 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
   ) {}
 
   ngOnInit(): void {
+    this.route.queryParamMap?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => this.editParam.set(params.get('edit')));
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
       this.projectName = params.get('name') ?? '';
+      this.listReturn = openedFromList(this.router, this.projectName, 'use-cases')
+        ?? { commands: ['/projects', this.projectName, 'use-cases'], queryParams: {} };
       await this.permissionService.loadForProject(this.projectName);
 
       // Load all actors for the primary actor dropdown
       const actors = await this.actorService.listActors(this.projectName);
+      this.allActors.set(actors);
       this.actorOptions.set(actors.map(a => ({ label: a.name, value: a.name })));
 
       const idParam = params.get('useCaseId') ?? '';
@@ -615,13 +743,13 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         this.loadError.set(null);
       } else {
         this.isNew.set(false);
-        const parsedId = routeId(idParam);
-        if (parsedId == null) {
+        this.pageRef = itemRef(idParam);
+        if (this.pageRef == null) {
           this.loading.set(false);
           this.notFound.set(true);
           return;
         }
-        this.useCaseId = parsedId;
+        this.useCaseId = typeof this.pageRef === 'number' ? this.pageRef : null;
         await this.loadUseCase();
       }
     });
@@ -705,7 +833,8 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       this.notFound.set(false);
     }
     try {
-      const uc = await this.useCaseService.getUseCase(this.projectName, this.useCaseId!);
+      const uc = await this.useCaseService.getUseCase(this.projectName, this.useCaseId ?? this.pageRef!);
+      this.useCaseId = uc.id;
       // Always take the version. The entity moved on, and holding the stale one guarantees a
       // 409 on the user's next save.
       this.useCase.set(uc);
@@ -723,11 +852,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       this.stories.set(uc.stories ?? []);
       this.actors.set(uc.actors ?? []);
       this.additionalScenarios.set(uc.additionalScenarios ?? []);
-      if (uc.scenarioId) {
-        this.primaryScenario.set(await this.scenarioService.getScenario(this.projectName, uc.scenarioId));
-      } else {
-        this.primaryScenario.set(null);
-      }
+      await this.readPrimaryScenario(uc);
     } catch (e) {
       if (skeleton && isNotFound(e)) {
         this.notFound.set(true);
@@ -791,7 +916,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
   /** Done on the last step: the use case is already saved, so just go to it. */
   onWizardFinished(): void {
     if (this.useCaseId != null) {
-      this.router.navigate(['/projects', this.projectName, 'use-cases', this.useCaseId]);
+      this.router.navigate(['/projects', this.projectName, 'use-cases', this.entityKey() ?? this.useCaseId]);
     } else {
       this.onBack();
     }
@@ -884,6 +1009,10 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
 
     const result = await this.saveDetails();
     if (result.success) {
+      // The page reads from the saved use case: its actor, its text, how its steps read.
+      await this.loadUseCase(false);
+      this.updateAvailable.set(false);
+      await this.stopEditing();
       return;
     }
     if (await this.recoverFromStaleVersion(result)) {
@@ -892,6 +1021,12 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
     }
     this.showError(result.error ?? 'Save failed.');
     this.retryable.set(isNetworkError(result));
+  }
+
+  /** The wizard's own list of the primary scenario's steps; a saved use case's tab reads its scenarios itself. */
+  private async readPrimaryScenario(uc: UseCaseDto): Promise<void> {
+    this.primaryScenario.set(this.isNew() && uc.scenarioId
+      ? await this.scenarioService.getScenario(this.projectName, uc.scenarioId) : null);
   }
 
   private async refreshCollections(): Promise<void> {
@@ -909,11 +1044,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       this.stories.set(uc.stories ?? []);
       this.actors.set(uc.actors ?? []);
       this.additionalScenarios.set(uc.additionalScenarios ?? []);
-      if (uc.scenarioId) {
-        this.primaryScenario.set(await this.scenarioService.getScenario(this.projectName, uc.scenarioId));
-      } else {
-        this.primaryScenario.set(null);
-      }
+      await this.readPrimaryScenario(uc);
     } catch {
       this.showError('Failed to refresh.');
     }
@@ -1047,7 +1178,10 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         const saved = result.entity as UseCaseDto;
         await this.refreshCollections();
         if (saved.scenarioId) {
-          this.router.navigate(['/projects', this.projectName, 'scenarios', saved.scenarioId]);
+          this.router.navigate(['/projects', this.projectName, 'scenarios', saved.scenarioKey ?? saved.scenarioId], this.isNew() ? {} : {
+            queryParams: useCaseReturnParams({ useCase: this.entityKey() ?? this.useCaseId!, view: 'steps', step: null }),
+            state: this.listState,
+          });
         }
       } else {
         this.showError(result.error ?? 'Failed to create primary scenario.');
@@ -1066,8 +1200,10 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
       useCaseId: this.useCaseId,
       scenarioId: ref.id
     });
-    if (result.success) await this.refreshCollections();
-    else this.showError(result.error ?? 'Failed to set primary scenario.');
+    if (result.success) {
+      await this.refreshCollections();
+      this.reader()?.announceAdded(ref.name);
+    } else this.showError(result.error ?? 'Failed to set primary scenario.');
   }
 
   async addScenario(ref: EntityReferenceDto): Promise<void> {
@@ -1080,10 +1216,11 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
     if (result.success) {
       await this.refreshCollections();
       this.ucScenariosSection?.announceAdded(ref.name);
+      this.reader()?.announceAdded(ref.name);
     } else this.showError(result.error ?? 'Failed to add scenario.');
   }
 
-  async removeScenario(scenario: ScenarioDto): Promise<void> {
+  async removeScenario(scenario: { id: number; name: string }): Promise<void> {
     const result = await this.commandService.execute('RemoveScenarioFromUseCase', {
       projectName: this.projectName,
       useCaseId: this.useCaseId,
@@ -1092,11 +1229,12 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
     if (result.success) {
       await this.refreshCollections();
       this.ucScenariosSection?.announceRemoved(scenario.name);
+      this.reader()?.announceRemoved(scenario.name);
     } else this.showError(result.error ?? 'Failed to remove scenario.');
   }
 
-  navigateTo(type: string, id: number): void {
-    this.router.navigate(['/projects', this.projectName, type, id]);
+  navigateTo(type: string, ref: ItemRef): void {
+    this.router.navigate(['/projects', this.projectName, type, ref]);
   }
 
   onCopy(): void {
@@ -1109,7 +1247,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         if (result.success && result.entity) {
           this.projectService.notifyTreeChanged();
           const copy = result.entity as UseCaseDto;
-          this.router.navigate(['/projects', this.projectName, 'use-cases', copy.id]);
+          this.router.navigate(['/projects', this.projectName, 'use-cases', copy.entityKey ?? copy.id]);
         } else {
           this.showError(result.error ?? 'Copy failed.');
         }
@@ -1126,7 +1264,7 @@ export class UseCaseEditorComponent implements OnInit, OnDestroy, DirtyCheckable
         });
         if (result.success) {
           this.projectService.notifyTreeChanged();
-          this.router.navigate(['/projects', this.projectName, 'use-cases']);
+          returnToList(this.router, this.projectName, 'use-cases');
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }

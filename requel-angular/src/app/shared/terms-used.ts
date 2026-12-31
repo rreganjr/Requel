@@ -22,7 +22,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { debounceTime } from 'rxjs';
-import { TooltipModule } from 'primeng/tooltip';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { TermService } from '../core/term.service';
 import { GlossaryTermDto } from '../models/term';
 import { findTermsUsed } from './term-matcher';
@@ -44,12 +44,12 @@ let nextId = 0;
   imports: [RouterLink, TooltipModule],
   template: `
     @if (found().length) {
-      <div class="terms-used" role="group" [attr.aria-labelledby]="labelId" data-testid="terms-used">
-        <span class="terms-label" [id]="labelId">Terms used</span>
-        <ul class="term-chips">
+      <div class="terms-used rq-wrap" role="group" [attr.aria-labelledby]="labelId" data-testid="terms-used">
+        <span class="rq-helper" [id]="labelId">Terms used</span>
+        <ul class="rq-wrap rq-plain-list">
           @for (t of found(); track t.id) {
             <li>
-              <a class="term-chip" [routerLink]="['/projects', projectName(), 'terms', t.targetId]"
+              <a class="term-chip" [routerLink]="['/projects', projectName(), 'terms', t.targetKey ?? t.targetId]"
                  [pTooltip]="t.definition" tooltipEvent="both" tooltipPosition="top"
                  [attr.aria-describedby]="labelId + '-' + t.id" data-testid="term-chip">
                 {{ t.name }}
@@ -68,9 +68,7 @@ let nextId = 0;
   `,
   styles: [`
     :host { display: block; }
-    .terms-used { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rq-space-2); margin-top: var(--rq-space-2); }
-    .terms-label { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
-    .term-chips { display: flex; flex-wrap: wrap; gap: var(--rq-space-2); list-style: none; margin: 0; padding: 0; }
+    .terms-used { align-items: baseline; margin-top: var(--rq-space-2); }
     .term-chip {
       display: inline-flex; align-items: center; gap: var(--rq-space-1);
       padding: 0 var(--rq-space-2); border-radius: 999px; border: 1px solid var(--rq-card-border);

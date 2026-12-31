@@ -27,7 +27,7 @@ reach the server.
 
    ```bash
    mkdir requel && cd requel
-   curl -fsSLO https://raw.githubusercontent.com/rreganjr/Requel/v2.2.0/docker-compose.yml
+   curl -fsSLO https://raw.githubusercontent.com/rreganjr/Requel/v2.3.0/docker-compose.yml
    ```
 
 2. Create the secret Requel signs login tokens with. Keep this file: a new secret logs
@@ -49,7 +49,7 @@ reach the server.
    clients and `requel login --oauth` are refused for that account in the meantime. Requel
    checks this at every startup: while the admin password is still `admin`, the next sign-in has
    to change it (`requel.admin.force-password-change=false` turns the check off; the `dev`
-   profile does).
+   profile does). `admin` is the only account you can sign in with until you add more.
 
 MySQL is published on host port 3307 if you need to reach it directly. `docker compose down`
 stops both containers and keeps the data; `docker compose down --volumes` deletes it.
@@ -72,7 +72,7 @@ docker run -d --name requel --network requel-net -p 8080:8080 --restart unless-s
   -e SPRING_DATASOURCE_PASSWORD=change-me \
   -e "REQUEL_JWT_SECRET=$(openssl rand -base64 48)" \
   -e "_JAVA_OPTIONS=-Xmx2g" \
-  rreganjr/requel:2.2.0
+  rreganjr/requel:2.3.0
 ```
 
 MySQL takes a few seconds to accept connections on first start. If Requel starts before it does,
@@ -84,8 +84,8 @@ Generate the secret once and reuse it when you recreate the container. Then foll
 
 ## The jar
 
-1. Download `requel-app-2.2.0.jar` from the
-   [2.2.0 release](https://github.com/rreganjr/Requel/releases/tag/v2.2.0).
+1. Download `requel-app-2.3.0.jar` from the
+   [2.3.0 release](https://github.com/rreganjr/Requel/releases/tag/v2.3.0).
 2. Create an empty database and a user for it in your MySQL 8.4:
 
    ```sql
@@ -101,7 +101,7 @@ Generate the secret once and reuse it when you recreate the container. Then foll
    export SPRING_DATASOURCE_USERNAME=requel
    export SPRING_DATASOURCE_PASSWORD=change-me
    export REQUEL_JWT_SECRET='<the output of: openssl rand -base64 48>'
-   java -Xmx2g -jar requel-app-2.2.0.jar
+   java -Xmx2g -jar requel-app-2.3.0.jar
    ```
 
 4. Wait for `Started Application`, then log in as in step 4 of the Compose section.
@@ -114,12 +114,18 @@ reset endpoints.
 
 **Back up the database first** (`mysqldump --single-transaction requel > requel-backup.sql`).
 
-- **From 2.0.x or 2.1.x:** replace the image or jar and start it. Flyway applies the new
+- **From 2.0.x, 2.1.x or 2.2.x:** replace the image or jar and start it. Flyway applies the new
   migrations. Upgrading from 2.0.2 or earlier signs everyone out once; sign in again.
-  A project started from a domain that has since been updated (2.2 ships Web Application
-  version 3) offers the update in its overview's Domains panel.
-- **From 1.2:** start 2.2 on the same database (MySQL 8.4). 1.2 already has Flyway history,
-  so 2.2 migrates it in place on first start; logins and projects carry over.
+  A project started from a domain that has since been updated (2.3 ships Web Application
+  version 4) offers the update from its overview: **Add a domain** in Project tools.
+- **The `project` user:** before 2.3, every install also came with a user called `project`, whose
+  password was `project` too. A new install doesn't have it any more. An upgraded one keeps it.
+  If it still has that password, it has to change it at the next sign-in, and its API tokens are
+  refused until then. If nobody uses it, sign in as `admin` and give it a password nobody knows.
+- **Permissions:** an upgrade to 2.2 or earlier gave you the permissions that were new in it, such as the ones for
+  the Model page, in only one of your projects. The first start of 2.3 adds them in the others.
+- **From 1.2:** start 2.3 on the same database (MySQL 8.4). 1.2 already has Flyway history,
+  so 2.3 migrates it in place on first start; logins and projects carry over.
 - **From 1.0.1, 1.0.2 or 1.1.0:** these databases have no Flyway history, so Requel won't
   touch one unless you ask it to upgrade it in place:
   1. Back it up (above).
@@ -143,6 +149,46 @@ reset endpoints.
      their old logins, which only an administrator's import restores. Create any other accounts
      again.
 
+## Back up or move a project's baselines
+
+A project's XML export holds the project as it is now, not its baselines. **Baseline history →
+Export history** saves every baseline, with its name, reason, date and who took it, in one zip file.
+To move a project to another server:
+
+1. Export the project, and export its baseline history.
+2. On the other server, import the project's XML.
+3. Open the new project's **Baseline history** page and choose **Import history**.
+
+Importing the same file again adds nothing: a baseline the project already has is skipped. The
+project itself never changes. A few things to know:
+
+- A file exported from a project with another name is imported only after you confirm it.
+- Who took a baseline is kept as a username. No accounts are created.
+- An imported baseline is marked **Imported**, because its content came from a file and not from this
+  server. Import files only from people you trust to change the project.
+- Imported automatic baselines count toward the number a project keeps
+  (`requel.baselines.auto.keep`, 30), so the next automatic baseline removes the oldest beyond it.
+  Give a baseline a name to keep it.
+- When you restore an imported baseline over its project, each item keeps its creator only if that
+  user is one of the stakeholders in the baseline, and any AI definitions you restore start switched
+  off.
+- An import takes a file of up to 100 MB, and an export has no limit. If a project's history grows
+  past that, raise the settings listed under `REQUEL_BASELINES_IMPORT_MAX_BYTES`
+  [below](#configuration-reference).
+- Restoring an imported baseline as a new project is only possible in the app, not through the CLI or
+  an MCP client.
+
+`requel-cli` does both, so a scheduled job can keep a copy outside the database:
+
+```bash
+java -jar requel-cli-2.3.0.jar baselines export "My Project" my-project-baselines.zip
+java -jar requel-cli-2.3.0.jar baselines import "My Project" my-project-baselines.zip
+```
+
+The export replaces the file only when all of it has arrived. The import needs edit access to the
+project, and the write gateway, which is on unless `REQUEL_GATEWAY_WRITE_ENABLED=false`.
+`--other-project` confirms a file from a project with another name.
+
 ## Connect the CLI or an AI client
 
 Three ways in, simplest first. All of them act as a Requel user, with that user's permissions.
@@ -154,8 +200,8 @@ install; other users need the *manage API tokens* permission, which an admin gra
 page.
 
 ```bash
-java -jar requel-cli-2.2.0.jar login --token reqpat_...
-java -jar requel-cli-2.2.0.jar projects
+java -jar requel-cli-2.3.0.jar login --token reqpat_...
+java -jar requel-cli-2.3.0.jar projects
 ```
 
 For an MCP client, send it as a bearer token: `Authorization: Bearer reqpat_...` against
@@ -234,6 +280,8 @@ Set these as environment variables (shown) or as `--property=value` arguments.
 | `REQUEL_OAUTH_DCR_ENABLED` / `_REGISTRAR_CLIENT_SECRET` | `false` / none | Gated OAuth client registration for MCP clients; see [Connect the CLI or an AI client](#connect-the-cli-or-an-ai-client) |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | none | Set to `native` behind a reverse proxy, so Requel sees each client's address; see [Sign-in limits](#sign-in-limits) |
 | `REQUEL_LOGIN_THROTTLE_*` | see below | The sign-in limits |
+| `REQUEL_BASELINES_IMPORT_MAX_BYTES` | 100 MB | The largest baseline history file an import takes. To go higher, raise `SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE` and `_MAX_REQUEST_SIZE` too |
+| `REQUEL_PROJECTS_IMPORT_MAX_BYTES` | 10 MB | The largest project XML file an import takes. If you raised `SPRING_SERVLET_MULTIPART_MAX_FILE_SIZE` for this before 2.3, set this too |
 | `REQUEL_IMPORT_*` | see the guide | Document import limits and retention; see [Document import](AI_ASSISTANT_SETUP.md#11d-document-import-requirements-from-a-document) |
 
 ### Sign-in limits

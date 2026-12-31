@@ -19,7 +19,7 @@
  *
  */
 import { Component, ChangeDetectionStrategy, ViewEncapsulation, inject, signal } from '@angular/core';
-import { Dialog } from 'primeng/dialog';
+import { Dialog } from '@openng/optimus-ui/dialog';
 import { ThemeService, ThemeMode } from '../core/theme.service';
 import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
 
@@ -42,6 +42,7 @@ import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
   imports: [Dialog],
   template: `
     <button
+      #toggle
       type="button"
       class="icon-btn"
       aria-label="Appearance settings"
@@ -56,6 +57,7 @@ import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
       header="Appearance"
       [visible]="open()"
       (visibleChange)="open.set($event)"
+      (onHide)="toggle.focus()"
       [modal]="true"
       [draggable]="false"
       [resizable]="false"
@@ -66,12 +68,12 @@ import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
       [style]="{ width: '20rem' }"
       [breakpoints]="{ '480px': '90vw' }"
     >
-      <div class="rq-appearance-panel">
+      <div class="rq-stack rq-gap-4">
         <fieldset class="rq-appearance-group">
-          <legend>Theme</legend>
-          <div class="rq-appearance-modes">
+          <legend class="rq-label">Theme</legend>
+          <div class="rq-stack rq-gap-1">
             @for (opt of modes; track opt.value) {
-              <label class="rq-appearance-mode">
+              <label class="rq-appearance-mode rq-row">
                 <input
                   type="radio"
                   name="rq-theme-mode"
@@ -87,7 +89,7 @@ import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
         </fieldset>
 
         <fieldset class="rq-appearance-group">
-          <legend>Primary color</legend>
+          <legend class="rq-label">Primary color</legend>
           <div class="rq-appearance-colors">
             @for (opt of colors; track opt.key) {
               <label class="rq-appearance-swatch">
@@ -110,11 +112,6 @@ import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
     </p-dialog>
   `,
   styles: [`
-    .rq-appearance-panel {
-      display: flex;
-      flex-direction: column;
-      gap: var(--rq-space-4);
-    }
     .rq-appearance-group {
       border: 0;
       margin: 0;
@@ -122,19 +119,9 @@ import { PRIMARY_OPTIONS } from '../theme/primary-palettes';
     }
     .rq-appearance-group legend {
       padding: 0 0 var(--rq-space-2);
-      font-size: var(--rq-font-size-sm);
-      font-weight: var(--rq-font-weight-semibold);
       color: var(--rq-text-heading-color);
     }
-    .rq-appearance-modes {
-      display: flex;
-      flex-direction: column;
-      gap: var(--rq-space-1);
-    }
     .rq-appearance-mode {
-      display: flex;
-      align-items: center;
-      gap: var(--rq-space-2);
       padding: var(--rq-space-1) var(--rq-space-2);
       border-radius: var(--rq-radius-sm);
       cursor: pointer;

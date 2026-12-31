@@ -1,5 +1,6 @@
 import { test, expect } from './fixtures/auth';
-import { createProject, deleteProject, createScenario, deleteScenario, getScenarioVersion, ScenarioFixture } from './fixtures/api-helper';
+import { listUrl } from './pages/BaseListPage';
+import { createProject, deleteProject, createScenario, deleteScenario, getScenarioVersion, ScenarioFixture, itemIdFromUrl } from './fixtures/api-helper';
 import { ScenarioListPage, ScenarioEditorPage } from './pages/ScenarioEditorPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
 
@@ -28,7 +29,7 @@ test.afterEach(async ({ request }) => {
 
 test.describe('Scenario management', () => {
 
-  test('create scenario → appears in scenario list', async ({ adminContext }) => {
+  test('create scenario → appears in scenario list', async ({ adminContext, request }) => {
     const scenarioName = `e2e-scenario-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const listPage = new ScenarioListPage(page);
@@ -41,13 +42,9 @@ test.describe('Scenario management', () => {
     await editorPage.selectType('Primary');
     await editorPage.save();
 
-    await page.waitForURL(/\/scenarios\/\d+/);
+    await page.waitForURL(/\/scenarios\/[A-Z]{2}-\w{6}/);
 
-    const url = page.url();
-    const idMatch = url.match(/\/scenarios\/(\d+)/);
-    if (idMatch) {
-      scenarioToCleanup = { id: parseInt(idMatch[1], 10), version: 0, name: scenarioName, projectName: PROJECT_NAME };
-    }
+    scenarioToCleanup = { id: await itemIdFromUrl(request, page.url()), version: 0, name: scenarioName, projectName: PROJECT_NAME };
 
     await listPage.goto(PROJECT_NAME);
     await listPage.expectScenarioInTable(scenarioName);
@@ -71,7 +68,7 @@ test.describe('Scenario management', () => {
     await editorPage.fillName(newName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectNameValue(newName);
 
     await page.close();
@@ -92,7 +89,7 @@ test.describe('Scenario management', () => {
     await editorPage.selectType('Alternative');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectTypeValue('Alternative');
 
     await page.close();
@@ -112,7 +109,7 @@ test.describe('Scenario management', () => {
 
     await editorPage.delete();
 
-    await page.waitForURL(/\/scenarios$/);
+    await page.waitForURL(listUrl(PROJECT_NAME, 'scenarios'));
     await listPage.goto(PROJECT_NAME);
     await listPage.expectScenarioNotInTable(scenarioName);
 
@@ -135,18 +132,17 @@ test.describe('Scenario steps', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickScenario(scenarioName);
 
-    await editorPage.addStep();
-    await editorPage.fillStepName(0, 'The user opens the application');
+    await editorPage.addStep('The user opens the application');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(1);
     await editorPage.expectStepName(0, 'The user opens the application');
 
     await page.close();
   });
 
-  test('edit step via popup → name and text persist after save and reload', async ({ adminContext, request }) => {
+  test('edit step in its dialog → name and notes persist after save and reload', async ({ adminContext, request }) => {
     const scenarioName = `e2e-scenario-step-popup-${Date.now()}`;
     const scenario = await createScenario(request, PROJECT_NAME, scenarioName);
     scenarioToCleanup = scenario;
@@ -158,21 +154,20 @@ test.describe('Scenario steps', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickScenario(scenarioName);
 
-    // A new step, not saved yet, edits in the detail popup. Since #476 a saved step's pencil
-    // opens the step's own page instead (step-page-476.e2e.ts).
-    await editorPage.addStep();
-    await editorPage.fillStepName(0, 'Initial step name');
-
-    // Edit the step via the detail popup
+    // #628: a step that only this scenario uses is edited here, before its first save and after.
+    await editorPage.addStep('Initial step name');
+    await editorPage.editStepName(0, 'Updated step name');
+    await editorPage.save();
     await editorPage.openStepEdit(0);
-    await editorPage.fillStepEditName('Updated step name');
-    await editorPage.fillStepEditText('Some step notes');
+    await editorPage.editStepDialog().getByTestId('step-form-text').fill('Some step notes');
     await editorPage.applyStepEdit();
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(1);
     await editorPage.expectStepName(0, 'Updated step name');
+    await editorPage.openStepEdit(0);
+    await expect(editorPage.editStepDialog().getByTestId('step-form-text')).toHaveValue('Some step notes');
 
     await page.close();
   });
@@ -190,8 +185,7 @@ test.describe('Scenario steps', () => {
     await listPage.clickScenario(scenarioName);
 
     // Add and save a step first
-    await editorPage.addStep();
-    await editorPage.fillStepName(0, 'Step to delete');
+    await editorPage.addStep('Step to delete');
     await editorPage.save();
 
     await editorPage.expectStepCount(1);
@@ -200,7 +194,7 @@ test.describe('Scenario steps', () => {
     await editorPage.removeStep(0);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(0);
 
     await page.close();
@@ -229,16 +223,13 @@ test.describe('Scenario steps', () => {
     await editorPage.pickScenarioInDialog(subName);
     await editorPage.expectSelectorDialogClosed();
 
-    // The dialog closes synchronously and the step list now has the picked
-    // scenario at the bottom. Sub-scenario steps render as a clickable link
-    // (<a data-testid="scenario-step-link">), not as an <input>, so assert
-    // via the link helper rather than expectStepName (which is for the
-    // text-step <input>). Save and reload to verify the link persists.
+    // The step list now has the picked scenario at the bottom, as a link to its page.
+    // Save and reload to verify that it persists.
     await editorPage.expectStepCount(1);
     await editorPage.expectSubScenarioStepLink(0, subName);
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(1);
     await editorPage.expectSubScenarioStepLink(0, subName);
 
@@ -274,15 +265,13 @@ test.describe('Scenario steps', () => {
     await editorPage.clickCreateAndAddInDialog();
     await editorPage.expectSelectorDialogClosed();
 
-    // The newly-created scenario was appended as a sub-scenario step — it
-    // renders as a link, not an <input>, since the inline form set
-    // isScenario=true on the emitted ref (see onCreateAndAdd → selected.emit).
+    // The newly-created scenario was appended as a sub-scenario: a link to its page.
     await editorPage.expectStepCount(1);
     await editorPage.expectSubScenarioStepLink(0, inlineName);
 
     // Save the parent so the step persists, then reload to assert.
     await editorPage.save();
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     await editorPage.expectStepCount(1);
     await editorPage.expectSubScenarioStepLink(0, inlineName);
 
@@ -290,7 +279,7 @@ test.describe('Scenario steps', () => {
   });
 
   test('add sub-scenario via selector dialog: Escape cancels and adds nothing', async ({ adminContext, request }) => {
-    // Opens the dialog and dismisses it via Escape (PrimeNG fires (onHide) → the
+    // Opens the dialog and dismisses it via Escape (Optimus UI fires (onHide) → the
     // component's onHide() emits closed). Verifies that no step was appended,
     // covering the no-op exit path.
     const parentName = `e2e-scenario-sub-cancel-${Date.now()}`;
@@ -315,10 +304,8 @@ test.describe('Scenario steps', () => {
   });
 
   test('step order change persists after save and reload', async ({ adminContext, request }) => {
-    // Note: CDK DragDrop mouse/keyboard drag is unreliable in headless Playwright against
-    // the nested scroll container (.main-content overflow-y:auto inside overflow:hidden
-    // .layout-body). Reorder is tested via Remove + Re-add: delete step 0 (Alpha) so Beta
-    // moves to index 0, then append Alpha at the end → [Beta, Alpha].
+    // Dragging with the mouse is in scenario-steps-143.e2e.ts; this is the keyboard, then a change of the
+    // list itself: the first step goes and another comes last.
     const scenarioName = `e2e-scenario-step-reorder-${Date.now()}`;
     const scenario = await createScenario(request, PROJECT_NAME, scenarioName);
     scenarioToCleanup = scenario;
@@ -330,36 +317,23 @@ test.describe('Scenario steps', () => {
     await listPage.goto(PROJECT_NAME);
     await listPage.clickScenario(scenarioName);
 
-    // Build initial order [Alpha, Beta] and save to get persisted IDs.
-    await editorPage.addStep();
-    await editorPage.fillStepName(0, 'Step Alpha');
-    await editorPage.addStep();
-    await editorPage.fillStepName(1, 'Step Beta');
+    await editorPage.addStep('Step Alpha');
+    await editorPage.addStep('Step Beta');
+    await editorPage.addStep('Step Gamma');
     await editorPage.save();
 
-    // Reload before reordering. After save() the component calls loadScenario()
-    // internally AND the server pushes an SSE event that also calls loadScenario().
-    // Either call can reset stepNodes back to [Alpha, Beta] mid-sequence, producing
-    // an empty-name step that fails server validation. A full reload starts the
-    // component fresh with no in-flight reloads in progress.
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
-    await editorPage.expectStepName(0, 'Step Alpha');
-    await editorPage.expectStepName(1, 'Step Beta');
+    await editorPage.moveStepWithKeys(2, 0);
+    await editorPage.expectSteps(['Step Gamma', 'Step Alpha', 'Step Beta']);
+    await editorPage.save();
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
+    await editorPage.expectSteps(['Step Gamma', 'Step Alpha', 'Step Beta']);
 
-    // Reorder: remove Alpha (index 0) → [Beta], append Gamma → [Beta, Gamma].
-    // Using a distinct name (Gamma ≠ Alpha) avoids a transient DB unique-constraint
-    // violation: the scenarios table shares a UNIQUE(project_id, name) index for both
-    // steps and scenarios (SINGLE_TABLE inheritance). Hibernate flushes inserts before
-    // deletes, so creating a new 'Step Alpha' while the old one is still in the DB
-    // would violate the constraint before the clear() runs.
     await editorPage.removeStep(0);
-    await editorPage.addStep();
-    await editorPage.fillStepName(1, 'Step Gamma');
+    await editorPage.addStep('Step Delta');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
-    await editorPage.expectStepName(0, 'Step Beta');
-    await editorPage.expectStepName(1, 'Step Gamma');
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
+    await editorPage.expectSteps(['Step Alpha', 'Step Beta', 'Step Delta']);
 
     await page.close();
   });
@@ -384,11 +358,10 @@ test.describe('Clearing the description (#316)', () => {
     await editorPage.expectNameValue(scenarioName);
     await expect(page.locator('#text')).toHaveValue('Description that will be cleared');
 
-    const ta = page.locator('#text');
-    await ta.clear();
+    await editorPage.fillText('');
     await editorPage.save();
 
-    await reloadAndWaitForGet(page, r => /\/scenarios\/\d+$/.test(r.url()));
+    await reloadAndWaitForGet(page, r => /\/scenarios\/[A-Z]{2}-\w{6}$/.test(r.url()));
     // The name check waits for the form to populate, so the empty check can't pass early.
     await editorPage.expectNameValue(scenarioName);
     await expect(page.locator('#text')).toHaveValue('');

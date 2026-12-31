@@ -105,4 +105,13 @@ public interface Repository {
 	 */
 	public void flush() throws EntityException;
 
+	/**
+	 * #610: write out pending work and forget every loaded entity, so what is read next comes from
+	 * the database. For a command that deletes a whole object graph and builds a new one with the
+	 * same keys in one transaction. Anything loaded before the call is detached: read it again.
+	 *
+	 * @throws EntityException
+	 */
+	public void flushAndClear() throws EntityException;
+
 }

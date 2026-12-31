@@ -149,6 +149,11 @@ public class LexicalGlossaryTermAssistant implements RequelAssistant<TextEntity>
 	}
 
 	@Override
+	public String description() {
+		return "Suggests terms to define in the project glossary.";
+	}
+
+	@Override
 	public AssistantResult analyze(AssistantContext context, TextEntity target) {
 		String entityType = target.getProjectOrDomainEntityInterface().getSimpleName();
 		EntityRef targetRef = EntityRef.of(entityType, target.getId());

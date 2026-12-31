@@ -21,7 +21,11 @@
 package com.rreganjr.requel.project.impl.command;
 
 import com.rreganjr.platform.command.CascadeAuthorizable;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -156,10 +160,8 @@ public class DeleteUseCaseCommandImpl extends AbstractDeleteProjectEntityCommand
 			CascadeAuthorizable.cascade(this, removeStoryFromStoryContainerCommand);
 			getCommandHandler().execute(removeStoryFromStoryContainerCommand);
 		}
-		// #247: capture the use-case's own scenarios (primary + additional) before deleting it.
-		// They are NOT in project.getScenarios(), so the DeleteProject cascade never removes them;
-		// left behind they (and their steps) orphan rows in the `scenarios` table that still
-		// reference the project via projectordomain_id -> pods and block delete(project).
+		// #247: capture the use-case's own scenarios (primary + additional) before deleting it. They and
+		// their steps are rows in the `scenarios` table that don't go with the use-case row.
 		Set<Scenario> ownedScenarios = new HashSet<Scenario>();
 		if (usecase.getScenario() != null) {
 			ownedScenarios.add(usecase.getScenario());
@@ -177,43 +179,31 @@ public class DeleteUseCaseCommandImpl extends AbstractDeleteProjectEntityCommand
 		// #247: clear any annotation link committed since this entity was loaded.
 		removeAllAnnotationsBeforeDelete(usecase, editedBy);
 		getRepository().delete(usecase);
-		// #247: flush so the use-case row (and its usecase_scenarios / usecase_* join rows)
-		// are gone before the owned scenarios' lazy getUsingUseCases() collections load
-		// below - a collection initialization does not auto-flush, so without this the
-		// just-removed use case would still be "using" its scenario and every owned scenario
-		// would be skipped as shared, leaving exactly the orphans this ticket is about.
+		// #247: flush so the use-case row (and its usecase_scenarios / usecase_* join rows) are gone
+		// before the queries below ask what still uses its scenarios.
 		getRepository().flush();
 
-		// #247: now delete the orphaned scenarios that belonged only to this use-case, together
-		// with their steps. Scenario- and step-rows share the `scenarios` table (single-table
-		// inheritance) and the same pods FK, so both must go. Mirror the DeleteProject walk:
-		// gather each owned scenario plus any nested scenario-steps, delete plain steps first,
-		// then the scenarios. Skip a scenario still referenced as another use-case's primary
-		// (shared).
-		Set<Step> ownedScenariosAndSteps = new HashSet<Step>();
-		java.util.Deque<Scenario> toExamine = new java.util.ArrayDeque<Scenario>();
+		// #247: now delete the scenarios that belonged only to this use-case, together with their
+		// steps. Scenario- and step-rows share the `scenarios` table (single-table inheritance) and
+		// the same pods FK, so both must go. Mirror the DeleteProject walk: gather each owned
+		// scenario plus any nested scenario-steps, delete plain steps first, then the scenarios.
+		Map<Long, Step> ownedScenariosAndSteps = new LinkedHashMap<Long, Step>();
+		Deque<Scenario> toExamine = new ArrayDeque<Scenario>();
 		for (Scenario ownedScenario : ownedScenarios) {
 			Scenario managedScenario = getRepository().get(ownedScenario);
-			boolean sharedAsPrimary = false;
-			for (UseCase using : managedScenario.getUsingUseCases()) {
-				if (!using.equals(usecase)) {
-					sharedAsPrimary = true;
-					break;
-				}
-			}
-			if (!sharedAsPrimary && ownedScenariosAndSteps.add(managedScenario)) {
-				toExamine.add(managedScenario);
-			}
+			ownedScenariosAndSteps.put(managedScenario.getId(), managedScenario);
+			toExamine.add(managedScenario);
 		}
 		while (!toExamine.isEmpty()) {
-			Scenario current = toExamine.pop();
-			for (Step step : current.getSteps()) {
-				if (ownedScenariosAndSteps.add(step) && step instanceof Scenario nested) {
+			for (Step step : toExamine.pop().getSteps()) {
+				if (ownedScenariosAndSteps.putIfAbsent(step.getId(), step) == null
+						&& step instanceof Scenario nested) {
 					toExamine.add(nested);
 				}
 			}
 		}
-		for (Step step : ownedScenariosAndSteps) {
+		ownedScenariosAndSteps.keySet().removeAll(usedElsewhere(ownedScenariosAndSteps.keySet()));
+		for (Step step : ownedScenariosAndSteps.values()) {
 			if (!(step instanceof Scenario)) {
 				DeleteScenarioStepCommand deleteStepCommand = getProjectCommandFactory()
 						.newDeleteScenarioStepCommand();
@@ -223,7 +213,7 @@ public class DeleteUseCaseCommandImpl extends AbstractDeleteProjectEntityCommand
 				getCommandHandler().execute(deleteStepCommand);
 			}
 		}
-		for (Step step : ownedScenariosAndSteps) {
+		for (Step step : ownedScenariosAndSteps.values()) {
 			if (step instanceof Scenario scenario) {
 				DeleteScenarioCommand deleteScenarioCommand = getProjectCommandFactory()
 						.newDeleteScenarioCommand();
@@ -233,6 +223,26 @@ public class DeleteUseCaseCommandImpl extends AbstractDeleteProjectEntityCommand
 				getCommandHandler().execute(deleteScenarioCommand);
 			}
 		}
+	}
+
+	/**
+	 * #701: the ones of these scenarios and steps that must stay, because something that isn't being
+	 * deleted uses them: another use case, a story, another scenario, or one of these that stays itself.
+	 */
+	private Set<Long> usedElsewhere(Set<Long> scenarioAndStepIds) {
+		Set<Long> kept = getProjectRepository().findScenarioIdsUsedByUseCasesOrStories(scenarioAndStepIds);
+		Map<Long, Set<Long>> users = getProjectRepository().findUsingScenarioIds(scenarioAndStepIds);
+		boolean foundMore = true;
+		while (foundMore) {
+			foundMore = false;
+			for (Map.Entry<Long, Set<Long>> entry : users.entrySet()) {
+				if (entry.getValue().stream()
+						.anyMatch(user -> kept.contains(user) || !scenarioAndStepIds.contains(user))) {
+					foundMore |= kept.add(entry.getKey());
+				}
+			}
+		}
+		return kept;
 	}
 
 	@Override

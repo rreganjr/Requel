@@ -62,6 +62,8 @@ class EntityKeysTest {
 		assertThat(EntityKeys.prefixFor(mock(GlossaryTerm.class))).isEqualTo("GT");
 		assertThat(EntityKeys.prefixFor(mock(SolutionElement.class))).isEqualTo("SE"); // #582
 		assertThat(EntityKeys.prefixFor(mock(ModelRelationship.class))).isEqualTo("RL"); // #583
+		assertThat(EntityKeys.prefixFor(mock(Stakeholder.class))).isEqualTo("SH"); // #648
+		assertThat(EntityKeys.prefixFor(mock(ReportGenerator.class))).isEqualTo("RP"); // #648
 		assertThatThrownBy(() -> EntityKeys.prefixFor("x"))
 				.isInstanceOf(IllegalArgumentException.class);
 		assertThatThrownBy(() -> EntityKeys.next("XX")).isInstanceOf(IllegalArgumentException.class);
@@ -94,6 +96,8 @@ class EntityKeysTest {
 		assertThat(EntityKeys.typeOf("GT-7Q2K9M")).isEqualTo("GlossaryTerm");
 		assertThat(EntityKeys.typeOf("SE-7Q2K9M")).isEqualTo("SolutionElement");
 		assertThat(EntityKeys.typeOf("RL-7Q2K9M")).isEqualTo("ModelRelationship");
+		assertThat(EntityKeys.typeOf("SH-7Q2K9M")).isEqualTo("Stakeholder");
+		assertThat(EntityKeys.typeOf("RP-7Q2K9M")).isEqualTo("ReportGenerator");
 		assertThatThrownBy(() -> EntityKeys.typeOf("XX-7Q2K9M"))
 				.isInstanceOf(IllegalArgumentException.class);
 	}
@@ -106,6 +110,19 @@ class EntityKeysTest {
 		assertThat(EntityKeys.isValidFor("ST-7Q2K9M", goal)).isFalse();
 		assertThat(EntityKeys.isValidFor("GO-7Q2K9", goal)).isFalse();
 		assertThat(EntityKeys.isValidFor(null, goal)).isFalse();
+	}
+
+	/** #648: digits only is an id; everything else has to be a key. */
+	@Test
+	void digitsAloneAreAnId() {
+		assertThat(EntityKeys.idOf("123")).contains(123L);
+		assertThat(EntityKeys.idOf(" 7 ")).contains(7L);
+		assertThat(EntityKeys.idOf("GO-123456")).isEmpty();
+		assertThat(EntityKeys.idOf("-1")).isEmpty();
+		assertThat(EntityKeys.idOf("12a")).isEmpty();
+		assertThat(EntityKeys.idOf("")).isEmpty();
+		assertThat(EntityKeys.idOf(null)).isEmpty();
+		assertThat(EntityKeys.idOf("9999999999999999999999")).as("too long for an id").isEmpty();
 	}
 
 	@Test

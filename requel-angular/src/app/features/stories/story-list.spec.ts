@@ -74,7 +74,8 @@ describe('StoryListComponent', () => {
     fixture.detectChanges();
     await flush();
     comp.onRowSelect({ data: MOCK_STORIES[0] });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stories', 10]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stories', 10],
+      { state: { listUrl: '/projects/proj1/stories' } });
   });
 
   it('errorMessage set when listStories throws', async () => {
@@ -92,14 +93,15 @@ describe('StoryListComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     // AC #2 - the name cell is a real link to the detail route
-    const link = el.querySelector('tbody tr.dt-row a.dt-link') as HTMLAnchorElement;
+    const link = el.querySelector('tbody tr.dt-row a.rq-item-link') as HTMLAnchorElement;
     expect(link).not.toBeNull();
-    expect(link.textContent?.trim()).toBe('User logs in');
-    expect(link.getAttribute('href')).toBe('/projects/proj1/stories/10');
+    expect(link.textContent?.trim()).toBe('Login fails');
+    expect(link.getAttribute('href')).toBe('/projects/proj1/stories/11');
 
     // AC #3 - whole-row click still navigates to the same target (kept as a convenience)
     const row = el.querySelector('tbody tr.dt-row') as HTMLElement;
     row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stories', 10]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'stories', 11],
+      { state: { listUrl: '/projects/proj1/stories' } });
   });
 });

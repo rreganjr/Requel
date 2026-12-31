@@ -136,12 +136,13 @@ public class AnalysisRequestDispatcher {
 	 * Issue #266: dispatch a corpus run rooted at {@code targetRef} (a project, a goal or a use
 	 * case) of {@code projectId}, for {@code taskType}. Only ever called from an explicit request;
 	 * the post-edit path dispatches with no task type.
+	 *
+	 * @return #639: the id of the run queued, or null when the dispatcher refused it (it is then
+	 *         recorded as failed)
 	 */
-	public void dispatchCorpus(EntityRef targetRef, Long projectId, User triggeringUser,
+	public String dispatchCorpus(EntityRef targetRef, Long projectId, User triggeringUser,
 			String taskType) {
-		UserRef triggeringUserRef = new UserRef(triggeringUser.getId(), triggeringUser.getUsername());
-		assistantDispatcher.dispatch(new AnalysisRequest(targetRef, EntityRef.of("Project", projectId),
-				triggeringUserRef, assistantUserRef(), taskType, Locale.getDefault(), Map.of()));
+		return dispatchTo(targetRef, projectId, triggeringUser, taskType);
 	}
 
 	/**
@@ -168,6 +169,17 @@ public class AnalysisRequestDispatcher {
 	 * @return the number of analysis requests dispatched.
 	 */
 	public int dispatchProject(Project project, User triggeringUser) {
+		return dispatchProject(project, triggeringUser, null);
+	}
+
+	/**
+	 * Issue #638: {@link #dispatchProject(Project, User)} for only the chosen checks. Each run
+	 * carries the choice ({@link AnalysisRequest#SELECTED_ASSISTANTS}), so a run rebuilt from
+	 * storage still has it.
+	 *
+	 * @param assistantIds the checks to run, or {@code null} to follow the project's switches
+	 */
+	public int dispatchProject(Project project, User triggeringUser, List<String> assistantIds) {
 		if (project == null || project.getId() == null || triggeringUser == null) {
 			return 0;
 		}
@@ -178,10 +190,12 @@ public class AnalysisRequestDispatcher {
 		EntityRef projectRef = EntityRef.of("Project", project.getId());
 		UserRef triggeringUserRef = new UserRef(triggeringUser.getId(), triggeringUser.getUsername());
 		UserRef assistantUserRef = assistantUserRef();
+		Map<String, Object> attributes = assistantIds == null ? Map.of()
+				: Map.of(AnalysisRequest.SELECTED_ASSISTANTS, List.copyOf(assistantIds));
 		List<AnalysisRequest> requests = new ArrayList<>(targets.size());
 		for (EntityRef target : targets) {
 			requests.add(new AnalysisRequest(target, projectRef, triggeringUserRef, assistantUserRef,
-					null, Locale.getDefault(), Map.of()));
+					null, Locale.getDefault(), attributes));
 		}
 		assistantDispatcher.dispatchAll(requests);
 		return requests.size();

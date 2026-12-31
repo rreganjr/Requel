@@ -55,7 +55,7 @@ test.describe('Story acceptance criteria (#578)', () => {
 
   test('a scenario created for a story opens linked to it; another is added from the project', async ({ adminContext }) => {
     const page = await adminContext.newPage();
-    await page.goto(`/projects/${enc}/stories/${storyId}`);
+    await page.goto(`/projects/${enc}/stories/${storyId}?tab=traceability`);
     await expect(page.getByTestId('story-scenarios-empty')).toBeVisible();
 
     // Create a scenario for this story: named for the story, linked once it is created.
@@ -66,12 +66,12 @@ test.describe('Story acceptance criteria (#578)', () => {
     const linked = page.waitForResponse(r => r.url().includes('/api/commands/AddScenarioToStory'));
     await completeCreateWizard(page, /\/api\/commands\/EditScenario/);
     expect((await linked).ok()).toBe(true);
-    await expect(page).toHaveURL(/\/scenarios\/\d+$/);
-    const storyRow = page.getByTestId('scenario-referrer-row').filter({ hasText: STORY });
-    await expect(storyRow.getByTestId('scenario-referrer-type')).toHaveText('Story');
+    await expect(page).toHaveURL(/\/scenarios\/[A-Z]{2}-\w{6}$/);
+    await page.getByTestId('scenario-editor-tab-used').click();
+    await expect(page.getByTestId('scenario-referrer-row').filter({ hasText: STORY })).toContainText('Story');
 
     // Back on the story, it lists that scenario; add the project's Card declined after it.
-    await page.goto(`/projects/${enc}/stories/${storyId}`);
+    await page.goto(`/projects/${enc}/stories/${storyId}?tab=traceability`);
     await expect(page.getByTestId('story-scenario-row')).toHaveCount(1);
     await page.getByTestId('story-add-scenario').click();
     const dialog = page.getByRole('dialog', { name: 'Add a Scenario' });
@@ -80,7 +80,14 @@ test.describe('Story acceptance criteria (#578)', () => {
       page.waitForResponse(r => r.url().includes('/api/commands/AddScenarioToStory') && r.ok()),
       dialog.getByTestId('entity-selector-row').filter({ hasText: DECLINED }).first().click(),
     ]);
-    await expect(page.getByTestId('story-scenario-row')).toHaveText(['Pay for the order', DECLINED]);
+    await expect(page.getByTestId('story-scenario-row')).toContainText(['Pay for the order', DECLINED]);
+    // Its order is the story's, and a scenario opens in its own editor.
+    await expect(page.getByTestId('story-editor-count-traceability')).toHaveText('2');
+    await page.getByTestId('story-scenario-link').nth(1).click();
+    await expect(page.getByTestId('scenario-sequence')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(DECLINED);
+    await page.goBack();
+    await expect(page.getByTestId('story-scenario-row')).toContainText(['Pay for the order', DECLINED]);
     await page.close();
   });
 
@@ -104,18 +111,19 @@ test.describe('Story acceptance criteria (#578)', () => {
 
   test('removing a scenario from the story leaves the scenario', async ({ adminContext }) => {
     const page = await adminContext.newPage();
-    await page.goto(`/projects/${enc}/stories/${storyId}`);
+    await page.goto(`/projects/${enc}/stories/${storyId}?tab=traceability`);
     const row = page.getByTestId('story-scenario-row').filter({ hasText: DECLINED });
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/api/commands/RemoveScenarioFromStory') && r.ok()),
       row.getByTestId('story-remove-scenario').click(),
     ]);
-    await expect(page.getByTestId('story-scenario-row')).toHaveText(['Pay for the order']);
+    await expect(page.getByTestId('story-scenario-row')).toHaveCount(1);
+    await expect(page.getByTestId('story-scenario-row')).toContainText('Pay for the order');
     await row.waitFor({ state: 'detached' });
     await page.goto(`/projects/${enc}/scenarios`);
     await expect(page.getByTestId('data-table-search')).toBeVisible();
     await page.getByTestId('data-table-search').fill(DECLINED);
-    await expect(page.getByText(DECLINED, { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: DECLINED, exact: true })).toBeVisible();
     await page.close();
   });
 });

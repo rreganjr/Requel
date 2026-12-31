@@ -21,6 +21,7 @@
 package com.rreganjr.requel.assistant.core.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -112,6 +113,96 @@ class AssistantRunReadServiceTest {
 		assertThat(second.confidence()).isNull();
 		assertThat(second.severity()).isNull();
 		assertThat(second.annotationId()).isNull();
+	}
+
+	/**
+	 * #639: a finding row says only which run saw it last, so what a run reported is read from the
+	 * issues kept with it too.
+	 */
+	@Test
+	void aCorpusRunStillListsTheFindingsALaterRunHasSeenSince() {
+		UUID runId = UUID.randomUUID();
+		AssistantRunEntity run = corpusRun(runId, "CORPUS_CANDIDATES");
+		run.setAttributesJson("{\"locale\":\"en\"}");
+		ReportedAnnotations.add(run, List.of(40L, 41L));
+		ReportedAnnotations.add(run, List.of(41L, 42L));
+		ReportedAnnotations.add(run, List.of());
+		assertThat(ReportedAnnotations.of(run)).containsExactly(40L, 41L, 42L);
+		assertThat(run.getAttributesJson()).contains("\"locale\":\"en\"");
+		AssistantFindingEntity own = finding(runId, "corpus-finder:Goal:7:P-ab", "P");
+		AssistantFindingEntity seenSince = new AssistantFindingEntity(UUID.randomUUID(),
+				"corpus-finder:Goal:8:P-cd", "corpus-finder", "Goal", 8L, "P", "ACTIVE",
+				UUID.randomUUID(), now.minusSeconds(60));
+		when(findings.findByLastSeenRunIdOrderByCreatedAtAscIdAsc(runId.toString()))
+				.thenReturn(List.of(own));
+		when(findings.findByAppliedAnnotationIdIn(List.of(40L, 41L, 42L)))
+				.thenReturn(List.of(own, seenSince));
+
+		AssistantRunReadService.CorpusRun read = service.corpusRun(runId.toString()).orElseThrow();
+
+		assertThat(read.run().findings()).extracting(f -> f.findingId())
+				.as("each once, oldest first").containsExactly(seenSince.getId(), own.getId());
+		assertThat(read.reported()).isEqualTo(3);
+		assertThat(read.projectId()).isEqualTo(3L);
+		assertThat(read.targetType()).isEqualTo("Project");
+		assertThat(read.taskType()).isEqualTo("CORPUS_CANDIDATES");
+	}
+
+	/**
+	 * #703: an issue can also have a finding from the AI review of one of its items, with the same
+	 * text. It isn't something the corpus run found.
+	 */
+	@Test
+	void aCorpusRunLeavesOutAFindingThatAnotherKindOfRunMadeOfItsIssue() {
+		UUID runId = UUID.randomUUID();
+		ReportedAnnotations.add(corpusRun(runId, "CORPUS_REVIEW"), List.of(40L));
+		AssistantRunEntity earlier = corpusRun(UUID.randomUUID(), "CORPUS_REVIEW");
+		AssistantRunEntity review = corpusRun(UUID.randomUUID(), "REQUIREMENTS_REVIEW");
+		AssistantRunEntity edit = corpusRun(UUID.randomUUID(), null);
+		AssistantFindingEntity own = finding(runId, "ai-corpus-relationships:Goal:7:C-ab", "C");
+		AssistantFindingEntity older = finding(UUID.fromString(earlier.getId()),
+				"ai-corpus-relationships:Goal:8:C-ab", "C");
+		AssistantFindingEntity reviewed = finding(UUID.fromString(review.getId()),
+				"ai-review-goal:Goal:7:issue:CONFLICT:ab", "CONFLICT");
+		AssistantFindingEntity edited = finding(UUID.fromString(edit.getId()),
+				"legacy-lexical:Goal:7:issue:X:ab", "X");
+		when(findings.findByLastSeenRunIdOrderByCreatedAtAscIdAsc(runId.toString()))
+				.thenReturn(List.of(own));
+		when(findings.findByAppliedAnnotationIdIn(List.of(40L)))
+				.thenReturn(List.of(own, older, reviewed, edited));
+		when(runs.findAllById(anyIterable())).thenReturn(List.of(earlier, review, edit));
+
+		assertThat(service.corpusRun(runId.toString()).orElseThrow().run().findings())
+				.extracting(f -> f.findingId()).containsExactlyInAnyOrder(own.getId(), older.getId());
+	}
+
+	/** #639: only a corpus run is read by id here, and one from before #639 kept no issues. */
+	@Test
+	void onlyACorpusRunIsReadAsOne() {
+		UUID review = UUID.randomUUID();
+		corpusRun(review, "REQUIREMENTS_REVIEW");
+		UUID edit = UUID.randomUUID();
+		corpusRun(edit, null);
+		UUID old = UUID.randomUUID();
+		corpusRun(old, "CORPUS_REVIEW");
+		UUID clean = UUID.randomUUID();
+		ReportedAnnotations.add(corpusRun(clean, "CORPUS_REVIEW"), List.of());
+
+		assertThat(service.corpusRun(review.toString())).isEmpty();
+		assertThat(service.corpusRun(edit.toString())).isEmpty();
+		assertThat(service.corpusRun("no-such-run")).isEmpty();
+		assertThat(service.corpusRun(old.toString()).orElseThrow().reported()).isNull();
+		assertThat(service.corpusRun(clean.toString()).orElseThrow().reported()).isZero();
+	}
+
+	private AssistantRunEntity corpusRun(UUID runId, String taskType) {
+		AssistantRunEntity run = new AssistantRunEntity(runId, "x", "SUCCEEDED", now, now);
+		run.setProjectId(3L);
+		run.setTargetType("Project");
+		run.setTargetId(3L);
+		run.setTaskType(taskType);
+		when(runs.findById(runId.toString())).thenReturn(Optional.of(run));
+		return run;
 	}
 
 	/** #266: a corpus run's findings are on its participants, so all of them are listed. */

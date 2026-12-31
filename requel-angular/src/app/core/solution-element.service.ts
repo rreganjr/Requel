@@ -23,6 +23,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { SolutionElementDto } from '../models/solution-element';
+import { ItemRef } from '../shared/entity-routes';
 
 /** #584: reads for the solution model; writes go through CommandService. */
 @Injectable({ providedIn: 'root' })
@@ -38,7 +39,7 @@ export class SolutionElementService {
     );
   }
 
-  async getElement(projectName: string, id: number): Promise<SolutionElementDto> {
+  async getElement(projectName: string, id: ItemRef): Promise<SolutionElementDto> {
     return firstValueFrom(
       this.http.get<SolutionElementDto>(
         `${environment.apiBaseUrl}/projects/${encodeURIComponent(projectName)}/solution-elements/${id}`

@@ -59,6 +59,13 @@ public class ConstraintViolationExceptionAdapter implements EntityExceptionAdapt
             return EntityException.uniquenessConflict(keyClash.getSQLException(),
                     "entity key clash: " + keyClash.getSQLException().getMessage());
         }
+        // #659: a foreign-key failure keeps the database's exception, so the retry can recognize it:
+        // another transaction may have saved the row in the way while this one was running.
+        if (original instanceof ConstraintViolationException foreignKey
+                && ForeignKeyFailures.isForeignKeyFailure(foreignKey)) {
+            return EntityException.uniquenessConflict(foreignKey.getSQLException(),
+                    foreignKey.getSQLException().getMessage());
+        }
         if (entityType == null && entity == null && original instanceof ConstraintViolationException cve) {
             SQLException sqle = cve.getSQLException();
             // SQLState class "23" is the integrity-constraint-violation family — uniqueness AND

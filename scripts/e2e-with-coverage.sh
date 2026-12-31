@@ -15,7 +15,7 @@
 # Prerequisites:
 #   • Docker + Docker Compose
 #   • Maven 3.6.3+ (mvn on PATH)
-#   • Node 22+ / npm (for Playwright)
+#   • Node 22.22.3+ / npm (for Playwright)
 #   • Project built at least once so compiled classes exist in target/:
 #       mvn -pl modules/requel-app -am package -DskipTests
 #   • monocart-reporter installed:

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check markdown links under doc/ (plus the two root documents, README.md and CLAUDE.md)
+# Check markdown links under doc/, in README.md, in every CLAUDE.md and in the Claude skills,
 # and report prose mentions of doc/ paths that do not resolve.
 #
 # Two passes, deliberately different:
@@ -32,7 +32,12 @@ from urllib.parse import unquote
 
 quiet = sys.argv[1] == '1'
 
-ROOT_DOCS = ['README.md', 'CLAUDE.md']
+# Outside doc/: the root README, every CLAUDE.md, and the skills. Asking git finds a new one
+# without a list to keep, and leaves out ignored drafts under tmp/.
+OTHER_DOCS = ['README.md'] + sorted(p for p in subprocess.run(
+    ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--',
+     '*CLAUDE.md', '.claude/skills/*.md'],
+    capture_output=True, text=True, check=True).stdout.split('\0') if p)
 ALLOW = 'scripts/doc-link-allow.tsv'
 
 fence = re.compile(r'^\s{0,3}(```|~~~)')
@@ -49,7 +54,7 @@ def files():
         for f in sorted(fn):
             if f.endswith('.md'):
                 yield os.path.join(dp, f)
-    for f in ROOT_DOCS:
+    for f in OTHER_DOCS:
         if os.path.exists(f):
             yield f
 

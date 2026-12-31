@@ -21,7 +21,9 @@
 package com.rreganjr.requel.service.baseline;
 
 import com.rreganjr.requel.project.Baseline;
+import com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand;
 import com.rreganjr.requel.service.api.dto.BaselineDto;
+import com.rreganjr.requel.service.api.dto.RestoreBaselineResultDto;
 
 /**
  * #500: {@link Baseline} to {@link BaselineDto}.
@@ -38,6 +40,18 @@ public final class BaselineDtos {
 		return new BaselineDto(baseline.getId(), baseline.getName(), baseline.getTrigger().name(),
 				baseline.getCreatedBy() != null ? baseline.getCreatedBy().getDisplayName() : null,
 				baseline.getDateCreated(), baseline.getContentFingerprint(),
-				baseline.getSizeBytes());
+				baseline.getSizeBytes(), baseline.getCreatedByName(),
+				baseline.getDateImported());
+	}
+
+	/** #610: what a restore over the project did. */
+	public static RestoreBaselineResultDto of(RestoreBaselineOverProjectCommand command) {
+		return new RestoreBaselineResultDto(command.getProject().getName(),
+				command.getPreRestoreBaseline().getId(), command.getRestoredCounts(),
+				command.getRestoreParts().stream().map(Enum::name).toList(),
+				command.getSkippedStakeholders(), command.getDroppedStakeholderLinks().stream()
+						.map(links -> new RestoreBaselineResultDto.DroppedLinksDto(
+								links.stakeholder(), links.goals()))
+						.toList());
 	}
 }

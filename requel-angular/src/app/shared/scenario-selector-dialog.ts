@@ -20,31 +20,24 @@
  */
 import { Component, EventEmitter, Input, OnChanges, Output, signal, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
-import { DialogModule } from 'primeng/dialog';
-import { TableModule } from 'primeng/table';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { SelectModule } from 'primeng/select';
+import { DialogModule } from '@openng/optimus-ui/dialog';
+import { TableModule } from '@openng/optimus-ui/table';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { ScenarioDto } from '../models/scenario';
 import { ScenarioService } from '../core/scenario.service';
 import { CommandService } from '../core/command.service';
 import { SubmitErrorComponent } from './app-submit-error';
 import { InlineErrorComponent } from './app-inline-error';
 import { notBlank } from './form-errors';
+import { SCENARIO_TYPE_OPTIONS } from './scenario-type';
 
 export interface ScenarioRef {
   id: number;
   name: string;
   scenarioType: string | null;
 }
-
-const SCENARIO_TYPE_OPTIONS = [
-  { label: 'Primary', value: 'Primary' },
-  { label: 'PreCondition', value: 'PreCondition' },
-  { label: 'Optional', value: 'Optional' },
-  { label: 'Alternative', value: 'Alternative' },
-  { label: 'Exception', value: 'Exception' },
-];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,7 +52,7 @@ const SCENARIO_TYPE_OPTIONS = [
       <!-- Inline new-scenario creation form -->
       @if (showCreateForm) {
         <div class="create-form" data-testid="scenario-selector-create-form" [formGroup]="createForm">
-          <h4>New Scenario</h4>
+          <h4 class="rq-item-name">New Scenario</h4>
           <app-submit-error [message]="createError()" testid="scenario-selector-create-error" />
           <div class="create-grid">
             <label for="newScenarioName">Name</label>
@@ -87,7 +80,7 @@ const SCENARIO_TYPE_OPTIONS = [
         <hr />
       }
 
-      <div class="dialog-toolbar">
+      <div class="dialog-toolbar rq-row">
         <input pInputText [(ngModel)]="searchText" placeholder="Search..."
                aria-label="Search scenarios"
                data-testid="scenario-selector-search"
@@ -122,12 +115,12 @@ const SCENARIO_TYPE_OPTIONS = [
     </p-dialog>
   `,
   styles: [`
-    .dialog-toolbar { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+    .dialog-toolbar { margin-bottom: 0.75rem; }
     .create-form { margin-bottom: 0.75rem; }
     .create-form h4 { margin: 0 0 0.75rem; }
     .create-grid { display: grid; grid-template-columns: 80px 1fr; gap: 0.5rem; align-items: center; }
     .create-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-    .create-error { color: var(--rq-field-error-fg); font-size: 0.85rem; margin-top: 0.5rem; }
+    .create-error { color: var(--rq-field-error-fg); font-size: var(--rq-text-helper-size); margin-top: 0.5rem; }
     hr { margin: 0.75rem 0; border: none; border-top: 1px solid var(--p-surface-200); }
   `]
 })

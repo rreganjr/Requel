@@ -33,11 +33,17 @@ import java.util.Objects;
  * @param clientId    optional identifier of the external client making the request (e.g.
  *                    {@code "claude-desktop"}, {@code "requel-cli"}), used for audit attribution
  *                    and per-client rate limiting. May be {@code null}.
+ * @param file        #649: a file to send with the command, for one that takes one, or {@code null}
  */
-public record GatewayRequest(String commandType, Object input, String clientId) {
+public record GatewayRequest(String commandType, Object input, String clientId, GatewayFile file) {
 
     public GatewayRequest {
         Objects.requireNonNull(commandType, "commandType");
+    }
+
+    /** Convenience for a request with no file. */
+    public GatewayRequest(String commandType, Object input, String clientId) {
+        this(commandType, input, clientId, null);
     }
 
     /** Convenience for a request with no client identity. */

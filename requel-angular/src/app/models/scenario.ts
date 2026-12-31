@@ -58,6 +58,11 @@ export interface StepDto extends ActorRoleDto {
   entityKey?: string | null;
 }
 
+/** #628: a scenario that uses a step, with the scenario's own type. */
+export interface ScenarioUseDto extends EntityReferenceDto {
+  scenarioType?: string | null;
+}
+
 /** #476: a plain step on its own page, with the scenarios that use it. */
 export interface StepDetailDto extends ActorRoleDto {
   id: number;
@@ -66,7 +71,7 @@ export interface StepDetailDto extends ActorRoleDto {
   text: string | null;
   scenarioType: string | null;
   createdBy: string | null;
-  usedIn: EntityReferenceDto[] | null;
+  usedIn: ScenarioUseDto[] | null;
   /** #468: how the name reads in each use case the step is in. */
   readsIn?: UseCaseReadingDto[] | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
@@ -94,15 +99,21 @@ export interface ScenarioDto extends ActorRoleDto {
   primaryOf?: EntityReferenceDto[] | null;
 }
 
+/**
+ * One entry in EditScenario's `steps`. #628: with a `stepId` and none of the content fields it only puts
+ * that step in its place; a content field that is left out stays as it is on the server.
+ */
 export interface EditStepInput {
   stepId: number | null;
-  name: string;
-  text: string | null;
-  scenarioTypeName: string | null;
   isScenario: boolean;
+  name?: string;
+  text?: string;
+  scenarioTypeName?: string;
   /** #468: PRIMARY_ACTOR, SYSTEM, NAMED (with actorName), or NONE to clear. */
   actorRole?: 'NONE' | ActorRole;
   actorName?: string;
+  /** #628: the shared step this new one takes the place of; the save is refused if it can't any more. */
+  copyOfStepId?: number;
 }
 
 /**
@@ -121,4 +132,6 @@ export interface StepSummaryDto extends ActorRoleDto {
   highestOpenSeverity?: string | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
   entityKey?: string | null;
+  /** #628: the names of the scenarios that use it, in order; `usedIn` counts them. */
+  usedInNames?: string[] | null;
 }

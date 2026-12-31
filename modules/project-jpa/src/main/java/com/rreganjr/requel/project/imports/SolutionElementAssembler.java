@@ -34,7 +34,6 @@ import com.rreganjr.requel.imports.ImportUnitOfWork;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.SolutionElementKind;
-import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.requel.project.impl.SolutionElementImpl;
 import com.rreganjr.requel.user.UserRepository;
 import com.rreganjr.requel.utils.jaxb.imports.SolutionElementImportXml;
@@ -97,18 +96,13 @@ public class SolutionElementAssembler {
                 name, xml.getText() == null ? "" : xml.getText(), kind, parent);
         element.setTechnology(StringUtils.hasText(xml.getTechnology()) ? xml.getTechnology().strip() : null);
         element.setExternal(xml.isExternal());
-        for (String termId : xml.getGlossaryTermRefs()) {
-            unitOfWork.resolve(GlossaryTermImpl.class, termId).ifPresent(term -> {
-                element.getGlossaryTerms().add(term);
-                term.getReferers().add(element);
-            });
-        }
-        ReviewImports.apply(element, xml.toReviewState(), unitOfWork, userRepository); // #501
         EntityKeyImports.apply(element, xml.getKey(), unitOfWork); // #542
+        ReviewImports.apply(element, xml.toReviewState(), unitOfWork, userRepository); // #501
         if (parent != null) {
             parent.getChildren().add(element);
         }
         project.getSolutionElements().add(element);
+        GlossaryTermImports.attach(element, xml.getGlossaryTermRefs(), unitOfWork);
         if (StringUtils.hasText(xml.getId())) {
             unitOfWork.register(SolutionElementImpl.class, xml.getId(), element);
             unitOfWork.register(SolutionElement.class, xml.getId(), element);

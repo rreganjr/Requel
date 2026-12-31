@@ -22,15 +22,12 @@ import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { UserPreferencesDto } from '../models/preferences';
+import { DEFAULT_PREFERENCES, UserPreferencesDto } from '../models/preferences';
 
 @Injectable({ providedIn: 'root' })
 export class PreferencesService {
 
-  readonly preferences = signal<UserPreferencesDto>({
-    sidebarProjectLimit: 10,
-    sidebarProjectStaleness: 'THREE_MONTHS'
-  });
+  readonly preferences = signal<UserPreferencesDto>(DEFAULT_PREFERENCES);
 
   private loaded = false;
 

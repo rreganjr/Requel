@@ -525,7 +525,198 @@ public class DomainOptionApplyIT extends AbstractIntegrationTestCase {
 		assertThat(goalNames(project)).isEmpty();
 	}
 
+	/** #645: listed relationship first and child before parent, and every one arrives. */
+	@Test
+	void anAnswerAddsElementsRelationshipsAndStakeholdersWhateverTheirOrder() throws Exception {
+		String key = loadModel();
+		Project project = createProject("model");
+		addDomain(project, key);
+		Long question = openIssue(project, "Who takes the card payments?");
+
+		resolve("admin", project, question, "The shop itself");
+
+		assertThat(jdbcTemplate.queryForList("SELECT CONCAT(p.name, '/', e.name) FROM solution_elements e"
+				+ " JOIN solution_elements p ON p.id = e.parent_id WHERE e.projectordomain_id = ? ORDER BY e.name",
+				String.class, project.getId()))
+				.containsExactly("Shop/Card Vault", "Card Vault/Token Service", "Shop/Web App");
+		assertThat(elementRelationships(project)).containsExactly("Web App > Token Service");
+		assertThat(jdbcTemplate.queryForList("SELECT name FROM stakeholders WHERE projectordomain_id = ?"
+				+ " AND user_id IS NULL ORDER BY name", String.class, project.getId()))
+				.containsExactly("Card Auditor", "Finance Team");
+		assertThat(resolved(question)).isTrue();
+		Long web = jdbcTemplate.queryForObject("SELECT id FROM solution_elements WHERE projectordomain_id = ?"
+				+ " AND name = 'Web App'", Long.class, project.getId());
+		assertThat(tagsOn("SolutionElement", web)).containsExactly("frontend");
+		Long tokens = jdbcTemplate.queryForObject("SELECT id FROM solution_elements WHERE projectordomain_id = ?"
+				+ " AND name = 'Token Service'", Long.class, project.getId());
+		assertThat(sources("SolutionElement", tokens)).singleElement()
+				.satisfies(link -> assertThat(link.getFragment()).isEqualTo("1/o-self"));
+	}
+
+	/** #645: an end that comes with another answer: refused whole until that answer is chosen. */
+	@Test
+	void aRelationshipWhoseEndTheProjectLacksRefusesTheWholeAnswerUntilItHasIt() throws Exception {
+		String key = loadModel();
+		Project project = createProject("model-end");
+		addDomain(project, key);
+		Long refunds = openIssue(project, "Are refunds automatic?");
+
+		assertThatThrownBy(() -> resolve("admin", project, refunds, "Yes")).isInstanceOf(GatewayException.class)
+				.hasMessageContaining("Payment Provider → Web App").hasMessageContaining("needs Payment Provider")
+				.satisfies(e -> assertThat(((GatewayException) e).getKind())
+						.isEqualTo(GatewayException.Kind.INVALID_INPUT));
+		assertThat(actorNames(project)).containsExactly("Customer"); // not the Carrier, copied before it
+		assertThat(resolved(refunds)).isFalse();
+
+		resolve("admin", project, openIssue(project, "Who takes the card payments?"), "A payment provider");
+		resolve("admin", project, refunds, "Yes");
+		assertThat(actorNames(project)).containsExactly("Carrier", "Customer");
+		assertThat(elementRelationships(project)).containsExactly("Payment Provider > Web App",
+				"Web App > Payment Provider");
+		assertThat(jdbcTemplate.queryForObject("SELECT is_external FROM solution_elements WHERE projectordomain_id = ?"
+				+ " AND name = 'Payment Provider'", Boolean.class, project.getId())).isTrue();
+	}
+
 	// ---- helpers --------------------------------------------------------------------------------
+
+	/** #645: each type an answer adds needs its own Edit; a stakeholder's is Stakeholder. */
+	@Test
+	void anAnswerNeedsEditOnEachModelTypeItAdds() throws Exception {
+		String key = "fixture-model-edit-" + ts;
+		// the refund answer adds a relationship and nothing else
+		loader.load(new String(DomainLoaderIT.rekey(DomainLoaderIT.read(DomainLoaderIT.MODEL_FIXTURE), key,
+				"Fixture Model Edit " + ts), java.nio.charset.StandardCharsets.UTF_8)
+				.replace("<ref id=\"a-carrier\"/>", "").getBytes(java.nio.charset.StandardCharsets.UTF_8), assistant());
+		Project project = createProject("model-edit");
+		addDomain(project, key);
+		Long payments = openIssue(project, "Who takes the card payments?");
+		Long refunds = openIssue(project, "Are refunds automatic?");
+		Class<?> stakeholder = com.rreganjr.requel.project.Stakeholder.class;
+		Class<?> element = com.rreganjr.requel.project.SolutionElement.class; // brings ModelRelationship
+
+		assertUnauthorized(userWith(project, "stake", stakeholder), project, payments, "The shop itself");
+		assertUnauthorized(userWith(project, "element", element), project, payments, "The shop itself");
+		assertUnauthorized(userWith(project, "stake2", stakeholder), project, refunds, "Yes");
+		assertThat(elementRelationships(project)).isEmpty();
+
+		resolve(userWith(project, "both", stakeholder, element), project, payments, "The shop itself");
+		assertThat(elementRelationships(project)).containsExactly("Web App > Token Service");
+	}
+
+	/**
+	 * #703: several questions of a domain have a "Yes", and each adds its own requirements. A "Yes"
+	 * that someone writes under an issue of their own was the first of those, and it merged them, so
+	 * choosing it on one question added what another one adds.
+	 */
+	@Test
+	void anAnswerSomeoneWritesIsNotTheOptionOfAQuestion() throws Exception {
+		String key = "two-questions-" + ts;
+		loader.load(("""
+				<domain xmlns="http://www.rreganjr.com/requel" key="%s" version="1">
+				  <name>Two questions %s</name>
+				  <goals>
+				    <goal id="g-online" revision="1"><name>Sell online</name></goal>
+				    <goal id="g-sunday" revision="1"><name>Open on Sunday</name></goal>
+				  </goals>
+				  <questions>
+				    <question severity="LOW"><text>Is it sold online?</text>
+				      <option id="o-online"><text>Yes</text><adds><ref id="g-online"/></adds></option>
+				      <option id="o-shop"><text>No</text></option>
+				    </question>
+				    <question severity="LOW"><text>Is it open on Sunday?</text>
+				      <option id="o-sunday"><text>Yes</text><adds><ref id="g-sunday"/></adds></option>
+				      <option id="o-week"><text>No</text></option>
+				    </question>
+				  </questions>
+				</domain>
+				""").formatted(key, ts).getBytes(java.nio.charset.StandardCharsets.UTF_8), assistant());
+		Project project = createProject("own-answer");
+		addDomain(project, key);
+		Long online = openIssue(project, "Is it sold online?");
+		Long sunday = openIssue(project, "Is it open on Sunday?");
+		Long yesOnline = positionId(online, "Yes");
+		Long yesSunday = positionId(sunday, "Yes");
+		createGoal(project, "Be worth it", "Each change pays for itself.");
+		Long own = writeIssue(project, "Is this worth it?");
+		Long other = writeIssue(project, "Is that worth it?");
+
+		Long mine = writeAnswer(project, own, null, "Yes");
+
+		assertThat(mine).isNotIn(yesOnline, yesSunday);
+		assertThat(jdbcTemplate.queryForObject("SELECT position_type FROM positions WHERE id = ?",
+				String.class, mine)).endsWith(".PositionImpl");
+		assertThat(positionId(online, "Yes")).isEqualTo(yesOnline);
+		assertThat(positionId(sunday, "Yes")).isEqualTo(yesSunday);
+		assertThat(writeAnswer(project, other, null, "Yes")).as("a written one is still shared")
+				.isEqualTo(mine);
+		assertThat(writeAnswer(project, sunday, null, "Yes")).as("the question has it already")
+				.isEqualTo(yesSunday);
+		Long maybe = writeAnswer(project, sunday, null, "Maybe");
+		assertThatThrownBy(() -> writeAnswer(project, sunday, maybe, "Yes"))
+				.as("two answers of one question can't read the same")
+				.hasStackTraceContaining("position " + yesSunday);
+
+		resolve("admin", project, sunday, "Yes");
+
+		assertThat(goalNames(project)).containsExactly("Be worth it", "Open on Sunday");
+	}
+
+	private Long writeIssue(Project project, String text) throws Exception {
+		return asUser("admin", () -> ((com.rreganjr.requel.service.api.dto.IssueDto) commandGateway
+				.execute(new GatewayRequest("EditIssue", Map.of("projectName", project.getName(),
+						"entityType", "Goal", "entityId", goalId(project, "Be worth it"), "text", text),
+						"apply-it")).result()).id());
+	}
+
+	private Long writeAnswer(Project project, Long issueId, Long positionId, String text)
+			throws GatewayException {
+		Map<String, Object> input = new HashMap<>(Map.of("projectName", project.getName(), "issueId",
+				issueId, "text", text));
+		if (positionId != null) {
+			input.put("positionId", positionId);
+		}
+		return asUser("admin", () -> ((com.rreganjr.requel.service.api.dto.PositionDto) commandGateway
+				.execute(new GatewayRequest("EditPosition", input, "apply-it")).result()).id());
+	}
+
+	private String userWith(Project project, String label, Class<?>... types) throws Exception {
+		String username = "model-" + label + "-" + ts;
+		createProjectUser(username);
+		Set<String> permissions = new java.util.HashSet<>();
+		permissions.add(StakeholderPermissionImpl.generatePermissionKey(Annotation.class,
+				StakeholderPermissionType.Edit));
+		for (Class<?> type : types) {
+			permissions.add(StakeholderPermissionImpl.generatePermissionKey(type, StakeholderPermissionType.Edit));
+		}
+		addStakeholder(project, username, permissions);
+		return username;
+	}
+
+	private void assertUnauthorized(String username, Project project, Long issueId, String answer) {
+		assertThatThrownBy(() -> resolve(username, project, issueId, answer)).as(username)
+				.isInstanceOf(GatewayException.class).satisfies(e -> assertThat(((GatewayException) e).getKind())
+						.isEqualTo(GatewayException.Kind.UNAUTHORIZED));
+		assertThat(resolved(issueId)).isFalse();
+	}
+
+	private String loadModel() throws Exception {
+		String key = "fixture-model-apply-" + ts;
+		loader.load(DomainLoaderIT.rekey(DomainLoaderIT.read(DomainLoaderIT.MODEL_FIXTURE), key,
+				"Fixture Model Apply " + ts), assistant());
+		return key;
+	}
+
+	private void addDomain(Project project, String key) throws GatewayException {
+		asUser("admin", () -> commandGateway.execute(new GatewayRequest("AddDomain",
+				Map.of("projectName", project.getName(), "domainKey", key), "apply-it")));
+	}
+
+	private List<String> elementRelationships(Project project) {
+		return jdbcTemplate.queryForList("SELECT CONCAT(f.name, ' > ', t.name) FROM model_relationships r"
+				+ " JOIN solution_elements f ON f.id = r.from_element_id JOIN solution_elements t"
+				+ " ON t.id = r.to_element_id WHERE r.projectordomain_id = ? ORDER BY f.name", String.class,
+				project.getId());
+	}
 
 	private interface Work<T> {
 		T run() throws Exception;

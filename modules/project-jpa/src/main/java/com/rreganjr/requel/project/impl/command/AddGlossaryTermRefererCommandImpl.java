@@ -89,6 +89,12 @@ public class AddGlossaryTermRefererCommandImpl extends AbstractEditProjectComman
 	 * {@code EditGlossaryTermCommandImpl}'s addReferers branch does. The collections are Sets,
 	 * so re-running an analysis pass that finds the same phrase again is a no-op rather than a
 	 * duplicate.
+	 *
+	 * <p>
+	 * #653: the term is managed, so its links are saved without a merge. A merge puts every item back
+	 * into the set, and Hibernate then deletes and inserts again the rows of those that come back as
+	 * another proxy, such as the end of a linked relationship. It can't delete one row of a
+	 * {@code @ManyToAny} set (#386), so the command failed.
 	 */
 	@Override
 	public void execute() {
@@ -97,7 +103,7 @@ public class AddGlossaryTermRefererCommandImpl extends AbstractEditProjectComman
 		ProjectOrDomainEntity entity = getProjectRepository().get(getReferer());
 		term.getReferers().add(entity);
 		entity.getGlossaryTerms().add(term);
-		setGlossaryTerm(getProjectRepository().merge(term));
+		setGlossaryTerm(term);
 	}
 
 	protected void validate() {

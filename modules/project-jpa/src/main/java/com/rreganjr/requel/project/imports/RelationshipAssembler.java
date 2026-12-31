@@ -35,7 +35,6 @@ import com.rreganjr.requel.project.ModelRelationshipEnds;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.impl.ActorImpl;
-import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.requel.project.impl.ModelRelationshipImpl;
 import com.rreganjr.requel.project.impl.SolutionElementImpl;
 import com.rreganjr.requel.project.impl.UseCaseImpl;
@@ -84,15 +83,10 @@ public class RelationshipAssembler {
                                 + " cites a use case the file doesn't have: " + useCaseId));
                 relationship.getUseCases().add(useCase);
             }
-            for (String termId : xml.getGlossaryTermRefs()) {
-                unitOfWork.resolve(GlossaryTermImpl.class, termId).ifPresent(term -> {
-                    relationship.getGlossaryTerms().add(term);
-                    term.getReferers().add(relationship);
-                });
-            }
-            ReviewImports.apply(relationship, xml.toReviewState(), unitOfWork, userRepository); // #501
             EntityKeyImports.apply(relationship, xml.getKey(), unitOfWork); // #542
+            ReviewImports.apply(relationship, xml.toReviewState(), unitOfWork, userRepository); // #501
             project.getModelRelationships().add(relationship);
+            GlossaryTermImports.attach(relationship, xml.getGlossaryTermRefs(), unitOfWork);
             if (StringUtils.hasText(xml.getId())) {
                 unitOfWork.register(ModelRelationshipImpl.class, xml.getId(), relationship);
                 unitOfWork.register(ModelRelationship.class, xml.getId(), relationship);

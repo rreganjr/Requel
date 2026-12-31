@@ -21,6 +21,7 @@ export default defineConfig({
   reporter: [
     ['html', { outputFolder: 'playwright-report' }],
     ['junit', { outputFile: './test-results/playwright.junit.xml' }],
+    ['./e2e/reporters/run-summary.ts'],
     [
       'monocart-reporter',
       {

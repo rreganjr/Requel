@@ -116,6 +116,8 @@ public class DevProjectResetController {
             cmd.setOrganizationName(orgName);
             cmd.setPassword(projectPassword);
             cmd.setRepassword(projectPassword);
+            // #701: a start without the dev profile flags the first password (#381).
+            cmd.setMustChangePassword(false);
             // Force roles back to exactly ProjectUserRole — userRoleNames
             // provided => userRolesProvided=true => existing roles are
             // replaced with this set (drift like SystemAdminUserRole is

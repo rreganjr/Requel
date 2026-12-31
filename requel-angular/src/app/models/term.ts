@@ -29,6 +29,8 @@ export interface GlossaryTermDto {
   createdBy: string | null;
   canonicalTermId: number | null;
   canonicalTermName: string | null;
+  /** #648: the preferred term's key, for the link to it. */
+  canonicalTermKey?: string | null;
   alternateTerms: EntityReferenceDto[] | null;
   referers: EntityReferenceDto[] | null;
   /**
@@ -36,10 +38,21 @@ export interface GlossaryTermDto {
    * (null in the list); empty when nothing does.
    */
   synonymUses?: SynonymUseDto[] | null;
+  /** #633: the linked items that use this term's own name; on the detail only, like the synonyms' uses. */
+  nameUses?: EntityReferenceDto[] | null;
   /** #501: the review status and approval. */
   review?: ReviewDto | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
   entityKey?: string | null;
+}
+
+/** #633: a term other terms are alternates of, or on its own; or another name for a preferred one. */
+export type TermType = 'preferred' | 'alternate';
+
+export const TERM_TYPE_LABELS: Record<TermType, string> = { preferred: 'Preferred term', alternate: 'Alternate name' };
+
+export function termTypeOf(term: Partial<Pick<GlossaryTermDto, 'canonicalTermId'>>): TermType {
+  return term.canonicalTermId == null ? 'preferred' : 'alternate';
 }
 
 /** #348: a synonym (an old name) and the referers that still use it. */

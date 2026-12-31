@@ -9,7 +9,7 @@
 # ./clear-open-retros.sh --apply. Restore with ./restore-points.sh <tsv>.
 #
 # Usage:
-#   ./backup-project.sh            # release 2.0
+#   ./backup-project.sh            # the root pom.xml's release
 #   ./backup-project.sh 2.1        # release 2.1
 #
 set -euo pipefail

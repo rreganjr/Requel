@@ -25,7 +25,6 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 
 import org.hibernate.annotations.Any;
 import org.hibernate.annotations.AnyDiscriminator;
@@ -224,8 +223,7 @@ public abstract class AbstractAnnotation implements Annotation, Serializable {
 	 * same text are still two annotations until they are saved (#607). Not mapped; property access
 	 * maps only the getters.
 	 */
-	private static final AtomicLong UNSAVED_ORDER = new AtomicLong();
-	private final transient long unsavedOrder = UNSAVED_ORDER.incrementAndGet();
+	private final transient long unsavedOrder = UnsavedOrder.next();
 
 	/**
 	 * By type, then text, so a set of annotations reads in a stable order. Two different
@@ -250,18 +248,7 @@ public abstract class AbstractAnnotation implements Annotation, Serializable {
 		if (compare != 0) {
 			return compare;
 		}
-		Long id = getId();
-		Long otherId = other.getId();
-		if (id != null && otherId != null) {
-			return id.compareTo(otherId);
-		}
-		if (id != null) {
-			return -1;
-		}
-		if (otherId != null) {
-			return 1;
-		}
-		return Long.compare(unsavedOrder, other.unsavedOrder);
+		return UnsavedOrder.compare(getId(), unsavedOrder, other.getId(), other.unsavedOrder);
 	}
 
 	private Integer tmpHashCode = null;

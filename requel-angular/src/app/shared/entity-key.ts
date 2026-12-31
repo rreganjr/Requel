@@ -19,7 +19,7 @@
  *
  */
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 
 /**
  * #542: an entity's key, such as `GO-7Q2K9M`, the way a commit, test or task cites it, with a
@@ -36,7 +36,7 @@ import { ButtonModule } from 'primeng/button';
       <p-button icon="pi pi-copy" [text]="true" [rounded]="true" size="small" severity="secondary"
                 [ariaLabel]="'Copy key ' + key()" [attr.data-testid]="testid() + '-copy'"
                 (onClick)="copy()" />
-      <span class="entity-key__status" aria-live="polite" [attr.data-testid]="testid() + '-status'">
+      <span class="rq-caption" aria-live="polite" [attr.data-testid]="testid() + '-status'">
         {{ copied() ? 'Copied' : '' }}
       </span>
     </span>
@@ -51,7 +51,6 @@ import { ButtonModule } from 'primeng/button';
       background: var(--p-surface-100);
       color: var(--p-text-color);
     }
-    .entity-key__status { font-size: var(--rq-font-size-xs); color: var(--rq-text-muted-color); }
   `],
 })
 export class EntityKeyComponent {

@@ -181,7 +181,7 @@ public class ProvenanceCommandRegistrar {
 							ProvenanceQueryService.toSourceDto(link.getSource()),
 							link.getRelation().name(), link.getTargetType(), link.getTargetId(),
 							null, link.getFragment(), link.getIngestedAt(),
-							link.isNotInLatestSource(), false);
+							link.isNotInLatestSource(), false, null);
 				});
 
 		registry.register("UnlinkSource", UnlinkSourceInput.class,

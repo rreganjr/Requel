@@ -26,7 +26,7 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
  * async load is in flight — so editors show the shape of the form instead of a
  * blank surface or stale data.
  *
- * Scope: this is the *editor* loading affordance. List pages keep PrimeNG's own
+ * Scope: this is the *editor* loading affordance. List pages keep Optimus UI's own
  * `p-table [loading]` overlay, which already covers the tabular case.
  *
  * Accessibility: the skeleton bars are decorative (`aria-hidden`); the readable
@@ -50,7 +50,7 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
   template: `
     <div class="loading-state" [attr.data-testid]="testid">
       <span class="rq-visually-hidden" role="status" aria-live="polite">{{ label }}</span>
-      <div class="skeleton" aria-hidden="true">
+      <div class="skeleton rq-stack rq-gap-3" aria-hidden="true">
         @for (w of barWidths(); track $index) {
           <div class="skeleton-bar" [style.width]="w"></div>
         }
@@ -59,7 +59,6 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
   `,
   styles: [`
     :host { display: block; }
-    .skeleton { display: flex; flex-direction: column; gap: var(--rq-space-3); }
     .skeleton-bar {
       height: 1rem;
       border-radius: var(--rq-skeleton-radius);

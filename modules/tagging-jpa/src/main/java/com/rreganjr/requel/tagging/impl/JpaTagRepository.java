@@ -118,6 +118,47 @@ public class JpaTagRepository extends AbstractJpaRepository implements TagReposi
 		return tags;
 	}
 
+	/** How many ids go in one statement. */
+	private static final int ID_BATCH = 500;
+
+	@Override
+	public java.util.Map<Long, List<Tag>> findTagsOnEntities(String taggableType,
+			java.util.Collection<Long> taggableIds) {
+		java.util.Map<Long, List<Tag>> tagsById = new java.util.HashMap<>();
+		List<Long> ids = List.copyOf(taggableIds);
+		for (int from = 0; from < ids.size(); from += ID_BATCH) {
+			@SuppressWarnings("unchecked")
+			List<Object[]> rows = getEntityManager()
+					.createNativeQuery("select taggable_id, tag_id from tag_taggable "
+							+ "where taggable_type = :taggableType and taggable_id in (:taggableIds)")
+					.setParameter("taggableType", taggableType)
+					.setParameter("taggableIds", ids.subList(from, Math.min(from + ID_BATCH, ids.size())))
+					.getResultList();
+			for (Object[] row : rows) {
+				Tag tag = getEntityManager().find(TagImpl.class, ((Number) row[1]).longValue());
+				if (tag != null) {
+					tagsById.computeIfAbsent(((Number) row[0]).longValue(), id -> new ArrayList<>())
+							.add(tag);
+				}
+			}
+		}
+		return tagsById;
+	}
+
+	@Override
+	public void removeTagsFromEntities(String taggableType,
+			java.util.Collection<Long> taggableIds) {
+		List<Long> ids = List.copyOf(taggableIds);
+		for (int from = 0; from < ids.size(); from += ID_BATCH) {
+			getEntityManager().createNativeQuery("delete from tag_taggable "
+					+ "where taggable_type = :taggableType and taggable_id in (:taggableIds)")
+					.setParameter("taggableType", taggableType)
+					.setParameter("taggableIds",
+							ids.subList(from, Math.min(from + ID_BATCH, ids.size())))
+					.executeUpdate();
+		}
+	}
+
 	@Override
 	public List<Long> findTaggedIds(Long tagId, String taggableType) {
 		if (tagId == null) {

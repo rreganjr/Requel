@@ -52,7 +52,7 @@ test.describe('Stakeholder editor for a non-admin with Stakeholder Edit (#390)',
   test('editing a stakeholder: no load error, and the grantable boxes stay enabled after Save',
     async ({ projectContext }) => {
       const page = await projectContext.newPage();
-      await page.goto(`/projects/${encodeURIComponent(PROJECT_NAME)}/stakeholders/${otherId}`);
+      await page.goto(`/projects/${encodeURIComponent(PROJECT_NAME)}/stakeholders/${otherId}?tab=access`);
       const goalEdit = page.locator(`[id="perm-${GOAL_EDIT}"]`);
       const storyEdit = page.locator(`[id="perm-${STORY_EDIT}"]`);
       await expect(goalEdit).toBeEnabled();
@@ -60,8 +60,8 @@ test.describe('Stakeholder editor for a non-admin with Stakeholder Edit (#390)',
       await expect(page.getByText('Failed to load users.')).toHaveCount(0);
 
       await goalEdit.check();
-      await page.getByTestId('stakeholder-save').click();
-      await expect(page.getByText('Stakeholder saved.')).toBeVisible();
+      await page.getByTestId('stakeholder-save-access').click();
+      await expect(page.getByText('Project access saved.')).toBeVisible();
 
       await expect(goalEdit).toBeEnabled();
       await expect(goalEdit).toBeChecked();

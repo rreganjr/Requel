@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { GoalEditorComponent } from './goal-editor';
 import { GoalService } from '../../core/goal.service';
 import { TagService } from '../../core/tag.service';
@@ -13,25 +13,30 @@ import { getOpenDialog, expectNoAxeViolations } from '../../shared/testing/a11y'
 
 const MOCK_GOAL = {
   id: 10, version: 0, name: 'Improve UX', text: 'Make it great.',
-  relationsFromThisGoal: [], relationsToThisGoal: [], referencedBy: [],
+  relationsFromThisGoal: [{ id: 1, version: 0, goalId: 11, goalName: 'Ship it', relationType: 'Refines' }],
+  relationsToThisGoal: [], referencedBy: [{ entityType: 'Story', id: 3, name: 'Tap without cash' }],
 };
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('GoalEditorComponent — relation-type dialog accessibility', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let canEdit: ReturnType<typeof vi.fn>;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let fixture: any;
   let comp: GoalEditorComponent;
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', goalId: '10' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
+    canEdit = vi.fn().mockReturnValue(true);
 
     TestBed.configureTestingModule({
       imports: [GoalEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: GoalService, useValue: { getGoal: vi.fn().mockResolvedValue(MOCK_GOAL), getRelationTypes: vi.fn().mockResolvedValue([]) } },
         { provide: TagService, useValue: {
             getTagsOnEntity: vi.fn().mockResolvedValue([]),
@@ -43,7 +48,7 @@ describe('GoalEditorComponent — relation-type dialog accessibility', () => {
         { provide: ProjectService, useValue: { notifyTreeChanged: vi.fn() } },
         { provide: PermissionService, useValue: {
             loadForProject: vi.fn().mockResolvedValue(undefined),
-            canEdit: vi.fn().mockReturnValue(true),
+            canEdit,
             canDelete: vi.fn().mockReturnValue(true),
           } },
         { provide: EventStreamService, useValue: {
@@ -65,8 +70,9 @@ describe('GoalEditorComponent — relation-type dialog accessibility', () => {
     expect(getOpenDialog()).toBeNull();
   });
 
-  /** Render an existing goal, then open the relation-type dialog. */
+  /** Render an existing goal at its Related goals, then open the relation-type dialog. */
   async function openRelationDialog(): Promise<void> {
+    queryParamMap$.next(convertToParamMap({ tab: 'related' }));
     fixture.detectChanges();
     await flush();
     fixture.detectChanges();
@@ -101,7 +107,7 @@ describe('GoalEditorComponent — relation-type dialog accessibility', () => {
 
     // onRelationDialogHide runs on every close path (Add, Cancel, Escape, mask). The opener is
     // programmatic (after the entity selector), so we restore focus explicitly rather than
-    // relying on PrimeNG's last-focused-element default.
+    // relying on Optimus UI's last-focused-element default.
     comp.onRelationDialogHide();
     expect(document.activeElement).toBe(addBtn);
     expect(comp.pendingRelationGoal()).toBeNull();
@@ -126,7 +132,7 @@ describe('GoalEditorComponent — relation-type dialog accessibility', () => {
     }
 
     /**
-     * `p-confirmdialog` is excluded: PrimeNG marks its host `role="alertdialog"` even
+     * `p-confirmdialog` is excluded: Optimus UI marks its host `role="alertdialog"` even
      * when nothing is showing, so axe reports an unnamed dialog on every page that
      * mounts one. Pre-existing and not specific to these forms — see the note on
      * `expectNoAxeViolations` and #139.
@@ -135,6 +141,19 @@ describe('GoalEditorComponent — relation-type dialog accessibility', () => {
 
     it('has no axe-core violations on the edit form', async () => {
       await expectNoAxeViolations(await renderEdit(), EXCLUDE);
+    });
+
+    it.each([
+      ['the text of someone who cannot edit', false, 'goal'],
+      ['Related goals', true, 'related'],
+      ['Traceability', true, 'traceability'],
+      ['Traceability, to read', false, 'traceability'],
+    ])('has no axe-core violations on %s (#627)', async (_page, editor, tab) => {
+      canEdit.mockReturnValue(editor);
+      queryParamMap$.next(convertToParamMap({ tab }));
+      const el = await renderEdit();
+      expect(el.querySelector(`[data-testid="goal-editor-panel-${tab}"]`)).not.toBeNull();
+      await expectNoAxeViolations(el, EXCLUDE);
     });
 
     it('has no axe-core violations on the create wizard', async () => {

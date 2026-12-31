@@ -35,10 +35,15 @@ public interface DomainApplier {
 	 * as choosing an option does), raise its first questions, and record it. The version the
 	 * project has already changes nothing; an earlier one is brought up to the loaded one.
 	 *
+	 * @param expectedVersion
+	 *            the version the user reviewed, or null to add whichever version is loaded (#644)
 	 * @throws IllegalArgumentException
 	 *             when no domain has the key, or it is hidden
+	 * @throws DomainVersionChangedException
+	 *             when the loaded version isn't {@code expectedVersion}
 	 */
-	DomainAddResult add(Project project, String domainKey, User by) throws Exception;
+	DomainAddResult add(Project project, String domainKey, Integer expectedVersion, User by)
+			throws Exception;
 
 	/**
 	 * The entity types adding the domain may create, for an authorization check made before it

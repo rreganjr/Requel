@@ -21,6 +21,7 @@
 package com.rreganjr.requel.project.impl.repository.jpa;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -53,6 +54,7 @@ import com.rreganjr.platform.exception.NoSuchEntityException;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.NoSuchPositionException;
 import com.rreganjr.requel.project.Actor;
+import com.rreganjr.requel.project.ActorUse;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.NonUserStakeholder;
@@ -231,11 +233,55 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 	}
 
 	@Override
-	public Set<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission) {
-		Query query = getEntityManager().createQuery(
-				"select s from UserStakeholderImpl s where :permission member of s.stakeholderPermissions");
-		query.setParameter("permission", permission);
-		return new HashSet<UserStakeholder>(query.getResultList());
+	public List<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission) {
+		return getEntityManager().createQuery(
+				"select s from UserStakeholderImpl s where :permission member of s.stakeholderPermissions"
+						+ " order by s.id", UserStakeholder.class)
+				.setParameter("permission", permission).getResultList();
+	}
+
+	@Override
+	public java.util.Map<Long, Integer> countGoalsByStakeholder(ProjectOrDomain projectOrDomain) {
+		java.util.Map<Long, Integer> counts = new java.util.HashMap<>();
+		getEntityManager().createQuery("select s.id, count(distinct g.id) from AbstractStakeholder s"
+				+ " join s.goals g where s.projectOrDomain = :projectOrDomain group by s.id", Object[].class)
+				.setParameter("projectOrDomain", projectOrDomain).getResultList()
+				.forEach(row -> counts.put((Long) row[0], ((Long) row[1]).intValue()));
+		return counts;
+	}
+
+	@Override
+	public List<ActorUse> findActorUses(ProjectOrDomain projectOrDomain, Actor actor) {
+		List<ActorUse> uses = new java.util.ArrayList<>();
+		uses.addAll(findActorUses(projectOrDomain, actor, "UseCaseImpl", ActorUse.USE_CASE));
+		uses.addAll(findActorUses(projectOrDomain, actor, "StoryImpl", ActorUse.STORY));
+		return uses;
+	}
+
+	private java.util.Collection<ActorUse> findActorUses(ProjectOrDomain projectOrDomain, Actor actor,
+			String entity, String entityType) {
+		record Use(Long actorId, Long itemId) {
+		}
+		java.util.Map<Use, ActorUse> uses = new java.util.LinkedHashMap<>();
+		for (String association : List.of("primaryActor", "actors")) {
+			boolean primary = association.equals("primaryActor");
+			jakarta.persistence.TypedQuery<Object[]> query = getEntityManager().createQuery(
+					"select a.id, i.id, i.name, i.entityKey from " + entity + " i join i." + association
+							+ " a where i.projectOrDomain = :projectOrDomain"
+							+ (actor == null ? "" : " and a.id = :actorId"), Object[].class)
+					.setParameter("projectOrDomain", projectOrDomain);
+			if (actor != null) {
+				query.setParameter("actorId", actor.getId());
+			}
+			for (Object[] row : query.getResultList()) {
+				ActorUse use = new ActorUse((Long) row[0], entityType, (Long) row[1], (String) row[2],
+						(String) row[3], primary, !primary);
+				uses.merge(new Use(use.actorId(), use.id()), use, (one, other) -> new ActorUse(
+						one.actorId(), entityType, one.id(), one.name(), one.entityKey(), true, true));
+			}
+		}
+		return uses.values().stream().sorted(java.util.Comparator.comparing(ActorUse::name,
+				String.CASE_INSENSITIVE_ORDER).thenComparing(ActorUse::id)).toList();
 	}
 
 	@Override
@@ -251,6 +297,65 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 	}
 
 	@Override
+	public boolean lockProject(Long projectId) {
+		return !getEntityManager().createNativeQuery("SELECT id FROM pods WHERE id = :id FOR UPDATE")
+				.setParameter("id", projectId).getResultList().isEmpty();
+	}
+
+	/** How many ids go in one statement. */
+	private static final int ID_BATCH = 500;
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public void deletePlainSteps(ProjectOrDomain projectOrDomain) {
+		try {
+			// The whole of every list, not just the plain steps' places: a list that keeps a
+			// sub-scenario at its old position would load with gaps where the steps were.
+			getEntityManager().flush();
+			getEntityManager().createNativeQuery("DELETE FROM scenario_steps WHERE scenario_id IN"
+					+ " (SELECT id FROM scenarios WHERE projectordomain_id = :projectId)")
+					.setParameter("projectId", projectOrDomain.getId()).executeUpdate();
+			List<Long> all = getEntityManager().createQuery("select step.id from StepImpl step"
+					+ " where step.projectOrDomain = :projectOrDomain and type(step) = StepImpl")
+					.setParameter("projectOrDomain", projectOrDomain).getResultList();
+			for (int from = 0; from < all.size(); from += ID_BATCH) {
+				List<Long> ids = all.subList(from, Math.min(from + ID_BATCH, all.size()));
+				getEntityManager().createNativeQuery("DELETE FROM scenario_steps WHERE step_id IN (:ids)")
+						.setParameter("ids", ids).executeUpdate();
+				getEntityManager().createNativeQuery("DELETE FROM terms_referers"
+						+ " WHERE referer_type = :type AND referer_id IN (:ids)")
+						.setParameter("type", Step.class.getName()).setParameter("ids", ids)
+						.executeUpdate();
+				// HQL, which also clears the steps' own join tables.
+				getEntityManager().createQuery("delete from StepImpl step where step.id in (:ids)")
+						.setParameter("ids", ids).executeUpdate();
+			}
+		} catch (Exception e) {
+			throw convertException(e, Step.class, null, EntityExceptionActionType.Deleting);
+		}
+	}
+
+	@Override
+	public void restoreCreationDates(
+			java.util.Map<Class<?>, java.util.Map<java.util.Date, List<Long>>> idsByDate) {
+		try {
+			getEntityManager().flush();
+			idsByDate.forEach((type, dates) -> dates.forEach((date, all) -> {
+				for (int from = 0; from < all.size(); from += ID_BATCH) {
+					getEntityManager().createQuery("update " + type.getName()
+							+ " e set e.dateCreated = :date where e.id in (:ids)")
+							.setFlushMode(jakarta.persistence.FlushModeType.COMMIT)
+							.setParameter("date", date, jakarta.persistence.TemporalType.TIMESTAMP)
+							.setParameter("ids", all.subList(from, Math.min(from + ID_BATCH, all.size())))
+							.executeUpdate();
+				}
+			}));
+		} catch (Exception e) {
+			throw convertException(e, null, null, EntityExceptionActionType.Updating);
+		}
+	}
+
+	@Override
 	public boolean isStepUsedByAnotherScenario(Step step, Scenario except) {
 		try {
 			Query query = getEntityManager().createQuery(
@@ -260,6 +365,46 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 			return ((Number) query.getSingleResult()).longValue() > 0;
 		} catch (Exception e) {
 			throw convertException(e, Step.class, null, EntityExceptionActionType.Reading);
+		}
+	}
+
+	@Override
+	public java.util.Map<Long, Set<Long>> findUsingScenarioIds(java.util.Collection<Long> stepIds) {
+		java.util.Map<Long, Set<Long>> users = new java.util.HashMap<>();
+		if (stepIds.isEmpty()) {
+			return users;
+		}
+		try {
+			for (Object[] row : getEntityManager().createQuery("select step.id, scenario.id"
+					+ " from ScenarioImpl scenario join scenario.steps step where step.id in (:ids)", Object[].class)
+					.setParameter("ids", stepIds).getResultList()) {
+				users.computeIfAbsent((Long) row[0], id -> new HashSet<>()).add((Long) row[1]);
+			}
+			return users;
+		} catch (Exception e) {
+			throw convertException(e, Step.class, null, EntityExceptionActionType.Reading);
+		}
+	}
+
+	@Override
+	public Set<Long> findScenarioIdsUsedByUseCasesOrStories(java.util.Collection<Long> scenarioIds) {
+		Set<Long> used = new HashSet<>();
+		if (scenarioIds.isEmpty()) {
+			return used;
+		}
+		try {
+			for (String query : List.of(
+					"select usecase.scenario.id from UseCaseImpl usecase where usecase.scenario.id in (:ids)",
+					"select scenario.id from UseCaseImpl usecase join usecase.additionalScenarios scenario"
+							+ " where scenario.id in (:ids)",
+					"select scenario.id from StoryImpl story join story.scenarios scenario"
+							+ " where scenario.id in (:ids)")) {
+				used.addAll(getEntityManager().createQuery(query, Long.class).setParameter("ids", scenarioIds)
+						.getResultList());
+			}
+			return used;
+		} catch (Exception e) {
+			throw convertException(e, Scenario.class, null, EntityExceptionActionType.Reading);
 		}
 	}
 

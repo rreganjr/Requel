@@ -1,10 +1,12 @@
 # Domains: the file format
 
 A **domain** is a starter for a kind of project, such as a web shop: the goals, actors, stories,
-use cases and glossary terms most projects of that kind need, and questions whose answers each add
-more of them. Domains are written as XML files and loaded into Requel; in the app they are
-browse-only (Domains, in the sidebar). This guide is enough to write one, by hand or with an AI,
-without reading the code.
+use cases and glossary terms most projects of that kind need, the solution they usually have and the
+people it concerns, and questions whose answers each add more of them. Domains are written as XML
+files and loaded into Requel. Everyone can browse the loaded ones in the app (Domains, in the
+sidebar), and a system administrator can change one there and publish it as its next version (see
+"Editing a domain in the app"). This guide is enough to write a file, by hand or with an AI, without
+reading the code.
 
 The schema is [`doc/samples/domain.xsd`](../samples/domain.xsd), published at
 `https://rreganjr.github.io/Requel/integration/2.1/domain.xsd`. It includes `project.xsd` and
@@ -17,8 +19,9 @@ a project export.
 2. Check it: `requel domain validate my-domain.xml` (offline; no server or login).
 3. Load it: a system administrator runs `requel domain load my-domain.xml`, or puts it in
    `domains/` on the server's classpath to load at startup.
-4. To change it, raise its version and load it again: the new version replaces the old.
-5. Use it: check it in the New project wizard, or **Add domain** on a project's overview
+4. To change it, raise its version and load it again: the new version replaces the old. Or edit it in
+   the app and publish.
+5. Use it: start from it in the New project wizard, or **Add a domain** on a project's overview
    (`AddDomain`).
 
 ## The parts of a domain
@@ -28,6 +31,7 @@ a project export.
   question").
 - **Options:** the answers to a question. Each lists the entities it **adds** (its bundle) and the
   follow-on questions it raises. An entity can be in more than one option's bundle.
+- **Open text:** a question can be answered in writing instead of with an option (2.3).
 - **Constraints:** a goal tagged `constraint`. There is no separate constraint element.
 
 ## The format, element by element
@@ -53,6 +57,9 @@ The root. Its children come in this order, and all but `name` are optional.
 | `<stories>` | `<story>` elements. |
 | `<scenarios>` | `<step>` and `<scenario>` elements; a scenario lists its steps. |
 | `<usecases>` | `<usecase>` elements. |
+| `<stakeholders>` | `<nonuser-stakeholder>` elements: people and organizations without an account. (2.3) |
+| `<solutionElements>` | `<solutionElement>` elements for the systems, each with what is in it nested. (2.3) |
+| `<relationships>` | `<relationship>` elements between actors and solution elements. (2.3) |
 | `<tags>` | `<tagAssignment>` elements, for the constraint tag and any other tags. |
 | `<questions>` | The top-level `<question>` elements. |
 
@@ -71,11 +78,46 @@ By type:
 |---|---|
 | `<term>` | A glossary term. `canonicalTerm="ID"` makes it a synonym of another term. |
 | `<goal>` | A goal. Tag it `constraint` to make it a constraint. `<goalRelations>` (after `<name>`) holds a `<goalRelation relationType="Refines" toGoal="ID"/>` for each relation from it (`Supports`, `Conflicts`, `Refines` and the rest, as in a project file). A relation reaches a project once it has both goals, whichever arrived first. |
-| `<actor>` | An actor. |
+| `<actor>` | An actor. `kind="SYSTEM"` makes it another system or organization, such as a payment provider, which the C4 views draw as an external software system; `kind="PERSON"` or no `kind` is a person. (#611) |
 | `<story>` | `storyType="Success"` or `"Exception"`. `<actors><actorRef>ID</actorRef></actors>` lists its actors (before `<name>`). |
 | `<step>` | A step, in `<scenarios>`, with `scenarioType="Primary"` (or `PreCondition`, `Optional`, `Alternative`, `Exception`). It is only used through a scenario. |
 | `<scenario>` | A scenario: `<name>`, then `<steps>` with a `<stepRef>ID</stepRef>` per step, in order. |
 | `<usecase>` | A use case: `<text>`, `<name>`, then `<primaryActorRef>ID</primaryActorRef>` (required) and `<scenarioRef>ID</scenarioRef>`. |
+| `<nonuser-stakeholder>` | Someone with an interest in the project who has no account. Unlike the others, `<name>` (required) comes before `<text>`. `<goals><goalRef>ID</goalRef></goals>`, before the name, links it to goals. Adding one never creates a user or grants a permission; a domain can't hold a user. No two share a name. |
+| `<solutionElement>` | A part of the solution. `kind` is `SYSTEM`, `CONTAINER` (in a system), `COMPONENT` (in a container) or `MODULE` (in a component or a module); what is in an element is written inside it, after its `<name>` and `<technology>`. `external="true"` marks a system someone else runs. No two elements in the same place share a name. |
+| `<relationship>` | An arrow: `from` and `to` are the ids of an actor or solution element each, not two actors, and not an element and one inside it. `<text>` says what it does ("Sends the payment to"), `<technology>` how, and `<useCases><useCaseRef>ID</useCaseRef></useCases>` which use cases it realizes: a use case the project doesn't have when the relationship is added is left out. It has no name, and there is one per direction. One that no answer adds needs both its ends to be in no answer either. |
+
+For example, a payment provider and the shop's side of it:
+
+```xml
+<stakeholders>
+    <nonuser-stakeholder id="st-finance" revision="1">
+        <name>Finance Team</name>
+        <text>Reconciles the payments.</text>
+    </nonuser-stakeholder>
+</stakeholders>
+<solutionElements>
+    <solutionElement id="e-shop" kind="SYSTEM" revision="1">
+        <name>Shop</name>
+        <solutionElement id="e-web" kind="CONTAINER" revision="1">
+            <text>What customers use.</text>
+            <name>Web App</name>
+            <technology>Angular</technology>
+        </solutionElement>
+    </solutionElement>
+    <solutionElement id="e-provider" kind="SYSTEM" external="true" revision="1">
+        <name>Payment Provider</name>
+    </solutionElement>
+</solutionElements>
+<relationships>
+    <relationship id="r-pay" from="e-web" to="e-provider" revision="1">
+        <text>Sends the payment to</text>
+        <technology>HTTPS</technology>
+    </relationship>
+</relationships>
+```
+
+An answer that brings the provider lists both `e-provider` and `r-pay` in its `<adds>`, in any order.
 
 A `createdBy`, `key` or review attribute on an entity is ignored: a domain's entities get their own
 keys and start as drafts.
@@ -83,7 +125,8 @@ keys and start as drafts.
 ### `<tags>`
 
 `<tagAssignment entityType="Goal" entityRef="ID" token="constraint"/>` tags an entity.
-`entityType` is `Goal`, `Actor`, `Story`, `UseCase` or `Scenario`; `token` is a tag such as
+`entityType` is `Goal`, `Actor`, `Story`, `UseCase`, `Scenario`, `NonUserStakeholder`, `SolutionElement` or
+`ModelRelationship`; `token` is a tag such as
 `constraint` or `category:value`.
 
 ### `<question>`
@@ -91,8 +134,28 @@ keys and start as drafts.
 | Part | Meaning |
 |---|---|
 | `severity` attribute | `LOW`, `MEDIUM` or `HIGH`: the severity of the issue it becomes. |
+| `id` attribute (optional) | Names the question across versions, as an option's `id` names it: unique in the file, and at most 100 characters. The app's editor gives every question one. (#646) |
 | `<text>` | The question. |
 | `<option>` (one or more) | The answers. |
+| `<openText>` instead of options (2.3) | The question is answered in writing. The `id` is then required: it is what projects know the question by. |
+
+### `<openText>`
+
+The answer is always kept with the question in the project. With `fills` it can also fill a field of
+a project item, which whoever answers sees before it is added:
+
+| Part | Meaning |
+|---|---|
+| `fills` attribute (optional) | `STAKEHOLDER_NAME`: the answer is the name of a stakeholder without an account. There are no other values yet. |
+
+```xml
+<question id="q-refunds" severity="MEDIUM">
+    <text>Who approves refunds?</text>
+    <openText fills="STAKEHOLDER_NAME"/>
+</question>
+```
+
+It raises no follow-on questions, but an option can raise it as one.
 
 ### `<option>`
 
@@ -100,7 +163,7 @@ keys and start as drafts.
 |---|---|
 | `id` attribute (optional) | Names the option across versions: unique in the file, and not an entity's id. A question raised from version 1 can still be answered after version 2 loads when an option there has the same `id` (#515). Without one, the option is named by its place in the file, and a later version must keep that place and the question's and the option's text. Give options ids. |
 | `<text>` | The answer. |
-| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario or term. Not a step: add its scenario, which brings its steps. List a use case's scenario with it: the use case brings its scenario when it is copied, but a scenario no option lists is in the base set. |
+| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario, term, stakeholder, solution element or relationship. Not a step: add its scenario, which brings its steps. A solution element brings the ones it sits in, but not the ones inside it: list those too. A relationship brings neither end: list any end the project won't already have. List a use case's scenario with it: the use case brings its scenario when it is copied, but a scenario no option lists is in the base set. |
 | `<question>` (any number) | The follow-on questions this answer raises, written here, inside it. |
 
 Because a follow-on question is written inside the option that raises it, the questions form a
@@ -152,7 +215,7 @@ scenario.
             <text>Someone who buys from the shop.</text>
             <name>Customer</name>
         </actor>
-        <actor id="a-provider" revision="1">
+        <actor id="a-provider" revision="1" kind="SYSTEM">
             <text>The company that takes the card payments.</text>
             <name>Payment Provider</name>
         </actor>
@@ -256,12 +319,22 @@ applies, without a server, and prints `FILE:LINE: message` for each problem (exi
 | Check | Message, in short |
 |---|---|
 | The schema | The parser's message, e.g. a missing `revision`, a severity that isn't `LOW`, `MEDIUM` or `HIGH`, or elements out of order. |
-| A ref to an id the file doesn't have | `the option "…" adds 'ID', which no goal, actor, story, use case, scenario or glossary term in the file has` (at the ref) |
+| A ref to an id the file doesn't have | `the option "…" adds 'ID', which no goal, actor, story, use case, scenario, glossary term, stakeholder, solution element or relationship in the file has` (at the ref) |
+| A relationship with an end the file doesn't have, or that is a goal, say | `the relationship 'ID' has the end 'ID', which no actor or solution element in the file has` |
+| A relationship in the base set with an end an answer adds | `the relationship 'ID' is in the base set, but an answer adds its end 'ID'; …` |
+| A relationship between two actors, an element and itself or one inside it, or a second one in the same direction | `the relationship 'ID' joins two actors`, `… to itself`, `… one of which is inside the other`, `… there is one per direction` |
+| A solution element in the wrong place, with a name beside it already, or external but not a system | `the solution element "…" is a CONTAINER, which sits in a SYSTEM` and the like |
+| An entity with no name (a relationship has none to give) | `the stakeholder 'ID' has no name` |
+| Two entities of one type with the same name, whatever its case; a step and a scenario count as one type | `there is already a stakeholder named "…" in the domain` |
+| A `<technology>` over 255 characters | `the solution element "…": its technology is longer than 255 characters` |
 | A ref to a step | `the option "…" adds the step 'ID'; add its scenario instead` |
 | A ref to an option's `id` | `the option "…" adds the option 'ID'` |
 | A use case with no primary actor | `the use case 'ID' has no primaryActorRef` |
 | A step with a named actor that its use case doesn't have | `the step 'ID' names the actor 'ID', which the use case 'ID' … neither has as its primary actor nor lists in its actors` (at the step's `actorRef`). A step whose `actorRole` is `NAMED` must name the primary actor or one of the `<actors>` of every use case that reaches its scenario; otherwise a project started from the domain gets an "actor … is not associated to the use case" issue on the step. (#609) |
-| A question with no options | `the question "…" has no options` |
+| A question with neither options nor `<openText>` | `the question "…" has no options` |
+| An open-text question with no `id` | `the open-text question "…" has no id` |
+| A question or an option with no text | `a question has no text`, `an option of the question "…" has no text` |
+| A question's or an option's `id` over 100 characters | `an option has an id longer than 100 characters` |
 | A follow-on cycle | `the question "…" is raised again further down its own branch (first asked on line N)`: a question whose text an enclosing question on the same branch already asks. An interactive Q&A would ask it forever. The same question on another branch is fine. |
 
 Loading checks two more things, which depend on what the server has: another domain can't have the
@@ -277,18 +350,25 @@ options, it isn't raised again.
 Choosing an option resolves the issue and:
 
 1. **Copies the option's bundle into the project.** This includes what each entity needs: a use
-   case's primary actor and scenario, a scenario's steps, and a story's primary actor.
+   case's primary actor and scenario, a scenario's steps, a story's primary actor, and the elements a
+   solution element sits in. A relationship's ends must be in the bundle or already in the project;
+   if one isn't, the whole answer is refused with its name, and nothing changes.
 2. **Matches by name.** An entity whose name the project already has (of the same type) is linked,
-   not copied, and its gaps are filled. Filling only adds: a blank description, the actors, goals
-   and stories it lacks, goal relations between goals the project has, the domain's steps for a
-   scenario that has none, and the domain entity's tags. Nothing is overwritten, reordered or
-   removed, and a use case's primary actor never changes.
+   not copied, and its gaps are filled. Filling only adds: a blank description, an actor's kind when
+   nobody has set one, the actors, goals and stories it lacks, goal relations between goals the
+   project has, the domain's steps for a scenario that has none, and the domain entity's tags.
+   Nothing is overwritten, reordered or removed, and a use case's primary actor never changes.
    A scenario that already has other steps keeps them (other means a different name, role or
    named actor, or a different order). Instead the project gets an issue on that scenario: "The
    <domain> domain's version N has different steps for this scenario.", with the answers **Use
    version N's steps** and **Keep this scenario's steps**. It is raised once per scenario and
    domain version. Using the domain's steps gives the scenario the domain's steps in order, with
    their roles; steps that drop out stay in the project. (#581)
+   A solution element is matched by its name inside the element it sits in, so moving one in the
+   project means it is no longer matched. A stakeholder is matched by name among those without an
+   account. A relationship has no name, and a project has one per direction, so it is matched by its two
+   ends: one that goes the same way is the match whatever its text says, and it keeps that text. Their
+   gaps are a blank description or technology, and use cases the relationship doesn't list. (#645)
 3. **Keeps tags.** A goal tagged `constraint` in the domain is tagged `constraint` in the project.
 4. **Records the source.** Each entity it creates records the domain as its source (provenance
    system `requel-domain`, the domain's key, and the fragment `<version>/<option id or place>`).
@@ -298,6 +378,26 @@ Choosing an option resolves the issue and:
 Choosing the same option again changes nothing. It needs `Edit` on each kind of entity the option
 adds, as well as on annotations, and without it nothing changes.
 
+### In writing
+
+An open-text question has one position for the answer, and the Ignore position. It is answered in the
+project's Open Issues, where the question opens to a box for it (#647), or with the `ResolveIssue`
+command's `answer` (at most 4000 characters). The answer becomes the position's text, and the issue is
+resolved with it.
+
+When the question's answer fills a stakeholder's name, **Save answer & add stakeholder** also adds that
+stakeholder, and **Save answer only** doesn't. If the project already has a stakeholder without an account of that
+name, it is shown and linked instead, so there is never a second. In the command that is `answerItem`:
+`ADD`, `LINK`, or nothing. Adding or linking needs `Edit` on stakeholders as well as on annotations; without
+it only the answer can be saved. It all happens or none of it does: if the stakeholder can't be added, the question
+stays open.
+
+The question is raised once per project, known by the domain's key and the question's `id`. It keeps the
+words and the use it had in the version it was raised from, so it can still be answered after a later
+version changes or drops it. A project's export has the answer and the key of the stakeholder it named.
+
+### After a new version
+
 If a later version of the domain has been loaded since the question was raised, the option is
 taken from the loaded version: by its `id`, or, for an option without one, by its place in the
 file, provided the question's and the option's text are unchanged. Otherwise choosing it is
@@ -305,7 +405,7 @@ refused, with a message naming both versions.
 
 ## Adding a domain to a project
 
-`AddDomain` (the wizard's Domains step, **Add domain** on the overview, or
+`AddDomain` (**Domain** as the wizard's starting point, **Add a domain** in the overview's Project tools, or
 `requel add-domain --project-name ... --domain-key ...` with the CLI) adds a loaded domain to a project:
 
 1. **Copies the base set** (the entities in no option's bundle), matching by name and filling gaps
@@ -314,26 +414,73 @@ refused, with a message naming both versions.
 2. **Raises the domain's first questions** as issues on the project (see "Answering a question").
    They are listed in the project's open issues and under **Annotations** on the overview,
    where each answer's **Choose** applies it.
-3. **Records the domain on the project**, with its name and version. The overview lists it.
+3. **Records the domain on the project**, with its name and version. **Project Domains** lists it.
+
+In the app you preview the domain first, and what you add is the version you previewed. The command
+takes that as an optional `expectedVersion`: if the server has another version by then, it answers 409
+(`DOMAIN_VERSION_CHANGED`) and the project stays as it was. Without it, the loaded version is added.
 
 Adding the version the project has changes nothing (`UNCHANGED`). When a later version is
 loaded, adding it again applies that version (`UPDATED`): its base set is copied, any new first
 questions are raised, and the recorded version moves. Every scenario the project has with the name
 of one of the domain's is checked too, since the answers the project chose aren't copied again:
 one whose steps changed gets the "different steps" issue above. That is how a project on the Web
-Application domain's version 1 gets version 2's steps with actor roles. It needs `Edit` on annotations and on each
+Application domain's version 1 gets version 2's steps with actor roles. In the same way, every actor
+the project has with the name of one of the domain's gets the domain's kind if nobody has set one, so
+version 4 makes an existing Payment Provider a system (#611). It needs `Edit` on annotations and on each
 kind of entity the base set adds.
 
 The project's domains are part of its XML export (`<appliedDomains>`). A project imported into a
 server that doesn't have one of its domains keeps the record and shows the domain as not loaded;
-its questions can be answered once an administrator loads the domain.
+its questions with options can be answered once an administrator loads the domain.
 
 ### Hiding a domain
 
 A system administrator can hide a domain (`HideDomain`, or **Hide** on the Domains page). A hidden
-domain isn't listed for other users or offered in the wizard or **Add domain**, and `AddDomain`
+domain isn't listed for other users or offered in the wizard or under **Add a domain**, and `AddDomain`
 refuses it. Projects that have it, and their questions, keep working, and it can still be read by
 its key. Loading a later version keeps it hidden. **Show** offers it again.
+
+## Editing a domain in the app
+
+A system administrator opens a domain and chooses **Edit domain** (#646). What is edited is a draft,
+kept on the server from the first save. There is one per domain, and the administrators share it. The
+published version stays in use, and nobody else sees the draft.
+
+- **Details** holds the name and description. The key can't change.
+- **Starter items** are the base set: what every project gets.
+- **Questions** holds the question tree. A question is **Yes / No**, which is a question with exactly
+  the two options "Yes" and "No", **Multiple choice**, or **Open text** (#647), whose answer is saved
+  as context or fills a field. Each answer to choose from has its own items and follow-up questions. An
+  item belongs to the starter items until an answer adds it. When the last answer that adds it lets it
+  go, the editor asks whether to delete it or make it a starter item.
+
+**Save draft** takes an unfinished draft. **Preview** shows it as **Add a domain** would, and **Review &
+publish** lists what changed and what has to be fixed first, by the same checks as `requel domain
+validate`. Publishing loads the draft as the next version, as an uploaded file is loaded, and removes it.
+What the editor doesn't show, such as a use case's other actors, is kept as it was.
+
+Two things stop one person's work from overwriting another's:
+
+- **Another administrator saved the draft first.** The save is refused (409, `STALE_VERSION`), and the
+  editor offers their draft or yours.
+- **A newer version was loaded since the draft was started,** with the CLI, say. Publishing is refused
+  (409, `DOMAIN_DRAFT_OUTDATED`) until you start again from that version or say to keep the draft.
+
+If a project still has an open question with an answer the draft removes or rewords, the review names the
+answer and asks what to do with it. Publishing is refused (409, `DOMAIN_DRAFT_UNDECIDED`) until each has a
+choice:
+
+- **Reworded, and it means the same:** the open questions take the new version's items for it.
+- **Reworded, and it is a different answer now:** it gets a new `id`, so an open question can't
+  apply it by mistake.
+- **Removed:** the open questions can't use it any more, and choosing it there is refused, with both versions named.
+
+An open-text question needs no choice: a project that was asked it can still answer it.
+
+The draft commands (`SaveDomainDraft`, `RebaseDomainDraft`, `DiscardDomainDraft`, `PublishDomainDraft`)
+are the app's own. The gateway doesn't offer them to the CLI or MCP clients: those load a whole file with
+`LoadDomain`.
 
 ## Loading
 

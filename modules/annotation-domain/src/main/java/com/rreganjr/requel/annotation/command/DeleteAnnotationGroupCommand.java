@@ -52,4 +52,13 @@ public interface DeleteAnnotationGroupCommand extends EditCommand {
 	 * @return the object whose annotation group is to be deleted.
 	 */
 	public Object getGroupingObject();
+
+	/**
+	 * #610: leave these annotations of the group alone: a restore over a project keeps the ones on
+	 * the stakeholders it keeps.
+	 *
+	 * @param keptAnnotationIds
+	 *            the ids to keep; null or empty deletes the whole group.
+	 */
+	public void setKeptAnnotationIds(java.util.Set<Long> keptAnnotationIds);
 }

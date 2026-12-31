@@ -68,6 +68,47 @@ describe('LayoutComponent accessibility (issue #135)', () => {
 // ----- #154 top bar + sidebar collapse -------------------------------------
 const SIDEBAR_COLLAPSED_KEY = 'requel_sidebar_collapsed';
 
+describe('LayoutComponent account menu (#641)', () => {
+  function render(user: { name?: string; username: string } | null) {
+    const logout = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [LayoutComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { user: signal(user), logout } },
+        { provide: EventStreamService, useValue: { connect: vi.fn(), isConnected: () => false, connectionState: () => 'idle', events$: EMPTY } }
+      ]
+    });
+    TestBed.overrideComponent(LayoutComponent, {
+      remove: { imports: [SidebarNavComponent, AppearanceMenuComponent] },
+      add: { imports: [SidebarNavStubComponent, AppearanceMenuStubComponent] }
+    });
+    const fixture = TestBed.createComponent(LayoutComponent);
+    fixture.detectChanges();
+    return { logout, comp: fixture.componentInstance,
+      button: (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="account-menu"] button')! };
+  }
+
+  it.each([
+    [{ name: 'Maya Chen', username: 'maya.chen' }, 'Maya Chen'],
+    [{ name: '', username: 'maya.chen' }, 'maya.chen'],
+    [null, 'Account'],
+  ])('is named for who is signed in (%j)', (user, name) => {
+    const { button } = render(user);
+    expect(button.textContent?.trim()).toBe(name);
+    expect(button.getAttribute('aria-label')).toBe(`${name}, account menu`);
+  });
+
+  it('leads to My account, and signs out', () => {
+    const { comp, logout } = render({ username: 'maya.chen' });
+    const [account, , signOut] = comp.accountMenuItems;
+    expect(comp.accountMenuItems.map(i => i.label)).toEqual(['My account', undefined, 'Sign out']);
+    expect(account.routerLink).toBe('/account');
+    signOut.command!({});
+    expect(logout).toHaveBeenCalledOnce();
+  });
+});
+
 describe('LayoutComponent top bar (issue #154)', () => {
   function createFixture() {
     TestBed.configureTestingModule({
@@ -220,6 +261,49 @@ describe('LayoutComponent top bar (issue #154)', () => {
   });
 });
 
+// ----- #632 project search in the top bar ------------------------------------
+describe('LayoutComponent project search (#632)', () => {
+  async function at(url: string) {
+    TestBed.configureTestingModule({
+      imports: [LayoutComponent],
+      providers: [
+        provideRouter([{ path: '**', component: RouteStubComponent }]),
+        { provide: AuthService, useValue: { user: signal(null), logout: vi.fn() } },
+        { provide: EventStreamService, useValue: { connect: vi.fn(), isConnected: () => false, connectionState: () => 'idle', events$: EMPTY } }
+      ]
+    });
+    TestBed.overrideComponent(LayoutComponent, {
+      remove: { imports: [SidebarNavComponent, AppearanceMenuComponent] },
+      add: { imports: [SidebarNavStubComponent, AppearanceMenuStubComponent] }
+    });
+    const fixture = TestBed.createComponent(LayoutComponent);
+    await TestBed.inject(Router).navigateByUrl(url);
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('[data-testid="header-search"]') as HTMLAnchorElement | null;
+    return link && { link, ...TestBed.inject(Router).parseUrl(link.getAttribute('href')!) };
+  }
+
+  it('searches the project of the page, from any of its pages', async () => {
+    const search = (await at('/projects/Harbor%20Transit/goals/GO-1'))!;
+    expect(search.link.getAttribute('href')).toBe('/projects/Harbor%20Transit/search');
+    expect(search.link.getAttribute('aria-label')).toBe('Search project');
+    expect(search.link.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('brings the way back from a list', async () => {
+    expect((await at('/projects/P/goals?q=fare&page=2'))!.queryParams).toEqual({ from: '/projects/P/goals?q=fare&page=2' });
+  });
+
+  it('is the current page on the search page, and keeps its search', async () => {
+    const search = (await at('/projects/P/search?q=fare&from=%2Fprojects%2FP%2Fgoals'))!;
+    expect(search.link.getAttribute('aria-current')).toBe('page');
+    expect(search.queryParams).toEqual({ q: 'fare', from: '/projects/P/goals' });
+  });
+
+  it.each(['/', '/projects/new', '/users'])('is not there at %s, outside a project', async url => {
+    expect(await at(url)).toBeNull();
+  });
+});
 
 // ----- #145 live-update announcements ---------------------------------------
 describe('LayoutComponent live-update announcements (issue #145)', () => {

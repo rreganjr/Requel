@@ -27,7 +27,8 @@ import com.rreganjr.requel.service.api.CommandDescription;
  * file part.
  */
 @CommandDescription(value = "Loads a domain (a project starter: goals, actors, stories, use cases"
-        + " with scenarios, glossary terms, and a tree of questions whose options each add some of"
+        + " with scenarios, glossary terms, stakeholders without accounts, solution elements and their"
+        + " relationships, and a tree of questions whose options each add some of"
         + " them) from a domain file valid against domain.xsd: content is the file's XML, or"
         + " contentBase64 its bytes in base64 (or send it as the multipart file part). The file is"
         + " checked before anything is stored, and an invalid one is refused with every problem"

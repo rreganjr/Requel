@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { signal } from '@angular/core';
+import { signal, WritableSignal } from '@angular/core';
 import { Subject, EMPTY } from 'rxjs';
 import { SidebarNavComponent, sidebarSection } from './sidebar-nav';
 import { Component } from '@angular/core';
@@ -9,7 +9,9 @@ import { Component } from '@angular/core';
 class BlankPage {}
 import { AuthService } from '../core/auth.service';
 import { EventStreamService } from '../core/event-stream.service';
+import { PreferencesService } from '../core/preferences.service';
 import { ProjectService } from '../core/project.service';
+import { DEFAULT_PREFERENCES, UserPreferencesDto } from '../models/preferences';
 import { UserDto } from '../models/user';
 import { ProjectDto } from '../models/project';
 
@@ -40,6 +42,7 @@ describe('SidebarNavComponent', () => {
     importProject: ReturnType<typeof vi.fn>;
   };
   let eventStreamServiceMock: { events$: typeof EMPTY };
+  let preferencesMock: { preferences: WritableSignal<UserPreferencesDto>; load: ReturnType<typeof vi.fn> };
   let comp: SidebarNavComponent;
 
   beforeEach(() => {
@@ -57,6 +60,7 @@ describe('SidebarNavComponent', () => {
       importProject: vi.fn().mockResolvedValue(undefined)
     };
     eventStreamServiceMock = { events$: EMPTY };
+    preferencesMock = { preferences: signal(DEFAULT_PREFERENCES), load: vi.fn().mockResolvedValue(DEFAULT_PREFERENCES) };
 
     TestBed.configureTestingModule({
       imports: [SidebarNavComponent],
@@ -65,6 +69,7 @@ describe('SidebarNavComponent', () => {
         { provide: AuthService, useValue: authServiceMock },
         { provide: ProjectService, useValue: projectServiceMock },
         { provide: EventStreamService, useValue: eventStreamServiceMock },
+        { provide: PreferencesService, useValue: preferencesMock },
       ]
     });
     const fixture = TestBed.createComponent(SidebarNavComponent);
@@ -88,7 +93,7 @@ describe('SidebarNavComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const link = (fixture.nativeElement as HTMLElement)
-      .querySelector('a[aria-label="Manage the installation dictionary"]');
+      .querySelector('[data-testid="sidebar-admin-dictionary"]');
     expect(link?.getAttribute('href')).toBe('/dictionary');
   });
 
@@ -98,7 +103,30 @@ describe('SidebarNavComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement)
-      .querySelector('a[aria-label="Manage the installation dictionary"]')).toBeNull();
+      .querySelector('[data-testid^="sidebar-admin"]')).toBeNull();
+  });
+
+  it('has one entry for each of the five Admin pages, and marks the one shown (#641)', async () => {
+    const fixture = setup(makeUser(['SystemAdminUserRole']));
+    const router = TestBed.inject(Router);
+    router.resetConfig(['users/:username', 'tag-categories', 'organizations/:name/definitions', 'settings']
+      .map(path => ({ path, component: BlankPage })));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const links = () => {
+      fixture.detectChanges();
+      return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.admin-links a'));
+    };
+    expect(links().map(a => a.textContent?.trim())).toEqual(
+      ['Users', 'Tags', 'Installation dictionary', 'Organizations', 'Maintenance']);
+    const current = async (url: string) => {
+      await router.navigateByUrl(url);
+      return links().filter(a => a.getAttribute('aria-current') === 'page').map(a => a.textContent?.trim());
+    };
+    expect(await current('/users/new?tab=roles')).toEqual(['Users']);
+    expect(await current('/tag-categories')).toEqual(['Tags']);
+    expect(await current('/organizations/Acme/definitions')).toEqual(['Organizations']);
+    expect(await current('/settings')).toEqual([]);
   });
 
   it('hasProjectRole() is true for ProjectUserRole', () => {
@@ -379,5 +407,126 @@ describe('SidebarNavComponent', () => {
     setup(makeUser(['ProjectUserRole']));
     await comp.loadProjects();
     expect(comp.projectTreeNodes()[0].expanded).toBe(false);
+  });
+
+  // ----- the user's sidebar settings (#678) ------------------------------
+
+  describe('with the settings on My account (#678)', () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    /** Five projects, by name as the server lists them; P4 and then P2 changed last. */
+    const FIVE = [5, 2, 40, 1, 400].map((days, i) =>
+      ({ ...MOCK_PROJECT, id: i + 1, name: `P${i + 1}`, lastActivityAt: daysAgo(days) }));
+    const names = () => comp.projectTreeNodes().map(n => n.label);
+    const prefs = (sidebarProjectLimit: number, sidebarProjectStaleness = 'ALWAYS') =>
+      preferencesMock.preferences.set({ sidebarProjectLimit, sidebarProjectStaleness });
+    let fixture: ReturnType<typeof setup>;
+    const showAll = () => {
+      fixture.detectChanges();
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('[data-testid="sidebar-show-all"]');
+    };
+    const settle = async () => {
+      fixture.detectChanges();
+      await new Promise(r => setTimeout(r, 0));
+    };
+
+    beforeEach(() => {
+      fixture = setup(makeUser(['ProjectUserRole']));
+      projectServiceMock.listProjects.mockResolvedValue(FIVE);
+      TestBed.inject(Router).resetConfig([{ path: '**', component: BlankPage }]);
+    });
+
+    it('lists the last changed up to the maximum, and Show all opens the list', async () => {
+      prefs(2);
+      await settle();
+      expect(names()).toEqual(['P4', 'P2']);
+      expect(showAll()?.textContent?.trim()).toBe('Show all (5)');
+      expect(showAll()?.getAttribute('aria-label')).toBe('Show all (5) projects');
+      expect(showAll()?.getAttribute('href')).toBe('/projects');
+    });
+
+    it('has no Show all when every project is listed', async () => {
+      prefs(5);
+      await settle();
+      expect(names()).toEqual(['P4', 'P2', 'P1', 'P3', 'P5']);
+      expect(showAll()).toBeNull();
+    });
+
+    it('follows a saved setting at once, without loading again', async () => {
+      prefs(5);
+      await settle();
+      const p4 = comp.projectTreeNodes()[0];
+      prefs(1);
+      expect(names()).toEqual(['P4']);
+      expect(comp.projectTreeNodes()[0]).toBe(p4);
+      expect(showAll()).not.toBeNull();
+      preferencesMock.preferences.set(DEFAULT_PREFERENCES);
+      expect(names()).toEqual(['P4', 'P2', 'P1', 'P3']);
+      expect(projectServiceMock.listProjects).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the open project, on any of its pages', async () => {
+      prefs(2, 'THREE_MONTHS');
+      await settle();
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/projects/P5/goals/7');
+      expect(names()).toEqual(['P4', 'P2', 'P5']);
+      expect(comp.selectedNode()?.data).toEqual({ type: 'Goals', projectName: 'P5' });
+      await router.navigateByUrl('/projects/P5/traceability?view=gaps');
+      expect(names()).toEqual(['P4', 'P2', 'P5']);
+      await router.navigateByUrl('/projects');
+      expect(names()).toEqual(['P4', 'P2']);
+    });
+
+    it('leaves the tree alone when the page changes within the listed projects', async () => {
+      prefs(5);
+      await settle();
+      const before = comp.projectTreeNodes();
+      await TestBed.inject(Router).navigateByUrl('/projects/P2');
+      expect(comp.projectTreeNodes()).toBe(before);
+    });
+
+    it('says so when every project is inactive', async () => {
+      prefs(10, 'ONE_MONTH');
+      projectServiceMock.listProjects.mockResolvedValue([FIVE[2], FIVE[4]]);
+      await settle();
+      expect(names()).toEqual([]);
+      expect(showAll()?.textContent?.trim()).toBe('Show all (2)');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.p-tree-empty-message')?.textContent?.trim())
+        .toBe('No recently changed projects');
+    });
+
+    it('waits for the settings before it shows any project', async () => {
+      let loaded!: () => void;
+      preferencesMock.load.mockReturnValue(new Promise<void>(resolve => { loaded = resolve; }));
+      await settle();
+      expect(comp.loading()).toBe(true);
+      prefs(1);
+      loaded();
+      await settle();
+      expect(comp.loading()).toBe(false);
+      expect(names()).toEqual(['P4']);
+    });
+
+    it('uses the defaults when the settings cannot be read', async () => {
+      prefs(1);
+      preferencesMock.load.mockRejectedValue(new Error('offline'));
+      await settle();
+      expect(names()).toEqual(['P4', 'P2', 'P1', 'P3']);
+    });
+
+    it('ignores an earlier answer that arrives after a later one', async () => {
+      prefs(1);
+      await settle();
+      let late!: (projects: ProjectDto[]) => void;
+      projectServiceMock.listProjects.mockReturnValueOnce(new Promise(resolve => { late = resolve; }))
+        .mockResolvedValueOnce([{ ...FIVE[0], lastActivityAt: daysAgo(0) }, FIVE[3]]);
+      const first = comp.loadProjects();
+      await comp.loadProjects();
+      expect(names()).toEqual(['P1']);
+      late(FIVE);
+      await first;
+      expect(names()).toEqual(['P1']);
+      expect(comp.loading()).toBe(false);
+    });
   });
 });

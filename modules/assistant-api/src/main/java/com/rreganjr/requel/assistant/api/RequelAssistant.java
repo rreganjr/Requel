@@ -76,6 +76,14 @@ public interface RequelAssistant<T> {
 	}
 
 	/**
+	 * Issue #638: one sentence saying what the check does, shown under its name in the project's
+	 * assistant settings, or null.
+	 */
+	default String description() {
+		return null;
+	}
+
+	/**
 	 * Issue #266: the group this assistant's switch and findings show under, or null for the
 	 * lexical checks.
 	 */

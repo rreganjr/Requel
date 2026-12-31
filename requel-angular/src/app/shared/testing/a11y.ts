@@ -42,9 +42,9 @@ export function getOpenDialog(): HTMLElement | null {
  *
  * `exclude` takes CSS selectors for subtrees to skip, so a whole-page assertion is still
  * possible when some third-party host element carries a defect of its own. The known case is
- * `p-confirmdialog`: PrimeNG puts `role="alertdialog"` on the component's host element even
+ * `p-confirmdialog`: Optimus UI puts `role="alertdialog"` on the component's host element even
  * when no confirmation is showing (its container is an empty comment), so axe reports an
- * unnamed dialog on every page that mounts one. That is a PrimeNG-level issue affecting all
+ * unnamed dialog on every page that mounts one. That is an Optimus UI-level issue affecting all
  * such pages rather than anything the page under test controls — it belongs with the modal
  * a11y work (#139), not to whichever ticket happens to run axe over the page.
  */

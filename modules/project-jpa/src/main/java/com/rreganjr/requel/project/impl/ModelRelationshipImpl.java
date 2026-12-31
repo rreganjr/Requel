@@ -260,6 +260,21 @@ public class ModelRelationshipImpl extends AbstractKeyedEntity implements ModelR
 				.toList();
 	}
 
+	/**
+	 * #645: by id, or the same object until it has one. The name is made of the ends' names, which two
+	 * relationships share when their ends have the same name in different places.
+	 */
+	@Override
+	public boolean equals(Object obj) {
+		return this == obj || (obj instanceof ModelRelationshipImpl other && getId() != null
+				&& getId().equals(other.getId()));
+	}
+
+	@Override
+	public int hashCode() {
+		return super.hashCode();
+	}
+
 	@Override
 	public int compareTo(ModelRelationship o) {
 		return BY_ENDS.compare(this, o);

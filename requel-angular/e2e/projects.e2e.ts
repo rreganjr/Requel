@@ -9,6 +9,7 @@ import {
   exportProjectXml,
 } from './fixtures/api-helper';
 import { LoginPage } from './pages/LoginPage';
+import { NewProjectPage } from './pages/NewProjectPage';
 import { ProjectsPage, ProjectEditorPage } from './pages/ProjectsPage';
 import { reloadAndWaitForGet } from './helpers/navigation';
 import * as fs from 'fs';
@@ -37,6 +38,50 @@ test.describe('Project management', () => {
 
     await projectsPage.goto();
     await projectsPage.expectCreateActionsVisible();
+
+    await page.close();
+  });
+
+  test('a page opens with the focus nowhere, and the appearance settings give it back (#703)', async ({ adminContext }) => {
+    const page = await adminContext.newPage();
+    const projectsPage = new ProjectsPage(page);
+
+    await projectsPage.goto();
+    await projectsPage.expectCreateActionsVisible();
+    // Nothing to observe: a control that takes the focus does it right after it is drawn.
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
+
+    const appearance = page.getByRole('button', { name: 'Appearance settings' });
+    await appearance.focus();
+    await page.keyboard.press('Enter');
+    const settings = page.getByRole('dialog', { name: 'Appearance' });
+    await expect(settings.getByRole('radio').first()).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(settings).toBeHidden();
+    await expect(appearance).toBeFocused();
+
+    await page.close();
+  });
+
+  test('the page fits a phone (#703)', async ({ adminContext }) => {
+    const page = await adminContext.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const projectsPage = new ProjectsPage(page);
+
+    await projectsPage.goto();
+    await projectsPage.expectCreateActionsVisible();
+    for (const action of ['project-list-new-project', 'project-list-import-button']) {
+      const box = (await page.getByTestId(action).boundingBox())!;
+      expect(box.x + box.width, action).toBeLessThanOrEqual(390);
+    }
+    // The page scrolls inside its own area, so ask that too.
+    expect(await page.evaluate(() => {
+      const main = document.getElementById('main-content')!;
+      return [document.documentElement.scrollWidth, main.scrollWidth - main.clientWidth];
+    }), 'nothing runs off the side').toEqual([390, 0]);
 
     await page.close();
   });
@@ -237,26 +282,26 @@ test.describe('Project management', () => {
 
     await page.goto(`/projects/${importedProjectPathName}/goals`);
     await expect(
-      page.locator('p-table tbody tr', { hasText: goalName }).first(),
+      page.getByRole('row').filter({ hasText: goalName }).first(),
       'imported goal visible in goal list'
     ).toBeVisible();
 
     await page.goto(`/projects/${importedProjectPathName}/actors`);
     await expect(
-      page.locator('p-table tbody tr', { hasText: actorName }).first(),
+      page.getByRole('row').filter({ hasText: actorName }).first(),
       'imported actor visible in actor list'
     ).toBeVisible();
 
     await page.goto(`/projects/${importedProjectPathName}/stories`);
     await expect(
-      page.locator('p-table tbody tr', { hasText: storyName }).first(),
+      page.getByRole('row').filter({ hasText: storyName }).first(),
       'imported story visible in story list'
     ).toBeVisible();
 
     await page.close();
   });
 
-  test('clicking Export button sends an authenticated GET to the project export endpoint', async ({ adminContext, request }) => {
+  test('Export project XML on the overview sends an authenticated GET to the project export endpoint', async ({ adminContext, request }) => {
     // UI smoke test for the Layer 1 production bug fix — onExport() must call
     // the export endpoint via Angular's HttpClient so the AuthInterceptor
     // attaches the JWT bearer. The previous implementation used
@@ -271,11 +316,9 @@ test.describe('Project management', () => {
 
     const page = await adminContext.newPage();
     const projectsPage = new ProjectsPage(page);
-    const editorPage = new ProjectEditorPage(page);
 
     await projectsPage.goto();
-    await projectsPage.openEditor(sourceName);
-    await editorPage.waitForLoad(sourceName);
+    await projectsPage.clickProject(sourceName);
 
     const exportUrlRegex = new RegExp(
       `/api/projects/${encodeURIComponent(sourceName)}/export(?:\\?|$)`
@@ -289,6 +332,12 @@ test.describe('Project management', () => {
       response.request().headers()['authorization'],
       'click sends Authorization: Bearer header (proves AuthInterceptor ran)'
     ).toMatch(/^Bearer /);
+    await expect(page.getByTestId('project-export-error')).toHaveCount(0);
+
+    // #615: it moved there from the editor.
+    await page.getByTestId('workspace-edit').click();
+    await new ProjectEditorPage(page).waitForLoad(sourceName);
+    await expect(page.getByTestId('project-export')).toHaveCount(0);
 
     await page.close();
   });
@@ -328,16 +377,19 @@ test.describe('Project management', () => {
     const projectName = `e2e-create-${Date.now()}`;
     const page = await adminContext.newPage();
     const projectsPage = new ProjectsPage(page);
-    const editorPage = new ProjectEditorPage(page);
+    const newProject = new NewProjectPage(page);
 
     await projectsPage.goto();
     await projectsPage.clickNewProject();
 
-    await editorPage.fillName(projectName);
-    await editorPage.fillDescription('Created by E2E test');
-    await editorPage.save();
+    await newProject.wizard.expectActiveStep('start');
+    await newProject.continueTo('details');
+    await newProject.fillName(projectName);
+    await page.locator('#description').fill('Created by E2E test');
+    await newProject.continueTo('tags');
+    await newProject.create();
 
-    // After save on a new project, navigates to /projects/<name>
+    // The last button creates the project and opens /projects/<name>
     await page.waitForURL(`**/projects/${encodeURIComponent(projectName)}`);
 
     await projectsPage.goto();

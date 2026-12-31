@@ -19,6 +19,11 @@ const ROUTES = [
       { path: 'projects/:name/goals', title: 'Goals', component: DummyComponent },
       { path: 'projects/:name/goals/:goalId', title: 'Goal', component: DummyComponent },
       { path: 'settings', title: 'Settings', component: DummyComponent },
+      { path: 'account', title: 'My account', component: DummyComponent, data: { breadcrumb: 'Profile', parents: [{ label: 'Account' }] } },
+      { path: 'account/api-access', title: 'API access', component: DummyComponent,
+        data: { parents: [{ label: 'Account', link: '/account' }] } },
+      { path: 'users', title: 'Users', component: DummyComponent, data: { parents: [{ label: 'Admin' }] } },
+      { path: 'users/:username', title: 'User', component: DummyComponent },
     ],
   },
 ];
@@ -90,6 +95,17 @@ describe('BreadcrumbComponent', () => {
     expect(names.nameFor('/projects/Acme/goals/12')).toBeNull();
   });
 
+  it('#625: keeps that name on the page\'s tabs', async () => {
+    await go('/projects/Acme/goals/12');
+    TestBed.inject(ArtifactNameService).set('Lend books');
+    await go('/projects/Acme/goals/12?tab=notes');
+    fixture.detectChanges();
+    expect(comp.crumbs().at(-1)!.label).toBe('Lend books');
+    await go('/projects/Acme/goals/13');
+    fixture.detectChanges();
+    expect(comp.crumbs().at(-1)!.label).toBe('Goal');
+  });
+
   it('decodes an encoded project name segment', async () => {
     await go('/projects/My%20Proj/goals');
     expect(labels()).toEqual(['Projects', 'My Proj', 'Goals']);
@@ -117,6 +133,21 @@ describe('BreadcrumbComponent', () => {
     await go('/settings');
     expect(labels()).toEqual(['Settings']);
     expect(comp.crumbs()[0].current).toBe(true);
+  });
+
+  it('puts a page under the parents its route names, a group without a link among them (#641)', async () => {
+    await go('/users');
+    expect(labels()).toEqual(['Admin', 'Users']);
+    expect(fixture.nativeElement.querySelectorAll('a').length).toBe(0);
+    await go('/users/nina.patel');
+    expect(labels()).toEqual(['Admin', 'Users', 'nina.patel']);
+    expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/users');
+    await go('/account');
+    expect(labels()).toEqual(['Account', 'Profile']);
+    // In place of the crumb its address would give, which is Profile.
+    await go('/account/api-access');
+    expect(labels()).toEqual(['Account', 'API access']);
+    expect(fixture.nativeElement.querySelector('a').getAttribute('href')).toBe('/account');
   });
 
   it('exposes keyboard-navigable, labelled markup', async () => {

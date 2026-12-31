@@ -20,6 +20,11 @@
  */
 package com.rreganjr.requel.project.impl.command;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Controller;
@@ -34,6 +39,7 @@ import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectRepository;
+import com.rreganjr.requel.project.SwitchableAssistantCatalog;
 import com.rreganjr.requel.project.command.AnalyzeProjectCommand;
 import com.rreganjr.requel.project.command.ProjectCommandFactory;
 import com.rreganjr.requel.project.impl.assistant.AssistantFacade;
@@ -51,6 +57,9 @@ public class AnalyzeProjectCommandImpl extends AbstractProjectCommand
 
 	private Project project;
 	private User editedBy;
+	private List<String> assistantIds;
+	private List<String> selection;
+	private SwitchableAssistantCatalog catalog;
 
 	@Autowired
 	public AnalyzeProjectCommandImpl(AssistantFacade assistantManager,
@@ -61,6 +70,11 @@ public class AnalyzeProjectCommandImpl extends AbstractProjectCommand
 				annotationCommandFactory, commandHandler);
 	}
 
+	@Autowired(required = false)
+	public void setCatalog(SwitchableAssistantCatalog catalog) {
+		this.catalog = catalog;
+	}
+
 	@Override
 	public void setProject(Project project) {
 		this.project = project;
@@ -69,6 +83,11 @@ public class AnalyzeProjectCommandImpl extends AbstractProjectCommand
 	@Override
 	public Project getProject() {
 		return project;
+	}
+
+	@Override
+	public void setAssistantIds(List<String> assistantIds) {
+		this.assistantIds = assistantIds;
 	}
 
 	@Override
@@ -93,6 +112,36 @@ public class AnalyzeProjectCommandImpl extends AbstractProjectCommand
 					EntityExceptionActionType.Updating);
 		}
 		project = getProjectRepository().get(project);
+		selection = assistantIds == null ? null : validSelection();
+	}
+
+	/**
+	 * Issue #638: the requested checks, each once. An empty list is refused rather than read as
+	 * "the defaults", which is what leaving it out means.
+	 */
+	private List<String> validSelection() {
+		if (assistantIds.isEmpty()) {
+			throw invalidSelection("choose at least one check to run");
+		}
+		List<String> eligible = catalog == null ? List.of()
+				: catalog.automaticChecks(project.getId()).stream()
+						.map(SwitchableAssistantCatalog.SwitchableAssistant::assistantId).toList();
+		Set<String> chosen = new LinkedHashSet<>();
+		for (String assistantId : assistantIds) {
+			if (assistantId == null || assistantId.isBlank()) {
+				throw invalidSelection("a check id can't be blank");
+			}
+			if (!eligible.contains(assistantId)) {
+				throw invalidSelection("\"" + assistantId + "\" is not one of the project's automatic"
+						+ " checks: " + String.join(", ", eligible));
+			}
+			chosen.add(assistantId);
+		}
+		return List.copyOf(chosen);
+	}
+
+	private static EntityValidationException invalidSelection(String message) {
+		return EntityValidationException.validationFailed(Project.class, "assistantIds", message);
 	}
 
 	@Override
@@ -103,5 +152,10 @@ public class AnalyzeProjectCommandImpl extends AbstractProjectCommand
 	@Override
 	public User getAnalysisTriggeredBy() {
 		return editedBy;
+	}
+
+	@Override
+	public Optional<List<String>> getAnalysisSelection() {
+		return Optional.ofNullable(selection);
 	}
 }

@@ -98,7 +98,9 @@ Used by:
   Each line gives the relationship's description, else the names of the use cases it cites,
   then its technology in brackets.
 - With no built system the file says "No solution model yet: add systems and containers on the
-  Model page." The constraints are still listed. **External systems** and **Constraints** are
+  Model page." The constraints are still listed.
+- **External systems** lists the external solution elements and the actors that are other systems
+  and have a relationship (#611). **External systems** and **Constraints** are
   left out when there are none.
 
 ### The views
@@ -133,7 +135,8 @@ graph LR
   - each node's id is the Requel id in lower case (`sel_4`, `act_3`);
   - its label is the bold name, then `[Person]`, `[Software System]` or
     `[Container: technology]`, then the first sentence of its description;
-  - people are stadiums, external systems are grey (`:::external`), and a container whose
+  - people are stadiums, external systems are grey (`:::external`), an actor that is another system
+    (#611) is drawn as an external system, and a container whose
     technology mentions a database is a cylinder, as in the app.
 - **Arrows** are dashed, labelled with the description (else the cited use cases' names) and the
   technology in brackets.

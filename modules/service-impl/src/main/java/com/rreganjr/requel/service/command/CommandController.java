@@ -145,6 +145,28 @@ public class CommandController {
         } catch (StaleVersionException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ErrorResponse.of(STALE_VERSION, e.getMessage()));
+        } catch (com.rreganjr.requel.project.SharedStepChangedException e) {
+            // #628: its own code, so the scenario editor can offer to cancel the copy.
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of(
+                            com.rreganjr.requel.project.SharedStepChangedException.CODE,
+                            e.getMessage()));
+        } catch (com.rreganjr.requel.service.baseline.OtherProjectArchiveException e) {
+            // #649: its own code, so the Baselines page can ask and send it again confirmed.
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of(
+                            com.rreganjr.requel.service.baseline.OtherProjectArchiveException.CODE,
+                            e.getMessage()));
+        } catch (com.rreganjr.requel.project.DomainVersionChangedException e) {
+            // #644: its own code, so the domain pages can ask for the new version to be reviewed.
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of(
+                            com.rreganjr.requel.project.DomainVersionChangedException.CODE,
+                            e.getMessage()));
+        } catch (com.rreganjr.requel.project.DomainDraftConflictException e) {
+            // #646: its own codes, so the domain editor can say what to look at first.
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ErrorResponse.of(e.getCode(), e.getMessage()));
         } catch (EntityValidationException e) {
             // Entity-flush violations carry JPA entity property names; translate them to the input
             // DTO's field names so the Angular form can route them to the right control (#176).

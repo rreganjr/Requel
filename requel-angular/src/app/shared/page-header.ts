@@ -48,7 +48,7 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
         <p class="rq-eyebrow page-eyebrow" data-testid="page-eyebrow">{{ eyebrow }}</p>
       }
       <h1 class="rq-page-title page-title">{{ title }}</h1>
-      <div class="page-meta"><ng-content select="[metadata]" /></div>
+      <div class="page-meta rq-row-wrap"><ng-content select="[metadata]" /></div>
     </div>
   `,
   styles: [`
@@ -57,7 +57,6 @@ import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
     /* Margins (not a column gap) so a title-only header adds no stray spacing. */
     .page-eyebrow { margin: 0 0 var(--rq-space-1); }
     .page-title { margin: 0; }
-    .page-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
     .page-meta:not(:empty) { margin-top: var(--rq-space-2); }
   `]
 })

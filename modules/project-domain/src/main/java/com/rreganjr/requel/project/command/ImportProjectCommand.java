@@ -56,4 +56,34 @@ public interface ImportProjectCommand extends AnalyzableEditCommand {
 	 *            over ride the name of the project being imported.
 	 */
 	public void setName(String name);
+
+	/**
+	 * #610: import a baseline back into the project it was taken of, whose content the caller has
+	 * just deleted, instead of adding a file to a project. No baseline is taken, no account is
+	 * created, nobody is made a stakeholder, and each {@link com.rreganjr.requel.project.RestorePart}
+	 * is read from the file only when it is in {@code parts}. Stakeholders still in the project
+	 * are kept and matched to the file's.
+	 *
+	 * @param parts the settings to take from the file; null for an ordinary import
+	 */
+	public void setRestoreParts(java.util.Set<com.rreganjr.requel.project.RestorePart> parts);
+
+	/**
+	 * #649: ignore the password hashes in the file, which an administrator's import otherwise gives
+	 * to the accounts it creates. A baseline has none (#444), unless someone wrote it by hand and
+	 * imported it, and then they know the passwords.
+	 */
+	public void setPasswordsIgnored(boolean ignored);
+
+	/**
+	 * #649: whether the baseline being restored was imported from an archive. The user ids in its
+	 * file may then be another server's, so a creator it gives only by id isn't looked up here.
+	 */
+	public void setRestoringImportedBaseline(boolean imported);
+
+	/** #610: see {@link RestoreBaselineOverProjectCommand#getSkippedStakeholders()}. */
+	public java.util.List<String> getSkippedStakeholders();
+
+	/** #610: see {@link RestoreBaselineOverProjectCommand#getDroppedStakeholderLinks()}. */
+	public java.util.List<RestoreBaselineOverProjectCommand.DroppedStakeholderLinks> getDroppedStakeholderLinks();
 }

@@ -25,11 +25,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
 import { AppCardComponent } from '../../shared/app-card';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
@@ -55,7 +55,8 @@ import { ModelRelationshipDto } from '../../models/model-relationship';
 import { SolutionElementDto } from '../../models/solution-element';
 import { forbiddenEnds } from './model-rules';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-import { routeId } from '../../shared/entity-routes';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
+import { carriedListState, returnToList } from '../../shared/list-return';
 
 const STALE_VERSION_MESSAGE =
   'This relationship was changed elsewhere. Your copy has been refreshed - review the values and continue.';
@@ -102,24 +103,24 @@ const STALE_VERSION_MESSAGE =
         <ng-template rqEditorBody>
           <app-card>
             <dl class="ends">
-              <dt>From</dt>
-              <dd>
+              <dt class="rq-label">From</dt>
+              <dd class="rq-row-wrap">
                 <ng-container [ngTemplateOutlet]="endView" [ngTemplateOutletContext]="{ $implicit: from(), which: 'from' }" />
               </dd>
               @if (canEdit() && from() && to()) {
-                <dt><span class="rq-visually-hidden">Direction</span></dt>
-                <dd>
+                <dt class="rq-label"><span class="rq-visually-hidden">Direction</span></dt>
+                <dd class="rq-row-wrap">
                   <p-button label="Swap" icon="pi pi-arrow-right-arrow-left" size="small" [text]="true"
                             data-testid="relationship-swap" [disabled]="saving()" (onClick)="onSwap()" />
                 </dd>
               }
-              <dt>To</dt>
-              <dd>
+              <dt class="rq-label">To</dt>
+              <dd class="rq-row-wrap">
                 <ng-container [ngTemplateOutlet]="endView" [ngTemplateOutletContext]="{ $implicit: to(), which: 'to' }" />
               </dd>
             </dl>
             @if (isNew()) {
-              <p class="muted hint" data-testid="relationship-hint">Ends are actors or solution elements. Use cases aren't ends; cite the ones this relationship helps realize below. Two actors can't be related, nor an element to itself or to an element inside it or containing it.</p>
+              <p class="hint rq-helper" data-testid="relationship-hint">Ends are actors or solution elements. Use cases aren't ends; cite the ones this relationship helps realize below. Two actors can't be related, nor an element to itself or to an element inside it or containing it.</p>
             }
 
             <app-field label="Technology" controlId="technology" [control]="form.controls.technology"
@@ -133,7 +134,7 @@ const STALE_VERSION_MESSAGE =
                         appAutoGrow placeholder="What flows along it" data-testid="relationship-text"></textarea>
             </app-field>
 
-            <div class="form-actions">
+            <div class="form-actions rq-row-wrap">
               @if (canEdit()) {
                 <p-button [label]="isNew() ? 'Create' : 'Save'" icon="pi pi-check" data-testid="relationship-save"
                           [disabled]="!canSave()" [loading]="saving()" (onClick)="onSave()" />
@@ -156,8 +157,8 @@ const STALE_VERSION_MESSAGE =
             [removeAriaLabel]="useCaseRemoveAria" [trackBy]="trackById"
             (add)="showUseCaseSelector = true" (remove)="onRemoveUseCase($event)">
             <ng-template #row let-u>
-              <td><a class="entity-link" data-testid="relationship-use-case-link"
-                     [routerLink]="['/projects', projectName, 'use-cases', u.id]">{{ u.name }}</a></td>
+              <td><a class="rq-link" data-testid="relationship-use-case-link"
+                     [routerLink]="['/projects', projectName, 'use-cases', u.entityKey ?? u.id]">{{ u.name }}</a></td>
             </ng-template>
           </app-relationship-section>
         </ng-template>
@@ -179,13 +180,13 @@ const STALE_VERSION_MESSAGE =
     <ng-template #endView let-end let-which="which">
       @if (end) {
         @if (endLink(end); as link) {
-          <a class="entity-link" [attr.data-testid]="'relationship-' + which" [routerLink]="link">{{ end.name }}</a>
+          <a class="rq-link" [attr.data-testid]="'relationship-' + which" [state]="modelState" [routerLink]="link">{{ end.name }}</a>
         } @else {
           <span [attr.data-testid]="'relationship-' + which">{{ end.name }}</span>
         }
-        <span class="muted">({{ end.entityType === 'Actor' ? 'actor' : 'solution element' }})</span>
+        <span class="rq-quiet">({{ end.entityType === 'Actor' ? 'actor' : 'solution element' }})</span>
       } @else {
-        <span class="muted" [attr.data-testid]="'relationship-' + which">Not chosen</span>
+        <span class="rq-quiet" [attr.data-testid]="'relationship-' + which">Not chosen</span>
       }
       @if (canEdit()) {
         <p-button [label]="end ? 'Change' : 'Choose…'" size="small" [text]="true"
@@ -195,12 +196,10 @@ const STALE_VERSION_MESSAGE =
   `,
   styles: [`
     .ends { display: grid; grid-template-columns: max-content 1fr; gap: 0.5rem 1rem; margin: 0 0 1rem; max-width: 700px; }
-    .ends dt { font-weight: 600; align-self: center; }
-    .ends dd { margin: 0; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .hint { font-size: 0.875rem; margin: 0 0 1rem; }
-    .form-actions { margin-top: 1rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .entity-link { color: var(--p-primary-color); text-decoration: underline; }
-    .muted { color: var(--p-text-muted-color); }
+    .ends dt { align-self: center; }
+    .ends dd { margin: 0; }
+    .hint { margin: 0 0 1rem; }
+    .form-actions { margin-top: 1rem; }
   `]
 })
 export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
@@ -254,8 +253,12 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
   });
 
   relationshipId: number | null = null;
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
   version: number | null = null;
   projectName = '';
+  /** #621: where on the Model page this was opened from, kept while moving between its editors. */
+  protected readonly modelState = carriedListState();
   private sseBound = false;
   useCaseRemoveAria = (u: EntityReferenceDto): string => 'Remove use case ' + u.name;
   trackById = (r: EntityReferenceDto) => r.id;
@@ -303,13 +306,13 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
         return;
       }
       this.isNew.set(false);
-      const parsedId = routeId(idParam);
-      if (parsedId == null) {
+      this.pageRef = itemRef(idParam);
+      if (this.pageRef == null) {
         this.loading.set(false);
         this.notFound.set(true);
         return;
       }
-      this.relationshipId = parsedId;
+      this.relationshipId = typeof this.pageRef === 'number' ? this.pageRef : null;
       await this.permissionService.loadForProject(this.projectName);
       await this.loadRelationship();
       // #609: Change and Swap on a saved relationship check the same end rules.
@@ -337,8 +340,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
   endLink(end: EntityReferenceDto): unknown[] | null {
     if (end.id == null) return null;
     return end.entityType === 'Actor'
-      ? ['/projects', this.projectName, 'actors', end.id]
-      : ['/projects', this.projectName, 'model', 'elements', end.id];
+      ? ['/projects', this.projectName, 'actors', end.entityKey ?? end.id]
+      : ['/projects', this.projectName, 'model', 'elements', end.entityKey ?? end.id];
   }
 
   /** The actors, elements and relationships the pickers' rules need. */
@@ -418,7 +421,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
       this.notFound.set(false);
     }
     try {
-      const r = await this.relationshipService.getRelationship(this.projectName, this.relationshipId!);
+      const r = await this.relationshipService.getRelationship(this.projectName, this.relationshipId ?? this.pageRef!);
+      this.relationshipId = r.id;
       this.apply(r, !this.hasUnsavedChanges());
     } catch (err) {
       if (skeleton && isNotFound(err)) {
@@ -587,7 +591,8 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
       if (this.isNew()) {
         this.projectService.notifyTreeChanged();
         if (saved) {
-          this.router.navigate(['/projects', this.projectName, 'model', 'relationships', saved.id], { replaceUrl: true });
+          this.router.navigate(['/projects', this.projectName, 'model', 'relationships', saved.entityKey ?? saved.id],
+            { replaceUrl: true, state: this.modelState });
         }
         return;
       }
@@ -653,7 +658,7 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
         if (result.success) {
           this.projectService.notifyTreeChanged();
           this.form.markAsPristine();
-          this.router.navigate(['/projects', this.projectName, 'model']);
+          returnToList(this.router, this.projectName, 'model');
         } else {
           this.showError(refusalMessage(result, 'Delete failed.'));
         }
@@ -662,6 +667,6 @@ export class ModelRelationshipEditorComponent implements OnInit, OnDestroy, Dirt
   }
 
   onBack(): void {
-    this.router.navigate(['/projects', this.projectName, 'model']);
+    returnToList(this.router, this.projectName, 'model');
   }
 }

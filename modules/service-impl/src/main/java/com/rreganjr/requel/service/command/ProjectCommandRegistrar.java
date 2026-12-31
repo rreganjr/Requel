@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.service.command;
 
+import com.rreganjr.platform.exception.EntityExceptionActionType;
+import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.nlp.dictionary.DictionaryRepository;
 import com.rreganjr.nlp.dictionary.InstallDictionaryWord;
 import com.rreganjr.nlp.dictionary.ProjectDictionaryWord;
@@ -53,6 +55,7 @@ import com.rreganjr.requel.project.NonUserStakeholder;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SharedStepChangedException;
 import com.rreganjr.requel.project.Stakeholder;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
@@ -171,6 +174,10 @@ public class ProjectCommandRegistrar {
     private final CommandRegistry registry;
     private final DictionaryRepository dictionaryRepository;
 
+    /** #649: uploads may be larger than this for a baseline history, and not for a project. */
+    @org.springframework.beans.factory.annotation.Value("${requel.projects.import.max-bytes:10485760}")
+    private long maxProjectFileBytes = 10 * 1024 * 1024;
+
     public ProjectCommandRegistrar(ProjectCommandFactory factory,
                                    ProjectRepository projectRepository,
                                    CommandRegistry registry,
@@ -230,6 +237,11 @@ public class ProjectCommandRegistrar {
                 (cmd, file) -> {
                     ImportProjectCommand c = (ImportProjectCommand) cmd;
                     MultipartFile mf = (MultipartFile) file;
+                    if (mf.getSize() > maxProjectFileBytes) {
+                        throw new IllegalArgumentException("The project file is " + mf.getSize()
+                                + " bytes; the limit is " + maxProjectFileBytes
+                                + " (requel.projects.import.max-bytes).");
+                    }
                     try {
                         c.setInputStream(mf.getInputStream());
                     } catch (IOException e) {
@@ -411,7 +423,7 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((AddGoalToGoalContainerCommand) cmd).getGoalContainer()),
+                        ((AddGoalToGoalContainerCommand) cmd).getGoalContainer(), this::usesOf),
                 cmd -> ProjectQueryController.toGoalDetailDto(
                         ((AddGoalToGoalContainerCommand) cmd).getGoal()),
                 null);
@@ -428,7 +440,7 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((RemoveGoalFromGoalContainerCommand) cmd).getGoalContainer()),
+                        ((RemoveGoalFromGoalContainerCommand) cmd).getGoalContainer(), this::usesOf),
                 cmd -> ProjectQueryController.toGoalDetailDto(
                         ((RemoveGoalFromGoalContainerCommand) cmd).getGoal()),
                 null);
@@ -487,7 +499,7 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((AddStoryToStoryContainerCommand) cmd).getStoryContainer()),
+                        ((AddStoryToStoryContainerCommand) cmd).getStoryContainer(), this::usesOf),
                 cmd -> ProjectQueryController.toStoryDetailDto(
                         ((AddStoryToStoryContainerCommand) cmd).getStory()),
                 null);
@@ -503,7 +515,7 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((RemoveStoryFromStoryContainerCommand) cmd).getStoryContainer()),
+                        ((RemoveStoryFromStoryContainerCommand) cmd).getStoryContainer(), this::usesOf),
                 cmd -> ProjectQueryController.toStoryDetailDto(
                         ((RemoveStoryFromStoryContainerCommand) cmd).getStory()),
                 null);
@@ -514,6 +526,7 @@ public class ProjectCommandRegistrar {
                 (cmd, input) -> {
                     EditActorCommand c = (EditActorCommand) cmd;
                     EditActorInput i = (EditActorInput) input;
+                    if (i.kind() != null) c.setKind(com.rreganjr.requel.project.ActorKind.parse(i.kind()));
                     Project project = projectRepository.findProjectByName(i.projectName());
                     if (i.actorId() != null) {
                         c.setActor(findActorById(project, i.actorId()));
@@ -526,7 +539,7 @@ public class ProjectCommandRegistrar {
                     c.setProjectOrDomain(project);
                 },
                 null,
-                cmd -> ProjectQueryController.toActorDetailDto(((EditActorCommand) cmd).getActor()));
+                cmd -> actorDto(((EditActorCommand) cmd).getActor()));
 
         registry.register("AddActorToActorContainer", AddActorToActorContainerInput.class,
                 factory::newAddActorToActorContainerCommand,
@@ -539,8 +552,8 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((AddActorToActorContainerCommand) cmd).getActorContainer()),
-                cmd -> ProjectQueryController.toActorDetailDto(
+                        ((AddActorToActorContainerCommand) cmd).getActorContainer(), this::usesOf),
+                cmd -> actorDto(
                         ((AddActorToActorContainerCommand) cmd).getActor()),
                 null);
 
@@ -555,8 +568,8 @@ public class ProjectCommandRegistrar {
                 },
                 null,
                 cmd -> ProjectQueryController.toContainerDetailDto(
-                        ((RemoveActorFromActorContainerCommand) cmd).getActorContainer()),
-                cmd -> ProjectQueryController.toActorDetailDto(
+                        ((RemoveActorFromActorContainerCommand) cmd).getActorContainer(), this::usesOf),
+                cmd -> actorDto(
                         ((RemoveActorFromActorContainerCommand) cmd).getActor()),
                 null);
         registry.register("CopyActor", CopyActorInput.class,
@@ -569,7 +582,7 @@ public class ProjectCommandRegistrar {
                     if (i.newActorName() != null) c.setNewActorName(i.newActorName());
                 },
                 null,
-                cmd -> ProjectQueryController.toActorDetailDto(((CopyActorCommand) cmd).getNewActor()));
+                cmd -> actorDto(((CopyActorCommand) cmd).getNewActor()));
 
         registry.register("DeleteActor", DeleteActorInput.class,
                 factory::newDeleteActorCommand,
@@ -853,8 +866,10 @@ public class ProjectCommandRegistrar {
                     EditScenarioInput i = (EditScenarioInput) input;
                     Project project = projectRepository.findProjectByName(i.projectName());
                     c.setProjectOrDomain(project);
-                    if (i.scenarioId() != null) {
-                        c.setScenario(findScenarioById(project, i.scenarioId()));
+                    Scenario scenario = i.scenarioId() == null ? null
+                            : findScenarioById(project, i.scenarioId());
+                    if (scenario != null) {
+                        c.setScenario(scenario);
                         c.setExpectedVersion(i.version());
                     }
                     if (i.name() != null) c.setName(i.name());
@@ -864,7 +879,17 @@ public class ProjectCommandRegistrar {
                     c.setActorName(i.actorName());
 
                     // Absent steps leave the list as it is; [] removes them all (#325).
-                    c.setStepCommands(i.steps() != null ? stepCommands(project, i.steps()) : null);
+                    try {
+                        c.setStepCommands(i.steps() != null ? stepCommands(project, i.steps()) : null);
+                    } catch (NotFoundInputException | SharedStepChangedException e) {
+                        // #628: the step went in the change that made the caller's version old, and
+                        // that is what the caller can act on.
+                        if (scenario != null && i.version() != null && i.version() != scenario.getVersion()) {
+                            throw EntityLockException.staleEntity(Scenario.class, scenario,
+                                    EntityExceptionActionType.Updating);
+                        }
+                        throw e;
+                    }
                 },
                 null,
                 cmd -> ProjectQueryController.toScenarioDetailDto(((EditScenarioCommand) cmd).getScenario()));
@@ -1007,6 +1032,7 @@ public class ProjectCommandRegistrar {
                     c.setTargets(i.referers() == null ? List.of() : i.referers().stream()
                             .map(r -> new ReplaceTermTextCommand.Target(r.entityType(), r.id()))
                             .toList());
+                    c.setExpectedWording(i.expectedSynonymName(), i.expectedTermName());
                 },
                 null,
                 cmd -> {
@@ -1099,6 +1125,22 @@ public class ProjectCommandRegistrar {
                 cmd -> toDto(((com.rreganjr.requel.project.command.RestoreBaselineCommand) cmd)
                         .getRestoredProject()));
 
+        // #610: the baseline back into its own project
+        registry.register("RestoreBaselineOverProject",
+                com.rreganjr.requel.service.api.dto.RestoreBaselineOverProjectInput.class,
+                factory::newRestoreBaselineOverProjectCommand,
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.RestoreBaselineOverProjectInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setBaselineId(i.baselineId());
+                    c.setExpectedVersion(i.expectedProjectVersion());
+                    c.setRestoreParts(i.restore());
+                },
+                null,
+                cmd -> com.rreganjr.requel.service.baseline.BaselineDtos.of(
+                        (com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand) cmd));
+
         registry.register("EditProjectAssistantSetting",
                 com.rreganjr.requel.service.api.dto.EditProjectAssistantSettingInput.class,
                 factory::newEditProjectAssistantSettingCommand,
@@ -1190,10 +1232,12 @@ public class ProjectCommandRegistrar {
         registry.register("AnalyzeProject",
                 com.rreganjr.requel.service.api.dto.AnalyzeProjectInput.class,
                 factory::newAnalyzeProjectCommand,
-                (cmd, input) -> ((com.rreganjr.requel.project.command.AnalyzeProjectCommand) cmd)
-                        .setProject(projectRepository.findProjectByName(
-                                ((com.rreganjr.requel.service.api.dto.AnalyzeProjectInput) input)
-                                        .projectName())));
+                (cmd, input) -> {
+                    var c = (com.rreganjr.requel.project.command.AnalyzeProjectCommand) cmd;
+                    var i = (com.rreganjr.requel.service.api.dto.AnalyzeProjectInput) input;
+                    c.setProject(projectRepository.findProjectByName(i.projectName()));
+                    c.setAssistantIds(i.assistantIds()); // #638
+                });
 
         registry.register("AddInstallDictionaryWord", AddInstallDictionaryWordInput.class,
                 factory::newAddInstallDictionaryWordCommand,
@@ -1210,6 +1254,7 @@ public class ProjectCommandRegistrar {
         registry.register("EditAddWordToGlossaryPosition", factory::newEditAddWordToGlossaryPositionCommand);
         registry.register("EditAddActorToProjectPosition", factory::newEditAddActorToProjectPositionCommand);
         registry.register("EditMergeStepsPosition", factory::newEditMergeStepsPositionCommand); // #472
+        registry.register("EditMergeAllStepsPosition", factory::newEditMergeAllStepsPositionCommand); // #613
         registry.register("EditSetStepActorPosition", factory::newEditSetStepActorPositionCommand); // #468
         registry.register("EditAddActorToUseCasePosition", factory::newEditAddActorToUseCasePositionCommand); // #468
         registry.register("ReplaceGlossaryTerm", factory::newReplaceGlossaryTermCommand);
@@ -1301,13 +1346,22 @@ public class ProjectCommandRegistrar {
         };
     }
 
+    /** #630: the use cases and stories the actor is in, as the actor reads have them. */
+    private java.util.List<com.rreganjr.requel.project.ActorUse> usesOf(Actor actor) {
+        return projectRepository.findActorUses(actor.getProjectOrDomain(), actor);
+    }
+
+    private com.rreganjr.requel.service.api.dto.ActorDto actorDto(Actor actor) {
+        return ProjectQueryController.toActorDetailDto(actor, usesOf(actor));
+    }
+
     /** #501: a reviewable's own detail DTO (GoalDto and so on). */
-    static Object reviewableDto(com.rreganjr.requel.project.Reviewable entity) {
+    private Object reviewableDto(com.rreganjr.requel.project.Reviewable entity) {
         if (entity instanceof Goal g) return ProjectQueryController.toGoalDetailDto(g);
         if (entity instanceof Story st) return ProjectQueryController.toStoryDetailDto(st);
         if (entity instanceof UseCase uc) return ProjectQueryController.toUseCaseDetailDto(uc);
         if (entity instanceof Scenario sc) return ProjectQueryController.toScenarioDetailDto(sc);
-        if (entity instanceof Actor a) return ProjectQueryController.toActorDetailDto(a);
+        if (entity instanceof Actor a) return actorDto(a);
         if (entity instanceof GlossaryTerm t) return ProjectQueryController.toGlossaryTermDetailDto(t);
         if (entity instanceof com.rreganjr.requel.project.SolutionElement e) {
             return ProjectQueryController.toSolutionElementDto(e, true); // #582
@@ -1417,7 +1471,19 @@ public class ProjectCommandRegistrar {
     private List<EditScenarioStepCommand> stepCommands(Project project, List<EditStepInput> steps) {
         List<EditScenarioStepCommand> stepCmds = new ArrayList<>();
         for (EditStepInput si : steps) {
-            if (si.isScenario() && si.stepId() == null) {
+            if (si.copyOfStepId() != null && (si.stepId() != null || si.isScenario())) {
+                throw EntityValidationException.validationFailed(Step.class, "copyOfStepId",
+                        "only a new step can be a copy of another one");
+            }
+            if (si.referenceOnly()) {
+                // #628: only its place in the list
+                EditScenarioStepCommand stepCmd = factory.newEditScenarioStepCommand();
+                stepCmd.setProjectOrDomain(project);
+                stepCmd.setStep(si.isScenario() ? findScenarioById(project, si.stepId())
+                        : findStepByIdAcrossScenarios(project, si.stepId()));
+                stepCmd.setReferenceOnly(true);
+                stepCmds.add(stepCmd);
+            } else if (si.isScenario() && si.stepId() == null) {
                 // New sub-scenario — create inline
                 EditScenarioCommand subCmd = (EditScenarioCommand) factory.newEditScenarioCommand();
                 subCmd.setProjectOrDomain(project);
@@ -1451,6 +1517,13 @@ public class ProjectCommandRegistrar {
                 stepCmd.setScenarioTypeName(si.scenarioTypeName() != null ? si.scenarioTypeName() : "Primary");
                 stepCmd.setActorRoleName(si.actorRole());
                 stepCmd.setActorName(si.actorName());
+                if (si.copyOfStepId() != null) {
+                    Step original = ProjectQueryController.findPlainStep(project, si.copyOfStepId());
+                    if (original == null) {
+                        throw SharedStepChangedException.notInTheProject(si.copyOfStepId());
+                    }
+                    stepCmd.setCopiedStep(original);
+                }
                 stepCmds.add(stepCmd);
             } else {
                 // Existing plain step
@@ -1634,7 +1707,9 @@ public class ProjectCommandRegistrar {
                 false,
                 null,
                 project.getSolutionElements().size(),
-                project.getModelRelationships().size()
+                project.getModelRelationships().size(),
+                // #678: read with the project or the list, as canDelete is.
+                null
         );
     }
 

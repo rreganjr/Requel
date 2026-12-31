@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, EMPTY } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { TermEditorComponent } from './term-editor';
 import { TermService } from '../../core/term.service';
 import { PermissionService } from '../../core/permission.service';
@@ -18,13 +18,13 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 /**
  * One exclusion, for a defect the page under test does not own:
  *
- * - `p-confirmdialog`: PrimeNG marks its host `role="alertdialog"` even when nothing is
+ * - `p-confirmdialog`: Optimus UI marks its host `role="alertdialog"` even when nothing is
  *   showing, so axe reports an unnamed dialog on any page that mounts one. Belongs with
  *   #139 — see the note on `expectNoAxeViolations`.
  *
  * The `app-annotations-section` heading-order violation these specs first surfaced is
  * fixed at source instead: its `<h3>Annotations</h3>` is now an
- * `<h2 class="rq-section-title">`, matching the section headings #158 standardised.
+ * `<h2 class="rq-subheading">`, matching the section headings #158 standardised.
  */
 const EXCLUDE = ['p-confirmdialog'];
 
@@ -33,13 +33,16 @@ describe('TermEditorComponent accessibility (issue #132)', () => {
   let fixture: any;
   let comp: TermEditorComponent;
 
-  async function render(termId = 'new', term: unknown = MOCK_TERM): Promise<HTMLElement> {
+  const STORY = { entityType: 'Story', id: 7, name: 'Checklist' };
+
+  async function render(termId = 'new', term: unknown = MOCK_TERM, { canEdit = true, tab = null as string | null } = {}): Promise<HTMLElement> {
     const paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', termId }));
     TestBed.configureTestingModule({
       imports: [TermEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(),
+          queryParamMap: new BehaviorSubject(convertToParamMap(tab ? { tab } : {})).asObservable() } },
         {
           provide: TermService,
           useValue: {
@@ -47,13 +50,14 @@ describe('TermEditorComponent accessibility (issue #132)', () => {
             getTerm: vi.fn().mockResolvedValue(term),
             saveTerm: vi.fn().mockResolvedValue({ success: true, entity: MOCK_TERM }),
             deleteTerm: vi.fn().mockResolvedValue({ success: true }),
+            replaceTermText: vi.fn().mockResolvedValue({ success: true, entity: { applied: [STORY], refused: [], unchanged: [] } }),
           },
         },
         {
           provide: PermissionService,
           useValue: {
             loadForProject: vi.fn().mockResolvedValue(undefined),
-            canEdit: vi.fn().mockReturnValue(true),
+            canEdit: vi.fn().mockReturnValue(canEdit),
             canDelete: vi.fn().mockReturnValue(true),
           },
         },
@@ -87,16 +91,27 @@ describe('TermEditorComponent accessibility (issue #132)', () => {
     await expectNoAxeViolations(await render('2'), EXCLUDE);
   });
 
-  // #348: the "Still uses an old name" panel, with links and per-row Replace buttons.
-  it('has no axe-core violations with the old-name panel showing', async () => {
-    const el = await render('2', {
-      ...MOCK_TERM, name: 'Dry-run webinar',
-      alternateTerms: [{ entityType: 'GlossaryTerm', id: 9, name: 'Dry-run event' }],
-      synonymUses: [{ synonymId: 9, synonymName: 'Dry-run event', referers: [
-        { entityType: 'Story', id: 7, name: 'Checklist' }, { entityType: 'Goal', id: 3, name: 'Rehearse' },
-      ] }],
-    });
-    expect(el.querySelector('[data-testid="term-synonym-uses-section"]')).not.toBeNull();
+  // #633: the definition of someone who can't edit it, and Used in with its replacement actions.
+  const USED = {
+    ...MOCK_TERM, name: 'Dry-run webinar',
+    alternateTerms: [{ entityType: 'GlossaryTerm', id: 9, name: 'Dry-run event' }],
+    synonymUses: [{ synonymId: 9, synonymName: 'Dry-run event', referers: [STORY, { entityType: 'Goal', id: 3, name: 'Rehearse' }] }],
+    nameUses: [STORY], referers: [{ entityType: 'Actor', id: 4, name: 'Host' }],
+  };
+
+  it('has no axe-core violations on the definition of someone who cannot edit (#633)', async () => {
+    const el = await render('2', USED, { canEdit: false });
+    expect(el.querySelector('[data-testid="term-reader"]')).not.toBeNull();
+    await expectNoAxeViolations(el, EXCLUDE);
+  });
+
+  it('has no axe-core violations on Used in, with the results of a replacement (#633)', async () => {
+    const el = await render('2', USED, { tab: 'usage' });
+    expect(el.querySelectorAll('[data-testid="term-usage-group"]')).toHaveLength(3);
+    (el.querySelector('[data-testid="term-replace"] button') as HTMLButtonElement).click();
+    await flush();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="term-replace-outcome"]')).not.toBeNull();
     await expectNoAxeViolations(el, EXCLUDE);
   });
 
@@ -137,7 +152,7 @@ describe('TermEditorComponent accessibility (issue #132)', () => {
     const el = await render('2');
     const label = el.querySelector<HTMLLabelElement>('label[for="canonical-term-input"]');
 
-    expect(label?.textContent?.trim()).toContain('Canonical Term');
+    expect(label?.textContent?.trim()).toContain('Preferred term');
     // The old markup put id="canonical" on the p-select host, which is not focusable and
     // gets no accessible name from a <label for>. app-field targets the inner control.
     expect(el.querySelector('#canonical-term-input')?.tagName.toLowerCase()).not.toBe('p-select');

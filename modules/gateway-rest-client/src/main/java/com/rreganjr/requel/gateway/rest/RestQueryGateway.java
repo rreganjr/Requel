@@ -247,6 +247,37 @@ public class RestQueryGateway implements QueryGateway {
                 .retrieve().body(com.rreganjr.requel.service.api.dto.BaselineDiffDto.class);
     }
 
+    /**
+     * #649: streamed, not read into memory. An IOException is {@code out}'s; losing the server is a
+     * ResourceAccessException, as for the other reads.
+     */
+    @Override
+    public void exportBaselineHistory(String projectName, java.io.OutputStream out)
+            throws java.io.IOException {
+        try {
+            http.get().uri(BASE + "/projects/{name}/baselines/archive", projectName)
+                    .exchange((request, response) -> {
+                        if (response.getStatusCode().isError()) {
+                            throw new RestClientResponseException(
+                                    response.getStatusCode() + " " + response.getStatusText(),
+                                    response.getStatusCode(), response.getStatusText(),
+                                    response.getHeaders(), response.getBody().readAllBytes(), null);
+                        }
+                        byte[] buffer = new byte[8192];
+                        for (int read; (read = response.getBody().read(buffer)) >= 0;) {
+                            try {
+                                out.write(buffer, 0, read);
+                            } catch (java.io.IOException e) {
+                                throw new java.io.UncheckedIOException(e);
+                            }
+                        }
+                        return null;
+                    });
+        } catch (java.io.UncheckedIOException e) {
+            throw e.getCause();
+        }
+    }
+
     @Override
     public java.util.List<com.rreganjr.requel.service.api.dto.ImportSessionDto> listImportSessions(
             String projectName) {

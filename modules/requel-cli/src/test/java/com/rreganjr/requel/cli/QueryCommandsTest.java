@@ -43,6 +43,8 @@ import com.rreganjr.requel.service.api.dto.ServerInfoDto;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -62,7 +64,8 @@ class QueryCommandsTest {
 
     private static ProjectDto project(String name) {
         return new ProjectDto(1L, 0, name, "A demo project", "Org", "ron", "ACTIVE",
-                2, 3, 4, 5, 6, 7, 11, 8, 0, 0, false);
+                2, 3, 4, 5, 6, 7, 11, 8, 0, 0, false, null, 0, 0,
+                Date.from(Instant.parse("2026-12-26T17:30:00Z")));
     }
 
     /**
@@ -135,7 +138,9 @@ class QueryCommandsTest {
         cmd.queryOverride = gw;
 
         String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
-        assertThat(out.trim()).startsWith("[").contains("\"name\" : \"Demo\"");
+        assertThat(out.trim()).startsWith("[").contains("\"name\" : \"Demo\"")
+                // #678: a date, as the server writes it.
+                .contains("\"lastActivityAt\" : \"2026-12-26T17:30:00.000+00:00\"");
     }
 
     /** Issue #449. */
@@ -238,9 +243,9 @@ class QueryCommandsTest {
         QueryGateway gw = mock(QueryGateway.class);
         when(gw.getOpenIssues("Demo", null)).thenReturn(List.of(
                 new OpenIssueDto(5L, "Ambiguous wording", true, "HIGH", "Goal", 3L, "Login goal",
-                        null, false),
+                        null, false, null),
                 new OpenIssueDto(6L, "Untestable", false, "MEDIUM", "Goal", 3L, "Login goal",
-                        "ASSISTANT:requirements-review", true)));
+                        "ASSISTANT:requirements-review", true, null)));
         OpenIssuesCommand cmd = new OpenIssuesCommand();
         cmd.parent = parent(OutputFormat.TEXT);
         cmd.queryOverride = gw;
@@ -259,7 +264,7 @@ class QueryCommandsTest {
         QueryGateway gw = mock(QueryGateway.class);
         when(gw.getOpenIssues("Demo", IssueSeverity.MEDIUM)).thenReturn(List.of(
                 new OpenIssueDto(5L, "Ambiguous wording", true, "HIGH", "Goal", 3L, "Login goal",
-                        null, false)));
+                        null, false, null)));
         OpenIssuesCommand cmd = new OpenIssuesCommand();
         cmd.parent = parent(OutputFormat.TEXT);
         cmd.queryOverride = gw;
@@ -426,9 +431,11 @@ class QueryCommandsTest {
         QueryGateway gw = mock(QueryGateway.class);
         when(gw.listBaselines("Demo")).thenReturn(List.of(
                 new com.rreganjr.requel.service.api.dto.BaselineDto(3L, null, "DAILY", null,
-                        new java.util.Date(0), "abc", 4096L),
+                        new java.util.Date(0), "abc", 4096L, null, null),
                 new com.rreganjr.requel.service.api.dto.BaselineDto(2L, "Signed off", "MANUAL", "Ron",
-                        new java.util.Date(0), "def", 900L)));
+                        new java.util.Date(0), "def", 900L, "ron", null),
+                new com.rreganjr.requel.service.api.dto.BaselineDto(1L, null, "PRE_IMPORT", null,
+                        new java.util.Date(0), "ghi", 800L, "ana", new java.util.Date(0))));
         BaselinesCommand cmd = new BaselinesCommand();
         cmd.parent = parent(OutputFormat.TEXT);
         cmd.queryOverride = gw;
@@ -437,7 +444,8 @@ class QueryCommandsTest {
         String out = capture(() -> assertThat(cmd.call()).isEqualTo(ExitCode.SUCCESS));
 
         assertThat(out).contains("#3").contains("Automatic  (DAILY, 4096 bytes)")
-                .contains("Signed off  (MANUAL, Ron, 900 bytes)");
+                .contains("Signed off  (MANUAL, Ron, 900 bytes)")
+                .contains("Automatic  (PRE_IMPORT, ana, 800 bytes, imported)");
     }
 
     @Test
@@ -454,7 +462,7 @@ class QueryCommandsTest {
                                 List.of(seg.apply("EQUAL", "Cut by"), seg.apply("REMOVED", "ten"),
                                         seg.apply("ADDED", "twenty"), seg.apply("EQUAL", "percent")),
                                 List.of(new EntityReferenceDto("Story", 6L, "Gift returns")), List.of(),
-                                "Draft", "Approved")),
+                                "Draft", "Approved", null)),
                 List.of(new com.rreganjr.requel.service.api.dto.BaselineDiffDto.IssueChangeDto(9L, "Of what?",
                         "RESOLVED", List.of(new EntityReferenceDto("Goal", 1L, "Fewer returns"))))));
         BaselineDiffCommand cmd = new BaselineDiffCommand();

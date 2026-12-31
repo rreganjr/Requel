@@ -187,4 +187,53 @@ class BaselineDiffTest {
 		assertThat(result.entities().get(1).linksAdded()).extracting(r -> r.entityType() + " " + r.id())
 				.containsExactly("Goal 9");
 	}
+
+	/** #610: a restore over the project gives everything a new id; the keys stay. */
+	@Test
+	void entitiesAndTheirIssuesAreMatchedByKeyWhenTheirIdsChanged() {
+		String before = "<goals><goal id=\"GOL_1\" key=\"GO-AAAAAA\"><annotations>"
+				+ "<annotationRef>ANN_1</annotationRef><annotationRef>ANN_2</annotationRef></annotations>"
+				+ "<goalRelations><goalRelation relationType=\"Supports\" toGoal=\"GOL_2\"/>"
+				+ "</goalRelations><name>One</name></goal>"
+				+ "<goal id=\"GOL_2\" key=\"GO-BBBBBB\"><name>Two</name></goal>"
+				+ "<goal id=\"GOL_3\" key=\"GO-CCCCCC\"><name>Three</name></goal></goals>"
+				+ "<annotations><issue id=\"ANN_1\" mustBeResolved=\"true\" dateResolved=\"\">"
+				+ "<text>Why?</text></issue><issue id=\"ANN_2\" mustBeResolved=\"true\""
+				+ " dateResolved=\"\"><text>When?</text></issue></annotations>";
+		String same = before.replace("GOL_1", "GOL_11").replace("GOL_2", "GOL_12")
+				.replace("GOL_3", "GOL_13").replace("ANN_1", "ANN_31").replace("ANN_2", "ANN_32");
+		assertThat(compare(before, same).entities()).isEmpty();
+		assertThat(compare(before, same).issues()).isEmpty();
+
+		String changed = same.replace("<name>Two</name>", "<name>Second</name>")
+				.replace("<goal id=\"GOL_13\" key=\"GO-CCCCCC\"><name>Three</name></goal>", "")
+				.replace("id=\"ANN_32\" mustBeResolved=\"true\" dateResolved=\"\"",
+						"id=\"ANN_32\" mustBeResolved=\"true\" dateResolved=\"today\"")
+				.replace("toGoal=\"GOL_12\"", "toGoal=\"GOL_11\"");
+		BaselineDiff.Result result = compare(before, changed);
+		assertThat(result.entities()).extracting(c -> c.change() + " " + c.type() + " " + c.id())
+				.containsExactly("REMOVED Goal 3", "CHANGED Goal 11", "CHANGED Goal 12");
+		assertThat(result.entities().get(1).linksRemoved()).extracting(r -> r.name() + " " + r.id())
+				.containsExactly("Supports Two 12");
+		assertThat(result.issues()).extracting(i -> i.change() + " " + i.id() + " on "
+				+ i.on().get(0).name()).containsExactly("RESOLVED 32 on One");
+	}
+
+	/** #610: issues have no key: the same words on the same items, else on one of them. */
+	@Test
+	void issuesWithNewIdsAreMatchedByTheirWordsAndWhatTheyAreOn() {
+		String goals = "<goals><goal id=\"GOL_1\"><annotations>%s</annotations><name>One</name></goal>"
+				+ "<goal id=\"GOL_2\"><annotations>%s</annotations><name>Two</name></goal></goals>"
+				+ "<annotations>%s</annotations>";
+		String ref = "<annotationRef>%s</annotationRef>";
+		String issue = "<issue id=\"%s\" mustBeResolved=\"true\" dateResolved=\"\"><text>Why?</text></issue>";
+		String before = goals.formatted(ref.formatted("ANN_1"), ref.formatted("ANN_2"),
+				issue.formatted("ANN_1") + issue.formatted("ANN_2"));
+		String after = goals.formatted(ref.formatted("ANN_8"), ref.formatted("ANN_9")
+				+ ref.formatted("ANN_8"), issue.formatted("ANN_8") + issue.formatted("ANN_9"));
+		assertThat(compare(before, after).issues()).isEmpty();
+		String elsewhere = goals.formatted("", ref.formatted("ANN_9"), issue.formatted("ANN_9"));
+		assertThat(compare(before, elsewhere).issues()).extracting(i -> i.change() + " " + i.id())
+				.containsExactly("REMOVED 1");
+	}
 }

@@ -35,6 +35,8 @@ export interface ProjectSearchResult {
   onEntityType?: string;
   onEntityId?: number;
   onEntityName?: string;
+  /** #648: the key of the entity an issue is on, for the link to it. */
+  onEntityKey?: string | null;
   /** #542: the key the entity is cited by, such as GO-7Q2K9M; absent for non-keyed types. */
   entityKey?: string | null;
 }
@@ -55,14 +57,25 @@ export const MIN_SEARCH_LENGTH = 2;
 export const SEARCH_PAGE_SIZE = 200;
 
 /** The searchable types, in the order the server ranks them, with their plural labels. */
-export const SEARCH_TYPES: readonly { type: string; label: string }[] = [
-  { type: 'Goal', label: 'Goals' },
-  { type: 'Story', label: 'Stories' },
-  { type: 'Actor', label: 'Actors' },
-  { type: 'UseCase', label: 'Use cases' },
-  { type: 'Scenario', label: 'Scenarios' },
-  { type: 'Step', label: 'Steps' },
-  { type: 'GlossaryTerm', label: 'Glossary terms' },
-  { type: 'Stakeholder', label: 'Stakeholders' },
-  { type: 'Issue', label: 'Issues' },
+export const SEARCH_TYPES: readonly { type: string; label: string; one: string }[] = [
+  { type: 'Goal', label: 'Goals', one: 'goal' },
+  { type: 'Story', label: 'Stories', one: 'story' },
+  { type: 'Actor', label: 'Actors', one: 'actor' },
+  { type: 'UseCase', label: 'Use cases', one: 'use case' },
+  { type: 'Scenario', label: 'Scenarios', one: 'scenario' },
+  { type: 'Step', label: 'Steps', one: 'step' },
+  { type: 'GlossaryTerm', label: 'Glossary terms', one: 'term' },
+  { type: 'SolutionElement', label: 'Solution elements', one: 'element' },
+  { type: 'ModelRelationship', label: 'Relationships', one: 'relationship' },
+  { type: 'Stakeholder', label: 'Stakeholders', one: 'stakeholder' },
+  // #648: a report is found only by its key.
+  { type: 'ReportGenerator', label: 'Reports', one: 'report' },
+  { type: 'Issue', label: 'Issues', one: 'issue' },
 ];
+
+/** What one item of a type is called; an issue can also be on a kind of stakeholder, or the project. */
+export function searchTypeName(entityType: string): string {
+  if (entityType === 'Project') return 'project';
+  const type = entityType.endsWith('Stakeholder') ? 'Stakeholder' : entityType;
+  return SEARCH_TYPES.find(t => t.type === type)?.one ?? 'item';
+}

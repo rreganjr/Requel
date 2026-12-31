@@ -293,6 +293,42 @@ class CorpusAnalysisAssistantTest {
 				"1 finding(s) use a type outside the definition's vocabulary");
 	}
 
+	/** #703: a reader never sees a database id, nor the ref the model names participants by. */
+	@Test
+	void itemsGoByTheirKeysToTheModelAndByTheirNamesToTheReader() throws Exception {
+		when(goal1.getEntityKey()).thenReturn("GO-7Q2K9M");
+		aiClient.response = new AiAnalysisResponse("Goal:GO-7Q2K9M is at odds with another.",
+				NullNode.getInstance(), List.of(finding("CONTRADICTORY_REQUIREMENTS", List.of("Goal:GO-7Q2K9M", "Goal:2"),
+						"Goal GO-7Q2K9M allows 5 books. Goal:2 allows 10.", List.of(),
+						List.of("Change GO-7Q2K9M.")),
+						// without the type, as a model that isn't held to the schema may write it
+						finding("OTHER", List.of("GO-7Q2K9M", "Goal:3"), "x", List.of(), List.of())),
+				List.of(), AiUsage.noop("noop", Duration.ZERO), Map.of());
+
+		AssistantResult result = assistant().analyze(context(), project);
+
+		CorpusPack pack = (CorpusPack) aiClient.lastRequest.contextPacks().get(0);
+		assertThat(pack.root()).isEqualTo("Project");
+		assertThat(pack.index()).extracting(CorpusPack.IndexEntry::ref)
+				.containsExactly("Goal:GO-7Q2K9M", "Goal:2", "Goal:3");
+		assertThat(aiClient.lastRequest.outputSchema()
+				.at("/properties/findings/items/properties/participants/items/enum"))
+				.extracting(n -> n.asText()).containsExactly("Goal:GO-7Q2K9M", "Goal:2", "Goal:3");
+		List<AnnotationAction> issues = of(result,
+				AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE);
+		assertThat(issues).extracting(AnnotationAction::targetRef).containsExactly(G1, G2, G1, G3);
+		assertThat(issues.get(0).text())
+				.isEqualTo("Goal \"Borrow limit\" allows 5 books. Goal \"Loan cap\" allows 10.");
+		assertThat(of(result, AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION))
+				.extracting(AnnotationAction::text).containsExactly("Change \"Borrow limit\".");
+		assertThat(result.summary()).isEqualTo("Goal \"Borrow limit\" is at odds with another.");
+		// what finds the issue again, and the scope that is cleaned up, still go by the id
+		assertThat(issues.get(0).actionKey()).startsWith("ai-corpus-relationships:Goal:1:");
+		assertThat(result.metadata()).containsEntry(
+				CommandBackedAssistantResultApplicator.CORPUS_SCOPE,
+				List.of("Goal:1", "Goal:2", "Goal:3"));
+	}
+
 	@Test
 	void aPartialPackSaysSoInTheSummaryAndAWarning() {
 		CorpusSet set = new CorpusSet(List.of(new Member(G1, "a", "x"), new Member(G2, "b", "y")),
@@ -307,7 +343,7 @@ class CorpusAnalysisAssistantTest {
 		assertThat(result.metadata()).containsEntry("partial", true)
 				.containsEntry(CommandBackedAssistantResultApplicator.RETIRES_FINDINGS, List.of());
 		assertThat(warnings(result)).containsExactly("Sent 1 of 3 candidate pairs; the rest were"
-				+ " not analysed (requel.ai.corpus.max-input-chars)");
+				+ " not reviewed (requel.ai.corpus.max-input-chars)");
 		assertThat(CorpusAnalysisAssistant.summary(null, new CorpusPack.Notes(0, 0, 0, false, 0, 0,
 				List.of()))).isEmpty();
 	}
@@ -321,10 +357,12 @@ class CorpusAnalysisAssistantTest {
 
 		assertThatThrownBy(() -> assistant().analyze(context(), useCase))
 				.isInstanceOf(AssistantException.class)
-				.hasMessageContaining("The corpus index for Use case 40 is")
+				.hasMessageContaining("the items of Use case \"Borrow a book\" come to ")
 				.hasMessageContaining("requel.ai.corpus.max-input-chars");
 		assertThatThrownBy(() -> assistant().analyze(context(), goal1))
-				.hasMessageContaining("The corpus index for Goal 1 is");
+				.hasMessageContaining("the items of Goal \"Borrow limit\" come to ");
+		assertThatThrownBy(() -> assistant().analyze(context(), project))
+				.hasMessageContaining("the items of this project come to ");
 		assertThat(aiClient.calls).isZero();
 	}
 
@@ -335,7 +373,7 @@ class CorpusAnalysisAssistantTest {
 
 		assertThatThrownBy(() -> assistant().analyze(context(), "a string"))
 				.isInstanceOf(AssistantException.class)
-				.hasMessage("A corpus analysis runs on a project, a goal or a use case");
+				.hasMessage("A consistency review runs on a project, a goal or a use case");
 		assertThatThrownBy(() -> assistant().analyze(context(), inADomain))
 				.isInstanceOf(AssistantException.class);
 		factory.setCorpus(null, null, null);
@@ -363,7 +401,7 @@ class CorpusAnalysisAssistantTest {
 
 		assertThatThrownBy(() -> assistant().analyze(context(), project))
 				.isInstanceOf(AssistantException.class)
-				.hasMessage("AI corpus analysis failed: provider down");
+				.hasMessage("AI consistency review failed: provider down");
 		verify(runStore).recordRedactions(any(), eq(1), anyList());
 	}
 

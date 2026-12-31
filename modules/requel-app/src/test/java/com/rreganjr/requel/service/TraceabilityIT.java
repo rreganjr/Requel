@@ -51,6 +51,7 @@ import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.ImportProjectCommand;
 import com.rreganjr.requel.service.api.dto.GoalTraceDto;
 import com.rreganjr.requel.service.api.dto.TraceGapDto;
+import com.rreganjr.requel.service.api.dto.TraceabilityCoverageDto;
 import com.rreganjr.requel.service.api.dto.TraceabilityDto;
 import com.rreganjr.requel.user.User;
 
@@ -155,6 +156,18 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 				.header("Authorization", "Bearer " + token)));
 		assertThat(rest.get("gaps")).hasSize(trace.gaps().size());
 		assertThat(rest.get("goals").get(1).get("realized").asBoolean()).isFalse();
+
+		// #615: the orphan story has two kinds of gap and counts once; the assistant's stakeholder
+		// isn't checked; no model, so no solution elements.
+		List<TraceabilityCoverageDto> summary = summaryMatching(trace);
+		assertThat(summary).extracting(TraceabilityCoverageDto::entityType).containsExactly("Goal", "UseCase",
+				"SolutionElement", "Stakeholder", "Actor", "Scenario", "Story");
+		assertThat(summary).contains(new TraceabilityCoverageDto("Goal", 2, 1),
+				new TraceabilityCoverageDto("UseCase", 3, 1), new TraceabilityCoverageDto("SolutionElement", 0, 0),
+				new TraceabilityCoverageDto("Actor", 3, 1), new TraceabilityCoverageDto("Story", 2, 1));
+		int stakeholders = ok(mockMvc.perform(get("/api/projects/" + projectName + "/stakeholders")
+				.header("Authorization", "Bearer " + token))).size();
+		assertThat(coverage(summary, "Stakeholder").eligibleCount()).isEqualTo(stakeholders - 1);
 	}
 
 	/** AC2: a fully linked project has no gaps (the admin's user stakeholder gets a goal too). */
@@ -173,6 +186,7 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 
 		assertThat(trace.gaps()).isEmpty();
 		assertThat(trace.goals()).hasSize(1);
+		assertThat(summaryMatching(trace)).allSatisfy(c -> assertThat(c.withGapsCount()).isZero());
 	}
 
 	/**
@@ -220,6 +234,8 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 				.containsEntry(lonely, GoalTraceDto.NOT_REALIZED);
 		assertThat(gapIds(trace, TraceGapDto.GOAL_NOT_REALIZED)).containsExactly("Goal:" + lonely);
 		assertThat(gapIds(trace, TraceGapDto.STAKEHOLDER_WITHOUT_GOAL)).doesNotContain("Stakeholder:" + assistant);
+		// #615: constraints and goals realized through refinement are checked and have no gap.
+		assertThat(coverage(summaryMatching(trace), "Goal")).isEqualTo(new TraceabilityCoverageDto("Goal", 5, 1));
 	}
 
 	/** An empty project: no goals, no gaps beyond its stakeholders. */
@@ -267,6 +283,10 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 		var goal = trace.goals().get(0);
 		assertThat(goal.elements()).extracting(r -> r.entityType() + ":" + r.id())
 				.containsExactly("SolutionElement:" + pricing);
+		// #615: Refund has no goal and no relationship, and counts once.
+		assertThat(gapIds(trace, TraceGapDto.USE_CASE_WITHOUT_GOAL)).containsExactly("UseCase:" + refund);
+		assertThat(summaryMatching(trace)).contains(new TraceabilityCoverageDto("UseCase", 2, 1),
+				new TraceabilityCoverageDto("SolutionElement", 6, 3));
 		assertThat(goal.relationships()).singleElement().satisfies(r -> {
 			assertThat(r.id()).isEqualTo(cited);
 			assertThat(r.entityType()).isEqualTo("ModelRelationship");
@@ -354,6 +374,28 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 	private static List<String> gapIds(TraceabilityDto trace, String kind) {
 		return trace.gaps().stream().filter(g -> kind.equals(g.kind()))
 				.map(g -> g.entity().entityType() + ":" + g.entity().id()).toList();
+	}
+
+	/** #615: the summary, checked against the distinct entities per type in the detail's gaps. */
+	private List<TraceabilityCoverageDto> summaryMatching(TraceabilityDto trace) throws Exception {
+		List<TraceabilityCoverageDto> summary = objectMapper.convertValue(
+				ok(mockMvc.perform(get("/api/projects/" + projectName + "/traceability/summary")
+						.header("Authorization", "Bearer " + token))),
+				new com.fasterxml.jackson.core.type.TypeReference<List<TraceabilityCoverageDto>>() {});
+		Map<String, java.util.Set<Long>> distinct = new HashMap<>();
+		trace.gaps().forEach(g -> distinct.computeIfAbsent(g.entity().entityType(), t -> new java.util.HashSet<>())
+				.add(g.entity().id()));
+		assertThat(summary).allSatisfy(c -> {
+			assertThat(c.withGapsCount()).as(c.entityType())
+					.isEqualTo(distinct.getOrDefault(c.entityType(), java.util.Set.of()).size());
+			assertThat(c.eligibleCount()).as(c.entityType()).isGreaterThanOrEqualTo(c.withGapsCount());
+		});
+		assertThat(summary).extracting(TraceabilityCoverageDto::entityType).containsAll(distinct.keySet());
+		return summary;
+	}
+
+	private static TraceabilityCoverageDto coverage(List<TraceabilityCoverageDto> summary, String type) {
+		return summary.stream().filter(c -> type.equals(c.entityType())).findFirst().orElseThrow();
 	}
 
 	// ---- the fully linked core --------------------------------------------------------------------

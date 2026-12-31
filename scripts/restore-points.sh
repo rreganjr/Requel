@@ -11,8 +11,12 @@
 # Usage:
 #   DRY_RUN=1 ./restore-points.sh tmp/retro-backups/2.0-YYYYMMDD-HHMMSS.tsv
 #   ./restore-points.sh          tmp/retro-backups/2.0-YYYYMMDD-HHMMSS.tsv
+# The release comes from the file's name, so a backup goes back to the board it came from.
 #
 set -euo pipefail
+if [[ -z "${REQUEL_RELEASE:-}" && "$(basename "${1:-}")" =~ ^([0-9]+\.[0-9]+(\.[0-9]+)?)- ]]; then
+  export REQUEL_RELEASE="${BASH_REMATCH[1]}"
+fi
 . "$(cd "$(dirname "$0")" && pwd)/retro-lib.sh"
 TSV="${1:?usage: restore-points.sh <backup.tsv>}"
 [[ -r "$TSV" ]] || { echo "ERROR: cannot read $TSV" >&2; exit 1; }

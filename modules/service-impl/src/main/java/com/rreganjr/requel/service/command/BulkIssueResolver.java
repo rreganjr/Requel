@@ -65,8 +65,8 @@ public class BulkIssueResolver {
 
 	private static final Logger log = LoggerFactory.getLogger(BulkIssueResolver.class);
 
-	/** Position types that resolve without changing the model: never a "suggested fix". */
-	private static final Set<String> NOT_A_FIX = Set.of("Position", "IgnorePosition");
+	/** Position types that resolve without changing the model, or that need an answer: never a "suggested fix". */
+	private static final Set<String> NOT_A_FIX = Set.of("Position", "IgnorePosition", "AnswerDomainQuestionPosition");
 
 	private final EntityManager entityManager;
 	private final AnnotatableTypeRegistry annotatableTypeRegistry;

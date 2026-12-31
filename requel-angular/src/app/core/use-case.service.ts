@@ -23,6 +23,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { UseCaseDto } from '../models/use-case';
 import { projectApiUrl } from './api-url';
+import { ItemRef } from '../shared/entity-routes';
 
 @Injectable({ providedIn: 'root' })
 export class UseCaseService {
@@ -32,7 +33,7 @@ export class UseCaseService {
     return firstValueFrom(this.http.get<UseCaseDto[]>(projectApiUrl(projectName, 'use-cases')));
   }
 
-  getUseCase(projectName: string, useCaseId: number): Promise<UseCaseDto> {
+  getUseCase(projectName: string, useCaseId: ItemRef): Promise<UseCaseDto> {
     return firstValueFrom(this.http.get<UseCaseDto>(projectApiUrl(projectName, 'use-cases', useCaseId)));
   }
 }

@@ -128,6 +128,10 @@ public class DomainCommand implements Runnable {
         static void question(StringBuilder sb, DomainQuestionDto question, String indent) {
             sb.append('\n').append(indent).append("? [").append(question.severity()).append("] ")
                     .append(question.text());
+            if (question.openText()) { // #647
+                sb.append('\n').append(indent).append("  = answered in writing")
+                        .append("STAKEHOLDER_NAME".equals(question.fills()) ? ", can fill a stakeholder's name" : "");
+            }
             for (DomainOptionDto option : question.options()) {
                 sb.append('\n').append(indent).append("  - ").append(option.text());
                 entities(sb, option.adds(), indent + "      + ");
@@ -140,10 +144,15 @@ public class DomainCommand implements Runnable {
         static void entities(StringBuilder sb, DomainEntitiesDto entities, String indent) {
             for (List<DomainEntityDto> list : List.of(entities.goals(), entities.actors(),
                     entities.stories(), entities.useCases(), entities.scenarios(),
-                    entities.glossaryTerms())) {
+                    entities.glossaryTerms(), entities.stakeholders(), entities.solutionElements(),
+                    entities.modelRelationships())) {
                 for (DomainEntityDto entity : list) {
                     sb.append('\n').append(indent).append(label(entity.type())).append(' ')
                             .append(entity.name());
+                    if ("SOLUTION_ELEMENT".equals(entity.type())) { // #645
+                        sb.append(" (").append(entity.kind())
+                                .append(entity.parent() == null ? "" : " in " + entity.parent()).append(')');
+                    }
                     if (!entity.tags().isEmpty()) {
                         sb.append("  ").append(entity.tags());
                     }
@@ -159,6 +168,9 @@ public class DomainCommand implements Runnable {
                 case "USE_CASE" -> "Use case:";
                 case "SCENARIO" -> "Scenario:";
                 case "GLOSSARY_TERM" -> "Term:";
+                case "STAKEHOLDER" -> "Stakeholder:";
+                case "SOLUTION_ELEMENT" -> "Element:";
+                case "MODEL_RELATIONSHIP" -> "Relationship:";
                 default -> type + ":";
             };
         }

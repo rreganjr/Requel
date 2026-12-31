@@ -387,7 +387,18 @@ are added to the entity as issues and notes, which you discuss and resolve like 
 system administrator. No edit permission is needed. On top of that, the review has to be able to
 run there: AI on for the server (`REQUEL_AI_ENABLED`), the project on
 `REQUEL_AI_PROJECT_ALLOWLIST` when that is set, and the review for that type not switched off in
-the project's Assistants panel.
+the project's Assistants page.
+
+### Re-running the automatic checks
+
+The spelling, wording and step checks don't use AI. They run after each edit, and *Re-run checks* on
+the Assistants page runs them again on the whole project. The dialog starts with the checks the
+project has on. Any others can be chosen for that run only, including one the project has switched
+off. A run changes only the issues of the checks it ran.
+
+The command is `AnalyzeProject`. Its optional `assistantIds` names the checks, by the ids that
+`GET /api/projects/{name}/assistants` marks `automatic`. Leave it out to run what the project has on.
+An empty list, or an id that isn't an automatic check, is refused.
 
 ### From the editor
 
@@ -403,8 +414,8 @@ Open a goal, story, actor, use case, scenario or glossary term. **Review with AI
 - Pressing it while a review of the item is still queued or running follows that review rather
   than starting (and paying for) another.
 
-Steps have no editor of their own (they are edited in the scenario editor), so a step is reviewed
-from an agent or the command line below.
+A step's page has no **Review with AI** button, so a step is reviewed from an agent or the command line
+below.
 
 ### From an agent (MCP)
 
@@ -497,7 +508,7 @@ application log for a `RequirementsReviewAssistant` warning.
 A review can't run for that item. The availability call says why
 (`GET /api/ai/reviews/availability?entityType=&entityId=`): AI is off on the server, the project
 isn't on `REQUEL_AI_PROJECT_ALLOWLIST`, or the review for that type is switched off in the
-project's Assistants panel. A request answers `409 AI_REVIEW_UNAVAILABLE` with the same reason.
+project's Assistants page. A request answers `409 AI_REVIEW_UNAVAILABLE` with the same reason.
 
 **Log mentions a missing API key.**
 `REQUEL_AI_API_KEY` isn't visible to the running app. Confirm with `echo $REQUEL_AI_API_KEY`
@@ -698,8 +709,8 @@ sends nothing unless the request says the project allows it; a request without t
 too. A refused review fails with "Project … does not allow sending its text to an external AI
 provider", and no request is made.
 
-**Per-project settings.** Under *AI data handling* in the project overview's Assistants panel, or
-via the `EditProjectDataHandlingSetting` command (`Project[Edit]`). Every setting is on until
+**Per-project settings.** On the *Data handling* tab of *Assistants*, one of the *Project tools* on
+the project overview, or via the `EditProjectDataHandlingSetting` command (`Project[Edit]`). Every setting is on until
 switched off:
 
 | Key | On means |
@@ -740,60 +751,72 @@ applies one rule across types; an empty `scope` means every reviewable type.
   applies to the entity, the policy pass. Every applicable policy goes into **one** provider call.
   Each finding names the policy that raised it, and the UI tags it "Policy: <name>".
 - **Read it** with `GET /api/ai/reviews?entityType=&entityId=&taskType=POLICY_REVIEW`.
-- **Switch a policy off** per project under *Policies* in the overview's Assistants panel.
+- **Switch a policy off** per project under *AI review and policies* on the Assistants page
+  (`/projects/<name>/assistants`).
 - **A ceiling.** `requel.ai.policies.max-composed` (default 8) caps how many policies one pass may
   carry. Over it, the run fails with a message naming the limit; no rule is silently dropped.
 - **Bundled:** `ai-policy-terminology` flags an alternate glossary name used where the glossary has
   a canonical term (`NON_CANONICAL_TERM`), and a term used against its definition
   (`CONFLICTING_USAGE`). It reads the `project-glossary` context: every term with its alternates.
 
-## 11b. Corpus analyses: findings about relationships
+## 11b. Consistency reviews: findings about relationships
 
-Reviews and policies look at one entity. A *corpus analysis* looks across a set of entities for
+Reviews and policies look at one entity. A *consistency review* looks across a set of entities for
 problems between them: two requirements that can't both hold, a word used two ways, two names for
 one role, a parent no child can satisfy, a duplicate at a different level, an unstated ordering.
 
-- **Run it by hand.** The project overview's *Corpus analysis* panel, or
-  `POST /api/ai/corpus?projectId=&set=&rootId=&mode=`. It never runs after an edit.
-  - `set`: `PROJECT` (default), `GOAL` (a goal, the goals its relations reach, and the stories
-    and use cases linked to them, with `rootId`) or `USE_CASE` (a use case, its scenarios and
-    steps, and its primary actor).
-  - `mode`: `CANDIDATES` is *Find overlaps*, which uses no AI. `ANALYSIS` is the AI analysis:
+The API, the properties and the definitions call it a *corpus* run.
+
+- **Run it by hand** on the Consistency review page (`/projects/<name>/consistency-review`): from
+  *Project tools* on the project overview for the whole project, or *Review consistency* on the
+  page of a goal or a use case for what hangs from it. It never runs after an edit. The page shows
+  the items a review covers before it starts, and says why an AI review can't run.
+- **Who can.** Reading needs access to the project. Running one writes issues, so it needs the
+  `Annotation[Edit]` stakeholder permission.
+- **By API:** `POST /api/ai/corpus?projectId=&set=&rootId=&mode=` answers 202 with the `runId`.
+  - `set`: `PROJECT` (default), `GOAL` (a goal, the goals its relations reach, and the items that
+    refer to any of them) or `USE_CASE` (a use case, its scenarios and steps, and its primary
+    actor). `rootId` is the goal's or use case's key (`GO-7Q2K9M`) or id.
+  - `mode`: `CANDIDATES` is *Scan wording*, which uses no AI. `ANALYSIS` is *Review with AI*:
     one provider call per run, under the same data-handling rules as reviews (section 11).
-  - `GET` with the same parameters reads the latest run.
-- **Find overlaps** compares wording across the set: TF-IDF with dictionary synonyms. It flags a
+  - `GET /api/ai/corpus/runs/{runId}?projectId=` reads that run, with every issue it reported as
+    the issue is now. `/runs/latest` takes the parameters of the `POST` and reads the newest run
+    of that set and mode, or 204 when there is none. `/scope` lists the items a run would
+    compare, and `/availability?projectId=&set=` says whether an AI review can run.
+  - `GET /api/ai/corpus` with the same parameters still reads the latest run and its findings.
+- **Scan wording** compares wording across the set: TF-IDF with dictionary synonyms. It flags a
   *possible conflict* when two similar entities differ in a number for the same unit, take
   opposite sides of a verb (must / must not), or use opposite adjectives about the same thing. It
   flags a *possible overlap* when two entities that could repeat each other read alike. Both are
   advisory.
-- **The AI analysis** sends an index of the set (each entity's name, the start of its text, and
+- **Review with AI** sends an index of the set (each entity's name, the start of its text, and
   its links) and the finder's candidate pairs in full. The model judges each pair and may raise
-  others the index shows. Its findings replace Find overlaps' issues on the pairs it judged.
+  others the index shows. Its findings replace the scan's issues on the pairs it judged.
 - **One issue on every participant.** A relationship is one issue, shown on each entity it names,
   with "Also on: …" links to the others. Editing any of them marks it stale on all of them. A
   re-run reuses the issue, and a run over a goal or use case never retires what a project run
   found elsewhere.
 - **A hard budget.** `requel.ai.corpus.max-input-chars` (default 60000). A set whose index alone
-  is over it is refused, with the size named; analyse a goal or use case instead, or raise the
+  is over it is refused, with the size named; review a goal or use case instead, or raise the
   limit. Candidate pairs that don't fit are left out in rank order, and the run says
   "Partial: sent N of M candidate pairs".
 
 | Property | Default | What |
 |---|---|---|
-| `requel.ai.corpus.max-input-chars` | 60000 | the input budget of one analysis |
+| `requel.ai.corpus.max-input-chars` | 60000 | the input budget of one AI review |
 | `requel.ai.corpus.index-text-chars` | 240 | how much of each entity's text the index carries |
 | `requel.ai.corpus.candidate-overlap-threshold` | 0.25 | similarity at which a pair is sent to the model |
-| `requel.corpus.finder.overlap-threshold` | 0.35 | similarity at which Find overlaps raises an overlap |
+| `requel.corpus.finder.overlap-threshold` | 0.35 | similarity at which the scan raises an overlap |
 | `requel.corpus.finder.conflict-threshold` | 0.20 | similarity at which a hint makes a possible conflict |
 | `requel.corpus.finder.synonym-weight` | 0.5 | how much a dictionary synonym counts |
 
 The bundled definition is `ai-corpus-relationships` (`kind: CORPUS`, task `CORPUS_REVIEW`); a
-project can switch it off under *Corpus analysis* in the Assistants panel. The thresholds come from
+project can switch it off under *Consistency review* on the Assistants page. The thresholds come from
 tuning on the eval fixture and a real project (`doc/work/2.0/266-tuning-log.md`).
 
 ## 11c. Project-authored definitions
 
-Every review, policy and corpus analysis is a *definition*: instructions, a scope, the context it
+Every review, policy and consistency review is a *definition*: instructions, a scope, the context it
 reads and the finding types it may report. Bundled definitions ship with Requel. A project can
 customize them and add its own.
 
@@ -803,23 +826,27 @@ customize them and add its own.
   - A project's creator gets it.
   - On upgrade, everyone who holds `Project[Edit]` is given it.
   - An administrator is not exempt: grant it on the project.
-- **Where.** The project overview's Assistants panel links to *Manage AI definitions*
-  (`/projects/<name>/definitions`). It lists every definition in effect, grouped as on the panel,
-  with:
-  - where it came from (bundled, customized or the project's own);
-  - its version;
-  - what it covers.
+- **Where.** *Assistants* in the project overview's *Project tools*, then the *AI definitions* tab
+  (`/projects/<name>/assistants?tab=definitions`; the older `/projects/<name>/definitions` leads
+  there). It lists every definition in effect with:
+  - where it came from (bundled, the organization, an override of either, or the project's own);
+  - its version, and whether the one below an override has moved on;
+  - what it covers, and whether the project has it on.
 - **Customize** copies a bundled definition into the project. The copy runs there instead of the
   bundled one and records the bundled version it came from. When a newer bundled version ships,
   the copy says so. Revert, then customize again, to start from the newer one; there is no merge.
-- **Revert** drops the copy, so the bundled definition runs again exactly as shipped.
-- **New definition** creates the project's own review, policy or corpus analysis.
+- **Compare** shows a copy beside the definition that would apply if it were reverted, with the
+  words and settings that differ marked. That isn't always the one that was copied: once the
+  organization customizes a definition, a project's copy of the bundled one reverts to the
+  organization's.
+- **Revert** drops the copy, so the definition below it applies again.
+- **New definition** creates the project's own review, policy or consistency review.
   - The kind fixes its task and output format.
   - Its key is 3 to 80 lowercase letters, digits or hyphens. It can't be a bundled key or a
     built-in assistant's id.
   - A project may own at most `requel.ai.definitions.max-per-project` (default 50).
-- **Switching on and off** stays on the Assistants panel. A project's own definitions appear there
-  too.
+- **Switching on and off** is on the page's *Project checks* tab. A project's own definitions appear
+  there too.
 - **Every write is checked on the server, not just in the page.** The editor shows each refused
   rule against its field:
   - instructions within the input cap;
@@ -832,7 +859,8 @@ customize them and add its own.
   returns them as `definitionKeys`, `definitionVersions` and `definitionSources`.
 - **The API.**
   - `GET /api/projects/{name}/definitions` lists the definitions.
-  - `GET /api/projects/{name}/definitions/{key}` returns one, with its bundled baseline.
+  - `GET /api/projects/{name}/definitions/{key}` returns one, with the baseline it was copied from
+    (`bundled`) and what a revert would bring back (`revertsTo`).
   - The writes are the commands `CreateAssistantDefinition`, `EditAssistantDefinition`,
     `ForkAssistantDefinition`, `RevertAssistantDefinition` and `DeleteAssistantDefinition`.
   - The command gateway (API tokens, MCP) does not offer them.
@@ -864,9 +892,10 @@ then the project's.
   first.
 - **Defaults, not locks.** A project sees the organization's definitions as *Organization* and can
   customize or switch each one off like a bundled one. A project's customization copies the
-  organization's definition when there is one, else the bundled one. Reverting it restores
-  whichever it copied. The list says when that layer has moved on ("Organization v4 is newer"), or
-  when the organization has since customized a definition the project copied from the bundled one.
+  organization's definition when there is one, else the bundled one. Reverting it brings back
+  whatever is below it then: the organization's if there is one now, even when the copy was made
+  from the bundled one. The list names that version when it is newer or from another layer than the
+  one copied ("Organization v4 available").
 - **Deleting** an organization's own definition leaves projects that customized it with their
   copies, now their own.
 - **Which projects.** The project's organization, set in the project wizard or the project editor.
@@ -886,12 +915,16 @@ An *import* reads a document and extracts candidate requirements from it: goals,
 use cases with the steps of their main scenario, and glossary terms. The user reviews them, and
 only the accepted ones are created (#503).
 
-- **Start it.** *Import* on the project overview (upload a `.md`, `.txt`, `.docx` or `.pdf`
-  file, or paste the text with a title); the `StartDocumentImport` command or MCP tool (pasted
+- **Start it.** *Import from a document* on the project overview (choose a `.md`, `.txt`, `.docx` or `.pdf`
+  file, or paste the text with a source title, then *Extract requirements*; #619), or *Idea or document* in
+  the New project wizard; the `StartDocumentImport` command or MCP tool (pasted
   text, or a `.docx` or PDF as `contentBase64`); or
   `requel import start --project P --file spec.docx [--title T] [--wait]`. A file is also
   accepted as the multipart `file` part of `POST /api/commands/StartDocumentImport`. It needs Edit
   on the project.
+- **The title matches a revision to its document.** The web app suggests the file's name without its
+  extension (#619), or with it for a document first imported that way. The CLI and a file sent without a
+  `sourceTitle` still use the whole file name, so give `--title` when one document is imported both ways.
 - **Word and PDF (#563)** are read into Markdown before anything else, and only once the import
   can run. A `.docx` keeps its headings (the built-in *Title* and *Heading 1-6* styles; a heading
   formatted by hand comes through as a paragraph), bulleted and numbered lists and tables;
@@ -921,6 +954,12 @@ only the accepted ones are created (#503).
   Requel since is a conflict, with an issue carrying the new wording, and the import is kept until
   it is resolved. Each candidate is authorized on its own: one the user can't edit is `REFUSED`
   and the rest apply. Otherwise the import is deleted once applied.
+- **Apply some, keep the rest (#619).** With `keepRemaining: true`, `ApplyDocumentImport` also keeps the
+  import while a candidate is still to review, or was refused or failed. The applied ones become `APPLIED`:
+  they can't be decided again and a later apply leaves them alone. The import stays `READY` while there is
+  something to review, and is `APPLIED` when only candidates to resolve are left. One that would change
+  nothing, or was rejected, doesn't keep it. The review page sends it for documents and ideas; without it,
+  and for a proposed model, the import ends as before.
 - **Abandoned imports** are deleted after `requel.import.retention-days` without a change.
 
 | Property | Default | What |
@@ -942,9 +981,9 @@ A *proposal* is an import whose source is a rough idea, not a document: a few se
 project is for and what they need. The model drafts the goals, stories, actors, use cases and
 glossary terms the idea implies, and the user reviews them exactly as for a document (#511).
 
-- **Start it.** The Import page's *From an idea* switch (or `/projects/{name}/imports?mode=idea`);
-  the optional *Start from an idea* step of the New project wizard, which starts the draft in the
-  project it just created, titled with the project's name; `StartDocumentImport` with
+- **Start it.** *Expand from an idea* on the project overview (the Import page's *From an idea* tab,
+  `/projects/{name}/imports?mode=idea`); *Idea or document* in the New project wizard, whose last button
+  creates the project and then starts the draft, titled with the project's name; `StartDocumentImport` with
   `"mode": "PROPOSE"`; or `requel import start --project P --file idea.txt --mode propose`.
 - **Quoted or inferred.** Each candidate either quotes the idea's words (checked like a
   document's) or comes back with an empty excerpt and the *assumption* it rests on. The review page
@@ -956,9 +995,9 @@ glossary terms the idea implies, and the user reviews them exactly as for a docu
   `GET /api/projects/{name}/imports/availability?mode=PROPOSE` for a project, and
   `GET /api/imports/availability?mode=PROPOSE` for one not created yet (server settings and the
   bundled definitions only; with `requel.ai.project-allowlist` set a new project is never on it,
-  so the wizard step is hidden). The wizard shows its step only when drafting is available; a
-  draft it can't start hands the idea and the reason to the Import page rather than holding up
-  the new project.
+  so the wizard says the source is unavailable). The wizard gives the reason and leaves the other
+  starting points usable. If the draft can't start once the project exists, the project is kept and the
+  wizard shows the reason, with the idea still there to change and retry (#619).
 
 The bundled definition is `ai-propose-requirements` (`kind: PROPOSE`, task
 `REQUIREMENTS_PROPOSE`, output schema `RequirementsProposeOutput` v1, which adds `assumption` to
@@ -1008,7 +1047,7 @@ left to people.
 `scripts/ai-eval/` holds a fixture project of deliberately flawed (and deliberately clean)
 entities, the findings a competent reviewer should raise on each, and `score.py`, which reviews
 every fixture entity a few times through the API and reports per-type hit rate, spurious findings
-and failures. `score.py --corpus` scores the corpus analyses instead (section 11b). Use it to check a prompt or provider change against the recorded baseline
+and failures. `score.py --corpus` scores the consistency review instead (section 11b). Use it to check a prompt or provider change against the recorded baseline
 (`doc/work/2.0/355-ai-eval-baseline.md`). See `scripts/ai-eval/README.md`.
 
 ---

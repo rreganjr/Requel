@@ -18,9 +18,9 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { AppTagComponent } from './app-tag';
 import { RqTone } from './severity';
 import { PermissionService } from '../core/permission.service';
@@ -48,15 +48,15 @@ import { REVIEW_STATUS_LABELS, ReviewDto, ReviewableType, ReviewedEntity } from 
   imports: [ButtonModule, DatePipe, AppTagComponent],
   template: `
     @if (review(); as r) {
-      <section class="review-status" aria-label="Review status" data-testid="review-status">
-        <div class="review-status__row">
+      <section class="review-status rq-stack" aria-label="Review status" data-testid="review-status">
+        <div class="rq-row-wrap">
           <app-tag [tone]="tone()" variant="pill" [label]="statusLabel()" data-testid="review-status-badge" />
           @if (r.changedSinceApproval) {
             <app-tag tone="warning" variant="icon" label="Changed since approval"
                      data-testid="review-status-changed" />
           }
           @if (r.status === 'Approved') {
-            <span class="review-status__by" data-testid="review-status-approved-by">
+            <span class="rq-caption" data-testid="review-status-approved-by">
               Approved by {{ r.approvedBy || 'an unknown user' }}@if (r.approvedAt) { on {{ r.approvedAt | date: 'mediumDate' }}}
             </span>
           }
@@ -82,7 +82,7 @@ import { REVIEW_STATUS_LABELS, ReviewDto, ReviewableType, ReviewedEntity } from 
           </span>
         </div>
         @if (canApprove() && blocked() && (r.status !== 'Approved' || r.changedSinceApproval)) {
-          <div class="review-status__blockers" [id]="'review-blockers-' + entityId()"
+          <div class="review-status__blockers rq-caption" [id]="'review-blockers-' + entityId()"
                data-testid="review-blockers">
             <p class="review-status__blockers-title">
               Approve is blocked while {{ blockers().length === 1 ? 'this must-resolve issue is' : 'these must-resolve issues are' }} open:
@@ -90,7 +90,7 @@ import { REVIEW_STATUS_LABELS, ReviewDto, ReviewableType, ReviewedEntity } from 
             <ul>
               @for (b of blockers(); track b.issueId) {
                 <li data-testid="review-blocker">
-                  {{ b.text }}@if (b.entityType === 'Step') { <span class="review-status__on"> (on step “{{ b.entityName }}”)</span>}
+                  {{ b.text }}@if (b.entityType === 'Step') { <span class="rq-quiet"> (on step “{{ b.entityName }}”)</span>}
                 </li>
               }
             </ul>
@@ -103,15 +103,10 @@ import { REVIEW_STATUS_LABELS, ReviewDto, ReviewableType, ReviewedEntity } from 
     }
   `,
   styles: [`
-    .review-status { display: flex; flex-direction: column; gap: var(--rq-space-2);
-      margin-bottom: var(--rq-space-4); }
-    .review-status__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rq-space-2); }
-    .review-status__by { font-size: var(--rq-text-caption-size); color: var(--rq-text-muted-color); }
+    .review-status { margin-bottom: var(--rq-review-status-gap, var(--rq-space-4)); }
     .review-status__actions { display: inline-flex; flex-wrap: wrap; gap: var(--rq-space-2); margin-left: auto; }
-    .review-status__blockers { font-size: var(--rq-text-caption-size); color: var(--rq-text-muted-color); }
     .review-status__blockers-title { margin: 0; }
     .review-status__blockers ul { margin: var(--rq-space-1) 0 0; padding-left: var(--rq-space-4); }
-    .review-status__on { color: var(--rq-text-muted-color); }
     .review-status__error { margin: 0; color: var(--rq-field-error-fg); font-size: var(--rq-text-caption-size); }
   `],
 })
@@ -129,8 +124,9 @@ export class ReviewStatusComponent {
   /** The entity the command returned; the editor takes its version and review from it. */
   readonly changed = output<ReviewedEntity>();
 
-  readonly busy = signal(false);
-  readonly error = signal<string | null>(null);
+  /** #627: both are about the entity shown, so another one in the same page starts without them. */
+  readonly busy = linkedSignal({ source: this.entityId, computation: () => false });
+  readonly error = linkedSignal<number | null, string | null>({ source: this.entityId, computation: () => null });
 
   readonly canEdit = computed(() => this.permissionService.canEdit(this.entityType()));
   readonly canApprove = computed(() => this.permissionService.canApprove(this.entityType()));
@@ -172,6 +168,8 @@ export class ReviewStatusComponent {
     this.error.set(null);
     try {
       const result = await send(id);
+      // Another entity is on the page by now.
+      if (id !== this.entityId()) return;
       if (result.success && result.entity) {
         this.changed.emit(result.entity);
       } else if (isStaleVersion(result)) {
@@ -182,7 +180,7 @@ export class ReviewStatusComponent {
         this.error.set(refusalMessage(result, 'The review status could not be changed.'));
       }
     } finally {
-      this.busy.set(false);
+      if (id === this.entityId()) this.busy.set(false);
     }
   }
 }

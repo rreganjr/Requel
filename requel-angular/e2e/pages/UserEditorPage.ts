@@ -11,41 +11,41 @@ export class UserListPage {
   }
 
   async searchFor(text: string): Promise<void> {
-    const input = this.page.getByPlaceholder('Search users...');
-    await input.clear();
-    await input.fill(text);
+    await this.page.getByTestId('data-table-search').fill(text);
   }
 
   async clickNewUser(): Promise<void> {
-    await this.page.locator('app-list-page').getByRole('button', { name: 'New User' }).click();
+    await this.page.getByTestId('user-list-new').click();
     await this.page.waitForURL('**/users/new');
+  }
+
+  /** The user's row, by the username under the name (#641): a search finds names and emails too. */
+  private row(username: string) {
+    return this.page.getByTestId('user-list-row').filter({ has: this.page.getByText(username, { exact: true }) });
   }
 
   async clickUser(username: string): Promise<void> {
     await this.searchFor(username);
-    // PrimeNG table rows have an accessible name built from all their cell content.
-    // The username is always the first column, so /^username/ matches only that row.
-    // Waiting for visibility here also ensures the filter has applied before we click.
-    const row = this.page.getByRole('row', { name: new RegExp(`^${username}`, 'i') });
-    await expect(row).toBeVisible({ timeout: 5000 });
-    await row.click();
-    await this.page.waitForURL(`**/users/${encodeURIComponent(username)}`);
-    // Wait for the form to be populated by loadData(), not just rendered.
-    // The URL changes as soon as Angular navigates, but loadData() is async — fillName()
-    // called immediately after clickUser() can race with populateForm() and get overwritten.
+    await this.row(username).first().click();
+    await this.page.waitForURL(url => url.pathname === `/users/${encodeURIComponent(username)}`);
+    // The URL changes before the form has its values; anything typed before that would be overwritten.
     await expect(this.page.locator('#name')).not.toHaveValue('');
   }
 
   async expectUserInTable(username: string): Promise<void> {
     await this.searchFor(username);
-    await expect(
-      this.page.getByRole('row', { name: new RegExp(`^${username}`, 'i') })
-    ).toBeVisible();
+    await expect(this.row(username).first()).toBeVisible();
   }
 }
 
 export class UserEditorPage {
   constructor(private page: Page) {}
+
+  /** #641: the form is on three tabs. */
+  async openTab(tab: 'details' | 'roles' | 'password'): Promise<void> {
+    await this.page.getByTestId(`user-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`user-tab-${tab}`)).toHaveAttribute('aria-current', 'page');
+  }
 
   private organizationSelect() {
     return this.page.getByTestId('user-organization');
@@ -67,12 +67,12 @@ export class UserEditorPage {
 
   async fillOrganization(org: string): Promise<void> {
     // p-select with [editable]="true": fill() opens an overlay appended to <body>.
-    // Selecting an actual option closes it through PrimeNG's own path; if the
+    // Selecting an actual option closes it through Optimus UI's own path; if the
     // requested test org is not in this database, any existing org is sufficient.
     const input = this.organizationSelect().locator('input');
     await input.fill(org);
     const option = this.page.getByRole('option', { name: org, exact: true });
-    if (await option.isVisible({ timeout: 1000 }).catch(() => false)) {
+    if (await option.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true, () => false)) {
       await option.click();
     } else {
       await this.page.getByRole('option').first().click();
@@ -81,7 +81,7 @@ export class UserEditorPage {
 
   async fillPassword(password: string): Promise<void> {
     // p-password wraps the real <input>. fill() sets the value directly but does not
-    // fire per-character input events that PrimeNG's onInput/onModelChange requires.
+    // fire per-character input events that Optimus UI's onInput/onModelChange requires.
     // pressSequentially types one character at a time, firing keydown+input+keyup per
     // char so the ControlValueAccessor propagates the value to the Angular signal.
     // focus() is used instead of click() so that an open p-select dropdown (from org field)
@@ -89,6 +89,7 @@ export class UserEditorPage {
     // Playwright's overlay intercept check.
     // #password / #repassword are now the real inputs: app-field puts the caller's
     // controlId on the inner input rather than the p-password host (issue #132).
+    await this.openTab('password');
     const pwInput = this.page.locator('#password');
     await pwInput.focus();
     await pwInput.pressSequentially(password);
@@ -97,16 +98,10 @@ export class UserEditorPage {
     await rpwInput.pressSequentially(password);
   }
 
-  /**
-   * Click the role checkbox by its displayName label.
-   * Role displayNames: ProjectUserRole → "Project", SystemAdminUserRole → "System Admin"
-   * Waits for the roles section to be visible first — roles are loaded async in loadData().
-   */
-  async selectRole(displayName: string | RegExp): Promise<void> {
-    const label = this.page.getByTestId('user-role-label').filter({ hasText: displayName });
-    await expect(label).toBeVisible({ timeout: 5000 });
-    await this.page.keyboard.press('Escape');
-    await label.click();
+  /** Click the role's checkbox by its label, such as "Project user". */
+  async selectRole(label: string): Promise<void> {
+    await this.openTab('roles');
+    await this.page.getByTestId('user-role-label').filter({ hasText: label }).click();
   }
 
   async save(): Promise<void> {

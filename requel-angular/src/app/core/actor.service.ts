@@ -23,6 +23,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ActorDto } from '../models/actor';
+import { ItemRef } from '../shared/entity-routes';
 
 @Injectable({ providedIn: 'root' })
 export class ActorService {
@@ -37,7 +38,7 @@ export class ActorService {
     );
   }
 
-  async getActor(projectName: string, actorId: number): Promise<ActorDto> {
+  async getActor(projectName: string, actorId: ItemRef): Promise<ActorDto> {
     return firstValueFrom(
       this.http.get<ActorDto>(
         `${environment.apiBaseUrl}/projects/${encodeURIComponent(projectName)}/actors/${actorId}`

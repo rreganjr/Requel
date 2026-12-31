@@ -29,4 +29,8 @@ export interface ProjectAssistantDto {
   enabled: boolean;
   /** #263: the heading the switch shows under ("Lexical checks", "AI review"). */
   group?: string;
+  /** #638: whether it runs by itself after an edit, and so can be chosen for a re-run. */
+  automatic?: boolean;
+  /** #638: one sentence saying what it does; an AI definition has none. */
+  description?: string | null;
 }

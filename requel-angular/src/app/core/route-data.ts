@@ -48,6 +48,11 @@ export interface RequelRouteData {
   artifactType?: ArtifactType;
   /** Static breadcrumb label. Param-derived labels (project / artifact name) are #154. */
   breadcrumb?: string;
+  /**
+   * #641: the crumbs before this page's own, for a page whose address doesn't have them: "Admin › Tags"
+   * at /global-tags. They take the place of the ones its address gives. One without a link is only a name.
+   */
+  parents?: readonly { label: string; link?: string }[];
 }
 
 /** Identity helper that type-checks route `data` at the authoring site. */

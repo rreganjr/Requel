@@ -67,7 +67,7 @@ describe('AppCardComponent (issue #156)', () => {
     const el: HTMLElement = fixture.nativeElement;
     const h2 = el.querySelector('h2.app-card-title');
     expect(h2?.textContent?.trim()).toBe('Details');
-    expect(h2?.classList.contains('rq-section-title')).toBe(true);
+    expect(h2?.classList.contains('rq-subheading')).toBe(true);
     expect(el.querySelector('[data-testid="card-action"]')?.textContent?.trim()).toBe('New');
   });
   it('adds the app-card--fill host class when [fill] is true (#221)', () => {

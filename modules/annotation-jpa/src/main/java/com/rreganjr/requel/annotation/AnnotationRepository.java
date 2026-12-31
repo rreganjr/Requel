@@ -225,6 +225,18 @@ public interface AnnotationRepository extends Repository {
 	java.util.List<Long> findAnnotationIdsByGroupingObject(Object groupingObject);
 
 	/**
+	 * #610: delete annotations with a few statements rather than one command each: their links to
+	 * whatever they annotate, their positions that answer no other issue, and those positions'
+	 * arguments. For a command that is about to delete everything the annotations are on. What was
+	 * already loaded is stale afterwards, so the caller clears the session
+	 * ({@code Repository.flushAndClear()}) before it goes on.
+	 *
+	 * @param annotationIds
+	 *            the annotations' ids.
+	 */
+	void deleteAnnotations(java.util.Collection<Long> annotationIds);
+
+	/**
 	 * #247: delete every {@code annotation_annotatable} row of an annotation natively,
 	 * against the database's current state, so the annotation can be deleted without
 	 * Hibernate resolving links whose target rows may already be gone.
@@ -234,4 +246,15 @@ public interface AnnotationRepository extends Repository {
 	 * @return the number of link rows deleted.
 	 */
 	int unlinkAnnotation(Long annotationId);
+
+	/**
+	 * #639: {@link #merge(Object)} for an annotation, leaving one that this transaction has already
+	 * loaded as it is. Merging such a one saves nothing, since it is managed, but it looks each of
+	 * its annotatables up again. For one with a proxy in the session, such as the scenario of a use
+	 * case that was read before, that finds the proxy instead of the object in the set. Hibernate
+	 * takes that for a removal, and it can't remove a row from this set.
+	 *
+	 * @return the managed annotation.
+	 */
+	<T extends Annotation> T mergeAnnotation(T annotation);
 }

@@ -1,28 +1,19 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { UseCaseDiagramsComponent } from './use-case-diagrams';
 import { DiagramService } from '../../core/diagram.service';
 import { MERMAID_RENDERER } from '../../shared/mermaid-renderer';
 import { ThemeService } from '../../core/theme.service';
-import { ScenarioDto } from '../../models/scenario';
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 
-/** jsdom has no ResizeObserver; p-tablist observes its own size. */
-class NoopResizeObserver { observe(): void {} unobserve(): void {} disconnect(): void {} }
-
-const ALT = { id: 41, name: 'Pay by card', entityKey: 'SC-41' } as unknown as ScenarioDto;
-
-describe('UseCaseDiagramsComponent (#576)', () => {
-  beforeAll(() => { vi.stubGlobal('ResizeObserver', globalThis.ResizeObserver ?? NoopResizeObserver); });
-  afterAll(() => vi.unstubAllGlobals());
+describe('UseCaseDiagramsComponent (#576, #625)', () => {
   let diagrams: { scenarioDiagram: ReturnType<typeof vi.fn>; download: ReturnType<typeof vi.fn> };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let fixture: any;
+  let fixture: ComponentFixture<UseCaseDiagramsComponent>;
   let comp: UseCaseDiagramsComponent;
 
-  function create(primary: string | null = 'Place order', additional: ScenarioDto[] = []) {
+  function create(scenarioId: number | null = null) {
     TestBed.configureTestingModule({
       imports: [UseCaseDiagramsComponent],
       providers: [
@@ -36,8 +27,7 @@ describe('UseCaseDiagramsComponent (#576)', () => {
     fixture.componentRef.setInput('projectName', 'P');
     fixture.componentRef.setInput('useCaseId', 7);
     fixture.componentRef.setInput('fileStem', 'UC-7');
-    fixture.componentRef.setInput('primaryScenarioName', primary);
-    fixture.componentRef.setInput('additionalScenarios', additional);
+    fixture.componentRef.setInput('scenarioId', scenarioId);
     fixture.detectChanges();
   }
 
@@ -49,7 +39,6 @@ describe('UseCaseDiagramsComponent (#576)', () => {
   }
 
   const el = () => fixture.nativeElement as HTMLElement;
-  const toggle = () => (el().querySelector('[data-testid="use-case-diagrams-toggle"]') as HTMLButtonElement);
 
   beforeEach(() => {
     diagrams = {
@@ -59,101 +48,70 @@ describe('UseCaseDiagramsComponent (#576)', () => {
     };
   });
 
-  it('starts collapsed and fetches nothing', async () => {
+  it("draws the primary scenario's activity diagram first", async () => {
     create();
     await settle();
-    expect(toggle().getAttribute('aria-expanded')).toBe('false');
-    expect(el().querySelector('#use-case-diagrams-body')).toBeNull();
-    expect(diagrams.scenarioDiagram).not.toHaveBeenCalled();
-  });
-
-  it('fetches the primary scenario activity diagram when opened', async () => {
-    create();
-    toggle().click();
-    await settle();
-    expect(toggle().getAttribute('aria-expanded')).toBe('true');
-    expect(diagrams.scenarioDiagram).toHaveBeenCalledWith('P', 7, 'activity', 'mermaid', null);
+    expect(diagrams.scenarioDiagram).toHaveBeenCalledExactlyOnceWith('P', 7, 'activity', 'mermaid', null);
     expect(comp.diagram()?.text).toBe('activity text');
     expect(el().querySelector('[data-testid="use-case-diagram-activity"]')).not.toBeNull();
   });
 
-  it('fetches the sequence diagram on the Sequence tab', async () => {
+  it('draws the sequence diagram when Sequence is picked', async () => {
     create();
-    toggle().click();
     await settle();
-    comp.tab.set('sequence');
+    el().querySelector<HTMLElement>('[data-testid="use-case-diagram-tab-sequence"]')!.closest<HTMLElement>('button, [role="button"], p-togglebutton')!.click();
     await settle();
     expect(diagrams.scenarioDiagram).toHaveBeenLastCalledWith('P', 7, 'sequence', 'mermaid', null);
     expect(el().querySelector('[data-testid="use-case-diagram-sequence"]')).not.toBeNull();
   });
 
-  it('offers the scenario picker only with additional scenarios and sends the picked id', async () => {
-    create('Place order', [ALT]);
-    toggle().click();
-    await settle();
-    expect(el().querySelector('[data-testid="use-case-diagram-scenario"]')).not.toBeNull();
-    expect(comp.scenarioOptions().map(o => o.label)).toEqual(['Primary: Place order', 'Pay by card']);
-    comp.scenarioId.set(41);
-    await settle();
-    expect(diagrams.scenarioDiagram).toHaveBeenLastCalledWith('P', 7, 'activity', 'mermaid', 41);
-  });
-
-  it('hides the scenario picker without additional scenarios', async () => {
+  it('follows the scenario the page selects, and keeps the type', async () => {
     create();
-    toggle().click();
+    comp.type.set('sequence');
     await settle();
-    expect(el().querySelector('[data-testid="use-case-diagram-scenario"]')).toBeNull();
+    fixture.componentRef.setInput('scenarioId', 41);
+    await settle();
+    expect(diagrams.scenarioDiagram).toHaveBeenLastCalledWith('P', 7, 'sequence', 'mermaid', 41);
   });
 
-  it('falls back to the primary when the picked scenario is removed', async () => {
-    create('Place order', [ALT]);
-    toggle().click();
-    await settle();
-    comp.scenarioId.set(41);
-    await settle();
-    fixture.componentRef.setInput('additionalScenarios', []);
-    await settle();
-    expect(comp.scenarioId()).toBe(0);
-    expect(diagrams.scenarioDiagram).toHaveBeenLastCalledWith('P', 7, 'activity', 'mermaid', null);
-  });
-
-  it('shows a hint and fetches nothing without a primary scenario', async () => {
-    create(null);
-    toggle().click();
-    await settle();
-    expect(el().querySelector('[data-testid="use-case-diagrams-hint"]')).not.toBeNull();
-    expect(diagrams.scenarioDiagram).not.toHaveBeenCalled();
-  });
-
-  it('refetches an open section when the editor reloads', async () => {
+  it('ignores a diagram that arrives after another scenario was selected', async () => {
+    const answers: ((text: string) => void)[] = [];
+    diagrams.scenarioDiagram.mockImplementation((_p, _u, type, format) =>
+      new Promise(resolve => answers.push(text => resolve({ type, format, title: text, text }))));
     create();
-    toggle().click();
+    fixture.componentRef.setInput('scenarioId', 41);
+    fixture.detectChanges();
+    answers[1]('the second');
     await settle();
-    const calls = diagrams.scenarioDiagram.mock.calls.length;
+    answers[0]('the first');
+    await settle();
+    expect(comp.diagram()?.text).toBe('the second');
+    expect(comp.loading()).toBe(false);
+  });
+
+  it('draws again when the page reloads', async () => {
+    create();
+    await settle();
     fixture.componentRef.setInput('refreshKey', {});
     await settle();
-    expect(diagrams.scenarioDiagram.mock.calls.length).toBe(calls + 1);
+    expect(diagrams.scenarioDiagram).toHaveBeenCalledTimes(2);
   });
 
-  it('shows the API error message', async () => {
+  it('says why a diagram cannot be drawn', async () => {
     diagrams.scenarioDiagram.mockRejectedValue(
       new HttpErrorResponse({ status: 400, error: { error: 'Use case has no scenario.' } }));
     create();
-    toggle().click();
     await settle();
     expect(el().querySelector('[data-testid="diagram-error"]')!.textContent).toContain('Use case has no scenario.');
   });
 
   it('downloads the shown diagram as PlantUML', async () => {
-    create('Place order', [ALT]);
-    toggle().click();
-    await settle();
-    comp.tab.set('sequence');
-    comp.scenarioId.set(41);
+    create(41);
+    comp.type.set('sequence');
     await settle();
     await comp.downloadPlantUml();
     expect(diagrams.scenarioDiagram).toHaveBeenLastCalledWith('P', 7, 'sequence', 'plantuml', 41);
     expect(diagrams.download).toHaveBeenCalledWith(
-      expect.objectContaining({ format: 'plantuml', text: '@startuml' }), 'UC-7-SC-41-sequence');
+      expect.objectContaining({ format: 'plantuml', text: '@startuml' }), 'UC-7-sequence');
   });
 });

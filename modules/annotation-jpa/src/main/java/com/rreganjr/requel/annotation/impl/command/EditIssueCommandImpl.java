@@ -148,7 +148,7 @@ public class EditIssueCommandImpl extends AbstractAnnotationCommand
 				issueImpl.setMustBeResolved(getMustBeResolvedOrNull());
 			}
 			applySeverity(issueImpl);
-			issueImpl = getRepository().merge(issueImpl);
+			issueImpl = getAnnotationRepository().mergeAnnotation(issueImpl);
 		}
 		if (annotatable != null) {
 			issueImpl.getAnnotatables().add(annotatable);

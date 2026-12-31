@@ -23,6 +23,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { GoalDto, GoalRelationTypeDto } from '../models/goal';
+import { ItemRef } from '../shared/entity-routes';
 
 @Injectable({ providedIn: 'root' })
 export class GoalService {
@@ -56,7 +57,7 @@ export class GoalService {
     );
   }
 
-  async getGoal(projectName: string, goalId: number): Promise<GoalDto> {
+  async getGoal(projectName: string, goalId: ItemRef): Promise<GoalDto> {
     return firstValueFrom(
       this.http.get<GoalDto>(
         `${environment.apiBaseUrl}/projects/${encodeURIComponent(projectName)}/goals/${goalId}`

@@ -129,7 +129,7 @@ word sources, and which of them a check sees depends on whether it runs inside a
 - **WordNet** (`word`) — the corpus the loaders above fill. Read-only at runtime:
   `DatabaseSpellDictionary.addWord` throws, so a coding mistake cannot write user words into it.
 - **Installation words** (`install_dictionary_words`) — added by an administrator on the
-  Installation Dictionary page (`AddInstallDictionaryWord` / `DeleteInstallDictionaryWord`,
+  Installation dictionary page (`AddInstallDictionaryWord` / `DeleteInstallDictionaryWord`,
   administrators only, denied on the gateway). Known in every project at once.
 - **Project words** (`project_dictionary_words`, #313) — added on the project's Dictionary page
   (`AddProjectDictionaryWord` / `DeleteProjectDictionaryWord`, gated on `Project[Edit]`) or by

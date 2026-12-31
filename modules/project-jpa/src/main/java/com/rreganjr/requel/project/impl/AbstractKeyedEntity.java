@@ -22,7 +22,6 @@ package com.rreganjr.requel.project.impl;
 
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.project.EntityKeys;
-import com.rreganjr.requel.project.Keyed;
 import com.rreganjr.requel.project.ProjectOrDomain;
 
 import jakarta.persistence.Column;
@@ -40,7 +39,7 @@ import jakarta.xml.bind.annotation.XmlTransient;
  */
 @MappedSuperclass
 @XmlTransient
-public abstract class AbstractKeyedEntity extends AbstractReviewableEntity implements Keyed {
+public abstract class AbstractKeyedEntity extends AbstractReviewableEntity implements KeyHolder {
 	static final long serialVersionUID = 0L;
 
 	private String entityKey;
@@ -61,15 +60,13 @@ public abstract class AbstractKeyedEntity extends AbstractReviewableEntity imple
 		return entityKey;
 	}
 
-	/** For Hibernate and the import; a key never changes once the entity is saved. */
+	@Override
 	public void setEntityKey(String entityKey) {
 		this.entityKey = entityKey;
 	}
 
 	@PrePersist
 	protected void assignEntityKey() {
-		if (entityKey == null) {
-			entityKey = EntityKeys.next(EntityKeys.prefixFor(this));
-		}
+		KeyHolder.assignKey(this);
 	}
 }

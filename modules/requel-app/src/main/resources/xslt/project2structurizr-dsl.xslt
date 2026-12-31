@@ -8,8 +8,9 @@
   - a SYSTEM is a softwareSystem (tagged External when external), a CONTAINER a container, a
     COMPONENT a component; a MODULE folds into the component it sits in, so a relationship at a
     module is drawn at that component (and dropped when both ends fold into one);
-  - the people are the actors with at least one relationship; one named like a system gets
-    " (actor)" added, since people and software systems share one namespace;
+  - the actors with at least one relationship are people, or softwareSystems tagged External when
+    their kind is SYSTEM (#611); one named like a system gets " (actor)" added, since people and
+    software systems share one namespace;
   - every element and relationship carries its Requel key as the property requel.key;
   - a relationship's description is its own, else the names of the use cases it realizes;
   - a container whose technology mentions a database (mysql, postgres, oracle, sql server,
@@ -49,12 +50,15 @@
 			<xsl:value-of select="$nl" />
 		</xsl:if>
 
-		<!-- People: the actors with a relationship. -->
+		<!-- The actors with a relationship: people, and other systems (#611). -->
 		<xsl:for-each select="rp:actors/rp:actor[key('rel-from', @id) or key('rel-to', @id)]">
 			<xsl:sort select="translate(normalize-space(rp:name), $upper, $lower)" />
 			<xsl:variable name="name" select="normalize-space(rp:name)" />
 			<xsl:text>        </xsl:text><xsl:call-template name="identifier" />
-			<xsl:text> = person </xsl:text>
+			<xsl:choose>
+				<xsl:when test="@kind = 'SYSTEM'"><xsl:text> = softwareSystem </xsl:text></xsl:when>
+				<xsl:otherwise><xsl:text> = person </xsl:text></xsl:otherwise>
+			</xsl:choose>
 			<xsl:call-template name="quoted">
 				<xsl:with-param name="text">
 					<xsl:value-of select="$name" />
@@ -64,6 +68,9 @@
 			<xsl:text> </xsl:text>
 			<xsl:call-template name="quoted"><xsl:with-param name="text" select="rp:text" /></xsl:call-template>
 			<xsl:text> {</xsl:text><xsl:value-of select="$nl" />
+			<xsl:if test="@kind = 'SYSTEM'">
+				<xsl:text>            tags "External"</xsl:text><xsl:value-of select="$nl" />
+			</xsl:if>
 			<xsl:call-template name="key-property"><xsl:with-param name="indent" select="'            '" /></xsl:call-template>
 			<xsl:text>        }</xsl:text><xsl:value-of select="$nl" />
 		</xsl:for-each>

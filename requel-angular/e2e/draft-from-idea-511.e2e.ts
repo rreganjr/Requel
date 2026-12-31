@@ -23,7 +23,7 @@ import { test, expect } from './fixtures/auth';
 import { createImportFixture, createProject, deleteProject, listProjectNames } from './fixtures/api-helper';
 
 // #511: the e2e server runs with AI off, so the import page's idea mode says drafting is off and
-// the New project wizard has no "Start from an idea" step. A ready draft from the dev fixture is
+// the New project wizard can't start from one (new-project-619). A ready draft from the dev fixture is
 // reviewed: the inferred story and term are marked with their assumptions, the term is rejected,
 // the rest applied, and the entities are in the project.
 
@@ -47,20 +47,23 @@ const candidate = (page: Page, name: string) =>
 
 test.describe('Draft requirements from an idea (#511)', () => {
 
-  test('with AI off the idea mode says so and the wizard has no idea step', async ({ adminContext }) => {
+  test('with AI off the idea mode says so', async ({ adminContext }) => {
     const page = await adminContext.newPage();
     await page.goto(`/projects/${enc}/imports?mode=idea`);
-    await expect(page.getByTestId('import-mode-idea')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('import-mode-idea')).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('import-unavailable')).toContainText('drafted from an idea');
     await expect(page.getByTestId('idea-start-form')).toHaveCount(0);
 
     // Back to a document: its own reason.
     await page.getByTestId('import-mode-document').click();
-    await expect(page.getByTestId('import-unavailable')).toContainText("documents can't be imported");
+    await expect(page.getByTestId('import-unavailable')).toContainText("can't be imported");
+    await expect(page.getByTestId('import-mode-document')).toHaveAttribute('aria-selected', 'true');
 
-    await page.goto('/projects/new');
-    await expect(page.getByTestId('project-wizard')).toBeVisible();
-    await expect(page.getByTestId('project-wizard')).not.toContainText('Start from an idea');
+    // #619: the overview's own entry opens the idea tab.
+    await page.goto(`/projects/${enc}`);
+    await page.getByTestId('workspace-import-idea').click();
+    await expect(page).toHaveURL(/\?mode=idea$/);
+    await expect(page.getByTestId('import-mode-idea')).toHaveAttribute('aria-selected', 'true');
     await page.close();
   });
 
@@ -78,22 +81,28 @@ test.describe('Draft requirements from an idea (#511)', () => {
     await expect(page.getByTestId('import-candidate')).toHaveCount(4);
 
     // Quoted candidates aren't marked; inferred ones are, with the assumption.
-    const goal = candidate(page, 'Loans end on time');
-    await expect(goal.getByTestId('import-candidate-inferred')).toHaveCount(0);
-    await expect(goal).toContainText('bring them back on time');
-    const story = candidate(page, 'Reserve a tool ahead');
-    await expect(story.getByTestId('import-candidate-inferred')).toBeVisible();
-    await expect(story.getByTestId('import-candidate-assumption')).toContainText('Members plan weekend projects');
+    const inspector = page.getByTestId('import-inspector');
+    await candidate(page, 'Loans end on time').click();
+    await expect(inspector).toContainText('bring them back on time');
+    await expect(inspector.getByTestId('import-candidate-inferred')).toHaveCount(0);
+    await candidate(page, 'Reserve a tool ahead').click();
+    await expect(inspector.getByTestId('import-candidate-inferred')).toBeVisible();
+    await expect(inspector.getByTestId('import-candidate-assumption')).toContainText('Members plan weekend projects');
+    await page.getByTestId('import-filter-inferred').click();
+    await expect(page.getByTestId('import-candidate')).toHaveCount(2);
+    await page.getByTestId('import-filter-all').click();
 
-    // Reject the term; accept the rest.
-    await candidate(page, 'Loan').getByTestId('import-candidate-reject').click();
+    // Exclude the term; include the rest.
+    await candidate(page, 'Loan').click();
+    await page.getByTestId('import-candidate-reject').click();
     await page.getByTestId('import-accept-all-Actor').click();
     await page.getByTestId('import-accept-all-Goal').click();
     await page.getByTestId('import-accept-all-Story').click();
-    await expect(page.getByTestId('import-summary')).toContainText('3 accepted, 1 rejected');
+    await expect(page.getByTestId('import-summary')).toContainText('0 to review · 4 total');
+    await expect(page.getByTestId('import-apply-preview')).toContainText('3 new items included');
 
     await page.getByTestId('import-apply').click();
-    await expect(page.getByTestId('import-result')).toContainText('3 created');
+    await expect(page.getByTestId('import-result')).toContainText('3 added');
 
     // The inferred story is in the project; the rejected term isn't.
     await page.goto(`/projects/${enc}/stories`);

@@ -196,8 +196,13 @@ public class EditUseCaseCommandImpl extends AbstractEditProjectOrDomainEntityCom
 			usecaseImpl = getProjectRepository().merge(usecaseImpl);
 			Actor existingPrimaryActor = getRepository().get(usecaseImpl.getPrimaryActor());
 			if (primaryActor != null) {
-				if ((existingPrimaryActor != null) && !primaryActor.equals(existingPrimaryActor)) {
-					existingPrimaryActor.getReferers().remove(usecaseImpl);
+				if ((existingPrimaryActor != null) && !primaryActor.equals(existingPrimaryActor)
+						&& !usecaseImpl.getActors().contains(existingPrimaryActor)) {
+					// #630: by native delete, as EditStory does; removing from the @ManyToAny referers set
+					// fails in Hibernate. One that is also an additional actor still belongs to the use case.
+					getProjectRepository().removeActorContainerFromActorJoinTable(
+							existingPrimaryActor.getId(), usecaseImpl.getId(),
+							"com.rreganjr.requel.project.UseCase");
 				}
 				usecaseImpl.setPrimaryActor(primaryActor);
 			}

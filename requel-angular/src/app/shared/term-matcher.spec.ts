@@ -54,8 +54,12 @@ describe('findTermsUsed (#506)', () => {
     const meeting = term(10, 'meeting', 'A scheduled session.');
     const call = term(11, 'call', 'Old word.', 10);
     const [found] = findTermsUsed([meeting, call], '', 'Join the call');
-    expect(found).toEqual({ id: 11, name: 'call', targetId: 10, canonicalName: 'meeting',
+    expect(found).toEqual({ id: 11, name: 'call', targetId: 10, targetKey: null, canonicalName: 'meeting',
       definition: 'A scheduled session.' });
+    // #648: and the canonical's key, which the link uses
+    const [keyed] = findTermsUsed([{ ...meeting, entityKey: 'GT-7Q2K9M' }, { ...call, entityKey: 'GT-000000' }],
+      '', 'Join the call');
+    expect(keyed.targetKey).toBe('GT-7Q2K9M');
   });
 
   it('leaves out the excluded term', () => {

@@ -1,5 +1,5 @@
 import { render } from '@testing-library/angular';
-import { MessageService } from 'primeng/api';
+import { MessageService } from '@openng/optimus-ui/api';
 import { TagSelectorComponent } from './tag-selector';
 import { TagService } from '../core/tag.service';
 import { expectNoAxeViolations } from './testing/a11y';

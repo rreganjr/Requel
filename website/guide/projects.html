@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Projects &mdash; Requel 2.0 user guide</title>
-<meta name="description" content="Create, import, export, edit, search and delete Requel projects, and read the project overview." />
+<title>Projects &mdash; Requel user guide</title>
+<meta name="description" content="Create, import, search, export and delete Requel projects; read the project overview, traceability and references; take, compare and restore baselines; start from a domain." />
 <link rel="icon" type="image/png" href="../images/logo_robot.png" />
 <link rel="stylesheet" href="../site.css" />
 </head>
@@ -15,7 +15,7 @@
     <img src="../images/logo_robot.png" alt="" />
     <div>
       <h1><a href="../index.html">Requel</a></h1>
-      <p>User guide for Requel 2.0</p>
+      <p>User guide</p>
     </div>
   </div>
 </header>
@@ -26,6 +26,7 @@
     <li><a href="getting-started.html">Getting started</a></li>
     <li><a href="projects.html" aria-current="page">Projects</a></li>
     <li><a href="requirements.html">Requirements</a></li>
+    <li><a href="model.html">Model</a></li>
     <li><a href="stakeholders.html">Stakeholders</a></li>
     <li><a href="issues.html">Issues and discussion</a></li>
     <li><a href="ai-review.html">AI review</a></li>
@@ -36,197 +37,260 @@
 
 <main>
   <h1>Projects</h1>
-  <p class="lead">A project holds one system's requirements, its stakeholders and their discussion.</p>
+  <p class="lead">A project holds one system's requirements, the people behind them and their discussion.</p>
   <section id="list">
     <h2>The project list</h2>
-    <p><strong>Projects &rarr; List</strong> in the sidebar shows every project you can open, with
-      its organization, status, creator and how many stakeholders, goals, stories and use cases it
-      has. Search narrows it; the column headings sort it; the row menu has the project&rsquo;s
-      actions.</p>
+    <p><strong>Projects &rarr; List</strong> in the sidebar shows every project you can open, with its
+      organization, status, creator and how many stakeholders, goals, stories and use cases it has.
+      Filter the list, sort it by a column heading, or open the menu at the end of a row for the
+      project&rsquo;s actions.</p>
     <figure class="shot">
-      <img src="../images/guide/projects.png" alt="The project list with one project, Requel." loading="lazy" />
+      <img src="../images/guide/projects.png" alt="The project list with one project, Requel, and the New Project and Import buttons." loading="lazy" />
     </figure>
   </section>
 
   <section id="create">
     <h2>Create a project</h2>
-    <p>Choose <strong>New</strong> (sidebar) or <strong>New Project</strong> (list). Give it a name,
-      and optionally an organization and description, then <strong>Continue</strong> to add tags or
-      finish. You need the <code>createProjects</code> permission
-      (<a href="getting-started.html#users">users</a>).</p>
+    <p>Choose <strong>New</strong> in the sidebar or <strong>New Project</strong> on the list. You need the
+      <a href="getting-started.html#users">permission to create projects</a>. First choose how to
+      start:</p>
+    <ul>
+      <li><strong>Empty project.</strong> You add the requirements yourself.</li>
+      <li><strong>Idea or document.</strong> Describe an idea, or upload a document, and an AI model
+        drafts requirements from it for you to
+        <a href="ai-review.html#import">review</a>. You can&rsquo;t choose it while AI is off on the
+        server.</li>
+      <li><strong>Domain.</strong> Start from a <a href="#domains">domain</a>: a set of requirements and
+        questions for one kind of project. <strong>Preview domain</strong> shows what it adds, and
+        <strong>Use this domain</strong> chooses it.</li>
+    </ul>
     <figure class="shot">
-      <img src="../images/guide/project-new.png" alt="The New Project wizard: Details (name, organization, description) and an optional Tags step." loading="lazy" />
+      <img src="../images/guide/project-new.png" alt="The first step of the New project wizard, asking how to start: an empty project, an idea or document, or a domain." loading="lazy" />
     </figure>
-    <p>You become the project&rsquo;s first stakeholder, with every permission. The project starts
-      with two report templates, an HTML specification and a Markdown ticket
-      (<a href="reports.html">Reports</a>).</p>
+    <p>Then name the project, add an organization and description if you like, and add tags. Nothing is
+      created until you choose the button on the last step. If the domain, the tags
+      or the draft fails after that, the project is still there, and the page offers to retry only the
+      part that failed.</p>
+    <p>You become the project&rsquo;s first stakeholder, with every permission. The project comes with a
+      set of <a href="reports.html">reports</a>.</p>
   </section>
 
   <section id="overview">
     <h2>The project overview</h2>
-    <p>Click a project&rsquo;s name to open its overview.</p>
+    <p>Click a project&rsquo;s name to open its overview. It reads from the top down:</p>
     <figure class="shot tall">
-      <img src="../images/guide/project-overview.png" alt="The Requel project overview: count tiles, open issues, next actions, assistants and corpus analysis." loading="lazy" />
+      <img src="../images/guide/project-overview.png" alt="The overview of the Requel project: what needs attention, review status, traceability coverage, the artifacts with their counts, and the project tools." loading="lazy" />
     </figure>
+    <dl>
+      <dt>Needs attention</dt>
+      <dd>What to do next: open issues and how many must be resolved, imports waiting for your review,
+        or the first goal or stakeholder to add.</dd>
+      <dt>Review status</dt>
+      <dd>How many items are approved, in review or draft, and how many
+        <a href="requirements.html#review">changed since approval</a>.</dd>
+      <dt>Traceability coverage</dt>
+      <dd>How many items of each kind have gaps in their links. <strong>View traceability</strong> opens
+        the <a href="#traceability">Traceability</a> page.</dd>
+      <dt>Artifacts</dt>
+      <dd>Each kind of item and how many there are. Click one to open its list.</dd>
+      <dt>Project tools</dt>
+      <dd>Import from a document, expand from an idea, add a domain, export the project, baseline
+        history, assistants, Consistency review, references, and the notes and issues on the project
+        itself.</dd>
+    </dl>
+    <p><strong>Edit project</strong> changes the name, organization, description and tags. The name is part
+      of the project&rsquo;s address, so links you shared stop working when you rename it.</p>
+  </section>
+
+  <section id="search">
+    <h2>Search a project</h2>
+    <p><strong>Search project</strong>, at the top of every page of a project, finds text in its goals,
+      stories, actors, use cases, scenarios, steps, glossary terms, stakeholders, model elements and
+      issues. Type at least 2 characters and press Enter.</p>
     <ul>
-      <li><strong>Tiles</strong> count each kind of item; click one to open its list.</li>
-      <li><strong>Open issues</strong> counts unresolved issues and how many must be resolved, and
-        links to the <a href="issues.html#open-issues">open issues</a> page.</li>
-      <li><strong>Next actions</strong> suggests what to do: resolve blocking issues, add a first
-        goal, add a stakeholder.</li>
-      <li><strong>Assistants</strong> turns each automated check on or off for this project and
-        re-runs the analysis (<a href="issues.html#assistants">Issues and discussion</a>), and holds
-        the AI switches and data handling (<a href="ai-review.html">AI review</a>).</li>
-      <li><strong>Corpus analysis</strong> looks for requirements that overlap or conflict
-        (<a href="ai-review.html#corpus">AI review</a>).</li>
+      <li>Results are grouped by kind, with name matches first. Click a kind above the results to see
+        only that one.</li>
+      <li>Upper and lower case count as the same, and every character is matched as typed:
+        <code>50%</code> finds only &ldquo;50%&rdquo;.</li>
+      <li>A <a href="requirements.html#keys">key</a> such as <code>GO-7Q2K9M</code> finds that item
+        first.</li>
+      <li>An issue opens the item it is on. Positions, arguments and notes aren&rsquo;t searched.</li>
+      <li>From a list that has no match for your filter, <strong>Search project for</strong> looks for
+        the same words in the whole project.</li>
     </ul>
   </section>
 
   <section id="traceability">
     <h2>Traceability</h2>
-    <p><strong>Traceability</strong>, at the top of the overview, shows how the requirements link
-      up. It is worked out from the links already in the project; nothing is guessed.</p>
-    <ul>
-      <li>The <strong>matrix</strong> has a row per goal, in the order they were made, listing the
-        stakeholders, actors, stories and use cases that reference it. A goal no story or use case
-        references is marked <em>Not realized</em>.</li>
-      <li><strong>Gaps</strong> lists what nothing traces to or from, grouped by kind: goals no story
-        or use case realizes, actors nothing uses, stories with no goal or in no use case, use
-        cases with no goal, scenarios no use case reaches, and stakeholders with no goal.</li>
-      <li>An actor counts as used when a story or use case lists it, a use case has it as primary
-        actor, or a step names it as who does it. A scenario counts as reached when a use case
-        uses it, or a scenario a use case reaches uses it as a step.</li>
-      <li>Gaps are only shown, never raised as issues, so a new item isn&rsquo;t flagged before
-        you have had a chance to link it.</li>
-    </ul>
-    <p>The same read is the <code>getTraceability</code> MCP tool and
-      <code>requel traceability</code> on the command line.</p>
-  </section>
-
-  <section id="baselines">
-    <h2>Baselines</h2>
-    <p>A <strong>baseline</strong> is a stored copy of the project as it was, so you can see what
-      changed since and bring an earlier version back. Open <strong>Baselines</strong> at the top
-      of the overview.</p>
-    <ul>
-      <li><strong>Take baseline</strong> stores the project now under a name you give, for example
-        before a review or a large change. Named baselines are kept until you delete them. Taking,
-        renaming and deleting a baseline needs Edit on the project.</li>
-      <li>Requel also takes baselines itself: one each night of a project that changed since its
-        last baseline (<em>Daily</em>), and one before an import writes over a project
-        (<em>Before import</em>). These show as <em>Automatic</em> and only the most recent 30 of
-        a project are kept; give one a name to keep it.</li>
-      <li><strong>Compare with now</strong>, from a baseline&rsquo;s menu, or <strong>Compare</strong>
-        with two baselines selected, lists what was added, removed and changed, by type: a changed
-        name or text shows the words removed and added, then the links added and removed, and a
-        change of review status. Issues opened, resolved and reopened in between are listed last.
-        Each entry links to the entity.</li>
-      <li><strong>Download XML</strong> saves the baseline as a project file, which
-        <a href="#import-and-export">import</a> reads.</li>
-      <li><strong>Restore as new project</strong> imports the baseline as a new project, leaving
-        this one as it is. It needs the right to create projects.</li>
-    </ul>
-    <p>Baselines are deleted with their project. The same reads are the <code>listBaselines</code>
-      and <code>diffBaselines</code> MCP tools and <code>requel baselines</code> and
-      <code>requel baseline-diff</code> on the command line; taking and restoring them are the
-      <code>CreateBaseline</code> and <code>RestoreBaseline</code> commands.</p>
-  </section>
-
-  <section id="search">
-    <h2>Search a project</h2>
-    <p>The search box at the top of the overview finds text in the project&rsquo;s goals, stories,
-      actors, use cases, scenarios, steps, glossary terms, stakeholders and issues. Type at least 2
-      characters and press Enter.</p>
-    <ul>
-      <li>Case doesn&rsquo;t matter, and every character is matched as typed: <code>50%</code>
-        finds only &ldquo;50%&rdquo;.</li>
-      <li>Results are grouped by kind, with name matches first. Each shows where the text
-        matched, highlighted.</li>
-      <li>The buttons above the results count every match by kind; click one to see only that
-        kind.</li>
-      <li>An issue opens the item it is on. Positions, arguments and notes aren&rsquo;t
-        searched.</li>
-      <li>A <a href="requirements.html#keys">key</a> such as <code>GO-7Q2K9M</code> finds that
-        item first.</li>
-      <li>The page shows 200 matches; <strong>Load more</strong> adds the next 200.</li>
-    </ul>
-    <p>The same search is the <code>searchProjectEntities</code> MCP tool and
-      <code>requel search</code> on the command line (<a href="integrations.html">API, MCP and
-      CLI</a>).</p>
-  </section>
-
-  <section id="edit">
-    <h2>Edit a project</h2>
-    <p><strong>Edit project</strong> on the overview changes the name, organization, description
-      and tags. Its <strong>Export</strong> button is how you save a copy.</p>
+    <p>The <strong>Traceability</strong> page shows where requirements connect and where links are
+      missing. It is worked out from the links in the project, never guessed. It has three views:</p>
+    <dl>
+      <dt>Coverage</dt>
+      <dd>For each kind of item, how many there are and how many have a gap. An item is counted once,
+        even with several gaps. <strong>View gaps</strong> lists them.</dd>
+      <dt>Gaps</dt>
+      <dd>Every missing link, by kind of item: a goal no story or use case realizes, an actor nothing
+        uses, a story with no goal or in no use case, a use case with no goal, a scenario no use case
+        reaches, a stakeholder with no goal, a part of the model that realizes no use case, a use case that
+        no part of the model realizes. Filter by
+        kind, by missing link, or by name or key.</dd>
+      <dt>Goal links</dt>
+      <dd>Choose a goal to see everything that references it. <strong>Open matrix</strong> shows all the
+        goals in one table, with their stakeholders, actors, stories, use cases and
+        <a href="model.html">model</a> elements.</dd>
+    </dl>
     <figure class="shot">
-      <img src="../images/guide/project-settings.png" alt="The project edit page with Details and Tags tabs and an Export button." loading="lazy" />
+      <img src="../images/guide/traceability.png" alt="The Coverage view of the Traceability page: a row for each kind of item with its count and how many have gaps." loading="lazy" />
     </figure>
+    <p>Gaps are shown here and never raised as issues, so a new item isn&rsquo;t flagged before you have
+      had a chance to link it.</p>
+  </section>
+
+  <section id="references">
+    <h2>References</h2>
+    <p><strong>References</strong>, in Project tools, lists the documents, tickets and
+      <a href="#domains">domains</a> the requirements came from. A source is recorded when you import a
+      document, add a domain, or when an AI client records one. Open a source to see:</p>
+    <ul>
+      <li><strong>Derived from this source:</strong> the items made from it, with the section each came
+        from. <em>Not in latest source</em> marks an item whose section is gone from the newest version,
+        and <em>Edited after import</em> one that was changed in Requel since.</li>
+      <li><strong>Cites this source:</strong> the items that refer to it.</li>
+      <li><strong>Precedence:</strong> which of two sources to follow where they disagree, when that is
+        recorded.</li>
+    </ul>
+    <p>The page is read-only.</p>
   </section>
 
   <section id="import-and-export">
     <h2>Import and export</h2>
-    <p><strong>Export</strong> (on the project&rsquo;s edit page) downloads the whole project as XML:
-      requirements, stakeholders and their permissions, glossary, dictionary, tags, reports and every
-      note and issue. The file follows the published
+    <p><strong>Export project XML</strong>, in Project tools, downloads the whole project: requirements,
+      model, stakeholders and their permissions, glossary, dictionary, tags, reports, and every note and
+      issue. The file follows the published
       <a href="../integration/2.1/project.xsd">project schema</a>.</p>
-    <div class="note">An export names the user accounts its stakeholders and authors belong to, but
-      carries no passwords.</div>
-    <p><strong>Import</strong> (sidebar or list) reads such a file into a new project:</p>
+    <div class="note">An export has the user accounts of its stakeholders and authors, with their email
+      addresses and phone numbers, but no passwords. Keep that in mind before you share one.</div>
+    <p><strong>Import</strong>, in the sidebar or on the project list, reads such a file into a new
+      project:</p>
     <ul>
       <li>The project takes the name in the file. If that name is taken, Requel adds
-        &ldquo;(1)&rdquo;, &ldquo;(2)&rdquo; and so on; rename it afterwards on its edit page.</li>
-      <li>Users the file names (stakeholders, authors) are created if no user has that username.
-        They can&rsquo;t sign in until an administrator sets a password for them on the Users page.
-        When an administrator imports a file that still carries login details (an export from
-        Requel 1.x or 2.0.0&ndash;2.0.2), new users keep them. Users who already exist are used as
-        they are.</li>
+        &ldquo;(1)&rdquo;, &ldquo;(2)&rdquo; and so on. Rename it afterwards with
+        <strong>Edit project</strong>.</li>
+      <li>Users the file names are created if no user has that username. They can&rsquo;t sign in until
+        an administrator sets a password for them. The exception is a file from Requel 1.x that an
+        administrator imports: its users keep their old passwords. Users who already exist are used as they
+        are.</li>
       <li>You are added as a stakeholder with every permission.</li>
     </ul>
-    <p>Export and import are also how you copy a project to another Requel server, and how you move
-      projects from Requel 1.0 or 1.1
-      (<a href="https://github.com/rreganjr/Requel/blob/master/doc/guides/INSTALL.md#upgrading">Upgrading</a>).</p>
+    <p>This is also how you copy a project to another Requel server, and how you move projects from
+      Requel 1.0 or 1.1
+      (<a href="https://github.com/rreganjr/Requel/blob/master/doc/guides/INSTALL.md#upgrading">Upgrading</a>).
+      To get requirements out of an ordinary document, use
+      <a href="ai-review.html#import">Import from a document</a> instead.</p>
+  </section>
+
+  <section id="baselines">
+    <h2>Baseline history</h2>
+    <p>A <strong>baseline</strong> is a saved copy of the project as it was, so you can see what changed
+      since and go back. <strong>Baseline history</strong>, in Project tools, lists them by month, newest
+      first, with who took each one and why.</p>
+    <figure class="shot">
+      <img src="../images/guide/baselines.png" alt="The Baseline history page: named and automatic baselines grouped by month, each with Compare with current." loading="lazy" />
+    </figure>
+    <ul>
+      <li><strong>Take baseline</strong> saves the project now, under a name you give. Named baselines
+        are kept until you delete them.</li>
+      <li>Requel takes baselines itself too: each night if the project changed (<em>Daily</em>), and before a
+        restore (<em>Before restore</em>). Only the newest 30 of these are kept, unless your administrator
+        set another number. Name one, from its row menu, to keep it.</li>
+      <li><strong>Compare with current</strong> lists what was added, removed and changed since that
+        baseline, with the words that differ, the links that changed, and the issues opened and
+        resolved. <strong>Compare two baselines</strong> does the same between any two.</li>
+      <li><strong>Download XML</strong>, in the row menu, saves the baseline as a project file.</li>
+    </ul>
+
+    <h3>Go back to a baseline</h3>
+    <p>The row menu has two ways:</p>
+    <ul>
+      <li><strong>Restore as a new project</strong> makes a new project from the baseline and leaves this
+        one alone. You need the permission to create projects.</li>
+      <li><strong>Restore over this project</strong> puts this project&rsquo;s requirements back to what
+        they were. Anything added since is removed, and so are document imports you haven&rsquo;t finished reviewing. The
+        project keeps its name and its baselines, and
+        links that use <a href="requirements.html#keys">keys</a> still work. You need Delete on the
+        project.</li>
+    </ul>
+    <p>Restoring over the project leaves these as they are now, unless you tick them in the dialog:
+      stakeholders and their access, the organization, AI definitions, the dictionary and ignored
+      findings. If you tick stakeholders, the dialog lists whose access changes before you confirm. A
+      baseline is taken first. To undo a restore, restore the newest <em>Before restore</em> baseline, and
+      tick the same things as you did the first time.</p>
+
+    <h3>Keep the history outside Requel</h3>
+    <p>Baselines are deleted with their project, and an exported project doesn&rsquo;t have them.
+      <strong>Export history</strong> downloads all of them as one file, and <strong>Import
+      history</strong> adds the baselines in such a file to a project, on this server or another.
+      Importing the same file twice adds nothing, and Requel asks first when the file is from another
+      project. An imported baseline is marked <em>Imported</em>.</p>
   </section>
 
   <section id="domains">
     <h2>Domains</h2>
-    <p>A <strong>domain</strong> is a starter for a kind of project, such as a web application. It
-      holds goals, actors, stories, use cases with their scenarios, and glossary terms, plus
-      questions. Each answer to a question adds more of them, and can raise further questions.</p>
-    <p><strong>Domains</strong> in the sidebar lists the domains on the server. Open one to see its
-      base set (what it brings whatever the answers) and its questions, each answer with what it
-      adds. A goal tagged <em>constraint</em> is a constraint the answer puts on the project. The
-      page is read-only.</p>
-    <p>Requel ships with <strong>Web Application</strong>, a starter for a website or web app:
-      it asks who will build and look after the site, where it runs, how people sign in, whether
-      it takes payments, how busy it will be, where its content comes from, and what privacy,
-      accessibility and search-engine needs it has. Its goals are grouped under three quality
-      goals: secure and trustworthy, fast and reliable, and easy to run and keep current.</p>
-    <p>Domains ship with Requel, and a system administrator can load more from a domain file
-      (<code>requel domain load FILE</code> with the CLI). Loading a newer version of a domain
-      replaces the older one. The format is described in
-      <a href="https://github.com/rreganjr/Requel/blob/master/doc/guides/DOMAINS.md">the domain
-      file guide</a>, and <code>requel domain validate FILE</code> checks a file before it is
-      loaded.</p>
-    <p>To start a project from a domain, check it on the <strong>Domains</strong> step of the
-      New project wizard, or use <strong>Add domain</strong> in the overview's Domains panel. The
-      project gets the domain's base set (an entity whose name it already has is matched, and its
-      blank parts filled) and the domain's first questions as open issues. Answer one with
-      <strong>Choose</strong> on the answer that fits: that answer's goals, actors and so on are
-      added, and its follow-on questions raised. When a later version of a domain is loaded, the
-      panel offers to update the project to it. A scenario of yours whose steps differ from the
-      domain's keeps them, and gets an issue asking whether to <strong>Use</strong> the domain's
-      steps instead.</p>
-    <p>A system administrator can hide a domain on the Domains page, so it is no longer offered
-      for new projects. Projects that have it keep working.</p>
+    <p>A <strong>domain</strong> is a starter for one kind of project. It has <em>starter items</em>:
+      goals, actors, stories, use cases, glossary terms, model elements and stakeholders. It also has
+      questions, and an answer can add more items and ask more questions. Requel comes with <strong>Web
+      Application</strong>, for a website or web app.</p>
+    <p><strong>Domains</strong>, in the sidebar, lists the domains on the server. <strong>Preview
+      domain</strong> shows its starter items, its questions, and what each answer adds.</p>
+
+    <h3>Add a domain to a project</h3>
+    <p>Choose <strong>Domain</strong> when you <a href="#create">create a project</a>. For a project you
+      have, choose <strong>Add a domain</strong> in Project tools, then <strong>Preview domain</strong>,
+      then the <strong>Add to</strong> button. The project gets the starter items. An item
+      whose name the project already has isn&rsquo;t added again: its blank parts are filled in, and what
+      you wrote stays. You need Edit on notes and issues, and on each kind of item the domain adds.</p>
+    <p>The domain&rsquo;s questions arrive as <a href="issues.html#open-issues">open issues</a>:</p>
+    <ul>
+      <li>For a question with a list of answers, open the project from the issue and press
+        <strong>Choose</strong> on the answer that fits. Its items are added and its follow-up questions
+        raised. <strong>Ignore</strong> closes a question that doesn&rsquo;t apply.</li>
+      <li>A question you answer in your own words is answered in the list of open issues. Type the answer
+        and choose <strong>Save answer</strong>. When the question is about a stakeholder, the page has two
+        buttons instead: <strong>Save answer &amp; add stakeholder</strong>, after you have checked the
+        name, and <strong>Save answer only</strong>.</li>
+    </ul>
+    <p>When a newer version of a domain is on the server, <strong>Project Domains</strong> offers
+      <strong>Review update</strong>. It shows both versions and explains what an update does, before you
+      apply it. If a
+      scenario of yours has other steps than the domain&rsquo;s, yours stays and an issue asks whether to
+      use the domain&rsquo;s steps.</p>
+
+    <h3>Write a domain (administrators)</h3>
+    <p>Open a domain and choose <strong>Edit domain</strong>. You work on a draft, which every
+      administrator shares, and projects keep using the published version until you publish.</p>
+    <ul>
+      <li><strong>Details</strong> has the name and description.</li>
+      <li><strong>Starter items</strong> has what every project gets. <strong>Add item</strong> writes a
+        new one.</li>
+      <li><strong>Questions</strong> has the questions. <strong>Add question</strong> asks how it is
+        answered: Yes or No, multiple choice, or open text. Open an answer to choose the items it adds
+        and its follow-up questions.</li>
+      <li><strong>Preview</strong> shows the draft as a project would see it. <strong>Review &amp;
+        publish</strong> lists every change, says what is still missing, and publishes the draft as the
+        next version.</li>
+    </ul>
+    <p>To start a new domain, write a domain file and load it with
+      <a href="integrations.html#cli"><code>requel domain load</code></a>. The
+      <a href="https://github.com/rreganjr/Requel/blob/master/doc/guides/DOMAINS.md">domain file
+      guide</a> describes the format. <strong>Hide</strong>, on the Domains page, stops a domain being
+      offered to projects. Projects that have it keep what they have.</p>
   </section>
 
   <section id="delete">
     <h2>Delete a project</h2>
-    <p><strong>Delete project</strong> on the overview removes the project and everything in it.
-      The dialog offers <strong>Download backup</strong> (the XML export) first; then
-      <strong>Delete permanently</strong>. It can&rsquo;t be undone, other than by importing the
-      backup.</p>
+    <p><strong>Delete project</strong> on the overview removes the project and everything in it, with its
+      baselines. The dialog offers <strong>Download backup</strong> first, then <strong>Delete
+      permanently</strong>. The only way back is to import the backup.</p>
   </section>
 
   <nav class="pager" aria-label="Previous and next page">

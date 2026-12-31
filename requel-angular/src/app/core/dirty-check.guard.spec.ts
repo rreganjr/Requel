@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { dirtyCheckGuard, DirtyCheckable } from './dirty-check.guard';
+import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
+import { dirtyCheckGuard, DirtyCheckable, whenLeavingTheForm } from './dirty-check.guard';
 
 const cleanComponent: DirtyCheckable = { hasUnsavedChanges: () => false };
 const dirtyComponent: DirtyCheckable = { hasUnsavedChanges: () => true };
@@ -31,5 +32,22 @@ describe('dirtyCheckGuard', () => {
     );
     expect(result).toBe(false);
     vi.restoreAllMocks();
+  });
+});
+
+describe('whenLeavingTheForm (#625)', () => {
+  const page = (id: string, query: Record<string, string> = {}) =>
+    ({ params: { name: 'P', useCaseId: id }, queryParamMap: convertToParamMap(query) }) as unknown as ActivatedRouteSnapshot;
+
+  it('asks when the form is left, and when another item is opened', () => {
+    expect(whenLeavingTheForm(page('30', { edit: 'details' }), page('30'))).toBe(true);
+    expect(whenLeavingTheForm(page('30', { edit: 'details' }), page('30', { tab: 'actors' }))).toBe(true);
+    expect(whenLeavingTheForm(page('30'), page('31'))).toBe(true);
+  });
+
+  it('does not ask when the form is opened, or a tab or a scenario is picked', () => {
+    expect(whenLeavingTheForm(page('30'), page('30', { edit: 'details' }))).toBe(false);
+    expect(whenLeavingTheForm(page('30'), page('30', { tab: 'actors' }))).toBe(false);
+    expect(whenLeavingTheForm(page('30', { tab: 'actors' }), page('30', { scenario: 'SC-1' }))).toBe(false);
   });
 });

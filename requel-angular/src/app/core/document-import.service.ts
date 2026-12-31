@@ -89,9 +89,14 @@ export class DocumentImportService {
     return this.commandService.execute<ImportSessionDto>('DecideImportCandidates', input);
   }
 
-  apply(projectName: string, sessionId: number): Promise<CommandResult<ApplyDocumentImportResultDto>> {
+  /**
+   * Create or update what the accepted candidates describe. #619: with {@code keepRemaining} the
+   * session stays while anything in it is left to review, apply again or resolve.
+   */
+  apply(projectName: string, sessionId: number, keepRemaining = false):
+      Promise<CommandResult<ApplyDocumentImportResultDto>> {
     return this.commandService.execute<ApplyDocumentImportResultDto>('ApplyDocumentImport',
-      { projectName, sessionId });
+      keepRemaining ? { projectName, sessionId, keepRemaining } : { projectName, sessionId });
   }
 
   discard(projectName: string, sessionId: number): Promise<CommandResult<unknown>> {

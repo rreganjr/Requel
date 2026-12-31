@@ -20,9 +20,17 @@
  */
 package com.rreganjr.requel.assistant.core.persistence;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 /**
  * Spring Data repository for {@link AssistantRunEntity}.
@@ -35,4 +43,18 @@ public interface AssistantRunRepository extends JpaRepository<AssistantRunEntity
 	 */
 	Optional<AssistantRunEntity> findFirstByTargetTypeAndTargetIdAndTaskTypeOrderByCreatedAtDescIdDesc(
 			String targetType, Long targetId, String taskType);
+
+	/** Issue #610: the run, with its row locked until the transaction ends. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select r from AssistantRunEntity r where r.id = :id")
+	Optional<AssistantRunEntity> findForUpdate(@Param("id") String id);
+
+	/** Issue #610: cancel the project's runs that are in one of {@code unfinished}. */
+	@Modifying(flushAutomatically = true)
+	@Query("update AssistantRunEntity r set r.status = :cancelled, r.errorSummary = :reason,"
+			+ " r.completedAt = :now, r.updatedAt = :now"
+			+ " where r.projectId = :projectId and r.status in :unfinished")
+	int cancelUnfinished(@Param("projectId") Long projectId, @Param("cancelled") String cancelled,
+			@Param("unfinished") Collection<String> unfinished, @Param("reason") String reason,
+			@Param("now") Instant now);
 }

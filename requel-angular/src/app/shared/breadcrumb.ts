@@ -22,12 +22,13 @@ import { Component, ChangeDetectionStrategy, computed, inject } from '@angular/c
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Route, Router, RouterLink } from '@angular/router';
 import { ArtifactNameService } from '../core/artifact-name.service';
+import { RequelRouteData } from '../core/route-data';
 import { filter, map, startWith } from 'rxjs';
 
 interface Crumb {
   label: string;
-  /** routerLink command array of DECODED segments (router encodes once). */
-  commands: string[];
+  /** routerLink command array of DECODED segments (router encodes once); null for a crumb with no page (#641). */
+  commands: string[] | null;
   url: string;
   current: boolean;
 }
@@ -57,13 +58,15 @@ interface Crumb {
   template: `
     @if (crumbs().length) {
       <nav aria-label="Breadcrumb" class="breadcrumb" data-testid="breadcrumb">
-        <ol class="breadcrumb-list">
+        <ol class="breadcrumb-list rq-plain-list rq-row rq-gap-1">
           @for (crumb of crumbs(); track crumb.url; let last = $last) {
             <li class="breadcrumb-item">
               @if (crumb.current) {
                 <span class="breadcrumb-current" aria-current="page">{{ crumb.label }}</span>
-              } @else {
+              } @else if (crumb.commands) {
                 <a class="breadcrumb-link" [routerLink]="crumb.commands">{{ crumb.label }}</a>
+              } @else {
+                <span class="breadcrumb-group">{{ crumb.label }}</span>
               }
               @if (!last) {
                 <span class="breadcrumb-sep" aria-hidden="true">›</span>
@@ -77,13 +80,6 @@ interface Crumb {
   styles: [`
     :host { display: block; min-width: 0; }
     .breadcrumb-list {
-      display: flex;
-      align-items: center;
-      flex-wrap: nowrap;
-      gap: 0.25rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
       min-width: 0;
       overflow: hidden;
     }
@@ -94,14 +90,16 @@ interface Crumb {
       min-width: 0;
     }
     .breadcrumb-link,
+    .breadcrumb-group,
     .breadcrumb-current {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 16ch;
-      font-size: var(--rq-font-size-sm, 0.875rem);
+      font-size: var(--rq-font-size-sm);
     }
-    .breadcrumb-link {
+    .breadcrumb-link,
+    .breadcrumb-group {
       color: var(--rq-header-fg);
       opacity: 0.85;
       text-decoration: none;
@@ -114,7 +112,7 @@ interface Crumb {
     }
     .breadcrumb-current {
       color: var(--rq-header-fg);
-      font-weight: var(--rq-font-weight-semibold, 600);
+      font-weight: var(--rq-font-weight-semibold);
     }
     .breadcrumb-sep {
       color: var(--rq-header-fg);
@@ -163,6 +161,12 @@ export class BreadcrumbComponent {
       const decoded = prefix.map(safeDecode);
       const value = decoded[i - 1];
       const staticLabel = this.staticLabel(route);
+
+      const parents = (route.data as Partial<RequelRouteData> | undefined)?.parents;
+      if (parents) {
+        crumbs.splice(0, crumbs.length, ...parents.map(p => ({
+          label: p.label, commands: p.link ? [p.link] : null, url: p.link ?? `group:${p.label}`, current: false })));
+      }
 
       let label: string;
       if (lastPattern.startsWith(':')) {

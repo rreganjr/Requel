@@ -39,12 +39,26 @@ public class StakeholderImportXml {
     @XmlAttribute(name = "createdBy")
     private String createdBy;
 
+    /** #648: the entity's key; absent in exports from before 2.3. */
+    @XmlAttribute(name = "key")
+    private String entityKey;
+
     @XmlElement(name = "user", namespace = "http://www.rreganjr.com/requel")
     private UserImportXml user;
+
+    /** #610: the stakeholder's goals, which the import used to drop. */
+    @XmlElementWrapper(name = "goals", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "goalRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> goalRefs = new ArrayList<>();
 
     @XmlElementWrapper(name = "annotations", namespace = "http://www.rreganjr.com/requel")
     @XmlElement(name = "annotationRef", namespace = "http://www.rreganjr.com/requel")
     private List<String> annotationRefs = new ArrayList<>();
+
+    /** #688: the glossary terms the item is linked to, which the import used to drop. */
+    @XmlElementWrapper(name = "glossaryTerms", namespace = "http://www.rreganjr.com/requel")
+    @XmlElement(name = "glossaryTermRef", namespace = "http://www.rreganjr.com/requel")
+    private List<String> glossaryTermRefs = new ArrayList<>();
 
     /** #398: the stakeholder's project permissions, which the import used to drop. */
     @XmlElementWrapper(name = "projectPermissions", namespace = "http://www.rreganjr.com/requel")
@@ -53,8 +67,11 @@ public class StakeholderImportXml {
 
     public String getId() { return id; }
     public String getCreatedBy() { return createdBy; }
+    public String getEntityKey() { return entityKey; }
     public UserImportXml getUser() { return user; }
+    public List<String> getGoalRefs() { return goalRefs; }
     public List<String> getAnnotationRefs() { return annotationRefs; }
+    public List<String> getGlossaryTermRefs() { return glossaryTermRefs; }
     public List<PermissionXml> getPermissions() { return permissions; }
 
     /** {@code <projectPermission entityType="com.….Goal" permissionType="Edit"/>}. */

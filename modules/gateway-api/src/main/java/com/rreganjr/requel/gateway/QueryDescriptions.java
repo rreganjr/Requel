@@ -59,28 +59,35 @@ public final class QueryDescriptions {
 
     public static final String LIST_PROJECTS = "Lists the projects you can read, sorted by name:"
             + " every project for a system administrator, otherwise the projects you are a"
-            + " stakeholder on. Each entry has the project's description, status, organization and"
-            + " a count of each kind of entity. Use an entry's name as the project name elsewhere.";
+            + " stakeholder on. Each entry has the project's description, status, organization, a"
+            + " count of each kind of entity, and when someone last changed it (lastActivityAt)."
+            + " Use an entry's name as the project name elsewhere.";
 
     /** #514. */
     public static final String LIST_DOMAINS = "Lists the domains loaded on this server, by name."
-            + " A domain is a project starter: goals, actors, stories, use cases with scenarios and"
-            + " glossary terms, plus questions whose options each add some of them. Each entry has"
-            + " the domain's key, name, description, version, and how many entities and questions"
-            + " it holds. Takes no arguments; read one with getDomain.";
+            + " A domain is a project starter: goals, actors, stories, use cases with scenarios,"
+            + " glossary terms, stakeholders without accounts, solution elements and their"
+            + " relationships, plus questions whose options each add some of them. Each entry has"
+            + " the domain's key, name, description, version, how many entities and questions it"
+            + " holds, and how many of them a project gets when the domain is added"
+            + " (starterItemCount, initialQuestionCount). Takes no arguments; read one with"
+            + " getDomain.";
 
     /** #514. */
     public static final String GET_DOMAIN = "Reads one domain by its key (from listDomains):"
             + " its base set (the entities no option adds, by type, each with its text and tags; a"
             + " goal tagged constraint is a constraint) and its questions as a tree, each option"
-            + " with the entities it adds and the questions it raises. A domain is browse-only; no"
+            + " with the entities it adds and the questions it raises. A question with openText has no"
+            + " options: it is answered in writing, and fills names the field its answer can fill in a"
+            + " new item (STAKEHOLDER_NAME). A domain is browse-only; no"
             + " project tool reads or changes it.";
 
     /** #514. */
     public static final String DOMAIN_KEY = "The domain's key, e.g. web-application.";
 
     public static final String GET_PROJECT = "Reads one project's summary: its description,"
-            + " status, organization, creator and a count of each kind of entity. A project that"
+            + " status, organization, creator, a count of each kind of entity, and when someone last"
+            + " changed it (lastActivityAt). A project that"
             + " does not exist is not found, and one you are not a stakeholder on is refused unless you"
             + " are a system administrator.";
 
@@ -92,7 +99,8 @@ public final class QueryDescriptions {
 
     public static final String GET_GLOSSARY = "Lists a project's glossary terms, sorted by name,"
             + " with each term's definition and, for an alternate term, its canonical term. Read a"
-            + " single term to see its alternate terms and the entities that refer to it.";
+            + " single term to see its alternate terms, the entities that refer to it, and the ones"
+            + " whose name or text uses the term's own name (nameUses) or an alternate's (synonymUses).";
 
     /**
      * #270: what {@code stale} and {@code source} on a note or issue mean, shared by the reads
@@ -126,12 +134,13 @@ public final class QueryDescriptions {
 
     /** #542. */
     public static final String GET_ENTITY_BY_KEY = "Finds the goal, story, actor, use case, scenario,"
-            + " step or glossary term with a key, such as GO-7Q2K9M. A key is a two-letter type"
+            + " step, glossary term, solution element, relationship, stakeholder or report with a key,"
+            + " such as GO-7Q2K9M. A key is a two-letter type"
             + " prefix (GO goal, ST story, AC actor, UC use case, SC scenario, SP step, GT glossary"
-            + " term), a hyphen and six characters; it never changes, so it is the way to cite an"
+            + " term, SE solution element, RL relationship, SH stakeholder, RP report), a hyphen and six characters; it never changes, so it is the way to cite an"
             + " entity in a commit, test or task. Case doesn't matter, and O, I and L read as 0, 1"
             + " and 1. Returns the entity's type, id, name and key; pass the type and id to"
-            + " getEntity for the rest.";
+            + " getEntity for the rest, for the types it reads.";
 
     public static final String ENTITY_KEY = "The entity's key, such as GO-7Q2K9M.";
 
@@ -187,9 +196,9 @@ public final class QueryDescriptions {
             + " case per container, in dependency order, citing keys), ticket-markdown"
             + " (the project as a Markdown ticket to hand to a coding agent) and project-html (the"
             + " HTML specification). A"
-            + " generator is named by its id, built-in key or name. Running one changes nothing.";
+            + " generator is named by its id, key (RP-...), built-in key or name. Running one changes nothing.";
 
-    public static final String REPORT_GENERATOR = "The report generator: its id, built-in key"
+    public static final String REPORT_GENERATOR = "The report generator: its id, key (RP-...), built-in key"
             + " (gherkin, reqif, requirements-ears, agents-md, structurizr-dsl, design-md, tasks-md,"
             + " ticket-markdown, project-html) or name.";
 
@@ -224,8 +233,8 @@ public final class QueryDescriptions {
     public static final String LIST_IMPORT_SESSIONS = "Lists a project's document imports in"
             + " progress, newest first: each session's id, source title, status (EXTRACTING while"
             + " the AI provider reads the document, READY for review, FAILED with an error, or"
-            + " APPLIED with a candidate left in conflict) and how many candidates are accepted,"
-            + " rejected and pending. Start one with StartDocumentImport; read one with"
+            + " APPLIED with a candidate left to resolve) and how many candidates are accepted,"
+            + " rejected, pending and applied. Start one with StartDocumentImport; read one with"
             + " getImportSession.";
 
     /** #503. */
@@ -233,7 +242,8 @@ public final class QueryDescriptions {
             + " candidates: for each, its entity type, the extracted payload (name, text and the"
             + " type's own fields) and any edit, the document excerpt it came from and whether that"
             + " excerpt is in the document, the existing entity it would update (matched by name),"
-            + " the decision (PENDING, ACCEPTED, REJECTED) and, after an apply, its outcome. Decide"
+            + " the decision (PENDING, ACCEPTED, REJECTED, or APPLIED once an apply that kept the"
+            + " session finished with it) and, after an apply, its outcome. Decide"
             + " with DecideImportCandidates and apply with ApplyDocumentImport.";
 
     public static final String IMPORT_SESSION_ID = "The import session's id, from"
@@ -259,7 +269,8 @@ public final class QueryDescriptions {
 
     public static final String GET_ENTITY = "Reads one entity's full detail by type and id,"
             + " including its relationships: a goal's relations and their types, a story's or use"
-            + " case's primary actor, actors, goals and stories, a use case's scenarios, a"
+            + " case's primary actor, actors, goals and stories, an actor's uses (each use case and"
+            + " story it is in, as primary or additional actor), a use case's scenarios, a"
             + " scenario's steps, a glossary term's alternate terms and referring entities, and a"
             + " solution element's kind, technology, parent and children, and a relationship's"
             + " from and to (each an actor or element), technology and cited use cases."
@@ -342,7 +353,8 @@ public final class QueryDescriptions {
             + " containers, components and modules in tree order, each with its kind, parent (key"
             + " and name), technology and external (true only). relationships lists each arrow"
             + " from an actor or element to another, both ends and the cited use cases by key and"
-            + " name, with its technology. No annotations, versions or stakeholders: read those with"
+            + " name, with its technology. An actor has kind SYSTEM when it is another system or"
+            + " organization; without a kind it is a person. No annotations, versions or stakeholders: read those with"
             + " getProjectContent, getAnnotations or getOpenIssues. A project over the configured"
             + " character cap is refused with each section's size; narrow it with entityTypes.";
 
@@ -427,9 +439,10 @@ public final class QueryDescriptions {
     public static final String LIST_SOURCES = "Lists every source and reference recorded in a"
             + " project — tickets, guides, reviews, runbooks, matrices — whether or not an entity"
             + " was built from it, each with its kind, note, how many entities were derived from"
-            + " it and cite it, and which sources it defers to and outranks directly. authority"
-            + " lists every defers-to edge: where the two disagree the superior wins, and both"
-            + " remain current.";
+            + " it (derivedItemCount) and cite it (citingItemCount), and which sources it defers to"
+            + " and outranks directly. derivedCount and citedByCount count links, of which an entity"
+            + " has one for each fragment. authority lists every defers-to edge: where the two"
+            + " disagree the superior wins, and both remain current.";
 
     public static final String COMPARE_SOURCES = "Says which of two recorded sources wins where they"
             + " disagree: A (the first), B (the second) or NONE when no chain of defers-to edges"

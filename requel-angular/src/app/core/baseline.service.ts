@@ -25,12 +25,13 @@ import { projectApiUrl } from './api-url';
 import { CommandService } from './command.service';
 import { CommandResult } from '../models/command';
 import { ProjectDto } from '../models/project';
-import { BaselineDiffDto, BaselineDto } from '../models/baseline';
+import { BaselineAccessPreviewDto, BaselineDiffDto, BaselineDto, BaselineHistoryImportDto, RestoreBaselineResultDto, RestorePart } from '../models/baseline';
 
 /**
  * #500: a project's baselines. The reads are REST; taking, renaming, deleting and restoring are
- * commands. Taking, renaming and deleting need Project[Edit]; restoring creates a project, so it
- * needs the createProjects role permission.
+ * commands. Taking, renaming and deleting, and importing the history (#649), need Project[Edit];
+ * restoring as a new project needs the createProjects role permission, and restoring over the
+ * project needs Project[Delete].
  */
 @Injectable({ providedIn: 'root' })
 export class BaselineService {
@@ -54,6 +55,22 @@ export class BaselineService {
       { responseType: 'blob' }));
   }
 
+  /** #649: every baseline and its metadata, as one zip. */
+  exportHistory(projectName: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(projectApiUrl(projectName, 'baselines', 'archive'),
+      { responseType: 'blob' }));
+  }
+
+  /**
+   * #649: import an archive from exportHistory. One of a project with another name is refused with
+   * the code OTHER_PROJECT unless `confirmOtherProject`.
+   */
+  importHistory(projectName: string, archive: File,
+    confirmOtherProject = false): Promise<CommandResult<BaselineHistoryImportDto>> {
+    return this.commandService.executeWithFile<BaselineHistoryImportDto>('ImportBaselineHistory',
+      { projectName, confirmOtherProject }, archive);
+  }
+
   take(projectName: string, name: string): Promise<CommandResult<BaselineDto>> {
     return this.commandService.execute<BaselineDto>('CreateBaseline', { projectName, name });
   }
@@ -71,5 +88,18 @@ export class BaselineService {
     const input: Record<string, unknown> = { projectName, baselineId };
     if (newName?.trim()) input['newName'] = newName.trim();
     return this.commandService.execute<ProjectDto>('RestoreBaseline', input);
+  }
+
+  /** #610: whose access restoring the baseline's stakeholders over the project would change. */
+  accessChanges(projectName: string, id: number): Promise<BaselineAccessPreviewDto> {
+    return firstValueFrom(this.http.get<BaselineAccessPreviewDto>(
+      projectApiUrl(projectName, 'baselines', id, 'access-changes')));
+  }
+
+  /** #610: put the project's content back to the baseline, with the chosen settings. */
+  restoreOver(projectName: string, baselineId: number, expectedProjectVersion: number,
+    restore: RestorePart[]): Promise<CommandResult<RestoreBaselineResultDto>> {
+    return this.commandService.execute<RestoreBaselineResultDto>('RestoreBaselineOverProject',
+      { projectName, baselineId, expectedProjectVersion, restore });
   }
 }

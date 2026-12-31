@@ -25,7 +25,10 @@ import java.util.List;
 /**
  * #503: what applying a document import did: counts by outcome, and each applied candidate.
  *
- * @param sessionKept whether the session was kept for a candidate left CONFLICT or AMBIGUOUS
+ * @param sessionKept whether the session was kept: for a candidate left CONFLICT or AMBIGUOUS, or
+ *        (#619, with keepRemaining) for any that is left to review, apply again or resolve
+ * @param remaining #619: how many candidates of a kept session are left to review, apply again or
+ *        resolve; 0 when it was deleted
  */
 public record ApplyDocumentImportResultDto(
         Long sessionId,
@@ -37,6 +40,14 @@ public record ApplyDocumentImportResultDto(
         int ambiguous,
         int refused,
         int failed,
-        List<ImportCandidateDto> candidates
+        List<ImportCandidateDto> candidates,
+        int remaining
 ) {
+    /** Without the #619 remaining count. */
+    public ApplyDocumentImportResultDto(Long sessionId, boolean sessionKept, int created, int updated,
+            int unchanged, int conflicts, int ambiguous, int refused, int failed,
+            List<ImportCandidateDto> candidates) {
+        this(sessionId, sessionKept, created, updated, unchanged, conflicts, ambiguous, refused,
+                failed, candidates, 0);
+    }
 }

@@ -89,6 +89,7 @@ class DevResetControllersTest {
         verify(command).setName("Builtin Project User");
         verify(command).setOrganizationName(null);
         verify(command).setPassword("project");
+        verify(command).setMustChangePassword(false);
         verify(command).addUserRoleName(role);
         verify(command).addUserRolePermissionName(role, ProjectUserRole.createProjects.getName());
         verify(handler).execute(command);

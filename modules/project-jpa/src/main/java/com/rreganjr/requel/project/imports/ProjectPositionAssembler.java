@@ -62,6 +62,13 @@ public class ProjectPositionAssembler extends PositionAssembler {
 				return new com.rreganjr.requel.project.impl.MergeStepsPosition(draft.getText(),
 						createdBy, draft.getProposedName(), draft.getExpectedName(),
 						draft.getExpectedSecondName());
+			case "mergeAllStepsPosition": // #613
+				return new com.rreganjr.requel.project.impl.MergeAllStepsPosition(draft.getText(),
+						createdBy, draft.getMerges().stream()
+								.map(merge -> new com.rreganjr.requel.project.StepMerge(
+										merge.proposedName(), merge.expectedName(),
+										merge.expectedSecondName()))
+								.toList());
 			case "setStepActorPosition": // #468
 				return new com.rreganjr.requel.project.impl.SetStepActorPosition(draft.getText(),
 						createdBy, draft.getProposedName(), draft.getExpectedName(),
@@ -76,6 +83,14 @@ public class ProjectPositionAssembler extends PositionAssembler {
 				return new com.rreganjr.requel.project.impl.UseDomainStepsPosition(draft.getText(),
 						createdBy, draft.getDomainKey(), draft.getDomainVersion(),
 						draft.getDomainScenarioName());
+			case "answerDomainQuestionPosition": { // #647
+				com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition answer =
+						new com.rreganjr.requel.project.impl.AnswerDomainQuestionPosition(draft.getText(),
+								createdBy, draft.getDomainKey(), draft.getDomainVersion(),
+								draft.getQuestionRef(), answerField(draft.getFills()));
+				answer.setItemKey(draft.getItemKey());
+				return answer;
+			}
 			case "ignorePosition":
 				return new com.rreganjr.requel.annotation.impl.IgnorePosition(draft.getText(), createdBy);
 			default:
@@ -83,5 +98,15 @@ public class ProjectPositionAssembler extends PositionAssembler {
 			}
 		}
 		return super.createPosition(draft, createdBy);
+	}
+
+	/** A field this server doesn't know, from a newer one's export, fills nothing here. */
+	private static com.rreganjr.requel.project.DomainAnswerField answerField(String name) {
+		for (com.rreganjr.requel.project.DomainAnswerField field : com.rreganjr.requel.project.DomainAnswerField.values()) {
+			if (field.name().equals(name)) {
+				return field;
+			}
+		}
+		return null;
 	}
 }

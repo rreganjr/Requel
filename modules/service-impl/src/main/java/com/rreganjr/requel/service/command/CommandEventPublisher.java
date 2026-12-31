@@ -74,14 +74,24 @@ public class CommandEventPublisher {
                         String excludeSessionId) {
         publishProjectChangedIfScoped(command);
         publishPermissionsChangedIfStakeholderWrite(command);
+        // #610: everything in the project was replaced, so its open pages re-read it. The result
+        // carries no entity id of its own to publish.
+        if (command instanceof com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand restore) {
+            try {
+                streamEventPublisher.publishTargetUpdate("Project", restore.getProject().getId(),
+                        Map.of("type", "refresh"), excludeSessionId);
+            } catch (Exception e) {
+                log.warn("Failed to publish project-restored SSE event: {}", e.getMessage());
+            }
+        }
         // Issue #272: an upsert from a source wraps the entity it wrote (or raised a conflict
         // issue on), so an open page for that entity refreshes as it would after the edit itself.
         if (primaryResult instanceof com.rreganjr.requel.service.api.dto.UpsertFromSourceResultDto upsert) {
             if (upsert.entityId() != null && upsert.entityType() != null
                     && !"UNCHANGED".equals(upsert.status())) {
                 try {
-                    streamEventPublisher.publishTargetUpdate(upsert.entityType(), upsert.entityId(),
-                            Map.of("type", "refresh"), excludeSessionId);
+                    streamEventPublisher.publishTargetUpdate(targetType(upsert.entityType()),
+                            upsert.entityId(), Map.of("type", "refresh"), excludeSessionId);
                 } catch (Exception e) {
                     log.warn("Failed to publish entity-changed SSE event: {}", e.getMessage());
                 }
@@ -104,13 +114,27 @@ public class CommandEventPublisher {
      */
     private void publishPermissionsChangedIfStakeholderWrite(Command command) {
         try {
-            if (command instanceof EditUserStakeholderCommand) {
+            // #610: a restore can replace the project's stakeholders
+            boolean restoredStakeholders = command
+                    instanceof com.rreganjr.requel.project.command.RestoreBaselineOverProjectCommand restore
+                    && restore.getRestoreParts().contains(
+                            com.rreganjr.requel.project.RestorePart.STAKEHOLDERS);
+            if (command instanceof EditUserStakeholderCommand || restoredStakeholders) {
                 streamEventPublisher.publishTargetUpdate("Permissions", PERMISSIONS_BROADCAST_ID,
                         Map.of("type", "refresh"));
             }
         } catch (Exception e) {
             log.warn("Failed to publish permissions-changed SSE event: {}", e.getMessage(), e);
         }
+    }
+
+    /**
+     * #660: the name an item's page listens under. A source link says which kind of stakeholder it
+     * is on, but both kinds have the same page, and {@code StakeholderDto} names it {@code
+     * Stakeholder}.
+     */
+    private static String targetType(String entityType) {
+        return "NonUserStakeholder".equals(entityType) ? "Stakeholder" : entityType;
     }
 
     private record TargetRef(String type, long id) {}

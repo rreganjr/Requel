@@ -36,6 +36,11 @@ public class DefaultCommandHandler implements CommandHandler {
 	@Transactional(propagation = Propagation.REQUIRED, noRollbackFor = {
 			NoSuchOrganizationException.class, NoSuchUserException.class })
 	public <T extends Command> T execute(T command) throws Exception {
+		// #659: a retried command takes its lock before it reads anything
+		Runnable first = RetryOnLockFailuresCommandHandler.takeFirstInTransaction();
+		if (first != null) {
+			first.run();
+		}
 		command.execute();
 		return command;
 	}

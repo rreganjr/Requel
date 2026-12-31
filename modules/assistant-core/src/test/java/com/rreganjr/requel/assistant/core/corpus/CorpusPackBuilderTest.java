@@ -71,10 +71,10 @@ class CorpusPackBuilderTest {
 
 	@Test
 	void theIndexCarriesEveryMemberCutShortWithItsLinks() {
-		Built built = builder.build(set, "PROJECT", ROOT, "Project 9", 9L, candidates, 100_000, 40);
+		Built built = builder.build(set, "PROJECT", ROOT, "this project", 9L, candidates, 100_000, 40);
 		CorpusPack pack = built.pack();
 		assertThat(pack.set()).isEqualTo("PROJECT");
-		assertThat(pack.root()).isEqualTo("Project:9");
+		assertThat(pack.root()).isEqualTo("Project");
 		assertThat(pack.index()).extracting(CorpusPack.IndexEntry::ref)
 				.containsExactly("Goal:1", "Goal:2", "UseCase:3");
 		assertThat(pack.index().get(0).text()).hasSizeLessThanOrEqualTo(43).endsWith("...");
@@ -85,9 +85,29 @@ class CorpusPackBuilderTest {
 		assertThat(pack.notes().partial()).isFalse();
 	}
 
+	/** #703: the refs a model sees, and may repeat to a reader, have no database id in them. */
+	@Test
+	void aMemberGoesByItsKey() {
+		CorpusSet keyed = new CorpusSet(List.of(
+				new Member(G1, "GO-7Q2K9M", "Two-week loans", "Due back after 14 days."),
+				new Member(G2, "GO-4T8WXA", "Three-week loans", "Due back after 21 days."),
+				new Member(UC, "UC-9C2MKD", "Renew a loan", "A member renews.")),
+				Set.of(Set.of(G1, UC)), Map.of(), Map.of());
+
+		CorpusPack pack = builder.build(keyed, "USE_CASE", UC, "x", 9L, candidates, 100_000, 40)
+				.pack();
+
+		assertThat(pack.root()).isEqualTo("UseCase:UC-9C2MKD");
+		assertThat(pack.index()).extracting(CorpusPack.IndexEntry::ref)
+				.containsExactly("Goal:GO-7Q2K9M", "Goal:GO-4T8WXA", "UseCase:UC-9C2MKD");
+		assertThat(pack.index().get(0).linkedTo()).containsExactly("UseCase:UC-9C2MKD");
+		assertThat(pack.candidates().get(0).a()).isEqualTo("Goal:GO-7Q2K9M");
+		assertThat(pack.candidates().get(1).b()).isEqualTo("UseCase:UC-9C2MKD");
+	}
+
 	@Test
 	void namesAndTextsAreRedactedFirst() {
-		Built built = builder.build(set, "PROJECT", ROOT, "Project 9", 9L, candidates, 100_000, 240);
+		Built built = builder.build(set, "PROJECT", ROOT, "this project", 9L, candidates, 100_000, 240);
 		assertThat(built.pack().index().get(2).text()).isEqualTo("The [masked] renewal flow.");
 		assertThat(built.sentText().get(UC)).contains("[masked]").doesNotContain("secret");
 		assertThat(built.pack().notes().redacted()).containsExactly("UseCase[3].text redacted");
@@ -95,9 +115,9 @@ class CorpusPackBuilderTest {
 
 	@Test
 	void candidatesThatDoNotFitMakeThePackPartial() {
-		Built all = builder.build(set, "PROJECT", ROOT, "Project 9", 9L, candidates, 100_000, 40);
+		Built all = builder.build(set, "PROJECT", ROOT, "this project", 9L, candidates, 100_000, 40);
 		int indexOnly = all.pack().notes().indexChars();
-		Built built = builder.build(set, "PROJECT", ROOT, "Project 9", 9L, candidates,
+		Built built = builder.build(set, "PROJECT", ROOT, "this project", 9L, candidates,
 				indexOnly + 700, 40);
 		assertThat(built.pack().candidates()).hasSize(1);
 		assertThat(built.pack().notes().partial()).isTrue();
@@ -107,11 +127,11 @@ class CorpusPackBuilderTest {
 
 	@Test
 	void anIndexOverTheBudgetIsRefusedWithTheOverflowNamed() {
-		assertThatThrownBy(() -> builder.build(set, "PROJECT", ROOT, "Project 9", 9L, candidates,
+		assertThatThrownBy(() -> builder.build(set, "PROJECT", ROOT, "this project", 9L, candidates,
 				100, 40))
 				.isInstanceOf(CorpusTooLargeException.class)
-				.hasMessageContaining("The corpus index for Project 9 is")
-				.hasMessageContaining("the limit is 100 (requel.ai.corpus.max-input-chars)")
-				.hasMessageContaining("Nothing was analysed.");
+				.hasMessageStartingWith("Too much for one AI review: the items of this project come to ")
+				.hasMessageContaining("the limit is 100 (" + CorpusPackBuilder.LIMIT_PROPERTY + ")")
+				.hasMessageContaining("Nothing was reviewed.");
 	}
 }

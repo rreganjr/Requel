@@ -26,7 +26,7 @@ import com.rreganjr.platform.identity.User;
 /**
  * @author ron
  */
-public interface Stakeholder extends ProjectOrDomainEntity, GoalContainer, Comparable<Stakeholder> {
+public interface Stakeholder extends ProjectOrDomainEntity, Keyed, GoalContainer, Comparable<Stakeholder> {
 
 	/**
 	 * @return true if this is a stakeholder user (basically getUser() != null)

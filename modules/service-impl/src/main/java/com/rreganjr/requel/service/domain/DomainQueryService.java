@@ -22,6 +22,7 @@ package com.rreganjr.requel.service.domain;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -49,8 +50,11 @@ import com.rreganjr.requel.project.DomainQuestion;
 import com.rreganjr.requel.project.DomainRepository;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.ModelRelationship;
+import com.rreganjr.requel.project.NonUserStakeholder;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.Scenario;
+import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.TextEntity;
@@ -75,7 +79,9 @@ public class DomainQueryService {
 	/** The tagging registry's names for the taggable types. */
 	private static final Map<DomainEntityType, String> TAGGABLE = Map.of(DomainEntityType.GOAL,
 			"Goal", DomainEntityType.ACTOR, "Actor", DomainEntityType.STORY, "Story",
-			DomainEntityType.USE_CASE, "UseCase", DomainEntityType.SCENARIO, "Scenario");
+			DomainEntityType.USE_CASE, "UseCase", DomainEntityType.SCENARIO, "Scenario",
+			DomainEntityType.STAKEHOLDER, "NonUserStakeholder", DomainEntityType.SOLUTION_ELEMENT,
+			"SolutionElement", DomainEntityType.MODEL_RELATIONSHIP, "ModelRelationship");
 
 	private final DomainRepository domainRepository;
 	private final ObjectProvider<DomainApplier> domainApplier;
@@ -103,7 +109,7 @@ public class DomainQueryService {
 			}
 			domains.add(new DomainSummaryDto(domain.getKey(), domain.getName(), domain.getText(),
 					domain.getDomainVersion(), entities(domain).size(), domain.getQuestions().size(),
-					domain.isHidden()));
+					domain.isHidden(), domain.getBaseSet().size(), domain.getTopLevelQuestions().size()));
 		}
 		return domains;
 	}
@@ -126,7 +132,7 @@ public class DomainQueryService {
 		return result;
 	}
 
-	private boolean isSystemAdmin() {
+	boolean isSystemAdmin() {
 		CurrentUserResolver resolver = currentUser.getIfAvailable();
 		try {
 			User user = resolver == null ? null : resolver.resolveOrNull();
@@ -140,7 +146,8 @@ public class DomainQueryService {
 		Domain domain = domainRepository.findDomainByKey(key)
 				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
 						"No domain has the key '" + key + "'."));
-		// #516: the base set is the domain's own rule, so the read and AddDomain can't disagree
+		// #516: the base set is the domain's own rule, so the read and AddDomain can't disagree; #644:
+		// the list of domains counts it by the same rule
 		List<ProjectOrDomainEntity> base = new ArrayList<>();
 		for (DomainBundleMember member : domain.getBaseSet()) {
 			domainRepository.findBundleMember(domain, member).ifPresent(base::add);
@@ -162,6 +169,9 @@ public class DomainQueryService {
 		entities.addAll(domain.getUseCases());
 		entities.addAll(domain.getScenarios());
 		entities.addAll(domain.getGlossaryTerms());
+		entities.addAll(domain.getStakeholders());
+		entities.addAll(domain.getSolutionElements());
+		entities.addAll(domain.getModelRelationships());
 		return entities;
 	}
 
@@ -180,36 +190,27 @@ public class DomainQueryService {
 					option.getOptionRef()));
 		}
 		return new DomainQuestionDto(question.getId(), question.getText(),
-				question.getSeverity().name(), options);
+				question.getSeverity().name(), options, question.isOpenText(),
+				question.getAnswerField() == null ? null : question.getAnswerField().name());
 	}
 
 	private DomainEntitiesDto group(List<ProjectOrDomainEntity> entities) {
-		List<DomainEntityDto> goals = new ArrayList<>();
-		List<DomainEntityDto> actors = new ArrayList<>();
-		List<DomainEntityDto> stories = new ArrayList<>();
-		List<DomainEntityDto> useCases = new ArrayList<>();
-		List<DomainEntityDto> scenarios = new ArrayList<>();
-		List<DomainEntityDto> terms = new ArrayList<>();
-		for (ProjectOrDomainEntity entity : entities) {
-			DomainEntityDto dto = entity(entity);
-			if (entity instanceof Goal) {
-				goals.add(dto);
-			} else if (entity instanceof Actor) {
-				actors.add(dto);
-			} else if (entity instanceof Story) {
-				stories.add(dto);
-			} else if (entity instanceof UseCase) {
-				useCases.add(dto);
-			} else if (entity instanceof Scenario) {
-				scenarios.add(dto);
-			} else if (entity instanceof GlossaryTerm) {
-				terms.add(dto);
-			}
+		return byType(entities.stream().map(this::entity).toList());
+	}
+
+	/** Entities in a list for each type, each by name. */
+	static DomainEntitiesDto byType(List<DomainEntityDto> entities) {
+		Map<DomainEntityType, List<DomainEntityDto>> lists = new EnumMap<>(DomainEntityType.class);
+		for (DomainEntityType type : DomainEntityType.values()) {
+			lists.put(type, new ArrayList<>());
 		}
-		for (List<DomainEntityDto> list : List.of(goals, actors, stories, useCases, scenarios, terms)) {
-			list.sort(Comparator.comparing(DomainEntityDto::name, String.CASE_INSENSITIVE_ORDER));
-		}
-		return new DomainEntitiesDto(goals, actors, stories, useCases, scenarios, terms);
+		entities.forEach(entity -> lists.get(DomainEntityType.valueOf(entity.type())).add(entity));
+		lists.values().forEach(list -> list.sort(Comparator.comparing(DomainEntityDto::name, String.CASE_INSENSITIVE_ORDER)));
+		return new DomainEntitiesDto(lists.get(DomainEntityType.GOAL), lists.get(DomainEntityType.ACTOR),
+				lists.get(DomainEntityType.STORY), lists.get(DomainEntityType.USE_CASE),
+				lists.get(DomainEntityType.SCENARIO), lists.get(DomainEntityType.GLOSSARY_TERM),
+				lists.get(DomainEntityType.STAKEHOLDER), lists.get(DomainEntityType.SOLUTION_ELEMENT),
+				lists.get(DomainEntityType.MODEL_RELATIONSHIP));
 	}
 
 	private DomainEntityDto entity(ProjectOrDomainEntity entity) {
@@ -219,6 +220,8 @@ public class DomainQueryService {
 			text = textEntity.getText();
 		} else if (entity instanceof GlossaryTerm term) {
 			text = term.getText();
+		} else if (entity instanceof NonUserStakeholder stakeholder) {
+			text = stakeholder.getText();
 		}
 		List<String> steps = new ArrayList<>();
 		if (entity instanceof Scenario scenario) {
@@ -226,8 +229,20 @@ public class DomainQueryService {
 				steps.add(step.getName());
 			}
 		}
+		String kind = null;
+		String technology = null;
+		String parent = null;
+		if (entity instanceof Actor actor) {
+			kind = actor.getChosenKind() == null ? null : actor.getChosenKind().name();
+		} else if (entity instanceof SolutionElement element) {
+			kind = element.getKind().name();
+			technology = element.getTechnology();
+			parent = element.getParent() == null ? null : element.getParent().getName();
+		} else if (entity instanceof ModelRelationship relationship) {
+			technology = relationship.getTechnology();
+		}
 		return new DomainEntityDto(entity.getId(), type.name(), entity.getName(), text,
-				tags(type, entity.getId()), steps);
+				tags(type, entity.getId()), steps, kind, technology, parent);
 	}
 
 	private List<String> tags(DomainEntityType type, Long id) {

@@ -18,7 +18,7 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { CanDeactivateFn } from '@angular/router';
+import { ActivatedRouteSnapshot, CanDeactivateFn } from '@angular/router';
 
 export interface DirtyCheckable {
   hasUnsavedChanges(): boolean;
@@ -45,3 +45,13 @@ export const dirtyCheckGuard: CanDeactivateFn<DirtyCheckable> = (component, curr
   }
   return confirm('You have unsaved changes. Leave this page and discard them?');
 };
+
+/**
+ * #625: a route's `runGuardsAndResolvers` for a page whose form is behind its `edit` query parameter.
+ * The router asks {@link dirtyCheckGuard} only when the page itself changes; with this it also asks
+ * when the form is left, by its buttons or by the browser's Back.
+ */
+export function whenLeavingTheForm(from: ActivatedRouteSnapshot, to: ActivatedRouteSnapshot): boolean {
+  return JSON.stringify(from.params) !== JSON.stringify(to.params)
+    || (from.queryParamMap.has('edit') && !to.queryParamMap.has('edit'));
+}

@@ -66,6 +66,8 @@ public class ProjectSearchService {
 
 	/** The entity types searched, in result order. */
 	public static final List<String> ENTITY_TYPES = QueryDescriptions.SEARCHABLE_ENTITY_TYPES;
+	/** #648: found by its key alone, since a search of its text would match template markup. */
+	private static final String REPORT_GENERATOR = "ReportGenerator";
 	public static final int MIN_QUERY_LENGTH = 2;
 	public static final int DEFAULT_LIMIT = 200;
 	public static final int MAX_LIMIT = 1000;
@@ -75,17 +77,20 @@ public class ProjectSearchService {
 	private static final int ISSUE_NAME_LENGTH = 80;
 	private static final String ELLIPSIS = "…";
 
-	/** JPQL entity per searched requirement type, and an extra condition for its subtype. */
-	private static final Map<String, String[]> ENTITIES = Map.of(
-			"Goal", new String[] { "GoalImpl", "" },
-			"Story", new String[] { "StoryImpl", "" },
-			"Actor", new String[] { "ActorImpl", "" },
-			"UseCase", new String[] { "UseCaseImpl", "" },
-			"Scenario", new String[] { "ScenarioImpl", "" },
-			"Step", new String[] { "StepImpl", " and type(e) = StepImpl" },
-			"GlossaryTerm", new String[] { "GlossaryTermImpl", "" },
-			"SolutionElement", new String[] { "SolutionElementImpl", "" }, // #582
-			"ModelRelationship", new String[] { "ModelRelationshipImpl", "" }); // #583
+	/** JPQL entity per type with keys, and an extra condition for its subtype. */
+	private static final Map<String, String[]> ENTITIES = Map.ofEntries(
+			Map.entry("Goal", new String[] { "GoalImpl", "" }),
+			Map.entry("Story", new String[] { "StoryImpl", "" }),
+			Map.entry("Actor", new String[] { "ActorImpl", "" }),
+			Map.entry("UseCase", new String[] { "UseCaseImpl", "" }),
+			Map.entry("Scenario", new String[] { "ScenarioImpl", "" }),
+			Map.entry("Step", new String[] { "StepImpl", " and type(e) = StepImpl" }),
+			Map.entry("GlossaryTerm", new String[] { "GlossaryTermImpl", "" }),
+			Map.entry("SolutionElement", new String[] { "SolutionElementImpl", "" }), // #582
+			Map.entry("ModelRelationship", new String[] { "ModelRelationshipImpl", "" }), // #583
+			// #648: only for a search by key; stakeholders are matched in memory, reports not at all
+			Map.entry("Stakeholder", new String[] { "AbstractStakeholder", "" }),
+			Map.entry(REPORT_GENERATOR, new String[] { "ReportGeneratorImpl", "" }));
 
 	private final EntityManager entityManager;
 
@@ -167,6 +172,9 @@ public class ProjectSearchService {
 				return type;
 			}
 		}
+		if (REPORT_GENERATOR.equalsIgnoreCase(entityType.strip())) {
+			return REPORT_GENERATOR;
+		}
 		throw new IllegalArgumentException("Unknown entity type '" + entityType
 				+ "'; search one of " + String.join(", ", ENTITY_TYPES) + ".");
 	}
@@ -236,7 +244,8 @@ public class ProjectSearchService {
 			return Optional.empty();
 		}
 		ProjectOrDomainEntity e = (ProjectOrDomainEntity) found.get(0);
-		String name = e instanceof Step step ? StepNames.display(step) : e.getName();
+		String name = e instanceof Step step ? StepNames.display(step)
+				: e instanceof Stakeholder stakeholder ? stakeholder.getDisplayName() : e.getName();
 		return Optional.of(new EntityReferenceDto(keyType, e.getId(), name, key));
 	}
 
@@ -248,7 +257,7 @@ public class ProjectSearchService {
 		return findByKey(project, needle).filter(ref -> type == null || type.equals(ref.entityType()))
 				.map(ref -> new Match(true, false, new ProjectSearchResultDto(ref.entityType(),
 						ref.id(), ref.name(), "key", ref.entityKey(), 0, ref.entityKey().length(),
-						null, null, null, null, ref.entityKey())))
+						null, null, null, null, ref.entityKey(), null)))
 				.orElse(null);
 	}
 
@@ -259,7 +268,7 @@ public class ProjectSearchService {
 			String text = stakeholder instanceof NonUserStakeholder other ? other.getText() : null;
 			if (indexOfIgnoreCase(name, needle) >= 0 || indexOfIgnoreCase(text, needle) >= 0) {
 				out.add(match("Stakeholder", stakeholder.getId(), name, name, text, needle, null,
-						null));
+						null).withKey(stakeholder.getEntityKey()));
 			}
 		}
 	}
@@ -309,7 +318,8 @@ public class ProjectSearchService {
 				: on instanceof Step step ? StepNames.display(step) : on.getName();
 		return new Match(false, nameMatch, new ProjectSearchResultDto(type, id, shownName,
 				nameMatch ? "name" : "text", snippet.text(), snippet.start(), snippet.length(),
-				resolved, onType, on == null ? null : on.getId(), onName));
+				resolved, onType, on == null ? null : on.getId(), onName, null,
+				ProjectQueryController.keyOf(on)));
 	}
 
 	/**
@@ -350,7 +360,8 @@ public class ProjectSearchService {
 			ProjectSearchResultDto r = result;
 			return new Match(keyMatch, nameMatch, new ProjectSearchResultDto(r.entityType(), r.id(),
 					r.name(), r.matchedField(), r.snippet(), r.matchStart(), r.matchLength(),
-					r.resolved(), r.onEntityType(), r.onEntityId(), r.onEntityName(), entityKey));
+					r.resolved(), r.onEntityType(), r.onEntityId(), r.onEntityName(), entityKey,
+					r.onEntityKey()));
 		}
 	}
 }

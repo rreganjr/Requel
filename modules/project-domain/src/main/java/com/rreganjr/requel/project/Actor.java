@@ -32,4 +32,16 @@ public interface Actor extends Reviewable, Keyed, GoalContainer, Comparable<Acto
 	 */
 	public Set<ActorContainer> getReferers();
 
+	/**
+	 * @return #611: whether the actor is a person or another system; a person until someone says
+	 *         otherwise.
+	 */
+	public ActorKind getKind();
+
+	/**
+	 * @return #611: the kind someone (or a domain) chose, or null when nobody has. A domain update
+	 *         fills in only a kind nobody chose, so a deliberate "person" is kept.
+	 */
+	public ActorKind getChosenKind();
+
 }

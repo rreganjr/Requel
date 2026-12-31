@@ -25,6 +25,7 @@ import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.CommandInputSchema;
 import com.rreganjr.requel.gateway.GatewayCommandCatalog;
 import com.rreganjr.requel.gateway.GatewayException;
+import com.rreganjr.requel.gateway.GatewayFile;
 import com.rreganjr.requel.gateway.GatewayRequest;
 import com.rreganjr.requel.gateway.GatewayResult;
 import java.util.List;
@@ -39,7 +40,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * REST facade over the {@link CommandGateway} write contract, for out-of-process front-ends (the
@@ -91,6 +94,21 @@ public class GatewayCommandController {
             @PathVariable String commandType,
             @RequestBody(required = false) Map<String, Object> input,
             @RequestHeader(value = "X-Requel-Client", required = false) String clientId) {
+        return execute(new GatewayRequest(commandType, input, clientId));
+    }
+
+    /** #649: a command with a file, such as ImportBaselineHistory: the input as a JSON part, and the file. */
+    @PostMapping(value = "/{commandType}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> dispatchFile(
+            @PathVariable String commandType,
+            @RequestPart(value = "input", required = false) Map<String, Object> input,
+            @RequestPart("file") MultipartFile file,
+            @RequestHeader(value = "X-Requel-Client", required = false) String clientId) {
+        return execute(new GatewayRequest(commandType, input, clientId, new GatewayFile(
+                file.getOriginalFilename(), file.getSize(), file::getInputStream)));
+    }
+
+    private ResponseEntity<?> execute(GatewayRequest request) {
         if (!writeEnabled) {
             // Mirrors McpWriteService.call: the flag is the on/off for the whole write surface, so a
             // command is refused here, not only hidden from /descriptors (#293).
@@ -99,7 +117,7 @@ public class GatewayCommandController {
                             WRITES_DISABLED_MESSAGE));
         }
         try {
-            GatewayResult result = commandGateway.execute(new GatewayRequest(commandType, input, clientId));
+            GatewayResult result = commandGateway.execute(request);
             return ResponseEntity.ok(result.result());
         } catch (GatewayException e) {
             return ResponseEntity.status(statusFor(e.getKind()))

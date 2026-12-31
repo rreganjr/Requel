@@ -28,6 +28,7 @@ import java.util.Set;
 public class ReportGeneratorImportDraft {
     private final String externalId;
     private final String createdByExternalId;
+    private final String entityKey;
     private final String name;
     private final String text;
     private final String builtinKey;
@@ -36,6 +37,7 @@ public class ReportGeneratorImportDraft {
     private ReportGeneratorImportDraft(Builder builder) {
         this.externalId = builder.externalId;
         this.createdByExternalId = builder.createdByExternalId;
+        this.entityKey = builder.entityKey;
         this.name = builder.name;
         this.text = builder.text;
         this.builtinKey = builder.builtinKey;
@@ -48,6 +50,11 @@ public class ReportGeneratorImportDraft {
 
     public String getCreatedByExternalId() {
         return createdByExternalId;
+    }
+
+    /** #648: the key the export carried, or null to draw a new one. */
+    public String getEntityKey() {
+        return entityKey;
     }
 
     public String getName() {
@@ -74,6 +81,7 @@ public class ReportGeneratorImportDraft {
     public static final class Builder {
         private String externalId;
         private String createdByExternalId;
+        private String entityKey;
         private String name;
         private String text;
         private String builtinKey;
@@ -86,6 +94,11 @@ public class ReportGeneratorImportDraft {
 
         public Builder createdByExternalId(String createdByExternalId) {
             this.createdByExternalId = createdByExternalId;
+            return this;
+        }
+
+        public Builder entityKey(String entityKey) {
+            this.entityKey = entityKey;
             return this;
         }
 

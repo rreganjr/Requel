@@ -29,6 +29,7 @@ A small online shop. It sells hats.
 ## Actors
 
 - AC-4HX0TA Customer: Someone who buys.
+- AC-9M3K7P Payment Provider (system): The company that takes the payments.
 
 ## Rules
 
@@ -57,7 +58,7 @@ Cite the key in the commit message, pull request and code comment of a change th
 | --- | --- |
 | title and header | the project name and the `projectVersion` parameter |
 | Purpose | the project's description; "No description yet." when it has none |
-| Actors | every actor; "No actors yet." when there are none |
+| Actors | every actor, with "(system)" after the name of one that is another system rather than a person (#611); "No actors yet." when there are none |
 | Rules | goals tagged `constraint` (any case, colour ignored); a line saying how to add one when there are none |
 | Glossary | every term; a term with a canonical term reads "see <canonical>"; left out when there are no terms |
 | Citing requirements | the key prefixes (#542), an example key (the first use case's, else the first goal's, else `UC-5MW2RA`) and the project's MCP resource URI, its spaces as `%20` |

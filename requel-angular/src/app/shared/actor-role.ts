@@ -105,3 +105,14 @@ export function readsAs(name: string, fields: ActorRoleFields | null | undefined
   const action = (name ?? '').trim();
   return action ? `${actor} ${action}` : actor;
 }
+
+/** #625, #628: who does a step, on a line of its own; null when the wording says. */
+export function actorOf(fields: ActorRoleFields | null | undefined, primaryActorName?: string | null): string | null {
+  return fields?.actorRole ? readsAs('', fields, primaryActorName) : null;
+}
+
+/** #625, #628: a step's action under its actor. It is written as "taps the card"; there it stands on its own. */
+export function actionOf(name: string, fields: ActorRoleFields | null | undefined): string {
+  const action = name.trim();
+  return fields?.actorRole ? action.charAt(0).toUpperCase() + action.slice(1) : action;
+}

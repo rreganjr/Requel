@@ -33,6 +33,8 @@ public class PositionImportDraft {
     private final String proposedName;
     private final String expectedName;
     private final String expectedSecondName;
+    /** #613: a mergeAllStepsPosition's merges, in order. */
+    private final java.util.List<MergeDraft> merges;
     /** #468: setStepActorPosition's role, and its or addActorToUseCasePosition's actor. */
     private final String actorRole;
     private final String actorName;
@@ -44,6 +46,10 @@ public class PositionImportDraft {
     private final String optionRef;
     /** #581: useDomainStepsPosition's domain scenario (with domainKey and domainVersion). */
     private final String domainScenarioName;
+    /** #647: answerDomainQuestionPosition's question, what its answer fills and the item it filled. */
+    private final String questionRef;
+    private final String fills;
+    private final String itemKey;
     private final Set<String> argumentExternalIds;
     private final java.util.List<ArgumentDraft> arguments;
 
@@ -56,6 +62,7 @@ public class PositionImportDraft {
         this.proposedName = builder.proposedName;
         this.expectedName = builder.expectedName;
         this.expectedSecondName = builder.expectedSecondName;
+        this.merges = java.util.List.copyOf(builder.merges);
         this.actorRole = builder.actorRole;
         this.actorName = builder.actorName;
         this.useCaseName = builder.useCaseName;
@@ -63,6 +70,9 @@ public class PositionImportDraft {
         this.domainVersion = builder.domainVersion;
         this.optionRef = builder.optionRef;
         this.domainScenarioName = builder.domainScenarioName;
+        this.questionRef = builder.questionRef;
+        this.fills = builder.fills;
+        this.itemKey = builder.itemKey;
         this.argumentExternalIds = Collections.unmodifiableSet(new HashSet<>(builder.argumentExternalIds));
         this.arguments = java.util.List.copyOf(builder.arguments);
     }
@@ -107,6 +117,10 @@ public class PositionImportDraft {
         return expectedSecondName;
     }
 
+    public java.util.List<MergeDraft> getMerges() {
+        return merges;
+    }
+
     public String getActorRole() {
         return actorRole;
     }
@@ -135,6 +149,18 @@ public class PositionImportDraft {
         return domainScenarioName;
     }
 
+    public String getQuestionRef() {
+        return questionRef;
+    }
+
+    public String getFills() {
+        return fills;
+    }
+
+    public String getItemKey() {
+        return itemKey;
+    }
+
     public Set<String> getArgumentExternalIds() {
         return argumentExternalIds;
     }
@@ -154,6 +180,7 @@ public class PositionImportDraft {
         private String proposedName;
         private String expectedName;
         private String expectedSecondName;
+        private java.util.List<MergeDraft> merges = java.util.List.of();
         private String actorRole;
         private String actorName;
         private String useCaseName;
@@ -161,6 +188,9 @@ public class PositionImportDraft {
         private Integer domainVersion;
         private String optionRef;
         private String domainScenarioName;
+        private String questionRef;
+        private String fills;
+        private String itemKey;
         private Set<String> argumentExternalIds = new HashSet<>();
         private java.util.List<ArgumentDraft> arguments = new java.util.ArrayList<>();
 
@@ -188,6 +218,9 @@ public class PositionImportDraft {
         public Builder expectedSecondName(String expectedSecondName) {
             this.expectedSecondName = expectedSecondName; return this;
         }
+        public Builder merges(java.util.List<MergeDraft> merges) {
+            this.merges = merges; return this;
+        }
         public Builder actorRole(String actorRole) {
             this.actorRole = actorRole; return this;
         }
@@ -208,6 +241,18 @@ public class PositionImportDraft {
         }
         public Builder domainScenarioName(String domainScenarioName) {
             this.domainScenarioName = domainScenarioName; return this;
+        }
+
+        public Builder questionRef(String questionRef) {
+            this.questionRef = questionRef; return this;
+        }
+
+        public Builder fills(String fills) {
+            this.fills = fills; return this;
+        }
+
+        public Builder itemKey(String itemKey) {
+            this.itemKey = itemKey; return this;
         }
         public Builder argumentExternalIds(Set<String> ids) {
             if (ids != null) this.argumentExternalIds.addAll(ids);
@@ -230,6 +275,10 @@ public class PositionImportDraft {
         public PositionImportDraft build() {
             return new PositionImportDraft(this);
         }
+    }
+
+    /** #613: one merge of two steps, by name. */
+    public record MergeDraft(String proposedName, String expectedName, String expectedSecondName) {
     }
 
     public static class ArgumentDraft {

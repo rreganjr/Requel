@@ -19,7 +19,7 @@
  *
  */
 import { inject } from '@angular/core';
-import { ResolveFn } from '@angular/router';
+import { RedirectCommand, ResolveFn, Router } from '@angular/router';
 import { ArtifactType } from '../route-data';
 import { GoalService } from '../goal.service';
 import { StoryService } from '../story.service';
@@ -31,6 +31,22 @@ import { UseCaseService } from '../use-case.service';
 import { TermService } from '../term.service';
 import { ReportService } from '../report.service';
 import { StakeholderService } from '../stakeholder.service';
+import { entityRoute, itemRef, keyType } from '../../shared/entity-routes';
+
+/** The gateway entity type of each kind of page that has a key (#648). */
+const ENTITY_TYPES: Readonly<Partial<Record<ArtifactType, string>>> = {
+  goal: 'Goal',
+  story: 'Story',
+  actor: 'Actor',
+  scenario: 'Scenario',
+  step: 'Step',
+  'use-case': 'UseCase',
+  term: 'GlossaryTerm',
+  report: 'ReportGenerator',
+  stakeholder: 'Stakeholder',
+  'solution-element': 'SolutionElement',
+  'model-relationship': 'ModelRelationship',
+};
 
 /**
  * Resolves an artifact editor route's entity to its display name, so the
@@ -38,37 +54,56 @@ import { StakeholderService } from '../stakeholder.service';
  * instead of the bare type ("Goal"). Keyed on the route's `artifactType`
  * (#154, moved from #128).
  *
- * Fails soft: any missing param, non-numeric id, unknown type, or fetch error
- * resolves to `null` so navigation is never blocked and the breadcrumb falls
- * back to its static type label. Only attached to the artifact *editor* routes
- * (those with an id param); the project editor's name is already the `:name`
- * URL segment, so it needs no resolver.
+ * #648: the route takes an id or a key, and this is where the address becomes the
+ * item's permanent one, before the page opens:
+ * - a key of another type goes to that type's page, known from the key's prefix;
+ * - an id, or a key typed in lower case, goes to the same page by the item's key.
+ * The router replaces the address it redirects from, so neither adds a history entry.
+ *
+ * Fails soft: any missing param, a param that is neither an id nor a key, unknown
+ * type, or fetch error resolves to `null` so navigation is never blocked and the
+ * breadcrumb falls back to its static type label. Only attached to the artifact
+ * *editor* routes (those with an id param); the project editor's name is already
+ * the `:name` URL segment, so it needs no resolver.
  */
 export const artifactNameResolver: ResolveFn<string | null> = (route) => {
   const type = route.data['artifactType'] as ArtifactType | undefined;
+  const entityType = type && ENTITY_TYPES[type];
   const projectName = route.paramMap.get('name');
-  if (!type || !projectName) return null;
+  if (!entityType || !projectName) return null;
 
-  // The id param is the one that isn't the project `:name` (goalId, storyId, …).
-  const idKey = route.paramMap.keys.find(k => k !== 'name');
-  const id = idKey ? Number(route.paramMap.get(idKey)) : Number.NaN;
-  if (!Number.isFinite(id)) return null;
+  // The item param is the one that isn't the project `:name` (goalId, storyId, …).
+  const itemParam = route.paramMap.keys.find(k => k !== 'name');
+  const ref = itemRef(itemParam ? route.paramMap.get(itemParam) : null);
+  if (ref == null) return null;
 
-  const nameOf = (p: Promise<{ name?: string } | null>): Promise<string | null> =>
-    p.then(dto => dto?.name ?? null).catch(() => null);
+  const router = inject(Router);
+  const redirectTo = (toType: string, key: string): RedirectCommand => new RedirectCommand(
+    router.createUrlTree(entityRoute(projectName, toType, null, key)!,
+      { queryParams: route.queryParams, fragment: route.fragment ?? undefined }));
+
+  const refType = typeof ref === 'string' ? keyType(ref) : null;
+  if (typeof ref === 'string' && refType && refType !== entityType) {
+    return redirectTo(refType, ref.toUpperCase());
+  }
+
+  const nameOf = (read: Promise<{ name?: string; entityKey?: string | null } | null>) => read
+    .then(dto => dto?.entityKey && dto.entityKey !== ref ? redirectTo(entityType, dto.entityKey)
+      : dto?.name ?? null)
+    .catch(() => null);
 
   switch (type) {
-    case 'goal': return nameOf(inject(GoalService).getGoal(projectName, id));
-    case 'story': return nameOf(inject(StoryService).getStory(projectName, id));
-    case 'actor': return nameOf(inject(ActorService).getActor(projectName, id));
-    case 'scenario': return nameOf(inject(ScenarioService).getScenario(projectName, id));
-    case 'step': return nameOf(inject(ScenarioService).getStep(projectName, id));
-    case 'use-case': return nameOf(inject(UseCaseService).getUseCase(projectName, id));
-    case 'term': return nameOf(inject(TermService).getTerm(projectName, id));
-    case 'report': return nameOf(inject(ReportService).getReport(projectName, id));
-    case 'stakeholder': return nameOf(inject(StakeholderService).getStakeholder(projectName, id));
-    case 'solution-element': return nameOf(inject(SolutionElementService).getElement(projectName, id));
-    case 'model-relationship': return nameOf(inject(ModelRelationshipService).getRelationship(projectName, id));
+    case 'goal': return nameOf(inject(GoalService).getGoal(projectName, ref));
+    case 'story': return nameOf(inject(StoryService).getStory(projectName, ref));
+    case 'actor': return nameOf(inject(ActorService).getActor(projectName, ref));
+    case 'scenario': return nameOf(inject(ScenarioService).getScenario(projectName, ref));
+    case 'step': return nameOf(inject(ScenarioService).getStep(projectName, ref));
+    case 'use-case': return nameOf(inject(UseCaseService).getUseCase(projectName, ref));
+    case 'term': return nameOf(inject(TermService).getTerm(projectName, ref));
+    case 'report': return nameOf(inject(ReportService).getReport(projectName, ref));
+    case 'stakeholder': return nameOf(inject(StakeholderService).getStakeholder(projectName, ref));
+    case 'solution-element': return nameOf(inject(SolutionElementService).getElement(projectName, ref));
+    case 'model-relationship': return nameOf(inject(ModelRelationshipService).getRelationship(projectName, ref));
     default: return null;
   }
 };

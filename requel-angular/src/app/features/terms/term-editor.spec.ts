@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router, ActivatedRoute, convertToParamMap } from '@angular/router';
 import { BehaviorSubject, EMPTY, Subject } from 'rxjs';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { TermEditorComponent } from './term-editor';
 import { By } from '@angular/platform-browser';
 import { ChangeDetectorRef } from '@angular/core';
@@ -10,7 +10,6 @@ import { AiReviewButtonComponent } from '../../shared/ai-review-button';
 import { TermService } from '../../core/term.service';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
-import { AnnouncerService } from '../../core/announcer.service';
 import { TermsUsedComponent } from '../../shared/terms-used';
 
 const MOCK_TERMS = [
@@ -28,13 +27,13 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
 describe('TermEditorComponent', () => {
   let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let queryParamMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
   let events$: Subject<{ targetType: string; targetId: number }>;
   let termServiceMock: {
     listTerms: ReturnType<typeof vi.fn>;
     getTerm: ReturnType<typeof vi.fn>;
     saveTerm: ReturnType<typeof vi.fn>;
     deleteTerm: ReturnType<typeof vi.fn>;
-    replaceTermText: ReturnType<typeof vi.fn>;
   };
   let permissionServiceMock: { loadForProject: ReturnType<typeof vi.fn>; canEdit: ReturnType<typeof vi.fn>; canDelete: ReturnType<typeof vi.fn> };
   let eventStreamServiceMock: { events$: unknown; addSubscription: ReturnType<typeof vi.fn>; removeSubscription: ReturnType<typeof vi.fn> };
@@ -45,14 +44,14 @@ describe('TermEditorComponent', () => {
 
   beforeEach(() => {
     paramMap$ = new BehaviorSubject(convertToParamMap({ name: 'proj1', termId: 'new' }));
+    queryParamMap$ = new BehaviorSubject(convertToParamMap({}));
     events$ = new Subject();
 
     termServiceMock = {
       listTerms: vi.fn().mockResolvedValue(MOCK_TERMS),
       getTerm: vi.fn().mockResolvedValue(MOCK_TERM),
       saveTerm: vi.fn().mockResolvedValue({ success: true, entity: MOCK_TERM }),
-      deleteTerm: vi.fn().mockResolvedValue({ success: true }),
-      replaceTermText: vi.fn().mockResolvedValue({ success: true, entity: { applied: [], refused: [], unchanged: [] } })
+      deleteTerm: vi.fn().mockResolvedValue({ success: true })
     };
     permissionServiceMock = {
       loadForProject: vi.fn().mockResolvedValue(undefined),
@@ -69,7 +68,7 @@ describe('TermEditorComponent', () => {
       imports: [TermEditorComponent],
       providers: [
         provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable() } },
+        { provide: ActivatedRoute, useValue: { paramMap: paramMap$.asObservable(), queryParamMap: queryParamMap$.asObservable() } },
         { provide: TermService, useValue: termServiceMock },
         { provide: PermissionService, useValue: permissionServiceMock },
         { provide: EventStreamService, useValue: eventStreamServiceMock },
@@ -208,6 +207,23 @@ describe('TermEditorComponent', () => {
 
       expect(el().querySelector('[data-testid="term-editor-load-error"]')).toBeNull();
       expect(comp.form.controls.name.value).toBe('Goal');
+    });
+
+    it('#648: opens by key, reads by the id after that, and never offers itself as the preferred term', async () => {
+      termServiceMock.getTerm.mockResolvedValue({ ...MOCK_TERM, entityKey: 'GT-7Q2K9M' });
+      termServiceMock.listTerms.mockResolvedValue([{ ...MOCK_TERM, entityKey: 'GT-7Q2K9M' },
+        { ...MOCK_TERM, id: 77, name: 'Other', entityKey: 'GT-000001' }]);
+      paramMap$.next(convertToParamMap({ name: 'proj1', termId: 'GT-7Q2K9M' }));
+      fixture.detectChanges();
+      await flush();
+      await flush();
+      expect(termServiceMock.getTerm).toHaveBeenLastCalledWith('proj1', 'GT-7Q2K9M');
+      expect(comp.termId()).toBe(MOCK_TERM.id);
+      expect(comp.canonicalOptions().map(o => o.value)).toEqual([77]);
+
+      await comp.onIssueResolved();
+      expect(termServiceMock.getTerm).toHaveBeenLastCalledWith('proj1', MOCK_TERM.id);
+
     });
 
     it('shows the not-found state, with no actions or sections, when the term read answers 404 (#525)', async () => {
@@ -628,89 +644,217 @@ describe('TermEditorComponent', () => {
     fixture.detectChanges();
     expect(button.dirty()).toBe(true);
   });
-  // #348: the referers that still say an old name, with Replace per row and Replace all.
-  describe('still uses an old name (#348)', () => {
-    const STORY = { entityType: 'Story', id: 7, name: 'Dry-run event checklist' };
-    const GOAL = { entityType: 'Goal', id: 3, name: 'Rehearse' };
-    const RENAMED = {
-      ...MOCK_TERM, name: 'Dry-run webinar',
-      alternateTerms: [{ entityType: 'GlossaryTerm', id: 9, name: 'Dry-run event' }],
-      synonymUses: [{ synonymId: 9, synonymName: 'Dry-run event', referers: [STORY, GOAL] }],
-    };
 
-    async function open(term: unknown): Promise<HTMLElement> {
-      termServiceMock.getTerm.mockResolvedValue(term);
-      paramMap$.next(convertToParamMap({ name: 'proj1', termId: '2' }));
+  /** The page of the saved term, on a tab. */
+  async function open(term: unknown = MOCK_TERM, tab?: string): Promise<HTMLElement> {
+    if (tab) queryParamMap$.next(convertToParamMap({ tab }));
+    termServiceMock.getTerm.mockResolvedValue(term);
+    paramMap$.next(convertToParamMap({ name: 'proj1', termId: '2' }));
+    fixture.detectChanges();
+    await flush();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+  const q = (testid: string) => (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${testid}"]`);
+  const textsOf = (testid: string) => [...(fixture.nativeElement as HTMLElement).querySelectorAll(`[data-testid="${testid}"]`)]
+    .map(e => e.textContent!.replace(/\s+/g, ' ').trim());
+  const hrefOf = (testid: string) => q(testid)?.getAttribute('href');
+
+  const FARE_CARD = { ...MOCK_TERM, name: 'Fare card', text: 'A reusable card.\n\nIt carries a balance.', entityKey: 'GT-7Q2K9M',
+    alternateTerms: [{ entityType: 'GlossaryTerm', id: 9, name: 'Transit card', entityKey: 'GT-000009' }],
+    referers: [{ entityType: 'Actor', id: 7, name: 'Rider' }, { entityType: 'Goal', id: 3, name: 'Fair fares' }],
+    nameUses: [{ entityType: 'Actor', id: 7, name: 'Rider' }, { entityType: 'Story', id: 7, name: 'Tap' }],
+    synonymUses: [{ synonymId: 9, synonymName: 'Transit card', referers: [{ entityType: 'Story', id: 7, name: 'Tap' }] }] };
+  const TRANSIT_CARD = { ...MOCK_TERM, name: 'Transit card', text: null, canonicalTermId: 9, canonicalTermName: 'Fare card',
+    canonicalTermKey: 'GT-7Q2K9M' };
+
+  describe('the page by permission (#633)', () => {
+    it('lands someone who can edit on the form, with Save term in its head and the other names under it', async () => {
+      await open(FARE_CARD);
+      expect(q('term-reader')).toBeNull();
+      expect(q('term-edit-form')!.querySelector('.rq-form-head [data-testid="term-save"]')!.textContent).toContain('Save term');
+      expect(textsOf('term-header-type')).toEqual(['Preferred term']);
+      expect(textsOf('term-alternate-terms-section')).toEqual(['Alternate name Transit card']);
+      expect(hrefOf('term-alternate-row')).toBe('/projects/proj1/terms/GT-000009');
+      expect(q('term-preferred-link')).toBeNull();
+      expect(q('term-back')!.textContent).toContain('Glossary');
+    });
+
+    it('links an alternate name to its preferred term, whatever is picked in the form', async () => {
+      await open(TRANSIT_CARD);
+      expect(textsOf('term-header-type')).toEqual(['Alternate name']);
+      expect(textsOf('term-preferred-link')).toEqual(['Open Fare card']);
+      expect(hrefOf('term-preferred-link')).toBe('/projects/proj1/terms/GT-7Q2K9M');
+      comp.form.controls.canonicalTermId.setValue(1);
       fixture.detectChanges();
+      expect(textsOf('term-preferred-link')).toEqual(['Open Fare card']);
+    });
+
+    it('shows a reader the definition in paragraphs, the other names, and the way to Used in', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      permissionServiceMock.canDelete.mockReturnValue(false);
+      const el = await open(FARE_CARD);
+      for (const id of ['term-edit-form', 'term-save', 'term-delete']) expect(q(id), id).toBeNull();
+      expect([...el.querySelectorAll('[data-testid="term-reader"] .rq-prose > p')].map(p => p.textContent))
+        .toEqual(['A reusable card.', 'It carries a balance.']);
+      expect(textsOf('term-alternate-row')).toEqual(['Transit card']);
+      expect(hrefOf('term-view-usage')).toContain('tab=usage');
+    });
+
+    it('shows a reader what an alternate name without a definition stands for, and says when a preferred term has none', async () => {
+      permissionServiceMock.canEdit.mockReturnValue(false);
+      await open(TRANSIT_CARD);
+      expect(textsOf('term-reader-alternate')).toEqual(['Another name for Fare card.']);
+      expect(textsOf('term-preferred-link')).toEqual(['Fare card']);
+      await open({ ...TRANSIT_CARD, text: 'The old card.' });
+      paramMap$.next(convertToParamMap({ name: 'proj1', termId: '2' }));
       await flush();
+      fixture.detectChanges();
+      expect(q('term-reader-alternate')).toBeNull();
+      expect(hrefOf('term-preferred-link')).toBe('/projects/proj1/terms/GT-7Q2K9M');
+      await open({ ...MOCK_TERM, text: '' });
+      expect(textsOf('term-reader-empty')).toEqual(['This term has no definition yet.']);
+    });
+
+    it('counts each item that uses the term once, and keeps the form while another tab is open', async () => {
+      await open(FARE_CARD);
+      expect(textsOf('term-editor-count-usage')).toEqual(['3']);
+      comp.form.controls.text.setValue('Mine');
+      comp.form.controls.text.markAsDirty();
+      queryParamMap$.next(convertToParamMap({ tab: 'usage' }));
+      fixture.detectChanges();
+      expect(textsOf('term-usage-title')).toEqual(['Uses “Transit card”', 'Uses “Fare card”', 'Other references']);
+      queryParamMap$.next(convertToParamMap({}));
+      fixture.detectChanges();
+      expect((q('term-edit-form')!.querySelector('#text') as HTMLTextAreaElement).value).toBe('Mine');
+    });
+
+    it('offers nothing to clear a saved preferred term to, since the server keeps the link', async () => {
+      const el = await open(TRANSIT_CARD);
+      expect(el.querySelector('[data-testid="term-canonical-select"] [data-pc-section="clearicon"]')).toBeNull();
+      await open(MOCK_TERM);
+      comp.form.controls.canonicalTermId.setValue(1);
       fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
       fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
-    }
-
-    function click(el: HTMLElement, testid: string, index = 0): void {
-      (el.querySelectorAll(`[data-testid="${testid}"] button`)[index] as HTMLButtonElement).click();
-    }
-
-    it('is hidden when nothing uses a synonym', async () => {
-      const el = await open({ ...MOCK_TERM, synonymUses: [] });
-      expect(el.querySelector('[data-testid="term-synonym-uses-section"]')).toBeNull();
+      expect(el.querySelector('[data-testid="term-canonical-select"] [data-pc-section="clearicon"]')).not.toBeNull();
     });
+  });
 
-    it('lists each referer, linked to its page, with Replace and Replace all', async () => {
-      const el = await open(RENAMED);
-      expect(el.querySelector('[data-testid="term-synonym-uses-section"]')).not.toBeNull();
-      expect(el.querySelector('[data-testid="term-synonym-use-name"]')?.textContent).toContain('Dry-run event');
-      expect(el.querySelectorAll('[data-testid="term-synonym-use-row"]').length).toBe(2);
-      const link = el.querySelector('[data-testid="term-synonym-use-link"]') as HTMLAnchorElement;
-      expect(link.getAttribute('href')).toBe('/projects/proj1/stories/7');
-      expect(el.querySelectorAll('[data-testid="term-synonym-replace"]').length).toBe(2);
-      expect(el.querySelector('[data-testid="term-synonym-replace-all"]')).not.toBeNull();
-    });
-
-    it('offers Replace only on the referers the user can edit', async () => {
-      permissionServiceMock.canEdit.mockImplementation((type: string) => type !== 'Goal');
-      const el = await open(RENAMED);
-      expect(el.querySelectorAll('[data-testid="term-synonym-replace"]').length).toBe(1);
-      // One editable referer: its own Replace is enough.
-      expect(el.querySelector('[data-testid="term-synonym-replace-all"]')).toBeNull();
-    });
-
-    it('Replace sends just that referer', async () => {
-      const el = await open(RENAMED);
-      click(el, 'term-synonym-replace', 0);
+  describe('unsaved changes and changes elsewhere (#633)', () => {
+    beforeEach(() => { eventStreamServiceMock.events$ = events$.asObservable(); });
+    const changed = async (term: unknown) => {
+      termServiceMock.getTerm.mockResolvedValue(term);
+      events$.next({ targetType: 'GlossaryTerm', targetId: 2 });
       await flush();
-      expect(termServiceMock.replaceTermText).toHaveBeenCalledWith('proj1', 2, 9, [STORY]);
+      fixture.detectChanges();
+    };
+    const type = (text: string) => {
+      comp.form.controls.text.setValue(text);
+      comp.form.controls.text.markAsDirty();
+    };
+
+    it('warns when the definition changed elsewhere, until Reload, and not about a new alternate name', async () => {
+      await open();
+      type('Mine');
+      await changed({ ...MOCK_TERM, version: 1, alternateTerms: FARE_CARD.alternateTerms });
+      expect(q('term-update-banner')).toBeNull();
+      expect(textsOf('term-alternate-row')).toEqual(['Transit card']);
+      await changed({ ...MOCK_TERM, version: 2, text: 'Theirs' });
+      expect(q('term-update-banner')).not.toBeNull();
+      expect(comp.form.controls.text.value).toBe('Mine');
+      await comp.reloadFromExternalChange();
+      expect(comp.form.controls.text.value).toBe('Theirs');
+      expect(comp.updateAvailable()).toBe(false);
     });
 
-    it('Replace all sends every referer, then announces the outcome and reloads', async () => {
-      const announce = vi.spyOn(TestBed.inject(AnnouncerService), 'announce');
-      const el = await open(RENAMED);
-      termServiceMock.replaceTermText.mockResolvedValue({ success: true, entity: {
-        applied: [STORY], refused: [GOAL], unchanged: [] } });
-      const loadsBefore = termServiceMock.getTerm.mock.calls.length;
+    it('takes a preferred term picked elsewhere, unless one was picked here', async () => {
+      await open();
+      type('Mine');
+      await changed({ ...TRANSIT_CARD, text: MOCK_TERM.text, name: MOCK_TERM.name, version: 1 });
+      expect(comp.form.controls.canonicalTermId.value).toBe(9);
+      expect(comp.updateAvailable()).toBe(false);
+      comp.form.controls.canonicalTermId.setValue(1);
+      comp.form.controls.canonicalTermId.markAsDirty();
+      await changed({ ...MOCK_TERM, version: 2, canonicalTermId: 8, canonicalTermName: 'Other' });
+      expect(comp.form.controls.canonicalTermId.value).toBe(1);
+      expect(comp.updateAvailable()).toBe(true);
+      comp.keepDraft();
+      expect(comp.updateAvailable()).toBe(false);
+    });
 
-      click(el, 'term-synonym-replace-all');
+    it('keeps what was typed while a save was on its way as unsaved, and stays on the form', async () => {
+      await open();
+      type('Reworded');
+      let saved: (result: unknown) => void = () => {};
+      termServiceMock.saveTerm.mockImplementation(() => new Promise(resolve => { saved = resolve; }));
+      const saving = comp.onSave();
+      void comp.onSave(); // Enter, again
+      type('Reworded. And more.');
+      termServiceMock.getTerm.mockResolvedValue({ ...MOCK_TERM, version: 1, text: 'Reworded' });
+      saved({ success: true, entity: { ...MOCK_TERM, version: 1, text: 'Reworded' } });
+      await saving;
+      expect(termServiceMock.saveTerm).toHaveBeenCalledTimes(1);
+      expect(comp.hasUnsavedChanges()).toBe(true);
+      expect(comp.form.controls.text.value).toBe('Reworded. And more.');
+      expect(comp.updateAvailable()).toBe(false);
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('shows the old name as an alternate after a rename, here and in the preferred terms', async () => {
+      await open();
+      comp.form.controls.name.setValue('Objective');
+      comp.form.controls.name.markAsDirty();
+      const renamed = { ...MOCK_TERM, version: 1, name: 'Objective', alternateTerms: [{ entityType: 'GlossaryTerm', id: 12, name: 'Goal' }] };
+      termServiceMock.saveTerm.mockResolvedValue({ success: true, entity: renamed });
+      termServiceMock.getTerm.mockResolvedValue(renamed);
+      termServiceMock.listTerms.mockResolvedValue([...MOCK_TERMS, { id: 12, name: 'Goal', text: '' }]);
+      await comp.onSave();
+      fixture.detectChanges();
+      expect(comp.termName()).toBe('Objective');
+      expect(textsOf('term-alternate-row')).toEqual(['Goal']);
+      expect(comp.canonicalOptions().map(o => o.value)).toContain(12);
+    });
+  });
+
+  it('opens another term in the same page with none of the last one\'s changes, errors or answers (#633)', async () => {
+    await open(FARE_CARD);
+    comp.form.controls.text.setValue('Not saved');
+    comp.form.controls.text.markAsDirty();
+    let answer: (result: unknown) => void = () => {};
+    termServiceMock.saveTerm.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    const pending = comp.onSave();
+    const OTHER = { ...MOCK_TERM, id: 9, name: 'Transit card', text: '' };
+    termServiceMock.getTerm.mockResolvedValue(OTHER);
+    paramMap$.next(convertToParamMap({ name: 'proj1', termId: '9' }));
+    await flush();
+    answer({ success: false, status: 0, error: 'Could not reach the server.' });
+    await pending;
+    comp.onReviewChanged({ id: 2, version: 12, review: { status: 'Approved', changedSinceApproval: false } });
+    expect(eventStreamServiceMock.removeSubscription).toHaveBeenCalledWith('GlossaryTerm', 2);
+    expect(eventStreamServiceMock.addSubscription).toHaveBeenLastCalledWith('GlossaryTerm', 9);
+    expect(comp.term()).toEqual(OTHER);
+    expect(comp.errorMessage()).toBeNull();
+    expect(comp.saving()).toBe(false);
+    expect(comp.form.getRawValue()).toEqual({ name: 'Transit card', text: '', canonicalTermId: null });
+    expect(comp.hasUnsavedChanges()).toBe(false);
+  });
+
+  it('goes back to the glossary as it was, and leaves without a question after a delete (#633)', async () => {
+    history.replaceState({ listUrl: '/projects/proj1/terms?q=card&type=alternate' }, '');
+    try {
+      await open(FARE_CARD);
+      expect(hrefOf('term-back')).toBe('/projects/proj1/terms?q=card&type=alternate');
+      vi.spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm')
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .mockImplementation((question: any) => question.accept());
+      comp.form.markAsDirty();
+      comp.onDelete();
       await flush();
-
-      expect(termServiceMock.replaceTermText).toHaveBeenCalledWith('proj1', 2, 9, [STORY, GOAL]);
-      expect(announce).toHaveBeenCalledWith(
-        'Replaced "Dry-run event" with "Dry-run webinar" in 1 item. Not changed, you can\'t edit: Goal "Rehearse".');
-      expect(termServiceMock.getTerm.mock.calls.length).toBeGreaterThan(loadsBefore);
-      expect(comp.replacing()).toBeNull();
-    });
-
-    it('shows the error when the command fails', async () => {
-      await open(RENAMED);
-      termServiceMock.replaceTermText.mockResolvedValue({ success: false, error: 'Validation failed' });
-      await comp.onReplace(RENAMED.synonymUses[0], [STORY]);
-      expect(comp.errorMessage()).toBe('Validation failed');
-    });
-
-    it('counts referers that no longer use the old name', () => {
-      comp.termName.set('Dry-run webinar');
-      expect(comp.replaceSummary('Dry-run event', { applied: [STORY, GOAL], refused: [], unchanged: [STORY] }))
-        .toBe('Replaced "Dry-run event" with "Dry-run webinar" in 2 items. 1 item no longer used it.');
-    });
+      expect(comp.hasUnsavedChanges()).toBe(false);
+      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'terms'],
+        { queryParams: { q: 'card', type: 'alternate' }, state: { returning: true } });
+    } finally {
+      history.replaceState(null, '');
+    }
   });
 });

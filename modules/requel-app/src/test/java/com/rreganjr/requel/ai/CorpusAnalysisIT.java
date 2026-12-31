@@ -118,7 +118,8 @@ public class CorpusAnalysisIT extends AbstractLexicalAssistantTest {
 				"The volunteer team meets every Monday to plan repairs.");
 		corpusReply(List.of(finding("CONTRADICTORY_REQUIREMENTS",
 				List.of(ref(twoWeeks), ref(threeWeeks)), List.of("14 days", "21 days"),
-				"Two-week loans and Three-week loans set different loan lengths.")));
+				ref(twoWeeks) + " and goal " + threeWeeks.getEntityKey()
+						+ " set different loan lengths.")));
 
 		AssistantRunEntity run = analyse(project);
 
@@ -126,12 +127,15 @@ public class CorpusAnalysisIT extends AbstractLexicalAssistantTest {
 		String prompt = Files.readString(FAKE_CLI_DIR.resolve("last-corpus-prompt"));
 		assertTrue(prompt.contains("\"candidates\"") && prompt.contains(ref(twoWeeks))
 				&& prompt.contains("NUMBER"), "the finder's pair is sent with its hint");
+		assertFalse(prompt.contains("Goal:" + twoWeeks.getId()), "no database id is sent (#703)");
 		List<AssistantFindingEntity> rows = rows(project);
 		assertEquals(2, rows.size());
 		Long issueId = rows.get(0).getAppliedAnnotationId();
 		assertEquals(issueId, rows.get(1).getAppliedAnnotationId());
 		IssueDto dto = issue(issueId);
 		assertEquals(2, dto.subjects().size(), "both participants, each resolving");
+		assertEquals("Goal \"" + twoWeeks.getName() + "\" and goal \"" + threeWeeks.getName()
+				+ "\" set different loan lengths.", dto.text(), "names in place of refs (#703)");
 		assertEquals(AnnotationSources.CORPUS, dto.sourceKind());
 		assertTrue(dto.mustBeResolved());
 		assertEquals(0, run.getEvidenceUnverified(), "the quotes are in the participants' text");
@@ -191,7 +195,7 @@ public class CorpusAnalysisIT extends AbstractLexicalAssistantTest {
 		try {
 			AssistantRunEntity run = analyse(project);
 			assertEquals("FAILED", run.getStatus());
-			assertTrue(run.getErrorSummary().contains("The corpus index for Project")
+			assertTrue(run.getErrorSummary().contains("the items of this project")
 					&& run.getErrorSummary().contains("requel.ai.corpus.max-input-chars"),
 					run.getErrorSummary());
 			assertFalse(Files.exists(FAKE_CLI_DIR.resolve("last-corpus-prompt")),
@@ -207,7 +211,7 @@ public class CorpusAnalysisIT extends AbstractLexicalAssistantTest {
 		Goal twoWeeks = loanGoal(project, "Two-week loans", 14);
 		Goal threeWeeks = loanGoal(project, "Three-week loans", 21);
 
-		// Find overlaps first: an advisory issue on the pair
+		// a wording scan first: an advisory issue on the pair
 		findOverlaps(project);
 		List<AssistantFindingEntity> finder = findingRepository.findByAssistantIdAndProjectIdAndState(
 				CorpusFinderAssistant.ASSISTANT_ID, project.getId(), "ACTIVE");
@@ -285,7 +289,7 @@ public class CorpusAnalysisIT extends AbstractLexicalAssistantTest {
 	}
 
 	private static String ref(Goal goal) {
-		return "Goal:" + goal.getId();
+		return "Goal:" + goal.getEntityKey();
 	}
 
 	private static Map<String, Object> finding(String type, List<String> participants,

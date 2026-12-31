@@ -20,46 +20,92 @@
  */
 import { Component, OnInit, computed, signal, ChangeDetectionStrategy, inject, DestroyRef, ElementRef, Injector, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink, Router } from '@angular/router';
+import { ActivatedRoute, Params, RouterLink, Router } from '@angular/router';
 import { PROJECT_ANNOTATIONS_FRAGMENT } from '../../shared/entity-routes';
 import { DocumentImportService } from '../../core/document-import.service';
-import { ImportSessionDto } from '../../models/document-import';
+import { ImportSessionDto, importWork } from '../../models/document-import';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { ButtonModule } from 'primeng/button';
-import { BadgeModule } from 'primeng/badge';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { PageHeaderComponent } from '../../shared/page-header';
 import { SubmitErrorComponent } from '../../shared/app-submit-error';
 import { ProjectService } from '../../core/project.service';
 import { PermissionService } from '../../core/permission.service';
+import { saveProjectXml } from '../../core/download';
 import { ProjectDto } from '../../models/project';
-import { ProjectCorpusPanelComponent } from './project-corpus-panel';
-import { ProjectDomainsPanelComponent } from './project-domains-panel';
 import { AnnotationsSectionComponent } from '../../shared/annotations-section';
 import { projectApiUrl } from '../../core/api-url';
 import { DeleteProjectDialogComponent, DeleteProjectTarget } from './delete-project-dialog';
-import { ProjectAssistantsPanelComponent } from './project-assistants-panel';
-import { ProjectReferencesComponent } from './project-references';
+import { ProjectCoverageComponent } from './project-coverage';
+import { ProjectReviewStatusComponent } from './project-review-status';
 import { ProjectSearchBoxComponent } from '../search/project-search-box';
+import { CONSISTENCY_REVIEW } from '../consistency/review-return';
 
-interface CountCard {
+interface CountLink {
   label: string;
   segment: string;
   count: number;
   icon: string;
 }
 
-interface NextAction {
-  label: string;
+/** One row of Needs attention: what is waiting, and where to deal with it. */
+export interface AttentionRow {
+  key: string;
+  icon: string;
+  tone: 'warning' | 'info';
+  title: string;
+  detail: string;
   link: (string | number)[];
+  queryParams?: Params;
+  linkLabel: string;
+  /** What the link is about, for a screen reader, when several rows share its text. */
+  linkAbout?: string;
+  testid: string;
 }
 
+type ToolPanel = 'annotations';
+
 /**
- * Project workspace overview (#154, the former #128 IA scope). The landing page
- * for a project at `/projects/:name`: artifact counts (each a link into that
- * section), an open-issues summary, derived next actions, (#268) the project's
- * assistants, and (#273) its references. The project
- * editor moved to `/projects/:name/edit`.
+ * One entry of Project tools. It goes to a page ({@link segment}), opens a panel under itself
+ * ({@link panel}), or, with neither, exports the project. Giving a tool its own page is replacing its
+ * panel with a segment.
+ */
+interface ProjectTool {
+  label: string;
+  hint: string;
+  icon: string;
+  testid: string;
+  segment?: string;
+  /** The page's query parameters, for a tool that opens it at one of its tabs. */
+  queryParams?: Record<string, string>;
+  panel?: ToolPanel;
+}
+
+const PROJECT_TOOLS: ProjectTool[] = [
+  { label: 'Import from a document', hint: 'Extract requirements for review.',
+    icon: 'pi pi-file-import', testid: 'workspace-import', segment: 'imports' },
+  { label: 'Expand from an idea', hint: 'Draft more requirements for review.',
+    icon: 'pi pi-lightbulb', testid: 'workspace-import-idea', segment: 'imports', queryParams: { mode: 'idea' } },
+  { label: 'Add a domain', hint: 'Seed requirements and questions, or review an update.',
+    icon: 'pi pi-box', testid: 'workspace-tool-domains', segment: 'domains' },
+  { label: 'Export project XML', hint: 'Download the whole project.',
+    icon: 'pi pi-download', testid: 'project-export' },
+  { label: 'Baseline history', hint: 'View and compare saved versions.',
+    icon: 'pi pi-history', testid: 'workspace-baselines', segment: 'baselines' },
+  { label: 'Assistants', hint: 'Manage checks, AI definitions, and data handling.',
+    icon: 'pi pi-sparkles', testid: 'workspace-tool-assistants', segment: 'assistants' },
+  { label: 'Consistency review', hint: 'Find requirements that repeat, disagree, or need a link.',
+    icon: 'pi pi-objects-column', testid: 'workspace-tool-consistency', segment: CONSISTENCY_REVIEW },
+  { label: 'References', hint: 'See source documents and their precedence.',
+    icon: 'pi pi-link', testid: 'workspace-tool-references', segment: 'references' },
+  { label: 'Project notes & issues', hint: 'Read or add project-level annotations.',
+    icon: 'pi pi-comment', testid: 'workspace-tool-annotations', panel: 'annotations' },
+];
+
+/**
+ * The project overview at `/projects/:name` (#154, reworked in #615), top to bottom: what needs
+ * attention, review status and traceability coverage, the artifacts, and the project tools. The
+ * project editor is at `/projects/:name/edit`.
  *
  * "Recent changes" from the original #128 wish list is intentionally omitted —
  * there is no history/audit source to back it, and a faked feed would mislead.
@@ -68,143 +114,146 @@ interface NextAction {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-project-workspace',
   standalone: true,
-  imports: [RouterLink, ProjectSearchBoxComponent, ProjectCorpusPanelComponent, ProjectDomainsPanelComponent, AnnotationsSectionComponent, ButtonModule, BadgeModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
-    ProjectAssistantsPanelComponent, ProjectReferencesComponent],
+  imports: [RouterLink, ProjectSearchBoxComponent, AnnotationsSectionComponent, ButtonModule, PageHeaderComponent, SubmitErrorComponent, DeleteProjectDialogComponent,
+    ProjectCoverageComponent, ProjectReviewStatusComponent],
   template: `
     <div class="project-workspace" data-testid="project-workspace">
-      <div class="ws-header">
-        <app-page-header [title]="projectName" eyebrow="Project" />
-        <div class="ws-header-actions">
-          <app-project-search-box class="ws-search" [projectName]="projectName" />
-          <a class="p-button p-button-outlined" [routerLink]="['/projects', projectName, 'traceability']"
-             data-testid="workspace-traceability">
-            <i class="pi pi-sitemap" aria-hidden="true"></i> Traceability
-          </a>
-          <a class="p-button p-button-outlined" [routerLink]="['/projects', projectName, 'baselines']"
-             data-testid="workspace-baselines">
-            <i class="pi pi-history" aria-hidden="true"></i> Baselines
-          </a>
-          <a class="p-button p-button-outlined" [routerLink]="['/projects', projectName, 'imports']"
-             data-testid="workspace-import">
-            <i class="pi pi-file-import" aria-hidden="true"></i> Import
-          </a>
-          <a class="p-button p-button-outlined" [routerLink]="['/projects', projectName, 'edit']"
-             data-testid="workspace-edit">
-            <i class="pi pi-pencil" aria-hidden="true"></i> Edit project
-          </a>
-          @if (canDelete()) {
-            <p-button label="Delete project" icon="pi pi-trash" severity="danger" [outlined]="true"
-                      data-testid="workspace-delete" (onClick)="onDeleteProject()" />
+      <header class="ws-header rq-wrap rq-between">
+        <div class="ws-heading">
+          <app-page-header [title]="projectName" />
+          @if (project()?.description; as description) {
+            <p class="ws-description rq-lead" data-testid="workspace-description">{{ description }}</p>
           }
         </div>
-      </div>
+        <div class="ws-header-side rq-stack">
+          @if (canEditProject() || canDelete()) {
+            <div class="rq-wrap">
+              @if (canEditProject()) {
+                <a class="p-button" [routerLink]="['/projects', projectName, 'edit']"
+                   data-testid="workspace-edit">
+                  <i class="pi pi-pencil" aria-hidden="true"></i> Edit project
+                </a>
+              }
+              @if (canDelete()) {
+                <p-button label="Delete project" icon="pi pi-trash" severity="danger" [outlined]="true"
+                          data-testid="workspace-delete" (onClick)="onDeleteProject()" />
+              }
+            </div>
+          }
+          <app-project-search-box class="ws-search" [projectName]="projectName" />
+        </div>
+      </header>
 
       <app-submit-error [message]="errorMessage()" testid="workspace-error"
                         [retryable]="true" (retry)="load()" />
 
       @if (loading()) {
-        <p class="ws-loading" data-testid="workspace-loading">Loading project…</p>
+        <p class="rq-quiet" data-testid="workspace-loading">Loading project…</p>
       } @else if (project()) {
-        <!-- #609: drafts and imports waiting on the user, wherever they left them. -->
-        @for (b of importBanners(); track b.id) {
-          <p class="ws-import-banner" role="status" data-testid="workspace-import-banner">
-            <i class="pi pi-inbox" aria-hidden="true"></i>
-            <span>{{ b.text }}</span>
-            <a [routerLink]="['/projects', projectName, 'imports', b.id]" data-testid="workspace-import-banner-link">Review it</a>
-          </p>
-        }
-        <section aria-label="Artifact counts" class="count-grid">
-          @for (c of counts(); track c.segment) {
-            <a class="count-card" [routerLink]="['/projects', projectName, c.segment]"
-               [attr.data-testid]="'count-' + c.segment">
-              <i class="count-icon {{ c.icon }}" aria-hidden="true"></i>
-              <span class="count-value">{{ c.count }}</span>
-              <span class="count-label">{{ c.label }}</span>
-            </a>
+        <section class="ws-section" aria-labelledby="attention-title" data-testid="workspace-attention">
+          <h2 id="attention-title" class="rq-heading">Needs attention</h2>
+          @if (attention().length > 0) {
+            <ul class="rq-panel attention-list rq-plain-list">
+              @for (row of attention(); track row.key) {
+                <li class="attention-row rq-row-wrap" [attr.data-testid]="row.testid">
+                  <span class="attention-icon" [class]="'tone-' + row.tone" aria-hidden="true">
+                    <i [class]="row.icon"></i>
+                  </span>
+                  <div class="attention-text">
+                    <p class="attention-title rq-item-name">{{ row.title }}</p>
+                    <p class="rq-quiet">{{ row.detail }}</p>
+                  </div>
+                  <a class="rq-action-link" [routerLink]="row.link" [queryParams]="row.queryParams" [attr.data-testid]="row.testid + '-link'"
+                     [attr.aria-label]="row.linkAbout ? row.linkLabel + ': ' + row.linkAbout : null">
+                    {{ row.linkLabel }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else if (importsLoaded()) {
+            <p class="rq-quiet" data-testid="workspace-attention-empty">Nothing needs your attention.</p>
           }
         </section>
 
-        <div class="ws-columns">
-          <section aria-label="Open issues" class="ws-panel" data-testid="workspace-open-issues">
-            <div class="ws-panel-head">
-              <h2 class="ws-panel-title">Open issues</h2>
-              @if (mustResolveCount() > 0) {
-                <p-badge [value]="mustResolveCount().toString()" severity="danger"
-                         data-testid="workspace-must-resolve" />
-              }
-            </div>
-            @if (openIssueCount() === 0) {
-              <p class="ws-empty">No open issues.</p>
-            } @else {
-              <p class="ws-count-line">
-                {{ openIssueCount() }} open{{ mustResolveCount() > 0 ? ', ' + mustResolveCount() + ' must be resolved' : '' }}.
-              </p>
-            }
-            <a class="ws-panel-link" [routerLink]="['/projects', projectName, 'open-issues']">
-              View open issues →
-            </a>
-          </section>
+        <app-project-review-status [projectName]="projectName" [summary]="project()?.reviewSummary" />
 
-          @if (reviewRows().length > 0) {
-            <section aria-label="Review status" class="ws-panel" data-testid="workspace-review">
-              <h2 class="ws-panel-title">Review status</h2>
-              <p class="ws-count-line" data-testid="workspace-review-totals">
-                {{ reviewTotals().approved }} approved, {{ reviewTotals().inReview }} in review,
-                {{ reviewTotals().draft }} draft{{ reviewTotals().changed > 0 ? '; ' + reviewTotals().changed + ' changed since approval' : '' }}.
-              </p>
-              <ul class="ws-review-rows">
-                @for (r of reviewRows(); track r.key) {
-                  <li [attr.data-testid]="'workspace-review-' + r.key">
-                    <a [routerLink]="['/projects', projectName, r.segment]">{{ r.label }}</a>:
-                    {{ r.approved }} approved, {{ r.inReview }} in review, {{ r.draft }} draft
-                    @if (r.changed > 0) {
-                      · <a [routerLink]="['/projects', projectName, r.segment]" [queryParams]="{ review: 'Changed' }"
-                           class="ws-review-changed">{{ r.changed }} changed</a>
+        <app-project-coverage [projectName]="projectName" />
+
+        <section class="ws-section" aria-labelledby="artifacts-title">
+          <h2 id="artifacts-title" class="rq-heading">Artifacts</h2>
+          <ul class="rq-panel cell-grid artifact-grid rq-plain-list" data-testid="workspace-artifacts">
+            @for (c of counts(); track c.segment) {
+              <li>
+                <a class="cell artifact-link rq-row rq-gap-3 rq-focus-inset" [routerLink]="['/projects', projectName, c.segment]"
+                   [attr.data-testid]="'count-' + c.segment">
+                  <i class="cell-icon" [class]="c.icon" aria-hidden="true"></i>
+                  <span class="cell-label">{{ c.label }}</span>
+                  <span class="artifact-count">{{ c.count }}</span>
+                  <i class="pi pi-chevron-right cell-chevron" aria-hidden="true"></i>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="ws-section" aria-labelledby="tools-title">
+          <h2 id="tools-title" class="rq-heading">Project tools</h2>
+          <app-submit-error [message]="exportError()" testid="project-export-error"
+                            [retryable]="true" (retry)="onExport()" />
+          <ul class="rq-panel cell-grid tool-grid rq-plain-list" data-testid="workspace-tools">
+            @for (t of tools; track t.testid) {
+              <li>
+                @if (t.segment) {
+                  <a class="cell rq-row rq-gap-3 rq-focus-inset" [routerLink]="['/projects', projectName, t.segment]" [queryParams]="t.queryParams"
+                     [attr.data-testid]="t.testid">
+                    <i class="cell-icon" [class]="t.icon" aria-hidden="true"></i>
+                    <span class="cell-label"><span class="tool-name rq-item-name">{{ t.label }}</span>
+                      <span class="tool-hint rq-helper">{{ t.hint }}</span></span>
+                    <i class="pi pi-chevron-right cell-chevron" aria-hidden="true"></i>
+                  </a>
+                } @else if (t.panel) {
+                  <button type="button" class="cell rq-row rq-gap-3 rq-focus-inset" [attr.data-testid]="t.testid"
+                          [attr.aria-expanded]="isOpen(t.panel)"
+                          [attr.aria-controls]="isMounted(t.panel) ? 'tool-panel-' + t.panel : null"
+                          (click)="toggleTool(t.panel)">
+                    <i class="cell-icon" [class]="t.icon" aria-hidden="true"></i>
+                    <span class="cell-label"><span class="tool-name rq-item-name">{{ t.label }}</span>
+                      <span class="tool-hint rq-helper">{{ t.hint }}</span></span>
+                    <i class="pi cell-chevron" [class.pi-chevron-down]="!isOpen(t.panel)"
+                       [class.pi-chevron-up]="isOpen(t.panel)" aria-hidden="true"></i>
+                  </button>
+                } @else {
+                  <button type="button" class="cell rq-row rq-gap-3 rq-focus-inset" [attr.data-testid]="t.testid"
+                          [attr.aria-disabled]="exporting()" (click)="onExport()">
+                    <i class="cell-icon" [class]="exporting() ? 'pi pi-spinner pi-spin' : t.icon" aria-hidden="true"></i>
+                    <span class="cell-label"><span class="tool-name rq-item-name">{{ t.label }}</span>
+                      <span class="tool-hint rq-helper">{{ exporting() ? 'Preparing the download…' : t.hint }}</span></span>
+                  </button>
+                }
+              </li>
+              <!-- A panel is created when its entry is first opened, and then only hidden, so closing one
+                   keeps what was typed or reported in it. -->
+              @if (t.panel && isMounted(t.panel)) {
+                <li class="tool-panel" [id]="'tool-panel-' + t.panel" [hidden]="!isOpen(t.panel)">
+                  @switch (t.panel) {
+                    @case ('annotations') {
+                      @if (project()?.id; as id) {
+                        <!-- #516: notes and issues on the project itself, such as a domain's questions
+                             (#515): each answer's Choose adds what it brings. -->
+                        <section data-testid="workspace-project-annotations" id="annotations"
+                                 aria-label="Notes and issues on the project">
+                          <app-annotations-section #projectAnnotations [projectName]="projectName"
+                                                   entityType="Project" [entityId]="id"
+                                                   (resolved)="refreshAfterDomain()" />
+                        </section>
+                      }
                     }
-                  </li>
-                }
-              </ul>
-            </section>
-          }
-
-          <section aria-label="Next actions" class="ws-panel" data-testid="workspace-next-actions">
-            <h2 class="ws-panel-title">Next actions</h2>
-            @if (nextActions().length === 0) {
-              <p class="ws-empty">You're all set — nothing needs attention.</p>
-            } @else {
-              <ul class="ws-actions">
-                @for (a of nextActions(); track a.label) {
-                  <li><a [routerLink]="a.link">{{ a.label }}</a></li>
-                }
-              </ul>
+                  }
+                </li>
+              }
             }
-          </section>
-
-          <app-project-assistants-panel [projectName]="projectName" [canEdit]="canEditProject()"
-                                        [canAnalyze]="canAnalyze()"
-                                        [canManageDefinitions]="canManageDefinitions()" />
-
-          <app-project-domains-panel [projectName]="projectName" [canEdit]="canAnalyze()"
-                                     (changed)="refreshAfterDomain()" />
-
-          @if (project()?.id; as id) {
-            <app-project-corpus-panel [projectName]="projectName" [projectId]="id"
-                                      [canAnalyze]="canAnalyze()" />
-          }
-        </div>
-
-        <app-project-references [projectName]="projectName" />
-
-        @if (project()?.id; as id) {
-          <!-- #516: notes and issues on the project itself, such as a domain's questions (#515):
-               each answer's Choose adds what it brings. -->
-          <section class="ws-project-annotations" data-testid="workspace-project-annotations"
-                   id="annotations" aria-label="Notes and issues on the project">
-            <app-annotations-section #projectAnnotations [projectName]="projectName"
-                                     entityType="Project" [entityId]="id"
-                                     (resolved)="refreshAfterDomain()" />
-          </section>
-        }
+          </ul>
+        </section>
       }
     </div>
 
@@ -216,52 +265,53 @@ interface NextAction {
   `,
   styles: [`
     :host { display: block; }
-    .ws-project-annotations { margin-top: var(--rq-space-6); }
+    p { margin: 0; }
     .ws-header {
-      display: flex; align-items: flex-start; justify-content: space-between;
-      gap: var(--rq-space-4); margin-bottom: var(--rq-space-6);
+      align-items: flex-start;
+      gap: var(--rq-space-3) var(--rq-space-6); margin-bottom: var(--rq-space-6);
     }
-    .ws-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--rq-space-2); }
-    .ws-search { flex: 1 1 16rem; min-width: 12rem; }
+    .ws-heading { flex: 1 1 16rem; }
+    .ws-description { margin-top: var(--rq-space-2); white-space: pre-line; }
+    .ws-header-side { align-items: flex-end;
+      margin-left: auto; }
     /* #519: a link styled as a button; without this it kept the link underline, unlike the
        Delete button beside it. */
-    .ws-header-actions a.p-button { text-decoration: none; gap: var(--rq-space-2); }
-    .count-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-      gap: var(--rq-space-4); margin-bottom: var(--rq-space-6);
+
+    .ws-section { margin-bottom: var(--rq-space-6); }
+    .ws-section > .rq-heading { margin-bottom: var(--rq-space-3); }
+
+    .attention-row { gap: var(--rq-space-2) var(--rq-space-3);
+      padding: var(--rq-space-3) var(--rq-space-4); }
+    .attention-row + .attention-row { border-top: 1px solid var(--rq-card-border); }
+    .attention-icon { display: inline-flex; align-items: center; justify-content: center; flex: none;
+      width: 2.25rem; height: 2.25rem; border-radius: var(--rq-radius-md); }
+    .tone-warning { background: var(--rq-tag-warning-bg); color: var(--rq-tag-warning-fg); }
+    .tone-info { background: var(--rq-tag-info-bg); color: var(--rq-tag-info-fg); }
+    .attention-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+
+    /* Cells share their borders: each draws its right and bottom one, and the card cuts off the outermost. */
+    .cell-grid { display: grid; }
+    .artifact-grid { grid-template-columns: repeat(auto-fill, minmax(max(13rem, 33%), 1fr)); }
+    .tool-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(19rem, 50%)), 1fr));
+      grid-auto-flow: dense; }
+    .cell-grid > li { min-width: 0; margin: 0 -1px -1px 0; border: solid var(--rq-card-border);
+      border-width: 0 1px 1px 0; }
+    .cell { box-sizing: border-box;
+      width: 100%; height: 100%; min-height: 2.75rem; padding: var(--rq-space-2) var(--rq-space-4); border: 0;
+      background: none; font: inherit; text-align: left; text-decoration: none; color: var(--p-text-color);
+      cursor: pointer; }
+    .cell:hover { background: var(--rq-tint-bg); }
+    .cell-icon { flex: none; color: var(--rq-text-muted-color); }
+    .cell-label { flex: 1 1 auto; min-width: 0; }
+    .cell-chevron { flex: none; font-size: var(--rq-icon-xs); color: var(--rq-text-muted-color); }
+    .artifact-count { font-weight: var(--rq-font-weight-semibold); }
+    .tool-name, .tool-hint { display: block; }
+    /* An open panel takes the whole row under its entry; dense flow keeps the entry beside it in place. */
+    .cell-grid > .tool-panel { grid-column: 1 / -1; padding: var(--rq-space-4); background: var(--rq-canvas-bg); }
+
+    @media (max-width: 40rem) {
+      .ws-header-side { align-items: stretch; flex: 1 1 100%; }
     }
-    .count-card {
-      display: flex; flex-direction: column; align-items: flex-start; gap: var(--rq-space-1);
-      padding: var(--rq-card-pad);
-      background: var(--rq-card-bg); border: 1px solid var(--rq-card-border);
-      border-radius: var(--rq-card-radius); box-shadow: var(--rq-card-shadow);
-      text-decoration: none; color: var(--p-text-color); transition: border-color 0.12s;
-    }
-    .count-card:hover { border-color: var(--p-primary-color); }
-    .count-icon { color: var(--p-primary-color); font-size: 1.1rem; }
-    .count-value { font-size: var(--rq-font-size-xl); font-weight: var(--rq-font-weight-bold); }
-    .count-label { color: var(--p-text-secondary-color); font-size: var(--rq-font-size-sm); }
-    .ws-columns {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-      gap: var(--rq-space-4);
-    }
-    .ws-panel {
-      padding: var(--rq-card-pad); background: var(--rq-card-bg);
-      border: 1px solid var(--rq-card-border); border-radius: var(--rq-card-radius);
-      box-shadow: var(--rq-card-shadow);
-    }
-    .ws-panel-head { display: flex; align-items: center; gap: var(--rq-space-2); }
-    .ws-panel-title { margin: 0 0 var(--rq-space-2); font-size: var(--rq-font-size-lg); }
-    .ws-empty, .ws-count-line { color: var(--p-text-secondary-color); margin: 0 0 var(--rq-space-2); }
-    .ws-actions { margin: 0; padding-left: var(--rq-space-4); display: flex; flex-direction: column; gap: var(--rq-space-1); }
-    .ws-review-rows { margin: 0 0 var(--rq-space-2); padding-left: var(--rq-space-4);
-      font-size: var(--rq-font-size-sm); }
-    .ws-review-changed { color: var(--rq-tag-warning-fg); }
-    .ws-panel-link { text-decoration: none; color: var(--p-primary-color); font-size: var(--rq-font-size-sm); }
-    .ws-loading { color: var(--p-text-secondary-color); }
-    .ws-import-banner { display: flex; align-items: center; gap: var(--rq-space-2); margin: 0 0 var(--rq-space-3);
-      padding: var(--rq-space-2) var(--rq-space-3); border: 1px solid var(--rq-tag-info-border, var(--p-content-border-color));
-      border-radius: var(--p-border-radius-md); background: var(--p-content-background); }
   `]
 })
 export class ProjectWorkspaceComponent implements OnInit {
@@ -270,65 +320,35 @@ export class ProjectWorkspaceComponent implements OnInit {
   readonly project = signal<ProjectDto | null>(null);
   readonly openIssueCount = signal(0);
   readonly mustResolveCount = signal(0);
+  /** The open issues couldn't be read, so their count isn't known; it is not zero. */
+  readonly openIssuesFailed = signal(false);
   // #276: derived from the service signal rather than set once after the load. The defensive
   // property of the old loadCanDelete() survives for free — if the permission fetch fails,
   // _permissions() stays null and this reads false, hiding the action rather than blanking the
   // workspace.
   readonly canDelete = computed(() => this.permissionService.canDelete('Project'));
-  // #268: the Assistants panel. Switching an assistant is a project edit; re-running analysis
-  // writes issues, so it needs Annotation[Edit]. Both read false until permissions load.
+  // Reads false until permissions load.
   readonly canEditProject = computed(() => this.permissionService.canEdit('Project'));
-  readonly canAnalyze = computed(() => this.permissionService.canEdit('Annotation'));
-  // #264: authoring the project's AI definitions
-  readonly canManageDefinitions = computed(() =>
-    this.permissionService.canEdit('AssistantDefinition'));
   readonly deleteTarget = signal<DeleteProjectTarget | null>(null);
   readonly deleteVisible = signal(false);
+  readonly exporting = signal(false);
+  readonly exportError = signal<string | null>(null);
+  readonly tools = PROJECT_TOOLS;
   projectName = '';
 
   private readonly destroyRef = inject(DestroyRef);
 
-  /** #501: the review counts per type, in the counts' order, each linking to its list. */
-  readonly reviewRows = computed(() => {
-    const summary = this.project()?.reviewSummary;
-    if (!summary) return [];
-    const where: Record<string, { label: string; segment: string; key?: string }> = {
-      Goal: { label: 'Goals', segment: 'goals' },
-      Story: { label: 'Stories', segment: 'stories' },
-      Actor: { label: 'Actors', segment: 'actors' },
-      Scenario: { label: 'Scenarios', segment: 'scenarios' },
-      UseCase: { label: 'Use cases', segment: 'use-cases' },
-      GlossaryTerm: { label: 'Glossary', segment: 'terms' },
-      // #584: both live on the Model page.
-      SolutionElement: { label: 'Solution elements', segment: 'model', key: 'model-elements' },
-      ModelRelationship: { label: 'Relationships', segment: 'model', key: 'model-relationships' },
-    };
-    const order = ['Goal', 'Story', 'Actor', 'Scenario', 'UseCase', 'GlossaryTerm', 'SolutionElement',
-      'ModelRelationship'];
-    return [...summary.types]
-      .filter(t => where[t.entityType] && t.draft + t.inReview + t.approved > 0)
-      .sort((a, b) => order.indexOf(a.entityType) - order.indexOf(b.entityType))
-      .map(t => ({ ...where[t.entityType], key: where[t.entityType].key ?? where[t.entityType].segment,
-                   draft: t.draft, inReview: t.inReview,
-                   approved: t.approved, changed: t.changedSinceApproval }));
-  });
-
-  readonly reviewTotals = computed(() => this.reviewRows().reduce(
-    (sum, r) => ({ draft: sum.draft + r.draft, inReview: sum.inReview + r.inReview,
-                   approved: sum.approved + r.approved, changed: sum.changed + r.changed }),
-    { draft: 0, inReview: 0, approved: 0, changed: 0 }));
-
-  readonly counts = computed<CountCard[]>(() => {
+  readonly counts = computed<CountLink[]>(() => {
     const p = this.project();
     if (!p) return [];
     return [
-      { label: 'Stakeholders', segment: 'stakeholders', count: p.stakeholderCount, icon: 'pi pi-users' },
       { label: 'Goals', segment: 'goals', count: p.goalCount, icon: 'pi pi-flag' },
       { label: 'Stories', segment: 'stories', count: p.storyCount, icon: 'pi pi-book' },
+      { label: 'Use cases', segment: 'use-cases', count: p.useCaseCount, icon: 'pi pi-sitemap' },
+      { label: 'Stakeholders', segment: 'stakeholders', count: p.stakeholderCount, icon: 'pi pi-users' },
       { label: 'Actors', segment: 'actors', count: p.actorCount, icon: 'pi pi-user' },
       { label: 'Scenarios', segment: 'scenarios', count: p.scenarioCount, icon: 'pi pi-list-check' },
       { label: 'Steps', segment: 'steps', count: p.stepCount, icon: 'pi pi-step-forward' },
-      { label: 'Use cases', segment: 'use-cases', count: p.useCaseCount, icon: 'pi pi-sitemap' },
       { label: 'Model', segment: 'model', icon: 'pi pi-share-alt',
         count: (p.solutionElementCount ?? 0) + (p.modelRelationshipCount ?? 0) },
       { label: 'Glossary', segment: 'terms', count: p.glossaryTermCount, icon: 'pi pi-list' },
@@ -337,24 +357,47 @@ export class ProjectWorkspaceComponent implements OnInit {
     ];
   });
 
-  readonly nextActions = computed<NextAction[]>(() => {
+  /** #615: open issues, then the imports waiting on the user (#609), then what a new project lacks. */
+  readonly attention = computed<AttentionRow[]>(() => {
     const p = this.project();
     if (!p) return [];
-    const actions: NextAction[] = [];
-    if (this.mustResolveCount() > 0) {
-      actions.push({
-        label: `Resolve ${this.mustResolveCount()} blocking issue${this.mustResolveCount() === 1 ? '' : 's'}`,
-        link: ['/projects', this.projectName, 'open-issues'],
-      });
+    const rows: AttentionRow[] = [];
+    const issuesLink = { link: ['/projects', this.projectName, 'open-issues'], linkLabel: 'View open issues',
+      key: 'issues', icon: 'pi pi-exclamation-circle', testid: 'workspace-open-issues' };
+    const open = this.openIssueCount();
+    const blocking = this.mustResolveCount();
+    if (this.openIssuesFailed()) {
+      rows.push({ ...issuesLink, tone: 'warning', title: "Open issues couldn't be counted",
+        detail: 'The list may still open.' });
+    } else if (blocking > 0) {
+      // #622: straight to the ones that block, not to every open issue.
+      rows.push({ ...issuesLink, queryParams: { scope: 'required' }, linkLabel: 'View blocking issues',
+        tone: 'warning', title: plural(blocking, 'blocking issue'),
+        detail: `${plural(open, 'open issue')} across the project` });
+    } else if (open > 0) {
+      rows.push({ ...issuesLink, tone: 'info', title: plural(open, 'open issue'), detail: 'None is blocking.' });
     }
+    this.imports()
+      .filter(waitsOnUser)
+      .forEach(s => rows.push({ ...importAttention(s), key: `import-${s.id}`, icon: 'pi pi-file-import', tone: 'info',
+        link: ['/projects', this.projectName, 'imports', s.id], testid: 'workspace-import-row' }));
     if (p.goalCount === 0) {
-      actions.push({ label: 'Add your first goal', link: ['/projects', this.projectName, 'goals'] });
+      rows.push({ key: 'first-goal', icon: 'pi pi-flag', tone: 'info', title: 'Add your first goal',
+        detail: 'Goals say what the project is for.', link: ['/projects', this.projectName, 'goals'],
+        linkLabel: 'Go to goals', testid: 'workspace-first-goal' });
     }
     if (p.stakeholderCount === 0) {
-      actions.push({ label: 'Add a stakeholder', link: ['/projects', this.projectName, 'stakeholders'] });
+      rows.push({ key: 'first-stakeholder', icon: 'pi pi-users', tone: 'info', title: 'Add a stakeholder',
+        detail: 'Stakeholders are the people the goals belong to.',
+        link: ['/projects', this.projectName, 'stakeholders'],
+        linkLabel: 'Go to stakeholders', testid: 'workspace-first-stakeholder' });
     }
-    return actions;
+    return rows;
   });
+
+  /** The tool panels created so far, and the ones showing. */
+  private readonly mountedPanels = signal<ReadonlySet<ToolPanel>>(new Set());
+  private readonly openPanels = signal<ReadonlySet<ToolPanel>>(new Set());
 
   constructor(
     private readonly route: ActivatedRoute,
@@ -370,30 +413,79 @@ export class ProjectWorkspaceComponent implements OnInit {
   ngOnInit(): void {
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.projectName = params.get('name') ?? '';
+      this.mountedPanels.set(new Set());
+      this.openPanels.set(new Set());
+      this.exportError.set(null);
       void this.load();
     });
   }
 
   async load(): Promise<void> {
     if (!this.projectName) return;
+    const name = this.projectName;
     this.loading.set(true);
+    this.project.set(null);
     this.errorMessage.set(null);
+    void this.loadImports(); // on its own, so it doesn't hold up the page
     try {
       const [project, issues] = await Promise.all([
-        this.projectService.getProject(this.projectName),
-        this.loadOpenIssues(),
+        this.projectService.getProject(name),
+        this.loadOpenIssues(name),
         this.ensurePermissionsLoaded(),
       ]);
+      if (name !== this.projectName) return; // another project was opened meanwhile
       this.project.set(project);
-      this.openIssueCount.set(issues.length);
-      this.mustResolveCount.set(issues.filter(i => i.mustBeResolved).length);
+      this.setOpenIssues(issues);
     } catch {
+      if (name !== this.projectName) return;
       this.errorMessage.set('Failed to load the project workspace.');
-    } finally {
-      this.loading.set(false);
     }
-    void this.loadImports();
-    this.scrollToFragment();
+    this.loading.set(false);
+    if (this.route.snapshot?.fragment === PROJECT_ANNOTATIONS_FRAGMENT) {
+      this.openTool('annotations');
+      this.scrollToFragment();
+    }
+  }
+
+  isOpen(panel: ToolPanel): boolean {
+    return this.openPanels().has(panel);
+  }
+
+  isMounted(panel: ToolPanel): boolean {
+    return this.mountedPanels().has(panel);
+  }
+
+  openTool(panel: ToolPanel): void {
+    this.mountedPanels.update(panels => new Set(panels).add(panel));
+    this.openPanels.update(panels => new Set(panels).add(panel));
+  }
+
+  toggleTool(panel: ToolPanel): void {
+    if (!this.isOpen(panel)) {
+      this.openTool(panel);
+      return;
+    }
+    this.openPanels.update(panels => new Set([...panels].filter(p => p !== panel)));
+  }
+
+  /**
+   * Downloads the project's XML. Through HttpClient, so the request carries the token: opening the
+   * export's URL would be an unauthenticated navigation, refused with a 401.
+   */
+  async onExport(): Promise<void> {
+    if (this.exporting()) return;
+    const name = this.projectName;
+    this.exporting.set(true);
+    this.exportError.set(null);
+    try {
+      saveProjectXml(await this.projectService.downloadProjectXml(name), name);
+    } catch (err) {
+      if (name === this.projectName) {
+        this.exportError.set(`Export failed: ${err instanceof Error ? err.message : 'Failed to export project'}`);
+      }
+    } finally {
+      this.exporting.set(false);
+    }
   }
 
   /**
@@ -401,7 +493,6 @@ export class ProjectWorkspaceComponent implements OnInit {
    * router's anchor scrolling scrolls the window, which doesn't scroll here: main-content does.
    */
   private scrollToFragment(): void {
-    if (this.route.snapshot?.fragment !== PROJECT_ANNOTATIONS_FRAGMENT) return;
     // #614: the section renders after the load, a frame or more later; look for it until it's
     // there (about 2 s at most), then scroll to it.
     const host = this.host.nativeElement as HTMLElement;
@@ -443,38 +534,48 @@ export class ProjectWorkspaceComponent implements OnInit {
     this.destroyRef.onDestroy(stop);
   }
 
-  /** #609: the imports waiting on the user: ready to review, or with accepted candidates not applied. */
+  /** The project's import sessions; {@link attention} picks the ones waiting on the user (#609). */
   readonly imports = signal<ImportSessionDto[]>([]);
-  readonly importBanners = computed(() => this.imports()
-    .filter(s => s.status === 'READY' && (changedPending(s) > 0 || changedAccepted(s) > 0))
-    .map(s => ({ id: s.id, text: importBannerText(s) })));
+  /** False until the imports are in, or have failed, so "nothing needs your attention" isn't said early. */
+  readonly importsLoaded = signal(false);
 
   private async loadImports(): Promise<void> {
+    const name = this.projectName;
+    this.imports.set([]);
+    this.importsLoaded.set(false);
+    let sessions: ImportSessionDto[] = [];
     try {
-      const list = await this.injector.get(DocumentImportService).list(this.projectName);
-      this.imports.set(Array.isArray(list) ? list : []);
+      const list = await this.injector.get(DocumentImportService).list(name);
+      if (Array.isArray(list)) sessions = list;
     } catch {
-      this.imports.set([]);
+      // none to show
     }
+    if (name !== this.projectName) return;
+    this.imports.set(sessions);
+    this.importsLoaded.set(true);
   }
+
+  private readonly projectCoverage = viewChild(ProjectCoverageComponent);
 
   /** #516: the project's own notes and issues, reloaded when a domain adds questions. */
   private readonly projectAnnotations = viewChild<AnnotationsSectionComponent>('projectAnnotations');
 
   /**
-   * #516: a domain was added: its entities change the counts and its questions are open issues.
-   * Quietly, so the panels (and the domains panel's message) stay where they are.
+   * #516: a domain's question was answered: what the answer adds changes the counts and the coverage,
+   * and its follow-up questions are open issues. Quietly, so the panels stay where they are.
    */
   async refreshAfterDomain(): Promise<void> {
+    const name = this.projectName;
     this.projectAnnotations()?.reload();
+    void this.projectCoverage()?.load(true);
     try {
       const [project, issues] = await Promise.all([
-        this.projectService.getProject(this.projectName),
-        this.loadOpenIssues(),
+        this.projectService.getProject(name),
+        this.loadOpenIssues(name),
       ]);
+      if (name !== this.projectName) return;
       this.project.set(project);
-      this.openIssueCount.set(issues.length);
-      this.mustResolveCount.set(issues.filter(i => i.mustBeResolved).length);
+      this.setOpenIssues(issues);
     } catch {
       // the next load shows them
     }
@@ -505,17 +606,26 @@ export class ProjectWorkspaceComponent implements OnInit {
     }
   }
 
-  private async loadOpenIssues(): Promise<{ mustBeResolved: boolean }[]> {
+  /** The open issues, or null when they can't be read: a secondary panel, so the page still shows. */
+  private async loadOpenIssues(name: string): Promise<{ mustBeResolved: boolean }[] | null> {
     try {
       return await firstValueFrom(
-        this.http.get<{ mustBeResolved: boolean }[]>(projectApiUrl(this.projectName, 'open-issues')),
+        this.http.get<{ mustBeResolved: boolean }[]>(projectApiUrl(name, 'open-issues')),
       );
     } catch {
-      // Open issues are a secondary panel; a failure there shouldn't blank the
-      // whole workspace. Treat as none and let the counts still render.
-      return [];
+      return null;
     }
   }
+
+  private setOpenIssues(issues: { mustBeResolved: boolean }[] | null): void {
+    this.openIssuesFailed.set(issues === null);
+    this.openIssueCount.set(issues?.length ?? 0);
+    this.mustResolveCount.set(issues?.filter(i => i.mustBeResolved).length ?? 0);
+  }
+}
+
+function plural(n: number, one: string): string {
+  return `${n} ${one}${n === 1 ? '' : 's'}`;
 }
 
 /** #614: how often, and how long, the overview looks for its annotations section to scroll to. */
@@ -524,25 +634,25 @@ const SCROLL_RETRY_MS = 50;
 /** #614 (rc4): how long the overview keeps the annotations in view while the panels above them load. */
 const SCROLL_HOLD_MS = 3000;
 
-/** #614: pending candidates that would change something; an unchanged one waits on nothing. */
-export function changedPending(s: ImportSessionDto): number {
-  return Math.max(0, s.pending - (s.unchangedPending ?? 0));
+/** #609, #619: whether an import has candidates to review or apply, or some an apply left to resolve. */
+function waitsOnUser(s: ImportSessionDto): boolean {
+  const { toReview, toApply, toResolve } = importWork(s);
+  return (s.status === 'READY' || s.status === 'APPLIED') && toReview + toApply + toResolve > 0;
 }
 
-/** #614: accepted candidates, not applied yet, that would change something. */
-export function changedAccepted(s: ImportSessionDto): number {
-  return Math.max(0, s.accepted - (s.unchangedAccepted ?? 0));
-}
-
-/** #609: what an import waiting on the user says on the overview. */
-export function importBannerText(s: ImportSessionDto): string {
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const accepted = changedAccepted(s);
-  if (accepted > 0) {
-    return `${plural(accepted, 'accepted candidate', 'accepted candidates')} from "${s.sourceTitle}"`
-      + ` ${accepted === 1 ? "isn't" : "aren't"} applied yet.`;
+/** #609: what an import waiting on the user says on the overview: to review, to apply, or (#619) to resolve. */
+export function importAttention(s: ImportSessionDto):
+    Pick<AttentionRow, 'title' | 'detail' | 'linkLabel' | 'linkAbout'> {
+  const subject = s.mode === 'PROPOSE' ? 'Draft from your idea' : s.mode === 'MODEL' ? 'Proposed model' : 'Import';
+  const { toReview, toApply, toResolve } = importWork(s);
+  if (toApply > 0) {
+    return { title: `${subject} not applied yet`, linkLabel: 'Apply import', linkAbout: s.sourceTitle,
+      detail: `${s.sourceTitle} · ${plural(toApply, 'included candidate')} to apply` };
   }
-  const what = s.mode === 'PROPOSE' ? 'A draft from your idea' : s.mode === 'MODEL' ? 'A proposed model'
-    : `An import of "${s.sourceTitle}"`;
-  return `${what} is ready to review: ${plural(changedPending(s), 'candidate', 'candidates')}.`;
+  if (toReview === 0 && toResolve > 0) {
+    return { title: `${subject} partly applied`, linkLabel: 'Resolve import', linkAbout: s.sourceTitle,
+      detail: `${s.sourceTitle} · ${plural(toResolve, 'candidate')} to resolve` };
+  }
+  return { title: `${subject} ready to review`, linkLabel: 'Review import', linkAbout: s.sourceTitle,
+    detail: `${s.sourceTitle} · ${plural(toReview, 'candidate')} pending` };
 }

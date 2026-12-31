@@ -1,5 +1,5 @@
 import { Page, expect } from '@playwright/test';
-import { BaseListPage } from './BaseListPage';
+import { BaseListPage, listUrl } from './BaseListPage';
 import { completeCreateWizard } from './wizard';
 
 export class UseCaseListPage extends BaseListPage {
@@ -12,11 +12,13 @@ export class UseCaseListPage extends BaseListPage {
   }
 
   async clickNewUseCase(): Promise<void> {
-    await this.clickNewButton('New Use Case', '**/use-cases/new');
+    await this.clickNewButton('New use case', '**/use-cases/new');
   }
 
   async clickUseCase(name: string): Promise<void> {
-    await this.clickTableRow(name, /\/use-cases\/\d+/);
+    // #625: it opens to be read, so there is no form to wait for.
+    await this.openTableRow(name, /\/use-cases\/[A-Z]{2}-\w{6}/);
+    await expect(this.page.getByTestId('use-case-reader')).toBeVisible();
   }
 
   async expectUseCaseInTable(name: string): Promise<void> {
@@ -41,6 +43,17 @@ export class UseCaseEditorPage {
 
   private tableRows(testId: string, name: string) {
     return this.page.getByTestId(testId).filter({ hasText: name });
+  }
+
+  /** #625: a saved use case opens to be read; its form is behind Edit use case. */
+  async edit(): Promise<void> {
+    await this.page.getByTestId('use-case-edit').click();
+    await expect(this.page.getByTestId('use-case-edit-form')).toBeVisible();
+  }
+
+  async openTab(tab: 'scenarios' | 'traceability' | 'actors' | 'notes'): Promise<void> {
+    await this.page.getByTestId(`use-case-editor-tab-${tab}`).click();
+    await expect(this.page.getByTestId(`use-case-editor-panel-${tab}`)).toBeVisible();
   }
 
   async fillName(name: string): Promise<void> {
@@ -77,7 +90,8 @@ export class UseCaseEditorPage {
       return;
     }
     await this.page.getByTestId('use-case-save').click();
-    await this.page.waitForLoadState('domcontentloaded');
+    // Back on the page once it is saved.
+    await expect(this.page.getByTestId('use-case-reader')).toBeVisible();
   }
 
   async copy(): Promise<void> {
@@ -103,14 +117,14 @@ export class UseCaseEditorPage {
 
   async navigateBack(projectName: string): Promise<void> {
     await this.page.getByTestId('use-case-back').click();
-    await this.page.waitForURL(`**/projects/${encodeURIComponent(projectName)}/use-cases`);
+    await this.page.waitForURL(listUrl(projectName, 'use-cases'));
   }
 
-  async expectNameValue(name: string): Promise<void> {
-    await expect(this.page.locator('#name')).toHaveValue(name);
+  async expectName(name: string): Promise<void> {
+    await expect(this.page.getByRole('heading', { level: 1 })).toHaveText(name);
   }
 
-  // ── Sub-table helpers (Goals, Stories, Additional Actors, Additional Scenarios) ──
+  // ── Linked items: goals and stories on Traceability, additional actors on Actors ──
 
   private async addViaSelector(
     buttonTestId: string,
@@ -179,7 +193,14 @@ export class UseCaseEditorPage {
   }
 
   async removeAdditionalScenario(scenarioName: string): Promise<void> {
-    await this.removeFromTable('use-case-scenario-row', 'use-case-remove-scenario', scenarioName, '/api/commands/RemoveScenarioFromUseCase');
+    await this.selectScenario(scenarioName);
+    const [response] = await Promise.all([
+      this.page.waitForResponse(r => r.url().includes('/api/commands/RemoveScenarioFromUseCase')),
+      this.page.getByTestId('use-case-remove-scenario').click(),
+    ]);
+    if (!response.ok()) {
+      throw new Error(`RemoveScenarioFromUseCase failed: ${response.status()} ${await response.text()}`);
+    }
   }
 
   async expectInTable(name: string): Promise<void> {
@@ -194,14 +215,33 @@ export class UseCaseEditorPage {
     ).toHaveCount(0);
   }
 
-  // ── Primary scenario helpers ──
+  // ── The scenario reader ──
 
-  async openPrimaryScenarioInEditor(): Promise<void> {
-    await this.page.getByTestId('use-case-open-primary-scenario').click();
-    await this.page.waitForURL(/\/scenarios\/\d+/);
+  scenarioItem(name: string) {
+    return this.page.getByTestId('use-case-scenario-item').filter({ hasText: name });
   }
 
-  async expectPrimaryScenarioName(name: string): Promise<void> {
-    await expect(this.page.getByTestId('use-case-primary-scenario-name')).toContainText(name);
+  async selectScenario(name: string): Promise<void> {
+    await this.scenarioItem(name).click();
+    await this.expectScenario(name);
+  }
+
+  /** The scenario shown beside the list. */
+  async expectScenario(name: string): Promise<void> {
+    await expect(this.page.getByTestId('use-case-scenario-name')).toHaveText(name);
+  }
+
+  async showAs(view: 'Steps' | 'Diagram'): Promise<void> {
+    await this.page.getByTestId('use-case-scenario-view').getByText(view, { exact: true }).click();
+  }
+
+  async editScenario(): Promise<void> {
+    await this.page.getByTestId('use-case-edit-scenario').click();
+    await this.page.waitForURL(/\/scenarios\/[A-Z]{2}-\w{6}/);
+  }
+
+  async editStep(name: string): Promise<void> {
+    await this.page.getByTestId('use-case-step').filter({ hasText: name }).getByTestId('use-case-edit-step').click();
+    await this.page.waitForURL(/\/scenarios\/[A-Z]{2}-\w{6}/);
   }
 }

@@ -19,12 +19,14 @@
  *
  */
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { DocumentImportComponent, acceptFor, fileTypes, ideaTitle } from './document-import';
+import { Router, provideRouter } from '@angular/router';
+import { DocumentImportComponent, sessionWaiting } from './document-import';
 import { DocumentImportService } from '../../core/document-import.service';
 import { PermissionService } from '../../core/permission.service';
+import { ProvenanceService } from '../../core/provenance.service';
 import { ImportAvailabilityDto, ImportSessionDto } from '../../models/document-import';
 import { expectNoAxeViolations } from '../../shared/testing/a11y';
+import { FakeListRoute } from '../../shared/testing/list-route';
 
 const AVAILABLE: ImportAvailabilityDto = { available: true, reason: null, maxUploadBytes: 10_485_760,
   maxTextChars: 200_000, mediaTypes: ['text/plain', 'text/markdown',
@@ -39,29 +41,60 @@ const SESSION: ImportSessionDto = {
 
 const flush = () => new Promise(r => setTimeout(r, 0));
 
-describe('DocumentImportComponent (#503)', () => {
+describe('DocumentImportComponent (#503, #619)', () => {
   let service: Record<string, ReturnType<typeof vi.fn>>;
-  let router: Router;
+  let getProjectSources: ReturnType<typeof vi.fn>;
+  let canEdit: ReturnType<typeof vi.fn>;
+  let navigate: ReturnType<FakeListRoute['follow']>;
+  let route: FakeListRoute;
 
-  async function open() {
+  async function open(query: Record<string, string> = {}) {
+    route = new FakeListRoute(query);
+    TestBed.configureTestingModule({
+      imports: [DocumentImportComponent],
+      providers: [
+        provideRouter([]),
+        route.provider,
+        { provide: DocumentImportService, useValue: service },
+        { provide: ProvenanceService, useValue: { getProjectSources } },
+        { provide: PermissionService, useValue: { canEdit, loadForProject: vi.fn().mockResolvedValue(undefined) } },
+      ],
+    });
+    navigate = route.follow(TestBed.inject(Router));
     const fixture = TestBed.createComponent(DocumentImportComponent);
-    router = TestBed.inject(Router);
-    vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    fixture.detectChanges();
-    await flush();
-    fixture.detectChanges();
-    return fixture;
+    const el = fixture.nativeElement as HTMLElement;
+    const settle = async () => {
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+      await flush();
+      fixture.detectChanges();
+    };
+    await settle();
+    const at = <T extends HTMLElement>(id: string) => el.querySelector<T>(`[data-testid="${id}"]`);
+    const all = (id: string) => [...el.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+    const click = async (id: string) => { at(id)!.click(); await settle(); };
+    const type = async (id: string, value: string) => {
+      const field = at<HTMLInputElement>(id)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const submit = async (id: string) => {
+      at<HTMLFormElement>(id)!.dispatchEvent(new Event('submit', { cancelable: true }));
+      await settle();
+    };
+    const stage = async (name: string, content = '# Library') => {
+      const file = new File([content], name);
+      fixture.componentInstance.stageFile(file);
+      await settle();
+      return file;
+    };
+    const value = (id: string) => at<HTMLInputElement>(id)!.value;
+    return { fixture, comp: fixture.componentInstance, el, at, all, click, type, submit, stage, value, settle };
   }
 
-  const el = (fixture: { nativeElement: HTMLElement }) => fixture.nativeElement as HTMLElement;
-  const q = (fixture: { nativeElement: HTMLElement }, testid: string) =>
-    el(fixture).querySelector(`[data-testid="${testid}"]`) as HTMLElement | null;
-
-  let route: { snapshot: { paramMap: ReturnType<typeof convertToParamMap>;
-    queryParamMap: ReturnType<typeof convertToParamMap> } };
-
   beforeEach(() => {
-    route = { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }), queryParamMap: convertToParamMap({}) } };
     service = {
       availability: vi.fn().mockResolvedValue(AVAILABLE),
       list: vi.fn().mockResolvedValue([SESSION]),
@@ -70,158 +103,317 @@ describe('DocumentImportComponent (#503)', () => {
       startIdea: vi.fn().mockResolvedValue({ success: true, entity: { ...SESSION, id: 11, status: 'EXTRACTING',
         mode: 'PROPOSE' } }),
     };
-    TestBed.configureTestingModule({
-      imports: [DocumentImportComponent],
-      providers: [
-        provideRouter([]),
-        { provide: ActivatedRoute, useValue: route },
-        { provide: DocumentImportService, useValue: service },
-        { provide: PermissionService, useValue: { canEdit: vi.fn().mockReturnValue(true),
-          loadForProject: vi.fn().mockResolvedValue(undefined) } },
-      ],
+    getProjectSources = vi.fn().mockResolvedValue({ sources: [], authority: [] });
+    canEdit = vi.fn().mockReturnValue(true);
+  });
+
+  describe('Continue a review', () => {
+    it('says what each import is waiting for and links to it, in the order the server gives', async () => {
+      service['list'].mockResolvedValue([
+        { ...SESSION, id: 1, sourceTitle: 'Both', mode: 'PROPOSE' },
+        { ...SESSION, id: 2, sourceTitle: 'Included', pending: 0, accepted: 2 },
+        { ...SESSION, id: 3, sourceTitle: 'Partly', status: 'APPLIED', pending: 0, accepted: 1, unresolved: 1 },
+        { ...SESSION, id: 4, sourceTitle: 'Broken', status: 'FAILED', mode: 'MODEL' },
+        { ...SESSION, id: 5, sourceTitle: 'Running', status: 'EXTRACTING' },
+      ]);
+      const { all, at } = await open();
+      const rows = all('import-session-row').map(r => r.querySelector('p')!.textContent!.replace(/\s+/g, ' ').trim());
+      expect(rows).toEqual(['Both · Idea draft · 2 to review · 1 to apply', 'Included · Document · 2 to apply',
+        'Partly · Document · 1 to resolve', 'Broken · Model · Failed', 'Running · Document · Extracting']);
+      const links = all('import-session-link') as HTMLAnchorElement[];
+      expect(links.map(a => a.textContent!.trim())).toEqual(['Resume review', 'Apply changes', 'Resume review',
+        'See what failed', 'See progress']);
+      expect(links[0].getAttribute('href')).toBe('/projects/proj1/imports/1');
+      expect(links[0].getAttribute('aria-label')).toBe('Resume review: Both');
+      expect(at('import-session-idea')).not.toBeNull();
+      expect(at('import-session-model')).not.toBeNull();
+      expect(at('import-settled')).toBeNull();
+    });
+
+    it('lists an import with nothing left to do apart from the ones waiting (#614)', async () => {
+      service['list'].mockResolvedValue([SESSION,
+        { ...SESSION, id: 8, sourceTitle: 'Same again', pending: 3, accepted: 0, unchangedPending: 3 }]);
+      const { at } = await open();
+      expect(at('import-waiting')!.textContent).not.toContain('Same again');
+      expect(at('import-settled')!.textContent).toContain('Same again');
+      expect(at('import-settled')!.querySelector('a')!.getAttribute('href')).toBe('/projects/proj1/imports/8');
+    });
+
+    it('dates the imports that share a title', async () => {
+      service['list'].mockResolvedValue([SESSION, { ...SESSION, id: 8 }, { ...SESSION, id: 9, sourceTitle: 'Other' }]);
+      const { all } = await open();
+      expect(all('import-session-row').map(r => r.textContent!.includes('2026'))).toEqual([true, true, false]);
+    });
+
+    it('says so when there is none, and offers a retry when they cannot be read', async () => {
+      service['list'].mockResolvedValue([]);
+      const none = await open();
+      expect(none.at('import-none')).not.toBeNull();
+      TestBed.resetTestingModule();
+      service['list'].mockRejectedValueOnce(new Error('offline'));
+      const failed = await open();
+      expect(failed.at('import-error')!.textContent).toContain('Failed to load the imports');
+      expect(failed.at('import-none')).toBeNull();
+      expect(failed.at('import-start-form')).not.toBeNull();
     });
   });
 
-  it('lists the imports in progress with their counts', async () => {
-    const fixture = await open();
-    expect(service['list']).toHaveBeenCalledWith('proj1');
-    const row = q(fixture, 'import-session-row')!;
-    expect(row.textContent).toContain('Tool library');
-    expect(row.textContent).toContain('Ready for review');
-    expect(row.textContent).toContain('3 candidates, 1 accepted, 2 to review');
-  });
-
-  it('starts from pasted text and opens the review', async () => {
-    const fixture = await open();
-    const comp = fixture.componentInstance;
-    comp.title = ' Tool library ';
-    comp.text = '# Library\nTools come back.';
-    await comp.startText();
-    expect(service['startText']).toHaveBeenCalledWith('proj1', 'Tool library', '# Library\nTools come back.');
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'imports', 9]);
-  });
-
-  it('starts from a file, with the title when given', async () => {
-    const fixture = await open();
-    const file = new File(['# Library'], 'library.md', { type: 'text/markdown' });
-    await fixture.componentInstance.startFile(file);
-    expect(service['startFile']).toHaveBeenCalledWith('proj1', file, '');
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'imports', 10]);
-  });
-
-  it('shows why a start was refused', async () => {
-    service['startText'].mockResolvedValue({ success: false, entity: null,
-      error: "This project doesn't allow sending its text to an external AI provider." });
-    const fixture = await open();
-    const comp = fixture.componentInstance;
-    comp.title = 'T';
-    comp.text = 'x';
-    await comp.startText();
-    fixture.detectChanges();
-    expect(q(fixture, 'import-start-error')!.textContent).toContain('external AI provider');
-    expect(router.navigate).not.toHaveBeenCalled();
-  });
-
-  it('says why imports are off and offers no form', async () => {
-    service['availability'].mockResolvedValue({ ...AVAILABLE, available: false,
-      reason: "AI is off on this server, so documents can't be imported." });
-    const fixture = await open();
-    expect(q(fixture, 'import-unavailable')!.textContent).toContain('AI is off');
-    expect(q(fixture, 'import-start-form')).toBeNull();
-  });
-
-  describe('#563 file types', () => {
-    it('accepts the types the server reads, by extension and media type, and lists them', async () => {
-      const fixture = await open();
-      const input = q(fixture, 'import-file') as HTMLInputElement;
-      expect(input.accept).toContain('.docx');
-      expect(input.accept).toContain('application/pdf');
-      expect(q(fixture, 'import-file-types')!.textContent).toContain('.txt, .md, .docx, .pdf');
-      expect(q(fixture, 'import-file-types')!.textContent).toContain('10 MB');
+  describe('the tabs', () => {
+    it('opens on a document, and on an idea for mode=idea', async () => {
+      const page = await open();
+      expect(page.at('import-mode-document')!.getAttribute('aria-selected')).toBe('true');
+      expect(page.at('import-start-form')).not.toBeNull();
+      expect(service['availability'].mock.calls).toEqual([['proj1', 'EXTRACT']]);
+      TestBed.resetTestingModule();
+      const idea = await open({ mode: 'idea' });
+      expect(idea.at('import-mode-idea')!.getAttribute('aria-selected')).toBe('true');
+      expect(idea.at('import-mode-document')!.getAttribute('aria-selected')).toBe('false');
+      expect(idea.at('idea-start-form')).not.toBeNull();
+      expect(idea.at('import-start-form')).toBeNull();
+      TestBed.resetTestingModule();
+      expect((await open({ mode: 'document' })).comp.mode()).toBe('EXTRACT');
     });
 
-    it('maps media types to extensions, ignoring unknown ones', () => {
-      expect(acceptFor(['text/markdown', 'application/x-other']))
-        .toBe('.md,.markdown,text/markdown,application/x-other');
-      expect(fileTypes(['application/pdf', 'application/x-other'])).toBe('.pdf');
-    });
-  });
-
-  describe('#511 drafting from an idea', () => {
-    afterEach(() => history.replaceState(null, ''));
-
-    it('switches to the idea form, asks for the proposal availability and drafts with the first line as title', async () => {
-      const fixture = await open();
-      const comp = fixture.componentInstance;
-      expect(q(fixture, 'import-mode-document')!.getAttribute('aria-pressed')).toBe('true');
-      (q(fixture, 'import-mode-idea') as HTMLButtonElement).click();
-      await flush();
-      fixture.detectChanges();
-      expect(service['availability']).toHaveBeenCalledWith('proj1', 'PROPOSE');
-      expect(q(fixture, 'idea-start-form')).not.toBeNull();
-      expect(q(fixture, 'import-mode-idea')!.getAttribute('aria-pressed')).toBe('true');
-      expect(q(fixture, 'import-start-form')).toBeNull();
-      expect(q(fixture, 'import-upload')).toBeNull();
-
-      comp.text = 'A neighborhood tool library\nMembers borrow tools.';
-      await comp.startIdea();
-      expect(service['startIdea']).toHaveBeenCalledWith('proj1', 'A neighborhood tool library',
-        'A neighborhood tool library\nMembers borrow tools.');
-      expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'imports', 11]);
+    it('keeps the selected tab, the form and the URL together, without a history entry', async () => {
+      const { click, at } = await open();
+      await click('import-mode-idea');
+      expect(route.query).toEqual({ mode: 'idea' });
+      expect(navigate.mock.calls.at(-1)![1]).toMatchObject({ replaceUrl: true, queryParamsHandling: 'merge' });
+      expect(at('import-mode-idea')!.getAttribute('aria-selected')).toBe('true');
+      expect(at('idea-start-form')).not.toBeNull();
+      await click('import-mode-document');
+      expect(route.query).toEqual({});
+      expect(at('import-start-form')).not.toBeNull();
     });
 
-    it('opens in idea mode with the idea and the reason the wizard handed over', async () => {
-      route.snapshot.queryParamMap = convertToParamMap({ mode: 'idea' });
-      history.replaceState({ idea: 'A tool library', error: 'The draft could not start.' }, '');
-      const fixture = await open();
-      expect(fixture.componentInstance.mode()).toBe('PROPOSE');
-      expect(fixture.componentInstance.text).toBe('A tool library');
-      expect(q(fixture, 'import-start-error')!.textContent).toContain('could not start');
+    it('follows the URL while it is open', async () => {
+      const { at, settle } = await open();
+      route.query = { mode: 'idea' };
+      await settle();
+      expect(at('import-mode-idea')!.getAttribute('aria-selected')).toBe('true');
+      expect(at('idea-start-form')).not.toBeNull();
     });
 
-    it('says why drafting is off for the idea mode only', async () => {
+    it('keeps the fields of each form apart', async () => {
+      const { click, type, stage, value, at } = await open();
+      await stage('policy.md');
+      await type('import-title', 'Borrowing policy');
+      await click('import-source-paste');
+      expect(value('import-title')).toBe('');
+      await type('import-title', 'Pasted');
+      await type('import-text', 'Tools come back.');
+      await click('import-mode-idea');
+      expect(value('idea-text')).toBe('');
+      expect(value('idea-title')).toBe('');
+      await type('idea-text', 'A tool library');
+      await click('import-mode-document');
+      expect([value('import-title'), value('import-text')]).toEqual(['Pasted', 'Tools come back.']);
+      await click('import-source-upload');
+      expect(value('import-title')).toBe('Borrowing policy');
+      expect(at('staged-file-name')!.textContent).toBe('policy.md');
+      await click('import-mode-idea');
+      expect(value('idea-text')).toBe('A tool library');
+    });
+
+    it('says why one mode is off in its own tab', async () => {
       service['availability'].mockImplementation((_: string, mode: string) => Promise.resolve(mode === 'PROPOSE'
         ? { ...AVAILABLE, available: false, reason: 'Drafting from an idea is switched off.' } : AVAILABLE));
-      const fixture = await open();
-      expect(q(fixture, 'import-start-form')).not.toBeNull();
-      fixture.componentInstance.setMode('PROPOSE');
-      await flush();
-      fixture.detectChanges();
-      expect(q(fixture, 'import-unavailable')!.textContent).toContain('switched off');
-      fixture.componentInstance.setMode('EXTRACT');
-      fixture.detectChanges();
-      expect(q(fixture, 'import-start-form')).not.toBeNull();
+      const { click, at } = await open();
+      expect(at('import-unavailable')).toBeNull();
+      await click('import-mode-idea');
+      expect(at('import-unavailable')!.textContent).toContain('switched off');
+      expect(at('idea-start-form')).toBeNull();
+      await click('import-mode-document');
+      expect(at('import-start-form')).not.toBeNull();
+      await click('import-mode-idea');
       expect(service['availability']).toHaveBeenCalledTimes(2);
     });
+  });
 
-    it('has no axe-core violations in either mode', async () => {
-      const fixture = await open();
-      await expectNoAxeViolations(el(fixture));
-      fixture.componentInstance.setMode('PROPOSE');
-      await flush();
-      fixture.detectChanges();
-      await expectNoAxeViolations(el(fixture));
+  describe('from a file', () => {
+    it('takes the types the server reads (#563)', async () => {
+      const { at } = await open();
+      expect(at<HTMLInputElement>('import-file')!.accept).toContain('.docx');
+      expect(at<HTMLInputElement>('import-file')!.accept).toContain('application/pdf');
+      expect(at('staged-file')!.textContent).toContain('.txt, .md, .docx, .pdf, up to 10 MB.');
+    });
+
+    it('sends nothing until Extract requirements, then the file with its title', async () => {
+      const { stage, submit, value, at } = await open();
+      const file = await stage('Borrowing policy.md');
+      expect(at('staged-file-name')!.textContent).toBe('Borrowing policy.md');
+      expect(value('import-title')).toBe('Borrowing policy');
+      expect(service['startFile']).not.toHaveBeenCalled();
+      await submit('import-start-form');
+      expect(service['startFile']).toHaveBeenCalledWith('proj1', file, 'Borrowing policy');
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'imports', 10]);
+    });
+
+    it('suggests a new title for another file unless one was typed', async () => {
+      const { stage, type, value, submit } = await open();
+      await stage('one.md');
+      await stage('two.md');
+      expect(value('import-title')).toBe('two');
+      await type('import-title', 'Policy');
+      await stage('three.md');
+      expect(value('import-title')).toBe('Policy');
+      await type('import-title', '');
+      expect(value('import-title')).toBe('');
+      const file = await stage('four.md');
+      expect(value('import-title')).toBe('four');
+      await type('import-title', ' ');
+      await submit('import-start-form');
+      expect(service['startFile']).toHaveBeenCalledWith('proj1', file, 'four');
+    });
+
+    it('keeps the title of a document imported under its whole file name, so a revision matches it', async () => {
+      const source = (system: string, externalId: string) => ({ source: { system, externalId } });
+      getProjectSources.mockResolvedValue({ sources: [source('document', 'library.md'), source('idea', 'plan.md')] });
+      const { stage, value } = await open();
+      await stage('library.md');
+      expect(value('import-title')).toBe('library.md');
+      await stage('plan.md');
+      expect(value('import-title')).toBe('plan');
+    });
+
+    it('suggests the name without its extension when the earlier documents cannot be read', async () => {
+      getProjectSources.mockRejectedValue(new Error('offline'));
+      const { stage, value } = await open();
+      await stage('library.md');
+      expect(value('import-title')).toBe('library');
+    });
+
+    it('refuses a file the server would, keeping the one chosen before', async () => {
+      const { stage, at } = await open();
+      await stage('policy.md');
+      await stage('deck.pptx');
+      expect(at('import-start-error')!.textContent).toContain("can't read this type of file");
+      expect(at('staged-file-name')!.textContent).toBe('policy.md');
+      await stage('empty.md', '');
+      expect(at('import-start-error')!.textContent).toContain('empty');
+      await stage('policy.pdf');
+      expect(at('import-start-error')).toBeNull();
+    });
+
+    it('asks for a file first', async () => {
+      const { submit, at } = await open();
+      await submit('import-start-form');
+      expect(at('import-start-error')!.textContent).toContain('Choose a file');
+      expect(service['startFile']).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('from pasted text', () => {
+    it('needs a title and the text, then opens the review', async () => {
+      const { click, type, submit, at } = await open();
+      await click('import-source-paste');
+      await submit('import-start-form');
+      expect(at('import-start-error')!.textContent).toContain('title');
+      await type('import-title', ' Tool library ');
+      await submit('import-start-form');
+      expect(at('import-start-error')!.textContent).toContain("Paste the document's text");
+      expect(service['startText']).not.toHaveBeenCalled();
+      await type('import-text', '# Library\nTools come back.');
+      await submit('import-start-form');
+      expect(service['startText']).toHaveBeenCalledWith('proj1', 'Tool library', '# Library\nTools come back.');
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'imports', 9]);
+    });
+
+    it('refuses text over the limit without sending it', async () => {
+      service['availability'].mockResolvedValue({ ...AVAILABLE, maxTextChars: 5 });
+      const { click, type, submit, at } = await open();
+      await click('import-source-paste');
+      await type('import-title', 'T');
+      await type('import-text', 'too long');
+      await submit('import-start-form');
+      expect(at('import-start-error')!.textContent).toContain('The limit is 5');
+      expect(service['startText']).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('from an idea (#511)', () => {
+    it('drafts it under its first line, or the title given', async () => {
+      const { type, submit } = await open({ mode: 'idea' });
+      const idea = 'A neighborhood tool library\nMembers borrow tools.';
+      await type('idea-text', idea);
+      await submit('idea-start-form');
+      expect(service['startIdea']).toHaveBeenCalledWith('proj1', 'A neighborhood tool library', idea);
+      expect(navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'imports', 11]);
+      await type('idea-title', 'Library');
+      await submit('idea-start-form');
+      expect(service['startIdea']).toHaveBeenLastCalledWith('proj1', 'Library', idea);
     });
 
     it('refuses an empty idea without calling the server', async () => {
-      const fixture = await open();
-      fixture.componentInstance.setMode('PROPOSE');
-      fixture.componentInstance.text = '  ';
-      await fixture.componentInstance.startIdea();
+      const { type, submit, at } = await open({ mode: 'idea' });
+      await type('idea-text', '  ');
+      await submit('idea-start-form');
+      expect(at('import-start-error')!.textContent).toContain('Describe the idea');
       expect(service['startIdea']).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.startError()).toContain('Describe the idea');
     });
+  });
 
-    it('marks an idea session in the list', async () => {
-      service['list'].mockResolvedValue([{ ...SESSION, mode: 'PROPOSE' }]);
-      const fixture = await open();
-      expect(q(fixture, 'import-session-idea')).not.toBeNull();
-    });
+  it('keeps every field when a start is refused, and shows why in that form only', async () => {
+    service['startIdea'].mockResolvedValue({ success: false, entity: null,
+      error: "This project doesn't allow sending its text to an external AI provider." });
+    const { type, submit, click, at, value } = await open({ mode: 'idea' });
+    await type('idea-text', 'A tool library');
+    await type('idea-title', 'Library');
+    await submit('idea-start-form');
+    expect(at('import-start-error')!.textContent).toContain('external AI provider');
+    expect([value('idea-text'), value('idea-title')]).toEqual(['A tool library', 'Library']);
+    expect(navigate).not.toHaveBeenCalled();
+    await click('import-mode-document');
+    expect(at('import-start-error')).toBeNull();
+    await click('import-mode-idea');
+    expect(at('import-start-error')).not.toBeNull();
+  });
 
-    it('titles an untitled idea with its first line, cut at a word', () => {
-      expect(ideaTitle('  Short idea \nmore')).toBe('Short idea');
-      expect(ideaTitle('word '.repeat(30), 20)).toBe('word word word word…');
-      expect(ideaTitle('')).toBe('');
-    });
+  it('starts once however often it is submitted, and recovers from a start that throws', async () => {
+    let fail!: (e: Error) => void;
+    service['startIdea'].mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+    const { type, submit, at, comp, settle } = await open({ mode: 'idea' });
+    await type('idea-text', 'A tool library');
+    await submit('idea-start-form');
+    await submit('idea-start-form');
+    expect(service['startIdea']).toHaveBeenCalledTimes(1);
+    fail(new Error('offline'));
+    await settle();
+    expect(at('import-start-error')!.textContent).toContain('could not start');
+    expect(comp.starting()).toBe(false);
+  });
+
+  it('offers no form when imports are off, or their availability cannot be read', async () => {
+    service['availability'].mockResolvedValue({ ...AVAILABLE, available: false,
+      reason: "AI is off on this server, so documents can't be imported." });
+    const off = await open();
+    expect(off.at('import-unavailable')!.textContent).toContain('AI is off');
+    expect(off.at('import-start-form')).toBeNull();
+    TestBed.resetTestingModule();
+    service['availability'].mockRejectedValue(new Error('offline'));
+    expect((await open()).at('import-unavailable')!.textContent).toContain('Could not tell');
+  });
+
+  it('shows the reviews but no start form to someone who cannot edit the project', async () => {
+    canEdit.mockReturnValue(false);
+    const { at } = await open();
+    expect(at('import-session-link')!.textContent).toContain('Open review');
+    expect(at('import-mode')).toBeNull();
+    expect(at('import-start-form')).toBeNull();
+    expect(at('import-read-only')).not.toBeNull();
+  });
+
+  it('has no axe-core violations in any form', async () => {
+    const { el, click, stage } = await open();
+    await stage('policy.md');
+    await expectNoAxeViolations(el);
+    await click('import-source-paste');
+    await expectNoAxeViolations(el);
+    await click('import-mode-idea');
+    await expectNoAxeViolations(el);
+  });
+
+  it('says nothing for an import with nothing waiting', () => {
+    expect(sessionWaiting({ ...SESSION, pending: 0, accepted: 0 })).toBe('');
   });
 });

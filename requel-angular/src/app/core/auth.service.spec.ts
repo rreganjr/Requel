@@ -173,6 +173,16 @@ describe('AuthService', () => {
     });
   });
 
+  it('takes the saved account of whoever is signed in, and of nobody else (#641)', () => {
+    service.user.set(MOCK_USER);
+    service.accountSaved({ ...MOCK_USER, username: 'someone.else', name: 'Other' });
+    service.accountSaved(null);
+    expect(service.user()).toBe(MOCK_USER);
+    service.accountSaved({ ...MOCK_USER, name: 'New Name', permissions: ['manageApiTokens'] });
+    expect(service.user()?.name).toBe('New Name');
+    expect(JSON.parse(localStorage.getItem('requel_user')!).permissions).toEqual(['manageApiTokens']);
+  });
+
   it('mustChangePassword follows the stored user, and markPasswordChangeRequired sets it', () => {
     expect(service.mustChangePassword()).toBe(false);
     service.user.set(MOCK_USER);

@@ -23,6 +23,7 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { ModelRelationshipDto } from '../models/model-relationship';
+import { ItemRef } from '../shared/entity-routes';
 
 /** #584: reads for the solution model; writes go through CommandService. */
 @Injectable({ providedIn: 'root' })
@@ -38,7 +39,7 @@ export class ModelRelationshipService {
     );
   }
 
-  async getRelationship(projectName: string, id: number): Promise<ModelRelationshipDto> {
+  async getRelationship(projectName: string, id: ItemRef): Promise<ModelRelationshipDto> {
     return firstValueFrom(
       this.http.get<ModelRelationshipDto>(
         `${environment.apiBaseUrl}/projects/${encodeURIComponent(projectName)}/relationships/${id}`

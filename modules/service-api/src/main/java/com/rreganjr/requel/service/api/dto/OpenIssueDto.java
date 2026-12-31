@@ -42,6 +42,8 @@ public record OpenIssueDto(
         /** The provenance label: {@code ASSISTANT:<id>} for an assistant's, null for a person's (#270). */
         String source,
         /** True when an assistant raised it against text that has since changed, or no longer reports it: it may no longer apply (#270). */
-        boolean stale
+        boolean stale,
+        /** #648: the entity's key, for the link to it; null for the project itself. */
+        String entityKey
 ) {
 }

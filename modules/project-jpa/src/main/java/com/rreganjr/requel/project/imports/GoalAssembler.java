@@ -30,7 +30,6 @@ import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.GoalRelationType;
 import com.rreganjr.requel.project.impl.GoalImpl;
 import com.rreganjr.requel.project.impl.GoalRelationImpl;
-import com.rreganjr.requel.project.impl.GlossaryTermImpl;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.user.UserRepository;
 import java.util.Optional;
@@ -73,10 +72,9 @@ public class GoalAssembler implements AggregateAssembler<GoalImportDraft, GoalIm
 
         User createdBy = resolveCreatedBy(draft, unitOfWork);
         GoalImpl goal = new GoalImpl(project, createdBy, draft.getName(), draft.getDescription());
-        attachGlossaryTerms(goal, draft.getGlossaryTermExternalIds(), unitOfWork);
-
-        ReviewImports.apply(goal, draft.getReview(), unitOfWork, userRepository); // #501
         EntityKeyImports.apply(goal, draft.getEntityKey(), unitOfWork); // #542
+        GlossaryTermImports.attach(goal, draft.getGlossaryTermExternalIds(), unitOfWork);
+        ReviewImports.apply(goal, draft.getReview(), unitOfWork, userRepository); // #501
         unitOfWork.register(GoalImpl.class, draft.getExternalId(), goal);
         unitOfWork.register(Goal.class, draft.getExternalId(), goal);
 
@@ -125,13 +123,5 @@ public class GoalAssembler implements AggregateAssembler<GoalImportDraft, GoalIm
             }
         }
         return defaultCreatedBy;
-    }
-
-    private void attachGlossaryTerms(GoalImpl goal, java.util.Set<String> termIds, ImportUnitOfWork unitOfWork) {
-        termIds.forEach(termId -> unitOfWork.resolve(GlossaryTermImpl.class, termId)
-                .ifPresent(term -> {
-                    goal.getGlossaryTerms().add(term);
-                    term.getReferers().add(goal);
-                }));
     }
 }

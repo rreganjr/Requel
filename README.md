@@ -53,7 +53,7 @@ An example project file that can be imported:
 The quickest way is Docker Compose:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/rreganjr/Requel/v2.2.0/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/rreganjr/Requel/v2.3.0/docker-compose.yml
 echo "REQUEL_JWT_SECRET=$(openssl rand -base64 48)" > .env
 docker compose up -d
 ```
@@ -69,7 +69,7 @@ Docker images: https://hub.docker.com/r/rreganjr/requel/
 
 ### Building from source
 
-Requires **Java 17**, **Maven 3.6.3+** and **Node 22+**. The first build downloads the NLP data
+Requires **Java 17**, **Maven 3.6.3+** and **Node 22.22.3+**. The first build downloads the NLP data
 jar from this repository's GitHub Releases, so it needs to reach github.com (see
 [NLP data](doc/guides/NLP_DATA.md)).
 

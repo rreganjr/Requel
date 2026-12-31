@@ -33,9 +33,11 @@ import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import com.rreganjr.requel.assistant.api.AnalysisRequest;
 import com.rreganjr.requel.assistant.api.AssistantContext;
 import com.rreganjr.requel.assistant.api.AssistantRegistry;
 import com.rreganjr.requel.assistant.api.RequelAssistant;
+import com.rreganjr.requel.assistant.core.corpus.CorpusMembers;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinition;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinitionStore;
 import com.rreganjr.requel.assistant.core.definition.DefinitionExecutorFactory;
@@ -99,6 +101,10 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 	@Override
 	public List<RequelAssistant<?>> findAssistantsFor(Object target, AssistantContext context) {
 		Objects.requireNonNull(target, "target");
+		Set<String> selected = selectedFor(context);
+		if (selected != null) {
+			return selectedChecks(target, selected);
+		}
 		Set<String> disabled = disabledFor(context);
 		List<RequelAssistant<?>> matches = new ArrayList<RequelAssistant<?>>();
 		for (RequelAssistant<?> assistant : assistants) {
@@ -130,6 +136,51 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 			matches.add(executorFor(definition));
 		}
 		return List.copyOf(matches);
+	}
+
+	/**
+	 * Issue #638: the chosen checks that take {@code target}. The project's switches don't count:
+	 * choosing a check runs it this once. Anything that isn't an automatic check is left out even
+	 * if it is named, as it is when the choice is made.
+	 */
+	private List<RequelAssistant<?>> selectedChecks(Object target, Set<String> selected) {
+		List<RequelAssistant<?>> matches = new ArrayList<RequelAssistant<?>>();
+		for (RequelAssistant<?> assistant : assistants) {
+			if (selected.contains(assistant.assistantId()) && isAutomaticCheck(assistant)
+					&& assistant.targetType().isInstance(target)) {
+				matches.add(assistant);
+			}
+		}
+		return List.copyOf(matches);
+	}
+
+	/**
+	 * Issue #638: whether {@code assistant} runs by itself after an edit and a project can switch
+	 * it: the rule for what a re-run offers and for what it runs.
+	 */
+	private static boolean isAutomaticCheck(RequelAssistant<?> assistant) {
+		return assistant.projectSwitchable() && assistant.handlesTask(null)
+				&& !SwitchableAssistantCatalog.CORPUS.equals(assistant.group());
+	}
+
+	/**
+	 * Issue #638: the checks an ordinary run was limited to, or null when it wasn't. A selection
+	 * that can't be read fails the run: running the defaults instead would go unnoticed.
+	 */
+	private static Set<String> selectedFor(AssistantContext context) {
+		if (context == null || context.taskType() != null) {
+			return null;
+		}
+		Object selection = context.attributes().get(AnalysisRequest.SELECTED_ASSISTANTS);
+		if (selection == null) {
+			return null;
+		}
+		if (!(selection instanceof java.util.Collection<?> ids)) {
+			throw new IllegalStateException("the run's " + AnalysisRequest.SELECTED_ASSISTANTS
+					+ " is not a list: " + selection);
+		}
+		return ids.stream().map(String::valueOf)
+				.collect(java.util.stream.Collectors.toUnmodifiableSet());
 	}
 
 	/**
@@ -201,6 +252,20 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 	}
 
 	/**
+	 * Issue #639: whether a {@code CORPUS_REVIEW} definition would run on a set of kind
+	 * {@code setKind} in {@code projectId}: a project's own definition can be for goals alone.
+	 */
+	public boolean corpusReviewCovers(Long projectId, CorpusMembers.SetKind setKind) {
+		if (definitionStore == null || executorFactory == null) {
+			return false;
+		}
+		Set<String> disabled = settingsStore == null || projectId == null ? Set.of()
+				: settingsStore.disabledAssistants(projectId);
+		return !definitionsCovering(setKind.name(), projectId, AssistantDefinition.CORPUS_REVIEW,
+				disabled).isEmpty();
+	}
+
+	/**
 	 * #503: whether a {@code REQUIREMENTS_EXTRACT} definition is enabled in {@code projectId}.
 	 * False when no AI analysis can run there (no executor).
 	 */
@@ -228,9 +293,13 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 		}
 		// #266: a corpus definition's scope names the set kind its root makes
 		String entityType = scopeKey(target, taskType);
-		if (entityType == null) {
-			return List.of();
-		}
+		return entityType == null ? List.of()
+				: definitionsCovering(entityType, projectId, taskType, disabled);
+	}
+
+	/** The definitions for {@code entityType}, an entity type or a corpus set kind. */
+	private List<AssistantDefinition> definitionsCovering(String entityType, Long projectId,
+			String taskType, Set<String> disabled) {
 		// #263: coverage is decided before the switches. A type with its own definition is never
 		// reviewed by the fallback, so switching that definition off stops its reviews rather
 		// than handing them to the generic one.
@@ -256,8 +325,7 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 	/** What a definition's scope names for {@code target}: its entity type, or its set kind. */
 	private static String scopeKey(Object target, String taskType) {
 		if (AssistantDefinition.CORPUS_REVIEW.equals(taskType)) {
-			com.rreganjr.requel.assistant.core.corpus.CorpusMembers.SetKind kind =
-					com.rreganjr.requel.assistant.core.corpus.CorpusMembers.SetKind.of(target);
+			CorpusMembers.SetKind kind = CorpusMembers.SetKind.of(target);
 			return kind == null ? null : kind.name();
 		}
 		if (AssistantDefinition.REQUIREMENTS_EXTRACT.equals(taskType)
@@ -303,7 +371,8 @@ public class SimpleAssistantRegistry implements AssistantRegistry, SwitchableAss
 	private static SwitchableAssistant describe(RequelAssistant<?> assistant) {
 		return new SwitchableAssistant(assistant.assistantId(), assistant.displayName(),
 				assistant.group() == null ? SwitchableAssistantCatalog.LEXICAL_CHECKS
-						: assistant.group());
+						: assistant.group(), isAutomaticCheck(assistant),
+				assistant.description());
 	}
 
 	@Override

@@ -62,34 +62,32 @@ public class TagExportProviderImpl implements TagExportProvider {
 		if (!(project instanceof ProjectOrDomain pod)) {
 			return assignments;
 		}
-		collect(assignments, pod);
+		Set<Object> taggables = new java.util.LinkedHashSet<>();
+		taggables.add(pod);
 		Set<ProjectOrDomainEntity> entities = pod.getProjectEntities();
 		if (entities != null) {
-			for (ProjectOrDomainEntity entity : entities) {
-				collect(assignments, entity);
+			taggables.addAll(entities);
+		}
+		// #610: one query for each type rather than one for each entity
+		java.util.Map<String, List<Object>> byType = new java.util.LinkedHashMap<>();
+		for (Object taggable : taggables) {
+			String discriminator = taggableTypeRegistry
+					.resolveDiscriminator(ClassUtils.getUserClass(taggable)).orElse(null);
+			if (discriminator != null && idOf(taggable) != null) {
+				byType.computeIfAbsent(discriminator, type -> new ArrayList<>()).add(taggable);
 			}
 		}
+		byType.forEach((discriminator, ofType) -> {
+			java.util.Map<Long, List<Tag>> tags = tagRepository.findTagsOnEntities(discriminator,
+					ofType.stream().map(TagExportProviderImpl::idOf).toList());
+			for (Object taggable : ofType) {
+				for (Tag tag : tags.getOrDefault(idOf(taggable), List.of())) {
+					assignments.add(new TagExportAssignment(taggable, discriminator, new TagToken(
+							tag.getCategory(), tag.getValue(), tag.getColor()).toToken()));
+				}
+			}
+		});
 		return assignments;
-	}
-
-	private void collect(List<TagExportAssignment> out, Object taggable) {
-		String discriminator =
-				taggableTypeRegistry.resolveDiscriminator(ClassUtils.getUserClass(taggable)).orElse(null);
-		if (discriminator == null) {
-			return;
-		}
-		Long entityId = idOf(taggable);
-		if (entityId == null) {
-			return;
-		}
-		List<Tag> tags = tagRepository.findTagsOnEntity(discriminator, entityId);
-		if (tags == null) {
-			return;
-		}
-		for (Tag tag : tags) {
-			String token = new TagToken(tag.getCategory(), tag.getValue(), tag.getColor()).toToken();
-			out.add(new TagExportAssignment(taggable, discriminator, token));
-		}
 	}
 
 	private static Long idOf(Object taggable) {

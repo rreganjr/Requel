@@ -29,6 +29,12 @@ describe('SubmitErrorComponent (issue #133)', () => {
     expect(el.querySelector('[data-testid="submit-error-retry"]')).toBeNull();
   });
 
+  it('shows what failed over the message when it is given (#642)', () => {
+    const el: HTMLElement = render({ heading: "Couldn't sign in", message: 'Try again.' }).nativeElement;
+    expect(el.querySelector('[role="alert"] .submit-error__heading')?.textContent).toBe("Couldn't sign in");
+    expect(el.querySelector('.submit-error__message')?.textContent).toBe('Try again.');
+  });
+
   it('shows a Retry button only when retryable and emits (retry) on click', () => {
     const fixture = render({ message: 'Network error', retryable: true });
     const spy = vi.fn();

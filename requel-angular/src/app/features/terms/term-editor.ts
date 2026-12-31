@@ -18,39 +18,46 @@
  * along with Requel. If not, see <http://www.gnu.org/licenses/>.
  *
  */
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnDestroy, OnInit, signal, effect } from '@angular/core';
+import {
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnDestroy, OnInit, signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NgTemplateOutlet } from '@angular/common';
 import { ReviewStatusComponent } from '../../shared/review-status';
 import { ReviewDto, ReviewedEntity } from '../../models/review';
-import { EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState } from '../../shared/entity-editor';
+import {
+  EntityEditorBodyDirective, EntityEditorComponent, EntityEditorState, EntityEditorTab, EntityEditorTabDirective,
+} from '../../shared/entity-editor';
 import { isNotFound } from '../../core/http-errors';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { DirtyCheckable } from '../../core/dirty-check.guard';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { InputText } from 'primeng/inputtext';
-import { TextareaModule } from 'primeng/textarea';
-import { SelectModule } from 'primeng/select';
-import { TableModule } from 'primeng/table';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { InputText } from '@openng/optimus-ui/inputtext';
+import { TextareaModule } from '@openng/optimus-ui/textarea';
+import { SelectModule } from '@openng/optimus-ui/select';
 import { AnnouncerService } from '../../core/announcer.service';
 import { isNetworkError, refusalMessage } from '../../core/command.service';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { GlossaryTermDto, ReplaceTermTextResultDto, SynonymUseDto } from '../../models/term';
-import { EntityReferenceDto } from '../../models/entity-reference';
-import { entityRoute, routeId } from '../../shared/entity-routes';
+import { ConfirmDialogModule } from '@openng/optimus-ui/confirmdialog';
+import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { GlossaryTermDto, TERM_TYPE_LABELS, termTypeOf } from '../../models/term';
+import { ItemRef, itemRef } from '../../shared/entity-routes';
 import { TermService } from '../../core/term.service';
+import { ListReturn, carriedListState, openedFromList, returnToList } from '../../shared/list-return';
 import { PermissionService } from '../../core/permission.service';
 import { EventStreamService } from '../../core/event-stream.service';
+import { StreamEventEnvelope } from '../../models/stream';
 import { AiReviewButtonComponent } from '../../shared/ai-review-button';
 import { AppCardComponent } from '../../shared/app-card';
 import { AppFieldComponent, AppFieldControlDirective } from '../../shared/app-field';
+import { AppTagComponent } from '../../shared/app-tag';
 import { applyCommandErrors, clearServerErrors } from '../../shared/form-errors';
 import { ARTIFACT_NAME_MAX_LENGTH } from '../../shared/validation-limits';
 import { TermsUsedComponent } from '../../shared/terms-used';
 import { ArtifactNameService } from '../../core/artifact-name.service';
 import { AutoGrowDirective } from '../../shared/auto-grow';
-
+import { paragraphsOf } from '../../shared/paragraphs';
+import { TermUsageComponent, usageCount } from './term-usage';
 
 /**
  * Separator for several command-level messages sharing the one page-level banner.
@@ -59,248 +66,198 @@ import { AutoGrowDirective } from '../../shared/auto-grow';
  * used and e2e/account.e2e.ts asserts.
  */
 const SEPARATOR = '; ';
+const CHANGED_ELSEWHERE = 'This term was changed elsewhere. Your unsaved changes are preserved.';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-term-editor',
   standalone: true,
-  imports: [AutoGrowDirective, TermsUsedComponent, AiReviewButtonComponent,
-    EntityEditorComponent, EntityEditorBodyDirective, ReviewStatusComponent,
-    AppCardComponent,
-    ReactiveFormsModule,
-    ButtonModule,
-    InputText,
-    TextareaModule,
-    SelectModule,
-    TableModule,
-    ConfirmDialogModule,
-    AppFieldComponent,
-    AppFieldControlDirective,
-    RouterLink,
-  ],
+  imports: [AutoGrowDirective, TermsUsedComponent, AiReviewButtonComponent, AppTagComponent, NgTemplateOutlet, RouterLink,
+    EntityEditorComponent, EntityEditorBodyDirective, EntityEditorTabDirective, ReviewStatusComponent,
+    AppCardComponent, TermUsageComponent, ReactiveFormsModule, ButtonModule, InputText, TextareaModule, SelectModule,
+    ConfirmDialogModule, AppFieldComponent, AppFieldControlDirective],
   providers: [ConfirmationService],
   template: `
     <div class="term-editor" data-testid="term-editor">
       <app-entity-editor [entityKey]="isNew() ? null : entityKey()" [title]="isNew() ? 'New Glossary Term' : termName()" entityLabel="Glossary term" noun="term"
-                         [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'terms']"
+                         [state]="editorState()" [loadError]="loadError()" [listLink]="['/projects', projectName, 'terms']" listLabel="Back to Glossary"
                          [saveError]="errorMessage()" [saveRetryable]="retryable()" saveErrorTestid="term-error"
                          [updateAvailable]="updateAvailable()" updateTestid="term-update-banner"
                          [projectName]="projectName" entityType="GlossaryTerm" [entityId]="termId()" testid="term-editor"
                          (retryLoad)="retryLoad()" (retrySave)="onSave()" (reloadUpdate)="reloadFromExternalChange()"
-                         (dismissUpdate)="updateAvailable.set(false)" (issueResolved)="onIssueResolved()">
+                         (dismissUpdate)="keepDraft()" (issueResolved)="onIssueResolved()"
+                         [tabs]="tabs()" [canEdit]="canEdit()">
+        <ng-container ngProjectAs="[lead]">
+          @if (!notFound()) {
+            <a class="rq-action-link back-link" [routerLink]="listReturn.commands" [queryParams]="listReturn.queryParams"
+               [state]="{ returning: true }" data-testid="term-back">
+              <i class="pi pi-arrow-left" aria-hidden="true"></i> {{ listReturn.label }}
+            </a>
+          }
+        </ng-container>
         <ng-container ngProjectAs="[actions]">
-          <p-button label="Glossary" icon="pi pi-list" severity="secondary" data-testid="term-back"
-                    [outlined]="true" (onClick)="onBack()" />
           @if (!isNew() && canDelete()) {
             <p-button label="Delete" icon="pi pi-trash" severity="danger" data-testid="term-delete"
                       [outlined]="true" (onClick)="onDelete()" />
           }
         </ng-container>
-        <app-review-status ngProjectAs="[status]" [projectName]="projectName" entityType="GlossaryTerm"
-                           [entityId]="termId()" [version]="version" [review]="isNew() ? null : review()"
-                           (changed)="onReviewChanged($event)" />
+        <ng-container ngProjectAs="[summary]">
+          @if (!isNew()) {
+            <div class="rq-item-summary">
+              <app-tag [tone]="preferred() ? 'primary' : 'neutral'" variant="pill" [label]="typeLabel()" data-testid="term-header-type" />
+              <app-review-status class="rq-item-review" [projectName]="projectName" entityType="GlossaryTerm"
+                                 [entityId]="termId()" [version]="version" [review]="review()"
+                                 (changed)="onReviewChanged($event)" />
+            </div>
+          }
+        </ng-container>
         <ng-template rqEditorBody>
-          <app-card>
-            <form [formGroup]="form" (ngSubmit)="onSave()">
-              <!--
-                controlId is "name" / "text" on purpose: those ids are an e2e contract, not
-                an implementation detail. TermEditorPage and BaseListPage's default
-                readySelector both locate #name, so letting app-field generate rq-field-{n}
-                here would break navigation in tests that have nothing to do with this form.
-              -->
-              <app-field
-                label="Term"
-                controlId="name"
-                [control]="form.controls.name"
-                [submitted]="submitted()"
-              >
-                <input
-                  id="name"
-                  pInputText
-                  appFieldControl
-                  formControlName="name"
-                  [attr.maxlength]="nameMaxLength"
-                  placeholder="Term name"
-                />
-              </app-field>
-
-              <app-field
-                label="Definition"
-                controlId="text"
-                [control]="form.controls.text"
-                [submitted]="submitted()"
-              >
-                <textarea
-                  id="text"
-                  pTextarea
-                  appFieldControl
-                  formControlName="text"
-                  rows="4" appAutoGrow
-                  placeholder="Definition of this term"
-                ></textarea>
-              </app-field>
-              <app-terms-used [projectName]="projectName" [name]="form.controls.name.value" [text]="form.controls.text.value" [excludeTermId]="termId()" />
-
-              <app-field
-                label="Canonical Term"
-                controlId="canonical-term-input"
-                [control]="form.controls.canonicalTermId"
-                [submitted]="submitted()"
-                [divider]="false"
-              >
-                <p-select
-                  appFieldControl
-                  inputId="canonical-term-input"
-                  data-testid="term-canonical-select"
-                  formControlName="canonicalTermId"
-                  [options]="canonicalOptions()"
-                  optionLabel="label"
-                  optionValue="value"
-                  placeholder="None (this is a canonical term)"
-                  [showClear]="true"
-                />
-              </app-field>
-
-              <div class="form-actions">
-                <p-button
-                  type="submit"
-                  label="Save"
-                  icon="pi pi-check"
-                  data-testid="term-save"
-                  [loading]="saving()"
-                  [disabled]="form.invalid || form.pristine || saving()"
-                />
-                <!-- #387: beside Save; disabled while there are unsaved changes. -->
-                <app-ai-review-button entityType="GlossaryTerm" [entityId]="termId()"
-                                      [dirty]="hasUnsavedChanges()" />
-              </div>
-            </form>
-          </app-card>
-
-          <!-- Alternate Terms (terms that point to this as their canonical) -->
-          @if (!isNew() && term()?.alternateTerms?.length) {
-            <div class="section" data-testid="term-alternate-terms-section">
-              <h2 class="rq-section-title">Alternate Terms</h2>
-              <p-table [value]="term()!.alternateTerms!" [rows]="10">
-                <ng-template #header>
-                  <tr>
-                    <th>Term</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-a>
-                  <tr class="clickable-row" data-testid="term-alternate-row"
-                      (click)="navigateToTerm(a.id)">
-                    <td>{{ a.name }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
-            </div>
+          @if (isNew()) {
+            <app-card>
+              <form [formGroup]="form" (ngSubmit)="onSave()">
+                <ng-container [ngTemplateOutlet]="fields" />
+                <div class="new-actions"><ng-container [ngTemplateOutlet]="saveButton" /></div>
+              </form>
+            </app-card>
           }
+        </ng-template>
 
-          <!--
-            #348: referers that still say one of the term's synonyms (usually an old name kept by a
-            rename). Replace rewrites it to the term's name through each referer's own edit.
-          -->
-          @if (!isNew() && synonymUses().length) {
-            <div class="section" data-testid="term-synonym-uses-section">
-              <h2 class="rq-section-title">Still uses an old name</h2>
-              <p class="section-hint">
-                These items still say a synonym of "{{ termName() }}". Replace changes it to the
-                term's name.
-              </p>
-              @for (use of synonymUses(); track use.synonymId) {
-                <div class="synonym-use" data-testid="term-synonym-use">
-                  <div class="synonym-use-header">
-                    <h3 class="synonym-name" data-testid="term-synonym-use-name">"{{ use.synonymName }}"</h3>
-                    @if (editableReferers(use).length > 1) {
-                      <p-button label="Replace all" icon="pi pi-sync" size="small" [outlined]="true"
-                                data-testid="term-synonym-replace-all"
-                                [ariaLabel]="'Replace all uses of ' + use.synonymName + ' with ' + termName()"
-                                [loading]="replacing() === use.synonymId"
-                                [disabled]="replacing() !== null"
-                                (onClick)="onReplace(use, editableReferers(use))" />
-                    }
-                  </div>
-                  <p-table [value]="use.referers" [rows]="10">
-                    <ng-template #header>
-                      <tr>
-                        <th>Type</th>
-                        <th>Name</th>
-                        <th><span class="rq-visually-hidden">Actions</span></th>
-                      </tr>
-                    </ng-template>
-                    <ng-template #body let-r>
-                      <tr data-testid="term-synonym-use-row">
-                        <td>{{ r.entityType }}</td>
-                        <td>
-                          @if (refererLink(r); as link) {
-                            <a [routerLink]="link" data-testid="term-synonym-use-link">{{ r.name }}</a>
-                          } @else {
-                            {{ r.name }}
-                          }
-                        </td>
-                        <td class="row-action">
-                          @if (canEditReferer(r)) {
-                            <p-button label="Replace" size="small" [text]="true"
-                                      data-testid="term-synonym-replace"
-                                      [ariaLabel]="'Replace ' + use.synonymName + ' with ' + termName() + ' in ' + r.name"
-                                      [disabled]="replacing() !== null"
-                                      (onClick)="onReplace(use, [r])" />
-                          }
-                        </td>
-                      </tr>
-                    </ng-template>
-                  </p-table>
-                </div>
+        <!-- #633: the saved term. Someone who can edit it lands on the form, and anyone else on the definition. -->
+        <ng-template rqEditorTab="definition" rqEditorTabFor="read">
+          <div class="rq-panel" data-testid="term-reader">
+            <div class="rq-prose">
+              @for (paragraph of paragraphs(); track $index) {
+                <p>{{ paragraph }}</p>
+              } @empty {
+                @if (preferredTerm(); as other) {
+                  <p data-testid="term-reader-alternate">Another name for
+                    <a [routerLink]="other.link" [state]="listState" data-testid="term-preferred-link">{{ other.name }}</a>.</p>
+                } @else {
+                  <p class="rq-prose-empty" data-testid="term-reader-empty">This term has no definition yet.</p>
+                }
               }
+              <app-terms-used [projectName]="projectName" [text]="term()?.text" [excludeTermId]="termId()" />
             </div>
-          }
-
-          <!-- Referenced By -->
-          @if (!isNew() && term()?.referers?.length) {
-            <div class="section" data-testid="term-referenced-by-section">
-              <h2 class="rq-section-title">Referenced By</h2>
-              <p-table [value]="term()!.referers!" [rows]="10">
-                <ng-template #header>
-                  <tr>
-                    <th>Type</th>
-                    <th>Name</th>
-                  </tr>
-                </ng-template>
-                <ng-template #body let-r>
-                  <tr data-testid="term-referer-row">
-                    <td>{{ r.entityType }}</td>
-                    <td>{{ r.name }}</td>
-                  </tr>
-                </ng-template>
-              </p-table>
+            <div class="rq-panel-foot">
+              <div class="names rq-wrap">
+                @if (paragraphs().length) { <ng-container [ngTemplateOutlet]="preferredLink" [ngTemplateOutletContext]="{ label: 'Preferred term' }" /> }
+                <ng-container [ngTemplateOutlet]="alternateLinks" />
+              </div>
+              <a class="rq-action-link" [routerLink]="[]" [queryParams]="{ tab: 'usage' }" queryParamsHandling="merge"
+                 [state]="listState" data-testid="term-view-usage">
+                View usage <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </a>
             </div>
+          </div>
+        </ng-template>
+        <ng-template rqEditorTab="definition" rqEditorTabFor="edit">
+          <form class="rq-panel rq-form-panel" [formGroup]="form" (ngSubmit)="onSave()" aria-labelledby="termFormTitle" data-testid="term-edit-form">
+            <div class="rq-form-head">
+              <h2 id="termFormTitle" class="rq-subheading">Edit term</h2>
+              <div class="form-actions rq-row-wrap">
+                <!-- #387: beside Save; disabled while there are unsaved changes. -->
+                <app-ai-review-button entityType="GlossaryTerm" [entityId]="termId()" findingsPlace="under Notes & issues"
+                                      [dirty]="hasUnsavedChanges()" />
+                <ng-container [ngTemplateOutlet]="saveButton" />
+              </div>
+            </div>
+            <div class="rq-form-body">
+              <ng-container [ngTemplateOutlet]="fields" [ngTemplateOutletContext]="{ stacked: true }" />
+            </div>
+          </form>
+        </ng-template>
+        <ng-template rqEditorTab="usage">
+          @if (term(); as t) {
+            <app-term-usage [projectName]="projectName" [term]="t" [reload]="reloadUsage" />
           }
         </ng-template>
         <ng-container ngProjectAs="[after]">
           <p-confirmDialog />
         </ng-container>
       </app-entity-editor>
+
+      <ng-template #saveButton>
+        <p-button type="submit" label="Save term" icon="pi pi-check" data-testid="term-save"
+                  [loading]="saving()" [disabled]="form.invalid || form.pristine || saving()" />
+      </ng-template>
+
+      <!--
+        One set of fields for a new term, beside their labels, and for the saved one, under them (stacked).
+        controlId is "name" / "text" on purpose: those ids are an e2e contract, not an implementation
+        detail. TermEditorPage and BaseListPage's default readySelector both locate #name.
+      -->
+      <ng-template #fields let-stacked="stacked">
+        <div [class.term-fields]="stacked">
+          <app-field label="Term" controlId="name" [stacked]="!!stacked" [divider]="!stacked"
+                     [control]="form.controls.name" [submitted]="submitted()">
+            <input id="name" pInputText appFieldControl [formControl]="form.controls.name"
+                   [attr.maxlength]="nameMaxLength" placeholder="Term name" />
+          </app-field>
+          <app-field label="Preferred term" controlId="canonical-term-input" [stacked]="!!stacked" [divider]="!stacked"
+                     [control]="form.controls.canonicalTermId" [submitted]="submitted()">
+            <!-- A term can be linked to another preferred one, but not unlinked, so once saved there is nothing to clear to. -->
+            <p-select appFieldControl inputId="canonical-term-input" data-testid="term-canonical-select"
+                      [formControl]="form.controls.canonicalTermId" [options]="canonicalOptions()"
+                      optionLabel="label" optionValue="value" placeholder="None (this is a preferred term)"
+                      [showClear]="term()?.canonicalTermId == null" [styleClass]="stacked ? 'w-full' : ''" />
+          </app-field>
+        </div>
+        @if (stacked) {
+          <div class="names rq-wrap">
+            <ng-container [ngTemplateOutlet]="preferredLink" [ngTemplateOutletContext]="{ label: null }" />
+            <ng-container [ngTemplateOutlet]="alternateLinks" />
+          </div>
+        }
+        <app-field label="Definition" controlId="text" [stacked]="!!stacked" [divider]="false"
+                   [control]="form.controls.text" [submitted]="submitted()">
+          <textarea id="text" pTextarea appFieldControl [formControl]="form.controls.text" [class.term-text]="stacked"
+                    [rows]="stacked ? 6 : 4" appAutoGrow placeholder="Optional definition for this term"></textarea>
+        </app-field>
+        <app-terms-used [projectName]="projectName" [name]="form.controls.name.value" [text]="form.controls.text.value" [excludeTermId]="termId()" />
+      </ng-template>
+
+      <!-- The saved names, whatever the form holds. -->
+      <ng-template #preferredLink let-label="label">
+        @if (preferredTerm(); as other) {
+          <span class="name-link">
+            @if (label) { <strong>{{ label }}</strong> } @else { <i class="pi pi-link" aria-hidden="true"></i> }
+            <a class="rq-action-link" [routerLink]="other.link" [state]="listState" data-testid="term-preferred-link">
+              {{ label ? '' : 'Open ' }}{{ other.name }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
+            </a>
+          </span>
+        }
+      </ng-template>
+      <ng-template #alternateLinks>
+        @if (alternates().length) {
+          <span class="name-link" data-testid="term-alternate-terms-section">
+            <strong>{{ alternates().length === 1 ? 'Alternate name' : 'Alternate names' }}</strong>
+            @for (other of alternates(); track other.id) {
+              <a class="rq-action-link" [routerLink]="other.link" [state]="listState" data-testid="term-alternate-row">
+                {{ other.name }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </a>
+            }
+          </span>
+        }
+      </ng-template>
     </div>
   `,
   styles: [`
-    /* The rows are app-field's now (issue #132); the local .form-grid that redefined a
-       160px label column is gone. Only control width stays with the caller. */
     app-field input, app-field textarea, app-field p-select { width: 100%; }
-    .form-actions { margin-block: var(--rq-space-4) var(--rq-space-6); display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .section { margin-top: var(--rq-space-6); }
-    .section h2 { margin-bottom: var(--rq-space-3); }
-    .clickable-row { cursor: pointer; }
-    .clickable-row:hover td { background: var(--p-surface-100); }
-    .section-hint { margin-block: 0 var(--rq-space-3); color: var(--p-text-muted-color); }
-    .synonym-use + .synonym-use { margin-top: var(--rq-space-4); }
-    .synonym-use-header { display: flex; align-items: center; justify-content: space-between; gap: var(--rq-space-2); margin-bottom: var(--rq-space-2); }
-    .synonym-name { margin: 0; font-size: 1rem; }
-    .row-action { text-align: end; }
+    .rq-prose p a { color: var(--p-primary-color); }
+    .back-link { margin-bottom: var(--rq-space-3); }
+    .new-actions { margin-block: var(--rq-space-4) var(--rq-space-2); }
+    .term-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--rq-space-4); }
+    @container (max-width: 40rem) { .term-fields { grid-template-columns: 1fr; } }
+    .term-text { line-height: 1.6; }
+    .names { gap: 0 var(--rq-space-6); margin-right: auto; }
+    .name-link { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--rq-space-3); min-width: 0; }
+    .name-link a { overflow-wrap: anywhere; }
+    .name-link > .pi { color: var(--p-primary-color); }
   `]
 })
 export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
-  term = signal<GlossaryTermDto | null>(null);
+  /** The term as last read or saved; what its page shows, whatever the form holds. */
+  readonly term = signal<GlossaryTermDto | null>(null);
   termName = signal('');
   /** #486: the breadcrumb and tab title follow this entity's current name (a rename, a rewrite). */
   private readonly artifactName = inject(ArtifactNameService);
@@ -310,7 +267,8 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
       this.artifactName.set(name);
     }
   });
-  termId = signal<number | null>(null);
+  readonly isNew = signal(false);
+  readonly termId = signal<number | null>(null);
   saving = signal(false);
   submitted = signal(false);
   errorMessage = signal<string | null>(null);
@@ -331,6 +289,7 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
 
   /** #501: a review command's result: its version and status, without touching the form. */
   onReviewChanged(entity: ReviewedEntity): void {
+    if (entity.id !== this.termId()) return;
     this.version = entity.version;
     this.takeReview(entity);
   }
@@ -345,8 +304,35 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   protected version: number | null = null;
   readonly editorState = computed<EntityEditorState>(() =>
     this.notFound() ? 'not-found' : this.loading() ? 'loading' : this.loadError() ? 'error' : 'ready');
-  private lastTermId: number | null = null;
-  canonicalOptions = signal<{ label: string; value: number }[]>([]);
+
+  readonly tabs = computed<EntityEditorTab[]>(() => this.isNew() ? [] : [
+    { key: 'definition', label: 'Definition' },
+    { key: 'usage', label: 'Used in', count: usageCount(this.term()) || null },
+  ]);
+  /** What to go back to: the list as it was (#632). */
+  listReturn: Pick<ListReturn, 'label' | 'commands' | 'queryParams'> = { label: 'Glossary', commands: [], queryParams: {} as Params };
+  protected readonly listState = carriedListState();
+
+  /** #633: the definition's paragraphs, for the page to read. */
+  readonly paragraphs = computed(() => paragraphsOf(this.term()?.text));
+  readonly preferred = computed(() => termTypeOf(this.term() ?? {}) === 'preferred');
+  readonly typeLabel = computed(() => TERM_TYPE_LABELS[termTypeOf(this.term() ?? {})]);
+  /** The term this one is an alternate name for. */
+  readonly preferredTerm = computed(() => {
+    const t = this.term();
+    return t?.canonicalTermId == null ? null
+      : { name: t.canonicalTermName ?? '', link: this.linkTo(t.canonicalTermKey ?? t.canonicalTermId) };
+  });
+  readonly alternates = computed(() => (this.term()?.alternateTerms ?? [])
+    .map(a => ({ id: a.id, name: a.name, link: this.linkTo(a.entityKey ?? a.id) })));
+  private linkTo(ref: ItemRef | null): unknown[] {
+    return ['/projects', this.projectName, 'terms', ref];
+  }
+
+  /** The project's other terms, to pick the preferred one from. */
+  private readonly allTerms = signal<GlossaryTermDto[]>([]);
+  readonly canonicalOptions = computed(() => this.allTerms().filter(t => t.id !== this.termId())
+    .map(t => ({ label: t.name, value: t.id })));
 
   /**
    * Mirrors the backend `@Size(max = ValidationLimits.ARTIFACT_NAME_MAX)` (#171). Bound with
@@ -376,14 +362,18 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
   canEdit = computed(() => this.permissionService.canEdit('GlossaryTerm'));
   canDelete = computed(() => this.permissionService.canDelete('GlossaryTerm'));
 
-  /** #348: the referers still using each synonym, from the detail. */
-  synonymUses = computed<SynonymUseDto[]>(() =>
-    (this.term()?.synonymUses ?? []).filter(u => u.referers?.length));
-  /** #348: the synonym whose replace is in flight, so the buttons can't fire twice. */
-  replacing = signal<number | null>(null);
-
+  /** #648: what the address names the item by; the id is known once a key has loaded. */
+  private pageRef: ItemRef | null = null;
+  /** The term the form's unsaved changes were made to. */
+  private draftOf: GlossaryTermDto | null = null;
+  /** Goes up with each address, so an answer for the term before this one is dropped. */
+  private visit = 0;
+  /** The reads so far, and the last one taken. A replacement in Used in doesn't change the term's version. */
+  private reads = 0;
+  private takenRead = 0;
   private readonly destroyRef = inject(DestroyRef);
-  private sseBound = false;
+  /** The term whose live updates are on. */
+  private followedId: number | null = null;
 
   constructor(
     private route: ActivatedRoute,
@@ -396,189 +386,241 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
     private announcer: AnnouncerService
   ) {}
 
-  isNew(): boolean {
-    return this.termId() === null;
-  }
-
   ngOnInit(): void {
-    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async params => {
+    this.eventStreamService.events$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(e => void this.onEvent(e));
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.visit++;
       this.projectName = params.get('name') ?? '';
+      this.listReturn = openedFromList(this.router, this.projectName, 'terms')
+        ?? { label: 'Glossary', commands: ['/projects', this.projectName, 'terms'], queryParams: {} };
       const idParam = params.get('termId');
-      const newIsNew = !idParam || idParam === 'new';
+      const isNew = !idParam || idParam === 'new';
 
-      // Reset the form synchronously for the new-term path BEFORE any awaits.
-      // The async work below (loadForProject, loadCanonicalOptions) yields the
-      // event loop, and any user input — or fast-typing E2E test — that lands
-      // during those yields would otherwise be clobbered when the reset
-      // eventually ran. Doing the reset first means subsequent typing is preserved.
-      if (newIsNew) {
-        this.termId.set(null);
-        this.submitted.set(false);
+      // Another term can open in the same page: a preferred one, an alternate, or Back. The guard has
+      // asked about the changes to the last one. Nothing of it may end up in this one: not those
+      // changes, its errors, or anything typed before this one is here. All of it before the awaits.
+      this.form.markAsPristine();
+      this.updateAvailable.set(false);
+      this.showError(null);
+      this.submitted.set(false);
+      this.saving.set(false);
+      // A question about the last one, such as whether to delete it, would be answered for this one.
+      this.confirmationService.close();
+      this.notFound.set(false);
+      this.loadError.set(null);
+      this.isNew.set(isNew);
+      this.pageRef = isNew ? null : itemRef(idParam);
+      this.termId.set(typeof this.pageRef === 'number' ? this.pageRef : null);
+      this.version = null;
+      this.draftOf = null;
+
+      // A new term has nothing to load, so its form shows at once (#185), and what is typed while the
+      // permissions load is kept.
+      this.loading.set(!isNew);
+      if (isNew) {
+        this.term.set(null);
+        this.review.set(null);
         this.form.reset({ name: '', text: '', canonicalTermId: null });
-        // Nothing to load, so resolve the gate synchronously (#185) - otherwise the create form
-        // would sit behind the skeleton forever. Same reason the reset above is synchronous.
-        this.loading.set(false);
-        this.loadError.set(null);
       }
-
-      await this.permissionService.loadForProject(this.projectName);
-
-      const parsedId = routeId(idParam);
-      if (!newIsNew && parsedId == null) {
-        this.loading.set(false);
-        this.notFound.set(true);
-        return;
-      }
-      // Load all terms for canonical selector (before loading detail)
-      await this.loadCanonicalOptions(newIsNew ? null : parsedId);
-
-      if (!newIsNew) {
-        await this.loadTerm(parsedId!);
-      }
+      void this.open();
     });
   }
 
-  /** Derived from the form, so there is no change-tracker to keep in step (#132). */
+  /** Loads what the page needs, then the term, when the address names one. */
+  private async open(): Promise<void> {
+    const visit = this.visit;
+    try {
+      await this.permissionService.loadForProject(this.projectName);
+    } catch (e) {
+      if (visit !== this.visit) return;
+      if (this.isNew()) throw e;
+      this.loadError.set('Failed to load term.');
+      this.loading.set(false);
+      return;
+    }
+    if (visit !== this.visit) return;
+    if (!this.isNew() && this.pageRef == null) {
+      this.loading.set(false);
+      this.notFound.set(true);
+      return;
+    }
+    // The preferred terms before the term, so the selector can name the one it has. Someone who can't
+    // edit needs none now, but can be given the permission while the page is open.
+    const options = this.loadPreferredOptions();
+    if (this.isNew() || this.canEdit()) await options;
+    if (visit === this.visit && !this.isNew()) await this.loadTerm();
+  }
+
+  private async loadPreferredOptions(): Promise<void> {
+    const visit = this.visit;
+    try {
+      const all = await this.termService.listTerms(this.projectName);
+      if (visit === this.visit) this.allTerms.set(all);
+    } catch {
+      // non-fatal — the selector just won't be populated
+    }
+  }
+
   /** A cross-session update arrived while dirty (#140): show the reload banner. */
   updateAvailable = signal(false);
 
   /** Discard local edits and re-apply the latest server state (from the update banner, #140). */
   async reloadFromExternalChange(): Promise<void> {
     this.updateAvailable.set(false);
+    this.showError(null);
     this.form.markAsPristine();
-    if (this.lastTermId != null) {
-      await this.loadTerm(this.lastTermId, false);
+    // Typing on before it arrives makes new unsaved changes, and the banner comes back for them.
+    if (await this.loadTerm(false) && !this.hasUnsavedChanges()) {
+      this.announcer.announce('Term reloaded.');
     }
-    this.announcer.announce('Term reloaded.');
   }
-
 
   /**
    * #486: an issue was resolved in the annotations section; its position may have changed this
    * term (a rewrite, a merge, a spelling fix). Reload it as for a change from another session,
    * keeping unsaved edits.
    */
-  onIssueResolved(): void {
-    const id = this.termId();
-    if (id == null) return;
-    const dirty = this.hasUnsavedChanges();
-    void this.loadTerm(id, false);
-    if (dirty) {
-      this.updateAvailable.set(true);
-      this.announcer.announce('Resolving the issue changed this term. Your unsaved changes are preserved.');
-    }
+  async onIssueResolved(): Promise<void> {
+    await this.loadTerm(false, 'Resolving the issue changed this term. Your unsaved changes are preserved.');
   }
+
+  /**
+   * Whether what the unsaved changes were made to is no longer what is saved. A term's saves send no
+   * version, so the banner is all that says a save would overwrite someone else's.
+   */
+  private draftIsBehind(): boolean {
+    const [then, now] = [this.draftOf, this.term()];
+    return then?.name !== now?.name || (then?.text ?? '') !== (now?.text ?? '')
+      || (this.form.controls.canonicalTermId.dirty && (then?.canonicalTermId ?? null) !== (now?.canonicalTermId ?? null));
+  }
+
+  private warnIfDraftIsBehind(message = CHANGED_ELSEWHERE): void {
+    if (!this.hasUnsavedChanges() || this.updateAvailable() || !this.draftIsBehind()) return;
+    this.updateAvailable.set(true);
+    this.announcer.announce(message);
+  }
+
+  /** The banner was dismissed: the unsaved changes stay, now made to the term as it is saved. */
+  keepDraft(): void {
+    this.updateAvailable.set(false);
+    this.draftOf = this.term();
+  }
+
   hasUnsavedChanges(): boolean {
     return this.form.dirty;
   }
 
+  /** Sets the inline error and marks it non-retryable. */
+  private showError(message: string | null): void {
+    this.errorMessage.set(message);
+    this.retryable.set(false);
+  }
+
   ngOnDestroy(): void {
-    const id = this.termId();
-    if (id) {
-      void this.eventStreamService.removeSubscription('GlossaryTerm', id);
+    if (this.followedId != null) {
+      void this.eventStreamService.removeSubscription('GlossaryTerm', this.followedId);
     }
   }
 
-  private async loadCanonicalOptions(excludeId: number | null): Promise<void> {
-    try {
-      const all = await this.termService.listTerms(this.projectName);
-      this.canonicalOptions.set(
-        all
-          .filter(t => t.id !== excludeId)
-          .map(t => ({ label: t.name, value: t.id }))
-      );
-    } catch {
-      // non-fatal — canonical selector just won't be populated
-    }
-  }
-
-  /**
-   * Reads the term and applies it in two parts: server state always, form state only when the
-   * user has nothing unsaved.
-   *
-   * The guard used to live on the SSE subscription below, as an early `return` before the reload
-   * was even issued. That protected the SSE path and left the *initial* load free to patch over
-   * whatever the user had typed - `page.goto()` on the edit route returns long before this fetch
-   * does, so anything typed in that gap was silently discarded and the form went back to pristine
-   * (#185). Moving the check in here covers every caller, and the early `return` is gone so a
-   * remote change still refreshes `term` / `termId` even while the form is dirty - the stale-
-   * collection trap #184 hit in `actor-editor`.
-   *
-   * The check sits after the await on purpose, so it catches edits made while the request was
-   * still in flight.
-   *
-   * `termName` is the *persisted* name - it titles the page and is quoted in the delete
-   * confirmation - so it moves only with the form, matching `goal-editor`. `submitted` likewise:
-   * clearing it would hide validation errors the user is looking at.
-   */
-  /** Re-run the last attempted load; wired to the error state's (retry) output. */
+  /** Re-run the initial load; wired to the error state's (retry) output. */
   retryLoad(): void {
-    if (this.lastTermId != null) {
-      void this.loadTerm(this.lastTermId);
-    }
+    this.loading.set(true);
+    this.loadError.set(null);
+    void this.open();
   }
 
+  /** For the Used in tab, after a replacement. */
+  readonly reloadUsage = (): Promise<boolean> => this.loadTerm(false);
+
   /**
-   * @param skeleton show the loading skeleton and the retryable error state. Suppressed for the
-   *                 post-save refetch and the SSE refresh, where blanking the form the user is
-   *                 looking at would be worse than a stale moment. Mirrors `scenario-editor`.
+   * Reads the term and takes it ({@link takeTerm}).
+   *
+   * @param skeleton show the loading skeleton and the retryable error state. Suppressed for every
+   *                 background caller, where blanking the page the user is looking at would be worse
+   *                 than a stale moment. Mirrors `scenario-editor`.
+   * @param warning  what to say when the user has unsaved changes to a term that is now different.
+   * @returns whether the term was read
    */
-  private async loadTerm(id: number, skeleton = true): Promise<void> {
-    this.lastTermId = id;
+  private async loadTerm(skeleton = true, warning?: string): Promise<boolean> {
+    const visit = this.visit;
+    const read = ++this.reads;
     if (skeleton) {
       this.loading.set(true);
       this.loadError.set(null);
       this.notFound.set(false);
     }
     try {
-      const t = await this.termService.getTerm(this.projectName, id);
-      this.term.set(t);
+      const t = await this.termService.getTerm(this.projectName, this.termId() ?? this.pageRef!);
+      if (visit !== this.visit) return false;
       this.termId.set(t.id);
-      this.version = t.version;
-      this.takeReview(t);
-      if (!this.hasUnsavedChanges()) {
-        this.termName.set(t.name);
-        this.form.patchValue({
-          name: t.name,
-          text: t.text ?? '',
-          canonicalTermId: t.canonicalTermId ?? null,
-        });
-        this.form.markAsPristine();
-        this.submitted.set(false);
+      // Answers can come out of order: with the term from before a save, or from before the last replacement.
+      if (this.version == null || t.version > this.version || (t.version === this.version && read > this.takenRead)) {
+        this.takenRead = read;
+        this.takeTerm(t, warning);
       }
+      this.follow(t.id);
+      return true;
     } catch (e) {
+      if (visit !== this.visit) return false;
       if (skeleton && isNotFound(e)) {
         this.notFound.set(true);
       } else if (skeleton) {
         this.loadError.set('Failed to load term.');
       } else {
-        this.errorMessage.set('Failed to load term.');
+        this.showError('Failed to load term.');
       }
+      return false;
     } finally {
-      if (skeleton) {
+      if (skeleton && visit === this.visit) {
         this.loading.set(false);
       }
     }
-    if (id && !this.sseBound) {
-      void this.eventStreamService.addSubscription('GlossaryTerm', id);
-      this.sseBound = true;
-      this.eventStreamService.events$
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe(envelope => {
-        if (envelope.targetType !== 'GlossaryTerm' || envelope.targetId !== id) return;
-        if (envelope.eventType === 'TargetDeleted') {
-          this.announcer.announce('This term was deleted in another session.');
-          return;
-        }
-        const dirty = this.hasUnsavedChanges();
-        void this.loadTerm(id, false);
-        if (dirty) {
-          this.updateAvailable.set(true);
-          this.announcer.announce('This term was changed elsewhere. Your unsaved changes are preserved.');
-        } else {
-          this.announcer.announceThrottled('GlossaryTerm:' + id, 'This term was updated.');
-        }
-      });
+  }
+
+  /**
+   * Takes the term as the server has it now: what the page shows always, and the form only while it has
+   * no unsaved changes, otherwise with a warning when what the form edits is now different (#185).
+   *
+   * `termName` is the *persisted* name - it titles the page and is quoted in the delete confirmation -
+   * so it moves only with the form. `submitted` likewise: clearing it would hide validation errors the
+   * user is looking at.
+   */
+  private takeTerm(t: GlossaryTermDto, warning?: string): void {
+    this.term.set(t);
+    this.version = t.version;
+    this.takeReview(t);
+    if (!this.hasUnsavedChanges()) {
+      this.draftOf = t;
+      this.termName.set(t.name);
+      this.form.reset({ name: t.name, text: t.text ?? '', canonicalTermId: t.canonicalTermId ?? null });
+      this.submitted.set(false);
+      return;
+    }
+    // Typed before the first read answered: there was no term for the changes to be made to.
+    this.draftOf ??= t;
+    // A preferred term that wasn't picked here is the one that will stay.
+    const preferred = this.form.controls.canonicalTermId;
+    if (!preferred.dirty) preferred.reset(t.canonicalTermId ?? null);
+    this.warnIfDraftIsBehind(warning);
+  }
+
+  /** Live updates for the term on the page, and no longer for the one before it. */
+  private follow(id: number): void {
+    if (this.followedId === id) return;
+    if (this.followedId != null) void this.eventStreamService.removeSubscription('GlossaryTerm', this.followedId);
+    this.followedId = id;
+    void this.eventStreamService.addSubscription('GlossaryTerm', id);
+  }
+
+  private async onEvent(envelope: StreamEventEnvelope): Promise<void> {
+    if (envelope.targetType !== 'GlossaryTerm' || this.termId() == null || envelope.targetId !== this.termId()) return;
+    if (envelope.eventType === 'TargetDeleted') {
+      this.announcer.announce('This term was deleted in another session.');
+      return;
+    }
+    // Asked after the read, since the user can start typing while it is on its way.
+    if (await this.loadTerm(false) && !this.hasUnsavedChanges()) {
+      this.announcer.announceThrottled('GlossaryTerm:' + this.termId(), 'This term was updated.');
     }
   }
 
@@ -592,56 +634,58 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
     clearServerErrors(this.form);
 
     if (this.form.invalid) {
-      // Replaces the imperative `if (!this.name.trim())` check and its page-level
-      // "Term name is required." message — `required` now renders under the field.
+      // `required` renders under the field.
       this.form.markAllAsTouched();
       return;
     }
+    // Enter in a field submits as well as the button.
+    if (this.saving()) return;
 
+    const visit = this.visit;
     this.saving.set(true);
-    this.errorMessage.set(null);
-    this.retryable.set(false);
+    this.showError(null);
 
-    const { name, text, canonicalTermId } = this.form.getRawValue();
-    const trimmedName = name.trim();
+    const sent = this.form.getRawValue();
     const result = await this.termService.saveTerm(
       // '' clears; null would leave the definition as it is (#316).
-      this.projectName, this.termId(), trimmedName, text, canonicalTermId
+      this.projectName, this.termId(), sent.name.trim(), sent.text, sent.canonicalTermId
     );
+    // Another term is on the page by now.
+    if (visit !== this.visit) return;
     this.saving.set(false);
 
     if (result.success) {
       this.messageService.add({ severity: 'success', summary: 'Term saved', life: 3000 });
       const saved = result.entity as GlossaryTermDto | null;
-      if (saved) {
-        this.version = saved.version;
-        this.takeReview(saved);
-      }
+      // What was typed while the save was on its way isn't saved yet.
+      const now = this.form.getRawValue();
+      const asSent = sent.name === now.name && sent.text === now.text && sent.canonicalTermId === now.canonicalTermId;
+      if (asSent) this.form.markAsPristine();
       if (this.isNew() && saved?.id) {
-        this.form.patchValue({ name: trimmedName });
+        // The new term's own page. It opens on what was saved, so there is nothing left to guard.
         this.form.markAsPristine();
-        this.router.navigate(['/projects', this.projectName, 'terms', saved.id], { replaceUrl: true });
-      } else {
-        // Mark pristine BEFORE the refetch. The load method only adopts server state into the
-        // form when the form has nothing unsaved (#185), and what was "unsaved" a moment ago is
-        // exactly what we just persisted - leaving it dirty would make the reload skip its own
-        // result, so Save stayed enabled on a freshly saved form. Same ordering scenario-editor
-        // uses around its post-save refetch.
-        this.form.markAsPristine();
-        await this.loadTerm(this.termId()!, false);
+        void this.router.navigate(['/projects', this.projectName, 'terms', saved.entityKey ?? saved.id], { replaceUrl: true });
+        return;
       }
+      this.updateAvailable.set(false);
+      if (saved) {
+        this.draftOf = saved;
+        this.takeTerm(saved);
+      }
+      // A rename adds the old name to the glossary, and the page lists it.
+      await Promise.all([this.loadTerm(false), this.loadPreferredOptions()]);
       return;
     }
 
     // Field violations land on their controls; only what could not be placed becomes a
     // page-level message, so nothing is dropped and nothing is duplicated.
     const unresolved = applyCommandErrors(this.form, result.violations);
-    this.retryable.set(isNetworkError(result));
     if (unresolved.length) {
-      this.errorMessage.set(unresolved.join(SEPARATOR));
+      this.showError(unresolved.join(SEPARATOR));
     } else if (!result.violations?.length) {
-      this.errorMessage.set(result.error ?? 'Save failed.');
+      this.showError(result.error ?? 'Save failed.');
     }
+    this.retryable.set(isNetworkError(result));
   }
 
   onDelete(): void {
@@ -653,79 +697,17 @@ export class TermEditorComponent implements OnInit, OnDestroy, DirtyCheckable {
         const result = await this.termService.deleteTerm(this.projectName, this.termId()!);
         if (result.success) {
           this.messageService.add({ severity: 'success', summary: 'Term deleted', life: 3000 });
-          this.router.navigate(['/projects', this.projectName, 'terms']);
+          // Nothing left to guard against - don't let the dirty check block the exit.
+          this.form.markAsPristine();
+          this.onBack();
         } else {
-          this.errorMessage.set(refusalMessage(result, 'Delete failed.'));
+          this.showError(refusalMessage(result, 'Delete failed.'));
         }
       }
     });
   }
 
-  canEditReferer(r: EntityReferenceDto): boolean {
-    return this.permissionService.canEdit(r.entityType);
-  }
-
-  editableReferers(use: SynonymUseDto): EntityReferenceDto[] {
-    return use.referers.filter(r => this.canEditReferer(r));
-  }
-
-  refererLink(r: EntityReferenceDto): string[] | null {
-    return entityRoute(this.projectName, r.entityType, r.id);
-  }
-
-  /**
-   * #348: replace the synonym with the term's name in the given referers, then say what
-   * happened and reload, so the rows that were changed drop out of the panel.
-   */
-  async onReplace(use: SynonymUseDto, referers: EntityReferenceDto[]): Promise<void> {
-    const termId = this.termId();
-    if (termId == null || !referers.length || this.replacing() !== null) {
-      return;
-    }
-    this.replacing.set(use.synonymId);
-    this.errorMessage.set(null);
-    try {
-      const result = await this.termService.replaceTermText(
-        this.projectName, termId, use.synonymId, referers);
-      if (!result.success) {
-        this.errorMessage.set(result.error ?? 'Replace failed.');
-        return;
-      }
-      const outcome = result.entity ?? { applied: [], refused: [], unchanged: [] };
-      const message = this.replaceSummary(use.synonymName, outcome);
-      this.messageService.add({
-        severity: outcome.refused.length ? 'warn' : 'success',
-        summary: outcome.applied.length ? 'Replaced' : 'Nothing replaced',
-        detail: message,
-        life: 5000,
-      });
-      this.announcer.announce(message);
-      await this.loadTerm(termId, false);
-    } finally {
-      this.replacing.set(null);
-    }
-  }
-
-  /** One sentence per outcome, e.g. `Replaced "a" with "b" in 2 items. Refused, ...`. */
-  replaceSummary(synonymName: string, outcome: ReplaceTermTextResultDto): string {
-    const count = (n: number) => n === 1 ? '1 item' : `${n} items`;
-    const names = (refs: EntityReferenceDto[]) =>
-      refs.map(r => `${r.entityType} "${r.name ?? r.id}"`).join(', ');
-    const parts = [`Replaced "${synonymName}" with "${this.termName()}" in ${count(outcome.applied.length)}.`];
-    if (outcome.refused.length) {
-      parts.push(`Not changed, you can't edit: ${names(outcome.refused)}.`);
-    }
-    if (outcome.unchanged.length) {
-      parts.push(`${count(outcome.unchanged.length)} no longer used it.`);
-    }
-    return parts.join(' ');
-  }
-
-  navigateToTerm(termId: number): void {
-    this.router.navigate(['/projects', this.projectName, 'terms', termId]);
-  }
-
   onBack(): void {
-    this.router.navigate(['/projects', this.projectName, 'terms']);
+    returnToList(this.router, this.projectName, 'terms');
   }
 }

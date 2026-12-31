@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Getting started &mdash; Requel 2.0 user guide</title>
-<meta name="description" content="Log in to Requel 2.0, find your way around the screen, change your password, and add users and their roles." />
+<title>Getting started &mdash; Requel user guide</title>
+<meta name="description" content="Sign in to Requel, find your way around, change your password and preferences, and, as an administrator, add users and set up the installation." />
 <link rel="icon" type="image/png" href="../images/logo_robot.png" />
 <link rel="stylesheet" href="../site.css" />
 </head>
@@ -15,7 +15,7 @@
     <img src="../images/logo_robot.png" alt="" />
     <div>
       <h1><a href="../index.html">Requel</a></h1>
-      <p>User guide for Requel 2.0</p>
+      <p>User guide</p>
     </div>
   </div>
 </header>
@@ -26,6 +26,7 @@
     <li><a href="getting-started.html" aria-current="page">Getting started</a></li>
     <li><a href="projects.html">Projects</a></li>
     <li><a href="requirements.html">Requirements</a></li>
+    <li><a href="model.html">Model</a></li>
     <li><a href="stakeholders.html">Stakeholders</a></li>
     <li><a href="issues.html">Issues and discussion</a></li>
     <li><a href="ai-review.html">AI review</a></li>
@@ -36,95 +37,103 @@
 
 <main>
   <h1>Getting started</h1>
-  <p class="lead">Log in, learn the layout, and set up the people who will use Requel.</p>
-  <section id="log-in">
-    <h2>Log in</h2>
-    <p>Open Requel in a browser (for a new install, <code>http://localhost:8080/</code>) and log in
-      with your username and password.</p>
+  <p class="lead">Sign in, learn the layout, and set up the people who will use Requel.</p>
+  <section id="sign-in">
+    <h2>Sign in</h2>
+    <p>Open Requel in a browser (for a new install, <code>http://localhost:8080/</code>) and sign in with your
+      username and password.</p>
     <figure class="shot">
-      <img src="../images/guide/login.png" alt="The Requel login page with username and password fields." loading="lazy" />
+      <img src="../images/guide/login.png" alt="The Requel sign-in page with username and password fields." loading="lazy" />
     </figure>
     <div class="note">A new install has one user, <strong>admin</strong>, with the password
-      <strong>admin</strong>. Change it as soon as you log in (see below).</div>
+      <strong>admin</strong>. The first time you sign in, you have to choose a new one.</div>
+    <p>If you forget your password, ask your Requel administrator for a new one.</p>
   </section>
 
   <section id="layout">
     <h2>Find your way around</h2>
     <figure class="shot">
-      <img src="../images/guide/projects.png" alt="The Requel window: a blue top bar, a sidebar with Admin and Projects sections, and the project list." loading="lazy" />
+      <img src="../images/guide/projects.png" alt="The Requel window: the top bar, a sidebar with Admin and Projects sections, and the project list." loading="lazy" />
       <figcaption>The top bar, the sidebar, and the page you are on.</figcaption>
     </figure>
     <ul>
-      <li><strong>Top bar.</strong> The menu button hides or shows the sidebar. The arrow goes back a
-        page, and the breadcrumb shows where you are. The palette button sets the theme (light,
-        dark or your system's) and the accent colour. <strong>Menu</strong> holds
-        <em>Settings</em>, <em>Edit Account</em> and <em>Logout</em>.</li>
-      <li><strong>Sidebar, Projects.</strong> <em>New</em>, <em>Import</em> and <em>List</em>, then a
-        tree of your recent projects. Open a project to jump to its stakeholders, goals, stories,
-        actors, scenarios, use cases, glossary, dictionary, reports and open issues; each shows how
-        many it has.</li>
-      <li><strong>Sidebar, Admin.</strong> Only system administrators see it: users, tags, the
-        installation dictionary and maintenance.</li>
+      <li><strong>Top bar.</strong> The menu button hides or shows the sidebar. The arrow goes back a page,
+        and the path beside it shows where you are. In a project, <strong>Search project</strong> searches
+        all of it. The palette button sets the theme (light, dark or your system&rsquo;s) and the main
+        color. Your name opens <em>My account</em> and <em>Sign out</em>.</li>
+      <li><strong>Sidebar, Projects.</strong> <em>List</em> and <em>Domains</em>, with <em>New</em> and
+        <em>Import</em> if you may create projects, then your recent projects. Open one to jump to its
+        lists. Most of them show how many items they have.</li>
+      <li><strong>Sidebar, Admin.</strong> Only system administrators see it.</li>
     </ul>
-    <p>Pages update by themselves when someone else, or an assistant, changes what you are looking
-      at.</p>
+    <p>The page of an item, and the counts in the sidebar, update by themselves when someone else changes
+      the item. Reload a list, the project overview or an item&rsquo;s issues to see what is new
+      there.</p>
   </section>
 
   <section id="account">
-    <h2>Change your password and details</h2>
-    <p>Choose <strong>Menu &rarr; Edit Account</strong>. Change your name, email, phone or
-      organization, or type a new password twice, then <strong>Save</strong>.</p>
+    <h2>My account</h2>
+    <p>Click your name, then <strong>My account</strong>. It has up to three tabs:</p>
+    <ul>
+      <li><strong>Profile</strong> has your name, email, phone and organization.
+        <strong>Change password</strong> opens its own page and asks for your current password. Changing it
+        signs you out everywhere else. Your access tokens keep working until you revoke them.</li>
+      <li><strong>Preferences</strong> sets how many projects the sidebar shows, and after how long it hides
+        a project nobody has changed. The project list always has them all.</li>
+      <li><strong>API access</strong> has your <a href="integrations.html#tokens">access tokens</a>. You see
+        it only if you are allowed to have them.</li>
+    </ul>
     <figure class="shot">
-      <img src="../images/guide/account.png" alt="The Edit Account page with name, email, phone, organization and new password fields." loading="lazy" />
+      <img src="../images/guide/account.png" alt="The Profile tab of My account, with name, email, phone and organization, and a Change password link." loading="lazy" />
     </figure>
-  </section>
-
-  <section id="settings">
-    <h2>Settings</h2>
-    <p><strong>Menu &rarr; Settings</strong> sets how many projects the sidebar lists and hides
-      projects nobody has touched for a while (three months by default). If you are allowed API
-      tokens, they are managed here too (see <a href="integrations.html#tokens">API, MCP and
-      CLI</a>).</p>
   </section>
 
   <section id="users">
     <h2>Add users (administrators)</h2>
-    <p>Under <strong>Admin</strong>, <em>Create User</em> adds an account and <em>List Users</em>
-      finds and edits existing ones. Give each user a username, name, email and password, and pick
-      their roles:</p>
+    <p><strong>Admin &rarr; Users</strong> lists the people who can sign in. <strong>New user</strong> adds
+      one. The page has three tabs and one save button:</p>
+    <ul>
+      <li><strong>Details:</strong> username, name, email, phone and organization.</li>
+      <li><strong>Roles and access:</strong> what they may do on this server.</li>
+      <li><strong>Password:</strong> a first password. Tick <strong>Must change password at next
+        sign-in</strong>, so that only they know the one they use.</li>
+    </ul>
     <table class="ref">
       <thead><tr><th>Role</th><th>What it allows</th></tr></thead>
       <tbody>
-        <tr><td>Project</td><td>Working on projects as a stakeholder. With <code>createProjects</code>
-          the user can also create and import projects; with <code>manageApiTokens</code> they can make
-          personal access tokens for scripts and AI clients.</td></tr>
-        <tr><td>System Admin</td><td>The Admin section: users, global tags, the installation
-          dictionary and maintenance.</td></tr>
-        <tr><td>Assistant</td><td>For the automated assistants&rsquo; own accounts. People don&rsquo;t
-          need it.</td></tr>
+        <tr><td>Project user</td><td>Working on projects as a stakeholder. With <strong>Create projects</strong>
+          they can also create and import projects. With <strong>Manage API tokens</strong> they can have
+          access tokens for scripts and AI clients.</td></tr>
+        <tr><td>System administrator</td><td>The Admin section and domains. They can open, delete and restore
+          every project, but to change one they have to be a stakeholder on it.</td></tr>
+        <tr><td>Assistant</td><td>For the automated assistants&rsquo; own accounts. People don&rsquo;t need
+          it.</td></tr>
       </tbody>
     </table>
     <figure class="shot">
-      <img src="../images/guide/user-editor.png" alt="Editing the admin user: account fields and the Roles and Permissions checkboxes." loading="lazy" />
+      <img src="../images/guide/user-editor.png" alt="The Roles and access tab of a user, with the system roles and the permissions of the project role." loading="lazy" />
     </figure>
     <p>System administrators see every project. Other users see the projects they are
-      <a href="stakeholders.html">stakeholders</a> on, and what they can change in each is set on
-      that project.</p>
+      <a href="stakeholders.html">stakeholders</a> on, and what they can change in each is set there.</p>
   </section>
 
   <section id="admin">
     <h2>Other admin pages</h2>
     <dl>
-      <dt>Global Tags and Tag Categories</dt>
-      <dd>Tags every project can use, and categories that group them (for example
-        <code>priority</code> with the values <code>must</code>, <code>should</code>,
-        <code>could</code>). See <a href="requirements.html#tags">Tags</a>.</dd>
-      <dt>Installation Dictionary</dt>
-      <dd>Words the spell checker accepts in every project, such as product names.</dd>
+      <dt>Tags</dt>
+      <dd><em>Global tags</em> can go on items in every project. A <em>tag category</em> sets which kinds of
+        item its tags can go on, which values they can have, and whether an item can have more than one:
+        for example <code>priority</code>, with <code>must</code>, <code>should</code> and
+        <code>could</code>. See <a href="requirements.html#tags">Tags</a>.</dd>
+      <dt>Installation dictionary</dt>
+      <dd>Words the spelling check accepts in every project, such as product names.</dd>
+      <dt>Organizations</dt>
+      <dd>The organizations your users and projects name, each with its own
+        <a href="ai-review.html#definitions">AI definitions</a>.</dd>
       <dt>Maintenance</dt>
-      <dd><em>Repair project stakeholders</em> gives a project&rsquo;s creator back their stakeholder
-        entry and full permissions if they lost them. It only adds what is missing, so it is safe to
-        run again.</dd>
+      <dd><em>Repair project stakeholders</em> gives a project&rsquo;s creator back their stakeholder entry
+        and permissions if they lost them. It only adds what is missing. Run it for one project, or for all
+        of them.</dd>
     </dl>
   </section>
 

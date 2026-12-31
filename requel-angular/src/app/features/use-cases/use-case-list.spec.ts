@@ -48,6 +48,7 @@ describe('UseCaseListComponent', () => {
       providers: [
         provideRouter([]),
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ name: 'proj1' }) },
+          paramMap: new BehaviorSubject(convertToParamMap({ name: 'proj1' })),
           queryParamMap: queryParams } },
         { provide: DiagramService, useValue: diagramServiceMock },
         { provide: MERMAID_RENDERER, useValue: { render: vi.fn().mockResolvedValue('<svg></svg>') } },
@@ -82,14 +83,16 @@ describe('UseCaseListComponent', () => {
     fixture.detectChanges();
     await flush();
     comp.onSelect({ data: MOCK_USE_CASES[0] });
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'use-cases', 30]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'use-cases', 30],
+      { state: { listUrl: '/projects/proj1/use-cases' } });
   });
 
   it('onCreate navigates to new use case', async () => {
     fixture.detectChanges();
     await flush();
     comp.onCreate();
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'use-cases', 'new']);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'use-cases', 'new'],
+      { state: { listUrl: '/projects/proj1/use-cases' } });
   });
 
   it('errorMessage set when listUseCases throws', async () => {
@@ -107,15 +110,16 @@ describe('UseCaseListComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     // AC #2 - the name cell is a real link to the detail route
-    const link = el.querySelector('tbody tr.dt-row a.dt-link') as HTMLAnchorElement;
+    const link = el.querySelector('tbody tr.dt-row a.rq-item-link') as HTMLAnchorElement;
     expect(link).not.toBeNull();
-    expect(link.textContent?.trim()).toBe('Place Order');
-    expect(link.getAttribute('href')).toBe('/projects/proj1/use-cases/30');
+    expect(link.textContent?.trim()).toBe('Cancel Order');
+    expect(link.getAttribute('href')).toBe('/projects/proj1/use-cases/31');
 
     // AC #3 - whole-row click still navigates to the same target (kept as a convenience)
     const row = el.querySelector('tbody tr.dt-row') as HTMLElement;
     row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'use-cases', 30]);
+    expect(router.navigate).toHaveBeenCalledWith(['/projects', 'proj1', 'use-cases', 31],
+      { state: { listUrl: '/projects/proj1/use-cases' } });
   });
 
   describe('Table / Diagram view (#576)', () => {

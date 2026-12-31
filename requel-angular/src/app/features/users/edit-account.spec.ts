@@ -16,7 +16,7 @@ const MOCK_USER = {
 const MOCK_ORGS = [{ id: 1, name: 'Acme' }, { id: 2, name: 'Beta Corp' }];
 
 describe('EditAccountComponent', () => {
-  let authServiceMock: { user: ReturnType<typeof signal> };
+  let authServiceMock: { user: ReturnType<typeof signal>; accountSaved: ReturnType<typeof vi.fn> };
   let commandServiceMock: { execute: ReturnType<typeof vi.fn> };
   let userServiceMock: { listOrganizations: ReturnType<typeof vi.fn> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,7 +24,7 @@ describe('EditAccountComponent', () => {
   let comp: EditAccountComponent;
 
   beforeEach(() => {
-    authServiceMock = { user: signal(MOCK_USER) };
+    authServiceMock = { user: signal(MOCK_USER), accountSaved: vi.fn() };
     commandServiceMock = { execute: vi.fn().mockResolvedValue({ success: true }) };
     userServiceMock = { listOrganizations: vi.fn().mockResolvedValue(MOCK_ORGS) };
 
@@ -92,6 +92,16 @@ describe('EditAccountComponent', () => {
     await comp.onSave();
     expect(comp.successMessage()).toBe('Account updated.');
     expect(comp.saving()).toBe(false);
+  });
+
+  it('gives the saved account to the session, so the shell shows the new name (#641)', async () => {
+    const saved = { ...MOCK_USER, name: 'Updated' };
+    commandServiceMock.execute.mockResolvedValue({ success: true, entity: saved });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    patch({ name: 'Updated' });
+    await comp.onSave();
+    expect(authServiceMock.accountSaved).toHaveBeenCalledWith(saved);
   });
 
   it('onSave sets errorMessage when command fails', async () => {
