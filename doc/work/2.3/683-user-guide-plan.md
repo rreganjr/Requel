@@ -65,6 +65,7 @@ The developer was away, so Claude made these. Each can be changed before the mer
 
 1. **On the last release candidate,** retake the pictures: start it as the script's header says, on an empty database,
    run the script, and commit what changed. A picture that looks different means the text needs a look too.
+   Done on `2.3.0-rc2`: only `goals.png` changed, apart from dates and keys.
 2. **Read "What's new in 2.3"** against the release notes.
 3. **Merge with the 2.3.0 release,** not before.
 
