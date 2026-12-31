@@ -97,7 +97,8 @@ land before #653.
 | 40 | #695 Make CI faster: start the Playwright job with the backend job, and run the backend tests in two JVMs | 2 *est.* | After #694. Before #653, which changes the same CI job. Plan: `695-faster-ci-plan.md`. |
 | 41 | #653 Bring 2.3's new code back over the 80% coverage floor, and tighten the Playwright checks | 2 *est.* | Before #701. Collects the gaps from PRs that merged with `codecov/patch` red. Also records failed API calls in each Playwright test, keeps the report of a retried test, and checks the tests' types. Also fixes the glossary links of items with the same type and name, with a migration. Plan: `653-coverage-and-checks-plan.md`. |
 | 42 | #701 Keep what others use when a use case is deleted, and no default project user | 2 *est.* | Bugs found in #683, older than 2.3. Server, one sample file and the install guide, no migration. Last before `2.3.0-rc1`. Plan: `701-use-case-delete-and-project-user-plan.md`. |
-| 43 | #683 Update the user guide for 2.3 | 5 *est.* | Written after #655. Its PR stays open through the release candidates and merges with `2.3.0`, because a change to `website/` on `release/2.3` is published at once. Text, screenshots, a page for the Model page, and "What's new in 2.3". |
+| 43 | #703 Fix the problems found in `2.3.0-rc1` | 2 *est.* | Answers lost, hidden or mixed up, an import refused for a new organization, new permissions given in only one project, and six smaller ones. Also Spring Boot 3.5.16. No migration. Then `2.3.0-rc2`. Plan: `703-rc1-findings-plan.md`. Test: `624-rc1-test.md`. |
+| 44 | #683 Update the user guide for 2.3 | 5 *est.* | Written after #655. Its PR stays open through the release candidates and merges with `2.3.0`, because a change to `website/` on `release/2.3` is published at once. Text, screenshots, a page for the Model page, and "What's new in 2.3". |
 
 ## Scope
 
@@ -106,8 +107,8 @@ land before #653.
 | Phase 1 UI library, including the completed spike | 7 |
 | Phase 2 model and backend follow-ons, item links, and #659 | 34 |
 | Phase 3 filed redesigns, and #660 | 182 |
-| Phase 4 cleanup before the release candidate, #678, #688, #694, #695, #701, and the user guide | 26 |
-| **Total planned work** | **249** |
+| Phase 4 cleanup before the release candidate, #678, #688, #694, #695, #701, #703, and the user guide | 28 |
+| **Total planned work** | **251** |
 
 References, Admin and My account, and sign-in add 16 provisional points. Domains (#637) is an epic
 of four tickets totalling 34 points, so the catalog, the new bundle item types, versioned
@@ -192,6 +193,7 @@ A ticket is ready when everything in its second column is merged.
 | #655 Consistent headings and text | Every redesign | #653 |
 | #653 Coverage back over the floor | Everything else except #683 and #701 | #701 |
 | #701 Use case delete, and the default project user | #653 | `2.3.0-rc1` |
+| #703 The problems found in `2.3.0-rc1` | `2.3.0-rc1` | `2.3.0-rc2` |
 | #683 User guide | #655 | `2.3.0` |
 
 This differs from the ticket plans in three places, and this table is the later one:
@@ -218,7 +220,7 @@ the same time.
 | After #626 | #660, #631, #633, #630 | 21, plus #660 |
 | Any time before #653 | #678, #688 | 4 |
 | Rules and CI | #694, #695 | 5 |
-| Last | #655, #653, #701 | |
+| Last | #655, #653, #701, #703 | |
 | After #655, merged with `2.3.0` | #683 | 5 |
 
 - **Start with #619 and #659.** #619 begins the longest chain, 42 points. #659 clears the way for

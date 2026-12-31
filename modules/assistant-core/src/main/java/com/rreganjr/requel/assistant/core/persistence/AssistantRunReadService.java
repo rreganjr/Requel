@@ -24,11 +24,14 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -85,7 +88,8 @@ public class AssistantRunReadService {
 
 	/**
 	 * Every finding a corpus run reported: those it saw last, and (#639) those a later run has seen
-	 * since, by the issues kept with the run.
+	 * since, by the issues kept with the run. An issue can also have a finding from something else,
+	 * such as the AI review of one of its items. That one isn't this run's (#703).
 	 */
 	private List<AssistantFindingEntity> corpusFindings(AssistantRunEntity run) {
 		Map<String, AssistantFindingEntity> rows = new LinkedHashMap<>();
@@ -95,13 +99,30 @@ public class AssistantRunReadService {
 		}
 		List<Long> reported = ReportedAnnotations.of(run);
 		if (!reported.isEmpty()) {
-			for (AssistantFindingEntity row : findingRepository.findByAppliedAnnotationIdIn(reported)) {
-				rows.put(row.getId(), row);
+			List<AssistantFindingEntity> others = findingRepository.findByAppliedAnnotationIdIn(reported)
+					.stream().filter(row -> !rows.containsKey(row.getId())).toList();
+			Map<String, String> taskTypes = taskTypes(others);
+			for (AssistantFindingEntity row : others) {
+				if (Objects.equals(run.getTaskType(),
+						taskTypes.getOrDefault(row.getCreatedRunId(), run.getTaskType()))) {
+					rows.put(row.getId(), row);
+				}
 			}
 		}
 		List<AssistantFindingEntity> findings = new ArrayList<>(rows.values());
 		findings.sort(Comparator.comparing(AssistantFindingEntity::getCreatedAt));
 		return findings;
+	}
+
+	/** The task type of the run that raised each finding, "" for none; without the runs that are gone. */
+	private Map<String, String> taskTypes(List<AssistantFindingEntity> findings) {
+		Map<String, String> types = new HashMap<>();
+		Set<String> ids = findings.stream().map(AssistantFindingEntity::getCreatedRunId)
+				.collect(Collectors.toSet());
+		for (AssistantRunEntity run : runRepository.findAllById(ids)) {
+			types.put(run.getId(), Objects.requireNonNullElse(run.getTaskType(), ""));
+		}
+		return types;
 	}
 
 	/**

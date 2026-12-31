@@ -293,6 +293,42 @@ class CorpusAnalysisAssistantTest {
 				"1 finding(s) use a type outside the definition's vocabulary");
 	}
 
+	/** #703: a reader never sees a database id, nor the ref the model names participants by. */
+	@Test
+	void itemsGoByTheirKeysToTheModelAndByTheirNamesToTheReader() throws Exception {
+		when(goal1.getEntityKey()).thenReturn("GO-7Q2K9M");
+		aiClient.response = new AiAnalysisResponse("Goal:GO-7Q2K9M is at odds with another.",
+				NullNode.getInstance(), List.of(finding("CONTRADICTORY_REQUIREMENTS", List.of("Goal:GO-7Q2K9M", "Goal:2"),
+						"Goal GO-7Q2K9M allows 5 books. Goal:2 allows 10.", List.of(),
+						List.of("Change GO-7Q2K9M.")),
+						// without the type, as a model that isn't held to the schema may write it
+						finding("OTHER", List.of("GO-7Q2K9M", "Goal:3"), "x", List.of(), List.of())),
+				List.of(), AiUsage.noop("noop", Duration.ZERO), Map.of());
+
+		AssistantResult result = assistant().analyze(context(), project);
+
+		CorpusPack pack = (CorpusPack) aiClient.lastRequest.contextPacks().get(0);
+		assertThat(pack.root()).isEqualTo("Project");
+		assertThat(pack.index()).extracting(CorpusPack.IndexEntry::ref)
+				.containsExactly("Goal:GO-7Q2K9M", "Goal:2", "Goal:3");
+		assertThat(aiClient.lastRequest.outputSchema()
+				.at("/properties/findings/items/properties/participants/items/enum"))
+				.extracting(n -> n.asText()).containsExactly("Goal:GO-7Q2K9M", "Goal:2", "Goal:3");
+		List<AnnotationAction> issues = of(result,
+				AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE);
+		assertThat(issues).extracting(AnnotationAction::targetRef).containsExactly(G1, G2, G1, G3);
+		assertThat(issues.get(0).text())
+				.isEqualTo("Goal \"Borrow limit\" allows 5 books. Goal \"Loan cap\" allows 10.");
+		assertThat(of(result, AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION))
+				.extracting(AnnotationAction::text).containsExactly("Change \"Borrow limit\".");
+		assertThat(result.summary()).isEqualTo("Goal \"Borrow limit\" is at odds with another.");
+		// what finds the issue again, and the scope that is cleaned up, still go by the id
+		assertThat(issues.get(0).actionKey()).startsWith("ai-corpus-relationships:Goal:1:");
+		assertThat(result.metadata()).containsEntry(
+				CommandBackedAssistantResultApplicator.CORPUS_SCOPE,
+				List.of("Goal:1", "Goal:2", "Goal:3"));
+	}
+
 	@Test
 	void aPartialPackSaysSoInTheSummaryAndAWarning() {
 		CorpusSet set = new CorpusSet(List.of(new Member(G1, "a", "x"), new Member(G2, "b", "y")),
@@ -321,10 +357,12 @@ class CorpusAnalysisAssistantTest {
 
 		assertThatThrownBy(() -> assistant().analyze(context(), useCase))
 				.isInstanceOf(AssistantException.class)
-				.hasMessageContaining("the items of Use case 40 come to ")
+				.hasMessageContaining("the items of Use case \"Borrow a book\" come to ")
 				.hasMessageContaining("requel.ai.corpus.max-input-chars");
 		assertThatThrownBy(() -> assistant().analyze(context(), goal1))
-				.hasMessageContaining("the items of Goal 1 come to ");
+				.hasMessageContaining("the items of Goal \"Borrow limit\" come to ");
+		assertThatThrownBy(() -> assistant().analyze(context(), project))
+				.hasMessageContaining("the items of this project come to ");
 		assertThat(aiClient.calls).isZero();
 	}
 

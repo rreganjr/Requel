@@ -21,6 +21,7 @@
 package com.rreganjr.requel.assistant.core.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -145,6 +146,34 @@ class AssistantRunReadServiceTest {
 		assertThat(read.projectId()).isEqualTo(3L);
 		assertThat(read.targetType()).isEqualTo("Project");
 		assertThat(read.taskType()).isEqualTo("CORPUS_CANDIDATES");
+	}
+
+	/**
+	 * #703: an issue can also have a finding from the AI review of one of its items, with the same
+	 * text. It isn't something the corpus run found.
+	 */
+	@Test
+	void aCorpusRunLeavesOutAFindingThatAnotherKindOfRunMadeOfItsIssue() {
+		UUID runId = UUID.randomUUID();
+		ReportedAnnotations.add(corpusRun(runId, "CORPUS_REVIEW"), List.of(40L));
+		AssistantRunEntity earlier = corpusRun(UUID.randomUUID(), "CORPUS_REVIEW");
+		AssistantRunEntity review = corpusRun(UUID.randomUUID(), "REQUIREMENTS_REVIEW");
+		AssistantRunEntity edit = corpusRun(UUID.randomUUID(), null);
+		AssistantFindingEntity own = finding(runId, "ai-corpus-relationships:Goal:7:C-ab", "C");
+		AssistantFindingEntity older = finding(UUID.fromString(earlier.getId()),
+				"ai-corpus-relationships:Goal:8:C-ab", "C");
+		AssistantFindingEntity reviewed = finding(UUID.fromString(review.getId()),
+				"ai-review-goal:Goal:7:issue:CONFLICT:ab", "CONFLICT");
+		AssistantFindingEntity edited = finding(UUID.fromString(edit.getId()),
+				"legacy-lexical:Goal:7:issue:X:ab", "X");
+		when(findings.findByLastSeenRunIdOrderByCreatedAtAscIdAsc(runId.toString()))
+				.thenReturn(List.of(own));
+		when(findings.findByAppliedAnnotationIdIn(List.of(40L)))
+				.thenReturn(List.of(own, older, reviewed, edited));
+		when(runs.findAllById(anyIterable())).thenReturn(List.of(earlier, review, edit));
+
+		assertThat(service.corpusRun(runId.toString()).orElseThrow().run().findings())
+				.extracting(f -> f.findingId()).containsExactlyInAnyOrder(own.getId(), older.getId());
 	}
 
 	/** #639: only a corpus run is read by id here, and one from before #639 kept no issues. */

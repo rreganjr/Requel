@@ -603,6 +603,82 @@ public class DomainOptionApplyIT extends AbstractIntegrationTestCase {
 		assertThat(elementRelationships(project)).containsExactly("Web App > Token Service");
 	}
 
+	/**
+	 * #703: several questions of a domain have a "Yes", and each adds its own requirements. A "Yes"
+	 * that someone writes under an issue of their own was the first of those, and it merged them, so
+	 * choosing it on one question added what another one adds.
+	 */
+	@Test
+	void anAnswerSomeoneWritesIsNotTheOptionOfAQuestion() throws Exception {
+		String key = "two-questions-" + ts;
+		loader.load(("""
+				<domain xmlns="http://www.rreganjr.com/requel" key="%s" version="1">
+				  <name>Two questions %s</name>
+				  <goals>
+				    <goal id="g-online" revision="1"><name>Sell online</name></goal>
+				    <goal id="g-sunday" revision="1"><name>Open on Sunday</name></goal>
+				  </goals>
+				  <questions>
+				    <question severity="LOW"><text>Is it sold online?</text>
+				      <option id="o-online"><text>Yes</text><adds><ref id="g-online"/></adds></option>
+				      <option id="o-shop"><text>No</text></option>
+				    </question>
+				    <question severity="LOW"><text>Is it open on Sunday?</text>
+				      <option id="o-sunday"><text>Yes</text><adds><ref id="g-sunday"/></adds></option>
+				      <option id="o-week"><text>No</text></option>
+				    </question>
+				  </questions>
+				</domain>
+				""").formatted(key, ts).getBytes(java.nio.charset.StandardCharsets.UTF_8), assistant());
+		Project project = createProject("own-answer");
+		addDomain(project, key);
+		Long online = openIssue(project, "Is it sold online?");
+		Long sunday = openIssue(project, "Is it open on Sunday?");
+		Long yesOnline = positionId(online, "Yes");
+		Long yesSunday = positionId(sunday, "Yes");
+		createGoal(project, "Be worth it", "Each change pays for itself.");
+		Long own = writeIssue(project, "Is this worth it?");
+		Long other = writeIssue(project, "Is that worth it?");
+
+		Long mine = writeAnswer(project, own, null, "Yes");
+
+		assertThat(mine).isNotIn(yesOnline, yesSunday);
+		assertThat(jdbcTemplate.queryForObject("SELECT position_type FROM positions WHERE id = ?",
+				String.class, mine)).endsWith(".PositionImpl");
+		assertThat(positionId(online, "Yes")).isEqualTo(yesOnline);
+		assertThat(positionId(sunday, "Yes")).isEqualTo(yesSunday);
+		assertThat(writeAnswer(project, other, null, "Yes")).as("a written one is still shared")
+				.isEqualTo(mine);
+		assertThat(writeAnswer(project, sunday, null, "Yes")).as("the question has it already")
+				.isEqualTo(yesSunday);
+		Long maybe = writeAnswer(project, sunday, null, "Maybe");
+		assertThatThrownBy(() -> writeAnswer(project, sunday, maybe, "Yes"))
+				.as("two answers of one question can't read the same")
+				.hasStackTraceContaining("position " + yesSunday);
+
+		resolve("admin", project, sunday, "Yes");
+
+		assertThat(goalNames(project)).containsExactly("Be worth it", "Open on Sunday");
+	}
+
+	private Long writeIssue(Project project, String text) throws Exception {
+		return asUser("admin", () -> ((com.rreganjr.requel.service.api.dto.IssueDto) commandGateway
+				.execute(new GatewayRequest("EditIssue", Map.of("projectName", project.getName(),
+						"entityType", "Goal", "entityId", goalId(project, "Be worth it"), "text", text),
+						"apply-it")).result()).id());
+	}
+
+	private Long writeAnswer(Project project, Long issueId, Long positionId, String text)
+			throws GatewayException {
+		Map<String, Object> input = new HashMap<>(Map.of("projectName", project.getName(), "issueId",
+				issueId, "text", text));
+		if (positionId != null) {
+			input.put("positionId", positionId);
+		}
+		return asUser("admin", () -> ((com.rreganjr.requel.service.api.dto.PositionDto) commandGateway
+				.execute(new GatewayRequest("EditPosition", input, "apply-it")).result()).id());
+	}
+
 	private String userWith(Project project, String label, Class<?>... types) throws Exception {
 		String username = "model-" + label + "-" + ts;
 		createProjectUser(username);

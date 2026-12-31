@@ -366,6 +366,18 @@ class CorpusAnalysisServiceTest {
 		assertThat(results.issuesFound()).as("the deleted one is still counted").isEqualTo(6);
 	}
 
+	/** #703: one item with two findings of the same issue is listed once. */
+	@Test
+	void anItemOfAnIssueIsListedOnce() {
+		issue(1L, IssueSeverity.HIGH, false);
+		run("run-1", "SUCCEEDED", null, null, finding(1L, "Goal", 2L), finding(1L, "Goal", 1L),
+				finding(1L, "Goal", 2L));
+
+		assertThat(service.run(7L, "run-1").issues()).singleElement().satisfies(issue ->
+				assertThat(issue.items()).extracting(i -> i.entityType() + i.id())
+						.containsExactly("Goal1", "Goal2"));
+	}
+
 	/** #639: a run that kept no issues, from before #639, isn't taken for one that found none. */
 	@Test
 	void aRunThatKeptNoIssuesDoesNotSayItFoundNone() {

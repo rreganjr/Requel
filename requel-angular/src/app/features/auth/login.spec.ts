@@ -223,8 +223,6 @@ describe('LoginComponent', () => {
       );
       expect(button?.disabled).toBe(false);
       expect(button?.textContent?.trim()).toBe('Sign in');
-      // Or the browser would put the cursor there when the page opens.
-      expect(button?.hasAttribute('autofocus')).toBe(false);
     });
 
     it('does not call the auth service when submitted while invalid', async () => {

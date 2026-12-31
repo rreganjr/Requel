@@ -233,11 +233,11 @@ public class JpaProjectRepository extends AbstractJpaRepository implements Proje
 	}
 
 	@Override
-	public Set<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission) {
-		Query query = getEntityManager().createQuery(
-				"select s from UserStakeholderImpl s where :permission member of s.stakeholderPermissions");
-		query.setParameter("permission", permission);
-		return new HashSet<UserStakeholder>(query.getResultList());
+	public List<UserStakeholder> findUserStakeholdersWithPermission(StakeholderPermission permission) {
+		return getEntityManager().createQuery(
+				"select s from UserStakeholderImpl s where :permission member of s.stakeholderPermissions"
+						+ " order by s.id", UserStakeholder.class)
+				.setParameter("permission", permission).getResultList();
 	}
 
 	@Override

@@ -327,6 +327,9 @@ Accessibility is enforced, not assumed:
   buttons, the data-table `⋯` trigger, the update-banner dismiss, etc.
 - **Modals are real modals** — all dialog content uses Optimus UI `p-dialog` with `[modal]`,
   `[focusOnShow]`, and a `closeAriaLabel` (issue #139); no hand-rolled overlays remain.
+- **A page opens with the focus nowhere** (issue #703), unless it moves the focus itself, as sign-in
+  and search do. So the first Tab reaches "Skip to content". `ignoreUnsetAutofocus`
+  (`core/stray-autofocus.ts`) keeps Optimus UI's buttons and selects from taking it.
 - **Background status reaches assistive tech** — async/SSE updates announce through the polite live
   region behind `AnnouncerService` rather than silently mutating the DOM (issue #140,
   WCAG 4.1.3 / 2.2.2).

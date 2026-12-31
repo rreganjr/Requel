@@ -97,7 +97,7 @@ public class CorpusPackBuilder {
 	}
 
 	/**
-	 * @param rootLabel how the refusal names the set's root, e.g. {@code Project 12}
+	 * @param rootLabel how the refusal names the set's root, e.g. {@code this project}
 	 * @param candidates the finder's candidates, highest score first
 	 * @param maxChars the input budget in characters ({@code requel.ai.corpus.max-input-chars})
 	 * @param indexTextChars how much of each member's text the index carries
@@ -110,7 +110,9 @@ public class CorpusPackBuilder {
 		Map<EntityRef, String> names = new HashMap<>();
 		Map<EntityRef, String> texts = new HashMap<>();
 		Map<EntityRef, String> sent = new HashMap<>();
+		Map<EntityRef, String> refs = new HashMap<>();
 		for (Member member : set.members()) {
+			refs.put(member.ref(), ref(member));
 			String path = member.ref().entityType() + "[" + member.ref().entityId() + "]";
 			String name = redact(policy, path + ".name", member.name(), redacted);
 			String text = redact(policy, path + ".text", member.text(), redacted);
@@ -125,10 +127,10 @@ public class CorpusPackBuilder {
 			List<String> linked = new ArrayList<>();
 			for (Member other : set.members()) {
 				if (!other.ref().equals(member.ref()) && set.linked(member.ref(), other.ref())) {
-					linked.add(ref(other.ref()));
+					linked.add(refs.get(other.ref()));
 				}
 			}
-			IndexEntry entry = new IndexEntry(ref(member.ref()), names.get(member.ref()),
+			IndexEntry entry = new IndexEntry(refs.get(member.ref()), names.get(member.ref()),
 					cut(texts.get(member.ref()), indexTextChars), List.copyOf(linked));
 			index.add(entry);
 			indexChars += size(entry.ref(), entry.name(), entry.text()) + 16 * linked.size();
@@ -150,7 +152,7 @@ public class CorpusPackBuilder {
 			for (Hint hint : pair.hints()) {
 				hints.add(hint.type() + " " + hint.describe());
 			}
-			CandidateEntry entry = new CandidateEntry(ref(pair.a()), ref(pair.b()),
+			CandidateEntry entry = new CandidateEntry(refs.get(pair.a()), refs.get(pair.b()),
 					pair.kind() == null ? "OVERLAP" : pair.kind().name(), pair.score(),
 					List.copyOf(hints), cut(texts.get(pair.a()), fieldMax),
 					cut(texts.get(pair.b()), fieldMax));
@@ -165,13 +167,15 @@ public class CorpusPackBuilder {
 		CorpusPack.Notes notes = new CorpusPack.Notes(set.members().size(), candidates.size(),
 				sentCandidates.size(), sentCandidates.size() < candidates.size(), indexChars, total,
 				List.copyOf(redacted));
-		return new Built(new CorpusPack(setKind, ref(root), List.copyOf(index),
+		return new Built(new CorpusPack(setKind,
+				refs.getOrDefault(root, root.entityType()), List.copyOf(index),
 				List.copyOf(sentCandidates), notes), Map.copyOf(sent));
 	}
 
-	/** {@code Type:id}. */
-	public static String ref(EntityRef ref) {
-		return ref.entityType() + ":" + ref.entityId();
+	/** How the pack and the reply refer to a member: {@code Type:key}, as {@code Goal:GO-7Q2K9M}. */
+	public static String ref(Member member) {
+		return member.ref().entityType() + ":"
+				+ (member.key() == null ? member.ref().entityId() : member.key());
 	}
 
 	private static String redact(RedactionPolicy policy, String path, String value,

@@ -35,7 +35,10 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -56,6 +59,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
+import com.rreganjr.requel.annotation.Annotation;
+import com.rreganjr.requel.annotation.Issue;
 import com.rreganjr.requel.assistant.api.EntityRef;
 import com.rreganjr.requel.assistant.api.UserRef;
 import com.rreganjr.requel.assistant.api.AnalysisRequest;
@@ -393,6 +398,42 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		assertThat(export()).isEqualTo(changed);
 	}
 
+	/**
+	 * #703: two questions with the same answers, made at the same moment by the same person, as an
+	 * import makes them. Compared by text, the export had one "Yes" and one "No", so the restore of
+	 * the baseline that a restore takes first left the other question without answers.
+	 */
+	@Test
+	void questionsWithTheSameAnswersKeepThemThroughARestoreAndItsUndo() throws Exception {
+		for (long on : List.of(goal, otherGoal)) {
+			long question = annotate("EditIssue", "Goal", on, "Is goal " + on + " worth it?");
+			long yes = id(okIn("EditPosition", "issueId", question, "text", "Yes for " + on));
+			long no = id(okIn("EditPosition", "issueId", question, "text", "No for " + on));
+			for (String text : List.of("I agree.", "I agree, too.")) {
+				okIn("EditArgument", "positionId", yes, "text", text, "supportLevel", "For");
+			}
+			jdbc.update("UPDATE positions SET text = 'Yes', date_created = '2026-12-01 10:00:00'"
+					+ " WHERE id = ?", yes);
+			jdbc.update("UPDATE positions SET text = 'No', date_created = '2026-12-01 10:00:00'"
+					+ " WHERE id = ?", no);
+			// The second one is by someone else: two people who agree.
+			jdbc.update("UPDATE arguments SET created_by_id = (SELECT id FROM users WHERE username = ?)"
+					+ " WHERE position_id = ? AND text = 'I agree, too.'", member, yes);
+			jdbc.update("UPDATE arguments SET text = 'I agree.', date_created = '2026-12-01 10:00:00'"
+					+ " WHERE position_id = ?", yes);
+		}
+		Map<String, List<String>> before = answers();
+		assertThat(before).hasSize(4).containsEntry("Is goal " + goal + " worth it?",
+				List.of("No", "Yes I agree. (admin) I agree. (member)")).containsEntry("Is goal "
+						+ otherGoal + " worth it?", List.of("No", "Yes I agree. (admin) I agree. (member)"));
+
+		long baseline = take("v1");
+		JsonNode result = restore(baseline);
+		assertThat(answers()).as("after the restore").isEqualTo(before);
+		restore(result.get("preRestoreBaselineId").asLong());
+		assertThat(answers()).as("after the undo").isEqualTo(before);
+	}
+
 	@Test
 	void withEveryPartTheProjectIsTheBaselineAgain() throws Exception {
 		Map<String, List<String>> then = export();
@@ -699,6 +740,27 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 			rows.put(table, jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class));
 		}
 		return rows;
+	}
+
+	/** Each question on a goal with its answers, and each answer with its arguments. */
+	private Map<String, List<String>> answers() {
+		return new TransactionTemplate(transactionManager).execute(status -> {
+			Map<String, List<String>> answers = new TreeMap<>();
+			for (Goal g : getProjectRepository().findProjectByName(name).getGoals()) {
+				for (Annotation annotation : g.getAnnotations()) {
+					if (Hibernate.unproxy(annotation) instanceof Issue issue) {
+						answers.put(issue.getText(), issue.getPositions().stream()
+								.map(p -> Stream.concat(Stream.of(p.getText()),
+										p.getArguments().stream().map(a -> a.getText() + " (" + (member
+												.equals(a.getCreatedBy().getUsername()) ? "member" : "admin")
+												+ ")").sorted())
+										.collect(Collectors.joining(" ")))
+								.sorted().toList());
+					}
+				}
+			}
+			return answers;
+		});
 	}
 
 	private long currentGoal() {

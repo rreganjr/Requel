@@ -21,7 +21,9 @@
 package com.rreganjr.requel.annotation.impl;
 
 import java.io.Serializable;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -220,59 +222,62 @@ public class PositionImpl implements Position, Serializable {
 		this.dateCreated = dateCreated;
 	}
 
+	/** Not mapped: property access maps only the getters. */
+	private final transient long unsavedOrder = UnsavedOrder.next();
+
+	/**
+	 * By date, creator and text. Two different positions never compare as 0, even when all three are
+	 * the same: an import makes every "Yes" at once, for the same user (#703).
+	 */
 	@Override
 	public int compareTo(Position o) {
+		if (this == o) {
+			return 0;
+		}
 		PositionImpl other = (PositionImpl) o;
-		int dateCompare = (getDateCreated() == null ? -1 : getDateCreated().compareTo(
-				other.getDateCreated()));
-		int createdByCompare = (getCreatedBy() == null ? -1 : getCreatedBy().compareTo(
-				other.getCreatedBy()));
-		return (dateCompare != 0 ? dateCompare : (createdByCompare != 0 ? createdByCompare
-				: (getText() == null ? -1 : getText().compareTo(other.getText()))));
+		int compare = Comparator.nullsFirst(Comparator.<Date> naturalOrder())
+				.compare(getDateCreated(), other.getDateCreated());
+		if (compare != 0) {
+			return compare;
+		}
+		compare = Comparator.nullsFirst(Comparator.<User> naturalOrder())
+				.compare(getCreatedBy(), other.getCreatedBy());
+		if (compare != 0) {
+			return compare;
+		}
+		compare = Comparator.nullsFirst(Comparator.<String> naturalOrder())
+				.compare(getText(), other.getText());
+		if (compare != 0) {
+			return compare;
+		}
+		return UnsavedOrder.compare(getId(), unsavedOrder, other.getId(), other.unsavedOrder);
 	}
 
 	private Integer tmpHashCode = null;
 
 	@Override
 	public int hashCode() {
-		final int prime = 31;
 		if (tmpHashCode == null) {
-			if (getId() != null) {
-				tmpHashCode = Integer.valueOf(getId().hashCode());
-			}
-			int result = 1;
-			result = prime * result
-					+ ((getDateCreated() == null) ? 0 : getDateCreated().hashCode());
-			result = prime * result + ((getCreatedBy() == null) ? 0 : getCreatedBy().hashCode());
-			result = prime * result + ((getText() == null) ? 0 : getText().hashCode());
-			tmpHashCode = Integer.valueOf(result);
+			tmpHashCode = getId() != null ? getId().hashCode() : Objects.hashCode(getText());
 		}
 		return tmpHashCode.intValue();
 	}
 
+	/**
+	 * The same position: the same instance, or two with the same id (an entity and its proxy, say),
+	 * as for annotations (#607). Compared by text, the "Yes" of one question was the "Yes" of
+	 * another, and an export kept only one of them (#703). A project's positions are still shared
+	 * by text where a command looks for one to reuse, which is a query.
+	 */
 	@Override
 	public boolean equals(Object obj) {
 		if (this == obj) {
 			return true;
 		}
-		if (obj == null) {
+		if (!(obj instanceof PositionImpl other)) {
 			return false;
 		}
-		if (!getClass().isAssignableFrom(obj.getClass())) {
-			return false;
-		}
-		final PositionImpl other = (PositionImpl) obj;
-		if ((getId() != null) && getId().equals(other.getId())) {
-			return true;
-		}
-		if (getText() == null) {
-			if (other.getText() != null) {
-				return false;
-			}
-		} else if (!getText().equals(other.getText())) {
-			return false;
-		}
-		return true;
+		return getId() != null && getId().equals(other.getId());
 	}
 
 	/**

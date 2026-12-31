@@ -64,11 +64,19 @@ import com.rreganjr.requel.assistant.core.context.TextSimilarity.Token;
  */
 public class CorpusCandidateFinder {
 
-	/** One entity in the set: its reference, name and text. */
-	public record Member(EntityRef ref, String name, String text) {
+	/**
+	 * One entity in the set: its reference, its key such as {@code GO-7Q2K9M} (#542; null only for
+	 * one that isn't saved yet), its name and its text.
+	 */
+	public record Member(EntityRef ref, String key, String name, String text) {
 
 		public Member {
 			Objects.requireNonNull(ref, "ref");
+		}
+
+		/** A member without a key. */
+		public Member(EntityRef ref, String name, String text) {
+			this(ref, null, name, text);
 		}
 
 		String combined() {

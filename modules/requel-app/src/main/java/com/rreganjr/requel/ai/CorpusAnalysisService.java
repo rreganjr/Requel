@@ -335,19 +335,20 @@ public class CorpusAnalysisService {
 			if (issue == null) {
 				return; // deleted since, which the number found still counts
 			}
-			List<EntityReferenceDto> involved = new ArrayList<>();
+			// by item: a run can report the same issue twice for one, as two kinds of finding (#703)
+			Map<EntityRef, EntityReferenceDto> involved = new LinkedHashMap<>();
 			boolean anyStale = false;
 			findings.sort(Comparator.comparing(AssistantRunReadService.FindingView::targetType)
 					.thenComparing(AssistantRunReadService.FindingView::targetId));
 			for (AssistantRunReadService.FindingView finding : findings) {
 				EntityRef item = EntityRef.of(finding.targetType(), finding.targetId());
 				ProjectOrDomainEntity entity = items.get(item);
-				involved.add(reference(item, entity));
+				involved.putIfAbsent(item, reference(item, entity));
 				anyStale |= entity != null && stale.isStale(entity, issue);
 			}
 			issues.add(new CorpusRunDto.Issue(id, findings.get(0).findingType(),
 					issue.getSeverity() == null ? null : issue.getSeverity().name(), issue.getText(),
-					issue.isMustBeResolved(), issue.isResolved(), anyStale, List.copyOf(involved)));
+					issue.isMustBeResolved(), issue.isResolved(), anyStale, List.copyOf(involved.values())));
 		});
 		// open ones first, the most severe before the rest, and otherwise as the run raised them
 		issues.sort(Comparator.comparing(CorpusRunDto.Issue::resolved)

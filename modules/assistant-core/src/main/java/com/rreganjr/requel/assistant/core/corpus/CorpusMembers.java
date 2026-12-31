@@ -36,6 +36,7 @@ import com.rreganjr.requel.assistant.core.corpus.CorpusCandidateFinder.Member;
 import com.rreganjr.requel.project.Actor;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
+import com.rreganjr.requel.project.Keyed;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomain;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
@@ -43,6 +44,7 @@ import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.TargetFingerprint;
+import com.rreganjr.requel.project.TextEntity;
 import com.rreganjr.requel.project.UseCase;
 
 /**
@@ -97,24 +99,23 @@ public final class CorpusMembers {
 		Map<EntityRef, String> fingerprints = new HashMap<>();
 		Set<Set<EntityRef>> links = new HashSet<>();
 		for (Goal goal : project.getGoals()) {
-			EntityRef ref = add(members, "Goal", goal.getId(), goal.getName(), goal.getText());
+			EntityRef ref = add(members, "Goal", goal);
 			fingerprint(fingerprints, ref, goal);
 			linkAll(links, ref, goal.getReferers());
 		}
 		for (Story story : project.getStories()) {
-			EntityRef ref = add(members, "Story", story.getId(), story.getName(), story.getText());
+			EntityRef ref = add(members, "Story", story);
 			fingerprint(fingerprints, ref, story);
 			linkAll(links, ref, story.getReferers());
 			link(links, ref, ref(story.getPrimaryActor()));
 		}
 		for (Actor actor : project.getActors()) {
-			EntityRef ref = add(members, "Actor", actor.getId(), actor.getName(), actor.getText());
+			EntityRef ref = add(members, "Actor", actor);
 			fingerprint(fingerprints, ref, actor);
 			linkAll(links, ref, actor.getReferers());
 		}
 		for (UseCase useCase : project.getUseCases()) {
-			EntityRef ref = add(members, "UseCase", useCase.getId(), useCase.getName(),
-					useCase.getText());
+			EntityRef ref = add(members, "UseCase", useCase);
 			fingerprint(fingerprints, ref, useCase);
 			link(links, ref, ref(useCase.getPrimaryActor()));
 			link(links, ref, ref(useCase.getScenario()));
@@ -123,13 +124,12 @@ public final class CorpusMembers {
 			}
 		}
 		for (Scenario scenario : project.getScenarios()) {
-			EntityRef ref = add(members, "Scenario", scenario.getId(), scenario.getName(),
-					scenario.getText());
+			EntityRef ref = add(members, "Scenario", scenario);
 			fingerprint(fingerprints, ref, scenario);
 			List<EntityRef> steps = new ArrayList<>();
 			for (Step step : scenario.getSteps()) {
 				EntityRef stepRef = step instanceof Scenario nested ? ref(nested)
-						: add(members, "Step", step.getId(), step.getName(), step.getText());
+						: add(members, "Step", step);
 				fingerprint(fingerprints, stepRef, step);
 				link(links, ref, stepRef);
 				steps.add(stepRef);
@@ -148,8 +148,7 @@ public final class CorpusMembers {
 			}
 		}
 		for (GlossaryTerm term : project.getGlossaryTerms()) {
-			EntityRef ref = add(members, "GlossaryTerm", term.getId(), term.getName(),
-					term.getText());
+			EntityRef ref = add(members, "GlossaryTerm", term);
 			fingerprint(fingerprints, ref, term);
 			linkAll(links, ref, term.getReferers());
 			link(links, ref, ref(term.getCanonicalTerm()));
@@ -332,13 +331,14 @@ public final class CorpusMembers {
 		}
 	}
 
-	private static EntityRef add(Map<EntityRef, Member> members, String type, Long id, String name,
-			String text) {
-		if (id == null) {
+	private static EntityRef add(Map<EntityRef, Member> members, String type, TextEntity entity) {
+		if (entity.getId() == null) {
 			return null;
 		}
-		EntityRef ref = EntityRef.of(type, id);
-		members.putIfAbsent(ref, new Member(ref, name, text));
+		EntityRef ref = EntityRef.of(type, entity.getId());
+		members.putIfAbsent(ref, new Member(ref,
+				entity instanceof Keyed keyed ? keyed.getEntityKey() : null, entity.getName(),
+				entity.getText()));
 		return ref;
 	}
 }
