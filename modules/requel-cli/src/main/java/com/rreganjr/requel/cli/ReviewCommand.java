@@ -20,10 +20,10 @@
  */
 package com.rreganjr.requel.cli;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.AiReviewGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.QueryDescriptions;
@@ -60,8 +60,8 @@ public class ReviewCommand implements Runnable {
     Duration pollInterval = Duration.ofSeconds(3);
     Duration waitLimit = Duration.ofMinutes(5);
 
-    private final ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults()
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS).build();
 
     @Override
     public void run() {
@@ -184,7 +184,7 @@ public class ReviewCommand implements Runnable {
         if (parent.output == OutputFormat.JSON) {
             try {
                 System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(value));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 System.out.println(String.valueOf(value));
             }
         } else {

@@ -34,7 +34,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -43,8 +43,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.project.command.EditProjectCommand;
@@ -86,7 +86,7 @@ public class ProjectSearchIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	/** AC1 and AC2: a goal's name, a story's text and an issue's text, the goal first. */
@@ -103,15 +103,15 @@ public class ProjectSearchIT extends AbstractIntegrationTestCase {
 
 		assertThat(page.get("total").asInt()).isEqualTo(3);
 		JsonNode results = page.get("results");
-		assertThat(results.get(0).get("entityType").asText()).isEqualTo("Goal");
+		assertThat(results.get(0).get("entityType").asString()).isEqualTo("Goal");
 		assertThat(results.get(0).get("id").asLong()).isEqualTo(goalId);
-		assertThat(results.get(0).get("matchedField").asText()).isEqualTo("name");
+		assertThat(results.get(0).get("matchedField").asString()).isEqualTo("name");
 		assertThat(types(results)).containsExactly("Goal", "Story", "Issue");
 
 		JsonNode story = results.get(1);
 		assertThat(story.get("id").asLong()).isEqualTo(storyId);
-		assertThat(story.get("matchedField").asText()).isEqualTo("text");
-		String snippet = story.get("snippet").asText();
+		assertThat(story.get("matchedField").asString()).isEqualTo("text");
+		String snippet = story.get("snippet").asString();
 		int start = story.get("matchStart").asInt();
 		assertThat(snippet.substring(start, start + story.get("matchLength").asInt()))
 				.isEqualTo(word);
@@ -119,9 +119,9 @@ public class ProjectSearchIT extends AbstractIntegrationTestCase {
 		JsonNode issue = results.get(2);
 		assertThat(issue.get("id").asLong()).isEqualTo(issueId);
 		assertThat(issue.get("resolved").asBoolean()).isFalse();
-		assertThat(issue.get("onEntityType").asText()).isEqualTo("Goal");
+		assertThat(issue.get("onEntityType").asString()).isEqualTo("Goal");
 		assertThat(issue.get("onEntityId").asLong()).isEqualTo(goalId);
-		assertThat(issue.get("onEntityName").asText()).isEqualTo("Speed up " + word);
+		assertThat(issue.get("onEntityName").asString()).isEqualTo("Speed up " + word);
 	}
 
 	/** Decision: positions are not searched, and a resolved issue still is, marked resolved. */
@@ -166,7 +166,7 @@ public class ProjectSearchIT extends AbstractIntegrationTestCase {
 		ResultActions refused = mockMvc.perform(get("/api/projects/" + projectName + "/search")
 				.param("q", " a ").header("Authorization", "Bearer " + token));
 		refused.andExpect(status().isBadRequest());
-		assertThat(json(refused).get("message").asText()).isEqualTo("Search for at least 2 characters.");
+		assertThat(json(refused).get("message").asString()).isEqualTo("Search for at least 2 characters.");
 
 		mockMvc.perform(get("/api/projects/" + projectName + "/search")
 				.header("Authorization", "Bearer " + token))
@@ -310,13 +310,13 @@ public class ProjectSearchIT extends AbstractIntegrationTestCase {
 
 	private static List<String> types(JsonNode results) {
 		List<String> types = new ArrayList<>();
-		results.forEach(r -> types.add(r.get("entityType").asText()));
+		results.forEach(r -> types.add(r.get("entityType").asString()));
 		return types;
 	}
 
 	private static List<String> names(JsonNode results) {
 		List<String> names = new ArrayList<>();
-		results.forEach(r -> names.add(r.get("name").asText()));
+		results.forEach(r -> names.add(r.get("name").asString()));
 		return names;
 	}
 

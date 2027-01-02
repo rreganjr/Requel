@@ -20,12 +20,28 @@
  */
 package com.rreganjr.requel.gateway.rest;
 
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.web.client.RestClient;
 
-/** Shared construction of the bearer-authenticated {@link RestClient} used by the REST gateways. */
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Shared construction of the {@link RestClient}s used by the REST gateways and {@link OAuthClient}. */
 final class RestClients {
 
     private RestClients() {
+    }
+
+    /**
+     * A builder whose JSON is read as the server writes it: a server of another version may leave a
+     * number or a flag out, which then is 0 or false, or send a field this client doesn't know.
+     * Jackson 3 refuses the first by default (#705).
+     */
+    static RestClient.Builder builder() {
+        JsonMapper mapper = JsonMapper.builderWithJackson2Defaults()
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
+        return RestClient.builder().configureMessageConverters(converters -> converters
+                .registerDefaults().withJsonConverter(new JacksonJsonHttpMessageConverter(mapper)));
     }
 
     /**
@@ -34,7 +50,7 @@ final class RestClients {
      * behind the source). No header is sent when the source yields {@code null}/blank.
      */
     static RestClient bearer(String baseUrl, BearerTokenSource tokenSource) {
-        return RestClient.builder()
+        return builder()
                 .baseUrl(baseUrl)
                 .requestInterceptor((request, body, execution) -> {
                     String token = tokenSource.currentToken();

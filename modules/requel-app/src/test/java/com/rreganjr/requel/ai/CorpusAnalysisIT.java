@@ -48,7 +48,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.annotation.Issue;
 import com.rreganjr.requel.assistant.AbstractLexicalAssistantTest;
 import com.rreganjr.requel.assistant.ai.AiProperties;

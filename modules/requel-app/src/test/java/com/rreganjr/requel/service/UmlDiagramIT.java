@@ -33,7 +33,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -44,8 +44,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.mcp.McpReadService;
@@ -90,7 +90,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 		newProject("uml-" + ts);
 		ok(command("EditActor", Map.of("projectName", projectName, "name", "Visitor", "text", "")));
 		ok(command("EditActor", Map.of("projectName", projectName, "name", "Payment Provider", "text", "")));
@@ -112,7 +112,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		for (String format : List.of("mermaid", "plantuml")) {
 			for (String type : List.of("activity", "sequence")) {
 				String rest = ok(rest("/use-cases/" + checkOut + "/diagrams/" + type + "?format=" + format))
-						.get("text").asText();
+						.get("text").asString();
 				String byId = asAdmin(() -> queryGateway.getDiagram(projectName, type,
 						Long.toString(checkOut), null, null, null, null, format)).text();
 				String byKey = asAdmin(() -> queryGateway.getDiagram(projectName, type, key, null, null, null, null, format))
@@ -124,7 +124,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 				assertThat(mcp).isEqualTo(rest);
 			}
 		}
-		String usecases = ok(rest("/diagrams/usecases?format=plantuml")).get("text").asText();
+		String usecases = ok(rest("/diagrams/usecases?format=plantuml")).get("text").asString();
 		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "usecases", null, null, null, null, null, "plantuml"))
 				.text()).isEqualTo(usecases);
 		assertThat(usecases).contains("usecase \"Check out\" as UC" + checkOut)
@@ -202,7 +202,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		String key = jdbcTemplate.queryForObject("SELECT entity_key FROM goals WHERE id = ?", String.class,
 				https);
 
-		String rest = ok(rest("/diagrams/goals?format=plantuml")).get("text").asText();
+		String rest = ok(rest("/diagrams/goals?format=plantuml")).get("text").asString();
 		assertThat(rest).contains("G" + https + " -up-> G" + secure + " : refines")
 				.contains("as G" + https + " <<constraint>>")
 				.containsPattern("G(" + fast + "|" + media + ") -\\[#D32F2F,dashed\\]- G(" + fast + "|" + media
@@ -213,7 +213,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		assertThat(mcp(Map.of("projectName", projectName, "type", "goals", "format", "plantuml")))
 				.isEqualTo(rest);
 
-		String around = ok(rest("/diagrams/goals?goal=" + https + "&depth=1")).get("text").asText();
+		String around = ok(rest("/diagrams/goals?goal=" + https + "&depth=1")).get("text").asString();
 		assertThat(around).contains("class G" + https + " focus").contains("G" + secure + "[")
 				.doesNotContain("G" + unrelated + "[");
 		assertThat(asAdmin(() -> queryGateway.getDiagram(projectName, "goals", null, null, key, 1, null, null))
@@ -234,8 +234,8 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 	@Test
 	void theDefaultFormatIsMermaid() throws Exception {
 		JsonNode d = ok(rest("/use-cases/" + checkOut + "/diagrams/activity"));
-		assertThat(d.get("format").asText()).isEqualTo("mermaid");
-		assertThat(d.get("text").asText()).startsWith("---\ntitle: ").contains("flowchart TD");
+		assertThat(d.get("format").asString()).isEqualTo("mermaid");
+		assertThat(d.get("text").asString()).startsWith("---\ntitle: ").contains("flowchart TD");
 	}
 
 	// ── helpers ──────────────────────────────────────────────────────────────────────────────
@@ -267,7 +267,7 @@ public class UmlDiagramIT extends AbstractIntegrationTestCase {
 		JsonNode request = objectMapper.valueToTree(Map.of("name", "getDiagram", "arguments", arguments));
 		Map<String, Object> response = asAdmin(() -> mcpReadService.callTool(request));
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		return objectMapper.readTree(content.get(0).path("text").asText()).get("text").asText();
+		return objectMapper.readTree(content.get(0).path("text").asString()).get("text").asString();
 	}
 
 	private void newProject(String name) throws Exception {

@@ -20,8 +20,9 @@
  */
 package com.rreganjr.requel.cli;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.ProjectContentTooLargeException;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.gateway.rest.RestQueryGateway;
@@ -45,7 +46,7 @@ abstract class AbstractQueryCommand implements Callable<Integer> {
     /** Test seam: when set, used instead of building a {@link RestQueryGateway} from the parent. */
     QueryGateway queryOverride;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
     /** Run the query against the gateway. */
     protected abstract Object query(QueryGateway gateway);
@@ -97,10 +98,10 @@ abstract class AbstractQueryCommand implements Callable<Integer> {
             if (text == null || text.isBlank()) {
                 return null;
             }
-            java.util.Map<?, ?> body = new ObjectMapper().readValue(text, java.util.Map.class);
+            java.util.Map<?, ?> body = MAPPER.readValue(text, java.util.Map.class);
             return body != null && body.get("message") instanceof String message
                     && !message.isBlank() ? message : null;
-        } catch (JsonProcessingException | RuntimeException unreadable) {
+        } catch (RuntimeException unreadable) {
             return null;
         }
     }
@@ -108,8 +109,8 @@ abstract class AbstractQueryCommand implements Callable<Integer> {
     /** Pretty JSON for the result, falling back to {@code toString()} if serialization fails. */
     protected String json(Object result) {
         try {
-            return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result);
-        } catch (JsonProcessingException e) {
+            return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(result);
+        } catch (JacksonException e) {
             return String.valueOf(result);
         }
     }

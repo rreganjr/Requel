@@ -20,8 +20,8 @@
  */
 package com.rreganjr.requel.service.config;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -107,12 +107,12 @@ final class AnonymousLoopbackDcrFilter extends OncePerRequestFilter {
         try {
             JsonNode body = objectMapper.readTree(request.getInputStream());
             String clientName = (body != null && body.hasNonNull("client_name"))
-                    ? body.get("client_name").asText() : null;
+                    ? body.get("client_name").asString("") : null;
             List<String> redirectUris = new ArrayList<>();
             if (body != null) {
                 JsonNode uris = body.get("redirect_uris");
                 if (uris != null && uris.isArray()) {
-                    uris.forEach(node -> redirectUris.add(node.asText()));
+                    uris.forEach(node -> redirectUris.add(node.asString("")));
                 }
             }
             // Shared policy: loopback validation + public/PKCE + consent + scope mcp + 1h/30d tokens.

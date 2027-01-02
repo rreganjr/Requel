@@ -30,6 +30,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
@@ -40,8 +41,6 @@ import jakarta.xml.bind.annotation.XmlID;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
-import org.hibernate.annotations.Index;
-
 import com.rreganjr.nlp.dictionary.Word.IdAdapter;
 
 /**
@@ -50,10 +49,9 @@ import com.rreganjr.nlp.dictionary.Word.IdAdapter;
  * @author ron
  */
 @Entity
-@Table(name = "semcor_sentence_word")
-@org.hibernate.annotations.Table(appliesTo = "semcor_sentence_word", indexes = {
-		@Index(name = "index_ssw_word", columnNames = { "word_id" }),
-		@Index(name = "index_ssw_synset", columnNames = { "sense_id" }) })
+@Table(name = "semcor_sentence_word", indexes = {
+		@Index(name = "index_ssw_word", columnList = "word_id"),
+		@Index(name = "index_ssw_synset", columnList = "sense_id") })
 @XmlRootElement(name = "word")
 public class SemcorSentenceWord implements Comparable<SemcorSentenceWord>, Serializable {
 	static final long serialVersionUID = 0;

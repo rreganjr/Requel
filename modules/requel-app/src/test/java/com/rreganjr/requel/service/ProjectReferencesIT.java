@@ -32,7 +32,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -40,8 +40,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.command.EditProjectCommand;
@@ -92,11 +92,11 @@ public class ProjectReferencesIT extends AbstractIntegrationTestCase {
 		link(goal, "doc", spec, null, "CITES");
 
 		JsonNode read = json(items(adminToken, "DOC", spec));
-		assertThat(read.at("/source/title").asText()).isEqualTo("Pilot specification");
-		assertThat(read.at("/source/externalId").asText()).isEqualTo(spec);
+		assertThat(read.at("/source/title").asString()).isEqualTo("Pilot specification");
+		assertThat(read.at("/source/externalId").asString()).isEqualTo(spec);
 		assertThat(read.get("links")).hasSize(3);
-		assertThat(read.at("/links/0/entityName").asText()).isEqualTo("Honor the daily cap " + ts);
-		assertThat(read.at("/links/0/entityKey").asText()).startsWith("GO-");
+		assertThat(read.at("/links/0/entityName").asString()).isEqualTo("Honor the daily cap " + ts);
+		assertThat(read.at("/links/0/entityKey").asString()).startsWith("GO-");
 
 		JsonNode listed = json(get("/api/projects/{name}/sources", project.getName())
 				.header("Authorization", "Bearer " + adminToken)).at("/sources/0");
@@ -123,15 +123,15 @@ public class ProjectReferencesIT extends AbstractIntegrationTestCase {
 		defer("pilot-spec", "fare-policy", null);
 
 		JsonNode up = json(comparison(adminToken, "notes/workshop.md", "fare-policy"));
-		assertThat(up.get("winner").asText()).isEqualTo("B");
-		assertThat(up.get("chain").findValuesAsText("externalId"))
+		assertThat(up.get("winner").asString()).isEqualTo("B");
+		assertThat(up.get("chain").findValuesAsString("externalId"))
 				.containsExactly("notes/workshop.md", "pilot-spec", "fare-policy");
 		JsonNode down = json(comparison(adminToken, "fare-policy", "notes/workshop.md"));
-		assertThat(down.get("winner").asText()).isEqualTo("A");
+		assertThat(down.get("winner").asString()).isEqualTo("A");
 		assertThat(down.get("chain")).isEqualTo(up.get("chain"));
 
 		JsonNode none = json(comparison(adminToken, "runbook", "fare-policy"));
-		assertThat(none.get("winner").asText()).isEqualTo("NONE");
+		assertThat(none.get("winner").asString()).isEqualTo("NONE");
 		assertThat(none.get("chain")).isEmpty();
 		assertThat(httpStatus(comparison(adminToken, "runbook", "missing"))).isEqualTo(404);
 	}
@@ -211,7 +211,7 @@ public class ProjectReferencesIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password", password))))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	/** A project user who is on none of this project's teams. */

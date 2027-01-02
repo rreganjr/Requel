@@ -47,7 +47,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.core.persistence.AssistantDefinitionEntity;
 import com.rreganjr.requel.assistant.core.persistence.AssistantDefinitionRepository;
 

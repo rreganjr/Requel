@@ -36,8 +36,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.NullNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.NullNode;
 import com.rreganjr.requel.assistant.ai.AiAnalysisException;
 import com.rreganjr.requel.assistant.ai.AiAnalysisRequest;
 import com.rreganjr.requel.assistant.ai.AiAnalysisResponse;
@@ -129,7 +129,7 @@ class CliAiAnalysisClientTest {
 		String body = stdin.substring(stdin.indexOf("Request:\n") + "Request:\n".length(),
 				stdin.indexOf("\n\n" + CliAiAnalysisClient.SCHEMA_INSTRUCTION));
 		String packText = objectMapper.readTree(body).path("contextPacks").get(0).path("text")
-				.asText();
+				.asString();
 		assertThat(packText).isEqualTo(HOSTILE);
 		assertThat(stdin).startsWith("Review the goal.")
 				.contains(CliAiAnalysisClient.SCHEMA_INSTRUCTION)

@@ -35,7 +35,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -48,8 +48,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.rreganjr.AbstractIntegrationTestCase;
@@ -85,7 +85,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 	@BeforeAll
 	void setUp() throws Exception {
 		initializeBaselineData();
-		adminJwt = login("admin", "admin").get("token").asText();
+		adminJwt = login("admin", "admin").get("token").asString();
 	}
 
 	@Test
@@ -94,7 +94,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 		JsonNode login = login(username, PASSWORD);
 		assertThat(login.get("user").get("mustChangePassword").asBoolean()).isTrue();
 
-		String jwt = login.get("token").asText();
+		String jwt = login.get("token").asString();
 		mockMvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + jwt))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.username").value(username))
@@ -103,7 +103,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 
 	@Test
 	void aFlaggedLoginTokenCanDoNothingElse() throws Exception {
-		String jwt = login(newUser(true), PASSWORD).get("token").asText();
+		String jwt = login(newUser(true), PASSWORD).get("token").asString();
 		assertRestricted(mockMvc.perform(get("/api/projects").header("Authorization", "Bearer " + jwt)));
 		assertRestricted(mockMvc.perform(post("/api/commands/EditProject")
 				.header("Authorization", "Bearer " + jwt)
@@ -122,7 +122,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 	void anApiTokenIssuedBeforeTheFlagIsRestrictedOnceItIsSet() throws Exception {
 		String username = newUser(false);
 		grantManageApiTokens(username);
-		String jwt = login(username, PASSWORD).get("token").asText();
+		String jwt = login(username, PASSWORD).get("token").asString();
 		String pat = mintToken(jwt);
 		mockMvc.perform(get("/api/projects").header("Authorization", "Bearer " + pat))
 				.andExpect(status().isOk());
@@ -148,7 +148,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 
 	@Test
 	void aWrongCurrentPasswordIsRefused() throws Exception {
-		String jwt = login(newUser(true), PASSWORD).get("token").asText();
+		String jwt = login(newUser(true), PASSWORD).get("token").asString();
 		changePassword(jwt, "not-it", "second-secret", "second-secret")
 				.andExpect(status().isUnprocessableEntity())
 				.andExpect(jsonPath("$.violations[0].field").value("currentPassword"));
@@ -156,7 +156,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 
 	@Test
 	void theSamePasswordIsRefused() throws Exception {
-		String jwt = login(newUser(true), PASSWORD).get("token").asText();
+		String jwt = login(newUser(true), PASSWORD).get("token").asString();
 		changePassword(jwt, PASSWORD, PASSWORD, PASSWORD)
 				.andExpect(status().isUnprocessableEntity())
 				.andExpect(jsonPath("$.violations[0].field").value("newPassword"));
@@ -165,7 +165,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 	@Test
 	void aMismatchedConfirmationIsRefused() throws Exception {
 		String username = newUser(true);
-		String jwt = login(username, PASSWORD).get("token").asText();
+		String jwt = login(username, PASSWORD).get("token").asString();
 		changePassword(jwt, PASSWORD, "second-secret", "something-else")
 				.andExpect(status().isUnprocessableEntity())
 				.andExpect(jsonPath("$.violations[0].field").value("confirmPassword"));
@@ -176,12 +176,12 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 	@Test
 	void changingThePasswordClearsTheFlagAndReturnsAWorkingToken() throws Exception {
 		String username = newUser(true);
-		String jwt = login(username, PASSWORD).get("token").asText();
+		String jwt = login(username, PASSWORD).get("token").asString();
 		MvcResult result = changePassword(jwt, PASSWORD, "second-secret", "second-secret")
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.user.mustChangePassword").value(false))
 				.andReturn();
-		String fresh = objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+		String fresh = objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
 
 		mockMvc.perform(get("/api/projects").header("Authorization", "Bearer " + fresh))
 				.andExpect(status().isOk());
@@ -205,7 +205,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 	@Test
 	void aUserCannotSetTheFlagOnTheirOwnAccount() throws Exception {
 		String username = newUser(false);
-		String jwt = login(username, PASSWORD).get("token").asText();
+		String jwt = login(username, PASSWORD).get("token").asString();
 		editUserOverRest(jwt, username, true).andExpect(status().isOk());
 		assertThat(getUserRepository().findUserByUsername(username).isMustChangePassword()).isFalse();
 	}
@@ -258,7 +258,7 @@ public class ForcePasswordChangeIT extends AbstractIntegrationTestCase {
 						.content("{\"name\":\"381\"}"))
 				.andExpect(status().isCreated())
 				.andReturn();
-		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
 	}
 
 	private String oauthToken(String username) {
