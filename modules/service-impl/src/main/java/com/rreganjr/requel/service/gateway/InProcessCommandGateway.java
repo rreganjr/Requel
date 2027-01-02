@@ -20,11 +20,12 @@
  */
 package com.rreganjr.requel.service.gateway;
 
+import com.rreganjr.requel.service.command.CommandInputBinding;
 import com.rreganjr.requel.service.command.NotFoundInputException;
 import com.rreganjr.platform.exception.UniquenessConflictException;
 import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.platform.exception.NoSuchEntityException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.command.Command;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.platform.command.AuthorizationException;
@@ -192,7 +193,7 @@ public class InProcessCommandGateway implements CommandGateway {
             return rawInput;
         }
         try {
-            return objectMapper.convertValue(rawInput, inputType);
+            return CommandInputBinding.bind(objectMapper, rawInput, inputType);
         } catch (IllegalArgumentException e) {
             throw new GatewayException(GatewayException.Kind.INVALID_INPUT,
                     "Input for command '" + commandType + "' could not be bound to "

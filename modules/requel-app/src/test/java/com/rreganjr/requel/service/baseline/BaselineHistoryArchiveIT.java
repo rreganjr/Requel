@@ -47,7 +47,7 @@ import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -58,10 +58,10 @@ import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.Baseline;
 import com.rreganjr.requel.project.BaselineRecorder;
@@ -185,12 +185,12 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 		JsonNode diff = objectMapper.readTree(read(token, "/baselines/diff?from=" + signedOff
 				+ "&to=" + baseline("Two goals").getId()));
 		assertThat(diff.get("entities")).hasSize(1);
-		assertThat(diff.get("entities").get(0).get("name").asText()).isEqualTo("Second goal");
-		assertThat(diff.get("entities").get(0).get("change").asText()).isEqualTo("ADDED");
+		assertThat(diff.get("entities").get(0).get("name").asString()).isEqualTo("Second goal");
+		assertThat(diff.get("entities").get(0).get("change").asString()).isEqualTo("ADDED");
 
 		JsonNode restored = ok(command(token, "RestoreBaseline", Map.of("projectName", name,
 				"baselineId", signedOff)));
-		assertThat(goals(restored.get("name").asText())).containsExactly("First goal");
+		assertThat(goals(restored.get("name").asString())).containsExactly("First goal");
 		ok(command(token, "RestoreBaselineOverProject", Map.of("projectName", name, "baselineId",
 				signedOff)));
 		assertThat(goals(name)).containsExactly("First goal");
@@ -250,7 +250,7 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 		take(BaselineTrigger.MANUAL, "Signed off", admin);
 		Map<String, byte[]> files = unzip(export(token));
 		ObjectNode manifest = (ObjectNode) objectMapper.readTree(files.get("manifest.json"));
-		files.put(entry(manifest, "Signed off").get("file").asText(), BaselineService.gzip(forged));
+		files.put(entry(manifest, "Signed off").get("file").asString(), BaselineService.gzip(forged));
 		entry(manifest, "Signed off").put("exportSha256", BaselineService.sha256(forged))
 				.put("name", "Forged");
 		files.put("manifest.json", objectMapper.writeValueAsBytes(manifest));
@@ -376,11 +376,11 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 
 		JsonNode list = objectMapper.readTree(read(token, "/baselines"));
 		Map<String, JsonNode> byName = new HashMap<>();
-		list.forEach(b -> byName.put(b.get("name").asText(), b));
-		assertThat(byName.get("By a member").get("createdBy").asText()).contains(member);
-		assertThat(byName.get("By a member").get("createdByName").asText()).isEqualTo(member);
+		list.forEach(b -> byName.put(b.get("name").asString("null"), b));
+		assertThat(byName.get("By a member").get("createdBy").asString()).contains(member);
+		assertThat(byName.get("By a member").get("createdByName").asString()).isEqualTo(member);
 		assertThat(byName.get("By a stranger").get("createdBy").isNull()).isTrue();
-		assertThat(byName.get("By a stranger").get("createdByName").asText()).isEqualTo("nobody-" + ts);
+		assertThat(byName.get("By a stranger").get("createdByName").asString()).isEqualTo("nobody-" + ts);
 		assertThat(byName.get("null").get("createdByName").isNull()).isTrue();
 		assertThat(byName.get("null").get("importedAt").isNull()).isFalse();
 		take(BaselineTrigger.MANUAL, "Taken here", admin);
@@ -446,13 +446,13 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 		MvcResult refused = importArchive(token, other, false, archive);
 		assertThat(refused.getResponse().getStatus()).isEqualTo(409);
 		JsonNode error = objectMapper.readTree(refused.getResponse().getContentAsString());
-		assertThat(error.get("error").asText()).isEqualTo("OTHER_PROJECT");
-		assertThat(error.get("message").asText()).contains(name).contains(other);
+		assertThat(error.get("error").asString()).isEqualTo("OTHER_PROJECT");
+		assertThat(error.get("message").asString()).contains(name).contains(other);
 		assertThat(baselineStore.list(getProjectRepository().findProjectByName(other).getId())).isEmpty();
 
 		JsonNode result = ok(importArchive(token, other, true, archive));
 		assertThat(result.get("imported").asInt()).isEqualTo(5);
-		assertThat(result.get("archiveProjectName").asText()).isEqualTo(name);
+		assertThat(result.get("archiveProjectName").asString()).isEqualTo(name);
 	}
 
 	/** One bad entry is refused with its reason, and the rest are imported. */
@@ -464,18 +464,18 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 		}
 		Map<String, byte[]> files = unzip(export(token));
 		ObjectNode manifest = (ObjectNode) objectMapper.readTree(files.get("manifest.json"));
-		files.put(entry(manifest, "tampered").get("file").asText(), BaselineService.gzip(
+		files.put(entry(manifest, "tampered").get("file").asString(), BaselineService.gzip(
 				"<project xmlns=\"http://www.rreganjr.com/requel\"/>".getBytes(StandardCharsets.UTF_8)));
-		files.remove(entry(manifest, "missing").get("file").asText());
+		files.remove(entry(manifest, "missing").get("file").asString());
 		byte[] page = "<html><project/></html>".getBytes(StandardCharsets.UTF_8);
-		files.put(entry(manifest, "not a project").get("file").asText(), BaselineService.gzip(page));
+		files.put(entry(manifest, "not a project").get("file").asString(), BaselineService.gzip(page));
 		entry(manifest, "not a project").put("exportSha256", BaselineService.sha256(page));
 		entry(manifest, "new reason").put("trigger", "BEFORE_LUNCH");
 		entry(manifest, "future").put("createdAt", Instant.now().plus(1, ChronoUnit.HOURS).toString());
 		entry(manifest, "long ago").put("createdAt", "-999999999-01-01T00:00:00Z");
 		entry(manifest, "no date").put("createdAt", "yesterday");
 		entry(manifest, "no hash").putNull("exportSha256");
-		files.put(entry(manifest, "not gzip").get("file").asText(), new byte[] { 1, 2, 3 });
+		files.put(entry(manifest, "not gzip").get("file").asString(), new byte[] { 1, 2, 3 });
 		((ArrayNode) manifest.get("baselines")).addNull();
 		files.put("manifest.json", objectMapper.writeValueAsBytes(manifest));
 		files.put("../../etc/passwd", new byte[] { 1 }); // not in the manifest, so not looked at
@@ -487,8 +487,8 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 		assertThat(baselineStore.list(projectId())).extracting(Baseline::getName)
 				.containsExactly("fine");
 		Map<String, String> reasons = new HashMap<>();
-		result.get("refused").forEach(r -> reasons.put(r.get("baseline").asText(),
-				r.get("reason").asText()));
+		result.get("refused").forEach(r -> reasons.put(r.get("baseline").asString(),
+				r.get("reason").asString()));
 		assertThat(reasons).hasSize(10);
 		assertThat(reasons.get("tampered")).contains("doesn't match its hash");
 		assertThat(reasons.get("missing")).contains("missing");
@@ -746,7 +746,7 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 						objectMapper.writeValueAsBytes(Map.of("name", name))))
 				.file(new MockMultipartFile("file", "project.xml", "application/xml", xml))
 				.header("Authorization", "Bearer " + token)).andReturn();
-		assertThat(ok(result).get("name").asText()).isEqualTo(name);
+		assertThat(ok(result).get("name").asString()).isEqualTo(name);
 	}
 
 	private byte[] export(String as) throws Exception {
@@ -786,7 +786,7 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 		MvcResult result = importArchive(token, name, false, archive);
 		assertThat(result.getResponse().getStatus()).as(message).isEqualTo(status);
 		assertThat(objectMapper.readTree(result.getResponse().getContentAsString()).get("message")
-				.asText()).contains(message);
+				.asString()).contains(message);
 		assertThat(baselineStore.list(projectId())).hasSize(before);
 	}
 
@@ -804,7 +804,7 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 
 	private static ObjectNode entry(JsonNode manifest, String baselineName) {
 		for (JsonNode entry : manifest.get("baselines")) {
-			if (baselineName.equals(entry.path("name").asText(null))) {
+			if (baselineName.equals(entry.path("name").asString(null))) {
 				return (ObjectNode) entry;
 			}
 		}
@@ -886,7 +886,7 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 		return objectMapper.readTree(mockMvc.perform(post("/api/auth/login")
 				.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(
 						Map.of("username", username, "password", password))))
-				.andReturn().getResponse().getContentAsString()).get("token").asText();
+				.andReturn().getResponse().getContentAsString()).get("token").asString();
 	}
 
 	private MvcResult command(String as, String type, Map<String, Object> input) throws Exception {

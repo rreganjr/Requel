@@ -39,8 +39,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.NullNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.NullNode;
 import com.rreganjr.requel.assistant.api.AnnotationAction;
 import com.rreganjr.requel.assistant.api.AssistantContext;
 import com.rreganjr.requel.assistant.api.AssistantException;
@@ -96,7 +96,7 @@ class ComposedPolicyAssistantTest {
 		assertThat(request.instructions()).contains("## Policy p-a", "Rule A.", "## Policy p-b",
 				"Rule B.", "## Policy p-c", "Rule C.", "\"policyKey\"");
 		assertThat(request.outputSchema().at("/properties/findings/items/properties/policyKey/enum"))
-				.extracting(n -> n.asText()).containsExactly("p-a", "p-b", "p-c");
+				.extracting(n -> n.asString()).containsExactly("p-a", "p-b", "p-c");
 		assertThat(request.attributes()).containsEntry("policies", List.of("p-a", "p-b", "p-c"));
 		assertThat(results).extracting(AssistantResult::assistantId).containsExactly("p-a", "p-b",
 				"p-c");

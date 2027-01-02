@@ -39,9 +39,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.core.context.ContextProviderRegistry;
 import com.rreganjr.requel.assistant.core.persistence.AssistantDefinitionEntity;
 import com.rreganjr.requel.assistant.core.persistence.AssistantDefinitionRepository;
@@ -1049,7 +1049,7 @@ public class AssistantDefinitionStore implements ProjectAssistantDefinitions {
 	private String json(Object value) {
 		try {
 			return objectMapper.writeValueAsString(value);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new IllegalStateException("could not write assistant definition JSON", e);
 		}
 	}
@@ -1057,7 +1057,7 @@ public class AssistantDefinitionStore implements ProjectAssistantDefinitions {
 	private <T> T read(String json, TypeReference<T> type) {
 		try {
 			return objectMapper.readValue(json == null || json.isBlank() ? "[]" : json, type);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new IllegalStateException("could not read assistant definition JSON: " + json, e);
 		}
 	}

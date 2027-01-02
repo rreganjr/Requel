@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,8 +45,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
@@ -107,7 +107,7 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 		String token = login(username, PASSWORD);
 
 		JsonNode inReview = ok(command(token, "SetReviewStatus", statusInput("Goal", goal, "InReview")));
-		assertThat(inReview.at("/review/status").asText()).isEqualTo("InReview");
+		assertThat(inReview.at("/review/status").asString()).isEqualTo("InReview");
 
 		assertThat(command(token, "Approve", target("Goal", goal)).getResponse().getStatus()).isEqualTo(403);
 		ok(command(adminToken, "Approve", target("Goal", goal)));
@@ -136,8 +136,8 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 				"positionId", position)));
 
 		JsonNode approved = ok(command(adminToken, "Approve", target("Goal", goal)));
-		assertThat(approved.at("/review/status").asText()).isEqualTo("Approved");
-		assertThat(approved.at("/review/approvedBy").asText()).isNotBlank();
+		assertThat(approved.at("/review/status").asString()).isEqualTo("Approved");
+		assertThat(approved.at("/review/approvedBy").asString()).isNotBlank();
 		assertThat(approved.at("/review/approvedAt").isMissingNode()).isFalse();
 	}
 
@@ -164,7 +164,7 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 
 		editGoal(goal, "Grow sales " + ts, "By 7%");
 		JsonNode changed = readGoal(goal);
-		assertThat(changed.at("/review/status").asText()).isEqualTo("Approved");
+		assertThat(changed.at("/review/status").asString()).isEqualTo("Approved");
 		assertThat(changed.at("/review/changedSinceApproval").asBoolean()).isTrue();
 
 		editGoal(goal, "Grow sales " + ts, "By 5%");
@@ -189,7 +189,7 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 		assertThat(step).isNotNull();
 
 		JsonNode read = read("/scenarios/" + scenarioId);
-		assertThat(read.at("/review/status").asText()).isEqualTo("Approved");
+		assertThat(read.at("/review/status").asString()).isEqualTo("Approved");
 		assertThat(read.at("/review/changedSinceApproval").asBoolean()).isTrue();
 	}
 
@@ -199,7 +199,7 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 		long goal = id(ok(command(adminToken, "EditGoal", goalInput("Retain staff " + ts, ""))));
 		ok(command(adminToken, "Approve", target("Goal", goal)));
 		JsonNode revoked = ok(command(adminToken, "RevokeApproval", target("Goal", goal)));
-		assertThat(revoked.at("/review/status").asText()).isEqualTo("Draft");
+		assertThat(revoked.at("/review/status").asString()).isEqualTo("Draft");
 		assertThat(revoked.at("/review/approvedBy").isMissingNode()).isTrue();
 		assertThat(revoked.at("/review/approvedAt").isMissingNode()).isTrue();
 		assertThat(revoked.at("/review/changedSinceApproval").asBoolean()).isFalse();
@@ -259,14 +259,14 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 		ids.put("ModelRelationship", relationship);
 		for (Map.Entry<String, Long> e : ids.entrySet()) {
 			JsonNode approved = ok(command(adminToken, "Approve", target(e.getKey(), e.getValue())));
-			assertThat(approved.at("/review/status").asText()).as(e.getKey()).isEqualTo("Approved");
+			assertThat(approved.at("/review/status").asString()).as(e.getKey()).isEqualTo("Approved");
 			assertThat(approved.get("id").asLong()).as(e.getKey()).isEqualTo(e.getValue());
 		}
 
 		JsonNode summary = read("").get("reviewSummary").get("types");
 		assertThat(summary).hasSize(8);
 		for (JsonNode type : summary) {
-			assertThat(type.get("approved").asInt()).as(type.get("entityType").asText()).isGreaterThanOrEqualTo(1);
+			assertThat(type.get("approved").asInt()).as(type.get("entityType").asString()).isGreaterThanOrEqualTo(1);
 		}
 	}
 
@@ -277,7 +277,7 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 		ok(command(adminToken, "Approve", target("Goal", goal)));
 		JsonNode copy = ok(command(adminToken, "CopyGoal", Map.of("projectName", project.getName(),
 				"goalId", goal, "newGoalName", "Hire " + ts + " copy")));
-		assertThat(copy.at("/review/status").asText()).isEqualTo("Draft");
+		assertThat(copy.at("/review/status").asString()).isEqualTo("Draft");
 	}
 
 	/** AC6 over the gateway (MCP, the CLI): Approve returns the entity's DTO, approved. */
@@ -462,7 +462,7 @@ public class ReviewApprovalIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password", password))))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	private MvcResult command(String token, String type, Map<String, Object> input) throws Exception {

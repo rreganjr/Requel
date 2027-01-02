@@ -46,7 +46,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.beans.factory.ObjectProvider;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.ai.AiAnalysisException;
 import com.rreganjr.requel.assistant.ai.AiAnalysisRequest;
 import com.rreganjr.requel.assistant.ai.AiAnalysisResponse;
@@ -92,7 +92,7 @@ class SpringAiAnalysisClientTest {
 		AiAnalysisResponse response = client.toResponse(result, null, Duration.ofMillis(5));
 
 		assertThat(response.summary()).isEqualTo("a summary");
-		assertThat(response.structuredOutput().path("summary").asText()).isEqualTo("a summary");
+		assertThat(response.structuredOutput().path("summary").asString()).isEqualTo("a summary");
 
 		assertThat(response.findings()).hasSize(1);
 		AiFindingDraft finding = response.findings().get(0);

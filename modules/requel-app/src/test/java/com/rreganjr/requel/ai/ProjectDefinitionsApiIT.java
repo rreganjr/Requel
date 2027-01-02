@@ -35,7 +35,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -44,8 +44,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinition;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinitionStore;
@@ -143,8 +143,8 @@ public class ProjectDefinitionsApiIT extends AbstractIntegrationTestCase {
 	void aProjectPolicyIsCreatedEditedAndDeleted() throws Exception {
 		JsonNode created = result(command(authorToken, "CreateAssistantDefinition",
 				policy("house-style")).andExpect(status().isOk()));
-		assertThat(created.path("source").asText()).isEqualTo("PROJECT");
-		assertThat(created.path("taskType").asText()).isEqualTo("POLICY_REVIEW");
+		assertThat(created.path("source").asString()).isEqualTo("PROJECT");
+		assertThat(created.path("taskType").asString()).isEqualTo("POLICY_REVIEW");
 		int lock = created.path("lockVersion").asInt();
 
 		mockMvc.perform(get("/api/projects/" + projectName + "/definitions")
@@ -169,7 +169,7 @@ public class ProjectDefinitionsApiIT extends AbstractIntegrationTestCase {
 		JsonNode edited = result(command(authorToken, "EditAssistantDefinition", edit)
 				.andExpect(status().isOk()));
 		assertThat(edited.path("version").asInt()).isEqualTo(2);
-		assertThat(edited.path("instructions").asText()).isEqualTo("Use the glossary's terms.");
+		assertThat(edited.path("instructions").asString()).isEqualTo("Use the glossary's terms.");
 
 		command(authorToken, "DeleteAssistantDefinition", Map.of("projectName", projectName,
 				"key", "house-style", "version", edited.path("lockVersion").asInt()))
@@ -191,7 +191,7 @@ public class ProjectDefinitionsApiIT extends AbstractIntegrationTestCase {
 				bad).andExpect(status().isUnprocessableEntity()).andReturn().getResponse()
 				.getContentAsString());
 
-		List<String> fields = body.path("violations").findValuesAsText("field");
+		List<String> fields = body.path("violations").findValuesAsString("field");
 		assertThat(fields).contains("key", "contextProviders", "executorBean", "instructions",
 				"vocabulary");
 		// a bundled key is customized by forking, not created
@@ -238,10 +238,10 @@ public class ProjectDefinitionsApiIT extends AbstractIntegrationTestCase {
 				+ BUNDLED_GOAL).header("Authorization", "Bearer " + authorToken))
 				.andExpect(status().isOk()).andReturn();
 		JsonNode both = objectMapper.readTree(detail.getResponse().getContentAsString());
-		assertThat(both.path("definition").path("source").asText()).isEqualTo("PROJECT");
-		assertThat(both.path("bundled").path("instructions").asText())
+		assertThat(both.path("definition").path("source").asString()).isEqualTo("PROJECT");
+		assertThat(both.path("bundled").path("instructions").asString())
 				.isEqualTo(bundled.instructions());
-		assertThat(both.path("revertsTo").path("source").asText()).isEqualTo("BUNDLED");
+		assertThat(both.path("revertsTo").path("source").asString()).isEqualTo("BUNDLED");
 		assertThat(both.path("revertsTo").path("version").asInt()).isEqualTo(bundled.version());
 
 		command(authorToken, "RevertAssistantDefinition", Map.of("projectName", projectName,
@@ -346,6 +346,6 @@ public class ProjectDefinitionsApiIT extends AbstractIntegrationTestCase {
 						"password", username))))
 				.andExpect(status().isOk()).andReturn();
 		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token")
-				.asText();
+				.asString();
 	}
 }

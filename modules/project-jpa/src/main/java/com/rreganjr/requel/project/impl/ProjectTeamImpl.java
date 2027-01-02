@@ -112,7 +112,7 @@ public class ProjectTeamImpl extends AbstractProjectOrDomainEntity implements Pr
 	@XmlElementWrapper(name = "members", namespace = "http://www.rreganjr.com/requel")
 	@XmlIDREF
 	@XmlElement(name = "stakeholderRef", type = UserStakeholderImpl.class, namespace = "http://www.rreganjr.com/requel")
-	@ManyToMany(targetEntity = AbstractStakeholder.class, cascade = { CascadeType.PERSIST,
+	@ManyToMany(targetEntity = UserStakeholderImpl.class, cascade = { CascadeType.PERSIST,
 			CascadeType.REFRESH }, fetch = FetchType.LAZY)
 	@JoinTable(name = "team_stakeholders", joinColumns = { @JoinColumn(name = "team_id") }, inverseJoinColumns = { @JoinColumn(name = "stakeholder_id") })
 	@SortNatural

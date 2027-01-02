@@ -35,7 +35,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,8 +43,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 
 /**
@@ -79,7 +79,7 @@ class ActorPagesIT extends AbstractIntegrationTestCase {
 		initializeBaselineData();
 		MvcResult login = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}")).andExpect(status().isOk()).andReturn();
-		token = objectMapper.readTree(login.getResponse().getContentAsString()).get("token").asText();
+		token = objectMapper.readTree(login.getResponse().getContentAsString()).get("token").asString();
 	}
 
 	@BeforeEach
@@ -120,15 +120,15 @@ class ActorPagesIT extends AbstractIntegrationTestCase {
 		actor("Host");
 		story("Greet the riders", "Host");
 		assertThat(StreamSupport.stream(read("/traceability").get("gaps").spliterator(), false)
-				.filter(gap -> gap.get("kind").asText().equals("ACTOR_NOT_USED"))
-				.map(gap -> gap.get("entity").get("name").asText())).containsExactly("Auditor");
+				.filter(gap -> gap.get("kind").asString().equals("ACTOR_NOT_USED"))
+				.map(gap -> gap.get("entity").get("name").asString())).containsExactly("Auditor");
 
 		JsonNode detail = read("/actors/" + rider);
 		assertThat(detail.get("useCaseCount").asInt()).isEqualTo(3);
 		assertThat(detail.get("storyCount").asInt()).isEqualTo(1);
 		assertThat(detail.get("referencedByUseCases")).hasSize(3);
 		assertThat(detail.get("referencedByStories")).hasSize(1);
-		assertThat(detail.get("uses").get(0).get("entityKey").asText()).startsWith("UC-");
+		assertThat(detail.get("uses").get(0).get("entityKey").asString()).startsWith("UC-");
 
 		// A role is by the actor, not its name.
 		command("EditActor", Map.of("projectName", project, "actorId", rider, "name", "Passenger"));
@@ -188,7 +188,7 @@ class ActorPagesIT extends AbstractIntegrationTestCase {
 			add(rider, type, item);
 			assertThat(uses(rider)).anyMatch(use -> use.startsWith(type) && use.endsWith(": " + BOTH));
 			JsonNode container = remove(rider, type, item);
-			assertThat(container.get("primaryActorName").asText()).isEqualTo("Rider");
+			assertThat(container.get("primaryActorName").asString()).isEqualTo("Rider");
 			assertThat(container.get("actors")).isEmpty();
 			assertThat(uses(rider)).anyMatch(use -> use.startsWith(type) && use.endsWith(": " + PRIMARY));
 		}
@@ -248,14 +248,14 @@ class ActorPagesIT extends AbstractIntegrationTestCase {
 	/** The uses of one actor's page, as "Type name: role". */
 	private List<String> uses(long actor) throws Exception {
 		return StreamSupport.stream(read("/actors/" + actor).get("uses").spliterator(), false)
-				.map(use -> use.get("entityType").asText() + " " + use.get("name").asText() + ": "
+				.map(use -> use.get("entityType").asString() + " " + use.get("name").asString() + ": "
 						+ (use.get(PRIMARY).asBoolean() && use.get(ADDITIONAL).asBoolean() ? BOTH
 								: use.get(PRIMARY).asBoolean() ? PRIMARY : ADDITIONAL)).toList();
 	}
 
 	private String listed(String name) throws Exception {
 		for (JsonNode actor : read("/actors")) {
-			if (actor.get("name").asText().equals(name)) {
+			if (actor.get("name").asString().equals(name)) {
 				assertThat(actor.has("uses")).as("the list has the counts, not the uses").isFalse();
 				return actor.get("useCaseCount").asInt() + " use cases, " + actor.get("storyCount").asInt() + " stories";
 			}

@@ -34,7 +34,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -44,7 +44,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.user.User;
 import com.rreganjr.requel.user.command.EditUserCommand;
@@ -143,7 +143,7 @@ public class PasswordChangeFlowIT extends AbstractIntegrationTestCase {
                         "newPassword", NEW_PASSWORD, "confirmPassword", NEW_PASSWORD))))
                 .andExpect(status().isOk()).andReturn();
         String newToken = objectMapper.readTree(changed.getResponse().getContentAsString())
-                .get("token").asText();
+                .get("token").asString();
 
         me(newToken).andExpect(status().isOk());
         me(oldToken).andExpect(status().isUnauthorized());
@@ -208,7 +208,7 @@ public class PasswordChangeFlowIT extends AbstractIntegrationTestCase {
 
     private String login(String username, String password) throws Exception {
         MvcResult result = loginStatus(username, password).andExpect(status().isOk()).andReturn();
-        return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
     }
 
     private ResultActions loginStatus(String username, String password) throws Exception {

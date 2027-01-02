@@ -23,7 +23,7 @@ package com.rreganjr.requel.command;
 import java.sql.SQLException;
 
 import org.hibernate.Hibernate;
-import org.hibernate.PessimisticLockException;
+import org.hibernate.exception.LockTimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.AnnotationUtils;
@@ -99,7 +99,7 @@ public class ProjectRetryGuard implements RetryGuard {
 				// The failed statement has already doomed this transaction, so stop here. The cause says
 				// it was a wait, which isn't retried.
 				throw EntityLockException.concurrentUpdate(
-						new PessimisticLockException("could not lock Project#" + projectId,
+						new LockTimeoutException("could not lock Project#" + projectId,
 								new SQLException("lock wait timeout"), null),
 						Project.class, null, EntityExceptionActionType.Updating);
 			}

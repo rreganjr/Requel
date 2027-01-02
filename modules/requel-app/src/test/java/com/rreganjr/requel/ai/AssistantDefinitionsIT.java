@@ -44,7 +44,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.assistant.AbstractLexicalAssistantTest;
 import com.rreganjr.requel.assistant.core.definition.AssistantDefinition;
