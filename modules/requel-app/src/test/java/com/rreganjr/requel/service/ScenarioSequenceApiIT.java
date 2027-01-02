@@ -32,15 +32,15 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.user.User;
@@ -82,7 +82,7 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	/** AC3: reordering from a stale view keeps a newer edit of a shared step, and doesn't touch it. */
@@ -104,10 +104,10 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 		assertThat(stepId(saved, 0)).isEqualTo(boardId);
 		assertThat(stepId(saved, 1)).isEqualTo(stepId(second, 0));
 		JsonNode board = ok(read("/steps/" + boardId));
-		assertThat(board.get("name").asText()).isEqualTo(n("boards by the front door"));
-		assertThat(board.get("text").asText()).isEqualTo("Only at the front.");
-		assertThat(board.get("scenarioType").asText()).isEqualTo("Alternative");
-		assertThat(board.get("actorRole").asText()).isEqualTo("SYSTEM");
+		assertThat(board.get("name").asString()).isEqualTo(n("boards by the front door"));
+		assertThat(board.get("text").asString()).isEqualTo("Only at the front.");
+		assertThat(board.get("scenarioType").asString()).isEqualTo("Alternative");
+		assertThat(board.get("actorRole").asString()).isEqualTo("SYSTEM");
 		assertThat(board.get("version").asInt()).as("nothing was written to it").isEqualTo(versionBefore);
 		assertThat(ok(read("/scenarios/" + first.get("id").asLong())).get("steps").get(0).get("id").asLong())
 				.isEqualTo(tapId);
@@ -123,15 +123,15 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 		assertThat(stepId(second, 1)).isEqualTo(stepId(first, 0));
 		JsonNode usedIn = ok(read("/steps/" + stepId(first, 0))).get("usedIn");
 		assertThat(usedIn).hasSize(2);
-		assertThat(usedIn.get(0).get("name").asText()).isEqualTo(n("Accept a tap"));
-		assertThat(usedIn.get(0).get("scenarioType").asText()).isEqualTo("Primary");
-		assertThat(usedIn.get(0).get("entityType").asText()).isEqualTo("Scenario");
-		assertThat(usedIn.get(0).get("entityKey").asText()).startsWith("SC-");
-		assertThat(usedIn.get(1).get("name").asText()).isEqualTo(n("Apply a cap"));
-		assertThat(usedIn.get(1).get("scenarioType").asText()).isEqualTo("Alternative");
+		assertThat(usedIn.get(0).get("name").asString()).isEqualTo(n("Accept a tap"));
+		assertThat(usedIn.get(0).get("scenarioType").asString()).isEqualTo("Primary");
+		assertThat(usedIn.get(0).get("entityType").asString()).isEqualTo("Scenario");
+		assertThat(usedIn.get(0).get("entityKey").asString()).startsWith("SC-");
+		assertThat(usedIn.get(1).get("name").asString()).isEqualTo(n("Apply a cap"));
+		assertThat(usedIn.get(1).get("scenarioType").asString()).isEqualTo("Alternative");
 		JsonNode listed = stepInList("boards");
 		assertThat(listed.get("usedIn").asInt()).isEqualTo(2);
-		assertThat(listed.get("usedInNames")).extracting(JsonNode::asText)
+		assertThat(listed.get("usedInNames")).extracting(JsonNode::asString)
 				.containsExactly(n("Accept a tap"), n("Apply a cap"));
 	}
 
@@ -148,8 +148,8 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 		ok(save(scenario, row));
 
 		JsonNode step = ok(read("/steps/" + id));
-		assertThat(step.get("name").asText()).isEqualTo(n("taps the reader"));
-		assertThat(step.get("text").asText()).isEqualTo("Notes added elsewhere.");
+		assertThat(step.get("name").asString()).isEqualTo(n("taps the reader"));
+		assertThat(step.get("text").asString()).isEqualTo("Notes added elsewhere.");
 	}
 
 	@Test
@@ -184,14 +184,14 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 
 		JsonNode placed = saved.get("steps").get(1);
 		assertThat(placed.get("id").asLong()).isNotEqualTo(boardId);
-		assertThat(placed.get("name").asText()).isEqualTo(n("boards by the front door"));
-		assertThat(placed.get("text").asText()).isEqualTo("Only at the front.");
-		assertThat(placed.get("actorRole").asText()).isEqualTo("PRIMARY_ACTOR");
+		assertThat(placed.get("name").asString()).isEqualTo(n("boards by the front door"));
+		assertThat(placed.get("text").asString()).isEqualTo("Only at the front.");
+		assertThat(placed.get("actorRole").asString()).isEqualTo("PRIMARY_ACTOR");
 		assertThat(stepId(saved, 0)).isEqualTo(stepId(first, 0));
 		assertThat(stepId(saved, 2)).isEqualTo(stepId(first, 2));
 		JsonNode kept = ok(read("/scenarios/" + second.get("id").asLong())).get("steps").get(0);
 		assertThat(kept.get("id").asLong()).isEqualTo(boardId);
-		assertThat(kept.get("name").asText()).isEqualTo(n("boards"));
+		assertThat(kept.get("name").asString()).isEqualTo(n("boards"));
 		JsonNode original = ok(read("/steps/" + boardId));
 		assertThat(original.get("usedIn")).hasSize(1);
 		assertThat(annotationTexts(boardId)).contains("Which door?");
@@ -209,8 +209,8 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 
 		JsonNode refused = refused(save(first, ref(stepId(first, 0)), copyOf(boardId, "boards slowly")), 409);
 
-		assertThat(refused.get("error").asText()).isEqualTo("SHARED_STEP_CHANGED");
-		assertThat(refused.get("message").asText()).contains(n("boards")).contains("would delete it");
+		assertThat(refused.get("error").asString()).isEqualTo("SHARED_STEP_CHANGED");
+		assertThat(refused.get("message").asString()).contains(n("boards")).contains("would delete it");
 		assertSequence(first, stepId(first, 0), boardId);
 		assertThat(stepInList("boards slowly")).as("no orphan").isNull();
 
@@ -228,13 +228,13 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 		ok(save(first, ref(tapId)));
 
 		JsonNode stale = refused(save(first, ref(tapId), copyOf(boardId, "boards slowly")), 409);
-		assertThat(stale.get("error").asText()).isEqualTo("STALE_VERSION");
+		assertThat(stale.get("error").asString()).isEqualTo("STALE_VERSION");
 
 		Map<String, Object> unversioned = input(first.get("id").asLong(), null, null,
 				List.of(ref(tapId), copyOf(boardId, "boards slowly")));
 		JsonNode gone = refused(command("EditScenario", unversioned), 409);
-		assertThat(gone.get("error").asText()).isEqualTo("SHARED_STEP_CHANGED");
-		assertThat(gone.get("message").asText()).contains("no longer in this scenario");
+		assertThat(gone.get("error").asString()).isEqualTo("SHARED_STEP_CHANGED");
+		assertThat(gone.get("message").asString()).contains("no longer in this scenario");
 		assertSequence(first, tapId);
 		assertThat(stepInList("boards slowly")).isNull();
 	}
@@ -247,7 +247,7 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 		scenario("Apply a cap", ref(boardId));
 
 		JsonNode taken = refused(save(first, ref(stepId(first, 0)), copyOf(boardId, "boards")), 409);
-		assertThat(taken.get("error").asText()).isEqualTo("CONFLICT");
+		assertThat(taken.get("error").asString()).isEqualTo("CONFLICT");
 		// The copy itself is fine here; the row after it isn't.
 		refused(save(first, copyOf(boardId, "boards slowly"), newStep("taps the card"), ref(stepId(first, 0))), 409);
 		Map<String, Object> notNew = copyOf(boardId, "boards slowly");
@@ -266,7 +266,7 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 		ok(save(scenario, ref(stepId(scenario, 0))));
 
 		JsonNode stale = refused(save(scenario, ref(stepId(scenario, 1)), ref(stepId(scenario, 0))), 409);
-		assertThat(stale.get("error").asText()).isEqualTo("STALE_VERSION");
+		assertThat(stale.get("error").asString()).isEqualTo("STALE_VERSION");
 
 		refused(command("EditScenario", input(scenario.get("id").asLong(), null, null,
 				List.of(ref(stepId(scenario, 1))))), 404);
@@ -285,8 +285,8 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 		edit.put("text", "Second.");
 		JsonNode stale = refused(command("EditScenarioStep", edit), 409);
 
-		assertThat(stale.get("error").asText()).isEqualTo("STALE_VERSION");
-		assertThat(ok(read("/steps/" + id)).get("text").asText()).isEqualTo("First.");
+		assertThat(stale.get("error").asString()).isEqualTo("STALE_VERSION");
+		assertThat(ok(read("/steps/" + id)).get("text").asString()).isEqualTo("First.");
 		edit.put("version", saved.get("version").asInt());
 		ok(command("EditScenarioStep", edit));
 	}
@@ -367,7 +367,7 @@ public class ScenarioSequenceApiIT extends AbstractIntegrationTestCase {
 
 	private JsonNode stepInList(String name) throws Exception {
 		for (JsonNode step : ok(read("/steps"))) {
-			if (n(name).equals(step.get("name").asText())) {
+			if (n(name).equals(step.get("name").asString())) {
 				return step;
 			}
 		}

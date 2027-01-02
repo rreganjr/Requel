@@ -28,6 +28,8 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 
 import org.hibernate.Hibernate;
+import org.hibernate.engine.spi.SharedSessionContractImplementor;
+import org.hibernate.persister.entity.EntityPersister;
 import org.hibernate.proxy.HibernateProxy;
 import org.hibernate.proxy.LazyInitializer;
 import org.springframework.transaction.annotation.Propagation;
@@ -96,9 +98,6 @@ public class AbstractJpaRepository extends AbstractRepository {
 	 * cross-references) becomes a 0-row UPDATE and throws StaleObjectStateException. This forces
 	 * an insert of the whole cascade graph: IDENTITY ids are (re)generated, assigned/natural keys
 	 * (e.g. composite ids) are kept. See issue #76.
-	 *
-	 * <p>Uses Hibernate's legacy insert-graph primitive, deprecated-for-removal in Hibernate 7 —
-	 * revisit when upgrading past 6.x.
 	 */
 	public <T> T create(T entity) throws EntityException {
 		if (entity == null) {
@@ -115,13 +114,22 @@ public class AbstractJpaRepository extends AbstractRepository {
 
 	/**
 	 * Insert a new row (graph) for a detached/transient entity, (re)generating IDENTITY ids and
-	 * keeping assigned/natural keys. Uses Hibernate's legacy insert primitive (deprecated-for-
-	 * removal in Hibernate 7 — revisit then). Shared by {@link #create(Object)} and the
-	 * absent-row branch of {@link #persist(Object)}.
+	 * keeping assigned/natural keys. Shared by {@link #create(Object)} and the absent-row branch
+	 * of {@link #persist(Object)}.
+	 *
+	 * <p>Hibernate 7 removed {@code Session.save()}, which ignored an id the database generates.
+	 * {@code persist()} refuses an entity that carries one as detached, so the id is cleared first
+	 * (#705). An entity whose generator keeps an assigned id, or that has no generator, is new to
+	 * {@code persist()} with its id.
 	 */
-	@SuppressWarnings("deprecation")
 	private void insertNew(Object target) {
-		entityManager.unwrap(org.hibernate.Session.class).save(target);
+		SharedSessionContractImplementor session = entityManager
+				.unwrap(SharedSessionContractImplementor.class);
+		EntityPersister persister = session.getEntityPersister(null, target);
+		if (persister.getGenerator().generatedOnExecution()) {
+			persister.setIdentifier(target, null, session);
+		}
+		entityManager.persist(target);
 	}
 
 	/**

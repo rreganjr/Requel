@@ -33,15 +33,15 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.user.User;
@@ -83,7 +83,7 @@ public class StepActorRoleApiIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 		for (String actor : List.of("Operator", "Conduit Engineer", "Clerk")) {
 			ok(command("EditActor", Map.of("projectName", projectName, "name", actor)));
 		}
@@ -97,25 +97,25 @@ public class StepActorRoleApiIT extends AbstractIntegrationTestCase {
 						step("logs the end " + ts, "SYSTEM", null),
 						step("approves it " + ts, null, "Clerk")))));
 		long scenarioId = scenario.get("id").asLong();
-		assertThat(scenario.get("actorRole").asText()).isEqualTo("PRIMARY_ACTOR");
-		assertThat(scenario.get("name").asText()).isEqualTo("ends a room " + ts);
+		assertThat(scenario.get("actorRole").asString()).isEqualTo("PRIMARY_ACTOR");
+		assertThat(scenario.get("name").asString()).isEqualTo("ends a room " + ts);
 		JsonNode steps = scenario.get("steps");
-		assertThat(steps.get(0).get("displayName").asText())
+		assertThat(steps.get(0).get("displayName").asString())
 				.isEqualTo("Primary actor ends the room " + ts);
-		assertThat(steps.get(1).get("displayName").asText()).isEqualTo("The system logs the end " + ts);
-		assertThat(steps.get(2).get("actorRole").asText()).isEqualTo("NAMED");
-		assertThat(steps.get(2).get("actorName").asText()).isEqualTo("Clerk");
-		assertThat(steps.get(2).get("displayName").asText()).isEqualTo("Clerk approves it " + ts);
+		assertThat(steps.get(1).get("displayName").asString()).isEqualTo("The system logs the end " + ts);
+		assertThat(steps.get(2).get("actorRole").asString()).isEqualTo("NAMED");
+		assertThat(steps.get(2).get("actorName").asString()).isEqualTo("Clerk");
+		assertThat(steps.get(2).get("displayName").asString()).isEqualTo("Clerk approves it " + ts);
 
 		long operatorCase = useCase("Run a session " + ts, "Operator", scenarioId);
 		long engineerCase = useCase("Respond to an alarm " + ts, "Conduit Engineer", scenarioId);
 
-		assertThat(additionalScenario(operatorCase).get("displayName").asText())
+		assertThat(additionalScenario(operatorCase).get("displayName").asString())
 				.isEqualTo("Operator ends a room " + ts);
-		assertThat(additionalScenario(engineerCase).get("displayName").asText())
+		assertThat(additionalScenario(engineerCase).get("displayName").asString())
 				.isEqualTo("Conduit Engineer ends a room " + ts);
 		JsonNode read = ok(read("/scenarios/" + scenarioId));
-		assertThat(read.get("steps").get(0).get("displayName").asText())
+		assertThat(read.get("steps").get(0).get("displayName").asString())
 				.as("two use cases with different primary actors read as the role")
 				.isEqualTo("Primary actor ends the room " + ts);
 		long stepId = read.get("steps").get(0).get("id").asLong();
@@ -129,13 +129,13 @@ public class StepActorRoleApiIT extends AbstractIntegrationTestCase {
 
 		JsonNode set = ok(command("EditScenarioStep", Map.of("projectName", projectName,
 				"stepId", stepId, "name", "closes the books " + ts, "actorRole", "SYSTEM")));
-		assertThat(set.get("actorRole").asText()).isEqualTo("SYSTEM");
-		assertThat(set.get("displayName").asText()).isEqualTo("The system closes the books " + ts);
+		assertThat(set.get("actorRole").asString()).isEqualTo("SYSTEM");
+		assertThat(set.get("displayName").asString()).isEqualTo("The system closes the books " + ts);
 
 		JsonNode cleared = ok(command("EditScenarioStep", Map.of("projectName", projectName,
 				"stepId", stepId, "name", "Clerk closes the books " + ts, "actorRole", "NONE")));
 		assertThat(cleared.has("actorRole")).isFalse();
-		assertThat(cleared.get("displayName").asText()).isEqualTo("Clerk closes the books " + ts);
+		assertThat(cleared.get("displayName").asString()).isEqualTo("Clerk closes the books " + ts);
 
 		command("EditScenarioStep", Map.of("projectName", projectName, "stepId", stepId,
 				"actorName", "Nobody")).andExpect(status().is4xxClientError());
@@ -149,12 +149,12 @@ public class StepActorRoleApiIT extends AbstractIntegrationTestCase {
 				null, List.of(step("hands over the key " + ts, "PRIMARY_ACTOR", null)))));
 		JsonNode copy = ok(command("CopyScenario", Map.of("projectName", projectName,
 				"scenarioId", scenario.get("id").asLong())));
-		assertThat(copy.get("steps").get(0).get("actorRole").asText()).isEqualTo("PRIMARY_ACTOR");
+		assertThat(copy.get("steps").get(0).get("actorRole").asString()).isEqualTo("PRIMARY_ACTOR");
 
 		JsonNode converted = ok(command("ConvertStepToScenario", Map.of("projectName",
 				projectName, "stepId", firstStepId(scenario))));
-		assertThat(converted.get("actorRole").asText()).isEqualTo("PRIMARY_ACTOR");
-		assertThat(converted.get("name").asText()).isEqualTo("hands over the key " + ts);
+		assertThat(converted.get("actorRole").asString()).isEqualTo("PRIMARY_ACTOR");
+		assertThat(converted.get("name").asString()).isEqualTo("hands over the key " + ts);
 	}
 
 	/** Decision 5: deleting a named actor turns its steps back into plain wording. */
@@ -168,7 +168,7 @@ public class StepActorRoleApiIT extends AbstractIntegrationTestCase {
 		ok(command("DeleteActor", Map.of("projectName", projectName, "actorId", actorId)));
 
 		JsonNode step = ok(read("/steps/" + stepId));
-		assertThat(step.get("name").asText()).isEqualTo("Auditor " + ts + " signs off " + ts);
+		assertThat(step.get("name").asString()).isEqualTo("Auditor " + ts + " signs off " + ts);
 		assertThat(step.has("actorRole")).isFalse();
 	}
 

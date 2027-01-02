@@ -40,7 +40,7 @@ class OAuthClientTest {
     }
 
     private static Fixture newFixture() {
-        RestClient.Builder builder = RestClient.builder();
+        RestClient.Builder builder = RestClients.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         return new Fixture(new OAuthClient(builder.build()), server);
     }

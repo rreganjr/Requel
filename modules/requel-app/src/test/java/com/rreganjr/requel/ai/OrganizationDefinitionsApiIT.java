@@ -34,7 +34,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -43,8 +43,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.StakeholderPermissionType;
@@ -110,13 +110,13 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 	void anOrganizationsDefinitionReachesItsProjectsOnly() throws Exception {
 		JsonNode created = result(command(adminToken, "CreateAssistantDefinition",
 				policy("org-house-style")).andExpect(status().isOk()));
-		assertThat(created.path("source").asText()).isEqualTo("ORGANIZATION");
+		assertThat(created.path("source").asString()).isEqualTo("ORGANIZATION");
 
 		assertThat(keys(read(adminToken, "/api/admin/organizations/" + organization
 				+ "/definitions"))).contains("org-house-style", BUNDLED_GOAL);
 		JsonNode seen = byKey(read(authorToken, "/api/projects/" + ourProject + "/definitions"),
 				"org-house-style");
-		assertThat(seen.path("source").asText()).isEqualTo("ORGANIZATION");
+		assertThat(seen.path("source").asString()).isEqualTo("ORGANIZATION");
 		assertThat(seen.path("lockVersion").asInt()).isZero();
 		assertThat(keys(read(authorToken, "/api/projects/" + otherProject + "/definitions")))
 				.doesNotContain("org-house-style");
@@ -128,43 +128,43 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 		JsonNode orgFork = result(command(adminToken, "ForkAssistantDefinition",
 				Map.of("organizationName", organization, "key", BUNDLED_GOAL))
 				.andExpect(status().isOk()));
-		assertThat(orgFork.path("forkedFromSource").asText()).isEqualTo("BUNDLED");
+		assertThat(orgFork.path("forkedFromSource").asString()).isEqualTo("BUNDLED");
 		Map<String, Object> edit = goalEdit(organization, null, orgFork, "Organization rules.");
 		JsonNode orgEdited = result(command(adminToken, "EditAssistantDefinition", edit)
 				.andExpect(status().isOk()));
 
 		JsonNode projectFork = result(command(authorToken, "ForkAssistantDefinition",
 				Map.of("projectName", ourProject, "key", BUNDLED_GOAL)).andExpect(status().isOk()));
-		assertThat(projectFork.path("forkedFromSource").asText()).isEqualTo("ORGANIZATION");
+		assertThat(projectFork.path("forkedFromSource").asString()).isEqualTo("ORGANIZATION");
 		assertThat(projectFork.path("forkedFromVersion").asInt())
 				.isEqualTo(orgEdited.path("version").asInt());
-		assertThat(projectFork.path("instructions").asText()).isEqualTo("Organization rules.");
+		assertThat(projectFork.path("instructions").asString()).isEqualTo("Organization rules.");
 		JsonNode projectEdited = result(command(authorToken, "EditAssistantDefinition",
 				goalEdit(null, ourProject, projectFork, "Project rules."))
 				.andExpect(status().isOk()));
 		JsonNode detail = read(authorToken, "/api/projects/" + ourProject + "/definitions/"
 				+ BUNDLED_GOAL);
-		assertThat(detail.path("bundled").path("source").asText()).isEqualTo("ORGANIZATION");
-		assertThat(detail.path("bundled").path("instructions").asText())
+		assertThat(detail.path("bundled").path("source").asString()).isEqualTo("ORGANIZATION");
+		assertThat(detail.path("bundled").path("instructions").asString())
 				.isEqualTo("Organization rules.");
-		assertThat(detail.path("revertsTo").path("source").asText()).isEqualTo("ORGANIZATION");
+		assertThat(detail.path("revertsTo").path("source").asString()).isEqualTo("ORGANIZATION");
 
 		assertThat(byKey(read(adminToken, "/api/admin/organizations/" + organization
-				+ "/definitions"), BUNDLED_GOAL).path("instructions").asText())
+				+ "/definitions"), BUNDLED_GOAL).path("instructions").asString())
 				.isEqualTo("Organization rules.");
 		command(authorToken, "RevertAssistantDefinition", Map.of("projectName", ourProject,
 				"key", BUNDLED_GOAL, "version", projectEdited.path("lockVersion").asInt()))
 				.andExpect(status().isOk());
 		JsonNode back = byKey(read(authorToken, "/api/projects/" + ourProject + "/definitions"),
 				BUNDLED_GOAL);
-		assertThat(back.path("source").asText()).isEqualTo("ORGANIZATION");
-		assertThat(back.path("instructions").asText()).isEqualTo("Organization rules.");
+		assertThat(back.path("source").asString()).isEqualTo("ORGANIZATION");
+		assertThat(back.path("instructions").asString()).isEqualTo("Organization rules.");
 
 		command(adminToken, "RevertAssistantDefinition", Map.of("organizationName", organization,
 				"key", BUNDLED_GOAL, "version", orgEdited.path("lockVersion").asInt()))
 				.andExpect(status().isOk());
 		assertThat(byKey(read(authorToken, "/api/projects/" + ourProject + "/definitions"),
-				BUNDLED_GOAL).path("source").asText()).isEqualTo("BUNDLED");
+				BUNDLED_GOAL).path("source").asString()).isEqualTo("BUNDLED");
 	}
 
 	/**
@@ -177,22 +177,22 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 		JsonNode copy = result(command(authorToken, "ForkAssistantDefinition",
 				Map.of("projectName", ourProject, "key", key)).andExpect(status().isOk()));
 		String ours = "/api/projects/" + ourProject + "/definitions/" + key;
-		assertThat(read(authorToken, ours).path("revertsTo").path("source").asText())
+		assertThat(read(authorToken, ours).path("revertsTo").path("source").asString())
 				.isEqualTo("BUNDLED");
 
 		JsonNode orgCopy = result(command(adminToken, "ForkAssistantDefinition",
 				Map.of("organizationName", organization, "key", key)).andExpect(status().isOk()));
 		JsonNode detail = read(authorToken, ours);
-		assertThat(detail.path("bundled").path("source").asText()).isEqualTo("BUNDLED");
-		assertThat(detail.path("revertsTo").path("source").asText()).isEqualTo("ORGANIZATION");
-		assertThat(detail.path("revertsTo").path("inEffectFor").get(0).asText()).isEqualTo("Story");
+		assertThat(detail.path("bundled").path("source").asString()).isEqualTo("BUNDLED");
+		assertThat(detail.path("revertsTo").path("source").asString()).isEqualTo("ORGANIZATION");
+		assertThat(detail.path("revertsTo").path("inEffectFor").get(0).asString()).isEqualTo("Story");
 		assertThat(read(adminToken, "/api/admin/organizations/" + organization + "/definitions/"
-				+ key).path("revertsTo").path("source").asText()).isEqualTo("BUNDLED");
+				+ key).path("revertsTo").path("source").asString()).isEqualTo("BUNDLED");
 
 		command(authorToken, "RevertAssistantDefinition", Map.of("projectName", ourProject,
 				"key", key, "version", copy.path("lockVersion").asInt())).andExpect(status().isOk());
 		JsonNode reverted = read(authorToken, ours);
-		assertThat(reverted.path("definition").path("source").asText()).isEqualTo("ORGANIZATION");
+		assertThat(reverted.path("definition").path("source").asString()).isEqualTo("ORGANIZATION");
 		assertThat(reverted.path("revertsTo").isObject()).isFalse();
 		command(adminToken, "RevertAssistantDefinition", Map.of("organizationName", organization,
 				"key", key, "version", orgCopy.path("lockVersion").asInt()))
@@ -221,13 +221,13 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 	void aSystemAdminReadsOneDefinitionWithItsBundledBaseline() throws Exception {
 		String base = "/api/admin/organizations/" + organization + "/definitions/";
 		JsonNode bundled = read(adminToken, base + BUNDLED_GOAL);
-		assertThat(bundled.path("definition").path("key").asText()).isEqualTo(BUNDLED_GOAL);
-		assertThat(bundled.path("bundled").path("key").asText()).isEqualTo(BUNDLED_GOAL);
+		assertThat(bundled.path("definition").path("key").asString()).isEqualTo(BUNDLED_GOAL);
+		assertThat(bundled.path("bundled").path("key").asString()).isEqualTo(BUNDLED_GOAL);
 
 		result(command(adminToken, "CreateAssistantDefinition", policy("org-only-read"))
 				.andExpect(status().isOk()));
 		JsonNode own = read(adminToken, base + "org-only-read");
-		assertThat(own.path("definition").path("source").asText()).isEqualTo("ORGANIZATION");
+		assertThat(own.path("definition").path("source").asString()).isEqualTo("ORGANIZATION");
 		assertThat(own.path("bundled").isNull() || own.path("bundled").isMissingNode()).isTrue();
 
 		mockMvc.perform(get(base + "no-such-key").header("Authorization", "Bearer " + adminToken))
@@ -245,7 +245,7 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 		JsonNode body = objectMapper.readTree(command(adminToken, "CreateAssistantDefinition", bad)
 				.andExpect(status().isUnprocessableEntity()).andReturn().getResponse()
 				.getContentAsString());
-		assertThat(body.path("violations").findValuesAsText("field"))
+		assertThat(body.path("violations").findValuesAsString("field"))
 				.contains("key", "contextProviders", "executorBean");
 
 		Map<String, Object> both = new HashMap<>(policy("both-scopes"));
@@ -291,7 +291,7 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 		}
 		input.put("key", BUNDLED_GOAL);
 		input.put("version", view.path("lockVersion").asInt());
-		input.put("displayName", view.path("displayName").asText());
+		input.put("displayName", view.path("displayName").asString());
 		input.put("scope", objectMapper.convertValue(view.path("scope"), List.class));
 		input.put("contextProviders", objectMapper.convertValue(view.path("contextProviders"),
 				List.class));
@@ -308,12 +308,12 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 	}
 
 	private static List<String> keys(JsonNode list) {
-		return list.findValuesAsText("key");
+		return list.findValuesAsString("key");
 	}
 
 	private static JsonNode byKey(JsonNode list, String key) {
 		for (JsonNode node : list) {
-			if (key.equals(node.path("key").asText())) {
+			if (key.equals(node.path("key").asString())) {
 				return node;
 			}
 		}
@@ -377,6 +377,6 @@ public class OrganizationDefinitionsApiIT extends AbstractIntegrationTestCase {
 						"password", username))))
 				.andExpect(status().isOk()).andReturn();
 		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token")
-				.asText();
+				.asString();
 	}
 }

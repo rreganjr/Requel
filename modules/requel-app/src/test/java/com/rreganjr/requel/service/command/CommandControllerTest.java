@@ -20,7 +20,7 @@
  */
 package com.rreganjr.requel.service.command;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.command.Command;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.platform.command.AuthorizationException;
@@ -37,9 +37,9 @@ import com.rreganjr.validator.EntityValidationException;
 import jakarta.persistence.OptimisticLockException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
@@ -63,7 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * are loaded — no JPA, no Spring context. All collaborators are mocked.
  *
  * Security: {@code ApiSecurityConfig} requires {@code JwtService} to wire the
- * JWT filter. {@code @MockBean JwtService} satisfies that dependency.
+ * JWT filter. {@code @MockitoBean JwtService} satisfies that dependency.
  * {@code @WithMockUser} pre-populates the {@code SecurityContext} so requests
  * are treated as authenticated without a real JWT token.
  *
@@ -99,9 +99,9 @@ class CommandControllerTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
 
-    @MockBean ApiCommandFactory apiCommandFactory;
-    @MockBean CommandHandler commandHandler;
-    @MockBean StreamEventPublisher streamEventPublisher;
+    @MockitoBean ApiCommandFactory apiCommandFactory;
+    @MockitoBean CommandHandler commandHandler;
+    @MockitoBean StreamEventPublisher streamEventPublisher;
 
     // -------------------------------------------------------------------------
     // Happy path

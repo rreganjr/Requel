@@ -30,9 +30,9 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import io.modelcontextprotocol.spec.McpSchema;
 
@@ -148,14 +148,14 @@ public class McpResourceService {
 
 	private McpSchema.ReadResourceResult report(String uri, ObjectNode arguments) {
 		JsonNode report = parse(call("runReport", arguments));
-		return text(uri, report.path("mediaType").asText("text/plain"), report.path("content").asText(""));
+		return text(uri, report.path("mediaType").asString("text/plain"), report.path("content").asString(""));
 	}
 
 	/** The projects listProjects returns for the caller, each with its resource URIs. */
 	private String indexJson() {
 		List<Map<String, Object>> projects = new ArrayList<>();
 		for (JsonNode project : parse(call("listProjects", objectMapper.createObjectNode()))) {
-			String name = project.path("name").asText();
+			String name = project.path("name").asString();
 			Map<String, Object> entry = new LinkedHashMap<>();
 			entry.put("name", name);
 			entry.put("content", uri(name, "content"));

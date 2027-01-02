@@ -38,7 +38,7 @@ class RestGatewayCatalogTest {
     }
 
     private static Fixture newFixture() {
-        RestClient.Builder builder = RestClient.builder();
+        RestClient.Builder builder = RestClients.builder();
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         return new Fixture(new RestGatewayCatalog(builder.build()), server);
     }

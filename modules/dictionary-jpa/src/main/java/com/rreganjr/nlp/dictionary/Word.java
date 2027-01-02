@@ -86,7 +86,7 @@ public class Word implements Comparable<Word>, Serializable {
 	// insert order) and allocates a fresh id for a word created without one (before #319 that was
 	// DatabaseSpellDictionary.addWord; the WordNet table is read-only now, so only tests do it).
 	// A post-insert IDENTITY strategy cannot preserve the assigned
-	// id on the importer's Session.save() path. See AssignedOrGeneratedWordIdGenerator.
+	// id when the importer inserts the word. See AssignedOrGeneratedWordIdGenerator.
 	@GeneratedValue(generator = "word-assigned-id")
 	@GenericGenerator(name = "word-assigned-id", type = AssignedOrGeneratedWordIdGenerator.class)
 	@XmlID

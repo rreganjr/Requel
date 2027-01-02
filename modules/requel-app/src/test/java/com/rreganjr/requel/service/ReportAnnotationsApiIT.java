@@ -30,7 +30,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -38,8 +38,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.command.EditProjectCommand;
@@ -93,7 +93,7 @@ public class ReportAnnotationsApiIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	@Test
@@ -109,9 +109,9 @@ public class ReportAnnotationsApiIT extends AbstractIntegrationTestCase {
 		JsonNode annotations = annotations().andExpect(status().isOk()).andReturn().getResponse()
 				.getContentAsString().transform(this::json);
 
-		assertThat(annotations.path("notes")).extracting(n -> n.path("text").asText())
+		assertThat(annotations.path("notes")).extracting(n -> n.path("text").asString())
 				.containsExactly("Check the template against the 2.2 schema.");
-		assertThat(annotations.path("issues")).extracting(i -> i.path("text").asText())
+		assertThat(annotations.path("issues")).extracting(i -> i.path("text").asString())
 				.containsExactly("The template leaves out use cases.");
 	}
 

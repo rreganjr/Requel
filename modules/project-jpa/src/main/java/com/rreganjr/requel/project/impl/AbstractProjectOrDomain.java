@@ -62,8 +62,8 @@ import jakarta.xml.bind.annotation.XmlTransient;
 import jakarta.xml.bind.annotation.XmlType;
 import jakarta.xml.bind.annotation.adapters.XmlAdapter;
 import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
+import org.hibernate.annotations.SQLRestriction;
 import org.hibernate.annotations.SortNatural;
-import org.hibernate.annotations.Where;
 
 import com.rreganjr.nlp.dictionary.ProjectDictionaryWord;
 import com.rreganjr.requel.project.Actor;
@@ -341,7 +341,7 @@ public abstract class AbstractProjectOrDomain implements ProjectOrDomain, Serial
 
 	@XmlTransient
 	@OneToMany(targetEntity = ScenarioImpl.class, cascade = { CascadeType.PERSIST, CascadeType.REFRESH }, fetch = FetchType.LAZY /*, mappedBy = "projectOrDomain" */)
-	@Where(clause = "type like '%Scenario'")
+	@SQLRestriction("type like '%Scenario'")
 	@SortNatural
 	public Set<Scenario> getScenarios() {
 		return scenarios;

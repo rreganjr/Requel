@@ -30,8 +30,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.gateway.CommandDescriptor;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.CommandInputSchema;
@@ -304,10 +304,10 @@ public class McpWriteService {
 	}
 
 	private static String requiredText(JsonNode params, String fieldName) {
-		if (params == null || params.get(fieldName) == null || !params.get(fieldName).isTextual()) {
+		if (params == null || params.get(fieldName) == null || !params.get(fieldName).isString()) {
 			throw new McpInvalidParamsException("Missing required string field: " + fieldName);
 		}
-		return params.get(fieldName).asText();
+		return params.get(fieldName).asString();
 	}
 
 	private static Long optionalLong(JsonNode params, String fieldName) {
@@ -317,6 +317,6 @@ public class McpWriteService {
 
 	private static String optionalText(JsonNode params, String fieldName) {
 		JsonNode value = params == null ? null : params.get(fieldName);
-		return value == null || value.isNull() || !value.isTextual() ? null : value.asText();
+		return value == null || value.isNull() || !value.isString() ? null : value.asString();
 	}
 }

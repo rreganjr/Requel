@@ -24,10 +24,10 @@ import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Path;
-import org.hibernate.PessimisticLockException;
 import org.hibernate.StaleObjectStateException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.LockAcquisitionException;
+import org.hibernate.exception.LockTimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -167,7 +167,7 @@ class ExceptionMapperTest {
         return Stream.of(
                 Arguments.of("deadlock", new LockAcquisitionException("deadlock", deadlock)),
                 Arguments.of("Spring deadlock", new CannotAcquireLockException("deadlock", deadlock)),
-                Arguments.of("lock wait", new PessimisticLockException("lock wait", lockWait, "update goals")),
+                Arguments.of("lock wait", new LockTimeoutException("lock wait", lockWait, "update goals")),
                 Arguments.of("Spring lock wait", new PessimisticLockingFailureException("lock wait", lockWait)),
                 Arguments.of("JPA version", new OptimisticLockException("changed")),
                 Arguments.of("Hibernate version", new StaleObjectStateException("Goal", 42L)),
