@@ -39,8 +39,9 @@ for f in sorted(os.listdir(dir_)):
         continue
     m = re.match(r'^(\d+)[-_]', f)
     # A leading number is only an issue number if it resolves to a real issue.
-    # doc/work/2.0/20-release-plan.md is the *2.0* release plan, not issue #20.
-    if m and int(m.group(1)) in issues:
+    # doc/work/2.0/20-release-plan.md is the *2.0* release plan, not issue #20. A release
+    # plan is never an issue's artifact, even when its number is a real issue's: #24 is one.
+    if m and int(m.group(1)) in issues and not re.match(r'^\d+-release-plan\.md$', f):
         by_issue[int(m.group(1))].append(f)
     else:
         unattributed.append(f)

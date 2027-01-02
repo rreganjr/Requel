@@ -70,7 +70,8 @@ intended are recorded, with a reason, in `scripts/doc-link-allow.tsv`.
 
 | Folder | Contents | Files |
 |---|---|---|
-| [backlog](work/backlog/) | proposals, not yet scheduled | 9 |
+| [backlog](work/backlog/) | proposals, not yet scheduled | 8 |
+| [2.4](work/2.4/INDEX.md) | release 2.4 | 4 |
 | [2.3](work/2.3/INDEX.md) | release 2.3 | 48 |
 | [2.2](work/2.2/INDEX.md) | release 2.2 | 59 |
 | [2.1](work/2.1/INDEX.md) | release 2.1 | 34 |

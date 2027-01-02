@@ -5,7 +5,7 @@
 # the epic, and puts them all on the Requel 2.4 board with their initial Story Points. It creates
 # the milestone and the board first when they don't exist yet.
 #
-# The issue bodies come from doc/work/backlog/restructure-import-epic.md, the canonical draft:
+# The issue bodies come from doc/work/2.4/709-restructure-import-epic.md, the canonical draft:
 # blocks are separated by a line holding only "---", each starts with "# <issue title>", block 0
 # is the epic and the rest are its children in order. A child's "Size N." line is its initial
 # Story Points. Keeping the prose in the doc means this script stays small and the draft has one
@@ -34,7 +34,7 @@ DRY_RUN="${DRY_RUN:-0}"
 FORCE="${FORCE:-0}"
 LABEL="ai-assistants"
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-SPEC="$REPO_DIR/doc/work/backlog/restructure-import-epic.md"
+SPEC="$REPO_DIR/doc/work/2.4/709-restructure-import-epic.md"
 
 [[ -r "$SPEC" ]] || { echo "ERROR: draft not found: $SPEC" >&2; exit 1; }
 
