@@ -124,8 +124,8 @@ class LexicalComplexityAssistantTest {
 
 	/**
 	 * #706: an open issue from before gets today's position, also when this run reports something
-	 * else. One that has it is not asked for again, and stays if it quotes several sentences. One that
-	 * a run raised, or another check, is left alone.
+	 * else, and whether 1.x or a run raised it. One that has it is not asked for again, and stays if it
+	 * quotes several sentences. One that another check raised is left alone.
 	 */
 	@Test
 	void anOlderIssueIsOfferedTheNewPosition() {
@@ -151,11 +151,11 @@ class LexicalComplexityAssistantTest {
 		assertThat(issueTexts(result)).singleElement().asString().contains("\"" + WRITTEN + "\"");
 		assertThat(result.annotationActions()).filteredOn(a -> a.actionType()
 				== AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION
-				&& a.metadata().containsKey(LEGACY_ANNOTATION_ID)).singleElement().satisfies(a -> {
+				&& a.metadata().containsKey(LEGACY_ANNOTATION_ID)).allSatisfy(a -> {
 					assertThat(a.text()).isEqualTo("Ignore this sentence.");
-					assertThat(a.metadata()).containsEntry("kind", "IGNORE")
-							.containsEntry(LEGACY_ANNOTATION_ID, 7L);
-				});
+					assertThat(a.metadata()).containsEntry("kind", "IGNORE");
+				}).extracting(a -> a.metadata().get(LEGACY_ANNOTATION_ID))
+				.containsExactlyInAnyOrder(7L, 14L);
 		assertThat(result.annotationActions()).filteredOn(a -> a.actionType()
 				== AnnotationAction.ActionType.REMOVE_ANNOTATION_FROM_ANNOTATABLE)
 				.extracting(a -> a.metadata().get(LEGACY_ANNOTATION_ID))

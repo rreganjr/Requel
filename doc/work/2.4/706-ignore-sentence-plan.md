@@ -17,8 +17,6 @@ to the Angular app.
   one stays beside the issues for its sentences, with the new position. Who resolved one isn't asked about its sentences
   (`Decided without Ron`, no. 3).
 - **What people wrote under the old position stays in view,** and keeps the issue from being removed, as before.
-- **One exception:** an issue that a run of 2.x raised and that people worked on keeps "Ignore this word." once no run reports
-  it any more (`Decided without Ron`, no. 8).
 
 ## What the review found
 
@@ -70,11 +68,11 @@ to the Angular app.
    entity with exactly the same text, as it looks for a word. The text holds the sentence and the property. A person's own
    issue is never taken: `AnnotationRepository.findLexicalIssueByText` looks at lexical issues only. A copied item, which
    has the issues of the original, keeps one issue for its sentence by the same lookup.
-6. **An open issue of the check that has no source gets the new position too,** also when the run doesn't report it. 1.x left
-   such issues, and an import or a restore makes them. `LexicalComplexityAssistant` recognizes one by what it is: a lexical
-   issue without a word and without a source, with the check's text and "Ignore this word.", on the element that is checked.
-   It names the issue in the action, the applicator looks whether the element still has it, and decision 2 does the rest. The
-   issue isn't closed or changed in another way, and a later run doesn't remove one that quotes several sentences.
+6. **Every open issue of the check on the element that is checked gets the new position,** also one that the run doesn't
+   report. `LexicalComplexityAssistant` recognizes it by what it is: a lexical issue without a word, with the check's text and
+   "Ignore this word." It names the issue in the action, the applicator looks whether the element still has it, and decision 2
+   does the rest. The issue isn't closed or changed in another way, and a later run doesn't remove one that quotes several
+   sentences.
 7. **A resolved issue that quotes several sentences counts as the ignore of each of them.** The check splits the quoted text
    as it splits the property, and doesn't report a sentence that is in there as a whole, in the same property.
 
@@ -148,9 +146,8 @@ an argument that moves, and for the last issues that leave the old position at t
 **Decisions 6 and 7 came after it.** The first version left an older issue about several sentences as it was, so criteria 3
 and 4 didn't hold for one. The two rules are 39 more lines of code in the check and the applicator.
 
-**The second look found that they went too far** (findings 5 to 8). An issue that a run raised is left to the runs that report
-it, arguments are copied, an older issue about one sentence isn't kept for good, and the applicator checks the issue that an
-action names.
+**The second look found what they broke** (findings 5 to 8). Now arguments are copied, an older issue about one sentence isn't
+kept for good, and the applicator checks the issue that an action names.
 
 ## Checked
 
@@ -162,10 +159,15 @@ the tests as they were before the review's own were added.
 that a person made, an ignore from a 1.x file, both import cases, and an issue that was resolved another way. The open issue
 of the plain case passes, which confirms what the review says about #459.
 
-**With the whole change:** `mvn clean verify` passes, with Docker running, on Spring Boot 4 (#705) and after the fixes for
-findings 5 to 8: 3,903 tests, no failures, 30 skipped. None of the skipped ones is in a class that this ticket changed.
-`ComplexSentenceIgnoreIT` has 28 cases, `ComplexSentenceIgnoreMySqlIT` 30, on MySQL 8.4, and `ComplexSentenceSampleIT` 2. The
-tests run 85 of the 89 new and changed lines of the backend (95.5%). Of the other four, they run one branch and not the other.
+**With the whole change but the last step:** `mvn clean verify` passed, with Docker running, on Spring Boot 4 (#705) and after
+the fixes for findings 5 to 8: 3,903 tests, no failures, 30 skipped. None of the skipped ones is in a class that this ticket
+changed. The tests ran 85 of the 89 new and changed lines of the backend (95.5%). Of the other four, they ran one branch and
+not the other.
+
+**After the last step,** which took one condition out of decision 6, and with #708, #718 and #720 merged: the touched test
+classes and those around them pass, 279 tests, none skipped. `ComplexSentenceIgnoreIT` has 28 cases,
+`ComplexSentenceIgnoreMySqlIT` 30, on MySQL 8.4, and `ComplexSentenceSampleIT` 2. `mvn clean verify` was not run again yet when
+this was written.
 
 **What the tests of the review's findings prove:**
 
@@ -183,17 +185,16 @@ tests run 85 of the 89 new and changed lines of the backend (95.5%). Of the othe
 |---|---|---|---|
 | The position says "Ignore this sentence." | The text in `LexicalComplexityAssistant` | `LexicalComplexityAssistantTest.theIssueOffersToIgnoreTheSentence`, `ComplexSentenceIgnoreIT.aNewIssueOffersToIgnoreTheSentenceAndAWordIssueTheWord`. With the real parser: `IgnoredFindingTest.anIgnoredComplexSentenceStaysIgnored` | **Verified** |
 | Spelling and vague-word issues still say "Ignore this word.", and glossary ones "Ignore this phrase." | Not changed | `LexicalSpellingAssistantTest`, `LexicalVagueWordAssistantTest`, `LexicalGlossaryTermAssistantTest` | **Verified** |
-| An open issue from before the change has one ignore position after the check runs again, with the new text | `EditIgnorePositionCommandImpl.replaceOtherIgnorePositions`, the lookup by text, and decision 6 | `ComplexSentenceSampleIT.theOpenIssuesOfTheSampleAllGetTheNewPosition`. `ComplexSentenceIgnoreIT`: `anOpenIssueFromBefore...`, `issuesThatShare...`, `anArgumentUnder...` (2), `anOldPositionThatAPersonWrote...`, `anOpenIssueOfAnOlderExport...` (2), `anOpenIssueAboutSeveralSentences...`, `twoIssuesThatLeave...`, `theLastIssueThatLeaves...`, on H2 and MySQL. `ComplexSentenceIgnoreMySqlIT.checksAtTheSameTime...` (2) | **Verified**, with the exception below |
+| An open issue from before the change has one ignore position after the check runs again, with the new text | `EditIgnorePositionCommandImpl.replaceOtherIgnorePositions`, the lookup by text, and decision 6 | `ComplexSentenceSampleIT.theOpenIssuesOfTheSampleAllGetTheNewPosition`. `ComplexSentenceIgnoreIT`: `anOpenIssueFromBefore...`, `issuesThatShare...`, `anArgumentUnder...` (2), `anOldPositionThatAPersonWrote...`, `anOpenIssueOfAnOlderExport...` (2), `anOpenIssueAboutSeveralSentences...`, `twoIssuesThatLeave...`, `theLastIssueThatLeaves...`, on H2 and MySQL. `ComplexSentenceIgnoreMySqlIT.checksAtTheSameTime...` (2). One that no run reports any more: `anArguedIssueStays...` (3) | **Verified** |
 | An issue that was ignored before stays ignored | The key of the ignore is as it was, a resolved issue is left alone, the lookup by text, and decision 7 | `ComplexSentenceSampleIT.nothingNewIsRaisedWhenTheIssuesOfTheSampleWereIgnored`. `ComplexSentenceIgnoreIT`: `anIssueIgnoredBefore...`, `anIssueIgnoredInAnOlderExport...`, `anIssueIgnoredInA1xExport...`, `anIgnoredIssueStaysIgnored...` (2, restored baselines), `theSentencesOfAnIgnoredText...`, `whoIgnoresTheWholeTextLater...`, on H2 and MySQL | **Verified** |
 | A test covers the text of the position | | The unit tests of the four checks | **Verified** |
 
-**For which issues criteria 3 and 4 hold:** all that the check raised, in any release, with one exception for criterion 3.
+**For which issues criteria 3 and 4 hold:** all that the check raised, in any release.
 
 - **Since 2.0.0** each is about one sentence.
 - **Before 2.0.0** one could quote several. **Verified** on the nine in the sample, which 1.x made.
-- **The exception:** an open issue that a run of 2.x raised, that somebody worked on, and that no run reports any more. Its
-  sentence was edited, or an older resolved issue quotes it. It keeps "Ignore this word.", its only ignore position
-  (`Decided without Ron`, no. 8).
+- **Also when no run reports the issue any more,** because its sentence was edited or an older resolved issue quotes it. If
+  somebody worked on it, it stays open, with the new position. If nobody did, the check removes it.
 - **In a database that was upgraded from 1.x** the same rules apply (**Traced**: `V21` records an ignore only where the
   assistants had a finding, and 1.x had none, so what finds the issue is its text). An open issue there that nobody
   discussed is removed, and its sentences are reported, as since #268.
@@ -270,12 +271,3 @@ tests run 85 of the 89 new and changed lines of the backend (95.5%). Of the othe
 7. **The old `LexicalAssistant` keeps its text.**
    - *Why:* its entities go through the newer checks now, so nobody sees it.
    - *If Ron wants it gone:* taking the class out is a ticket of its own.
-8. **An issue that a run of 2.x raised and that no run reports any more keeps "Ignore this word.",** when people worked on it.
-   When nobody did, the check removes it.
-   - *Why:* decision 6 is for the issues of 1.x, which no run reports. An issue of today gets the new position from a run that
-     reports it. The review asked for this limit, so that decision 6 can't take a position away from an issue of today.
-   - *What was measured:* the limit isn't what saves such an issue. Since the arguments are copied, the cases of the review's
-     finding 5 pass on H2 without it too.
-   - *If Ron wants the new text there as well:* take the condition on the source out of
-     `LexicalComplexityAssistant.offerToIgnoreOlderIssues`. Then criterion 3 has no exception. Two tests say what happens
-     today, and change with it.

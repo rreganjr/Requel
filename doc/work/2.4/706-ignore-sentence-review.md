@@ -16,7 +16,7 @@
 | 2 | Low | The contract of `mergeDuplicatePositions` says "sharing text" and "lowest id". The new caller does neither | `AnnotationRepository.java:57`, `PositionMerger.java:36-47`, `EditIgnorePositionCommandImpl.java:108` | Fixed in this PR: both comments |
 | 3 | Low | A person's own issue with the same text and a lower id hides the check's issue, which is then raised a second time | `EditLexicalIssueCommandImpl.java:129` | Fixed in this PR, with a test |
 | 4 | Low | Four things that the plan relies on have no test | `ComplexSentenceIgnoreIT.java`, `ComplexSentenceIgnoreMySqlIT.java` | Fixed in this PR: three tests. Not doing the fourth, a second guard |
-| 5 | High | The check removes an open issue that a person argued about. Its argument sits under the "Ignore this word." that other issues share, so it leaves the issue, and then the issue counts as one that nobody worked on | `LexicalComplexityAssistant.java:223`, `EditIgnorePositionCommandImpl.java:103-106` | Fixed in this PR: both ways, with a case for each row |
+| 5 | High | The check removes an open issue that a person argued about. Its argument sits under the "Ignore this word." that other issues share, so it leaves the issue, and then the issue counts as one that nobody worked on | `LexicalComplexityAssistant.java:223`, `EditIgnorePositionCommandImpl.java:103-106` | Fixed in this PR: what people wrote is copied, with a case for each row |
 | 6 | Medium | An older issue that nobody worked on is no longer cleared once it has today's position: on a copied element, and after a restore | `LexicalComplexityAssistant.java:150` | Fixed in this PR, with a case for each |
 | 7 | Low | A position action can name any annotation by its id, and nothing checks it. No model can use that today | `CommandBackedAssistantResultApplicator.java:871-873` | Fixed in this PR, with unit tests |
 | 8 | Low | The commit and PR texts don't say that the second rule also removes open issues. The plan doesn't say that any resolution counts, not only an ignore | the commit and PR texts, the plan's "Decided without Ron" no. 3 | Fixed in this PR: the texts |
@@ -156,9 +156,11 @@ form before the typed position. Two cases fail without it, and both import such 
 
 **Traced:** the retry of a stale run, who sends an ignore, what the lookup costs, and a database upgraded from 1.x.
 
-**After the fixes for all eight findings,** by the author: `mvn clean verify` passes on Spring Boot 4, 3,903 tests, no
-failures, 30 skipped, none of them in a class that changed. `ComplexSentenceIgnoreIT` has 28 cases, `ComplexSentenceIgnoreMySqlIT`
-30, on MySQL 8.4, and `ComplexSentenceSampleIT` 2. The tests run 85 of the 89 new and changed lines of the backend (95.5%).
+**After the fixes for all eight findings,** by the author: `mvn clean verify` passed on Spring Boot 4, 3,903 tests, no
+failures, 30 skipped, none of them in a class that changed. The tests ran 85 of the 89 new and changed lines of the backend
+(95.5%). That was with the condition on the source of finding 5. Since it was taken out, the touched test classes and those
+around them pass, 279 tests, none skipped: `ComplexSentenceIgnoreIT` has 28 of them, `ComplexSentenceIgnoreMySqlIT` 30, on
+MySQL 8.4, and `ComplexSentenceSampleIT` 2. `mvn clean verify` was not run again yet when this was written.
 
 **Not checked:** a real upgrade from 1.x with a check after it, the app in a browser, Playwright, the time on a large project,
 and a person who resolves an issue at the moment that a check replaces its position.
@@ -213,16 +215,17 @@ with it.
 
 Add a case for each row. `anArgumentUnderTheSharedPositionStaysWithTheWordIssue` stops before the sentence is edited.
 
-**Outcome:** both. An issue with a source is left out, and what people wrote under a shared position is copied to the new one,
-with author, date, level and text. What an assistant wrote isn't copied. The originals stay where they are.
+**Outcome:** the copy, for all three rows. What people wrote under a shared position is copied to the new one, with author,
+date, level and text. What an assistant wrote isn't copied. The originals stay where they are.
 
-- Three cases of `ComplexSentenceIgnoreIT`, `anArguedIssueStays...`, each end after the edit of the sentence. All three fail on
-  the code that this look reviewed.
+- Three cases of `ComplexSentenceIgnoreIT`, `anArguedIssueStays...`, each end after the edit of the sentence, on H2 and MySQL.
+  The issue is open, has "Ignore this sentence." as its only position, and the argument is under it. All three fail on the code
+  that this look reviewed.
 - Several issues leave the old position for the same new one. `twoIssuesThatLeaveASharedPositionCopyItsArgumentOnce` is the
   case. The last one to leave is merged, and would bring the original to its copy. So the command deletes that original first
   (`theLastIssueThatLeavesASharedPositionDoesNotDoubleItsArgument`).
-- With the copy in place, the three cases pass on H2 without the source condition too. **Verified.** The condition is why an
-  issue of 2.x that no run reports keeps "Ignore this word.". The plan has that under "Decided without Ron", no. 8.
+- The condition on the source isn't in the code. With the copy in place the three cases pass without it (**Verified**), and
+  with it an issue that no run reports any more would keep "Ignore this word.", which criterion 3 doesn't allow.
 
 ### 6. An older issue that nobody worked on stays
 

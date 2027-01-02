@@ -47,7 +47,6 @@ import com.rreganjr.requel.assistant.api.CleanupPolicy;
 import com.rreganjr.requel.assistant.api.EntityRef;
 import com.rreganjr.requel.assistant.api.EvidenceRef;
 import com.rreganjr.requel.assistant.api.RequelAssistant;
-import com.rreganjr.requel.assistant.core.freshness.MachineAnnotations;
 import com.rreganjr.requel.project.TextEntity;
 
 /**
@@ -217,14 +216,12 @@ public class LexicalComplexityAssistant implements RequelAssistant<TextEntity> {
 	}
 
 	/**
-	 * #706: an open issue from 1.x, or from a file, that still offers the old position gets today's,
-	 * also when this run doesn't report it. Those have no source. One that a run raised here gets it
-	 * when a run reports it again. The applicator skips one that is removed before it gets there.
+	 * #706: the open issues of this check that still offer the old position get today's, also those
+	 * that this run doesn't report. The applicator skips one that is removed before it gets there.
 	 */
 	private static void offerToIgnoreOlderIssues(AssistantResult.Builder builder,
 			TextEntity target) {
-		issuesOn(target).filter(issue -> !issue.isResolved() && offers(issue, OLD_IGNORE_MSG)
-				&& !MachineAnnotations.isAssistantSourced(issue))
+		issuesOn(target).filter(issue -> !issue.isResolved() && offers(issue, OLD_IGNORE_MSG))
 				.forEach(issue -> builder.annotationAction(new AnnotationAction(
 						ASSISTANT_ID + ":older-issue:" + issue.getId() + ":ignore",
 						AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, null,

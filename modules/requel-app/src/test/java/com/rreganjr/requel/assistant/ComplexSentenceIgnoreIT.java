@@ -254,8 +254,6 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 		editGoal(goal, projectUser(), freshGoalName(goal.getId()), SIMPLE);
 
 		assertOpenWithTheArgument(goal, issue.getId(), "Members voted for these words.");
-		assertThat(positionsOf(sentenceIssue(goal))).as("no run reports it any more")
-				.containsExactly(IGNORE_WORD);
 	}
 
 	@Test
@@ -716,10 +714,12 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 		assertThat(wordIssue(goal).isResolved()).as("the word wasn't ignored").isFalse();
 	}
 
+	/** The issue is there and open, today's position is its only one, and the argument is under it. */
 	private void assertOpenWithTheArgument(Goal goal, Long issueId, String argument) {
 		assertThat(sentenceIssues(goal)).filteredOn(issue -> issueId.equals(issue.getId()))
 				.singleElement().satisfies(issue -> {
 					assertThat(issue.isResolved()).isFalse();
+					assertThat(positionsOf(issue)).containsExactly(IGNORE_SENTENCE);
 					assertThat(argumentsUnder(ignoreOn(issue).getId())).containsExactly(argument);
 				});
 	}
