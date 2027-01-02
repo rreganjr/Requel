@@ -559,7 +559,7 @@ public class CommandLockRetryIT extends AbstractIntegrationTestCase {
 
 	private static void assertLostTheRaceForTheAssistantsRole(CapturedOutput output) {
 		assertTrue(output.getOut().lines().anyMatch(line -> line.contains("lost a race with another transaction")
-				&& line.contains("StaleObjectStateException") && line.contains("ProjectUserRole#")
+				&& line.contains("StaleObjectStateException") && line.contains(ProjectUserRole.class.getName())
 				&& line.contains("retrying attempt: 1")), "the first attempt failed on the role's version");
 	}
 
