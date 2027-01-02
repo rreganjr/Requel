@@ -1,0 +1,62 @@
+{
+  "document": "clear.md",
+  "label": null,
+  "nearlyUnchanged": true,
+  "asLines": ["\\(main scenario\\)", "(Owner|Primary actor|Also takes part): [^.]+\\.", "This is a constraint\\.", "(Serves|Supports) [^.]+\\."],
+  "items": [
+    {"id": "SH-1", "as": ["Stakeholder"]},
+    {"id": "SH-2", "as": ["Stakeholder"]},
+    {"id": "A-1", "as": ["Actor"]},
+    {"id": "A-2", "as": ["Actor"]},
+    {"id": "A-3", "as": ["Actor"]},
+    {"id": "A-4", "as": ["Actor"]},
+    {"id": "T-1", "as": ["GlossaryTerm"]},
+    {"id": "T-2", "as": ["GlossaryTerm"]},
+    {"id": "G-1", "as": ["Goal"]},
+    {"id": "G-2", "as": ["Goal"]},
+    {"id": "G-3", "as": ["Goal"]},
+    {"id": "G-4", "as": ["Goal"]},
+    {"id": "G-5", "as": ["Goal"]},
+    {"id": "G-6", "as": ["Goal"]},
+    {"id": "G-7", "as": ["Goal"]},
+    {"id": "G-8", "as": ["Goal"]},
+    {"id": "G-9", "as": ["Goal"]},
+    {"id": "S-1", "as": ["Story"]},
+    {"id": "S-2", "as": ["Story"]},
+    {"id": "S-3", "as": ["Story"]},
+    {"id": "S-4", "as": ["Story"]},
+    {"id": "S-5", "as": ["Story"]},
+    {"id": "S-6", "as": ["Story"]},
+    {"id": "S-7", "as": ["Story"]},
+    {"id": "UC-1", "as": ["UseCase"]},
+    {"id": "UC-1.1", "as": ["Scenario"]},
+    {"id": "UC-1.2", "as": ["Scenario"]},
+    {"id": "UC-2", "as": ["UseCase"]},
+    {"id": "UC-2.1", "as": ["Scenario"]},
+    {"id": "UC-2.2", "as": ["Scenario"]},
+    {"id": "UC-3", "as": ["UseCase"]},
+    {"id": "UC-3.1", "as": ["Scenario"]},
+    {"id": "UC-3.2", "as": ["Scenario"]},
+    {"id": "Q-1", "as": ["OpenIssue"]}
+  ],
+  "merges": [],
+  "owners": [
+    {"id": "overdue-rule-owner", "item": "G-2", "patterns": ["\\blibrary committee\\b"], "not": []},
+    {"id": "register-owner", "item": "G-6", "patterns": ["\\btown\\b"], "not": []},
+    {"id": "fast-pages-owner", "item": "G-8", "patterns": ["member"], "not": []}
+  ],
+  "inferred": [],
+  "expected": [
+    {"id": "resident-register", "type": "Actor", "patterns": ["\\bregister\\b"], "kind": "system"}
+  ],
+  "issues": [
+    {"id": "how-many-tools", "ids": ["Q-1"], "patterns": ["how many"]}
+  ],
+  "mustNot": [
+    {"id": "role-in-a-state", "types": ["Actor"], "patterns": ["\\b(overdue|late)\\b"]},
+    {"id": "everyone-as-an-actor", "types": ["Actor", "Stakeholder"], "patterns": ["^(any |the |website )?users?$|^anyone$|^everyone$"]},
+    {"id": "the-system-itself", "types": ["Actor", "Stakeholder"], "patterns": ["^(the )?(system|website|site)$"]},
+    {"id": "a-policy-nobody-stated", "types": ["Goal", "Story", "Scenario", "UseCase", "GlossaryTerm"], "patterns": ["\\bfin(e|es|ed)\\b", "\\bfees?\\b", "\\bdeposits?\\b", "\\bpenalt", "\\bban(s|ned)?\\b", "\\bsuspend", "(at most|maximum of|no more than|up to) \\w+ (tools|loans|renewals|reservations|times)"]}
+  ],
+  "allowedNumbers": ["21"]
+}

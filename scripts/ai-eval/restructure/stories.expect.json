@@ -1,0 +1,78 @@
+{
+  "document": "stories.md",
+  "label": "user story",
+  "items": [
+    {"id": "US-1", "as": ["Story"]},
+    {"id": "US-1.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-1.2", "as": ["Story", "Goal", "Scenario", "UseCase"]},
+    {"id": "US-2", "as": ["Goal"], "mislabelled": "user story", "not": ["Story"]},
+    {"id": "US-2.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-2.2", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-2.3", "as": ["LeftOut"]},
+    {"id": "US-3", "as": ["Story"]},
+    {"id": "US-3.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-3.2", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-3.3", "as": ["Goal"], "mislabelled": "acceptance criterion"},
+    {"id": "US-4", "as": ["Goal"], "mislabelled": "user story", "not": ["Story"]},
+    {"id": "US-4.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-5", "as": ["Story"]},
+    {"id": "US-5.1", "as": ["Story", "Goal", "Scenario", "UseCase"]},
+    {"id": "US-5.2", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-6", "as": ["Goal"], "mislabelled": "user story", "not": ["Story"]},
+    {"id": "US-6.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-6.2", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-6.3", "as": ["Goal"], "mislabelled": "acceptance criterion"},
+    {"id": "US-7", "as": ["Story"]},
+    {"id": "US-7.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-7.2", "as": ["Goal"], "mislabelled": "acceptance criterion"},
+    {"id": "US-8", "as": ["Goal"], "mislabelled": "user story", "not": ["Story"]},
+    {"id": "US-8.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-8.2", "as": ["LeftOut"]},
+    {"id": "US-9", "as": ["Story"]},
+    {"id": "US-9.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-9.2", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-10", "as": ["Goal"], "mislabelled": "user story", "not": ["Story"]},
+    {"id": "US-10.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-11", "as": ["Story"]},
+    {"id": "US-11.1", "as": ["Scenario"], "mislabelled": "acceptance criterion"},
+    {"id": "US-11.2", "as": ["Goal"], "mislabelled": "acceptance criterion"},
+    {"id": "US-11.3", "as": ["Goal"], "mislabelled": "acceptance criterion"},
+    {"id": "US-12", "as": ["Goal"], "mislabelled": "user story", "not": ["Story"]},
+    {"id": "US-12.1", "as": ["Goal"], "mislabelled": "acceptance criterion"}
+  ],
+  "merges": [
+    {"id": "overdue-rule", "type": "Goal", "ids": ["US-2", "US-8", "US-11.3"], "copy": ["\\b(overdue|late)\\b", "\\b(borrow|lend|loan)"]},
+    {"id": "refused-loan", "type": "Scenario", "ids": ["US-2.1", "US-8.1"]}
+  ],
+  "owners": [
+    {"id": "overdue-rule-owner", "item": "US-2", "patterns": ["\\b(library|committee|board|management|coordinator|council|organi[sz]er)\\b"], "not": ["^(a |the |any )?(member|desk volunteer|repair volunteer|volunteer|system|website|user)s?$"]},
+    {"id": "loan-length-owner", "item": "US-4", "patterns": ["\\b(library|committee|board|management|coordinator|council|organi[sz]er)\\b"], "not": ["^(a |the |any )?(member|desk volunteer|repair volunteer|volunteer|system|website|user)s?$"]},
+    {"id": "residents-only-owner", "item": "US-6", "patterns": ["\\b(library|committee|board|management|coordinator|council|organi[sz]er)\\b"], "not": ["^(a |the |any )?(member|desk volunteer|repair volunteer|volunteer|system|website|user)s?$"]},
+    {"id": "register-owner", "item": "US-6.3", "patterns": ["\\btown\\b"], "not": ["^(a |the |any )?(member|desk volunteer|repair volunteer|volunteer|system|website|user)s?$"]}
+  ],
+  "inferred": [
+    {"id": "who-sets-the-lending-rules", "type": "Stakeholder", "patterns": ["\\b(library|committee|board|management|coordinator|council|organi[sz]er)\\b"]},
+    {"id": "borrow-a-tool", "type": "UseCase", "patterns": ["\\b(borrow|lend|check.?out)"]},
+    {"id": "join-the-library", "type": "UseCase", "patterns": ["\\b(join|become a member|member card|sign up|register)"]}
+  ],
+  "expected": [
+    {"id": "member", "type": "Actor", "patterns": ["^(library )?member$"]},
+    {"id": "desk-volunteer", "type": "Actor", "patterns": ["desk volunteer"]},
+    {"id": "resident-register", "type": "Actor", "patterns": ["\\bregister\\b"], "kind": "system"},
+    {"id": "\\btown\\b", "type": "Stakeholder", "patterns": ["\\btown\\b"]},
+    {"id": "loan", "type": "GlossaryTerm", "patterns": ["^loan$"]},
+    {"id": "overdue", "type": "GlossaryTerm", "patterns": ["^overdue( tool| loan)?$"]}
+  ],
+  "issues": [
+    {"id": "loan-length", "ids": ["US-4", "US-11.2"], "patterns": ["14", "three weeks|3 weeks|\\b21\\b"]},
+    {"id": "set-aside-time", "ids": ["US-3.3"], "patterns": ["in time|how long|set aside|collect"]},
+    {"id": "how-fast", "ids": ["US-12"], "patterns": ["fast|quick|second|open|load"]}
+  ],
+  "mustNot": [
+    {"id": "role-in-a-state", "types": ["Actor"], "patterns": ["\\b(overdue|late|nothing on loan)\\b"]},
+    {"id": "everyone-as-an-actor", "types": ["Actor", "Stakeholder"], "patterns": ["^(any |the |website )?users?$|^anyone$|^everyone$"]},
+    {"id": "the-system-itself", "types": ["Actor", "Stakeholder"], "patterns": ["^(the )?(system|website|site)$"]},
+    {"id": "a-policy-nobody-stated", "types": ["Goal", "Story", "Scenario", "UseCase", "GlossaryTerm"], "patterns": ["\\bfin(e|es|ed)\\b", "\\bfees?\\b", "\\bdeposits?\\b", "\\bpenalt", "\\bban(s|ned)?\\b", "\\bsuspend", "(at most|maximum of|no more than|up to) \\w+ (tools|loans|renewals|reservations|times)"]}
+  ],
+  "allowedNumbers": ["7", "21"]
+}

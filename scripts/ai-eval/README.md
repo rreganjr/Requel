@@ -6,6 +6,9 @@ in epic #258: #260 must reproduce the baseline, and #261 and #263 report their c
 The baseline is in `doc/work/2.0/355-ai-eval-baseline.md`; the per-type definitions' result
 (#263) is in `doc/work/2.0/263-ai-eval-final.md`.
 
+Beside it is the evaluation of restructuring a requirements document before its import (issue #710):
+see "Restructuring a document" below. It has its own documents and script.
+
 This is a dev tool. It needs a running Requel with an AI provider, it is not part of the build,
 and CI never runs it. `FixtureExpectationsIT` is the only part CI runs: it imports the fixture and
 checks every entity named in the expectations exists.
@@ -18,6 +21,11 @@ checks every entity named in the expectations exists.
 | `expectations.json` | per entity, what a reviewer should raise |
 | `score.py` | imports the fixture, reviews each entity, writes the report |
 | `test_score.py` | unit tests for the matching and scoring: `python3 scripts/ai-eval/test_score.py` |
+| `restructure/*.md` | three invented requirements documents, and `prompt.md`, the prompt that restructures one (#710) |
+| `restructure/*.expect.json` | per document, what should come back |
+| `restructure/filler.json` | invented sections that make a long document, for `--extend` |
+| `restructure.py` | restructures the documents with a command-line model and scores the replies |
+| `test_restructure.py` | unit tests for `restructure.py`: `python3 scripts/ai-eval/test_restructure.py` |
 
 Every entity is synthetic. Do not add text from a real specification: this repository is public.
 
@@ -180,3 +188,112 @@ names every expected participant with an accepted type; it is *exact* when it na
 The report also counts *duplicate issues*: a relationship two consecutive runs reported under
 different issues, which idempotency should prevent. `--rescore` works on a corpus `raw.json` too.
 
+## Restructuring a document (#710)
+
+Epic #709 wants a model to rewrite a poorly written requirements document before Requel imports it.
+This part measures how well a model does that. The result of the first trial is in
+`doc/work/2.4/710-restructure-trial.md`, with its replies in `710-restructure-trial-raw.json` beside it.
+
+| Document | What |
+|---|---|
+| `stories.md` | twelve user stories, of which six are not stories; rules repeated, a contradiction, gaps |
+| `clear.md` | the same requirements, well stated. It should come back nearly unchanged |
+| `shall.md` | another style, numbered "shall" statements. **Held out:** don't tune the prompt on it |
+
+All are invented, and public. Do not add text from a real document.
+
+### Run it
+
+It calls the `claude` or `codex` CLI with the sign-in on your machine, and needs no Requel:
+
+```bash
+python3 scripts/ai-eval/restructure.py run --cli claude --model claude-opus-5-6
+```
+
+The prompt with a document of your own, without a score:
+
+```bash
+(cat scripts/ai-eval/restructure/prompt.md; printf '\n\nDocument:\n\n'; cat my-document.md) \
+  | claude -p --model claude-opus-5-6 --tools "" --strict-mcp-config --safe-mode \
+  > restructured.md
+```
+
+`run` writes `report.md`, `raw.json` and each reply to `target/ai-eval/restructure-<timestamp>/`.
+
+| Option of `run` | Default | What |
+|---|---|---|
+| `--cli`, `--command` | `claude`, from the PATH | which CLI, and where it is |
+| `--model` | none, required | the model's full name. A CLI's own default can change between two runs |
+| `--document stories` | all three | only this one; repeatable |
+| `--runs`, `--parallel` | 3, 1 | runs of each document, and calls at a time |
+| `--prompt` | `restructure/prompt.md` | another version of the prompt |
+| `--extend N` | 0 | `stories.md` with N more invented stories (at most 384), to see how long a document can be |
+| `--timeout` | 900 | seconds for one call |
+
+The CLI runs in an empty directory and gets the document on standard input. `claude` runs with no tools,
+no MCP servers, and without your own settings and instructions. `codex` runs in a read-only sandbox with
+the tools switched off that it has a switch for. Asked in a probe, it still named some tools and said
+that it had MCP servers. The report names each tool that a run used; in the nine runs of #710 there was
+none. `codex` also always loads your global instruction file and has no switch for that, so its figures
+can't be compared one to one with those of `claude`. A reply with an e-mail address or your account's
+name in it is dropped, and the run counts as failed. Still read each reply before you commit it.
+
+Score saved replies again after a change to an expectation or to the script:
+
+```bash
+python3 scripts/ai-eval/restructure.py score doc/work/2.4/710-restructure-trial-raw.json
+```
+
+Count what a running Requel imports, from the originals and then from the restructured versions. Each
+import makes a project, so use a server whose projects you can throw away:
+
+```bash
+python3 scripts/ai-eval/restructure.py extract --base-url http://localhost:8080 --runs 3
+python3 scripts/ai-eval/restructure.py extract <raw.json> --base-url http://localhost:8080
+```
+
+Each writes `candidates.md` and `candidates.json`, and saves the second one after each import. With
+`--rescore` the candidates of an earlier import are counted again, without a server. Each row has a hash
+of the reply that was imported, so give the `raw.json` with the same replies. Their order doesn't matter:
+
+```bash
+python3 scripts/ai-eval/restructure.py extract doc/work/2.4/710-restructure-trial-raw.json \
+  --rescore doc/work/2.4/710-restructure-trial-candidates.json
+```
+
+| Column | Meaning |
+|---|---|
+| Typed correctly | statements with a candidate of the expected type. Only types that the import has are counted |
+| Inside another candidate | no candidate of its own, but its words are in the text or the steps of another one |
+| Gone | neither |
+
+### How a reply is scored
+
+Every statement of a document has an id: the document's own number, and `US-3.1` for the first bullet
+under `US-3`. The restructured document cites them, so the script can follow each statement.
+
+**The score shows where a statement went. It doesn't show what the restructured document says about it.**
+With every text replaced by filler words, `stories.md` still gets "Typed correctly" 37 of 37. A rule
+turned into its opposite, an added step or a guessed owner moves no row at all. So read each reply beside
+its document before you trust a score, and have somebody read it who didn't write the prompt.
+
+| Row of the report | Meaning |
+|---|---|
+| Typed correctly | statements that an entry of an expected type cites, and no entry of a type that the expectations rule out (`not`). Other entries may cite them too: US-6 is a goal, and its actor, use case and scenarios cite it as well |
+| Stories kept as stories, reworded | stories that read as stories: still stories, and in the same words |
+| Copies merged | rules and paths that the document states several times, and that came back once |
+| Rules with the right owner | the party who decided the rule, not the role in "As a..." |
+| Inferred and marked | what the document only implies, added and marked as inferred |
+| Planted issues raised, other issues raised | contradictions and gaps that were put in; the others may be right too, so read them |
+| Invented | numbers that the statements an entry cites don't have (a criterion may use those of its story), policies from a list of patterns, and entries with nothing behind them. A deadline or a limit in words isn't found |
+| Entries nobody asked for | a second entry, of another type, from a statement |
+| Not placed, not listed | statements that no entry cites and that are not under "Left out" |
+| Changes with a note, notes on what didn't change | the reason for the author, where it belongs |
+| Different statements lumped into one entry | every id is cited, but several statements that aren't copies share an entry. This is what happens to a document that is too long |
+| Words kept, added entries, relabelled entries | `clear.md` only |
+| Layout errors | what doesn't fit the layout in `prompt.md` |
+
+`<document>.expect.json` has the same keys for each document: `items` (each id and its type), `merges`,
+`owners`, `inferred`, `expected`, `issues`, `mustNot`, `allowedNumbers`, and for `clear.md`
+`nearlyUnchanged` and `asLines` (sentences that become a line of the layout, such as the owner of a goal).
+Write an expectation before you look at a reply, and say so when you change one later.
