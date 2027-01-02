@@ -61,6 +61,7 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 	static final String FIXTURE = "domains/fixture-domain.xml";
 	static final String FIXTURE_V2 = "xml/domains/fixture-domain-v2.xml";
 	static final String MODEL_FIXTURE = "xml/domains/fixture-model.xml";
+	static final String LINKS_FIXTURE = "xml/domains/fixture-links.xml";
 
 	@Autowired
 	private DomainLoader loader;
@@ -170,6 +171,29 @@ public class DomainLoaderIT extends AbstractIntegrationTestCase {
 		assertThat(older.outcome()).isEqualTo(Outcome.OLDER);
 		assertThat(older.previousVersion()).isEqualTo(2);
 		assertThat(queries.getDomain("fixture-replace").version()).isEqualTo(2);
+	}
+
+	/** #720: getDomain lists a use case's scenarios, and a use case with others can be replaced. */
+	@Test
+	void aUseCasesScenariosReadBackAndAreReplaced() throws Exception {
+		String key = "fixture-links-load";
+		byte[] v1 = rekey(read(LINKS_FIXTURE), key, "Fixture Links Load");
+		loader.load(v1, assistant());
+		Long oldId = podsId(key);
+
+		DomainEntitiesDto adds = queries.getDomain(key).questions().get(1).options().get(0).adds();
+		assertThat(adds.useCases()).singleElement().satisfies(lend -> assertThat(lend.scenarios()).containsExactly(
+				"Lend a tool at the desk", "Lend a reserved tool", "Refuse a member with an overdue tool"));
+		assertThat(adds.stories()).singleElement()
+				.satisfies(story -> assertThat(story.scenarios()).as("a use case's only").isEmpty());
+
+		byte[] v2 = new String(v1, java.nio.charset.StandardCharsets.UTF_8).replace("version=\"1\">", "version=\"2\">")
+				.replace("<scenarioRef>SC2</scenarioRef>", "").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		assertThat(loader.load(v2, assistant()).outcome()).isEqualTo(Outcome.REPLACED);
+		assertThat(count("SELECT COUNT(*) FROM scenarios WHERE projectordomain_id = " + oldId)).isZero();
+		assertThat(queries.getDomain(key).questions().get(1).options().get(0).adds().useCases()).singleElement()
+				.satisfies(lend -> assertThat(lend.scenarios()).containsExactly("Lend a tool at the desk",
+						"Refuse a member with an overdue tool"));
 	}
 
 	/** #645: on MySQL too, where the order things are removed in matters. */

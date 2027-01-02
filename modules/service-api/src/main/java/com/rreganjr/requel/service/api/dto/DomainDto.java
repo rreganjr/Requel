@@ -80,6 +80,8 @@ public record DomainDto(
      *        PERSON or SYSTEM when the domain says; else null
      * @param technology #645: a solution element's or relationship's, or null
      * @param parent #645: the name of the solution element it sits in, or null
+     * @param scenarios #720: a use case's scenarios, its main one first and then the others by name;
+     *        empty for the other types
      */
     public record DomainEntityDto(
             Long id,
@@ -90,8 +92,20 @@ public record DomainDto(
             List<String> steps,
             String kind,
             String technology,
-            String parent
+            String parent,
+            List<String> scenarios
     ) {
+        /** A server from before #720 sends no scenarios; read that as none. */
+        public DomainEntityDto {
+            scenarios = scenarios == null ? List.of() : scenarios;
+        }
+
+        /** Without the #720 scenarios. */
+        public DomainEntityDto(Long id, String type, String name, String text, List<String> tags,
+                List<String> steps, String kind, String technology, String parent) {
+            this(id, type, name, text, tags, steps, kind, technology, parent, List.of());
+        }
+
         /** Without the #645 details. */
         public DomainEntityDto(Long id, String type, String name, String text, List<String> tags,
                 List<String> steps) {

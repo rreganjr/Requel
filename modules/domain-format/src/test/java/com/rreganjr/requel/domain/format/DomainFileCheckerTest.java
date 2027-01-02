@@ -74,6 +74,35 @@ class DomainFileCheckerTest {
 		});
 	}
 
+	/** #720: the schema says so too, at the end of the file and without the use case. */
+	@Test
+	void aUseCasesScenarioThatTheFileLacksIsReportedOnceAtTheRef() throws IOException {
+		String main = example().replace("<scenarioRef>sc-sign-in</scenarioRef>", "<scenarioRef>sc-none</scenarioRef>");
+		assertThat(problems(main)).containsExactly(new DomainProblem(lineOf(main, "<scenarioRef>sc-none</scenarioRef>"),
+				"the use case 'uc-sign-in' lists the scenario 'sc-none', which no scenario in the file has"));
+		String other = withOtherScenarios("sc-sign-in", "sc-none");
+		assertThat(problems(other)).containsExactly(new DomainProblem(lineOf(other, "<scenarioRef>sc-none</scenarioRef>"),
+				"the use case 'uc-sign-in' lists the scenario 'sc-none', which no scenario in the file has"));
+	}
+
+	/** #720: the schema lets these pass, since the file has the id. */
+	@Test
+	void aUseCasesScenarioThatIsSomethingElseIsReportedAtTheRef() throws IOException {
+		String xml = withOtherScenarios("p-open", "a-customer");
+		assertThat(problems(xml)).containsExactly(
+				new DomainProblem(lineOf(xml, "<scenarioRef>p-open</scenarioRef>"),
+						"the use case 'uc-sign-in' lists the step 'p-open' as a scenario"),
+				new DomainProblem(lineOf(xml, "<scenarioRef>a-customer</scenarioRef>"),
+						"the use case 'uc-sign-in' lists the actor 'a-customer' as a scenario"));
+	}
+
+	/** The sign-in use case with these as its other scenarios. */
+	private static String withOtherScenarios(String... ids) throws IOException {
+		String refs = java.util.Arrays.stream(ids).map(id -> "<scenarioRef>" + id + "</scenarioRef>\n")
+				.collect(java.util.stream.Collectors.joining("", "<additionalScenarios>\n", "</additionalScenarios>\n"));
+		return example().replace("            <name>Sign in</name>\n", refs + "            <name>Sign in</name>\n");
+	}
+
 	/** #646: what the server's tables can't hold, which failed the load with the database's own error. */
 	@Test
 	void anEntityWithNoNameOrTheNameOfAnotherIsReportedAtIt() throws IOException {

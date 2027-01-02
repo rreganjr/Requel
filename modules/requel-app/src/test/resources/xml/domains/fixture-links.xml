@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- #720: a stakeholder, an actor, a story and a use case that list a goal, an actor, a story and a
+     scenario another answer adds, and a goal that supports that goal. The use case has a main scenario and two others, which share steps. -->
+<domain xmlns="http://www.rreganjr.com/requel" key="fixture-links" version="1">
+    <name>Fixture Links</name>
+    <description>A library that lends tools.</description>
+    <goals>
+        <goal id="G1" revision="1">
+            <text>A tool is checked before it is lent.</text>
+            <name>Tools are safe to use</name>
+            <goalRelations><goalRelation relationType="Supports" toGoal="G2"/></goalRelations>
+        </goal>
+        <goal id="G2" revision="1">
+            <text>A tool is back on the day it is due.</text>
+            <name>Tools come back on time</name>
+        </goal>
+    </goals>
+    <actors>
+        <actor id="A1" revision="1">
+            <text>Someone who lends the tools.</text>
+            <goals><goalRef>G1</goalRef><goalRef>G2</goalRef></goals>
+            <name>Librarian</name>
+        </actor>
+        <actor id="A2" revision="1">
+            <text>Someone who borrows a tool.</text>
+            <name>Member</name>
+        </actor>
+    </actors>
+    <stories>
+        <story id="S1" storyType="Success" revision="1">
+            <text>A member borrows a drill for the weekend.</text>
+            <actors><actorRef>A1</actorRef><actorRef>A2</actorRef></actors>
+            <goals><goalRef>G2</goalRef></goals>
+            <name>Member borrows a drill</name>
+            <scenarios><scenarioRef>SC1</scenarioRef><scenarioRef>SC4</scenarioRef></scenarios>
+        </story>
+        <story id="S2" storyType="Exception" revision="1">
+            <text>A member brings a saw back a week late.</text>
+            <actors><actorRef>A2</actorRef></actors>
+            <name>Member returns a saw late</name>
+        </story>
+    </stories>
+    <scenarios>
+        <step id="P1" scenarioType="Primary" actorRole="PRIMARY_ACTOR" revision="1">
+            <name>checks the member's card</name>
+        </step>
+        <step id="P2" scenarioType="Primary" actorRole="SYSTEM" revision="1">
+            <name>records the loan</name>
+        </step>
+        <step id="P3" scenarioType="Primary" actorRole="PRIMARY_ACTOR" revision="1">
+            <name>takes the reserved tool from the shelf</name>
+        </step>
+        <step id="P4" scenarioType="Primary" actorRole="PRIMARY_ACTOR" revision="1">
+            <name>asks for the overdue tool</name>
+        </step>
+        <step id="P5" scenarioType="Primary" revision="1">
+            <name>The member hands the tool back</name>
+        </step>
+        <scenario id="SC1" scenarioType="Primary" revision="1">
+            <name>Lend a tool at the desk</name>
+            <steps><stepRef>P1</stepRef><stepRef>P2</stepRef></steps>
+        </scenario>
+        <scenario id="SC2" scenarioType="Alternative" revision="1">
+            <name>Lend a reserved tool</name>
+            <steps><stepRef>P1</stepRef><stepRef>P3</stepRef><stepRef>P2</stepRef></steps>
+        </scenario>
+        <scenario id="SC3" scenarioType="Exception" revision="1">
+            <name>Refuse a member with an overdue tool</name>
+            <steps><stepRef>P1</stepRef><stepRef>P4</stepRef></steps>
+        </scenario>
+        <scenario id="SC4" scenarioType="Primary" revision="1">
+            <name>Return a tool</name>
+            <steps><stepRef>P5</stepRef></steps>
+        </scenario>
+    </scenarios>
+    <usecases>
+        <usecase id="UC1" revision="1">
+            <text>A librarian lends a tool to a member.</text>
+            <actors><actorRef>A2</actorRef></actors>
+            <additionalScenarios><scenarioRef>SC2</scenarioRef><scenarioRef>SC3</scenarioRef></additionalScenarios>
+            <goals><goalRef>G1</goalRef><goalRef>G2</goalRef></goals>
+            <name>Lend a tool</name>
+            <primaryActorRef>A1</primaryActorRef>
+            <scenarioRef>SC1</scenarioRef>
+            <stories><storyRef>S1</storyRef><storyRef>S2</storyRef></stories>
+        </usecase>
+    </usecases>
+    <stakeholders>
+        <nonuser-stakeholder id="ST1" revision="1">
+            <goals><goalRef>G1</goalRef><goalRef>G2</goalRef></goals>
+            <name>Library Board</name>
+            <text>Pays for the tools.</text>
+        </nonuser-stakeholder>
+    </stakeholders>
+    <questions>
+        <question severity="HIGH">
+            <text>Can a member keep a tool overnight?</text>
+            <option id="O-ITEMS">
+                <text>Yes, overnight</text>
+                <adds><ref id="G2"/><ref id="A2"/><ref id="S2"/><ref id="SC4"/></adds>
+            </option>
+        </question>
+        <question severity="HIGH">
+            <text>Does someone hand the tools out?</text>
+            <option id="O-OWNERS">
+                <text>Yes, at a desk</text>
+                <adds><ref id="ST1"/><ref id="A1"/><ref id="S1"/><ref id="UC1"/><ref id="SC1"/><ref id="SC2"/><ref id="SC3"/></adds>
+            </option>
+        </question>
+    </questions>
+</domain>
