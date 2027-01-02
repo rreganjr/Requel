@@ -47,6 +47,7 @@ import com.rreganjr.requel.assistant.api.CleanupPolicy;
 import com.rreganjr.requel.assistant.api.EntityRef;
 import com.rreganjr.requel.assistant.api.EvidenceRef;
 import com.rreganjr.requel.assistant.api.RequelAssistant;
+import com.rreganjr.requel.assistant.core.freshness.MachineAnnotations;
 import com.rreganjr.requel.project.TextEntity;
 
 /**
@@ -145,10 +146,11 @@ public class LexicalComplexityAssistant implements RequelAssistant<TextEntity> {
 		checks.run(PROP_TEXT, target.getText(),
 				() -> analyzeProperty(builder, targetRef, target, PROP_TEXT, target.getText()));
 		offerToIgnoreOlderIssues(builder, target);
-		// #706: an old issue with the position of today was kept by an earlier run, and stays.
+		// #706: an old issue about several sentences that has the position of today was kept by an
+		// earlier run, and stays.
 		return LegacyLexicalIssues.withRemovals(checks.finish(builder).build(), target, targetRef,
-				LegacyLexicalIssues.COMPLEXITY.and(issue -> !offers(issue, IGNORE_SENTENCE_MSG)),
-				checks);
+				LegacyLexicalIssues.COMPLEXITY.and(issue -> !offers(issue, IGNORE_SENTENCE_MSG)
+						|| severalSentencesOf(issue).findAny().isEmpty()), checks);
 	}
 
 	private void analyzeProperty(AssistantResult.Builder builder, EntityRef targetRef,
@@ -215,12 +217,14 @@ public class LexicalComplexityAssistant implements RequelAssistant<TextEntity> {
 	}
 
 	/**
-	 * #706: the open issues of this check that still offer the old position get today's, also those
-	 * that this run doesn't report. The applicator skips one that is removed before it gets there.
+	 * #706: an open issue from 1.x, or from a file, that still offers the old position gets today's,
+	 * also when this run doesn't report it. Those have no source. One that a run raised here gets it
+	 * when a run reports it again. The applicator skips one that is removed before it gets there.
 	 */
 	private static void offerToIgnoreOlderIssues(AssistantResult.Builder builder,
 			TextEntity target) {
-		issuesOn(target).filter(issue -> !issue.isResolved() && offers(issue, OLD_IGNORE_MSG))
+		issuesOn(target).filter(issue -> !issue.isResolved() && offers(issue, OLD_IGNORE_MSG)
+				&& !MachineAnnotations.isAssistantSourced(issue))
 				.forEach(issue -> builder.annotationAction(new AnnotationAction(
 						ASSISTANT_ID + ":older-issue:" + issue.getId() + ":ignore",
 						AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, null,

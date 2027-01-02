@@ -124,13 +124,17 @@ class LexicalComplexityAssistantTest {
 
 	/**
 	 * #706: an open issue from before gets today's position, also when this run reports something
-	 * else. One that has it is not asked for again, and one that another check raised is left alone.
+	 * else. One that has it is not asked for again, and stays if it quotes several sentences. One that
+	 * a run raised, or another check, is left alone.
 	 */
 	@Test
 	void anOlderIssueIsOfferedTheNewPosition() {
 		TextEntity goal = textEntity("", WRITTEN);
 		LexicalIssue wholeText = issue(7L, "Text", "Members wait. " + WRITTEN, "Ignore this word.");
-		LexicalIssue hasIt = issue(8L, "Text", "It was edited.", "Ignore this sentence.");
+		LexicalIssue hasIt = issue(8L, "Text", "It was edited. They left.", "Ignore this sentence.");
+		LexicalIssue restored = issue(13L, "Text", "It was restored.", "Ignore this sentence.");
+		LexicalIssue ofARun = issue(14L, "Text", "It was reported.", "Ignore this word.");
+		when(ofARun.getSource()).thenReturn("ASSISTANT:legacy-lexical-complexity");
 		LexicalIssue resolved = issue(9L, "Name", "It was ignored.", "Ignore this word.");
 		when(resolved.isResolved()).thenReturn(true);
 		LexicalIssue ofAWord = issue(10L, "Text", WRITTEN, "Ignore this word.");
@@ -140,7 +144,7 @@ class LexicalComplexityAssistantTest {
 		LexicalIssue withoutText = issue(12L, "Text", WRITTEN, "Ignore this word.");
 		when(withoutText.getText()).thenReturn(null);
 		doReturn(new LinkedHashSet<>(List.of(wholeText, hasIt, resolved, ofAWord, ofAnotherCheck,
-				withoutText, mock(Issue.class)))).when(goal).getAnnotations();
+				withoutText, restored, ofARun, mock(Issue.class)))).when(goal).getAnnotations();
 
 		AssistantResult result = analyze(goal, WRITTEN, WRITTEN);
 
@@ -155,7 +159,8 @@ class LexicalComplexityAssistantTest {
 		assertThat(result.annotationActions()).filteredOn(a -> a.actionType()
 				== AnnotationAction.ActionType.REMOVE_ANNOTATION_FROM_ANNOTATABLE)
 				.extracting(a -> a.metadata().get(LEGACY_ANNOTATION_ID))
-				.as("the one with the position of today stays").doesNotContain(8L).contains(7L);
+				.as("the one about several sentences stays once it has the position of today")
+				.doesNotContain(8L, 14L).contains(7L, 13L);
 	}
 
 	/** #706: who ignored a text of several sentences ignored each, in that property, as a whole. */

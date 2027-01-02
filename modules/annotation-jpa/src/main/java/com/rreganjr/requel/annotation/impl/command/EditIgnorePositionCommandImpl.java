@@ -30,10 +30,12 @@ import org.springframework.stereotype.Controller;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.annotation.AnnotationRepository;
+import com.rreganjr.requel.annotation.Argument;
 import com.rreganjr.requel.annotation.Issue;
 import com.rreganjr.requel.annotation.Position;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.annotation.command.EditIgnorePositionCommand;
+import com.rreganjr.requel.annotation.impl.ArgumentImpl;
 import com.rreganjr.requel.annotation.impl.IgnorePosition;
 import com.rreganjr.requel.annotation.impl.PositionImpl;
 import com.rreganjr.requel.annotation.impl.PositionTypes;
@@ -91,8 +93,8 @@ public class EditIgnorePositionCommandImpl extends EditPositionCommandImpl imple
 	/**
 	 * #706: a complex sentence used to offer "Ignore this word.", the position a project's word
 	 * issues share. So one that other issues have too leaves this issue only, and keeps its
-	 * arguments there. One that only this issue has is merged into the new one, and what people
-	 * wrote under it moves along.
+	 * arguments there. The new one gets a copy of what people wrote. One that only this issue has is
+	 * merged into the new one, and its arguments move along.
 	 */
 	private void replaceOtherIgnorePositions(Issue issue, IgnorePosition offered) {
 		for (Position onIssue : List.copyOf(issue.getPositions())) {
@@ -100,7 +102,9 @@ public class EditIgnorePositionCommandImpl extends EditPositionCommandImpl imple
 			if (offered.getId().equals(other.getId()) || !isIgnore(other, offered)) {
 				continue;
 			}
-			if (other.getIssues().size() > 1) {
+			boolean shared = other.getIssues().size() > 1;
+			takeArgumentsAlong(other, offered, shared);
+			if (shared) {
 				// By id, as DeletePositionCommandImpl does.
 				other.getIssues().removeIf(linked -> issue.getId().equals(linked.getId()));
 				issue.getPositions().removeIf(linked -> other.getId().equals(linked.getId()));
@@ -108,6 +112,33 @@ public class EditIgnorePositionCommandImpl extends EditPositionCommandImpl imple
 				getAnnotationRepository().mergeDuplicatePositions(List.of(offered, other));
 			}
 		}
+	}
+
+	/**
+	 * An issue that a person argued about still has to show it, and then no assistant removes the
+	 * issue (#270). Several issues can leave a shared position, one after the other, so the new one
+	 * can have the copy already. When the last one leaves, the merge would add the original to it.
+	 */
+	private void takeArgumentsAlong(Position other, IgnorePosition offered, boolean shared) {
+		for (Argument argument : List.copyOf(other.getArguments())) {
+			boolean copied = offered.getArguments().stream().anyMatch(each -> isCopy(each, argument));
+			if (shared && !copied && !User.isAssistant(argument.getCreatedBy())) {
+				ArgumentImpl copy = new ArgumentImpl(offered, argument.getText(),
+						argument.getSupportLevel(), argument.getCreatedBy());
+				// The constructor dates it now, and only the entity can set another date.
+				copy.getDateCreated().setTime(argument.getDateCreated().getTime());
+				offered.getArguments().add(getRepository().persist(copy));
+			} else if (!shared && copied) {
+				other.getArguments().remove(argument);
+				getRepository().delete(argument);
+			}
+		}
+	}
+
+	private static boolean isCopy(Argument one, Argument other) {
+		return one.getDateCreated().getTime() == other.getDateCreated().getTime()
+				&& one.getCreatedBy().equals(other.getCreatedBy())
+				&& one.getText().equals(other.getText());
 	}
 
 	private static boolean isIgnore(Position other, IgnorePosition offered) {

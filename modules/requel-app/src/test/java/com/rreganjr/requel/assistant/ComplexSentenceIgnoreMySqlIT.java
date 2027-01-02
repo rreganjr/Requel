@@ -33,9 +33,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.mysql.MySQLContainer;
 
 import com.rreganjr.requel.assistant.core.persistence.AssistantRunEntity;
 import com.rreganjr.requel.project.Goal;
@@ -51,7 +51,7 @@ import com.rreganjr.requel.project.command.EditGoalCommand;
 public class ComplexSentenceIgnoreMySqlIT extends ComplexSentenceIgnoreIT {
 
 	@Container
-	static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+	static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
 			.withDatabaseName("requel")
 			.withUsername("requel")
 			.withPassword("requel")
@@ -80,7 +80,8 @@ public class ComplexSentenceIgnoreMySqlIT extends ComplexSentenceIgnoreIT {
 
 	/**
 	 * Four goals of one project are checked at once, and all their issues share the old position
-	 * with a word issue. Each gets the new one, and the word issue still has the old one.
+	 * with a word issue. Each gets the new one, and the word issue still has the old one. The
+	 * argument under it is copied once, whoever comes first.
 	 */
 	@Test
 	void checksAtTheSameTimeLeaveTheOldPositionToTheWordIssue() throws Exception {
@@ -94,12 +95,16 @@ public class ComplexSentenceIgnoreMySqlIT extends ComplexSentenceIgnoreIT {
 			assertThat(ignoreOn(asBefore(project, sentenceIssue(goal))).getId()).isEqualTo(old);
 			goals.add(goal);
 		}
+		argue(ignoreOn(wordIssue(withWord)), "It is a trade name.");
 
 		checkAtOnce(project, goals);
 
 		for (Goal goal : goals) {
 			assertThat(positionsOf(sentenceIssue(goal))).containsExactly("Ignore this sentence.");
+			assertThat(argumentsUnder(ignoreOn(sentenceIssue(goal)).getId()))
+					.containsExactly("It is a trade name.");
 		}
+		assertThat(argumentsUnder(old)).containsExactly("It is a trade name.");
 		assertThat(ignoreOn(wordIssue(withWord)).getId()).isEqualTo(old);
 		assertThat(positionsOf(wordIssue(withWord))).containsExactly("Ignore this word.");
 	}

@@ -2,6 +2,7 @@
 
 - **Reviewed:** the working tree of `706-ignore-sentence`, on top of `release/2.4` at 549ae62d
 - **By:** Claude Opus 5.6, 2027-01-02. It didn't write the change.
+- **After the second look:** the author settled findings 5 to 8, each with an **Outcome**. The reviewer hasn't looked again.
 - **Result of the second look, the same day:** not ready. The four findings below are settled. But the check can now remove
   an open issue that somebody argued about (finding 5), and an issue that nobody works on can stay for good (finding 6). See
   "Second look".
@@ -15,10 +16,10 @@
 | 2 | Low | The contract of `mergeDuplicatePositions` says "sharing text" and "lowest id". The new caller does neither | `AnnotationRepository.java:57`, `PositionMerger.java:36-47`, `EditIgnorePositionCommandImpl.java:108` | Fixed in this PR: both comments |
 | 3 | Low | A person's own issue with the same text and a lower id hides the check's issue, which is then raised a second time | `EditLexicalIssueCommandImpl.java:129` | Fixed in this PR, with a test |
 | 4 | Low | Four things that the plan relies on have no test | `ComplexSentenceIgnoreIT.java`, `ComplexSentenceIgnoreMySqlIT.java` | Fixed in this PR: three tests. Not doing the fourth, a second guard |
-| 5 | High | The check removes an open issue that a person argued about. Its argument sits under the "Ignore this word." that other issues share, so it leaves the issue, and then the issue counts as one that nobody worked on | `LexicalComplexityAssistant.java:223`, `EditIgnorePositionCommandImpl.java:103-106` | Open |
-| 6 | Medium | An older issue that nobody worked on is no longer cleared once it has today's position: on a copied element, and after a restore | `LexicalComplexityAssistant.java:150` | Open |
-| 7 | Low | A position action can name any annotation by its id, and nothing checks it. No model can use that today | `CommandBackedAssistantResultApplicator.java:871-873` | Open |
-| 8 | Low | The commit and PR texts don't say that the second rule also removes open issues. The plan doesn't say that any resolution counts, not only an ignore | the commit and PR texts, the plan's "Decided without Ron" no. 3 | Open |
+| 5 | High | The check removes an open issue that a person argued about. Its argument sits under the "Ignore this word." that other issues share, so it leaves the issue, and then the issue counts as one that nobody worked on | `LexicalComplexityAssistant.java:223`, `EditIgnorePositionCommandImpl.java:103-106` | Fixed in this PR: both ways, with a case for each row |
+| 6 | Medium | An older issue that nobody worked on is no longer cleared once it has today's position: on a copied element, and after a restore | `LexicalComplexityAssistant.java:150` | Fixed in this PR, with a case for each |
+| 7 | Low | A position action can name any annotation by its id, and nothing checks it. No model can use that today | `CommandBackedAssistantResultApplicator.java:871-873` | Fixed in this PR, with unit tests |
+| 8 | Low | The commit and PR texts don't say that the second rule also removes open issues. The plan doesn't say that any resolution counts, not only an ignore | the commit and PR texts, the plan's "Decided without Ron" no. 3 | Fixed in this PR: the texts |
 
 ## 1. Older issues about a text of several sentences
 
@@ -155,9 +156,9 @@ form before the typed position. Two cases fail without it, and both import such 
 
 **Traced:** the retry of a stale run, who sends an ignore, what the lookup costs, and a database upgraded from 1.x.
 
-**After the fixes,** by the author: the touched test classes and those around them pass, 262 tests, none skipped.
-`ComplexSentenceIgnoreIT` has 21 of them, `ComplexSentenceIgnoreMySqlIT` 23, on MySQL 8.4, and `ComplexSentenceSampleIT` 2.
-`mvn clean verify` was not run again yet when this was written.
+**After the fixes for all eight findings,** by the author: `mvn clean verify` passes on Spring Boot 4, 3,903 tests, no
+failures, 30 skipped, none of them in a class that changed. `ComplexSentenceIgnoreIT` has 28 cases, `ComplexSentenceIgnoreMySqlIT`
+30, on MySQL 8.4, and `ComplexSentenceSampleIT` 2. The tests run 85 of the 89 new and changed lines of the backend (95.5%).
 
 **Not checked:** a real upgrade from 1.x with a check after it, the app in a browser, Playwright, the time on a large project,
 and a person who resolves an issue at the moment that a check replaces its position.
@@ -212,6 +213,17 @@ with it.
 
 Add a case for each row. `anArgumentUnderTheSharedPositionStaysWithTheWordIssue` stops before the sentence is edited.
 
+**Outcome:** both. An issue with a source is left out, and what people wrote under a shared position is copied to the new one,
+with author, date, level and text. What an assistant wrote isn't copied. The originals stay where they are.
+
+- Three cases of `ComplexSentenceIgnoreIT`, `anArguedIssueStays...`, each end after the edit of the sentence. All three fail on
+  the code that this look reviewed.
+- Several issues leave the old position for the same new one. `twoIssuesThatLeaveASharedPositionCopyItsArgumentOnce` is the
+  case. The last one to leave is merged, and would bring the original to its copy. So the command deletes that original first
+  (`theLastIssueThatLeavesASharedPositionDoesNotDoubleItsArgument`).
+- With the copy in place, the three cases pass on H2 without the source condition too. **Verified.** The condition is why an
+  issue of 2.x that no run reports keeps "Ignore this word.". The plan has that under "Decided without Ron", no. 8.
+
 ### 6. An older issue that nobody worked on stays
 
 Since #268 the check removes an open issue that has no source when nobody discussed it. Line 150 makes an exception for every
@@ -227,6 +239,9 @@ such issue that has "Ignore this sentence.", because "an earlier run kept it". T
 **Verified** for both. **Smallest fix:** make the exception only for an issue that quotes several sentences. Tried in a copy: it
 mends the second, and the unit test needs an issue about several sentences where it has one. For the first, the position must
 not be given when the issue has left the element (finding 7).
+
+**Outcome:** done. `aRestoredIssueThatNobodyWorkedOnGoesWithItsSentence` and
+`anOldIssueThatNobodyWorkedOnIsRemovedFromACopyToo` are the cases, and both fail on the code that this look reviewed.
 
 ### 7. The id in a position action
 
@@ -244,6 +259,9 @@ not be given when the issue has left the element (finding 7).
 then the applicator records a finding with the position's id where an annotation's id belongs. A unit test in
 `CommandBackedAssistantResultApplicatorTest` is missing, also for an issue that is gone.
 
+**Outcome:** done. `applyPosition` looks for the id among the issues of the run's element. The unit tests have a note, an issue
+of another element, an id that is gone, an element that can't be loaded, and a resolved issue. `targetRef` stays empty.
+
 ### 8. What the texts leave out
 
 - When somebody ignores an older issue, the next check removes the open issues for its sentences. The plan says so. The commit
@@ -253,6 +271,8 @@ then the applicator records a finding with the position's id where an annotation
   the plan's no. 3 speaks only of a person who ignored.
 
 **Smallest fix:** a line for each.
+
+**Outcome:** done, in the commit and PR texts and in the plan's no. 3.
 
 ### Is that removal what the ticket asks?
 

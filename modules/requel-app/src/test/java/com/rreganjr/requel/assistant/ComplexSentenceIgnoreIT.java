@@ -94,6 +94,8 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 	protected static final String SENTENCE_WITH_WORD = "Although the shed is shut, a member who"
 			+ " booked a drilk that someone else still has can pick one up.";
 	private static final String WORD = "drilk";
+	/** What a sentence becomes that isn't complex any more. */
+	private static final String SIMPLE = "Members can book a drilk.";
 
 	@Autowired
 	private AssistantRunStore runStore;
@@ -169,19 +171,134 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 
 	/** One argument anywhere in the project is under the position of all its issues. */
 	@Test
-	void anArgumentUnderTheSharedPositionStaysWithTheWordIssue() throws Exception {
+	void anArgumentUnderTheSharedPositionStaysThereAndIsCopied() throws Exception {
 		Project project = newProject("SharedArgument");
 		Goal goal = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE_WITH_WORD);
 		LexicalIssue issue = asBefore(project, sentenceIssue(goal));
 		Long shared = ignoreOn(issue).getId();
 		argue(ignoreOn(issue), "It is a trade name.");
+		argue(ignoreOn(issue), "We can rename it.");
+		argue(ignoreOn(issue), "It is in no dictionary.");
+		jdbc.update("UPDATE arguments SET date_created = '2026-03-04 05:06:07', support_level = ?,"
+				+ " created_by_id = (SELECT id FROM users WHERE username = 'admin')"
+				+ " WHERE position_id = ? AND text = ?",
+				ArgumentPositionSupportLevel.StronglyAgainst.ordinal(), shared, "We can rename it.");
+		jdbc.update("UPDATE arguments SET created_by_id = (SELECT created_by_id FROM positions"
+				+ " WHERE id = ?) WHERE text = ? AND position_id = ?", shared, "It is in no dictionary.",
+				shared);
+		List<String> before = argumentsInFull(shared);
+		assertThat(before).hasSize(3);
 
 		checkAgain(goal);
 
 		assertThat(positionsOf(sentenceIssue(goal))).containsExactly(IGNORE_SENTENCE);
 		assertThat(positionsOf(wordIssue(goal))).containsExactly(IGNORE_WORD);
 		assertThat(ignoreOn(wordIssue(goal)).getId()).isEqualTo(shared);
-		assertThat(argumentsUnder(shared)).containsExactly("It is a trade name.");
+		assertThat(argumentsInFull(shared)).as("the originals").isEqualTo(before);
+		assertThat(argumentsInFull(ignoreOn(sentenceIssue(goal)).getId()))
+				.as("author, date, level and text of each, without the one of the assistant")
+				.isEqualTo(before.stream().filter(each -> !each.contains("dictionary")).toList());
+	}
+
+	/** Issues leave the shared position one after the other, and the new one is shared as well. */
+	@Test
+	void twoIssuesThatLeaveASharedPositionCopyItsArgumentOnce() throws Exception {
+		Project project = newProject("CopiedOnce");
+		Goal first = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE_WITH_WORD);
+		Goal second = newGoal(project, projectUser(), "Bring back " + stamp(), SENTENCE);
+		asBefore(project, sentenceIssue(first));
+		Long shared = ignoreOn(asBefore(project, sentenceIssue(second))).getId();
+		argue(ignoreOn(sentenceIssue(second)), "Members know this rule.");
+		List<String> before = argumentsInFull(shared);
+
+		checkAgain(first);
+		checkAgain(second);
+
+		Long next = ignoreOn(sentenceIssue(first)).getId();
+		assertThat(ignoreOn(sentenceIssue(second)).getId()).isEqualTo(next);
+		assertThat(argumentsInFull(next)).isEqualTo(before);
+		assertThat(argumentsInFull(shared)).as("the word issue has it still").isEqualTo(before);
+	}
+
+	/** The last one to leave takes the original along, which the first one made a copy of. */
+	@Test
+	void theLastIssueThatLeavesASharedPositionDoesNotDoubleItsArgument() throws Exception {
+		Project project = newProject("LastOne");
+		Goal first = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE);
+		Goal second = newGoal(project, projectUser(), "Bring back " + stamp(), SENTENCE);
+		asBefore(project, sentenceIssue(first));
+		Long shared = ignoreOn(asBefore(project, sentenceIssue(second))).getId();
+		argue(ignoreOn(sentenceIssue(second)), "Members know this rule.");
+		List<String> before = argumentsInFull(shared);
+
+		checkAgain(first);
+		argue(ignoreOn(sentenceIssue(second)), "New ones don't.");
+		checkAgain(second);
+
+		assertThat(rowsIn("positions", shared)).isZero();
+		Long next = ignoreOn(sentenceIssue(first)).getId();
+		assertThat(ignoreOn(sentenceIssue(second)).getId()).isEqualTo(next);
+		assertThat(argumentsInFull(next)).hasSize(2).containsAll(before);
+		assertThat(argumentsUnder(next)).containsExactlyInAnyOrder("Members know this rule.",
+				"New ones don't.");
+	}
+
+	/** #270: what a person argued about is never removed by a check, whatever it finds. */
+	@Test
+	void anArguedIssueStaysWhenItsSentenceIsEdited() throws Exception {
+		Project project = newProject("ArguedEdited");
+		Goal goal = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE_WITH_WORD);
+		LexicalIssue issue = asBefore(project, sentenceIssue(goal));
+		argue(ignoreOn(issue), "Members voted for these words.");
+
+		editGoal(goal, projectUser(), freshGoalName(goal.getId()), SIMPLE);
+
+		assertOpenWithTheArgument(goal, issue.getId(), "Members voted for these words.");
+		assertThat(positionsOf(sentenceIssue(goal))).as("no run reports it any more")
+				.containsExactly(IGNORE_WORD);
+	}
+
+	@Test
+	void anArguedIssueStaysWhenItsSentenceIsEditedAfterACheck() throws Exception {
+		Project project = newProject("ArguedChecked");
+		Goal goal = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE_WITH_WORD);
+		LexicalIssue issue = asBefore(project, sentenceIssue(goal));
+		argue(ignoreOn(issue), "Members voted for these words.");
+		checkAgain(goal);
+		assertThat(positionsOf(sentenceIssue(goal))).containsExactly(IGNORE_SENTENCE);
+
+		editGoal(goal, projectUser(), freshGoalName(goal.getId()), SIMPLE);
+
+		assertOpenWithTheArgument(goal, issue.getId(), "Members voted for these words.");
+	}
+
+	/** An ignored issue about the whole text hides the sentence, and doesn't take its issue away. */
+	@Test
+	void anArguedIssueStaysWhenTheWholeTextIsIgnored() throws Exception {
+		Project project = newProject("ArguedIgnored");
+		Goal goal = newGoal(project, projectUser(), "Pick up " + stamp(), "Members book a drill. "
+				+ SENTENCE_WITH_WORD);
+		Long wholeText = aboutTheWholeText(project, goal).getId();
+		Long shared = ignoreOn(sentenceIssue(goal)).getId();
+		Long assistant = jdbc.queryForObject("SELECT created_by_id FROM positions WHERE id = ?",
+				Long.class, shared);
+		writtenByAPerson(ignoreOn(sentenceIssue(goal)));
+		checkAgain(goal);
+		jdbc.update("UPDATE positions SET created_by_id = ? WHERE id = ?", assistant, shared);
+		LexicalIssue sentence = sentenceIssues(goal).stream()
+				.filter(issue -> !issue.getId().equals(wholeText)).findFirst().orElseThrow();
+		argue(ignoreOn(asBefore(project, sentence)), "This one we do want to rewrite.");
+		LexicalIssue old = sentenceIssues(goal).stream()
+				.filter(issue -> issue.getId().equals(wholeText)).findFirst().orElseThrow();
+		resolve(old, ignoreOn(old), goal, projectUser());
+
+		checkAgain(goal);
+
+		assertOpenWithTheArgument(goal, sentence.getId(), "This one we do want to rewrite.");
+
+		editGoal(goal, projectUser(), freshGoalName(goal.getId()), SIMPLE);
+
+		assertOpenWithTheArgument(goal, sentence.getId(), "This one we do want to rewrite.");
 	}
 
 	@Test
@@ -302,6 +419,29 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 
 		assertThat(sentenceIssue(goal).getId()).isNotEqualTo(old);
 		assertThat(positionsOf(sentenceIssue(goal))).containsExactly(IGNORE_SENTENCE);
+		assertThat(rowsIn("annotations", old)).isZero();
+	}
+
+	/** A copy has the issues of the original. The check of one leaves the other's to its own check. */
+	@Test
+	void anOldIssueThatNobodyWorkedOnIsRemovedFromACopyToo() throws Exception {
+		Project project = newProject("WholeTextCopy");
+		Goal goal = newGoal(project, projectUser(), "Pick up " + stamp(), "Members book a drill. "
+				+ SENTENCE_WITH_WORD);
+		Long old = aboutTheWholeText(project, goal).getId();
+		Goal copied = copyOf(goal);
+		assertThat(sentenceIssue(copied).getId()).isEqualTo(old);
+
+		checkAgain(goal);
+
+		assertThat(sentenceIssue(goal).getId()).isNotEqualTo(old);
+		assertThat(positionsOf(sentenceIssue(copied))).as("not checked yet")
+				.containsExactly(IGNORE_WORD);
+
+		checkAgain(copied);
+
+		assertThat(sentenceIssue(copied).getId()).isNotEqualTo(old);
+		assertThat(positionsOf(sentenceIssue(copied))).containsExactly(IGNORE_SENTENCE);
 		assertThat(rowsIn("annotations", old)).isZero();
 	}
 
@@ -455,11 +595,7 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 		Goal goal = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE_WITH_WORD);
 		LexicalIssue issue = ignoredBefore(project, goal);
 
-		CopyGoalCommand copy = getProjectCommandFactory().newCopyGoalCommand();
-		copy.setEditedBy(projectUser());
-		copy.setOriginalGoal(getProjectRepository().findById(Goal.class, goal.getId()));
-		copy.setNewGoalName("Copy " + stamp());
-		Goal copied = getCommandHandler().execute(copy).getNewGoal();
+		Goal copied = copyOf(goal);
 		checkAgain(copied);
 
 		assertIgnoredWithTheOldPosition(copied);
@@ -489,18 +625,23 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 		Goal goal = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE_WITH_WORD);
 		ignoredBefore(project, goal);
 
-		RestoreBaselineOverProjectCommand restore = getProjectCommandFactory()
-				.newRestoreBaselineOverProjectCommand();
-		restore.setEditedBy(projectUser());
-		restore.setProject(getProjectRepository().get(project));
-		restore.setBaselineId(takeBaseline(project));
-		restore.setRestoreParts(Set.of());
-		getCommandHandler().execute(restore);
-		Goal restored = onlyGoal(project);
-		assertThat(restored.getId()).as("the restore made it again").isNotEqualTo(goal.getId());
+		Goal restored = restoreOver(project, goal);
 		checkAgain(restored);
 
 		assertIgnoredWithTheOldPosition(restored);
+	}
+
+	/** A restored issue has no source. It has today's position, and isn't one that a check kept. */
+	@Test
+	void aRestoredIssueThatNobodyWorkedOnGoesWithItsSentence() throws Exception {
+		Project project = newProject("OverEdited");
+		Goal goal = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE_WITH_WORD);
+
+		Goal restored = restoreOver(project, goal);
+		assertThat(positionsOf(sentenceIssue(restored))).containsExactly(IGNORE_SENTENCE);
+		editGoal(restored, projectUser(), freshGoalName(restored.getId()), SIMPLE);
+
+		assertThat(sentenceIssues(restored)).isEmpty();
 	}
 
 	// ---- fixtures -------------------------------------------------------------------------
@@ -575,13 +716,43 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 		assertThat(wordIssue(goal).isResolved()).as("the word wasn't ignored").isFalse();
 	}
 
-	private void argue(Position position, String text) throws Exception {
+	private void assertOpenWithTheArgument(Goal goal, Long issueId, String argument) {
+		assertThat(sentenceIssues(goal)).filteredOn(issue -> issueId.equals(issue.getId()))
+				.singleElement().satisfies(issue -> {
+					assertThat(issue.isResolved()).isFalse();
+					assertThat(argumentsUnder(ignoreOn(issue).getId())).containsExactly(argument);
+				});
+	}
+
+	protected void argue(Position position, String text) throws Exception {
 		EditArgumentCommand command = getAnnotationCommandFactory().newEditArgumentCommand();
 		command.setEditedBy(projectUser());
 		command.setPosition(getAnnotationRepository().get(position));
 		command.setText(text);
 		command.setSupportLevelName(ArgumentPositionSupportLevel.For.name());
 		getCommandHandler().execute(command);
+	}
+
+	private Goal copyOf(Goal goal) throws Exception {
+		CopyGoalCommand copy = getProjectCommandFactory().newCopyGoalCommand();
+		copy.setEditedBy(projectUser());
+		copy.setOriginalGoal(getProjectRepository().findById(Goal.class, goal.getId()));
+		copy.setNewGoalName("Copy " + stamp());
+		return getCommandHandler().execute(copy).getNewGoal();
+	}
+
+	/** Takes a baseline, restores it over its project, and returns the goal that the restore made. */
+	private Goal restoreOver(Project project, Goal goal) throws Exception {
+		RestoreBaselineOverProjectCommand restore = getProjectCommandFactory()
+				.newRestoreBaselineOverProjectCommand();
+		restore.setEditedBy(projectUser());
+		restore.setProject(getProjectRepository().get(project));
+		restore.setBaselineId(takeBaseline(project));
+		restore.setRestoreParts(Set.of());
+		getCommandHandler().execute(restore);
+		Goal restored = onlyGoal(project);
+		assertThat(restored.getId()).as("the restore made it again").isNotEqualTo(goal.getId());
+		return restored;
 	}
 
 	private Long takeBaseline(Project project) throws Exception {
@@ -662,7 +833,15 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 				+ " WHERE annotations_id = ?", Long.class, issue.getId());
 	}
 
-	private List<String> argumentsUnder(Long positionId) {
+	/** Who wrote each argument, when, on which level, and its text. */
+	private List<String> argumentsInFull(Long positionId) {
+		return jdbc.queryForList("SELECT CONCAT(u.username, ' | ', a.date_created, ' | ',"
+				+ " a.support_level, ' | ', a.text) AS line FROM arguments a"
+				+ " JOIN users u ON u.id = a.created_by_id WHERE a.position_id = ? ORDER BY line",
+				String.class, positionId);
+	}
+
+	protected List<String> argumentsUnder(Long positionId) {
 		return jdbc.queryForList("SELECT text FROM arguments WHERE position_id = ?", String.class,
 				positionId);
 	}
