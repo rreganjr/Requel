@@ -144,7 +144,9 @@ Also:
 - **Not run:** the issue's own steps, two imports of one file in the running app. The tests make the same race happen every
   time.
 
-**Gates:** `mvn clean verify` on the finished change, with Docker: 3,776 tests, no failure. 30 were skipped, all of them
-switched off with `@Disabled` before this change. No MySQL test was skipped. `theStreamOfAnUploadedProjectFileIsClosed`
-was added after that run, and its class was run on its own: 20 tests, no failure. The new test fails when the registrar
-doesn't close the stream.
+**Gates:** `mvn clean verify` on the finished change with #705 (Spring Boot 4) merged in, and with Docker: 3,852 tests, no
+failure. 30 were skipped, all of them switched off with `@Disabled` before this change. No MySQL test was skipped. Every changed
+line of main code is run by a test. `theStreamOfAnUploadedProjectFileIsClosed` fails when the registrar doesn't close the stream.
+
+The first run on top of #705 had four failures, all in `CommandLockRetryIT`'s new test and its MySQL form. The retry worked. The
+test looked for Hibernate 6's wording in the log, and it looks for the class's name now.
