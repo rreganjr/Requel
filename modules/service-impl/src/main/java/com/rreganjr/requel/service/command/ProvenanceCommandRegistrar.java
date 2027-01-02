@@ -343,6 +343,11 @@ public class ProvenanceCommandRegistrar {
 		public ProjectOrDomainEntity entityOf(Command editCommand) {
 			return target.entityOf().apply(editCommand);
 		}
+
+		@Override
+		public boolean writesSteps() {
+			return outer.input().get("steps") != null;
+		}
 	}
 
 	private static EditTarget editTarget(String command) {

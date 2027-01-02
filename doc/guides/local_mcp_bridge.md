@@ -307,6 +307,12 @@ returns:
 | `CONFLICT` | the fragment changed and the entity was edited in Requel since; it was left alone and an issue carrying the new wording was raised on it |
 | `AMBIGUOUS` | several entities came from the fragment; pass `entityId`, one of `candidates` |
 
+A use case's steps are in its primary scenario, which is linked to the source as `<fragment>#primary` when the
+ingest wrote them, or created the use case. An `EditUseCase` with `steps` is a `CONFLICT` when that scenario was
+edited in Requel since, because it would replace the steps (#718). One without `steps` leaves them, and updates
+the rest. The ingest doesn't look at what is on a step: one that isn't in `steps` any more is deleted with its
+notes and issues. Only a document import keeps the steps for that reason (`AI_ASSISTANT_SETUP.md`, 11d).
+
 `upsertGoalFromRequirement` is the goal-specific wrapper: it derives the goal name, applies the
 name-collision rule, and uses `criterionRef` as the fragment (or `hash:<12>` of the criterion text
 without one, #71's behaviour). The fragment must be a **stable** key — `AC-3` works only while the

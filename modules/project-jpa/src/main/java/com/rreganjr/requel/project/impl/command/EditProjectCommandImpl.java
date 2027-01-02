@@ -354,6 +354,8 @@ public class EditProjectCommandImpl extends AbstractEditProjectCommand implement
 				command.setText(builtin.text());
 				command.setBuiltinKey(builtin.key());
 				getCommandHandler().execute(command);
+			} catch (EntityLockException e) {
+				throw e; // #708: the transaction is lost, and the whole command is tried again
 			} catch (Exception e) {
 				log.error("The builtin report generator " + builtin.key() + " could not be added to "
 						+ project, e);

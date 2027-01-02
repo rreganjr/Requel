@@ -21,6 +21,7 @@
 package com.rreganjr.requel.project.impl.command;
 
 import com.rreganjr.command.CommandHandler;
+import com.rreganjr.platform.exception.EntityLockException;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.imports.ImportException;
@@ -107,7 +108,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
     private final com.rreganjr.requel.tagging.spi.TaggableTypeRegistry taggableTypeRegistry;
     private final com.rreganjr.requel.tagging.TagImportHandler tagImportHandler;
     private static final String PROJECT_NS = "http://www.rreganjr.com/requel";
-    private InputStream inputStream;
+    /** #708: the file, and not its stream, so that an import that loses a race can read it again. */
+    private byte[] xmlBytes;
     private String name;
     private Project project;
     private boolean analysisEnabled = false;
@@ -173,7 +175,6 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
         unitOfWork.register(User.class, createdByExternalId(createdBy), createdBy);
         AnnotationLinkRegistry annotationLinks = new AnnotationLinkRegistry();
 
-        byte[] xmlBytes = toByteArray(getInputStream());
         ProjectMetadata metadata = readProjectMetadata(xmlBytes);
 
         ProjectImpl targetProject;
@@ -977,6 +978,8 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
                 command.setText(builtin.text());
                 command.setBuiltinKey(builtin.key());
                 getCommandHandler().execute(command);
+            } catch (EntityLockException e) {
+                throw e; // #708: the transaction is lost, and the whole import is tried again
             } catch (Exception e) {
                 log.error("The builtin report generator " + builtin.key()
                         + " could not be added to " + project, e);
@@ -1081,11 +1084,7 @@ public class ImportProjectStreamingCommandImpl extends AbstractEditProjectComman
 
     @Override
     public void setInputStream(InputStream inputStream) {
-        this.inputStream = inputStream;
-    }
-
-    protected InputStream getInputStream() {
-        return inputStream;
+        this.xmlBytes = toByteArray(inputStream);
     }
 
     private byte[] toByteArray(InputStream in) {

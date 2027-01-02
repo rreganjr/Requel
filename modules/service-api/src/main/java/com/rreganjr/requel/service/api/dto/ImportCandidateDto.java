@@ -68,9 +68,25 @@ public record ImportCandidateDto(
         java.util.List<String> invented,
         /**
          * #609: it matches an entity this source already gave the project, from the same passage
-         * (or with the same name and text), so applying it changes nothing.
+         * (or with the same content), so applying it changes nothing.
          */
-        boolean unchanged
+        boolean unchanged,
+        /**
+         * #718: what the matched entity has besides its name and text, in the words of a payload:
+         * a story's {@code storyType} and {@code primaryActor}, a use case's {@code primaryActor}
+         * and {@code steps}. Empty for the other types, null without a match.
+         */
+        Map<String, Object> matchedPayload,
+        /**
+         * #718: applying it leaves the matched use case's steps as they are: they didn't come from
+         * this part of the source, or replacing them would lose more than their wording.
+         */
+        boolean stepsKept,
+        /**
+         * #718: what an update does with the steps, and why, in words for the reviewer. Null unless
+         * both the candidate and the use case it matches have steps.
+         */
+        String stepsNote
 ) {
     /** Without the #609 unchanged flag. */
     public ImportCandidateDto(Long id, int ordinal, String entityType, String name,
@@ -83,7 +99,7 @@ public record ImportCandidateDto(
         this(id, ordinal, entityType, name, payload, editedPayload, fragment, sourceExcerpt,
                 excerptFound, matchedEntityId, matchedEntityName, matchedEntityText, decision,
                 applyStatus, applyMessage, appliedEntityId, assumption, inferred, reason, sources,
-                sourcesFound, invented, false);
+                sourcesFound, invented, false, null, false, null);
     }
 
     /** #609: the same candidate, marked unchanged or not. */
@@ -91,7 +107,16 @@ public record ImportCandidateDto(
         return new ImportCandidateDto(id, ordinal, entityType, name, payload, editedPayload, fragment,
                 sourceExcerpt, excerptFound, matchedEntityId, matchedEntityName, matchedEntityText,
                 decision, applyStatus, applyMessage, appliedEntityId, assumption, inferred, reason,
-                sources, sourcesFound, invented, value);
+                sources, sourcesFound, invented, value, matchedPayload, stepsKept, stepsNote);
+    }
+
+    /** #718: the same candidate, with what its matched entity has now. */
+    public ImportCandidateDto withMatched(Map<String, Object> payloadNow, boolean keepsSteps,
+            String noteOnSteps) {
+        return new ImportCandidateDto(id, ordinal, entityType, name, payload, editedPayload, fragment,
+                sourceExcerpt, excerptFound, matchedEntityId, matchedEntityName, matchedEntityText,
+                decision, applyStatus, applyMessage, appliedEntityId, assumption, inferred, reason,
+                sources, sourcesFound, invented, unchanged, payloadNow, keepsSteps, noteOnSteps);
     }
 
     /** Without the #587 model fields. */

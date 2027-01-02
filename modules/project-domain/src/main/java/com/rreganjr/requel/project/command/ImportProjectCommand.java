@@ -47,7 +47,8 @@ public interface ImportProjectCommand extends AnalyzableEditCommand {
 
 	/**
 	 * @param inputStream -
-	 *            the stream to read the project contents from.
+	 *            the stream to read the project contents from. It is read to its end at once, so that
+	 *            the command can be run again (#708), and the caller closes it.
 	 */
 	public void setInputStream(InputStream inputStream);
 

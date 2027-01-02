@@ -242,8 +242,10 @@ public final class QueryDescriptions {
     public static final String GET_IMPORT_SESSION = "Reads one document import session with its"
             + " candidates: for each, its entity type, the extracted payload (name, text and the"
             + " type's own fields) and any edit, the document excerpt it came from and whether that"
-            + " excerpt is in the document, the existing entity it would update (matched by name),"
-            + " the decision (PENDING, ACCEPTED, REJECTED, or APPLIED once an apply that kept the"
+            + " excerpt is in the document, the existing entity it would update (matched by name)"
+            + " with its text and its own fields, stepsKept when an update would leave that use"
+            + " case's steps as they are and stepsNote saying what happens to them and why, the"
+            + " decision (PENDING, ACCEPTED, REJECTED, or APPLIED once an apply that kept the"
             + " session finished with it) and, after an apply, its outcome. Decide"
             + " with DecideImportCandidates and apply with ApplyDocumentImport.";
 

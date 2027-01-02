@@ -30,7 +30,8 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
 /**
  * #619: the selected candidate of an import's review: what it would add or change, what backs it,
  * and the buttons that include, edit or exclude it. An update shows the project's text beside the
- * proposed one with the changed words marked; a #587 model item says why it is needed, which
+ * proposed one with the changed words marked, and (#718) a use case's current steps beside the
+ * proposed ones; a #587 model item says why it is needed, which
  * requirements it comes from and what the AI invented.
  */
 @Component({
@@ -114,12 +115,28 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
           </p>
           @if (p.useCases?.length) { <p>Realizes: {{ p.useCases!.join(', ') }}</p> }
         }
-        @if (p.storyType) { <p>{{ p.storyType }} story</p> }
-        @if (p.primaryActor) { <p>Primary actor: {{ p.primaryActor }}</p> }
-        @if (p.steps?.length) {
-          <ol class="steps" data-testid="import-candidate-steps">
-            @for (step of p.steps; track $index) { <li>{{ stepText(step, p.primaryActor) }}</li> }
-          </ol>
+        @if (p.storyType) {
+          <p data-testid="import-candidate-story-type">{{ p.storyType }} story@if (replaced().storyType; as now) {, instead of {{ now }}}</p>
+        }
+        @if (p.primaryActor) {
+          <p data-testid="import-candidate-actor">Primary actor: {{ p.primaryActor }}@if (replaced().primaryActor; as now) {, instead of {{ now }}}</p>
+        }
+        @if (currentSteps(); as now) {
+          <div class="compare">
+            <div class="side">
+              <h3 class="rq-label">Current steps</h3>
+              <ol class="steps" data-testid="import-candidate-current-steps">
+                @for (step of now; track $index) { <li>{{ stepText(step, c.matchedPayload?.primaryActor) }}</li> }
+              </ol>
+            </div>
+            <div class="side">
+              <h3 class="rq-label">Proposed steps</h3>
+              <ng-container [ngTemplateOutlet]="proposedSteps" />
+            </div>
+          </div>
+          <p class="rq-quiet" data-testid="import-candidate-steps-note">{{ c.stepsNote }}</p>
+        } @else if (p.steps?.length) {
+          <ng-container [ngTemplateOutlet]="proposedSteps" />
         }
         @if (p.goals?.length) { <p>Serves: {{ p.goals!.join(', ') }}</p> }
         @if (p.actors?.length) { <p>Also involves: {{ p.actors!.join(', ') }}</p> }
@@ -179,6 +196,11 @@ import { candidateState, isModelItem, isUnresolved, isUpdate, stepText, typeName
         </div>
       }
     </section>
+    <ng-template #proposedSteps>
+      <ol class="steps" data-testid="import-candidate-steps">
+        @for (step of p.steps; track $index) { <li>{{ stepText(step, p.primaryActor) }}</li> }
+      </ol>
+    </ng-template>
     <ng-template #unfound let-note>
       <p class="unfound" data-testid="import-candidate-unfound">
         <i class="pi pi-exclamation-triangle" aria-hidden="true"></i> {{ note }}</p>
@@ -254,6 +276,23 @@ export class ReviewInspectorComponent {
       renamed: !!c.matchedEntityName && c.matchedEntityName !== this.payload().name };
   });
 
+  /** #718: what the matched item has besides its name and text, while the two are compared. */
+  private readonly current = computed(() => {
+    const c = this.candidate();
+    return !this.applied() && (this.update() || c.stepsKept) ? c.matchedPayload ?? null : null;
+  });
+  /** #718: the use case's own steps, when the candidate proposes some too. */
+  readonly currentSteps = computed(() => {
+    const steps = this.current()?.steps ?? [];
+    return steps.length && this.payload().steps?.length ? steps : null;
+  });
+  /** #718: the story type and primary actor that the update takes away. */
+  readonly replaced = computed(() => {
+    const now = this.current();
+    const p = this.payload();
+    return { storyType: other(now?.storyType, p.storyType), primaryActor: other(now?.primaryActor, p.primaryActor) };
+  });
+
   readonly typeName = typeName;
   readonly stepText = stepText;
 
@@ -285,4 +324,9 @@ export class ReviewInspectorComponent {
   focusEdit(): void {
     this.host.nativeElement.querySelector<HTMLElement>('[data-testid="import-candidate-edit"]')?.focus();
   }
+}
+
+/** The current value when it isn't the proposed one, as names are matched: whatever their case. */
+function other(current: string | undefined, proposed: string | undefined): string | null {
+  return current && current.trim().toLowerCase() !== proposed?.trim().toLowerCase() ? current : null;
 }

@@ -31,7 +31,7 @@ import { EventStreamService } from '../../core/event-stream.service';
 import { PermissionService } from '../../core/permission.service';
 import { ImportCandidateDto, ImportSessionDto } from '../../models/document-import';
 import { StreamEventEnvelope } from '../../models/stream';
-import { expectNoAxeViolations } from '../../shared/testing/a11y';
+import { expectNoAxeViolations, getOpenDialog } from '../../shared/testing/a11y';
 
 /** What CommandService returns when the request never reached the server; it doesn't throw. */
 const NO_ANSWER = { success: false, entity: null, violations: null, status: 0,
@@ -297,6 +297,76 @@ describe('DocumentImportReviewComponent (#503, #619)', () => {
       expect(text(fixture, 'import-candidate-unfound')).toContain('Not found in the document');
     });
 
+    describe('#718 a use case the project has already', () => {
+      const KEPT = 'This use case keeps its current steps, because one that would go has a note or an issue.';
+      const matched: Partial<ImportCandidateDto> = { matchedEntityId: 50, matchedEntityName: 'Borrow a tool',
+        matchedEntityText: 'Someone borrows', matchedPayload: { primaryActor: 'Librarian',
+          steps: [{ name: 'checks the card', actorRole: 'PRIMARY_ACTOR' }, { name: 'The member signs' }] },
+        stepsNote: 'The proposed steps replace the current ones.' };
+      const keeps = { ...matched, stepsKept: true, stepsNote: KEPT };
+
+      it('shows the current steps beside the proposed ones, and that these replace them', async () => {
+        const fixture = await open(changed({ 3: matched }));
+        await choose(fixture, 'Borrow a tool');
+        expect(text(fixture, 'import-candidate-current-steps')).toBe('Librarian checks the cardThe member signs');
+        expect(text(fixture, 'import-candidate-steps')).toContain('Member picks a tool');
+        expect(text(fixture, 'import-candidate-steps-note')).toBe('The proposed steps replace the current ones.');
+        expect(text(fixture, 'import-candidate-actor')).toBe('Primary actor: Member, instead of Librarian');
+        await expectNoAxeViolations(fixture.nativeElement, ['p-confirmdialog']);
+      });
+
+      it('says that it keeps its own steps, and offers none to edit', async () => {
+        const fixture = await open(changed({ 3: keeps }));
+        await choose(fixture, 'Borrow a tool');
+        expect(text(fixture, 'import-candidate-current-steps')).toContain('The member signs');
+        expect(text(fixture, 'import-candidate-steps-note')).toBe(KEPT);
+        await expectNoAxeViolations(fixture.nativeElement, ['p-confirmdialog']);
+
+        await click(fixture, 'import-candidate-edit');
+        expect(document.querySelector('[data-testid="import-edit-steps-kept"]')).not.toBeNull();
+        expect(document.querySelector('[data-testid="import-edit-steps"]')).toBeNull();
+        const dialog = getOpenDialog();
+        expect(dialog?.textContent).toContain('This use case keeps its current steps');
+        await expectNoAxeViolations(dialog!);
+        (fixture.debugElement.query(By.directive(ReviewEditDialogComponent)).componentInstance as ReviewEditDialogComponent)
+          .submit();
+        await settle(fixture);
+        expect(service['decide']).toHaveBeenCalledWith('proj1', 7, [3], 'ACCEPTED',
+          expect.objectContaining({ steps: session().candidates[2].payload.steps }));
+      });
+
+      it('still says so when nothing else differs', async () => {
+        const fixture = await open(changed({ 3: { ...keeps, unchanged: true } }));
+        await choose(fixture, 'Borrow a tool');
+        expect(text(fixture, 'import-candidate-unchanged')).toBe('Unchanged');
+        expect(text(fixture, 'import-candidate-steps-note')).toBe(KEPT);
+      });
+
+      it('compares no steps when it has none, or the candidate has none, or it is applied', async () => {
+        const noSteps = { ...matched, matchedPayload: { primaryActor: 'member', steps: [] } };
+        const without = { ...matched, payload: { name: 'Borrow a tool', text: 'A member borrows' } };
+        const applied: Partial<ImportCandidateDto> = { ...matched, decision: 'APPLIED', applyStatus: 'UPDATED' };
+        for (const [change, proposed] of [[noSteps, 1], [without, 0], [applied, 1]] as const) {
+          const fixture = await open(changed({ 3: change }));
+          await choose(fixture, 'Borrow a tool');
+          expect(all(fixture, 'import-candidate-steps')).toHaveLength(proposed);
+          expect(all(fixture, 'import-candidate-current-steps')).toHaveLength(0);
+          expect(all(fixture, 'import-candidate-steps-note')).toHaveLength(0);
+          expect(all(fixture, 'import-candidate-actor').map(a => a.textContent!.trim()))
+            .toEqual(proposed ? ['Primary actor: Member'] : []);
+          fixture.destroy();
+        }
+      });
+    });
+
+    it("#718: says which story type an update takes away", async () => {
+      const story = candidate(4, 'Story', 'A late return', { payload: { name: 'A late return', text: 'Late',
+        storyType: 'Success' }, matchedEntityId: 60, matchedEntityName: 'A late return', matchedEntityText: 'Late again',
+        matchedPayload: { storyType: 'Failure' } });
+      const fixture = await open(session({ candidates: [story] }));
+      expect(text(fixture, 'import-candidate-story-type')).toBe('Success story, instead of Failure');
+    });
+
     it('saves Include, Exclude and Decide later, and keeps the selection', async () => {
       const fixture = await open();
       await choose(fixture, 'Loans end on time');
@@ -329,7 +399,7 @@ describe('DocumentImportReviewComponent (#503, #619)', () => {
 
     it('says why one was not applied, still comparing it, and lets it be decided again', async () => {
       const fixture = await open(changed({ 1: { decision: 'ACCEPTED', applyStatus: 'CONFLICT', matchedEntityId: null,
-        appliedEntityId: 40, applyMessage: 'Edited in Requel since it was imported; see issue 5.' } }, { status: 'APPLIED' }));
+        appliedEntityId: 40, applyMessage: 'Changed since the last import of this document; see issue 5.' } }, { status: 'APPLIED' }));
       expect(row(fixture, 'Loans end on time').textContent).toContain('Conflict');
       await click(fixture, 'import-filter-resolve');
       await choose(fixture, 'Loans end on time');

@@ -35,6 +35,7 @@ import com.rreganjr.requel.service.api.dto.DeleteInstallDictionaryWordInput;
 import com.rreganjr.requel.service.api.dto.DeleteProjectDictionaryWordInput;
 import com.rreganjr.requel.service.api.dto.DictionaryWordDto;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -242,8 +243,8 @@ public class ProjectCommandRegistrar {
                                 + " bytes; the limit is " + maxProjectFileBytes
                                 + " (requel.projects.import.max-bytes).");
                     }
-                    try {
-                        c.setInputStream(mf.getInputStream());
+                    try (InputStream in = mf.getInputStream()) {
+                        c.setInputStream(in);
                     } catch (IOException e) {
                         throw new IllegalStateException("Failed to read uploaded file", e);
                     }
