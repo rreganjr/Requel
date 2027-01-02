@@ -52,7 +52,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.command.EditIssueCommand;
@@ -881,7 +881,7 @@ public class DocumentImportUpdateIT extends AbstractIntegrationTestCase {
 		Map<String, Object> input = new HashMap<>(fields);
 		input.put("projectName", project.getName());
 		Object result = gateway.execute(new GatewayRequest(command, input)).result();
-		return objectMapper.findAndRegisterModules().valueToTree(result).path("id").asLong();
+		return objectMapper.valueToTree(result).path("id").asLong();
 	}
 
 	private <E extends ProjectOrDomainEntity> E only(Project project, Class<E> type) {
