@@ -511,11 +511,17 @@ are the app's own. The gateway doesn't offer them to the CLI or MCP clients: tho
 ## Loading
 
 - **Bundled:** every `domains/*.xml` on the server's classpath loads at startup, in file-name order.
-  A file that fails is logged and skipped; startup goes on. Requel ships one: **Web Application**
-  (`web-application`, in `modules/requel-app/src/main/resources/domains/`), a starter for a website
-  or web app. Its base set is three quality goals (secure and trustworthy, fast and reliable, easy
-  to run and keep current) and what every site needs; nine questions cover who builds it, hosting,
-  sign-in, payments, traffic, content, privacy, accessibility and search engines.
+  A file that fails is logged and skipped; startup goes on. Requel ships two, in
+  `modules/requel-app/src/main/resources/domains/`:
+  - **Web Application** (`web-application`), a starter for a website or web app. Its base set is three
+    quality goals (secure and trustworthy, fast and reliable, easy to run and keep current) and what
+    every site needs; nine questions cover who builds it, hosting, sign-in, payments, traffic, content,
+    privacy, accessibility and search engines.
+  - **Gated Content Site** (`gated-content-site`), for a site where some content needs an account (#724).
+    Its base set is the two sides of the gate, the visitor who wants to judge the content first and the
+    people who want sign-ups and protected content; five questions cover how much is open, content for
+    one group only, content that is sold, search engines and shared links. It goes beside Web
+    Application: what both name, such as Registered User, a project gets once.
 - **Uploaded:** a system administrator loads a file with `requel domain load FILE`, or the
   `LoadDomain` command (REST `POST /api/commands/LoadDomain` with `content` or `contentBase64`, or
   a multipart file; the gateway and MCP take the same input). An invalid file is refused with every
