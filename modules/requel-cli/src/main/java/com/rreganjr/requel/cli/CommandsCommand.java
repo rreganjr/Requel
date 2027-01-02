@@ -20,8 +20,9 @@
  */
 package com.rreganjr.requel.cli;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.rest.CommandInfo;
 import com.rreganjr.requel.gateway.rest.RestGatewayCatalog;
 import java.util.List;
@@ -45,7 +46,7 @@ public class CommandsCommand implements Callable<Integer> {
     @ParentCommand
     RequelCli parent;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     /** Test seam: when set, used instead of building a {@link RestGatewayCatalog} from the parent. */
     RestGatewayCatalog catalogOverride;
@@ -77,7 +78,7 @@ public class CommandsCommand implements Callable<Integer> {
     private void printJson(List<CommandInfo> commands) {
         try {
             System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(commands));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             System.out.println(String.valueOf(commands));
         }
     }

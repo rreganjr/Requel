@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,10 +47,10 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.domain.format.DomainFileChecker;
 import com.rreganjr.requel.project.DomainRepository;
@@ -115,7 +115,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 			JsonNode draft = read(adminToken, draft(""));
 			assertThat(draft.path("problems")).as(resource).isEmpty();
 			save(draft).andExpect(status().isOk());
-			assertThat(read(adminToken, draft("/review")).path("changes").findValuesAsText("action")).as(resource).isEmpty();
+			assertThat(read(adminToken, draft("/review")).path("changes").findValuesAsString("action")).as(resource).isEmpty();
 			assertThat(entity(publish(Map.of()).andExpect(status().isOk())).path("version").asInt())
 					.isEqualTo(version + 1);
 			assertThat(shown(read(adminToken, "/api/domains/" + key))).as(resource).isEqualTo(before);
@@ -135,12 +135,12 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		load(xml.getBytes(StandardCharsets.UTF_8), "Draft of " + key);
 
 		JsonNode content = read(adminToken, draft("")).path("content");
-		assertThat(item(content, "Pages load fast").path("relations").get(0).path("type").asText()).isEqualTo("Supports");
-		assertThat(item(content, "Reader").path("canonicalTerm").asText()).isEqualTo("glossary-term-site-visitor");
+		assertThat(item(content, "Pages load fast").path("relations").get(0).path("type").asString()).isEqualTo("Supports");
+		assertThat(item(content, "Reader").path("canonicalTerm").asString()).isEqualTo("glossary-term-site-visitor");
 		JsonNode step = item(content, "Publish a page in the site builder").path("steps").get(1);
-		assertThat(step.path("role").asText()).isEqualTo("NAMED");
-		assertThat(step.path("actor").asText()).isEqualTo("actor-site-editor");
-		assertThat(item(content, "Publish a page").path("scenarios").get(0).asText())
+		assertThat(step.path("role").asString()).isEqualTo("NAMED");
+		assertThat(step.path("actor").asString()).isEqualTo("actor-site-editor");
+		assertThat(item(content, "Publish a page").path("scenarios").get(0).asString())
 				.isEqualTo("scenario-publish-a-page-in-the-site-builder");
 
 		JsonNode draft = read(adminToken, draft(""));
@@ -181,8 +181,8 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		assertThat(drafts()).isZero();
 
 		JsonNode saved = entity(save(draft).andExpect(status().isOk()));
-		assertThat(saved.path("revision").asText()).isEqualTo(revision());
-		assertThat(saved.path("updatedBy").asText()).isEqualTo("admin");
+		assertThat(saved.path("revision").asString()).isEqualTo(revision());
+		assertThat(saved.path("updatedBy").asString()).isEqualTo("admin");
 		assertThat(drafts()).isEqualTo(1);
 		assertThat(read(projectToken, "/api/domains/" + key).path("version").asInt()).isEqualTo(1);
 	}
@@ -201,7 +201,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		add(content, "items", Map.of("id", "item-2", "type", "STAKEHOLDER", "name", "Workshop Lead", "goals", List.of("item-1")));
 		add(content, "items", Map.of("id", "item-3", "type", "SCENARIO", "name", "Book a seat", "steps",
 				List.of(Map.of("id", "step-1", "name", "The visitor picks a date"), Map.of("id", "step-2", "name", "The site confirms"))));
-		assertThat(goal.path("id").asText()).isEqualTo("item-1");
+		assertThat(goal.path("id").asString()).isEqualTo("item-1");
 		add(content, "questions", Map.of("id", "question-1", "text", "Are there workshops?", "severity", "LOW", "options",
 				List.of(Map.of("id", "answer-yes", "text", "Yes", "adds", List.of("item-1", "item-2"), "questions",
 						List.of(Map.of("id", "question-2", "text", "How often?", "severity", "LOW", "options",
@@ -211,23 +211,23 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 
 		JsonNode preview = read(adminToken, draft("/preview"));
 		JsonNode review = read(adminToken, draft("/review"));
-		assertThat(review.path("changes").path("details").get(0).asText()).isEqualTo("description");
-		assertThat(review.path("changes").path("items").findValuesAsText("name")).containsExactlyInAnyOrder(
+		assertThat(review.path("changes").path("details").get(0).asString()).isEqualTo("description");
+		assertThat(review.path("changes").path("items").findValuesAsString("name")).containsExactlyInAnyOrder(
 				"Pages load at once", "Take bookings", "Workshop Lead", "Book a seat");
-		assertThat(review.path("changes").path("questions").findValuesAsText("text"))
+		assertThat(review.path("changes").path("questions").findValuesAsString("text"))
 				.contains("Are there workshops?", "How often?");
 		assertThat(review.path("affected")).isEmpty();
 
 		JsonNode result = entity(publish(Map.of()).andExpect(status().isOk()));
-		assertThat(result.path("outcome").asText()).isEqualTo("REPLACED");
+		assertThat(result.path("outcome").asString()).isEqualTo("REPLACED");
 		assertThat(result.path("version").asInt()).isEqualTo(2);
 		assertThat(result.path("previousVersion").asInt()).isEqualTo(1);
 		assertThat(drafts()).as("the draft is done").isZero();
 		JsonNode published = read(projectToken, "/api/domains/" + key);
 		assertThat(shown(published)).isEqualTo(shown(preview));
-		assertThat(published.path("base").path("scenarios").findValuesAsText("name")).containsExactly("Book a seat");
+		assertThat(published.path("base").path("scenarios").findValuesAsString("name")).containsExactly("Book a seat");
 		assertThat(questionRefs()).contains("question-1", "question-2");
-		assertThat(read(adminToken, draft("")).path("content").path("questions").findValuesAsText("id"))
+		assertThat(read(adminToken, draft("")).path("content").path("questions").findValuesAsString("id"))
 				.contains("question-1", "answer-yes", "question-2");
 	}
 
@@ -238,11 +238,11 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		ObjectNode content = (ObjectNode) draft.path("content");
 		((ObjectNode) item(content, "Pages load fast")).put("name", "");
 		((ObjectNode) content.path("questions").get(0)).set("options", objectMapper.createArrayNode());
-		String goalId = item(content, "").path("id").asText();
+		String goalId = item(content, "").path("id").asString();
 		JsonNode saved = entity(save(draft).andExpect(status().isOk()));
-		assertThat(saved.path("problems").findValuesAsText("itemId")).contains(goalId);
-		assertThat(saved.path("problems").findValuesAsText("questionId"))
-				.contains(content.path("questions").get(0).path("id").asText());
+		assertThat(saved.path("problems").findValuesAsString("itemId")).contains(goalId);
+		assertThat(saved.path("problems").findValuesAsString("questionId"))
+				.contains(content.path("questions").get(0).path("id").asString());
 
 		MvcResult refused = publish(Map.of()).andExpect(status().isUnprocessableEntity()).andReturn();
 		assertThat(refused.getResponse().getContentAsString()).contains("has no name").contains("has no answers");
@@ -255,7 +255,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		load();
 		ObjectNode draft = (ObjectNode) read(adminToken, draft(""));
 		((ObjectNode) draft.path("content")).put("name", "fixture domain");
-		assertThat(entity(save(draft)).path("problems").findValuesAsText("message"))
+		assertThat(entity(save(draft)).path("problems").findValuesAsString("message"))
 				.containsExactly("Another domain is already named \"fixture domain\".");
 	}
 
@@ -265,7 +265,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		command(adminToken, "HideDomain", Map.of("domainKey", key, "hidden", true)).andExpect(status().isOk());
 		save(read(adminToken, draft(""))).andExpect(status().isOk());
 		publish(Map.of()).andExpect(status().isOk());
-		assertThat(read(projectToken, "/api/domains").findValuesAsText("key")).doesNotContain(key);
+		assertThat(read(projectToken, "/api/domains").findValuesAsString("key")).doesNotContain(key);
 	}
 
 	// ---- two people, and an upload ----
@@ -276,7 +276,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		ObjectNode mine = (ObjectNode) read(adminToken, draft(""));
 		ObjectNode theirs = mine.deepCopy();
 		((ObjectNode) theirs.path("content")).put("description", "Theirs");
-		String first = entity(save(theirs).andExpect(status().isOk())).path("revision").asText();
+		String first = entity(save(theirs).andExpect(status().isOk())).path("revision").asString();
 		assertThat(error(save(mine).andExpect(status().isConflict()))).isEqualTo("STALE_VERSION");
 
 		mine.put("revision", first);
@@ -286,7 +286,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		assertThat(error(publish(first, Map.of()).andExpect(status().isConflict()))).isEqualTo("STALE_VERSION");
 		assertThat(error(command(adminToken, "DiscardDomainDraft", Map.of("domainKey", key, "revision", first))
 				.andExpect(status().isConflict()))).isEqualTo("STALE_VERSION");
-		assertThat(read(adminToken, draft("")).path("content").path("description").asText()).isEqualTo("Theirs");
+		assertThat(read(adminToken, draft("")).path("content").path("description").asString()).isEqualTo("Theirs");
 	}
 
 	/** The next draft of the domain starts its count again, and isn't the one before. */
@@ -334,7 +334,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 				.contains("REMOVED").contains("Does the site take payments?");
 		publish(Map.of()).andExpect(status().isOk());
 		assertThat(read(projectToken, "/api/domains/" + key).path("version").asInt()).isEqualTo(3);
-		assertThat(read(projectToken, "/api/domains/" + key).path("base").path("goals").findValuesAsText("name"))
+		assertThat(read(projectToken, "/api/domains/" + key).path("base").path("goals").findValuesAsString("name"))
 				.contains("Pages load at once");
 	}
 
@@ -361,8 +361,8 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 
 		JsonNode affected = read(adminToken, draft("/review")).path("affected");
 		// the second answer has no id, so taking the first away moves it
-		assertThat(affected.findValuesAsText("ref")).containsExactly("O-SELF", "q1/o2");
-		assertThat(affected.get(0).path("answer").asText()).isEqualTo("Self-hosted");
+		assertThat(affected.findValuesAsString("ref")).containsExactly("O-SELF", "q1/o2");
+		assertThat(affected.get(0).path("answer").asString()).isEqualTo("Self-hosted");
 		assertThat(affected.get(0).path("newAnswer").isNull()).isTrue();
 		assertThat(affected.get(0).path("issues").asInt()).isEqualTo(1);
 		assertThat(affected.get(0).path("projects").asInt()).isEqualTo(1);
@@ -392,7 +392,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 
 			JsonNode affected = read(adminToken, draft("/review")).path("affected");
 			assertThat(affected).hasSize(1);
-			assertThat(affected.get(0).path("newAnswer").asText()).isEqualTo("On our own server");
+			assertThat(affected.get(0).path("newAnswer").asString()).isEqualTo("On our own server");
 			assertThat(affected.get(0).path("canKeep").asBoolean()).isTrue();
 			assertThat(error(publish(Map.of()).andExpect(status().isConflict()))).isEqualTo("DOMAIN_DRAFT_UNDECIDED");
 			assertThat(read(projectToken, "/api/domains/" + key).path("version").asInt()).isEqualTo(1);
@@ -518,7 +518,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 	private Map<String, Object> saveInput(JsonNode draft) {
 		Map<String, Object> input = new HashMap<>();
 		input.put("domainKey", key);
-		input.put("revision", draft.path("revision").isNull() ? null : draft.path("revision").asText());
+		input.put("revision", draft.path("revision").isNull() ? null : draft.path("revision").asString());
 		input.put("baseVersion", draft.path("baseVersion").asInt());
 		input.put("content", draft.path("content"));
 		return input;
@@ -534,7 +534,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 	}
 
 	private String revision() throws Exception {
-		return read(adminToken, draft("")).path("revision").asText();
+		return read(adminToken, draft("")).path("revision").asString();
 	}
 
 	private ResultActions publish(String revision, Map<String, String> decisions) throws Exception {
@@ -549,7 +549,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 
 	private static JsonNode item(JsonNode content, String name) {
 		for (JsonNode item : content.path("items")) {
-			if (name.equals(item.path("name").asText())) {
+			if (name.equals(item.path("name").asString())) {
 				return item;
 			}
 		}
@@ -558,13 +558,13 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 
 	/** A domain read without its version and its ids, which a new version draws again. */
 	private static ObjectNode shown(JsonNode domain) {
-		ObjectNode copy = domain.deepCopy();
+		ObjectNode copy = (ObjectNode) domain.deepCopy();
 		copy.remove("version");
 		List<JsonNode> all = new ArrayList<>(List.of(copy));
 		for (int i = 0; i < all.size(); i++) {
 			if (all.get(i) instanceof ObjectNode node) {
 				node.remove("id");
-				if (node.path("text").asText("-").isEmpty()) {
+				if (node.path("text").asString("-").isEmpty()) {
 					node.putNull("text"); // a solution element without one loads as ""
 				}
 			}
@@ -574,7 +574,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 	}
 
 	private String error(ResultActions actions) throws Exception {
-		return objectMapper.readTree(actions.andReturn().getResponse().getContentAsString()).path("error").asText();
+		return objectMapper.readTree(actions.andReturn().getResponse().getContentAsString()).path("error").asString();
 	}
 
 	private ResultActions command(String token, String type, Map<String, Object> input) throws Exception {
@@ -595,6 +595,6 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 		MvcResult result = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password", username))))
 				.andExpect(status().isOk()).andReturn();
-		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
 	}
 }

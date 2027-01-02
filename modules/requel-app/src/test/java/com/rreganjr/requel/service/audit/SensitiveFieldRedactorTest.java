@@ -20,7 +20,7 @@
  */
 package com.rreganjr.requel.service.audit;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -77,49 +77,49 @@ class SensitiveFieldRedactorTest {
     @Test
     void passwordIsRedacted() throws Exception {
         String json = redactor.redact(Map.of("password", "s3cret"));
-        assertThat(objectMapper.readTree(json).get("password").asText()).isEqualTo("[REDACTED]");
+        assertThat(objectMapper.readTree(json).get("password").asString()).isEqualTo("[REDACTED]");
     }
 
     @Test
     void repasswordIsRedacted() throws Exception {
         String json = redactor.redact(Map.of("repassword", "s3cret"));
-        assertThat(objectMapper.readTree(json).get("repassword").asText()).isEqualTo("[REDACTED]");
+        assertThat(objectMapper.readTree(json).get("repassword").asString()).isEqualTo("[REDACTED]");
     }
 
     @Test
     void secretIsRedacted() throws Exception {
         String json = redactor.redact(Map.of("secret", "mysecret"));
-        assertThat(objectMapper.readTree(json).get("secret").asText()).isEqualTo("[REDACTED]");
+        assertThat(objectMapper.readTree(json).get("secret").asString()).isEqualTo("[REDACTED]");
     }
 
     @Test
     void tokenIsRedacted() throws Exception {
         String json = redactor.redact(Map.of("token", "jwt-abc-123"));
-        assertThat(objectMapper.readTree(json).get("token").asText()).isEqualTo("[REDACTED]");
+        assertThat(objectMapper.readTree(json).get("token").asString()).isEqualTo("[REDACTED]");
     }
 
     @Test
     void credentialIsRedacted() throws Exception {
         String json = redactor.redact(Map.of("credential", "value"));
-        assertThat(objectMapper.readTree(json).get("credential").asText()).isEqualTo("[REDACTED]");
+        assertThat(objectMapper.readTree(json).get("credential").asString()).isEqualTo("[REDACTED]");
     }
 
     @Test
     void credentialsIsRedacted() throws Exception {
         String json = redactor.redact(Map.of("credentials", "value"));
-        assertThat(objectMapper.readTree(json).get("credentials").asText()).isEqualTo("[REDACTED]");
+        assertThat(objectMapper.readTree(json).get("credentials").asString()).isEqualTo("[REDACTED]");
     }
 
     @Test
     void apikeyIsRedacted() throws Exception {
         String json = redactor.redact(Map.of("apikey", "key-xyz"));
-        assertThat(objectMapper.readTree(json).get("apikey").asText()).isEqualTo("[REDACTED]");
+        assertThat(objectMapper.readTree(json).get("apikey").asString()).isEqualTo("[REDACTED]");
     }
 
     @Test
     void api_keyIsRedacted() throws Exception {
         String json = redactor.redact(Map.of("api_key", "key-xyz"));
-        assertThat(objectMapper.readTree(json).get("api_key").asText()).isEqualTo("[REDACTED]");
+        assertThat(objectMapper.readTree(json).get("api_key").asString()).isEqualTo("[REDACTED]");
     }
 
     // -------------------------------------------------------------------------
@@ -134,9 +134,9 @@ class SensitiveFieldRedactorTest {
                 "emailAddress", "alice@example.com"));
 
         var tree = objectMapper.readTree(json);
-        assertThat(tree.get("username").asText()).isEqualTo("alice");
-        assertThat(tree.get("name").asText()).isEqualTo("Alice Smith");
-        assertThat(tree.get("emailAddress").asText()).isEqualTo("alice@example.com");
+        assertThat(tree.get("username").asString()).isEqualTo("alice");
+        assertThat(tree.get("name").asString()).isEqualTo("Alice Smith");
+        assertThat(tree.get("emailAddress").asString()).isEqualTo("alice@example.com");
     }
 
     // -------------------------------------------------------------------------
@@ -146,11 +146,11 @@ class SensitiveFieldRedactorTest {
     @Test
     void passwordKeyIsCaseInsensitive() throws Exception {
         assertThat(objectMapper.readTree(redactor.redact(Map.of("Password", "x")))
-                .get("Password").asText()).isEqualTo("[REDACTED]");
+                .get("Password").asString()).isEqualTo("[REDACTED]");
         assertThat(objectMapper.readTree(redactor.redact(Map.of("PASSWORD", "x")))
-                .get("PASSWORD").asText()).isEqualTo("[REDACTED]");
+                .get("PASSWORD").asString()).isEqualTo("[REDACTED]");
         assertThat(objectMapper.readTree(redactor.redact(Map.of("pAsSwOrD", "x")))
-                .get("pAsSwOrD").asText()).isEqualTo("[REDACTED]");
+                .get("pAsSwOrD").asString()).isEqualTo("[REDACTED]");
     }
 
     // -------------------------------------------------------------------------
@@ -165,8 +165,8 @@ class SensitiveFieldRedactorTest {
                 "credentials", Map.of("password", "secret123", "hint", "pet name")));
         var tree = objectMapper.readTree(json);
 
-        assertThat(tree.get("username").asText()).isEqualTo("alice");
-        assertThat(tree.get("credentials").asText()).isEqualTo("[REDACTED]");
+        assertThat(tree.get("username").asString()).isEqualTo("alice");
+        assertThat(tree.get("credentials").asString()).isEqualTo("[REDACTED]");
     }
 
     @Test
@@ -177,9 +177,9 @@ class SensitiveFieldRedactorTest {
                 "auth", Map.of("password", "secret123", "hint", "pet name")));
         var tree = objectMapper.readTree(json);
 
-        assertThat(tree.get("username").asText()).isEqualTo("alice");
-        assertThat(tree.get("auth").get("password").asText()).isEqualTo("[REDACTED]");
-        assertThat(tree.get("auth").get("hint").asText()).isEqualTo("pet name");
+        assertThat(tree.get("username").asString()).isEqualTo("alice");
+        assertThat(tree.get("auth").get("password").asString()).isEqualTo("[REDACTED]");
+        assertThat(tree.get("auth").get("hint").asString()).isEqualTo("pet name");
     }
 
     @Test
@@ -189,9 +189,9 @@ class SensitiveFieldRedactorTest {
                 Map.of("name", "second", "token", "tok-bbb")));
 
         var arr = objectMapper.readTree(json);
-        assertThat(arr.get(0).get("name").asText()).isEqualTo("first");
-        assertThat(arr.get(0).get("token").asText()).isEqualTo("[REDACTED]");
-        assertThat(arr.get(1).get("token").asText()).isEqualTo("[REDACTED]");
+        assertThat(arr.get(0).get("name").asString()).isEqualTo("first");
+        assertThat(arr.get(0).get("token").asString()).isEqualTo("[REDACTED]");
+        assertThat(arr.get(1).get("token").asString()).isEqualTo("[REDACTED]");
     }
 
     // -------------------------------------------------------------------------
@@ -210,10 +210,10 @@ class SensitiveFieldRedactorTest {
                 "password", "stillVisible"));
 
         var tree = objectMapper.readTree(json);
-        assertThat(tree.get("ssn").asText()).isEqualTo("[REDACTED]");
-        assertThat(tree.get("dob").asText()).isEqualTo("[REDACTED]");
+        assertThat(tree.get("ssn").asString()).isEqualTo("[REDACTED]");
+        assertThat(tree.get("dob").asString()).isEqualTo("[REDACTED]");
         // "password" is not in the custom list
-        assertThat(tree.get("password").asText()).isEqualTo("stillVisible");
-        assertThat(tree.get("username").asText()).isEqualTo("alice");
+        assertThat(tree.get("password").asString()).isEqualTo("stillVisible");
+        assertThat(tree.get("username").asString()).isEqualTo("alice");
     }
 }

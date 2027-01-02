@@ -27,8 +27,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import io.modelcontextprotocol.spec.McpSchema;
 
@@ -81,10 +81,10 @@ class McpResourceServiceTest {
 	void theIndexListsTheCallersProjectsWithTheirUris() throws Exception {
 		JsonNode index = objectMapper.readTree(read("requel://projects"));
 		JsonNode sample = index.path("projects").get(0);
-		assertThat(sample.path("name").asText()).isEqualTo("Sample");
-		assertThat(sample.path("content").asText()).isEqualTo("requel://projects/Sample/content");
-		assertThat(sample.path("openIssues").asText()).isEqualTo("requel://projects/Sample/open-issues");
-		assertThat(sample.path("reports").path("reqif").asText())
+		assertThat(sample.path("name").asString()).isEqualTo("Sample");
+		assertThat(sample.path("content").asString()).isEqualTo("requel://projects/Sample/content");
+		assertThat(sample.path("openIssues").asString()).isEqualTo("requel://projects/Sample/open-issues");
+		assertThat(sample.path("reports").path("reqif").asString())
 				.isEqualTo("requel://projects/Sample/reports/reqif");
 		assertThat(index.path("projects")).hasSize(1);
 	}
@@ -110,7 +110,7 @@ class McpResourceServiceTest {
 
 	private String tool(String name, String arguments) {
 		try {
-			com.fasterxml.jackson.databind.node.ObjectNode params = objectMapper.createObjectNode()
+			tools.jackson.databind.node.ObjectNode params = objectMapper.createObjectNode()
 					.put("name", name);
 			params.set("arguments", objectMapper.readTree(arguments));
 			return ((McpTextContent) ((List<?>) readService.callTool(params).get("content")).get(0)).text();

@@ -20,7 +20,8 @@
  */
 package com.rreganjr.requel.service.stream;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
@@ -294,7 +295,7 @@ public class StreamService {
             log.debug("sendEvent session={} eventType={} target={}:{} → flushed {} bytes",
                     sessionId, envelope.eventType(), envelope.targetType(), envelope.targetId(),
                     json.length());
-        } catch (IOException | IllegalStateException e) {
+        } catch (IOException | IllegalStateException | JacksonException e) {
             // IOException: typically "Broken pipe" — the client disconnected without
             //   a graceful close so onCompletion/onError haven't fired yet.
             // IllegalStateException: Tomcat throws this when a background thread

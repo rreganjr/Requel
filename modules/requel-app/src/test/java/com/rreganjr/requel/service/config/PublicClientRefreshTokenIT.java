@@ -20,6 +20,7 @@
  */
 package com.rreganjr.requel.service.config;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -28,16 +29,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.jdbc.Sql;
@@ -62,8 +64,64 @@ public class PublicClientRefreshTokenIT extends AbstractIntegrationTestCase {
     private static final String CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
     private static final String REDIRECT = "http://127.0.0.1:53111/callback";
 
+    private static final String STORED_CLIENT_SETTINGS = """
+            {"@class":"java.util.Collections$UnmodifiableMap",\
+            "settings.client.require-proof-key":true,\
+            "settings.client.require-authorization-consent":true}""";
+    private static final String STORED_TOKEN_SETTINGS = """
+            {"@class":"java.util.Collections$UnmodifiableMap",\
+            "settings.token.reuse-refresh-tokens":false,\
+            "settings.token.x509-certificate-bound-access-tokens":false,\
+            "settings.token.id-token-signature-algorithm":\
+            ["org.springframework.security.oauth2.jose.jws.SignatureAlgorithm","RS256"],\
+            "settings.token.access-token-time-to-live":["java.time.Duration",3600.000000000],\
+            "settings.token.access-token-format":{"@class":"org.springframework.security.oauth2\
+            .server.authorization.settings.OAuth2TokenFormat","value":"self-contained"},\
+            "settings.token.refresh-token-time-to-live":["java.time.Duration",2592000.000000000],\
+            "settings.token.authorization-code-time-to-live":["java.time.Duration",300.000000000],\
+            "settings.token.device-code-time-to-live":["java.time.Duration",300.000000000]}""";
+    private static final String STORED_ATTRIBUTES = """
+            {"@class":"java.util.Collections$UnmodifiableMap",\
+            "org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest":\
+            {"@class":"org.springframework.security.oauth2.core.endpoint\
+            .OAuth2AuthorizationRequest","authorizationUri":"http://localhost/oauth2/authorize",\
+            "authorizationGrantType":{"value":"authorization_code"},\
+            "responseType":{"value":"code"},"clientId":"CLIENT",\
+            "redirectUri":"http://127.0.0.1:53111/callback",\
+            "scopes":["java.util.Collections$UnmodifiableSet",["mcp"]],"state":"s394",\
+            "additionalParameters":{"@class":"java.util.Collections$UnmodifiableMap",\
+            "code_challenge_method":"S256","continue":"",\
+            "code_challenge":"E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"},\
+            "authorizationRequestUri":"http://localhost/oauth2/authorize?response_type=code",\
+            "attributes":{"@class":"java.util.Collections$UnmodifiableMap"}},\
+            "java.security.Principal":{"@class":"org.springframework.security.authentication\
+            .UsernamePasswordAuthenticationToken","authorities":\
+            ["java.util.Collections$UnmodifiableRandomAccessList",\
+            [{"@class":"org.springframework.security.core.authority.SimpleGrantedAuthority",\
+            "authority":"ROLE_SystemAdminUserRole"}]],\
+            "details":{"@class":"org.springframework.security.web.authentication\
+            .WebAuthenticationDetails","remoteAddress":"127.0.0.1","sessionId":"A1"},\
+            "authenticated":true,"principal":"admin","credentials":null}}""";
+    private static final String STORED_ACCESS_TOKEN = """
+            {"@class":"java.util.Collections$UnmodifiableMap",\
+            "org.springframework.security.oauth2.server.authorization.settings\
+            .OAuth2TokenFormat":"self-contained",\
+            "metadata.token.claims":{"@class":"java.util.Collections$UnmodifiableMap",\
+            "sub":"admin","aud":["java.util.Collections$SingletonList",["CLIENT"]],\
+            "nbf":["java.time.Instant",1798872053.672504000],\
+            "scope":["java.util.Collections$UnmodifiableSet",["mcp"]],\
+            "iss":["java.net.URL","http://localhost"],\
+            "exp":["java.time.Instant",1798875653.672504000],\
+            "iat":["java.time.Instant",1798872053.672504000],\
+            "jti":"cc083bc8-d272-4ff8-8710-d22ab93d4d14"},"metadata.token.invalidated":false}""";
+    private static final String STORED_REFRESH_TOKEN = """
+            {"@class":"java.util.Collections$UnmodifiableMap","metadata.token.invalidated":false}""";
+
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -76,7 +134,7 @@ public class PublicClientRefreshTokenIT extends AbstractIntegrationTestCase {
         String clientId = cliClientId();
         JsonNode tokens = login(clientId);
         assertNotNull(tokens.get("refresh_token"), "the public CLI client must get a refresh token");
-        assertRotates(clientId, tokens.get("refresh_token").asText());
+        assertRotates(clientId, tokens.get("refresh_token").asString());
     }
 
     @Test
@@ -84,7 +142,7 @@ public class PublicClientRefreshTokenIT extends AbstractIntegrationTestCase {
         String clientId = registerLoopbackClient("claude-code");
         JsonNode tokens = login(clientId);
         assertNotNull(tokens.get("refresh_token"), "a DCR-registered public client must get a refresh token");
-        assertRotates(clientId, tokens.get("refresh_token").asText());
+        assertRotates(clientId, tokens.get("refresh_token").asString());
     }
 
     @Test
@@ -111,6 +169,30 @@ public class PublicClientRefreshTokenIT extends AbstractIntegrationTestCase {
                 .andExpect(status().isUnauthorized());
     }
 
+    /**
+     * #705: a login made with 2.3 is not lost by the upgrade. The rows hold JSON with class names,
+     * written here as Spring Security 6.5 wrote it.
+     */
+    @Test
+    void aRefreshTokenStoredBy23IsRedeemed() throws Exception {
+        String clientId = registerLoopbackClient("from-2-3");
+        String refresh = refreshTokenFor(clientId);
+        String id = jdbcTemplate.queryForObject(
+                "select id from oauth2_registered_client where client_id = ?", String.class, clientId);
+        jdbcTemplate.update("""
+                update oauth2_registered_client set client_settings = ?, token_settings = ? where id = ?""",
+                STORED_CLIENT_SETTINGS, STORED_TOKEN_SETTINGS, id);
+        int logins = jdbcTemplate.update("""
+                update oauth2_authorization set attributes = ?, access_token_metadata = ?,
+                refresh_token_metadata = ? where registered_client_id = ?""",
+                STORED_ATTRIBUTES.replace("CLIENT", clientId).getBytes(StandardCharsets.UTF_8),
+                STORED_ACCESS_TOKEN.replace("CLIENT", clientId).getBytes(StandardCharsets.UTF_8),
+                STORED_REFRESH_TOKEN.getBytes(StandardCharsets.UTF_8), id);
+        assertEquals(1, logins);
+
+        assertRotates(clientId, refresh);
+    }
+
     @Test
     void anUnknownClientIdIsRefused() throws Exception {
         String refresh = refreshTokenFor(registerLoopbackClient("unknown"));
@@ -129,7 +211,7 @@ public class PublicClientRefreshTokenIT extends AbstractIntegrationTestCase {
                 .andExpect(jsonPath("$.access_token").exists())
                 .andExpect(jsonPath("$.refresh_token").exists())
                 .andReturn();
-        String next = json(result).get("refresh_token").asText();
+        String next = json(result).get("refresh_token").asString();
         assertNotEquals(refresh, next, "refresh tokens rotate (reuseRefreshTokens=false)");
 
         refresh(clientId, refresh)
@@ -150,7 +232,7 @@ public class PublicClientRefreshTokenIT extends AbstractIntegrationTestCase {
     private String refreshTokenFor(String clientId) throws Exception {
         JsonNode refresh = login(clientId).get("refresh_token");
         assertNotNull(refresh, "login should return a refresh token");
-        return refresh.asText();
+        return refresh.asString();
     }
 
     private String cliClientId() {
@@ -168,7 +250,7 @@ public class PublicClientRefreshTokenIT extends AbstractIntegrationTestCase {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return json(result).get("client_id").asText();
+        return json(result).get("client_id").asString();
     }
 
     /** Authorize as admin, approve the consent screen, and exchange the code with the PKCE verifier. */

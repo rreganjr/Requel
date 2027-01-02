@@ -26,8 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.user.User;
 import com.rreganjr.requel.user.command.EditUserCommand;
@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -243,7 +243,7 @@ public class ApiTokenIT extends AbstractIntegrationTestCase {
 				.andExpect(jsonPath("$.tokenInfo.status").value("ACTIVE"))
 				.andReturn();
 		JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
-		return new String[] {body.get("token").asText(), body.get("tokenInfo").get("id").asText()};
+		return new String[] {body.get("token").asString(), body.get("tokenInfo").get("id").asString()};
 	}
 
 	private String login(String username, String password) throws Exception {
@@ -253,7 +253,7 @@ public class ApiTokenIT extends AbstractIntegrationTestCase {
 								Map.of("username", username, "password", password))))
 				.andExpect(status().isOk())
 				.andReturn();
-		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
 	}
 
 	private void createUser(String username, String password) throws Exception {

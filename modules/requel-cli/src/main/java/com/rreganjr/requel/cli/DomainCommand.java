@@ -28,8 +28,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.domain.format.DomainCheck;
 import com.rreganjr.requel.domain.format.DomainFileChecker;
 import com.rreganjr.requel.domain.format.DomainProblem;
@@ -64,7 +65,7 @@ public class DomainCommand implements Runnable {
 
     CommandGateway commandGatewayOverride;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Override
     public void run() {
@@ -213,7 +214,7 @@ public class DomainCommand implements Runnable {
                     out.put("problems", check.problems());
                     System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
                             .writeValueAsString(out));
-                } catch (JsonProcessingException e) {
+                } catch (JacksonException e) {
                     System.out.println(check);
                 }
             } else if (check.valid()) {
@@ -257,7 +258,7 @@ public class DomainCommand implements Runnable {
                     try {
                         System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
                                 .writeValueAsString(result));
-                    } catch (JsonProcessingException e) {
+                    } catch (JacksonException e) {
                         System.out.println(result);
                     }
                 } else {

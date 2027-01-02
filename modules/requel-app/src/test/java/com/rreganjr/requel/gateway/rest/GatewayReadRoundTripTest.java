@@ -40,7 +40,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.web.client.MockMvcClientHttpRequestFactory;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -98,7 +97,7 @@ class GatewayReadRoundTripTest {
         for (Read read : reads()) {
             QueryGateway server = mock(QueryGateway.class);
             MockMvc mvc = MockMvcBuilders.standaloneSetup(new GatewayQueryController(server)).build();
-            RestQueryGateway client = new RestQueryGateway(RestClient.builder()
+            RestQueryGateway client = new RestQueryGateway(RestClients.builder()
                     .requestFactory(new MockMvcClientHttpRequestFactory(mvc)).build());
 
             read.call().accept(client);
@@ -118,7 +117,7 @@ class GatewayReadRoundTripTest {
         doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "no")).when(server)
                 .exportBaselineHistory(eq("Secret"), any());
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new GatewayQueryController(server)).build();
-        RestQueryGateway client = new RestQueryGateway(RestClient.builder()
+        RestQueryGateway client = new RestQueryGateway(RestClients.builder()
                 .requestFactory(new MockMvcClientHttpRequestFactory(mvc)).build());
 
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();

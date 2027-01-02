@@ -252,6 +252,9 @@ Requel serves Spring Boot's Actuator endpoints under `/actuator`:
 
 - `GET /actuator/health` is open to anyone, for load balancers and container health checks. It
   answers `{"status":"UP"}`; a system admin also sees the database and disk details.
+- `/actuator/health/liveness` and `/actuator/health/readiness` are off and answer 404. Up to 2.3 they
+  were on when Requel ran on Kubernetes or Cloud Foundry. If your probes call them, set
+  `MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED=true`, or let the probes call `/actuator/health`.
 - `GET /actuator/info` (version, git commit, build time, Java and OS) and `GET /actuator/metrics`
   (JVM memory and GC, request latency, database pool, threads) need a system admin, signed in or
   with an admin PAT as a bearer token.

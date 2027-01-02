@@ -99,7 +99,7 @@ class DomainCommandTest {
 	/** #645, #720: a server from before the three lists, and a use case's scenarios, leaves them out. */
 	@Test
 	void showReadsAnOlderServersDomain() throws Exception {
-		DomainDto older = new com.fasterxml.jackson.databind.ObjectMapper().readValue("""
+		DomainDto older = new tools.jackson.databind.ObjectMapper().readValue("""
 				{"key":"shop","name":"Shop","version":1,"questions":[],"base":{"goals":[{"id":1,"type":"GOAL",
 				"name":"Sell online","tags":[],"steps":[]}],"actors":[],"stories":[],"useCases":[],"scenarios":[],
 				"glossaryTerms":[]}}""", DomainDto.class);
@@ -250,9 +250,9 @@ class DomainCommandTest {
 		validate.parent.parent.output = OutputFormat.JSON;
 		validate.file = Files.writeString(dir.resolve("empty.xml"), "");
 		String out = capture(() -> assertThat(validate.call()).isEqualTo(ExitCode.REQUEST_ERROR));
-		var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out);
+		var json = new tools.jackson.databind.ObjectMapper().readTree(out);
 		assertThat(json.path("valid").asBoolean()).isFalse();
-		assertThat(json.path("problems").get(0).path("message").asText())
+		assertThat(json.path("problems").get(0).path("message").asString())
 				.isEqualTo("the domain file is empty");
 		assertThat(json.path("key").isNull()).isTrue();
 	}

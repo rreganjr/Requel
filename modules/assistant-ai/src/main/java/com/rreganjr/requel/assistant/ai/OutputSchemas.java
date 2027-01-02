@@ -25,8 +25,9 @@ import java.io.InputStream;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Issue #260: the output schemas a definition may name, loaded once from the classpath. The set
@@ -76,7 +77,7 @@ final class OutputSchemas {
 				throw new IllegalStateException("output schema resource not found: " + resource);
 			}
 			return objectMapper.readTree(in);
-		} catch (IOException e) {
+		} catch (IOException | JacksonException e) {
 			throw new IllegalStateException("could not read output schema " + resource, e);
 		}
 	}

@@ -34,7 +34,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -43,8 +43,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.project.command.EditProjectCommand;
@@ -85,7 +85,7 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	/**
@@ -216,7 +216,7 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 		long assistantId = -1;
 		for (JsonNode st : ok(mockMvc.perform(get("/api/projects/" + projectName + "/stakeholders")
 				.header("Authorization", "Bearer " + token)))) {
-			if ("assistant".equals(st.path("userDetails").path("username").asText())) {
+			if ("assistant".equals(st.path("userDetails").path("username").asString())) {
 				assistantId = st.get("id").asLong();
 			}
 		}
@@ -304,7 +304,7 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 				.header("Authorization", "Bearer " + token)));
 		assertThat(rest.get("modeled").asBoolean()).isTrue();
 		assertThat(rest.get("gaps")).hasSize(1);
-		assertThat(rest.get("gaps").get(0).get("kind").asText()).isEqualTo(TraceGapDto.USE_CASE_NOT_REALIZED);
+		assertThat(rest.get("gaps").get(0).get("kind").asString()).isEqualTo(TraceGapDto.USE_CASE_NOT_REALIZED);
 		assertThat(rest.get("goals").get(0).get("relationships").get(0).get("id").asLong()).isEqualTo(cited);
 	}
 
@@ -381,7 +381,7 @@ public class TraceabilityIT extends AbstractIntegrationTestCase {
 		List<TraceabilityCoverageDto> summary = objectMapper.convertValue(
 				ok(mockMvc.perform(get("/api/projects/" + projectName + "/traceability/summary")
 						.header("Authorization", "Bearer " + token))),
-				new com.fasterxml.jackson.core.type.TypeReference<List<TraceabilityCoverageDto>>() {});
+				new tools.jackson.core.type.TypeReference<List<TraceabilityCoverageDto>>() {});
 		Map<String, java.util.Set<Long>> distinct = new HashMap<>();
 		trace.gaps().forEach(g -> distinct.computeIfAbsent(g.entity().entityType(), t -> new java.util.HashSet<>())
 				.add(g.entity().id()));

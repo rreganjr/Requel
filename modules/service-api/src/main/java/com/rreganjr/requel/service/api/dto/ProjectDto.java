@@ -54,7 +54,9 @@ public record ProjectDto(
         int modelRelationshipCount,
         // #678: when anyone last changed the project through the API, or when it was created if
         // nobody has. On the list and the single-project read; absent from a command's result.
-        @JsonFormat(shape = JsonFormat.Shape.STRING) Date lastActivityAt
+        // The pattern is what every other Date is written as (#705: Jackson 3 would end this one in Z).
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS'+00:00'",
+                timezone = "UTC") Date lastActivityAt
 ) {
     /** Without the model counts (#584) and the last activity (#678). */
     public ProjectDto(Long id, int version, String name, String description, String organizationName,

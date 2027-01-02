@@ -34,15 +34,15 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.info.GitProperties;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.service.api.dto.ServerInfoDto;
@@ -97,8 +97,8 @@ class ServerInfoIT extends AbstractIntegrationTestCase {
 				.header("Authorization", "Bearer " + userJwt))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
 		ServerInfoDto expected = expected();
-		assertThat(body.path("version").asText()).isEqualTo(expected.version());
-		assertThat(body.path("commit").isNull() ? null : body.path("commit").asText())
+		assertThat(body.path("version").asString()).isEqualTo(expected.version());
+		assertThat(body.path("commit").isNull() ? null : body.path("commit").asString())
 				.isEqualTo(expected.commit());
 	}
 
@@ -132,7 +132,7 @@ class ServerInfoIT extends AbstractIntegrationTestCase {
 				.content(objectMapper.writeValueAsString(Map.of("username", username,
 						"password", password))))
 				.andExpect(status().isOk()).andReturn();
-		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
 	}
 
 	private void createUser(String username) throws Exception {

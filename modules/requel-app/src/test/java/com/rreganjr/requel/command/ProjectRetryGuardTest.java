@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.function.Supplier;
 
-import org.hibernate.PessimisticLockException;
+import org.hibernate.exception.LockTimeoutException;
 import org.junit.jupiter.api.Test;
 
 import com.rreganjr.command.Command;
@@ -91,7 +91,7 @@ class ProjectRetryGuardTest {
 				.isInstanceOf(EntityLockException.class)
 				.isNotInstanceOf(StaleVersionException.class)
 				.hasMessage("This item is being updated. Try again in a moment.")
-				.hasCauseInstanceOf(PessimisticLockException.class);
+				.hasCauseInstanceOf(LockTimeoutException.class);
 	}
 
 	@Test

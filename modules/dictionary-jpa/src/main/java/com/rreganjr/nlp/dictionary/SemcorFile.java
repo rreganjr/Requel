@@ -32,13 +32,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlID;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
-import org.hibernate.annotations.IndexColumn;
+import org.hibernate.annotations.ListIndexBase;
 
 import com.rreganjr.nlp.dictionary.Word.IdAdapter;
 
@@ -104,7 +105,8 @@ public class SemcorFile implements Comparable<SemcorFile>, Serializable {
 	}
 
 	@OneToMany(mappedBy = "file", targetEntity = SemcorSentence.class, fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-	@IndexColumn(name = "snum", base = 1)
+	@OrderColumn(name = "snum")
+	@ListIndexBase(1)
 	public List<SemcorSentence> getSentences() {
 		return sentences;
 	}

@@ -34,15 +34,15 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 
 /**
@@ -75,7 +75,7 @@ class StakeholderPagesIT extends AbstractIntegrationTestCase {
 		ts = System.currentTimeMillis();
 		MvcResult login = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}")).andExpect(status().isOk()).andReturn();
-		token = objectMapper.readTree(login.getResponse().getContentAsString()).get("token").asText();
+		token = objectMapper.readTree(login.getResponse().getContentAsString()).get("token").asString();
 		project = "stakeholder-pages-" + ts;
 		createProject(project);
 	}
@@ -154,7 +154,7 @@ class StakeholderPagesIT extends AbstractIntegrationTestCase {
 	private Map<String, Integer> goalCounts(String projectName) throws Exception {
 		Map<String, Integer> counts = new HashMap<>();
 		for (JsonNode s : read("/api/projects/" + projectName + "/stakeholders")) {
-			counts.put(s.get("name").asText(), s.get("goalCount").asInt());
+			counts.put(s.get("name").asString(), s.get("goalCount").asInt());
 			assertThat(s.has("goals")).as("the list has the counts, not the goals").isFalse();
 		}
 		return counts;
@@ -195,12 +195,12 @@ class StakeholderPagesIT extends AbstractIntegrationTestCase {
 	}
 
 	private static String team(JsonNode stakeholder) {
-		return stakeholder.get("userDetails").path("teamName").textValue();
+		return stakeholder.get("userDetails").path("teamName").stringValue();
 	}
 
 	private static List<String> permissions(JsonNode stakeholder) {
 		List<String> keys = new ArrayList<>();
-		stakeholder.get("userDetails").get("permissionKeys").forEach(key -> keys.add(key.asText()));
+		stakeholder.get("userDetails").get("permissionKeys").forEach(key -> keys.add(key.asString()));
 		return keys;
 	}
 

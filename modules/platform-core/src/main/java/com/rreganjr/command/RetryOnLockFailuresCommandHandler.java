@@ -27,9 +27,9 @@ import java.util.concurrent.ThreadLocalRandom;
 import jakarta.persistence.OptimisticLockException;
 
 import org.apache.log4j.Logger;
-import org.hibernate.PessimisticLockException;
 import org.hibernate.StaleObjectStateException;
 import org.hibernate.exception.LockAcquisitionException;
+import org.hibernate.exception.LockTimeoutException;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -210,9 +210,10 @@ public class RetryOnLockFailuresCommandHandler implements CommandHandler {
 		return null;
 	}
 
+	/** Not a deadlock: since Hibernate 7 both are a {@code PessimisticLockException} (#705). */
 	private static boolean isLockWaitTimeout(Throwable thrown) {
 		for (Throwable t = thrown; t != null; t = t.getCause() == t ? null : t.getCause()) {
-			if (t instanceof PessimisticLockException) {
+			if (t instanceof LockTimeoutException) {
 				return true;
 			}
 		}

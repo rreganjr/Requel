@@ -33,7 +33,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.info.BuildProperties;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -41,8 +41,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.user.User;
 import com.rreganjr.requel.user.command.EditUserCommand;
@@ -88,7 +88,7 @@ class ManagementEndpointSecurityIT extends AbstractIntegrationTestCase {
 	void healthIsOpenWithoutDetails() throws Exception {
 		JsonNode body = json(mockMvc.perform(get("/actuator/health")).andExpect(status().isOk())
 				.andReturn());
-		assertThat(body.path("status").asText()).isEqualTo("UP");
+		assertThat(body.path("status").asString()).isEqualTo("UP");
 		assertThat(body.has("components")).isFalse();
 	}
 
@@ -126,7 +126,7 @@ class ManagementEndpointSecurityIT extends AbstractIntegrationTestCase {
 		assertThat(body.has("os")).isTrue();
 		BuildProperties build = buildProperties.getIfAvailable();
 		if (build != null) {
-			assertThat(body.path("build").path("version").asText()).isEqualTo(build.getVersion());
+			assertThat(body.path("build").path("version").asString()).isEqualTo(build.getVersion());
 		}
 	}
 
@@ -183,7 +183,7 @@ class ManagementEndpointSecurityIT extends AbstractIntegrationTestCase {
 				.content(objectMapper.writeValueAsString(Map.of("username", username,
 						"password", password))))
 				.andExpect(status().isOk()).andReturn();
-		return json(result).get("token").asText();
+		return json(result).get("token").asString();
 	}
 
 	private String mintToken(String jwt) throws Exception {
@@ -191,7 +191,7 @@ class ManagementEndpointSecurityIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("name", "mgmt-it"))))
 				.andExpect(status().isCreated()).andReturn();
-		return json(result).get("token").asText();
+		return json(result).get("token").asString();
 	}
 
 	private void createUser(String username) throws Exception {

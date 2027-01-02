@@ -36,7 +36,7 @@ import java.util.TreeSet;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -51,7 +51,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 public class ReviewApprovalMigrationMySqlIT {
 
 	@Container
-	static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+	static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
 			.withDatabaseName("requel")
 			.withUsername("requel")
 			.withPassword("requel")

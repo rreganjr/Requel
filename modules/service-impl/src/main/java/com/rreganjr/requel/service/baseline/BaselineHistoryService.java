@@ -56,8 +56,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.requel.project.Baseline;
@@ -237,7 +237,7 @@ public class BaselineHistoryService {
 				try {
 					manifest = objectMapper.readValue(zip.read(MAX_MANIFEST_BYTES),
 							BaselineHistoryManifest.class);
-				} catch (JsonProcessingException e) {
+				} catch (JacksonException e) {
 					throw notAnArchive("its manifest.json can't be read");
 				}
 				if (manifest == null || !BaselineHistoryManifest.FORMAT.equals(manifest.format())

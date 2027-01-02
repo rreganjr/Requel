@@ -35,8 +35,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.assistant.api.AnnotationAction;
 import com.rreganjr.requel.assistant.api.EntityRef;
@@ -205,7 +205,7 @@ public class McpReadService {
 			return;
 		}
 		List<String> unknown = new ArrayList<>();
-		arguments.fieldNames().forEachRemaining(field -> {
+		arguments.propertyNames().forEach(field -> {
 			if (!valid.contains(field)) {
 				unknown.add(field);
 			}
@@ -603,12 +603,12 @@ public class McpReadService {
 			return null;
 		}
 		if (value.isIntegralNumber()) {
-			return value.asText();
+			return value.asString();
 		}
-		if (!value.isTextual()) {
+		if (!value.isString()) {
 			throw new McpInvalidParamsException("Field " + fieldName + " must be an id or a key.");
 		}
-		return value.asText();
+		return value.asString();
 	}
 
 	/** #575: an optional whole number. */
@@ -644,12 +644,12 @@ public class McpReadService {
 			if (!given.isObject()) {
 				throw new McpInvalidParamsException("Field parameters must be an object.");
 			}
-			given.fields().forEachRemaining(field -> {
-				if (!field.getValue().isTextual()) {
+			given.properties().forEach(field -> {
+				if (!field.getValue().isString()) {
 					throw new McpInvalidParamsException("Parameter " + field.getKey()
 							+ " must be a string.");
 				}
-				parameters.put(field.getKey(), field.getValue().asText());
+				parameters.put(field.getKey(), field.getValue().asString());
 			});
 		}
 		String tag = optionalText(arguments, "tag");
@@ -704,15 +704,15 @@ public class McpReadService {
 	}
 
 	private String requiredText(JsonNode params, String fieldName) {
-		if (params == null || params.get(fieldName) == null || !params.get(fieldName).isTextual()) {
+		if (params == null || params.get(fieldName) == null || !params.get(fieldName).isString()) {
 			throw new McpInvalidParamsException("Missing required string field: " + fieldName);
 		}
-		return params.get(fieldName).asText();
+		return params.get(fieldName).asString();
 	}
 
 	private static String optionalText(JsonNode params, String fieldName) {
 		JsonNode value = params == null ? null : params.get(fieldName);
-		return value == null || value.isNull() || !value.isTextual() ? null : value.asText();
+		return value == null || value.isNull() || !value.isString() ? null : value.asString();
 	}
 
 	/** #504: an optional integer; anything else given for it is an invalid-params error. */
