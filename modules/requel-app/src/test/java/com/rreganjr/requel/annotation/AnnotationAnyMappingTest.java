@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.annotation;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.persistence.EntityManager;
@@ -27,22 +29,27 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 
 import org.hibernate.Hibernate;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.persister.entity.EntityPersister;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.rreganjr.repository.jpa.AnyCollectionPersister;
 import com.rreganjr.requel.annotation.ArgumentPositionSupportLevel;
 import com.rreganjr.requel.annotation.impl.ArgumentImpl;
 import com.rreganjr.requel.annotation.impl.IssueImpl;
 import com.rreganjr.requel.annotation.impl.NoteImpl;
 import com.rreganjr.requel.annotation.impl.PositionImpl;
+import com.rreganjr.requel.project.ScenarioType;
 import com.rreganjr.requel.project.StoryType;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.impl.ActorImpl;
 import com.rreganjr.requel.project.impl.GoalImpl;
 import com.rreganjr.requel.project.impl.ProjectImpl;
+import com.rreganjr.requel.project.impl.ScenarioImpl;
 import com.rreganjr.requel.project.impl.StoryImpl;
 import com.rreganjr.requel.user.User;
 import com.rreganjr.requel.user.UserRepository;
@@ -207,5 +214,57 @@ public class AnnotationAnyMappingTest {
 		assertEquals(longText.length(), reloadedArgument.getText().length(),
 				"argument text should round-trip without truncation");
 		assertEquals(longText, reloadedArgument.getText());
+	}
+
+	/** #705: joined into one select, a scenario came back without its steps, and MySQL refused the select. */
+	@Test
+	@Transactional
+	public void everyAnyCollectionLoadsItsElementsOneByOne() {
+		List<String> roles = new ArrayList<>();
+		sessionFactory().getMappingMetamodel().forEachCollectionDescriptor(collection -> {
+			if (collection.getElementType().isAnyType()) {
+				roles.add(collection.getRole());
+				assertInstanceOf(AnyCollectionPersister.class, collection, collection.getRole());
+			}
+		});
+		assertEquals(6, roles.size(), "the @ManyToAny collections: " + roles);
+	}
+
+	@Test
+	@Transactional
+	public void anEntityReachedThroughAnAnnotationHasAllItsCollections() {
+		User admin = userRepository.findUserByUsername("admin");
+		Long adminId = ((com.rreganjr.requel.user.impl.UserImpl) Hibernate.unproxy(admin)).getId();
+		User adminRef = entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, adminId);
+		Project project = new ProjectImpl("AnnoScenario-" + UUID.randomUUID(), adminRef,
+				new OrganizationImpl("AnnoScenarioOrg"));
+		ScenarioImpl scenario = new ScenarioImpl(project, adminRef, "Scenario-" + UUID.randomUUID(),
+				"scenario text", ScenarioType.Primary);
+		NoteImpl note = new NoteImpl(project, "hello", adminRef);
+		note.getAnnotatables().add(scenario);
+		entityManager.persist(project);
+		entityManager.persist(scenario);
+		entityManager.persist(note);
+		entityManager.flush();
+		entityManager.clear();
+
+		NoteImpl reloaded = entityManager.find(NoteImpl.class, note.getId());
+		assertNoCollectionIsNull(reloaded.getGroupingObject());
+		assertNoCollectionIsNull(reloaded.getAnnotatables().iterator().next());
+	}
+
+	private void assertNoCollectionIsNull(Object found) {
+		Object entity = Hibernate.unproxy(found);
+		EntityPersister persister = sessionFactory().getMappingMetamodel().getEntityDescriptor(entity.getClass());
+		for (int i = 0; i < persister.getPropertyNames().length; i++) {
+			if (persister.getPropertyTypes()[i].isCollectionType()) {
+				assertNotNull(persister.getValue(entity, i),
+						entity.getClass().getSimpleName() + "." + persister.getPropertyNames()[i]);
+			}
+		}
+	}
+
+	private SessionFactoryImplementor sessionFactory() {
+		return entityManager.getEntityManagerFactory().unwrap(SessionFactoryImplementor.class);
 	}
 }

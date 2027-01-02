@@ -35,7 +35,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -58,7 +58,7 @@ import com.rreganjr.requel.user.User;
 public class DeleteProjectMySqlIT extends DeleteProjectIT {
 
 	@Container
-	static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+	static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
 			.withDatabaseName("requel")
 			.withUsername("requel")
 			.withPassword("requel")

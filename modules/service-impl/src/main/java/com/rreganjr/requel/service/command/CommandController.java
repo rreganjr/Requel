@@ -21,7 +21,7 @@
 package com.rreganjr.requel.service.command;
 
 import com.rreganjr.platform.exception.NoSuchEntityException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.imports.ImportException;
 import com.rreganjr.platform.command.AuthorizationException;
 import com.rreganjr.platform.exception.EntityException;
@@ -107,7 +107,7 @@ public class CommandController {
             // Deserialize raw JSON to the command's input DTO type (null for commands with no input mapping yet)
             Class<?> inputType = apiCommandFactory.getInputType(commandType);
             Object input = (inputType != Void.class && rawInput != null)
-                    ? objectMapper.convertValue(rawInput, inputType)
+                    ? CommandInputBinding.bind(objectMapper, rawInput, inputType)
                     : null;
 
             // Create and configure the command — editedBy is set by CurrentUserCommandHandler in the chain

@@ -40,7 +40,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-import com.fasterxml.jackson.databind.node.NullNode;
+import tools.jackson.databind.node.NullNode;
 
 import com.rreganjr.requel.assistant.api.AnnotationAction;
 import com.rreganjr.requel.assistant.api.AssistantContext;
@@ -48,7 +48,7 @@ import com.rreganjr.requel.assistant.api.AssistantException;
 import com.rreganjr.requel.assistant.api.AssistantResult;
 import com.rreganjr.requel.assistant.api.EntityRef;
 import com.rreganjr.requel.assistant.api.UserRef;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.core.context.ContextPackMetadata;
 import com.rreganjr.requel.assistant.core.context.ContextSection;
 import com.rreganjr.requel.assistant.core.context.EntityContextPack;
@@ -248,10 +248,7 @@ class DefinitionExecutorAssistantTest {
 		AiProperties props = enabledProperties();
 		props.setMaxInputTokens(1000); // the base pack fits; with the section it does not
 		AiDefinitionExecutorFactory sized = new AiDefinitionExecutorFactory(aiClient, packBuilder,
-				props, usageRepository, com.fasterxml.jackson.databind.json.JsonMapper.builder()
-						.disable(com.fasterxml.jackson.databind.MapperFeature
-								.REQUIRE_HANDLERS_FOR_JAVA8_TIMES)
-						.build());
+				props, usageRepository, new ObjectMapper());
 
 		((DefinitionExecutorAssistant) sized.executorFor(defaultDefinition())).analyze(context("REQUIREMENTS_REVIEW"),
 				goalTarget());

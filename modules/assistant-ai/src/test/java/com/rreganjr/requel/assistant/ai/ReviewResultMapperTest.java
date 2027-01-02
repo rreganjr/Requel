@@ -29,7 +29,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.ai.ReviewResultMapper.ReviewResult;
 import com.rreganjr.requel.assistant.ai.ReviewResultMapper.ReviewResult.Finding;
 
@@ -145,7 +145,7 @@ class ReviewResultMapperTest {
 		AiAnalysisResponse response = mapper.toResponse(result, usage, Map.of("provider", "cli"));
 
 		assertThat(response.summary()).isEqualTo("a summary");
-		assertThat(response.structuredOutput().path("summary").asText()).isEqualTo("a summary");
+		assertThat(response.structuredOutput().path("summary").asString()).isEqualTo("a summary");
 		assertThat(response.findings()).singleElement().satisfies(f -> {
 			assertThat(f.evidenceReferences()).isEmpty();
 			assertThat(f.suggestedPositions()).isEmpty();

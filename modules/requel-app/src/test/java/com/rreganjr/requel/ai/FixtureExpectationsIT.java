@@ -39,8 +39,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectOrDomainEntity;
@@ -70,14 +70,14 @@ public class FixtureExpectationsIT extends AbstractIntegrationTestCase {
 	public void everyExpectedEntityIsInTheImportedFixture() throws Exception {
 		Path dir = evalDir();
 		JsonNode expectations = new ObjectMapper().readTree(dir.resolve("expectations.json").toFile());
-		Project project = importFixture(dir.resolve(expectations.path("fixture").asText()));
+		Project project = importFixture(dir.resolve(expectations.path("fixture").asString()));
 
 		Map<String, Set<String>> namesByType = namesByType(project);
 		List<String> missing = new ArrayList<String>();
 		Map<String, int[]> flawedAndSilent = new HashMap<String, int[]>();
 		for (JsonNode entity : expectations.path("entities")) {
-			String type = entity.path("type").asText();
-			String name = entity.path("name").asText();
+			String type = entity.path("type").asString();
+			String name = entity.path("name").asString();
 			if (!namesByType.getOrDefault(type, Set.of()).contains(name)) {
 				missing.add(type + " \"" + name + "\"");
 			}

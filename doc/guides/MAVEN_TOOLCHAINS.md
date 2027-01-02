@@ -3,7 +3,7 @@
 This repository relies on Maven Toolchains to pin specific JDK versions per build without changing your global `JAVA_HOME`. The toolchains file lets developers keep multiple JDKs installed (Java 11, 17, 24, etc.) and have Maven automatically select the correct one based on project requirements.
 
 ## Why we use toolchains
-- Spring Boot 3 migration requires Java 17, but some developers still build other projects with Java 11.
+- Requel is built with Java 17, but some developers still build other projects with Java 11.
 - The toolchain keeps `mvn` invocations consistent regardless of which JDK your shell or IDE currently points at.
 - CI can define its own `toolchains.xml` with the same schema, ensuring the same JDK matrix across environments.
 

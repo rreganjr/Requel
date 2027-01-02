@@ -2,7 +2,7 @@
 
 Requel is a web-based requirements management system. Stakeholders model requirements as goals,
 stories, actors, scenarios and use cases, discuss them in an IBIS-style annotation layer, and get
-help from NLP and AI assistants. Spring Boot 3 / Java 17 backend, Angular single-page app, MySQL.
+help from NLP and AI assistants. Spring Boot 4 / Java 17 backend, Angular single-page app, MySQL.
 
 This file holds what every task needs. The rest is in the files below.
 

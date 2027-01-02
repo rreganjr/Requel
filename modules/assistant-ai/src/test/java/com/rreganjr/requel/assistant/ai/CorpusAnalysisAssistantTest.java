@@ -46,8 +46,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.NullNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.NullNode;
 import com.rreganjr.requel.assistant.api.AnnotationAction;
 import com.rreganjr.requel.assistant.api.AssistantContext;
 import com.rreganjr.requel.assistant.api.AssistantException;
@@ -205,7 +205,7 @@ class CorpusAnalysisAssistantTest {
 		assertThat(pack.candidates()).hasSize(1);
 		assertThat(request.outputSchema()
 				.at("/properties/findings/items/properties/participants/items/enum"))
-				.extracting(n -> n.asText()).containsExactly("Goal:1", "Goal:2", "Goal:3");
+				.extracting(n -> n.asString()).containsExactly("Goal:1", "Goal:2", "Goal:3");
 		// "secret" was masked before it left
 		verify(runStore).recordRedactions(context.runId(), 1, List.of());
 
@@ -313,7 +313,7 @@ class CorpusAnalysisAssistantTest {
 				.containsExactly("Goal:GO-7Q2K9M", "Goal:2", "Goal:3");
 		assertThat(aiClient.lastRequest.outputSchema()
 				.at("/properties/findings/items/properties/participants/items/enum"))
-				.extracting(n -> n.asText()).containsExactly("Goal:GO-7Q2K9M", "Goal:2", "Goal:3");
+				.extracting(n -> n.asString()).containsExactly("Goal:GO-7Q2K9M", "Goal:2", "Goal:3");
 		List<AnnotationAction> issues = of(result,
 				AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE);
 		assertThat(issues).extracting(AnnotationAction::targetRef).containsExactly(G1, G2, G1, G3);

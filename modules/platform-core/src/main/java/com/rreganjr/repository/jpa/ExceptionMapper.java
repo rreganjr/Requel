@@ -31,11 +31,11 @@ import jakarta.persistence.EntityExistsException;
 import jakarta.persistence.OptimisticLockException;
 
 import org.apache.log4j.Logger;
-import org.hibernate.PessimisticLockException;
 import org.hibernate.PropertyValueException;
 import org.hibernate.StaleObjectStateException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.hibernate.exception.LockAcquisitionException;
+import org.hibernate.exception.LockTimeoutException;
 import com.rreganjr.validator.InvalidStateException;
 import org.springframework.context.annotation.Scope;
 import org.springframework.dao.CannotAcquireLockException;
@@ -76,7 +76,7 @@ public class ExceptionMapper {
         addExceptionAdapter(ObjectOptimisticLockingFailureException.class,
                 new OptimisticLockExceptionAdapter());
 		// #659: a lock wait timeout, which used to reach the user as an unexpected error
-		addExceptionAdapter(PessimisticLockException.class, new OptimisticLockExceptionAdapter());
+		addExceptionAdapter(LockTimeoutException.class, new OptimisticLockExceptionAdapter());
 		addExceptionAdapter(PessimisticLockingFailureException.class,
 				new OptimisticLockExceptionAdapter());
 

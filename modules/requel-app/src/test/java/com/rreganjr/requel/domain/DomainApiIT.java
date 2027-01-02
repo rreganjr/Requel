@@ -34,7 +34,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -43,8 +43,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 
 /**
@@ -78,7 +78,7 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 	void anyoneSignedInListsAndReadsDomains() throws Exception {
 		JsonNode list = read(projectToken, "/api/domains");
 		JsonNode fixture = byKey(list, "fixture-domain");
-		assertThat(fixture.path("name").asText()).isEqualTo("Fixture Domain");
+		assertThat(fixture.path("name").asString()).isEqualTo("Fixture Domain");
 		assertThat(fixture.path("version").asInt()).isEqualTo(1);
 		assertThat(fixture.path("entityCount").asInt()).isEqualTo(10);
 		assertThat(fixture.path("questionCount").asInt()).isEqualTo(2);
@@ -88,9 +88,9 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 		assertThat(fixture.path("starterItemCount").asInt()).isEqualTo(4).isEqualTo(size(domain.path("base")));
 		assertThat(fixture.path("initialQuestionCount").asInt()).isEqualTo(1)
 				.isEqualTo(domain.path("questions").size());
-		assertThat(domain.path("base").path("goals").findValuesAsText("name"))
+		assertThat(domain.path("base").path("goals").findValuesAsString("name"))
 				.containsExactly("Pages load fast");
-		assertThat(domain.path("questions").get(0).path("options").findValuesAsText("text"))
+		assertThat(domain.path("questions").get(0).path("options").findValuesAsString("text"))
 				.contains("Self-hosted", "A site builder");
 	}
 
@@ -117,8 +117,8 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 		MvcResult refused = command(projectToken, "AddDomain", input).andExpect(status().isConflict())
 				.andReturn();
 		JsonNode body = objectMapper.readTree(refused.getResponse().getContentAsString());
-		assertThat(body.path("error").asText()).isEqualTo("DOMAIN_VERSION_CHANGED");
-		assertThat(body.path("message").asText()).contains("Fixture Domain").contains("version 1")
+		assertThat(body.path("error").asString()).isEqualTo("DOMAIN_VERSION_CHANGED");
+		assertThat(body.path("message").asString()).contains("Fixture Domain").contains("version 1")
 				.contains("version 7");
 		mockMvc.perform(post("/api/gateway/commands/AddDomain")
 				.header("Authorization", "Bearer " + projectToken)
@@ -137,7 +137,7 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 		assertThat(byKey(read(projectToken, "/api/gateway/query/domains"), "fixture-domain")
 				.path("version").asInt()).isEqualTo(1);
 		assertThat(read(projectToken, "/api/gateway/query/domains/fixture-domain").path("key")
-				.asText()).isEqualTo("fixture-domain");
+				.asString()).isEqualTo("fixture-domain");
 	}
 
 	@Test
@@ -147,16 +147,16 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 
 		JsonNode loaded = entity(command(adminToken, Map.of("content", xml))
 				.andExpect(status().isOk()));
-		assertThat(loaded.path("key").asText()).isEqualTo("fixture-api");
-		assertThat(loaded.path("outcome").asText()).isEqualTo("LOADED");
+		assertThat(loaded.path("key").asString()).isEqualTo("fixture-api");
+		assertThat(loaded.path("outcome").asString()).isEqualTo("LOADED");
 
 		String base64 = Base64.getEncoder().encodeToString(xml.getBytes(StandardCharsets.UTF_8));
 		JsonNode again = entity(command(adminToken, Map.of("contentBase64", base64))
 				.andExpect(status().isOk()));
-		assertThat(again.path("outcome").asText()).isEqualTo("UNCHANGED");
+		assertThat(again.path("outcome").asString()).isEqualTo("UNCHANGED");
 		assertThat(again.path("previousVersion").asInt()).isEqualTo(1);
 
-		assertThat(byKey(read(projectToken, "/api/domains"), "fixture-api").path("name").asText())
+		assertThat(byKey(read(projectToken, "/api/domains"), "fixture-api").path("name").asString())
 				.isEqualTo("Fixture Api");
 	}
 
@@ -169,7 +169,7 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 				.header("Authorization", "Bearer " + adminToken)).andExpect(status().isOk())
 				.andReturn();
 		assertThat(objectMapper.readTree(result.getResponse().getContentAsString())
-				.path("entity").path("outcome").asText()).isEqualTo("LOADED");
+				.path("entity").path("outcome").asString()).isEqualTo("LOADED");
 	}
 
 	@Test
@@ -186,7 +186,7 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON).content(input))
 				.andExpect(status().isOk()).andReturn();
 		assertThat(objectMapper.readTree(result.getResponse().getContentAsString())
-				.path("outcome").asText()).isEqualTo("LOADED");
+				.path("outcome").asString()).isEqualTo("LOADED");
 	}
 
 	@Test
@@ -249,7 +249,7 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 
 	private static JsonNode byKey(JsonNode list, String key) {
 		for (JsonNode node : list) {
-			if (key.equals(node.path("key").asText())) {
+			if (key.equals(node.path("key").asString())) {
 				return node;
 			}
 		}
@@ -263,6 +263,6 @@ public class DomainApiIT extends AbstractIntegrationTestCase {
 						"password", password))))
 				.andExpect(status().isOk()).andReturn();
 		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token")
-				.asText();
+				.asString();
 	}
 }

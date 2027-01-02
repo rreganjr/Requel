@@ -43,8 +43,9 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.annotation.Annotatable;
@@ -188,7 +189,7 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 	private final AssistantFindingRepository findingRepository;
 	private final AssistantRunRepository runRepository;
 	private final List<AssistantTargetLoader> targetLoaders;
-	private final ObjectMapper objectMapper = new ObjectMapper();
+	private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 	private com.rreganjr.requel.project.IgnoredFindingStore ignoredFindingStore;
 	private List<TargetResultHandler> targetResultHandlers = List.of();
 
@@ -1740,7 +1741,7 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 		}
 		try {
 			return objectMapper.writeValueAsString(action.evidence());
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			log.warn("Could not serialize evidence for action {}", action.actionKey(), e);
 			return null;
 		}

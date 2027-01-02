@@ -60,6 +60,13 @@ the old NLP ones.
   anything to user, role to projects). `em.refresh` follows every such edge, and one of them once
   turned a refresh into a reload of the whole database (#247: 300,000 statements for one delete).
 - **A new command implements `AuthorizableCommand`,** and gets a case in `AuthorizationIT`.
+- **JSON is Jackson 3 (`tools.jackson`) with Jackson 2's defaults,** so the API and the stored JSON stay as
+  they were. The application's `ObjectMapper` has them. A mapper made by hand starts from
+  `JsonMapper.builderWithJackson2Defaults()`, and a REST client outside the server from
+  `RestClients.builder()`. `ApiJsonContractIT` pins the API's JSON.
+- **MySQL refuses a select of more than 61 tables.** `hibernate.max_fetch_depth` and
+  `AnyCollectionPersister` (for `@ManyToAny`) keep Hibernate below that. Don't take them out, and try a
+  new eager link on MySQL.
 - **Import code goes through `AggregateAssembler` and `ImportUnitOfWork`.** Don't add another way in.
 - **In an import, link an item only once it is in its project.** A restore imports into a saved project,
   where any query saves what is linked so far, and fails on an item that has no project yet (#688).
@@ -72,7 +79,7 @@ the old NLP ones.
 
 ## Tests
 
-JUnit 5. Unit tests sit in their own module. Tests that need the application are in `requel-app`:
+JUnit 6. Unit tests sit in their own module. Tests that need the application are in `requel-app`:
 commands, REST (MockMvc), repositories, authorization, XML round trips. Coverage must stay at 80% for
 the backend and for the lines a PR changes (`doc/guides/COVERAGE.md`).
 

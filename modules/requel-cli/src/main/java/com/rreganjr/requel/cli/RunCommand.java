@@ -20,8 +20,10 @@
  */
 package com.rreganjr.requel.cli;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.GatewayRequest;
@@ -62,7 +64,7 @@ public class RunCommand implements Callable<Integer> {
             description = "Path to a file containing the JSON input object.")
     Path inputFile;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     /** Test seam: when set, used instead of building a {@link RestCommandGateway} from the parent. */
     CommandGateway gatewayOverride;
@@ -72,7 +74,7 @@ public class RunCommand implements Callable<Integer> {
         Map<String, Object> input;
         try {
             input = parseInput();
-        } catch (IllegalArgumentException | IOException e) {
+        } catch (IllegalArgumentException | IOException | JacksonException e) {
             System.err.println("Invalid input: " + e.getMessage());
             return ExitCode.USAGE;
         }

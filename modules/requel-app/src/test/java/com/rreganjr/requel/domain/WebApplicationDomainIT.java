@@ -277,7 +277,7 @@ public class WebApplicationDomainIT extends AbstractIntegrationTestCase {
 		answer(project, PAYMENTS,
 				"Yes, through a hosted checkout (Stripe Checkout, PayPal, the site builder's store)");
 
-		com.fasterxml.jackson.databind.ObjectMapper json = new com.fasterxml.jackson.databind.ObjectMapper();
+		tools.jackson.databind.ObjectMapper json = new tools.jackson.databind.ObjectMapper();
 		String content = json.writeValueAsString(asAdmin(
 				() -> queryGateway.getProjectContent(project.getName(), null)));
 		com.rreganjr.requel.service.api.dto.ProjectModelDto model = asAdmin(
