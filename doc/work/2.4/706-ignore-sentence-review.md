@@ -156,11 +156,10 @@ form before the typed position. Two cases fail without it, and both import such 
 
 **Traced:** the retry of a stale run, who sends an ignore, what the lookup costs, and a database upgraded from 1.x.
 
-**After the fixes for all eight findings,** by the author: `mvn clean verify` passed on Spring Boot 4, 3,903 tests, no
-failures, 30 skipped, none of them in a class that changed. The tests ran 85 of the 89 new and changed lines of the backend
-(95.5%). That was with the condition on the source of finding 5. Since it was taken out, the touched test classes and those
-around them pass, 279 tests, none skipped: `ComplexSentenceIgnoreIT` has 28 of them, `ComplexSentenceIgnoreMySqlIT` 30, on
-MySQL 8.4, and `ComplexSentenceSampleIT` 2. `mvn clean verify` was not run again yet when this was written.
+**After the fixes for all eight findings,** and with #705, #708, #718 and #720 merged in, not by the reviewer: `mvn clean
+verify` passed, 4,030 tests, no failures, 30 skipped, none of them in a class that changed. The tests ran 84 of the 88 new and
+changed lines of the backend (95.5%). `ComplexSentenceIgnoreIT` has 28 cases, `ComplexSentenceIgnoreMySqlIT` 30, on MySQL 8.4,
+and `ComplexSentenceSampleIT` 2.
 
 **Not checked:** a real upgrade from 1.x with a check after it, the app in a browser, Playwright, the time on a large project,
 and a person who resolves an issue at the moment that a check replaces its position.

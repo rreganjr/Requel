@@ -159,15 +159,10 @@ the tests as they were before the review's own were added.
 that a person made, an ignore from a 1.x file, both import cases, and an issue that was resolved another way. The open issue
 of the plain case passes, which confirms what the review says about #459.
 
-**With the whole change but the last step:** `mvn clean verify` passed, with Docker running, on Spring Boot 4 (#705) and after
-the fixes for findings 5 to 8: 3,903 tests, no failures, 30 skipped. None of the skipped ones is in a class that this ticket
-changed. The tests ran 85 of the 89 new and changed lines of the backend (95.5%). Of the other four, they ran one branch and
-not the other.
-
-**After the last step,** which took one condition out of decision 6, and with #708, #718 and #720 merged: the touched test
-classes and those around them pass, 279 tests, none skipped. `ComplexSentenceIgnoreIT` has 28 cases,
-`ComplexSentenceIgnoreMySqlIT` 30, on MySQL 8.4, and `ComplexSentenceSampleIT` 2. `mvn clean verify` was not run again yet when
-this was written.
+**With the whole change,** and with #705, #708, #718 and #720 merged in: `mvn clean verify` passed, with Docker running: 4,030
+tests, no failures, 30 skipped. None of the skipped ones is in a class that this ticket changed. The tests ran 84 of the 88
+new and changed lines of the backend (95.5%). Of the other four, they ran one branch and not the other.
+`ComplexSentenceIgnoreIT` has 28 cases, `ComplexSentenceIgnoreMySqlIT` 30, on MySQL 8.4, and `ComplexSentenceSampleIT` 2.
 
 **What the tests of the review's findings prove:**
 
