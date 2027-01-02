@@ -22,14 +22,20 @@ package com.rreganjr.requel.annotation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 
 import org.hibernate.Hibernate;
+import org.hibernate.Session;
+import org.hibernate.StatelessSession;
+import org.hibernate.collection.spi.CollectionSemantics;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.persister.collection.CollectionPersister;
 import org.hibernate.persister.entity.EntityPersister;
 import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
@@ -39,6 +45,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import com.rreganjr.repository.jpa.AnyCollectionPersister;
 import com.rreganjr.requel.annotation.ArgumentPositionSupportLevel;
+import com.rreganjr.requel.annotation.impl.AbstractAnnotation;
 import com.rreganjr.requel.annotation.impl.ArgumentImpl;
 import com.rreganjr.requel.annotation.impl.IssueImpl;
 import com.rreganjr.requel.annotation.impl.NoteImpl;
@@ -46,6 +53,7 @@ import com.rreganjr.requel.annotation.impl.PositionImpl;
 import com.rreganjr.requel.project.ScenarioType;
 import com.rreganjr.requel.project.StoryType;
 import com.rreganjr.requel.project.Project;
+import com.rreganjr.requel.project.ProjectOrDomainEntity;
 import com.rreganjr.requel.project.impl.ActorImpl;
 import com.rreganjr.requel.project.impl.GoalImpl;
 import com.rreganjr.requel.project.impl.ProjectImpl;
@@ -228,6 +236,76 @@ public class AnnotationAnyMappingTest {
 			}
 		});
 		assertEquals(6, roles.size(), "the @ManyToAny collections: " + roles);
+	}
+
+	/**
+	 * #705: a stateless session has the collection's semantics wrap the plain set of a new entity,
+	 * and writes the links from that.
+	 */
+	@Test
+	@Transactional
+	public void aStatelessInsertStoresTheLinksOfANewAnnotation() {
+		User admin = userRepository.findUserByUsername("admin");
+		Long adminId = ((com.rreganjr.requel.user.impl.UserImpl) Hibernate.unproxy(admin)).getId();
+		User adminRef = entityManager.find(com.rreganjr.requel.user.impl.UserImpl.class, adminId);
+		Project project = new ProjectImpl("AnnoStateless-" + UUID.randomUUID(), adminRef,
+				new OrganizationImpl("AnnoStatelessOrg"));
+		ActorImpl actor = new ActorImpl(project, adminRef, "Actor-" + UUID.randomUUID(), "text");
+		GoalImpl goal = new GoalImpl(project, adminRef, "Goal-" + UUID.randomUUID(), "text");
+		entityManager.persist(project);
+		entityManager.persist(actor);
+		entityManager.persist(goal);
+		entityManager.flush();
+		NoteImpl note = new NoteImpl(project, "hello", adminRef);
+		note.getAnnotatables().add(actor);
+		note.getAnnotatables().add(goal);
+
+		entityManager.unwrap(Session.class).doWork(connection -> {
+			try (StatelessSession stateless = sessionFactory().openStatelessSession(connection)) {
+				stateless.insert(note);
+			}
+		});
+		entityManager.clear();
+
+		NoteImpl reloaded = entityManager.find(NoteImpl.class, note.getId());
+		assertEquals(Set.of(actor.getName(), goal.getName()), reloaded.getAnnotatables().stream()
+				.map(target -> ((ProjectOrDomainEntity) target).getName()).collect(Collectors.toSet()));
+	}
+
+	/**
+	 * #705: Hibernate 7.4's own code never asks these of a collection's semantics. They belong to the
+	 * interface, so an {@link AnyCollectionPersister} answers them for the set it holds.
+	 */
+	@Test
+	public void everyAnyCollectionDescribesTheSetItHolds() {
+		List<String> roles = new ArrayList<>();
+		sessionFactory().getMappingMetamodel().forEachCollectionDescriptor(collection -> {
+			if (collection instanceof AnyCollectionPersister) {
+				roles.add(collection.getRole());
+				assertEquals(collection.getCollectionType().getReturnedClass(),
+						collection.getCollectionSemantics().getCollectionJavaType(), collection.getRole());
+			}
+		});
+		assertEquals(6, roles.size(), "the @ManyToAny collections: " + roles);
+
+		CollectionPersister annotatables = sessionFactory().getMappingMetamodel()
+				.getCollectionDescriptor(AbstractAnnotation.class.getName() + ".annotatables");
+		assertReadsItsElements(annotatables.getCollectionSemantics(), annotatables);
+	}
+
+	private static <C, E> void assertReadsItsElements(CollectionSemantics<C, E> semantics,
+			CollectionPersister collection) {
+		C raw = semantics.instantiateRaw(2, collection);
+		assertInstanceOf(semantics.getCollectionJavaType(), raw);
+		((Set<Object>) raw).addAll(Set.of("first", "second"));
+
+		List<Object> iterated = new ArrayList<>();
+		semantics.getElementIterator(raw).forEachRemaining(iterated::add);
+		List<Object> visited = new ArrayList<>();
+		semantics.visitElements(raw, visited::add);
+
+		assertEquals(Set.of("first", "second"), Set.copyOf(iterated));
+		assertEquals(iterated, visited);
 	}
 
 	@Test

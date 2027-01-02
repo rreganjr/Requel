@@ -67,6 +67,20 @@ class BundledDefinitionsTest {
 				12000));
 	}
 
+	/** #705: an explicit null is no value, not the text "null". */
+	@Test
+	void aNullInAFileIsNoValue() {
+		AssistantDefinition definition = BundledDefinitions.fromJson(objectMapper.readTree("""
+				{"key":"k","displayName":"K","kind":null,"taskType":"REQUIREMENTS_REVIEW","version":1,
+				 "contextProviders":["entity"],"executorBean":null,
+				 "outputSchemaName":"RequirementsReviewOutput","outputSchemaVersion":"1",
+				 "vocabulary":[{"type":"AMBIGUOUS","description":"unclear"}],
+				 "instructions":"Do it."}
+				"""));
+		assertThat(definition.executorBean()).isNull();
+		assertThat(definition.kind()).isEqualTo(DefinitionKind.REVIEW);
+	}
+
 	@Test
 	void anUnreadableFileNamesItself() {
 		assertThatThrownBy(() -> BundledDefinitions.parse(objectMapper,

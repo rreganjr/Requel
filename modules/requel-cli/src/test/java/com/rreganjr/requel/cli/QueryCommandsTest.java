@@ -693,6 +693,17 @@ class QueryCommandsTest {
         assertThat(err.toString(StandardCharsets.UTF_8)).contains("Error: 400 Bad Request: it takes none.");
     }
 
+    /** #705: an error page that isn't the server's JSON leaves the status, not a parse error. */
+    @Test
+    void anErrorWhoseBodyIsNotAnErrorResponseHasNoMessage() {
+        for (String body : List.of("<html>Bad Gateway</html>", "{\"message\":", "[1]", "{\"message\":7}",
+                "{\"message\":\" \"}", "")) {
+            assertThat(AbstractQueryCommand.serverMessage(HttpClientErrorException.create(
+                    HttpStatus.BAD_REQUEST, "Bad Request", org.springframework.http.HttpHeaders.EMPTY,
+                    body.getBytes(StandardCharsets.UTF_8), StandardCharsets.UTF_8))).as(body).isNull();
+        }
+    }
+
     private static String capture(Runnable body) {
         PrintStream original = System.out;
         ByteArrayOutputStream buf = new ByteArrayOutputStream();
