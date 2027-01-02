@@ -80,7 +80,12 @@ public class EditLexicalIssueCommandImpl extends EditIssueCommandImpl implements
 		if (issue == null) {
 			try {
 				// search for an existing issue
-				if (getAnnotatableEntityPropertyName() == null) {
+				if (getWord() == null) {
+					// #706: an issue about a sentence has no word. Without this, one that the
+					// assistant has no record of was raised again next to the old issue.
+					issue = getAnnotationRepository().findLexicalIssueByText(getGroupingObject(),
+							annotatable, getText());
+				} else if (getAnnotatableEntityPropertyName() == null) {
 					issue = getAnnotationRepository().findLexicalIssue(getGroupingObject(),
 							annotatable, getWord());
 				} else {

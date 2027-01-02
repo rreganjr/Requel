@@ -34,6 +34,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,6 +65,7 @@ import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.annotation.Note;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.annotation.command.DeleteNoteCommand;
+import com.rreganjr.requel.annotation.command.EditIgnorePositionCommand;
 import com.rreganjr.requel.annotation.command.EditIssueCommand;
 import com.rreganjr.requel.annotation.command.EditLexicalIssueCommand;
 import com.rreganjr.requel.annotation.command.RemoveAnnotationFromAnnotatableCommand;
@@ -845,6 +847,60 @@ class CommandBackedAssistantResultApplicatorTest {
 				.annotationAction(noTarget).build(), CleanupPolicy.MANUAL, goalRef);
 
 		verify(commandHandler, never()).execute(any());
+	}
+
+	/** #706: a position can name an issue by its id, as long as the run's element has that issue. */
+	@Test
+	void aPositionForAnIssueThatIsThereGoesOnThatIssue() throws Exception {
+		Issue onElement = issue(77L, false);
+		EditIgnorePositionCommand command = mock(EditIgnorePositionCommand.class);
+		when(annotationCommandFactory.newEditIgnorePositionCommand()).thenReturn(command);
+		when(commandHandler.execute(command)).thenReturn(command);
+		when(command.getPosition()).thenReturn(mock(Position.class));
+
+		applyPositionFor(77L, true, onElement);
+
+		verify(command).setIssue(onElement);
+		verify(command).setText("Ignore this sentence.");
+		verify(commandHandler).execute(command);
+	}
+
+	@Test
+	void aPositionForAnythingElseIsSkipped() throws Exception {
+		Note note = mock(Note.class);
+		when(note.getId()).thenReturn(78L);
+		Issue onElement = issue(77L, false);
+		// An issue of another element, which could be loaded by its id.
+		Issue elsewhere = issue(79L, false);
+		when(annotationRepository.findAnnotationById(79L)).thenReturn(elsewhere);
+
+		applyPositionFor(78L, true, onElement, note);
+		applyPositionFor(79L, true, onElement, note);
+		applyPositionFor(80L, true, onElement, note);
+		applyPositionFor(77L, false, onElement, note);
+		applyPositionFor(81L, true, issue(81L, true));
+
+		verify(commandHandler, never()).execute(any());
+	}
+
+	/** Applies an ignore position for the issue with this id, on a goal with these annotations. */
+	private void applyPositionFor(Long issueId, boolean loadable, Annotation... onElement) {
+		EntityRef goalRef = EntityRef.of("Goal", 1L);
+		ProjectOrDomainEntity goal = mock(ProjectOrDomainEntity.class);
+		when(goal.getAnnotations()).thenReturn(new LinkedHashSet<>(List.of(onElement)));
+		AssistantTargetLoader loader = mock(AssistantTargetLoader.class);
+		when(loader.supports(goalRef)).thenReturn(loadable);
+		when(loader.loadTarget(goalRef)).thenReturn(Optional.of(goal));
+		AnnotationAction position = new AnnotationAction("check:older-issue:" + issueId + ":ignore",
+				AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, null,
+				"check:older-issue:" + issueId, "Ignore this sentence.", null, null, List.of(),
+				Map.of("kind", "IGNORE",
+						CommandBackedAssistantResultApplicator.LEGACY_ANNOTATION_ID, issueId));
+		new CommandBackedAssistantResultApplicator(commandHandler, annotationCommandFactory,
+				projectCommandFactory, annotationRepository, userRepository, findingRepository,
+				runRepository, List.of(loader), fixedClock).apply(context(),
+						AssistantResult.builder().assistantId("check").annotationAction(position).build(),
+						CleanupPolicy.MANUAL, goalRef);
 	}
 
 	private static AssistantFindingEntity glossaryFinding(String key, Long appliedId) {

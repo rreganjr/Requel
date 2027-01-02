@@ -143,7 +143,8 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 
 	/**
 	 * Issue #268: metadata naming an issue the old lexical path left, on a
-	 * {@code REMOVE_ANNOTATION_FROM_ANNOTATABLE} action.
+	 * {@code REMOVE_ANNOTATION_FROM_ANNOTATABLE} action. On a {@code CREATE_OR_UPDATE_POSITION}
+	 * action it names the issue that the position is for, which has to be on the run's element (#706).
 	 */
 	public static final String LEGACY_ANNOTATION_ID = "legacyAnnotationId";
 
@@ -367,7 +368,7 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 					continue;
 				}
 				AppliedAction applied = applyAction(context, result, action, editedBy,
-						createdByActionKey);
+						createdByActionKey, dispatchTarget);
 				if (applied == null) {
 					continue;
 				}
@@ -499,15 +500,15 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 	}
 
 	private AppliedAction applyAction(AssistantContext context, AssistantResult result,
-			AnnotationAction action, User editedBy, Map<String, Object> createdByActionKey)
-			throws Exception {
+			AnnotationAction action, User editedBy, Map<String, Object> createdByActionKey,
+			EntityRef dispatchTarget) throws Exception {
 		switch (action.actionType()) {
 			case CREATE_OR_UPDATE_NOTE:
 				return applyNote(action, editedBy, createdByActionKey);
 			case CREATE_OR_UPDATE_ISSUE:
 				return applyIssue(context, result, action, editedBy, createdByActionKey);
 			case CREATE_OR_UPDATE_POSITION:
-				return applyPosition(action, editedBy, createdByActionKey);
+				return applyPosition(action, editedBy, createdByActionKey, dispatchTarget);
 			case CREATE_OR_UPDATE_ARGUMENT:
 				return applyArgument(action, editedBy, createdByActionKey);
 			default:
@@ -865,9 +866,21 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 			"SEVERE", IssueSeverity.HIGH,
 			"CRITICAL", IssueSeverity.HIGH);
 
+	/** #706: the issue with this id, if it is on the element and wasn't taken off in this run. */
+	private Issue issueOn(EntityRef element, Long issueId) {
+		Annotatable annotatable = resolveAnnotatable(element);
+		return annotatable == null ? null : annotatable.getAnnotations().stream()
+				.map(org.hibernate.Hibernate::unproxy).filter(Issue.class::isInstance)
+				.map(Issue.class::cast).filter(issue -> issue.getId().equals(issueId)).findFirst()
+				.orElse(null);
+	}
+
 	private AppliedAction applyPosition(AnnotationAction action, User editedBy,
-			Map<String, Object> createdByActionKey) throws Exception {
-		Issue issue = parentOfType(action, createdByActionKey, Issue.class);
+			Map<String, Object> createdByActionKey, EntityRef dispatchTarget) throws Exception {
+		// #706: a position can also be for an issue that is there already.
+		Issue issue = action.metadata().containsKey(LEGACY_ANNOTATION_ID)
+				? issueOn(dispatchTarget, longMeta(action, LEGACY_ANNOTATION_ID))
+				: parentOfType(action, createdByActionKey, Issue.class);
 		if (issue == null) {
 			log.info("Skipping position action {} — parent issue (key {}) not resolved in result",
 					action.actionKey(), action.parentActionKey());
@@ -890,6 +903,12 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 			// Issue #320: the ignore marker. The command reuses the grouping's ignore position with
 			// this text itself, so the plain-position lookup below is skipped (it can find a
 			// plain position with the same text, which isn't an IgnorePosition).
+			if (issue.isResolved()) {
+				// #706: it keeps the position it was resolved with, whose text may be an older one.
+				log.debug("Skipping position action {}: issue {} is resolved", action.actionKey(),
+						issue.getId());
+				return null;
+			}
 			EditPositionCommand ignore = annotationCommandFactory.newEditIgnorePositionCommand();
 			ignore.setIssue(issue);
 			ignore.setText(text);

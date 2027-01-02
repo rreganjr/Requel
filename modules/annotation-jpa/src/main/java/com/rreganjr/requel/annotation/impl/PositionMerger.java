@@ -33,18 +33,19 @@ import com.rreganjr.requel.annotation.Position;
 import jakarta.persistence.EntityManager;
 
 /**
- * Merges positions that share text within one grouping object into a single surviving position
- * (issue #284).
+ * Merges positions within one grouping object into a single surviving position (issue #284). They
+ * mostly share their text. #706: an ignore position with an older text is merged into the one that
+ * replaces it, so two texts are fine too, and the survivor's is kept.
  * <p>
  * Lives in this package deliberately: {@code ArgumentImpl.setPosition} and
  * {@code IssueImpl.setResolvedByPosition} are {@code protected}, and reparenting through them is
  * the whole job. The alternative — widening those setters, or doing the reparent in native SQL —
  * would make the relationship writable from anywhere, or invisible to the session.
  * <p>
- * <strong>Lowest id wins.</strong> The caller supplies the duplicates ordered by id ascending and
- * the first is the survivor, which is the same rule
- * {@code JpaAnnotationRepository.findPosition} uses to pick one, so a lookup and a merge can never
- * disagree about who won.
+ * <strong>The first one wins.</strong> A caller that repairs duplicates supplies them ordered by id
+ * ascending, so the lowest id is the survivor. That is the same rule
+ * {@code JpaAnnotationRepository.findPosition} uses to pick one, so for them a lookup and a merge
+ * can't disagree about who won. Don't sort the list here: #706 puts the new position first.
  * <p>
  * <strong>Order matters.</strong> {@code PositionImpl.arguments} is
  * {@code @OneToMany(cascade = ALL)}, so deleting a loser deletes its arguments — the debate
@@ -64,14 +65,13 @@ class PositionMerger {
 	}
 
 	/**
-	 * @param duplicates two or more positions sharing text in one grouping object, ordered by id
-	 *            ascending.
+	 * @param duplicates two or more positions in one grouping object, the one to keep first.
 	 * @return the surviving position — the first element.
 	 */
 	Position merge(List<Position> duplicates) {
 		PositionImpl winner = (PositionImpl) duplicates.get(0);
 		List<Position> losers = new ArrayList<>(duplicates.subList(1, duplicates.size()));
-		log.info("merging {} duplicate position(s) into position {} (\"{}\")", losers.size(),
+		log.info("merging {} position(s) into position {} (\"{}\")", losers.size(),
 				winner.getId(), winner.getText());
 
 		for (Position each : losers) {

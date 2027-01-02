@@ -221,7 +221,7 @@ public class IgnoredFindingTest extends AbstractLexicalAssistantTest {
 		List<LexicalIssue> issues = lexicalIssuesWhere(goal.getId(), complex);
 		assertEquals(1, issues.size(), "expected one complexity issue");
 		Issue issue = issues.get(0);
-		resolve(issue, positionWithText(issue, "Ignore this word."), goal, user);
+		resolve(issue, positionWithText(issue, "Ignore this sentence."), goal, user);
 		deleteIssue(issue, user);
 
 		editGoal(goal, user, freshGoalName(goal.getId()) + " again", COMPLEX_SENTENCE);
