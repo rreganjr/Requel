@@ -25,8 +25,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -38,7 +43,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.jpa.EntityManagerHolder;
@@ -60,9 +70,11 @@ import com.rreganjr.requel.annotation.impl.PositionImpl;
 import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.ProjectScopedCommand;
+import com.rreganjr.requel.project.ProjectUserRole;
 import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.ScenarioType;
 import com.rreganjr.requel.project.UseCase;
+import com.rreganjr.requel.project.command.CreateBaselineCommand;
 import com.rreganjr.requel.project.command.DeleteProjectCommand;
 import com.rreganjr.requel.project.command.DeleteUseCaseCommand;
 import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
@@ -70,6 +82,10 @@ import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.project.command.EditScenarioCommand;
 import com.rreganjr.requel.project.command.EditScenarioStepCommand;
 import com.rreganjr.requel.project.command.EditUseCaseCommand;
+import com.rreganjr.requel.project.command.ExportProjectCommand;
+import com.rreganjr.requel.project.command.ImportProjectCommand;
+import com.rreganjr.requel.project.command.RestoreBaselineCommand;
+import com.rreganjr.requel.project.impl.BuiltinReportGenerators;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -401,7 +417,176 @@ public class CommandLockRetryIT extends AbstractIntegrationTestCase {
 		assertEquals("This item is being updated. Try again in a moment.", refused.getMessage());
 	}
 
+	/**
+	 * #708: the checks of another project add it to the assistant's role while an import adds its own
+	 * project to the same role. The first attempt reads the file to its end before it fails, and the
+	 * second has to read all of it again. An import adds the bundled reports that the file hasn't got,
+	 * each with a command of its own, and then one of those is the first to meet the newer role.
+	 */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	@ExtendWith(OutputCaptureExtension.class)
+	void anImportSucceedsAfterTheAssistantsRoleIsSavedMeanwhile(boolean withReports, CapturedOutput output)
+			throws Exception {
+		Project source = createToolLibrary();
+		String organization = unique("Borrowers");
+		String name = unique("imported tool library");
+		ImportProjectCommand importing = importOf(fileOf(source, organization, withReports), name);
+		Racing racing = new Racing(importing, this::saveTheAssistantsRoleMeanwhile);
+
+		asAWebRequest(() -> getCommandHandler().execute(racing));
+
+		assertEquals(2, racing.attempts.get());
+		assertLostTheRaceForTheAssistantsRole(output);
+		assertEquals(List.of(name), projectsNamedLike(name),
+				"one project, and the first attempt didn't take its name");
+		Long importedId = importing.getProject().getId();
+		assertEquals(contentOf(source.getId()), contentOf(importedId), "everything in the file is there");
+		assertEquals(1, count("organizations", "name", organization));
+		assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM user_roles_active_projects"
+				+ " WHERE project_user_role_id = ? AND active_projects_id = ?", Integer.class,
+				assistantsRoleId(), importedId), "the assistant is in the project");
+	}
+
+	/** #708: when an import loses every attempt, the message is the same as before, and nothing is saved. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void anImportThatLosesEveryAttemptSavesNothing(boolean withReports) throws Exception {
+		Project source = createToolLibrary();
+		Map<String, List<String>> inTheFile = contentOf(source.getId());
+		String organization = unique("Borrowers");
+		String name = unique("imported tool library");
+		Racing racing = new Racing(importOf(fileOf(source, organization, withReports), name), () -> {
+		});
+		racing.beforeEveryAttempt = this::saveTheAssistantsRoleMeanwhile;
+
+		EntityLockException refused = assertThrows(EntityLockException.class,
+				() -> asAWebRequest(() -> getCommandHandler().execute(racing)));
+
+		assertEquals(3, racing.attempts.get());
+		assertEquals("This item is being updated. Try again in a moment.", refused.getMessage());
+		assertEquals(List.of(), projectsNamedLike(name));
+		assertEquals(0, count("organizations", "name", organization));
+		assertEquals(1, count("usecases", "name", inTheFile.get("usecases").get(0)), "the source's own");
+		assertEquals(1, count("terms", "name", inTheFile.get("terms").get(0)), "the source's own");
+		assertEquals(1, count("annotations", "text", inTheFile.get("annotations").get(0)), "the source's own");
+	}
+
+	/** A restore is an import too, as a step of its own command. Each attempt opens the baseline again. */
+	@Test
+	void aRestoreOfABaselineSucceedsAfterTheAssistantsRoleIsSavedMeanwhile() throws Exception {
+		Project source = createToolLibrary();
+		CreateBaselineCommand take = getProjectCommandFactory().newCreateBaselineCommand();
+		take.setEditedBy(admin);
+		take.setProject(source);
+		take.setName("before the sale");
+		String name = unique("restored tool library");
+		RestoreBaselineCommand restore = getProjectCommandFactory().newRestoreBaselineCommand();
+		restore.setEditedBy(admin);
+		restore.setProject(source);
+		restore.setBaselineId(getCommandHandler().execute(take).getBaseline().getId());
+		restore.setNewName(name);
+		Racing racing = new Racing(restore, this::saveTheAssistantsRoleMeanwhile);
+
+		asAWebRequest(() -> getCommandHandler().execute(racing));
+
+		assertEquals(2, racing.attempts.get());
+		assertEquals(List.of(name), projectsNamedLike(name));
+		assertEquals(contentOf(source.getId()), contentOf(restore.getRestoredProject().getId()));
+	}
+
+	/** #708: a new project is added to the assistant's role too, and then gets the bundled reports. */
+	@Test
+	void aNewProjectIsCreatedAfterTheAssistantsRoleIsSavedMeanwhile() throws Exception {
+		String name = unique("lock-retry new");
+		EditProjectCommand create = getProjectCommandFactory().newEditProjectCommand();
+		create.setEditedBy(admin);
+		create.setName(name);
+		Racing racing = new Racing(create, this::saveTheAssistantsRoleMeanwhile);
+
+		asAWebRequest(() -> getCommandHandler().execute(racing));
+
+		assertEquals(2, racing.attempts.get());
+		assertEquals(List.of(name), projectsNamedLike(name));
+		assertEquals(BuiltinReportGenerators.ALL.size(),
+				contentOf(create.getProject().getId()).get("reports").size());
+	}
+
 	// -------------------------------------------------------------------------
+
+	/** A project with something in the first, the last and the middle parts of its file. */
+	private Project createToolLibrary() throws Exception {
+		Project project = createProject("tool library");
+		UseCase useCase = createUseCase(project, "Borrow a drill");
+		getCommandHandler().execute(editTerm(project, null, unique("deposit")));
+		addIssueWithPosition(project, useCase, unique("How long is a loan?"), unique("Two weeks"));
+		contentOf(project.getId()).forEach((table, names) -> assertFalse(names.isEmpty(), "nothing in " + table));
+		return getProjectRepository().findProjectByName(project.getName());
+	}
+
+	/** The project's export, with an organization that doesn't exist yet. */
+	private String fileOf(Project project, String organization, boolean withReports) throws Exception {
+		ByteArrayOutputStream file = new ByteArrayOutputStream();
+		ExportProjectCommand export = getProjectCommandFactory().newExportProjectCommand();
+		export.setProject(project);
+		export.setOutputStream(file);
+		getCommandHandler().execute(export);
+		String xml = file.toString(StandardCharsets.UTF_8)
+				.replace(project.getOrganization().getName(), organization);
+		return withReports ? xml : xml.replaceAll("(?s)<reports>.*</reports>", "");
+	}
+
+	private ImportProjectCommand importOf(String file, String name) {
+		ImportProjectCommand command = getProjectCommandFactory().newImportProjectCommand();
+		command.setEditedBy(admin);
+		command.setName(name);
+		command.setAnalysisEnabled(false);
+		command.setInputStream(new ByteArrayInputStream(file.getBytes(StandardCharsets.UTF_8)));
+		return command;
+	}
+
+	/** The command's transaction has read the role when another one changes it and commits. */
+	private void saveTheAssistantsRoleMeanwhile() throws Exception {
+		getUserRepository().findUserByUsername(User.ASSISTANT_USERNAME).getRoleForType(ProjectUserRole.class);
+		onAnotherConnection(() -> bumpVersion("user_roles", assistantsRoleId()));
+	}
+
+	private Long assistantsRoleId() {
+		return jdbc.queryForObject("SELECT r.id FROM user_roles r JOIN users u ON u.id = r.user_id"
+				+ " WHERE u.username = ? AND r.role_type = ?", Long.class, User.ASSISTANT_USERNAME,
+				ProjectUserRole.class.getName());
+	}
+
+	private static void assertLostTheRaceForTheAssistantsRole(CapturedOutput output) {
+		assertTrue(output.getOut().lines().anyMatch(line -> line.contains("lost a race with another transaction")
+				&& line.contains("StaleObjectStateException") && line.contains(ProjectUserRole.class.getName())
+				&& line.contains("retrying attempt: 1")), "the first attempt failed on the role's version");
+	}
+
+	/** What a project holds, by table. */
+	private Map<String, List<String>> contentOf(Long projectId) {
+		Map<String, List<String>> content = new LinkedHashMap<>();
+		for (String table : List.of("actors", "scenarios", "terms", "reports", "usecases")) {
+			content.put(table, jdbc.queryForList("SELECT name FROM " + table
+					+ " WHERE projectordomain_id = ? ORDER BY name", String.class, projectId));
+		}
+		content.put("annotations", jdbc.queryForList(
+				"SELECT text FROM annotations WHERE grouping_object_id = ? ORDER BY text", String.class,
+				projectId));
+		content.put("positions", jdbc.queryForList("SELECT p.text FROM positions p"
+				+ " JOIN position_issue pi ON pi.position_id = p.id JOIN annotations a ON a.id = pi.issue_id"
+				+ " WHERE a.grouping_object_id = ? ORDER BY p.text", String.class, projectId));
+		return content;
+	}
+
+	private List<String> projectsNamedLike(String name) {
+		return jdbc.queryForList("SELECT name FROM pods WHERE name LIKE ?", String.class, name + "%");
+	}
+
+	private int count(String table, String column, String value) {
+		return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE " + column + " = ?",
+				Integer.class, value);
+	}
 
 	/**
 	 * Runs a command in the handler chain's transaction, with something else happening between the

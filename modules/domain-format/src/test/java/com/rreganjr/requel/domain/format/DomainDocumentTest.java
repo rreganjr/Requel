@@ -118,6 +118,22 @@ class DomainDocumentTest {
 		assertThat(DomainFileChecker.check(document.toXml()).problems()).isEmpty();
 	}
 
+	/** #720: the first of a use case's scenarios is its main one. */
+	@Test
+	void aUseCasesOtherScenariosAreReadAndWrittenAfterItsMainOne() {
+		DomainDocument document = parse(xml().replace("            <name>Sign in</name>\n",
+				"            <additionalScenarios><scenarioRef>sc-key</scenarioRef></additionalScenarios>\n"
+						+ "            <name>Sign in</name>\n")
+				.replace("        <scenario id=\"sc-sign-in\"", "        <scenario id=\"sc-key\" scenarioType=\"Alternative\""
+						+ " revision=\"1\"><name>Sign in with a key</name></scenario>\n        <scenario id=\"sc-sign-in\""));
+		DomainContent content = document.content();
+		assertThat(item(content, "uc-sign-in").scenarios()).containsExactly("sc-sign-in", "sc-key");
+
+		document.apply(edit(content, "uc-sign-in", useCase -> named(useCase, "Sign in to the shop")));
+		assertThat(item(document.content(), "uc-sign-in").scenarios()).containsExactly("sc-sign-in", "sc-key");
+		assertThat(DomainFileChecker.check(document.toXml()).problems()).isEmpty();
+	}
+
 	@Test
 	void newThingsGoInTheirPlaceAndTheFileIsValid() {
 		DomainDocument document = DomainDocument.create("small", 1, "Small");

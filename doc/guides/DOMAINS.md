@@ -82,7 +82,7 @@ By type:
 | `<story>` | `storyType="Success"` or `"Exception"`. `<actors><actorRef>ID</actorRef></actors>` lists its actors (before `<name>`). |
 | `<step>` | A step, in `<scenarios>`, with `scenarioType="Primary"` (or `PreCondition`, `Optional`, `Alternative`, `Exception`). It is only used through a scenario. |
 | `<scenario>` | A scenario: `<name>`, then `<steps>` with a `<stepRef>ID</stepRef>` per step, in order. |
-| `<usecase>` | A use case: `<text>`, `<name>`, then `<primaryActorRef>ID</primaryActorRef>` (required) and `<scenarioRef>ID</scenarioRef>`. |
+| `<usecase>` | A use case: `<text>`, `<name>`, then `<primaryActorRef>ID</primaryActorRef>` (required) and `<scenarioRef>ID</scenarioRef>`, its main scenario. Its other scenarios, such as an alternative or an exception, go in `<additionalScenarios><scenarioRef>ID</scenarioRef></additionalScenarios>`, before `<name>`. A project gets the use case with all of them. (#720) |
 | `<nonuser-stakeholder>` | Someone with an interest in the project who has no account. Unlike the others, `<name>` (required) comes before `<text>`. `<goals><goalRef>ID</goalRef></goals>`, before the name, links it to goals. Adding one never creates a user or grants a permission; a domain can't hold a user. No two share a name. |
 | `<solutionElement>` | A part of the solution. `kind` is `SYSTEM`, `CONTAINER` (in a system), `COMPONENT` (in a container) or `MODULE` (in a component or a module); what is in an element is written inside it, after its `<name>` and `<technology>`. `external="true"` marks a system someone else runs. No two elements in the same place share a name. |
 | `<relationship>` | An arrow: `from` and `to` are the ids of an actor or solution element each, not two actors, and not an element and one inside it. `<text>` says what it does ("Sends the payment to"), `<technology>` how, and `<useCases><useCaseRef>ID</useCaseRef></useCases>` which use cases it realizes: a use case the project doesn't have when the relationship is added is left out. It has no name, and there is one per direction. One that no answer adds needs both its ends to be in no answer either. |
@@ -163,7 +163,7 @@ It raises no follow-on questions, but an option can raise it as one.
 |---|---|
 | `id` attribute (optional) | Names the option across versions: unique in the file, and not an entity's id. A question raised from version 1 can still be answered after version 2 loads when an option there has the same `id` (#515). Without one, the option is named by its place in the file, and a later version must keep that place and the question's and the option's text. Give options ids. |
 | `<text>` | The answer. |
-| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario, term, stakeholder, solution element or relationship. Not a step: add its scenario, which brings its steps. A solution element brings the ones it sits in, but not the ones inside it: list those too. A relationship brings neither end: list any end the project won't already have. List a use case's scenario with it: the use case brings its scenario when it is copied, but a scenario no option lists is in the base set. |
+| `<adds>` (optional) | A `<ref id="ID"/>` for each entity the answer adds: a goal, actor, story, use case, scenario, term, stakeholder, solution element or relationship. Not a step: add its scenario, which brings its steps. A solution element brings the ones it sits in, but not the ones inside it: list those too. A relationship brings neither end: list any end the project won't already have. List a use case's scenarios with it, the other ones too: the use case brings its scenarios when it is copied, but a scenario no option lists is in the base set. And a scenario that another option lists still comes with the use case, whether or not that option is chosen. |
 | `<question>` (any number) | The follow-on questions this answer raises, written here, inside it. |
 
 Because a follow-on question is written inside the option that raises it, the questions form a
@@ -330,6 +330,7 @@ applies, without a server, and prints `FILE:LINE: message` for each problem (exi
 | A ref to a step | `the option "…" adds the step 'ID'; add its scenario instead` |
 | A ref to an option's `id` | `the option "…" adds the option 'ID'` |
 | A use case with no primary actor | `the use case 'ID' has no primaryActorRef` |
+| A use case with a scenario, its main one or another, that the file doesn't have or that is something else | `the use case 'ID' lists the scenario 'ID', which no scenario in the file has`, `… lists the goal 'ID' as a scenario` (at the `scenarioRef`) |
 | A step with a named actor that its use case doesn't have | `the step 'ID' names the actor 'ID', which the use case 'ID' … neither has as its primary actor nor lists in its actors` (at the step's `actorRef`). A step whose `actorRole` is `NAMED` must name the primary actor or one of the `<actors>` of every use case that reaches its scenario; otherwise a project started from the domain gets an "actor … is not associated to the use case" issue on the step. (#609) |
 | A question with neither options nor `<openText>` | `the question "…" has no options` |
 | An open-text question with no `id` | `the open-text question "…" has no id` |
@@ -350,14 +351,20 @@ options, it isn't raised again.
 Choosing an option resolves the issue and:
 
 1. **Copies the option's bundle into the project.** This includes what each entity needs: a use
-   case's primary actor and scenario, a scenario's steps, a story's primary actor, and the elements a
+   case's primary actor and scenarios, a scenario's steps, a story's primary actor, and the elements a
    solution element sits in. A relationship's ends must be in the bundle or already in the project;
    if one isn't, the whole answer is refused with its name, and nothing changes.
 2. **Matches by name.** An entity whose name the project already has (of the same type) is linked,
    not copied, and its gaps are filled. Filling only adds: a blank description, an actor's kind when
-   nobody has set one, the actors, goals and stories it lacks, goal relations between goals the
-   project has, the domain's steps for a scenario that has none, and the domain entity's tags.
+   nobody has set one, the actors, goals and stories it lacks (not for an item that only comes along,
+   see 3), goal relations between goals the project has, the domain's steps for a scenario that has
+   none, and the domain entity's tags.
    Nothing is overwritten, reordered or removed, and a use case's primary actor never changes.
+   A use case gets the domain's scenarios it lacks as other scenarios, and keeps its own and its main
+   one. Two goals that have a relation, from the one to the other, keep it, whatever type the domain
+   gives it. (#720)
+   An item that was renamed in the project is no longer matched, and arrives again under the domain's
+   name: a use case whose scenario was renamed then has both.
    A scenario that already has other steps keeps them (other means a different name, role or
    named actor, or a different order). Instead the project gets an issue on that scenario: "The
    <domain> domain's version N has different steps for this scenario.", with the answers **Use
@@ -369,14 +376,24 @@ Choosing an option resolves the issue and:
    account. A relationship has no name, and a project has one per direction, so it is matched by its two
    ends: one that goes the same way is the match whatever its text says, and it keeps that text. Their
    gaps are a blank description or technology, and use cases the relationship doesn't list. (#645)
-3. **Keeps tags.** A goal tagged `constraint` in the domain is tagged `constraint` in the project.
-4. **Records the source.** Each entity it creates records the domain as its source (provenance
+3. **Links both ways.** An item that the option adds reaches the items that list it in the domain,
+   whichever came first. A goal is added to each stakeholder, actor, story and use case that the project
+   has and that lists it, whether that came with this answer, with an earlier one or with the base set.
+   Actors, stories and a story's scenarios work the same way. What the project doesn't have yet is linked
+   when it arrives. An item that only comes along, such as a use case's primary actor, and that the
+   project had already, gets no links of its own from this. So an actor you made by hand gets its goals
+   when you choose the answer that adds it, or with the domain's next version. A scenario is left off a story or a use case
+   that was there before when you have no `Edit` on stories or on use cases, and nothing tells you
+   so. (#720)
+4. **Keeps tags.** A goal tagged `constraint` in the domain is tagged `constraint` in the project.
+5. **Records the source.** Each entity it creates records the domain as its source (provenance
    system `requel-domain`, the domain's key, and the fragment `<version>/<option id or place>`).
    A linked entity records none: it was the project's.
-5. **Raises the option's follow-on questions** as new issues.
+6. **Raises the option's follow-on questions** as new issues.
 
-Choosing the same option again changes nothing. It needs `Edit` on each kind of entity the option
-adds, as well as on annotations, and without it nothing changes.
+Choosing the same option again adds no item that the project still has. It fills gaps and makes the links
+that are missing, also one that somebody took out of an item the option adds (#720). Choosing an option
+needs `Edit` on each kind of entity it adds, as well as on annotations, and without it nothing changes.
 
 ### In writing
 
@@ -427,8 +444,17 @@ of one of the domain's is checked too, since the answers the project chose aren'
 one whose steps changed gets the "different steps" issue above. That is how a project on the Web
 Application domain's version 1 gets version 2's steps with actor roles. In the same way, every actor
 the project has with the name of one of the domain's gets the domain's kind if nobody has set one, so
-version 4 makes an existing Payment Provider a system (#611). It needs `Edit` on annotations and on each
-kind of entity the base set adds.
+version 4 makes an existing Payment Provider a system (#611). And what the project has is linked as the
+later version links it, answers' items included: a goal to the stakeholder that now lists it, a scenario
+to its use case. That adds no item (#720).
+
+- **A link you took out comes back** if the later version still has it. Nothing records that it was taken
+  out.
+- **A link you have no `Edit` for is left out,** and the result doesn't say so. Adding the same version
+  again doesn't make it. The domain's next version does, or choosing the answer again, when somebody who
+  may make the link does it.
+
+Adding a domain needs `Edit` on annotations and on each kind of entity the base set adds.
 
 The project's domains are part of its XML export (`<appliedDomains>`). A project imported into a
 server that doesn't have one of its domains keeps the record and shows the domain as not loaded;
@@ -499,4 +525,5 @@ are the app's own. The gateway doesn't offer them to the CLI or MCP clients: tho
 
 Anyone signed in can list and read domains: Domains in the sidebar, `GET /api/domains` and
 `/api/domains/{key}`, `requel domains` and `requel domain show KEY`, and the MCP tools
-`listDomains` and `getDomain`. No project read or command returns a domain or its entities.
+`listDomains` and `getDomain`. For a use case they list its scenarios, the main one first (#720). No
+project read or command returns a domain or its entities.

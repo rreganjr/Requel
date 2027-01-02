@@ -469,6 +469,23 @@ class ImportCommandTest {
 		assertThat(captured(show::call, ExitCode.SUCCESS)[0]).contains("\"warnings\" : [");
 	}
 
+	@Test
+	void showSaysWhenAnUpdateLeavesAUseCasesSteps() throws Exception {
+		ImportCandidateDto useCase = new ImportCandidateDto(3L, 1, "UseCase", "Borrow a tool", Map.of(),
+				null, "UseCase:borrow a tool", "borrow", true, 43L, "Borrow a tool", "old", "PENDING", null,
+				null, null, null, false).withMatched(Map.of("steps", List.of()), true,
+						null);
+		QueryGateway queries = mock(QueryGateway.class);
+		when(queries.getImportSession("Demo", 7L)).thenReturn(session("READY", List.of(useCase)));
+		ImportCommand.Show show = new ImportCommand.Show();
+		show.parent = command(request -> null, queries);
+		show.project = "Demo";
+		show.session = 7L;
+
+		assertThat(captured(show::call, ExitCode.SUCCESS)[0])
+				.contains("\"Borrow a tool\"  (updates UseCase 43, keeping its steps)");
+	}
+
 	/** #619: an import applied in part in the web app says how many are done; others read as before. */
 	@Test
 	void theSummaryCountsAppliedCandidatesOnlyWhenThereAreSome() {

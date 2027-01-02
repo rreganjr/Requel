@@ -36,6 +36,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -64,6 +65,7 @@ import com.rreganjr.requel.project.DocumentImportSession;
 import com.rreganjr.requel.project.DocumentImportStatus;
 import com.rreganjr.requel.project.DocumentImportStore;
 import com.rreganjr.requel.project.DocumentImportTarget;
+import com.rreganjr.requel.project.EntitySourceLink;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.ImportCandidateDecision;
 import com.rreganjr.requel.project.ImportMode;
@@ -74,8 +76,12 @@ import com.rreganjr.requel.project.SolutionElementKind;
 import com.rreganjr.requel.project.ExternalSource;
 import com.rreganjr.requel.project.ProjectRepository;
 import com.rreganjr.requel.project.ProvenanceStore;
+import com.rreganjr.requel.project.SourceLinkRelation;
+import com.rreganjr.requel.project.SourceLinks;
 import com.rreganjr.requel.project.TextEntity;
+import com.rreganjr.requel.project.UseCase;
 import com.rreganjr.requel.project.impl.ProvenanceEntityTypes;
+import com.rreganjr.requel.project.impl.command.UpsertFromSourceCommandImpl;
 import com.rreganjr.requel.service.api.dto.ApplyDocumentImportResultDto;
 import com.rreganjr.requel.service.api.dto.ImportAvailabilityDto;
 import com.rreganjr.requel.service.api.dto.ImportCandidateDto;
@@ -92,7 +98,8 @@ import com.rreganjr.requel.service.stream.StreamEventPublisher;
  * provider extracts candidate requirements in the background ({@link DocumentImportExtraction});
  * the user accepts, edits or rejects each; applying runs the accepted ones through
  * {@code UpsertFromSource}, so each entity is linked to the document and a re-import updates
- * rather than duplicates.
+ * rather than duplicates. #718: one that matches an item the document hasn't given the project yet
+ * links that item first, in the same transaction.
  */
 @Service
 public class DocumentImportService {
@@ -130,6 +137,13 @@ public class DocumentImportService {
 	/** Apply outcomes besides UpsertFromSource's statuses. */
 	public static final String REFUSED = "REFUSED";
 	public static final String FAILED = "FAILED";
+
+	/** #718: what the review says when an update replaces a use case's steps. */
+	private static final String STEPS_REPLACED = "The proposed steps replace the current ones.";
+	/** #718: what the review says when the steps are shown and nothing would be written. */
+	private static final String STEPS_CONFLICT = "This use case or its steps were changed since the"
+			+ " last import of this document, so nothing is replaced. If the document has a new"
+			+ " wording, an issue gets it.";
 
 	private static final Set<String> DONE = Set.of("CREATED", "UPDATED", "UNCHANGED");
 	private static final Set<String> LEFT_TO_RESOLVE = Set.of("CONFLICT", "AMBIGUOUS");
@@ -483,21 +497,37 @@ public class DocumentImportService {
 
 	// ---- apply ---------------------------------------------------------------------------------
 
-	/** A candidate as the apply needs it, read before the persistence context is cleared. */
 	/**
+	 * A candidate as the apply needs it, read before the persistence context is cleared.
+	 *
 	 * @param payload what is applied: the reviewer's edit, else what was proposed
 	 * @param proposed what the model proposed: a #587 candidate's reason, sources and inventions
+	 * @param matchedEntityId #718: the item the review compared it with, or null
 	 */
 	private record Pending(Long id, String entityType, Map<String, Object> payload,
-			String fragment, String fragmentText, Map<String, Object> proposed) {
+			String fragment, String fragmentText, Map<String, Object> proposed,
+			Long matchedEntityId) {
+	}
+
+	/**
+	 * #718: the item that applying a candidate updates.
+	 *
+	 * @param linked whether it came from this part of the source
+	 * @param shown whether the review compared the candidate with it
+	 */
+	private record Target(ProjectOrDomainEntity item, boolean linked, boolean shown) {
 	}
 
 	/** One candidate's outcome. */
 	private record Outcome(String status, String message, Long entityId) {
 	}
 
-	/** #619: a story or use case an earlier apply of the session created or updated. */
-	private record Earlier(Pending candidate, String status, Long entityId) {
+	/**
+	 * #619: a story or use case an earlier apply of the session created or updated.
+	 *
+	 * @param stepsKept #718: what it said about the steps it left alone, or null
+	 */
+	private record Earlier(Pending candidate, String status, Long entityId, String stepsKept) {
 	}
 
 	/**
@@ -516,22 +546,20 @@ public class DocumentImportService {
 		String title = session.getSourceTitle();
 		String locator = session.getFileName() != null ? session.getFileName() : title;
 		String version = sourceVersion(session.getText());
-		String system = switch (session.getMode()) {
-			case PROPOSE -> IDEA_SOURCE_SYSTEM;
-			case MODEL -> MODEL_SOURCE_SYSTEM;
-			default -> SOURCE_SYSTEM;
-		};
+		String system = systemOf(session);
 		List<Pending> pending = new ArrayList<>();
 		List<Earlier> earlier = new ArrayList<>();
 		for (DocumentImportCandidate c : session.getCandidates()) {
 			Pending candidate = new Pending(c.getId(), c.getEntityType(), payloadOf(c),
-					c.getFragment(), c.getFragmentText(), payloadMap(c.getPayloadJson()));
+					c.getFragment(), c.getFragmentText(), payloadMap(c.getPayloadJson()),
+					c.getMatchedEntityId());
 			if (c.getDecision() == ImportCandidateDecision.ACCEPTED && !isDone(c)) {
 				pending.add(candidate);
 			} else if (keepRemaining && c.getAppliedEntityId() != null
 					&& Set.of("Story", "UseCase").contains(c.getEntityType())
 					&& Set.of("CREATED", "UPDATED").contains(c.getApplyStatus())) {
-				earlier.add(new Earlier(candidate, c.getApplyStatus(), c.getAppliedEntityId()));
+				earlier.add(new Earlier(candidate, c.getApplyStatus(), c.getAppliedEntityId(),
+						StepsKept.outcomeIn(c.getApplyMessage())));
 			}
 		}
 		// #587: systems before their containers, and both before the relationships between them
@@ -562,7 +590,8 @@ public class DocumentImportService {
 					&& ("Story".equals(p.entityType) || "UseCase".equals(p.entityType))) {
 				String problems = link(projectName, p, outcome.entityId);
 				if (problems != null) {
-					outcomes.put(p.id, new Outcome(outcome.status, problems, outcome.entityId));
+					outcomes.put(p.id, new Outcome(outcome.status, join(outcome.message, problems),
+							outcome.entityId));
 				}
 			}
 		}
@@ -597,10 +626,12 @@ public class DocumentImportService {
 				continue;
 			}
 			String problems = link(projectName, new Pending(c.id, c.entityType, now, c.fragment,
-					c.fragmentText, c.proposed), e.entityId);
-			relinked.put(c.id, new Outcome(e.status, problems != null ? problems
-					: perCandidate.execute(status -> notInProject(
-							projectRepository.findProjectByName(projectName), c.payload)), e.entityId));
+					c.fragmentText, c.proposed, c.matchedEntityId), e.entityId);
+			if (problems == null) {
+				problems = perCandidate.execute(status -> notInProject(
+						projectRepository.findProjectByName(projectName), c.payload));
+			}
+			relinked.put(c.id, new Outcome(e.status, join(e.stepsKept, problems), e.entityId));
 		}
 		return relinked;
 	}
@@ -656,9 +687,10 @@ public class DocumentImportService {
 						&& LEFT_TO_RESOLVE.contains(c.getApplyStatus()));
 		List<ImportCandidateDto> applied = new ArrayList<>();
 		String text = squash(session.getText());
+		ExternalSource source = sourceOf(current, systemOf(session), session.getSourceTitle());
 		for (DocumentImportCandidate c : session.getCandidates()) {
 			if (outcomes.containsKey(c.getId())) {
-				applied.add(candidateDto(current, c, text));
+				applied.add(candidateDto(current, c, text, source));
 			}
 		}
 		if (keep) {
@@ -694,11 +726,12 @@ public class DocumentImportService {
 	/** #619: the pending candidates that would change something (#614 leaves out the others). */
 	private int toReview(Project project, DocumentImportSession session) {
 		String text = squash(session.getText());
+		ExternalSource source = sourceOf(project, systemOf(session), session.getSourceTitle());
 		java.util.function.BiPredicate<DocumentImportCandidate, ImportCandidateDto> same =
-				sameAsBefore(project, session);
+				sameAsBefore(source);
 		return (int) session.getCandidates().stream()
 				.filter(c -> c.getDecision() == ImportCandidateDecision.PENDING && !isDone(c))
-				.filter(c -> !same.test(c, candidateDto(project, c, text))).count();
+				.filter(c -> !same.test(c, candidateDto(project, c, text, source))).count();
 	}
 
 	private static int count(Map<Long, Outcome> outcomes, String status) {
@@ -707,22 +740,23 @@ public class DocumentImportService {
 
 	private Outcome upsert(String projectName, String system, String title, String locator,
 			String version, Pending p) {
+		if (!isModel(p.entityType)) {
+			return inOneTransaction(p, () -> upsertRequirement(projectName, system, title, locator,
+					version, p));
+		}
 		Map<String, Object> input;
 		List<String> notCited = new ArrayList<>();
-		if (isModel(p.entityType)) {
-			// #587: ends, parents and use cases are named; find them now the earlier ones exist
-			try {
-				input = perCandidate.execute(status -> modelInput(
-						projectRepository.findProjectByName(projectName), p, notCited));
-			} catch (IllegalArgumentException e) {
-				return new Outcome(FAILED, e.getMessage(), null);
-			}
-		} else {
-			input = editInput(p.entityType, p.payload);
+		// #587: ends, parents and use cases are named; find them now the earlier ones exist
+		try {
+			input = perCandidate.execute(status -> modelInput(
+					projectRepository.findProjectByName(projectName), p, notCited));
+		} catch (IllegalArgumentException e) {
+			return new Outcome(FAILED, e.getMessage(), null);
 		}
-		Outcome outcome = upsert(projectName, system, title, locator, version, p, input);
-		if (isModel(p.entityType) && FAILED.equals(outcome.status)) {
-			Outcome adopted = adopt(projectName, system, title, locator, p);
+		Outcome outcome = inOneTransaction(p, () -> upsertFromSource(projectName, system, title,
+				locator, version, p, input, null));
+		if (FAILED.equals(outcome.status)) {
+			Outcome adopted = adopt(projectName, system, title, locator, version, p);
 			if (adopted != null) {
 				return adopted;
 			}
@@ -734,8 +768,191 @@ public class DocumentImportService {
 		return outcome;
 	}
 
-	private Outcome upsert(String projectName, String system, String title, String locator,
-			String version, Pending p, Map<String, Object> input) {
+	/**
+	 * Runs what one candidate needs in one transaction, so a refusal or a failure undoes all of it,
+	 * and turns either into an outcome.
+	 */
+	private Outcome inOneTransaction(Pending p, Supplier<Outcome> work) {
+		try {
+			return perCandidate.execute(status -> work.get());
+		} catch (RuntimeException e) {
+			Throwable cause = rootOf(e);
+			if (cause instanceof AuthorizationException) {
+				return new Outcome(REFUSED, cause.getMessage(), null);
+			}
+			log.debug("Import candidate {} failed: {}", p.id, cause.toString());
+			return new Outcome(FAILED, cause.getMessage() == null ? cause.toString()
+					: cause.getMessage(), null);
+		}
+	}
+
+	/**
+	 * #718: creates a candidate's item, or updates the one it matches. A matched item that this part
+	 * of the source didn't give the project is linked to it first: {@code UpsertFromSource} updates
+	 * only what came from the source. The link carries the item as it is now and no passage, which
+	 * reads as not edited and as changed, so what follows is an update.
+	 */
+	private Outcome upsertRequirement(String projectName, String system, String title,
+			String locator, String version, Pending p) {
+		Project project = projectRepository.findProjectByName(projectName);
+		ExternalSource source = sourceOf(project, system, title);
+		Target target = targetOf(project, source, p);
+		if (target == null) {
+			return upsertFromSource(projectName, system, title, locator, version, p,
+					editInput(p.entityType, p.payload, false, false), null);
+		}
+		ProjectOrDomainEntity item = target.item;
+		Long itemId = item.getId();
+		// steps the review didn't show aren't replaced either
+		StepsKept kept = target.shown ? keepsSteps(source, p.fragment, item, p.payload)
+				: MatchedItem.hasSteps(item) ? StepsKept.NOT_SHOWN : null;
+		Map<String, Object> current = MatchedItem.payload(item);
+		String stepsKept = kept != null && MatchedItem.changesSteps(p.payload, current)
+				? kept.outcome() : null;
+		if (!target.linked) {
+			boolean changes = MatchedItem.changes(p.payload, item.getName(), textOf(item), current,
+					kept != null);
+			linkToSource(project, source, system, title, locator, version, p, itemId,
+					changes ? null : passageOf(p));
+			if (!changes) {
+				String linked = "Already in the project with the same content, so it was linked and"
+						+ " left as it is.";
+				return new Outcome("UNCHANGED", join(linked, stepsKept), itemId);
+			}
+		}
+		Outcome outcome = upsertFromSource(projectName, system, title, locator, version, p,
+				editInput(p.entityType, p.payload, true, kept != null), itemId);
+		return "UPDATED".equals(outcome.status)
+				? new Outcome(outcome.status, stepsKept, outcome.entityId) : outcome;
+	}
+
+	/**
+	 * #718: the item the review compared the candidate with, if it is still there, else the one item
+	 * this part of the source gave the project before. Null when the candidate creates one, or when
+	 * several came from it, which {@code UpsertFromSource} reports.
+	 */
+	private Target targetOf(Project project, ExternalSource source, Pending p) {
+		Class<? extends ProjectOrDomainEntity> type = ProvenanceEntityTypes.require(p.entityType);
+		ProjectOrDomainEntity matched = ProvenanceEntityTypes.load(projectRepository, project, type,
+				p.matchedEntityId).orElse(null);
+		if (matched != null) {
+			return new Target(matched,
+					linkTo(source, p.fragment, p.entityType, matched.getId()) != null, true);
+		}
+		List<ProjectOrDomainEntity> linked = linksFrom(source, p.fragment, p.entityType).stream()
+				.map(l -> ProvenanceEntityTypes.load(projectRepository, project, type,
+						l.getTargetId()))
+				.flatMap(Optional::stream).toList();
+		return linked.size() == 1 ? new Target(linked.get(0), true, false) : null;
+	}
+
+	/**
+	 * #718: why an update leaves a use case's steps as they are, or null when it doesn't. Replacing
+	 * them deletes the ones that are gone from the list, with what is on them, so only the steps that
+	 * came from this part of the source are replaced, and only when nothing else is lost with them.
+	 * Null also for steps from this source that were edited since: {@code UpsertFromSource} finds
+	 * that conflict, and then writes nothing.
+	 */
+	private StepsKept keepsSteps(ExternalSource source, String fragment, ProjectOrDomainEntity item,
+			Map<String, Object> proposed) {
+		if (!MatchedItem.hasSteps(item)) {
+			return null;
+		}
+		UseCase useCase = (UseCase) item;
+		if (linkTo(source, fragment, "UseCase", item.getId()) == null
+				|| linkTo(source, primary(fragment), "Scenario", useCase.getScenario().getId()) == null) {
+			return StepsKept.NOT_FROM_SOURCE;
+		}
+		return areStepsEdited(source, fragment, useCase) ? null : MatchedItem.keeps(useCase, proposed);
+	}
+
+	/** What the review says happens to the steps, when there are both current and proposed ones. */
+	private String stepsNote(ExternalSource source, String fragment, ProjectOrDomainEntity item,
+			Map<String, Object> proposed, StepsKept kept) {
+		if (!MatchedItem.hasSteps(item) || MatchedItem.steps(proposed).isEmpty()) {
+			return null;
+		}
+		// an edited use case is a conflict whatever its steps are, so nothing else is updated either
+		if (SourceLinks.isEditedSinceIngest(linkTo(source, fragment, "UseCase", item.getId()), item)) {
+			return STEPS_CONFLICT;
+		}
+		if (kept != null) {
+			return kept.note();
+		}
+		return areStepsEdited(source, fragment, (UseCase) item) ? STEPS_CONFLICT : STEPS_REPLACED;
+	}
+
+	private boolean areStepsEdited(ExternalSource source, String fragment, UseCase useCase) {
+		return SourceLinks.isPrimaryScenarioEdited(linksFrom(source, primary(fragment), "Scenario"),
+				useCase.getScenario());
+	}
+
+	/** The part of a source that a use case's primary scenario comes from. */
+	private static String primary(String fragment) {
+		return fragment + UpsertFromSourceCommandImpl.PRIMARY_SCENARIO_FRAGMENT;
+	}
+
+	/** The link between an item and the part of a source it came from, or null. */
+	private EntitySourceLink linkTo(ExternalSource source, String fragment, String entityType,
+			Long id) {
+		return linksFrom(source, fragment, entityType).stream()
+				.filter(l -> id.equals(l.getTargetId())).findFirst().orElse(null);
+	}
+
+	/** The links to the items of a type that a part of a source gave the project. */
+	private List<EntitySourceLink> linksFrom(ExternalSource source, String fragment,
+			String entityType) {
+		return source == null ? List.of() : provenanceStore.linksForFragment(source.getId(),
+				SourceLinkRelation.DERIVED_FROM, fragment, entityType);
+	}
+
+	/** The project's source named {@code title}, or null when nothing was linked to it yet. */
+	private ExternalSource sourceOf(Project project, String system, String title) {
+		return provenanceStore == null || title == null ? null
+				: provenanceStore.findSource(project.getId(), system, title).orElse(null);
+	}
+
+	/**
+	 * Links an item the project already has to a part of this import's source, recording the source
+	 * first. A source that is there keeps its locator and title, which are the project's.
+	 *
+	 * @param source the project's source, or null when this import is the first from it
+	 * @param passage what the item agrees with, or null when it is still to be updated from it
+	 */
+	private void linkToSource(Project project, ExternalSource source, String system, String title,
+			String locator, String version, Pending p, Long itemId, String passage) {
+		Map<String, Object> record = new LinkedHashMap<>();
+		record.put("projectName", project.getName());
+		record.put("system", system);
+		record.put("externalId", title);
+		record.put("contentHash", version);
+		if (source == null) {
+			record.put("locatorType", "PATH");
+			record.put("locator", locator);
+			record.put("title", title);
+		}
+		runUnchecked("RecordSource", record);
+		Map<String, Object> link = new LinkedHashMap<>();
+		link.put("projectName", project.getName());
+		link.put("entityType", p.entityType);
+		link.put("entityId", itemId);
+		link.put("system", system);
+		link.put("externalId", title);
+		link.put("fragment", p.fragment);
+		link.put("fragmentText", passage);
+		link.put("relation", "DERIVED_FROM");
+		runUnchecked("LinkSource", link);
+	}
+
+	/** What a change in the source is detected against: the passage, or the payload without one. */
+	private String passageOf(Pending p) {
+		return p.fragmentText != null && !p.fragmentText.isBlank() ? p.fragmentText
+				: json(p.payload);
+	}
+
+	/** @param itemId the item to update, which must be linked already; null finds it or creates one */
+	private Outcome upsertFromSource(String projectName, String system, String title,
+			String locator, String version, Pending p, Map<String, Object> input, Long itemId) {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("projectName", projectName);
 		request.put("command", EDIT_COMMANDS.get(p.entityType));
@@ -747,35 +964,19 @@ public class DocumentImportService {
 		request.put("title", title);
 		request.put("sourceVersion", version);
 		request.put("fragment", p.fragment);
-		request.put("fragmentText", p.fragmentText != null && !p.fragmentText.isBlank()
-				? p.fragmentText : json(p.payload));
-		try {
-			UpsertFromSourceResultDto result = perCandidate.execute(status -> {
-				try {
-					return (UpsertFromSourceResultDto) run("UpsertFromSource", request);
-				} catch (RuntimeException e) {
-					throw e;
-				} catch (Exception e) {
-					throw new CheckedFailure(e);
-				}
-			});
-			String message = switch (result.status()) {
-				case "CONFLICT" -> "Edited in Requel since it was imported; see issue "
-						+ result.issueId() + ".";
-				case "AMBIGUOUS" -> "More than one entity came from this part of the document: "
-						+ result.candidates() + ".";
-				default -> null;
-			};
-			return new Outcome(result.status(), message, result.entityId());
-		} catch (RuntimeException e) {
-			Throwable cause = rootOf(e);
-			if (cause instanceof AuthorizationException) {
-				return new Outcome(REFUSED, cause.getMessage(), null);
-			}
-			log.debug("Import candidate {} failed: {}", p.id, cause.toString());
-			return new Outcome(FAILED, cause.getMessage() == null ? cause.toString()
-					: cause.getMessage(), null);
-		}
+		request.put("fragmentText", passageOf(p));
+		request.put("entityId", itemId);
+		UpsertFromSourceResultDto result =
+				(UpsertFromSourceResultDto) runUnchecked("UpsertFromSource", request);
+		String message = switch (result.status()) {
+			// in Requel, or by the import of another document (#718)
+			case "CONFLICT" -> "Changed since the last import of this document; see issue "
+					+ result.issueId() + ".";
+			case "AMBIGUOUS" -> "More than one entity came from this part of the document: "
+					+ result.candidates() + ".";
+			default -> null;
+		};
+		return new Outcome(result.status(), message, result.entityId());
 	}
 
 	// ---- #587: a proposed model ---------------------------------------------------------------
@@ -871,45 +1072,22 @@ public class DocumentImportService {
 	 * @return the outcome, or null when there is no such entity to link
 	 */
 	private Outcome adopt(String projectName, String system, String title, String locator,
-			Pending p) {
+			String version, Pending p) {
 		Long existing = perCandidate.execute(status -> {
-			Project project = projectRepository.findProjectByName(projectName);
-			ProjectOrDomainEntity match = byName(project, p.entityType,
-					string(p.payload.get("name")));
+			ProjectOrDomainEntity match = byName(projectRepository.findProjectByName(projectName),
+					p.entityType, string(p.payload.get("name")));
 			return match == null ? null : match.getId();
 		});
 		if (existing == null) {
 			return null;
 		}
-		try {
-			perCandidate.executeWithoutResult(status -> {
-				Map<String, Object> source = new LinkedHashMap<>();
-				source.put("projectName", projectName);
-				source.put("system", system);
-				source.put("externalId", title);
-				source.put("locatorType", "PATH");
-				source.put("locator", locator);
-				source.put("title", title);
-				runUnchecked("RecordSource", source);
-				Map<String, Object> link = new LinkedHashMap<>();
-				link.put("projectName", projectName);
-				link.put("entityType", p.entityType);
-				link.put("entityId", existing);
-				link.put("system", system);
-				link.put("externalId", title);
-				link.put("fragment", p.fragment);
-				link.put("fragmentText", p.fragmentText != null && !p.fragmentText.isBlank()
-						? p.fragmentText : json(p.payload));
-				link.put("relation", "DERIVED_FROM");
-				runUnchecked("LinkSource", link);
-			});
-		} catch (RuntimeException e) {
-			Throwable cause = rootOf(e);
-			return new Outcome(cause instanceof AuthorizationException ? REFUSED : FAILED,
-					cause.getMessage(), null);
-		}
-		return new Outcome("UNCHANGED", "Already in the project, so linked to this proposal and"
-				+ " left as it is.", existing);
+		return inOneTransaction(p, () -> {
+			Project project = projectRepository.findProjectByName(projectName);
+			linkToSource(project, sourceOf(project, system, title), system, title, locator, version,
+					p, existing, passageOf(p));
+			return new Outcome("UNCHANGED", "Already in the project, so linked to this proposal and"
+					+ " left as it is.", existing);
+		});
 	}
 
 	/**
@@ -951,6 +1129,9 @@ public class DocumentImportService {
 	}
 
 	private static String join(String first, String second) {
+		if (second == null) {
+			return first;
+		}
 		return first == null || first.isBlank() ? second : first + " " + second;
 	}
 
@@ -994,8 +1175,14 @@ public class DocumentImportService {
 				: "Not in the project, so not linked: " + String.join(", ", missing) + ".";
 	}
 
-	/** The edit command's input for a candidate's payload (UpsertFromSource adds the id). */
-	static Map<String, Object> editInput(String entityType, Map<String, Object> payload) {
+	/**
+	 * The edit command's input for a candidate's payload (UpsertFromSource adds the id).
+	 *
+	 * @param update #718: whether it updates an item, which keeps what the payload doesn't name
+	 * @param keepSteps #718: whether that update leaves a use case's steps alone
+	 */
+	static Map<String, Object> editInput(String entityType, Map<String, Object> payload,
+			boolean update, boolean keepSteps) {
 		Map<String, Object> input = new LinkedHashMap<>();
 		input.put("name", string(payload.get("name")));
 		String text = string(payload.get("text"));
@@ -1004,7 +1191,10 @@ public class DocumentImportService {
 			case "Story" -> {
 				input.put("text", text == null ? "" : text);
 				String type = string(payload.get("storyType"));
-				input.put("storyTypeName", "Failure".equalsIgnoreCase(type) ? "Failure" : "Success");
+				if (!update || (type != null && !type.isBlank())) {
+					input.put("storyTypeName",
+							"Failure".equalsIgnoreCase(type) ? "Failure" : "Success");
+				}
 				String actor = string(payload.get("primaryActor"));
 				if (actor != null && !actor.isBlank()) {
 					input.put("primaryActorName", actor);
@@ -1013,25 +1203,18 @@ public class DocumentImportService {
 			case "UseCase" -> {
 				input.put("text", text == null ? "" : text);
 				String actor = string(payload.get("primaryActor"));
-				// a use case needs a primary actor; the extraction is asked for one
-				input.put("primaryActorName", actor == null || actor.isBlank() ? "User" : actor);
-				List<Map<String, Object>> steps = new ArrayList<>();
-				if (payload.get("steps") instanceof List<?> list) {
-					for (Object item : list) {
-						if (item instanceof Map<?, ?> step && string(step.get("name")) != null
-								&& !string(step.get("name")).isBlank()) {
-							Map<String, Object> s = new LinkedHashMap<>();
-							s.put("name", string(step.get("name")).strip());
-							s.put("isScenario", false);
-							String role = string(step.get("actorRole"));
-							if ("PRIMARY_ACTOR".equals(role) || "SYSTEM".equals(role)) {
-								s.put("actorRole", role);
-							}
-							steps.add(s);
-						}
-					}
+				if (actor != null && !actor.isBlank()) {
+					input.put("primaryActorName", actor);
+				} else if (!update) {
+					// a use case needs a primary actor; the extraction is asked for one
+					input.put("primaryActorName", "User");
 				}
-				input.put("steps", steps);
+				List<Map<String, Object>> steps = MatchedItem.steps(payload);
+				// an empty list would delete the steps an item has
+				if (!update || (!keepSteps && !steps.isEmpty())) {
+					steps.forEach(step -> step.put("isScenario", false));
+					input.put("steps", steps);
+				}
 			}
 			default -> input.put("text", text == null ? "" : text);
 		}
@@ -1047,9 +1230,9 @@ public class DocumentImportService {
 		return commands.extractResult(commandType, command);
 	}
 
-	private void runUnchecked(String commandType, Object input) {
+	private Object runUnchecked(String commandType, Object input) {
 		try {
-			run(commandType, input);
+			return run(commandType, input);
 		} catch (RuntimeException e) {
 			throw e;
 		} catch (Exception e) {
@@ -1219,10 +1402,11 @@ public class DocumentImportService {
 		// #614: the list counts unchanged candidates too, so the overview leaves an import that
 		// would change nothing out of what is waiting on review.
 		String text = squash(session.getText());
+		ExternalSource source = sourceOf(project, systemOf(session), session.getSourceTitle());
 		java.util.function.BiPredicate<DocumentImportCandidate, ImportCandidateDto> same =
-				sameAsBefore(project, session);
+				sameAsBefore(source);
 		List<ImportCandidateDto> all = candidates.stream().map(c -> {
-			ImportCandidateDto dto = candidateDto(project, c, text);
+			ImportCandidateDto dto = candidateDto(project, c, text, source);
 			return same.test(c, dto) ? dto.withUnchanged(true) : dto;
 		}).toList();
 		int unchangedPending = 0;
@@ -1255,61 +1439,68 @@ public class DocumentImportService {
 	}
 
 	/**
-	 * #609 (D5): a matched candidate the reviewer hasn't edited is unchanged when its name and
-	 * text equal its entity's, or when this source already gave that entity the project from the
-	 * same passage, which is what {@code UpsertFromSource} reports as UNCHANGED. The AI's own
-	 * wording of a description differs between extractions, so a reworded description alone is
-	 * not a change; only a changed passage is.
+	 * #609 (D5): a matched candidate the reviewer hasn't edited is unchanged when its name, its
+	 * text and (#718) everything else it would write equal its entity's, or when this source
+	 * already gave that entity the project from the same passage, which is what
+	 * {@code UpsertFromSource} reports as UNCHANGED. The AI's own wording of a description differs
+	 * between extractions, so a reworded description alone is not a change; only a changed passage
+	 * is.
 	 */
 	private java.util.function.BiPredicate<DocumentImportCandidate, ImportCandidateDto> sameAsBefore(
-			Project project, DocumentImportSession session) {
-		String system = switch (session.getMode()) {
-			case PROPOSE -> IDEA_SOURCE_SYSTEM;
-			case MODEL -> MODEL_SOURCE_SYSTEM;
-			default -> SOURCE_SYSTEM;
-		};
-		Optional<ExternalSource> source = provenanceStore == null || session.getSourceTitle() == null
-				? Optional.empty()
-				: provenanceStore.findSource(project.getId(), system, session.getSourceTitle());
+			ExternalSource source) {
 		return (c, dto) -> {
 			if (dto.matchedEntityId() == null || c.getEditedPayloadJson() != null || isModel(c.getEntityType())) {
 				return false;
 			}
-			if (java.util.Objects.equals(dto.name(), dto.matchedEntityName())
-					&& java.util.Objects.equals(blankToEmpty(string(dto.payload().get("text"))),
-							blankToEmpty(dto.matchedEntityText()))) {
+			if (!MatchedItem.changes(dto.payload(), dto.matchedEntityName(), dto.matchedEntityText(),
+					dto.matchedPayload(), dto.stepsKept())) {
 				return true;
 			}
-			if (source.isEmpty()) {
+			if (source == null) {
 				return false;
 			}
 			String fragmentText = c.getFragmentText() != null && !c.getFragmentText().isBlank()
 					? c.getFragmentText() : json(payloadMap(c.getPayloadJson()));
 			String hash = com.rreganjr.requel.project.CriterionHash.of(fragmentText);
-			return provenanceStore.linksForFragment(source.get().getId(),
-					com.rreganjr.requel.project.SourceLinkRelation.DERIVED_FROM, c.getFragment(),
-					c.getEntityType()).stream()
+			return provenanceStore.linksForFragment(source.getId(), SourceLinkRelation.DERIVED_FROM,
+					c.getFragment(), c.getEntityType()).stream()
 					.anyMatch(l -> dto.matchedEntityId().equals(l.getTargetId())
 							&& hash.equals(l.getFragmentHash()));
 		};
 	}
 
-	private static String blankToEmpty(String s) {
-		return s == null ? "" : s.strip();
+	private static String systemOf(DocumentImportSession session) {
+		return switch (session.getMode()) {
+			case PROPOSE -> IDEA_SOURCE_SYSTEM;
+			case MODEL -> MODEL_SOURCE_SYSTEM;
+			default -> SOURCE_SYSTEM;
+		};
 	}
 
+	private static String textOf(ProjectOrDomainEntity item) {
+		return item instanceof TextEntity t ? t.getText() : null;
+	}
+
+	/** @param source the session's source, or null when nothing was linked to it yet */
 	private ImportCandidateDto candidateDto(Project project, DocumentImportCandidate c,
-			String squashedText) {
+			String squashedText, ExternalSource source) {
 		Long entityId = c.getAppliedEntityId() != null ? c.getAppliedEntityId()
 				: c.getMatchedEntityId();
 		String entityName = null;
 		String entityText = null;
+		Map<String, Object> entityPayload = null;
+		StepsKept stepsKept = null;
+		String stepsNote = null;
 		if (entityId != null && ProvenanceEntityTypes.BY_NAME.containsKey(c.getEntityType())) {
 			Optional<ProjectOrDomainEntity> entity = ProvenanceEntityTypes.load(projectRepository,
 					project, ProvenanceEntityTypes.require(c.getEntityType()), entityId);
 			if (entity.isPresent()) {
 				entityName = entity.get().getName();
-				entityText = entity.get() instanceof TextEntity t ? t.getText() : null;
+				entityText = textOf(entity.get());
+				entityPayload = MatchedItem.payload(entity.get());
+				stepsKept = keepsSteps(source, c.getFragment(), entity.get(), payloadOf(c));
+				stepsNote = stepsNote(source, c.getFragment(), entity.get(), payloadOf(c),
+						stepsKept);
 			} else if (c.getAppliedEntityId() == null) {
 				entityId = null; // the matched entity is gone: the candidate creates one
 			}
@@ -1339,7 +1530,8 @@ public class DocumentImportService {
 				c.getFragment(), excerpt, found, c.getAppliedEntityId() == null ? entityId : null,
 				entityName, entityText, c.getDecision().name(), c.getApplyStatus(),
 				c.getApplyMessage(), c.getAppliedEntityId(), c.getAssumption(),
-				excerpt == null || excerpt.isBlank());
+				excerpt == null || excerpt.isBlank()).withMatched(entityPayload, stepsKept != null,
+						stepsNote);
 	}
 
 	private Map<String, Object> payloadOf(DocumentImportCandidate c) {

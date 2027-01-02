@@ -96,7 +96,7 @@ class DomainCommandTest {
 						"Relationship: Customer → Web App");
 	}
 
-	/** #645: a server from before the three lists leaves them out. */
+	/** #645, #720: a server from before the three lists, and a use case's scenarios, leaves them out. */
 	@Test
 	void showReadsAnOlderServersDomain() throws Exception {
 		DomainDto older = new tools.jackson.databind.ObjectMapper().readValue("""
@@ -105,6 +105,7 @@ class DomainCommandTest {
 				"glossaryTerms":[]}}""", DomainDto.class);
 
 		assertThat(DomainCommand.Show.render(older)).contains("Goal: Sell online").doesNotContain("Stakeholder");
+		assertThat(older.base().goals().get(0).scenarios()).isEmpty();
 	}
 
 	@Test

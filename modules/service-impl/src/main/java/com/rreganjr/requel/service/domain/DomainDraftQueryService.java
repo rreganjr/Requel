@@ -117,9 +117,19 @@ public class DomainDraftQueryService {
 					: names.get(item.id());
 			items.put(item.id(), new DomainEntityDto((long) items.size() + 1, item.type(), name, item.text(),
 					item.tags().stream().sorted().toList(), item.steps().stream().map(step -> stepName(step, names)).toList(),
-					item.kind(), item.technology(), item.parent() == null ? null : names.get(item.parent())));
+					item.kind(), item.technology(), item.parent() == null ? null : names.get(item.parent()),
+					scenarios(item, names)));
 		}
 		return items;
+	}
+
+	/** #720: a use case's; the first it lists is its main one. */
+	private static List<String> scenarios(Item item, Map<String, String> names) {
+		if (!DomainContent.USE_CASE.equals(item.type()) || item.scenarios().isEmpty()) {
+			return List.of();
+		}
+		List<String> scenarios = item.scenarios().stream().map(id -> names.getOrDefault(id, "")).toList();
+		return DomainQueryService.scenarios(scenarios.get(0), scenarios.stream().skip(1));
 	}
 
 	private static String stepName(Step step, Map<String, String> names) {

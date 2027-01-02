@@ -106,6 +106,7 @@ public class DomainApplierImpl implements DomainApplier {
 		if (previous != null) {
 			differing.addAll(copier.differingScenarios(target, domain));
 			copier.fillActorKinds(target, domain, by); // #611: for the same reason
+			copier.linkExisting(target, domain, by); // #720: and this
 		}
 		for (DomainBundleCopier.DifferingSteps steps : differing) {
 			raiser.raiseDifferingSteps(target, domain, steps, by);
