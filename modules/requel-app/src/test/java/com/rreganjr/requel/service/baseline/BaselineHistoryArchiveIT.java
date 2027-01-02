@@ -27,6 +27,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -602,6 +605,41 @@ public class BaselineHistoryArchiveIT extends AbstractIntegrationTestCase {
 				.header("Authorization", "Bearer " + token)).andReturn();
 		assertThat(result.getResponse().getStatus()).isEqualTo(400);
 		assertThat(result.getResponse().getContentAsString()).contains("the limit is 10485760");
+	}
+
+	/** #708: an import keeps the file's bytes, so the upload is closed, for a file it refuses too. */
+	@Test
+	void theStreamOfAnUploadedProjectFileIsClosed() throws Exception {
+		byte[] exported = baselineService.export(getProjectRepository().findProjectByName(name));
+		assertThat(importClosingItsStream(exported)).isEqualTo(200);
+		assertThat(importClosingItsStream("not a project file".getBytes(StandardCharsets.UTF_8)))
+				.isEqualTo(400);
+	}
+
+	/** @return the status of the answer */
+	private int importClosingItsStream(byte[] content) throws Exception {
+		List<InputStream> opened = new ArrayList<>();
+		List<InputStream> closed = new ArrayList<>();
+		MockMultipartFile upload = new MockMultipartFile("file", "project.xml", "application/xml", content) {
+			@Override
+			public InputStream getInputStream() throws IOException {
+				InputStream stream = new FilterInputStream(super.getInputStream()) {
+					@Override
+					public void close() throws IOException {
+						closed.add(this);
+						super.close();
+					}
+				};
+				opened.add(stream);
+				return stream;
+			}
+		};
+		MvcResult result = mockMvc.perform(multipart("/api/commands/ImportProject")
+				.file(new MockMultipartFile("input", "", "application/json", "{}".getBytes()))
+				.file(upload).header("Authorization", "Bearer " + token)).andReturn();
+		assertThat(opened).isNotEmpty();
+		assertThat(closed).containsAll(opened);
+		return result.getResponse().getStatus();
 	}
 
 	// ---- the gateway --------------------------------------------------------------------------
