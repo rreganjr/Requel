@@ -30,6 +30,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 
 import com.rreganjr.requel.assistant.api.AnnotationAction;
@@ -591,7 +592,7 @@ public class DefinitionExecutorAssistant
 			if (pack.context() != null) {
 				appendStrings(runtime.objectMapper.valueToTree(pack.context()), text);
 			}
-		} catch (IllegalArgumentException e) {
+		} catch (JacksonException e) {
 			log.debug("could not read the context pack's text for the evidence check", e);
 		}
 		return text.toString();

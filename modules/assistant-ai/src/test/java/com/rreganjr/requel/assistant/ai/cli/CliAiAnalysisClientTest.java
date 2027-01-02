@@ -257,6 +257,30 @@ class CliAiAnalysisClientTest {
 				.isInstanceOf(AiAnalysisException.class).hasMessageContaining("no result text");
 	}
 
+	/** #705: asString() makes text of a number, as asText() did. Only text is a reply. */
+	@Test
+	void anEnvelopeWhoseResultIsNotTextFails() {
+		for (String result : List.of("null", "42", "{\"summary\":\"ok\"}")) {
+			runner.stdout = "{\"type\":\"result\",\"is_error\":false,\"result\":" + result + "}";
+
+			assertThatThrownBy(() -> client().analyze(request())).as(result)
+					.isInstanceOf(AiAnalysisException.class)
+					.hasMessage("claude-json envelope has no result text");
+		}
+	}
+
+	@Test
+	void anErrorEnvelopeWithoutTextStillFailsAsAnError() {
+		for (String envelope : List.of("{\"is_error\":true}",
+				"{\"is_error\":true,\"result\":{\"code\":7}}")) {
+			runner.stdout = envelope;
+
+			assertThatThrownBy(() -> client().analyze(request())).as(envelope)
+					.isInstanceOf(AiAnalysisException.class)
+					.hasMessage("AI CLI reported an error");
+		}
+	}
+
 	// ---- failures ------------------------------------------------------------------
 
 	@Test
@@ -295,6 +319,34 @@ class CliAiAnalysisClientTest {
 		assertThatThrownBy(() -> client().analyze(request()))
 				.isInstanceOf(AiAnalysisException.class)
 				.hasMessageContaining("stdout: Not logged in");
+	}
+
+	@Test
+	void aNonZeroExitWithAnEnvelopeThatGivesNoReasonSaysOnlyWhatItIs() {
+		for (String envelope : List.of("{\"is_error\":true}",
+				"{\"is_error\":true,\"result\":7}", "{\"is_error\":true,\"result\":\"  \"}")) {
+			runner.exitCode = 1;
+			runner.stdout = envelope;
+
+			assertThatThrownBy(() -> client().analyze(request())).as(envelope)
+					.isInstanceOf(AiAnalysisException.class)
+					.hasMessageContaining("exited with status 1")
+					.hasMessageEndingWith("; claude reported: error");
+		}
+	}
+
+	/** #705: stdout that isn't JSON must not replace the exit status with a parse error. */
+	@Test
+	void aNonZeroExitWithStdoutThatIsNotAnEnvelopeCarriesAnExcerpt() {
+		for (String stdout : List.of("Error: unknown option --tools", "[1, 2]")) {
+			runner.exitCode = 1;
+			runner.stdout = stdout;
+
+			assertThatThrownBy(() -> client().analyze(request())).as(stdout)
+					.isInstanceOf(AiAnalysisException.class)
+					.hasMessageContaining("exited with status 1")
+					.hasMessageEndingWith("; stdout: " + stdout);
+		}
 	}
 
 	@Test

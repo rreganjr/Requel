@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Test;
 class UpsertGoalCommandTest {
 
     /** Query side with an empty project, so the upserter always takes the create path. */
-    private static final class EmptyQueryGateway implements QueryGateway {
+    static final class EmptyQueryGateway implements QueryGateway {
         @Override
         public List<com.rreganjr.requel.service.api.dto.ProjectSearchResultDto> searchProjectEntities(
                 String projectName, String query, String entityType, Integer offset, Integer limit) {
@@ -116,7 +116,7 @@ class UpsertGoalCommandTest {
         };
     }
 
-    private static UpsertGoalCommand command(CommandGateway command, QueryGateway query) {
+    static UpsertGoalCommand command(CommandGateway command, QueryGateway query) {
         RequelCli parent = new RequelCli();
         parent.url = "http://localhost:8080";
         parent.output = OutputFormat.TEXT;

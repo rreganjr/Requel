@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.domain.format.DomainCheck;
@@ -205,18 +204,14 @@ public class DomainCommand implements Runnable {
             }
             DomainCheck check = DomainFileChecker.check(xml);
             if (parent != null && parent.parent != null && parent.parent.output == OutputFormat.JSON) {
-                try {
-                    Map<String, Object> out = new java.util.LinkedHashMap<>();
-                    out.put("file", file.toString());
-                    out.put("valid", check.valid());
-                    out.put("key", check.key());
-                    out.put("version", check.version());
-                    out.put("problems", check.problems());
-                    System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
-                            .writeValueAsString(out));
-                } catch (JacksonException e) {
-                    System.out.println(check);
-                }
+                Map<String, Object> out = new java.util.LinkedHashMap<>();
+                out.put("file", file.toString());
+                out.put("valid", check.valid());
+                out.put("key", check.key());
+                out.put("version", check.version());
+                out.put("problems", check.problems());
+                System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
+                        .writeValueAsString(out));
             } else if (check.valid()) {
                 System.out.println(file + " is a valid domain file (" + check.key() + " v"
                         + check.version() + ").");
@@ -255,12 +250,8 @@ public class DomainCommand implements Runnable {
                         .execute(new GatewayRequest("LoadDomain", Map.of("contentBase64", content)))
                         .result(), DomainLoadResultDto.class);
                 if (parent.parent.output == OutputFormat.JSON) {
-                    try {
-                        System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
-                                .writeValueAsString(result));
-                    } catch (JacksonException e) {
-                        System.out.println(result);
-                    }
+                    System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
+                            .writeValueAsString(result));
                 } else {
                     System.out.println(describe(result));
                 }

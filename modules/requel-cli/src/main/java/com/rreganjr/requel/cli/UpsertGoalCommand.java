@@ -20,7 +20,6 @@
  */
 package com.rreganjr.requel.cli;
 
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.CommandGateway;
@@ -135,12 +134,7 @@ public class UpsertGoalCommand implements Callable<Integer> {
 
     private void print(UpsertGoalResult result) {
         if (parent.output == OutputFormat.JSON) {
-            try {
-                System.out.println(mapper.writerWithDefaultPrettyPrinter()
-                        .writeValueAsString(result));
-            } catch (JacksonException e) {
-                System.out.println(String.valueOf(result));
-            }
+            System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result));
             return;
         }
         switch (result.status()) {
