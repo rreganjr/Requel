@@ -102,7 +102,7 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 	@Test
 	void aDraftStartsAsTheLoadedVersionIs() throws Exception {
 		for (String resource : List.of(DomainLoaderIT.FIXTURE, DomainLoaderIT.FIXTURE_V2, DomainLoaderIT.MODEL_FIXTURE,
-				"domains/web-application.xml")) {
+				DomainLoaderIT.LINKS_FIXTURE, "domains/web-application.xml")) {
 			key = "draft-" + System.nanoTime();
 			load(DomainLoaderIT.read(resource), "Draft of " + key);
 			byte[] file = new TransactionTemplate(transactionManager).execute(status -> exporter
@@ -151,6 +151,24 @@ public class DomainDraftIT extends AbstractIntegrationTestCase {
 				.as("the draft's page doesn't show a step's type").isEqualTo("Optional");
 		assertThat(read(adminToken, draft("")).path("content").path("items"))
 				.isEqualTo(draft.path("content").path("items"));
+	}
+
+	/** #720: the editor shows a use case's scenarios in one list, its main one first. */
+	@Test
+	void publishingAnEditedUseCaseKeepsItsOtherScenarios() throws Exception {
+		load(DomainLoaderIT.read(DomainLoaderIT.LINKS_FIXTURE), "Draft of " + key);
+		ObjectNode draft = (ObjectNode) read(adminToken, draft(""));
+		((ObjectNode) item(draft.path("content"), "Lend a tool")).put("name", "Lend a tool to a member");
+		save(draft).andExpect(status().isOk());
+		publish(Map.of()).andExpect(status().isOk());
+
+		assertThat(jdbcTemplate.queryForList("SELECT s.name FROM usecases u JOIN pods p ON p.id = u.projectordomain_id"
+				+ " JOIN scenarios s ON s.id = u.scenario_id WHERE p.domain_key = ? AND u.name = 'Lend a tool to a member'",
+				String.class, key)).containsExactly("Lend a tool at the desk");
+		assertThat(jdbcTemplate.queryForList("SELECT s.name FROM usecases u JOIN pods p ON p.id = u.projectordomain_id"
+				+ " JOIN usecase_scenarios us ON us.usecase_id = u.id JOIN scenarios s ON s.id = us.scenario_id"
+				+ " WHERE p.domain_key = ? ORDER BY s.name", String.class, key))
+				.containsExactly("Lend a reserved tool", "Refuse a member with an overdue tool");
 	}
 
 	@Test

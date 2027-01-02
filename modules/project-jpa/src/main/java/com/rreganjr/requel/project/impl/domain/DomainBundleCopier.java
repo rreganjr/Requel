@@ -22,6 +22,8 @@ package com.rreganjr.requel.project.impl.domain;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -51,6 +53,7 @@ import com.rreganjr.requel.project.GlossaryTerm;
 import com.rreganjr.requel.project.Goal;
 import com.rreganjr.requel.project.GoalContainer;
 import com.rreganjr.requel.project.GoalRelation;
+import com.rreganjr.requel.project.GoalRelationType;
 import com.rreganjr.requel.project.ModelRelationship;
 import com.rreganjr.requel.project.ModelRelationshipEnds;
 import com.rreganjr.requel.project.NonUserStakeholder;
@@ -62,6 +65,8 @@ import com.rreganjr.requel.project.Scenario;
 import com.rreganjr.requel.project.SolutionElement;
 import com.rreganjr.requel.project.SourceLinkRelation;
 import com.rreganjr.requel.project.SourceLinks;
+import com.rreganjr.requel.project.StakeholderAuthorizationChecker;
+import com.rreganjr.requel.project.StakeholderPermissionType;
 import com.rreganjr.requel.project.Step;
 import com.rreganjr.requel.project.Story;
 import com.rreganjr.requel.project.StoryContainer;
@@ -69,6 +74,8 @@ import com.rreganjr.requel.project.TextEntity;
 import com.rreganjr.requel.project.UseCase;
 import com.rreganjr.requel.project.command.AddActorToActorContainerCommand;
 import com.rreganjr.requel.project.command.AddGoalToGoalContainerCommand;
+import com.rreganjr.requel.project.command.AddScenarioToStoryCommand;
+import com.rreganjr.requel.project.command.AddScenarioToUseCaseCommand;
 import com.rreganjr.requel.project.command.AddStoryToStoryContainerCommand;
 import com.rreganjr.requel.project.command.EditActorCommand;
 import com.rreganjr.requel.project.command.EditGlossaryTermCommand;
@@ -102,12 +109,17 @@ import com.rreganjr.validator.EntityValidationException;
  * <p>
  * Each domain entity is matched to a project entity of the same type by name, as the project's
  * own unique-name checks match. A missing one is created through its edit command, with what it
- * needs to exist (a use case's primary actor and scenario, a scenario's steps and sub-scenarios, a
+ * needs to exist (a use case's primary actor and scenarios, a scenario's steps and sub-scenarios, a
  * story's primary actor). An existing one is linked and its gaps are filled: a blank description,
  * an actor's kind when nobody has chosen one (#611),
  * the actors, goals and stories it lacks, goal relations it lacks between goals the project has,
- * the steps of a scenario that has none, and the domain entity's tags. Nothing is overwritten,
- * reordered or removed, and a use case's primary actor is never changed.
+ * a use case's other scenarios (#720), the steps of a scenario that has none, and the domain entity's
+ * tags. Nothing is overwritten, reordered or removed, and a use case's primary actor is never changed.
+ *
+ * <p>
+ * #720: a link the domain has is made once the project has both its ends, whichever came first: a goal of
+ * the bundle is added to the stakeholders, actors, stories and use cases that list it in the domain,
+ * whether or not they are in the bundle too. Two goals that have a relation keep it, whatever its type.
  *
  * <p>
  * #581: a project scenario that has steps other than the domain scenario's (by name, role and
@@ -182,7 +194,7 @@ public class DomainBundleCopier {
 
 	/**
 	 * The entity types a copy of {@code members} may create, with what they bring: a use case its
-	 * primary actor and scenario, a scenario its steps' actors, a story its primary actor. As the class
+	 * primary actor and scenarios, a scenario its steps' actors, a story its primary actor. As the class
 	 * their {@code Edit} permission is on: a stakeholder's is Stakeholder (#645).
 	 */
 	public static Set<Class<?>> typesCreatedBy(Collection<DomainBundleMember> members) {
@@ -215,7 +227,7 @@ public class DomainBundleCopier {
 		// stakeholders; work on the managed one.
 		project = EntityProxyInterceptor.unwrap(projectRepository.get(project));
 		by = EntityProxyInterceptor.unwrap(projectRepository.get(by));
-		Copy copy = new Copy(project, by);
+		Copy copy = new Copy(project, domain, by);
 		List<Object> sources = new ArrayList<>();
 		for (DomainEntityType type : DomainEntityType.values()) {
 			for (DomainBundleMember member : members) {
@@ -223,6 +235,7 @@ public class DomainBundleCopier {
 					Object entity = entityManager.find(IMPL.get(type), member.entityId());
 					if (entity != null) {
 						sources.add(entity);
+						copy.arrived.add(real(entity));
 					}
 				}
 			}
@@ -291,7 +304,7 @@ public class DomainBundleCopier {
 			Scenario domainScenario, User by) throws Exception {
 		project = EntityProxyInterceptor.unwrap(projectRepository.get(project));
 		by = EntityProxyInterceptor.unwrap(projectRepository.get(by));
-		Copy copy = new Copy(project, by);
+		Copy copy = new Copy(project, domain, by);
 		Scenario target = EntityProxyInterceptor.unwrap(projectRepository.get(projectScenario));
 		List<EditScenarioStepCommand> steps = new ArrayList<>();
 		for (Step step : domainScenario.getSteps()) {
@@ -357,6 +370,19 @@ public class DomainBundleCopier {
 		}
 	}
 
+	/**
+	 * #720: make every link the domain has between two items the project has. A domain update (#516)
+	 * calls this for the whole domain, since the options a project chose aren't copied again. It creates
+	 * no item, and leaves out a link {@code by} may not make: an update needs {@code Edit} only on what
+	 * the base set adds.
+	 */
+	public void linkExisting(Project project, Domain domain, User by) throws Exception {
+		Copy links = new Copy(EntityProxyInterceptor.unwrap(projectRepository.get(project)), domain,
+				EntityProxyInterceptor.unwrap(projectRepository.get(by)));
+		links.linkEverything = true;
+		links.links();
+	}
+
 	/** #581: the same steps, by kind, name, role and named actor, in the same order. */
 	static boolean sameSteps(List<? extends Step> a, List<? extends Step> b) {
 		if (a.size() != b.size()) {
@@ -380,20 +406,34 @@ public class DomainBundleCopier {
 	/** One copy's state: the domain entity each project entity came from. */
 	private final class Copy {
 		private final Project project;
+		private final Domain domain;
 		private final User by;
 		private final Map<Object, ProjectOrDomainEntity> copies = new LinkedHashMap<>();
+		/** #720: what {@link #inProject} has looked up; null for what the project lacks. */
+		private final Map<Object, ProjectOrDomainEntity> lookedUp = new HashMap<>();
+		/**
+		 * #720: the domain entities whose links this run makes: those the bundle names, and those it
+		 * created. Not one that only came along and was there before, such as a use case's primary actor.
+		 */
+		private final Set<Object> arrived = new HashSet<>();
+		/** #720: link all of the domain's items that the project has, not only what arrived. */
+		private boolean linkEverything;
 		private final List<ProjectOrDomainEntity> created = new ArrayList<>();
 		private final List<ProjectOrDomainEntity> linked = new ArrayList<>();
 		private final List<DifferingSteps> differing = new ArrayList<>();
 
-		Copy(Project project, User by) {
+		Copy(Project project, Domain domain, User by) {
 			this.project = project;
+			this.domain = domain;
 			this.by = by;
 		}
 
 		private void record(Object source, ProjectOrDomainEntity copy, boolean isNew) {
 			ProjectOrDomainEntity real = EntityProxyInterceptor.unwrap(copy);
 			copies.put(source, real);
+			if (isNew) {
+				arrived.add(real(source));
+			}
 			List<ProjectOrDomainEntity> list = isNew ? created : linked;
 			if (!created.contains(real) && !linked.contains(real)) {
 				list.add(real);
@@ -625,6 +665,9 @@ public class DomainBundleCopier {
 			UseCase existing = find(() -> projectRepository.findUseCaseByProjectOrDomainAndName(
 					project, source.getName()));
 			Scenario scenario = source.getScenario() == null ? null : scenario(source.getScenario());
+			for (Scenario each : scenariosOf(source)) {
+				scenario(each); // #720: links() adds the others to the use case
+			}
 			if (existing == null) {
 				Actor primary = actor(source.getPrimaryActor());
 				UseCase copy;
@@ -772,9 +815,7 @@ public class DomainBundleCopier {
 			List<UseCase> useCases = existing == null ? new ArrayList<>() : new ArrayList<>(existing.getUseCases());
 			boolean realizesMore = false;
 			for (UseCase useCase : source.getUseCases()) {
-				UseCase match = match(useCase, () -> projectRepository
-						.findUseCaseByProjectOrDomainAndName(project, useCase.getName()));
-				if (match != null && !containsReal(useCases, match)) {
+				if (inProject(useCase) instanceof UseCase match && !containsReal(useCases, match)) {
 					useCases.add(match);
 					realizesMore = true;
 				}
@@ -841,21 +882,18 @@ public class DomainBundleCopier {
 		}
 
 		/**
-		 * The links between the copied entities: each container's goals, actors and stories, and
-		 * goal relations both ways, to the project's entities of the same name. One that the
-		 * project lacks is skipped.
+		 * The links the domain has, between the project's entities of the same names: each owner's goals,
+		 * actors, stories and scenarios, and goal relations. One is made when either end arrived with this
+		 * run, so the order they arrive in doesn't matter (#518, #720). One with an end the project lacks
+		 * is skipped.
 		 */
 		void links() throws Exception {
-			for (Map.Entry<Object, ProjectOrDomainEntity> entry : new ArrayList<>(copies.entrySet())) {
-				Object source = entry.getKey();
-				ProjectOrDomainEntity copy = entry.getValue();
-				if (source instanceof GoalContainer container && copy instanceof GoalContainer target) {
+			for (ProjectOrDomainEntity owner : owners()) {
+				if (owner instanceof GoalContainer container) {
 					for (Goal goal : container.getGoals()) {
-						Goal match = match(goal, () -> projectRepository
-								.findGoalByProjectOrDomainAndName(project, goal.getName()));
-						if (match != null && !containsReal(target.getGoals(), match)) {
-							AddGoalToGoalContainerCommand command = commands
-									.newAddGoalToGoalContainerCommand();
+						if (wanted(owner, goal, Goal.class) && inProject(owner) instanceof GoalContainer target
+								&& inProject(goal) instanceof Goal match && !containsReal(target.getGoals(), match)) {
+							AddGoalToGoalContainerCommand command = commands.newAddGoalToGoalContainerCommand();
 							command.setEditedBy(by);
 							command.setGoal(match);
 							command.setGoalContainer(target);
@@ -863,13 +901,11 @@ public class DomainBundleCopier {
 						}
 					}
 				}
-				if (source instanceof ActorContainer container && copy instanceof ActorContainer target) {
+				if (owner instanceof ActorContainer container) {
 					for (Actor actor : container.getActors()) {
-						Actor match = match(actor, () -> projectRepository
-								.findActorByProjectOrDomainAndName(project, actor.getName()));
-						if (match != null && !containsReal(target.getActors(), match)) {
-							AddActorToActorContainerCommand command = commands
-									.newAddActorToActorContainerCommand();
+						if (wanted(owner, actor, Actor.class) && inProject(owner) instanceof ActorContainer target
+								&& inProject(actor) instanceof Actor match && !containsReal(target.getActors(), match)) {
+							AddActorToActorContainerCommand command = commands.newAddActorToActorContainerCommand();
 							command.setEditedBy(by);
 							command.setActor(match);
 							command.setActorContainer(target);
@@ -877,13 +913,11 @@ public class DomainBundleCopier {
 						}
 					}
 				}
-				if (source instanceof StoryContainer container && copy instanceof StoryContainer target) {
+				if (owner instanceof StoryContainer container) {
 					for (Story story : container.getStories()) {
-						Story match = match(story, () -> projectRepository
-								.findStoryByProjectOrDomainAndName(project, story.getName()));
-						if (match != null && !containsReal(target.getStories(), match)) {
-							AddStoryToStoryContainerCommand command = commands
-									.newAddStoryToStoryContainerCommand();
+						if (wanted(owner, story, Story.class) && inProject(owner) instanceof StoryContainer target
+								&& inProject(story) instanceof Story match && !containsReal(target.getStories(), match)) {
+							AddStoryToStoryContainerCommand command = commands.newAddStoryToStoryContainerCommand();
 							command.setEditedBy(by);
 							command.setStory(match);
 							command.setStoryContainer(target);
@@ -891,13 +925,42 @@ public class DomainBundleCopier {
 						}
 					}
 				}
-				if (source instanceof Goal goal && copy instanceof Goal from) {
-					for (GoalRelation relation : goal.getRelationsFromThisGoal()) {
-						Goal to = match(relation.getToGoal(), () -> projectRepository
-								.findGoalByProjectOrDomainAndName(project, relation.getToGoal().getName()));
-						if (to == null || hasRelation(from, to, relation)) {
-							continue;
+				// #578: the scenarios that realize a story, in order
+				if (owner instanceof Story story) {
+					for (Scenario scenario : story.getScenarios()) {
+						if (wanted(owner, scenario, Story.class) && inProject(owner) instanceof Story target
+								&& inProject(scenario) instanceof Scenario match
+								&& !containsReal(target.getScenarios(), match)) {
+							AddScenarioToStoryCommand command = commands.newAddScenarioToStoryCommand();
+							command.setEditedBy(by);
+							command.setStory(target);
+							command.setScenario(match);
+							commandHandler.execute(command);
 						}
+					}
+				}
+				// #720: the domain's main one too, when the project's use case has another
+				if (owner instanceof UseCase useCase) {
+					for (Scenario scenario : scenariosOf(useCase)) {
+						if (wanted(owner, scenario, UseCase.class) && inProject(owner) instanceof UseCase target
+								&& inProject(scenario) instanceof Scenario match
+								&& !sameEntity(target.getScenario(), match)
+								&& !containsReal(target.getAdditionalScenarios(), match)) {
+							AddScenarioToUseCaseCommand command = commands.newAddScenarioToUseCaseCommand();
+							command.setEditedBy(by);
+							command.setUseCase(target);
+							command.setScenario(match);
+							commandHandler.execute(command);
+						}
+					}
+				}
+			}
+			for (Goal goal : domain.getGoals()) {
+				for (GoalRelation relation : goal.getRelationsFromThisGoal()) {
+					if (wanted(goal, relation.getToGoal(), Goal.class) && inProject(goal) instanceof Goal from
+							&& inProject(relation.getToGoal()) instanceof Goal to
+							&& !sameEntity(from, to) // a mistake in the file, which the command would refuse
+							&& !hasRelation(from, to, relation)) {
 						EditGoalRelationCommand command = commands.newEditGoalRelationCommand();
 						command.setEditedBy(by);
 						command.setProjectOrDomain(project);
@@ -906,44 +969,60 @@ public class DomainBundleCopier {
 						command.setRelationType(relation.getRelationType().name());
 						commandHandler.execute(command);
 					}
-					// #518: and the relations to it from a goal the project already had, so the
-					// order the goals arrive in doesn't matter. A goal copied in this run brings
-					// its own relations in the loop above.
-					for (GoalRelation relation : goal.getRelationsToThisGoal()) {
-						if (copies.containsKey(relation.getFromGoal())) {
-							continue;
-						}
-						Goal earlier = find(() -> projectRepository
-								.findGoalByProjectOrDomainAndName(project, relation.getFromGoal().getName()));
-						if (earlier == null || hasRelation(earlier, from, relation)) {
-							continue;
-						}
-						EditGoalRelationCommand command = commands.newEditGoalRelationCommand();
-						command.setEditedBy(by);
-						command.setProjectOrDomain(project);
-						command.setFromGoal(earlier.getName());
-						command.setToGoal(from.getName());
-						command.setRelationType(relation.getRelationType().name());
-						commandHandler.execute(command);
-					}
-				}
-				// #578: the scenarios that realize a story, the ones the project has, in order
-				if (source instanceof Story story && copy instanceof Story target) {
-					for (Scenario scenario : story.getScenarios()) {
-						Scenario match = match(scenario, () -> projectRepository
-								.findScenarioByProjectOrDomainAndName(project, scenario.getName()));
-						if (match != null && target.getScenarios().stream()
-								.noneMatch(s -> s.getId().equals(match.getId()))) {
-							com.rreganjr.requel.project.command.AddScenarioToStoryCommand command = commands
-									.newAddScenarioToStoryCommand();
-							command.setEditedBy(by);
-							command.setStory(target);
-							command.setScenario(match);
-							commandHandler.execute(command);
-						}
-					}
 				}
 			}
+		}
+
+		/** #720: the domain's entities that have others: its actors, stories, use cases and stakeholders. */
+		private List<ProjectOrDomainEntity> owners() {
+			List<ProjectOrDomainEntity> owners = new ArrayList<>();
+			owners.addAll(domain.getActors());
+			owners.addAll(domain.getStories());
+			owners.addAll(domain.getUseCases());
+			owners.addAll(domain.getStakeholders());
+			owners.replaceAll(DomainBundleCopier::real);
+			return owners;
+		}
+
+		/**
+		 * #720: whether this run makes the link from {@code owner} to {@code item}, if the project has
+		 * both. Not when neither arrived with it: somebody may have taken that link out. The caller was
+		 * asked for {@code Edit} on what it copies, not on an owner that was there before, so a link that
+		 * needs more than {@code by} may do is left out.
+		 */
+		private boolean wanted(ProjectOrDomainEntity owner, ProjectOrDomainEntity item, Class<?> permission) {
+			return arrived.contains(owner) || ((linkEverything || arrived.contains(real(item)))
+					&& StakeholderAuthorizationChecker.isSatisfied(project, by, permission,
+							StakeholderPermissionType.Edit.name()));
+		}
+
+		/** #720: the project's entity for a domain's: its copy, or the one of that name; null for none. */
+		private ProjectOrDomainEntity inProject(ProjectOrDomainEntity entity) {
+			ProjectOrDomainEntity source = real(entity);
+			ProjectOrDomainEntity copy = copies.get(source);
+			if (copy != null) {
+				return copy;
+			}
+			if (!lookedUp.containsKey(source)) {
+				lookedUp.put(source, find(() -> byName(source)));
+			}
+			return lookedUp.get(source);
+		}
+
+		private ProjectOrDomainEntity byName(ProjectOrDomainEntity source) {
+			String name = source.getName();
+			if (source instanceof Goal) {
+				return projectRepository.findGoalByProjectOrDomainAndName(project, name);
+			} else if (source instanceof Actor) {
+				return projectRepository.findActorByProjectOrDomainAndName(project, name);
+			} else if (source instanceof Story) {
+				return projectRepository.findStoryByProjectOrDomainAndName(project, name);
+			} else if (source instanceof Scenario) {
+				return projectRepository.findScenarioByProjectOrDomainAndName(project, name);
+			} else if (source instanceof UseCase) {
+				return projectRepository.findUseCaseByProjectOrDomainAndName(project, name);
+			}
+			return projectRepository.findStakeholderByProjectOrDomainAndName(project, name);
 		}
 
 		/** The domain entities' tags, on the project entities they were matched to. */
@@ -988,14 +1067,16 @@ public class DomainBundleCopier {
 			}
 		}
 
-		@SuppressWarnings("unchecked")
-		private <T> T match(T source, java.util.function.Supplier<T> byName) {
-			ProjectOrDomainEntity copy = copies.get(source);
-			if (copy != null) {
-				return (T) copy;
-			}
-			return find(byName);
+	}
+
+	/** #720: a domain use case's scenarios: its main one, then the others by id, the order of the file. */
+	private static List<Scenario> scenariosOf(UseCase useCase) {
+		List<Scenario> scenarios = new ArrayList<>(useCase.getAdditionalScenarios());
+		scenarios.sort(java.util.Comparator.comparing(Scenario::getId));
+		if (useCase.getScenario() != null) {
+			scenarios.add(0, useCase.getScenario());
 		}
+		return scenarios;
 	}
 
 	private static String taggableType(Object entity) {
@@ -1008,14 +1089,16 @@ public class DomainBundleCopier {
 		return null;
 	}
 
+	/**
+	 * Whether the project's goals have a relation that stands in for the domain's: one from the one goal
+	 * to the other, whatever its type, or for a symmetric type the same one the other way round. A second
+	 * beside it would be refused (#257), and the whole answer or update with it (#720).
+	 */
 	private static boolean hasRelation(Goal from, Goal to, GoalRelation like) {
-		for (GoalRelation existing : from.getRelationsFromThisGoal()) {
-			if (existing.getRelationType() == like.getRelationType()
-					&& sameEntity(existing.getToGoal(), to)) {
-				return true;
-			}
-		}
-		return false;
+		GoalRelationType type = like.getRelationType();
+		return from.getRelationsFromThisGoal().stream().anyMatch(existing -> sameEntity(existing.getToGoal(), to))
+				|| (type.isSymmetric() && to.getRelationsFromThisGoal().stream().anyMatch(
+						existing -> existing.getRelationType() == type && sameEntity(existing.getToGoal(), from)));
 	}
 
 	private static boolean containsReal(Collection<?> items, Object wanted) {

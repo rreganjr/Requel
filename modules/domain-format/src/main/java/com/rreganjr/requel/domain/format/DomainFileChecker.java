@@ -27,6 +27,7 @@ import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -52,7 +53,8 @@ import javax.xml.stream.XMLStreamReader;
  * stakeholder, solution element or relationship in the file; a dangling ref is reported at the ref (the schema reports it at the end of the
  * file), and a ref to a step is refused: a step comes with its scenario; so is a ref to an
  * option's {@code id} (#515);</li>
- * <li>a use case needs a {@code primaryActorRef};</li>
+ * <li>a use case needs a {@code primaryActorRef}, and each scenario it lists, its main one and the others,
+ * is a scenario in the file (#720);</li>
  * <li>every entity but a relationship needs a name, and no two of one type share it, whatever its
  * case; steps and scenarios count as one type. A question and an option need text, and their ids fit
  * the column they are kept in (#646): the server couldn't store the file otherwise;</li>
@@ -119,7 +121,7 @@ public final class DomainFileChecker {
 	private static final class UseCaseRead {
 		final String id;
 		String primaryActor;
-		final List<String> scenarios = new ArrayList<>();
+		final Map<String, Integer> scenarios = new LinkedHashMap<>(); // with their lines
 		final Set<String> actors = new HashSet<>();
 
 		UseCaseRead(String id) {
@@ -341,7 +343,7 @@ public final class DomainFileChecker {
 						}
 						if (name.equals("scenarioRef") && useCase != null
 								&& ("usecase".equals(parent) || "additionalScenarios".equals(parent))) {
-							useCase.scenarios.add(reader.getElementText().trim());
+							useCase.scenarios.putIfAbsent(reader.getElementText().trim(), line);
 							continue;
 						}
 						if (name.equals("actorRef") && "actors".equals(parent) && useCase != null) {
@@ -464,6 +466,7 @@ public final class DomainFileChecker {
 			}
 			Set<String> bundled = new HashSet<>();
 			refs.forEach(ref -> bundled.add(ref.id()));
+			checkScenarios(useCases, entityTypes, danglingIds, problems);
 			checkRelationships(relationships, entityTypes, elements, bundled, danglingIds, problems);
 		}
 		for (DomainProblem problem : schemaProblems) {
@@ -486,7 +489,7 @@ public final class DomainFileChecker {
 			Map<String, NamedStep> namedSteps, List<DomainProblem> problems) {
 		for (UseCaseRead useCase : useCases) {
 			Set<String> reported = new HashSet<>();
-			for (String scenario : useCase.scenarios) {
+			for (String scenario : useCase.scenarios.keySet()) {
 				for (String stepId : scenarioSteps.getOrDefault(scenario, List.of())) {
 					NamedStep step = namedSteps.get(stepId);
 					if (step == null || step.actor().equals(useCase.primaryActor)
@@ -499,6 +502,24 @@ public final class DomainFileChecker {
 							+ " the use case's actors"));
 				}
 			}
+		}
+	}
+
+	/** #720: what a use case lists as a scenario, as its main one or another, is a scenario in the file. */
+	private static void checkScenarios(List<UseCaseRead> useCases, Map<String, String> entityTypes,
+			Set<String> danglingIds, List<DomainProblem> problems) {
+		for (UseCaseRead useCase : useCases) {
+			useCase.scenarios.forEach((scenario, line) -> {
+				String type = entityTypes.get(scenario);
+				if (type == null) {
+					danglingIds.add(scenario);
+					problems.add(new DomainProblem(line, "the use case '" + useCase.id + "' lists the scenario '"
+							+ scenario + "', which no scenario in the file has"));
+				} else if (!type.equals("scenario")) {
+					problems.add(new DomainProblem(line, "the use case '" + useCase.id + "' lists the "
+							+ NAMED.getOrDefault(type, type) + " '" + scenario + "' as a scenario"));
+				}
+			});
 		}
 	}
 

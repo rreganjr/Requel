@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -229,6 +230,11 @@ public class DomainQueryService {
 				steps.add(step.getName());
 			}
 		}
+		List<String> scenarios = List.of();
+		if (entity instanceof UseCase useCase) {
+			scenarios = scenarios(useCase.getScenario() == null ? null : useCase.getScenario().getName(),
+					useCase.getAdditionalScenarios().stream().map(Scenario::getName));
+		}
 		String kind = null;
 		String technology = null;
 		String parent = null;
@@ -242,7 +248,12 @@ public class DomainQueryService {
 			technology = relationship.getTechnology();
 		}
 		return new DomainEntityDto(entity.getId(), type.name(), entity.getName(), text,
-				tags(type, entity.getId()), steps, kind, technology, parent);
+				tags(type, entity.getId()), steps, kind, technology, parent, scenarios);
+	}
+
+	/** #720: a use case's scenarios as they are listed: its main one, then the others by name. */
+	static List<String> scenarios(String main, Stream<String> others) {
+		return Stream.concat(Stream.ofNullable(main), others.sorted(String.CASE_INSENSITIVE_ORDER)).toList();
 	}
 
 	private List<String> tags(DomainEntityType type, Long id) {
