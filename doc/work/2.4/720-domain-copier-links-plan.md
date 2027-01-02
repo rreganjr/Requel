@@ -193,11 +193,10 @@ Tests without a class name are in `DomainLinksIT`, and run on MySQL too, as `Dom
 | 7 | A test covers a stakeholder, an actor, a story and a use case | The fixture has one of each, in both orders | The tests of 1 and 2 | Verified |
 | 8 | Web Application loads as before | The domain file isn't changed | `WebApplicationDomainIT`, unchanged, 13 cases | Verified |
 
-`mvn clean verify` passed before the review: 3,791 tests, no failures, 30 skipped, all in old JAXB and NLP
-tests that were disabled before this ticket. After the review's fixes the domain tests were run with
-their MySQL forms and the MCP and gateway reads, 321 tests, and then all 145 of the command line. After the
-second look's fix, `DomainLinksIT` and `DomainLinksMySqlIT` were run again, 22 cases each. No failures, none
-skipped. The full run is repeated once #705 is merged in. The Angular gates and Playwright
+`mvn clean verify` passed on the finished change with #705 (Spring Boot 4) merged in, with Docker: 3,889 tests,
+no failures, 30 skipped, all in old JAXB and NLP tests that were disabled before this ticket. Before that it
+passed on the old base, ahead of the review's fixes, with 3,791 tests. The merge needed one edit here:
+`DomainLinksMySqlIT` takes `MySQLContainer` from its new package. The Angular gates and Playwright
 weren't run: nothing under `requel-angular/` changed.
 
 ## Decided without Ron

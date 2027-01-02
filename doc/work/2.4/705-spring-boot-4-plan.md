@@ -42,11 +42,14 @@ command line, or an MCP client.
    gives no reason for it. *If you want the pin back:* one version in `modules/requel-app/pom.xml`.
 5. **How long may an AI request take?** 30 minutes. Spring AI now gives up after 60 seconds by default, where Requel set no
    limit before, and `doc/guides/AI_ASSISTANT_SETUP.md` has local models that take up to 4 minutes. It is set in the property
-   files, and `SPRING_AI_OPENAI_TIMEOUT` changes it. *If you want another limit:* two property files.
+   files, and `SPRING_AI_OPENAI_TIMEOUT` changes it. The limit is per try, and a try that runs into it is repeated, so a
+   model that never answers can hold a run for 2 hours. *If you want another limit:* two property files.
 6. **`REQUEL_AI_MAX_RETRIES` counts retries.** It was passed on as the number of attempts, so 3 meant two retries. Spring AI 2
    counts retries, as the name and the guide say, so 3 now means three. *If you want two:* change the default to 2.
 7. **Liveness and readiness probes?** Off. Spring Boot 4 turns them on, which adds two addresses and a `groups` field to
-   `/actuator/health`. Nothing in Requel asks for them. *If you want them:* take one line out of `application.properties`.
+   `/actuator/health`. Nothing in Requel asks for them. On Kubernetes and Cloud Foundry they were on in 2.3 too, because
+   Spring Boot 3.5 turns them on there, and now they are off there as well: `INSTALL.md` says how to get them back.
+   *If you want them:* take one line out of `application.properties`.
 8. **Who checks the arguments of an MCP tool?** Requel, as before. The MCP SDK can do it now, but its answer doesn't name the
    arguments that a tool takes, and an assistant that gets a name wrong needs that. *If you want the SDK's check:* take out
    `requelMcpServerCustomizer()`.
@@ -55,6 +58,22 @@ command line, or an MCP client.
    that off, through `hibernate.persister.resolver`. It uses Hibernate's internal interfaces, so a later Hibernate may ask
    for a change there. *If you don't want the class:* the links on these entities have to become lazy first, which is a
    ticket of its own.
+10. **Send the temperature that 2.3 sent?** Yes, where that is possible. Spring AI 1 sent 0.7 to OpenAI, Ollama and Gemini and
+    0.8 to Anthropic when nothing was set. Spring AI 2 sends none. `application.properties` now sets 0.7, so the first three
+    get what they got. A value that an installation set keeps working, also under the name of 2.3
+    (`spring.ai.openai.chat.options.temperature`). Some newer models refuse a temperature: with
+    `SPRING_AI_OPENAI_CHAT_TEMPERATURE` set to nothing, none is sent.
+    **Anthropic can't get one any more.** Its client now uses version `2026-10-21` of the API, which refuses a temperature for
+    every model. Spring AI leaves it out and writes a warning for each call, so a 0.8 in the property file would only fill
+    the log. By Anthropic's documentation, models from Claude 4.7 on refused 0.8 before too. That includes
+    `claude-sonnet-5-5`, which the profile uses by default, so 2.3 may have failed there (Assumed: nobody called it).
+    *If you want the provider's own default everywhere:* take one line out of `application.properties`.
+11. **May `REQUEL_AI_COMPLETIONS_PATH` go in a minor release?** Yes, although `RELEASE_PROCESS.md` puts removed properties in a
+    major release. Only the Gemini profile read it. No setting can take its place: Spring AI 2.1 has none for the path, and
+    OpenAI's client, which it uses, has `/chat/completions` in its code. What comes before that can still be set, in
+    `REQUEL_AI_BASE_URL`. If the variable is set, a warning at startup says so.
+    *If you want to keep it:* code of our own has to rewrite the address of each request (Spring AI has a hook for that,
+    `OpenAiHttpClientBuilderCustomizer`), or Spring AI 2.1 waits for 3.0.
 
 ## Guides read, and what each changed here
 
@@ -107,16 +126,18 @@ The steps above, in that order. What the guides don't say, and a test or a compa
 
 | Found | What it did | Fix |
 |---|---|---|
-| Hibernate 7.4 joins the types of a `@ManyToAny` collection into the select of the collection | 76 to 406 tables in one select. MySQL stops at 61: "Too many tables". A scenario loaded that way had `null` in place of its steps | `AnyCollectionPersister` (decision 9), and two tests in `AnnotationAnyMappingTest` |
+| Hibernate 7.4 joins the types of a `@ManyToAny` collection into the select of the collection | 76 to 406 tables in one select. MySQL stops at 61: "Too many tables". A scenario loaded that way had `null` in place of its steps | `AnyCollectionPersister` (decision 9), and four tests in `AnnotationAnyMappingTest` |
 | Hibernate 6 set `hibernate.max_fetch_depth=2` by itself for MySQL, 7.4 doesn't | The same error, for a select of 93 tables | The setting is in `application.properties` |
 | Hibernate 7.4 checks the `targetEntity` of a mapping | The application didn't start: `ProjectTeamImpl.members` named the parent class | It names `UserStakeholderImpl`. Same table, same key |
 | In Hibernate 7 a lock wait and a deadlock are the same family of exceptions | The retry of a command would have treated one as the other | `RetryOnLockFailuresCommandHandler`, `ExceptionMapper` and `ProjectRetryGuard` tell them apart, and the tests cover both |
 | Jackson 3 ends an annotated date in `Z`, not `+00:00`, whatever the setting says | `lastActivityAt` of a project looked different | The pattern is on the field. `ApiJsonContractIT` and `ProjectQueryControllerTest` pin it |
 | A REST client made outside the server reads JSON with Jackson 3's defaults | The command line refused an answer that lacks a number or a flag | `RestClients.builder()` in `gateway-rest-client` |
+| `valueToTree()` and `convertValue()` throw `JacksonException`, where Jackson 2 threw `IllegalArgumentException`. Jackson's own comments still name the old one | The check of a review's evidence caught the old one, so context that can't be written as JSON would have stopped it there. The effect is small: the same context goes into the prompt, and there such a review stops in 2.3 too | `DefinitionExecutorAssistant` catches the new one, with a test that failed before. Every other use was read, and none is wrong |
 | `asString()` of a JSON null is empty, where `asText()` was `"null"` | Nothing in the main code: each use was read. One test compared with `"null"` | The test |
 | Since Spring 7 the entity manager factory can be injected as an `EntityManager` too | `AnnotationQueryControllerTest` replaced the wrong bean | The mock has the bean's name |
 | The Anthropic client sends the key as `Authorization: Bearer`, not `x-api-key` | Nothing with Anthropic itself, whose documentation names both | A line in `doc/guides/AI_ASSISTANT_SETUP.md` |
-| The OpenAI client has no setting for the end of the path | `REQUEL_AI_COMPLETIONS_PATH`, which the Gemini profile read, has no successor | The same guide |
+| The OpenAI client has no setting for the end of the path | `REQUEL_AI_COMPLETIONS_PATH`, which the Gemini profile read, has no successor | A warning at startup from `AiConfiguration`, and the same guide (decision 11) |
+| `/v1` is added to the base URL in the property file, as text | With a slash at the end of `REQUEL_AI_BASE_URL`, the request goes to `//v1/chat/completions`. 2.3 took either | The same guide says to leave the slash out. The URL doesn't pass through Requel's code |
 | Spring Security 7 adds `resource_metadata` to a 401 by itself | The 401 of `/api/mcp` named the address twice | `McpAuthenticationEntryPoint` tells Spring Security the address, and adds nothing. A test in `McpStreamableHttpIT` |
 
 **Versions that were pinned.** Gone: MySQL Connector/J, Commons Lang and JAXB, which Boot has too. Kept: the
@@ -146,10 +167,25 @@ of OpenAI and Anthropic use it. Requel's own code doesn't.
 | | Tests | Failed | Skipped | Classes |
 |---|---|---|---|---|
 | Base `549ae62d`, in CI | 3764 | 0 | 30 | 440 |
-| This change | 3798 | 0 | 30 | 442 |
+| This change | 3838 | 0 | 30 | 447 |
 
-The 34 more are new: 22 in `ApiJsonContractIT`, 7 in `AiProfilesStandInTest`, and 5 in classes that were there. The 30
-skipped ones are the same tests on both sides. No test is removed.
+The 74 more are new: 35 for the coverage, which are listed below, and before them 22 in `ApiJsonContractIT`, 10 in `AiProfilesStandInTest`, 2 in `AiConfigurationTest`, and 5 in classes
+that were there. The 30 skipped ones are the same tests on both sides. No test is removed. CI passed on the first commit,
+`ecd0c03e`, and on the second, `a509e02d`, with the answers to the review.
+
+**Coverage: found red by CI, and fixed.** The check `codecov/patch` was red on `a509e02d`: a test ran 71.14% of the changed
+lines, and the floor is 80% (`doc/guides/COVERAGE.md`). It is 98.73% now, 156 of 158 lines, in a report made on a
+developer's machine, and Codecov checks it on the PR. The third commit adds 35 tests:
+
+- Most are for JSON that can't be read or written. `JacksonException` is unchecked now, so the compiler no longer says when
+  nobody catches it. The tests check what the caller gets: the message, the cause, or what is used in its place.
+- Two are for `AnyCollectionPersister`. One stores an annotation with its links through a stateless session, which is the
+  one place where Hibernate asks it to wrap a plain set. The other covers three methods that Hibernate 7.4 never calls.
+- The rest are for arguments of an MCP tool and answers of an AI command line that aren't text.
+
+Eight `catch` blocks are gone. Each was there for Jackson 2's checked exception, around a value that can always be written.
+Two changed lines stay without a full test. `JpaAnnotationRepository` has a branch for an entity without its own list of
+annotations, and there is none. `ProjectFingerprint` catches the error for a Java without SHA-256, which every Java has.
 
 **Compared with the base.** `549ae62d` has the code of the released 2.3.0. Only the version number differs. A server built
 from it made a MySQL 8.4 database with its own migrations, and got the sample project, an API token and two OAuth
@@ -167,14 +203,41 @@ sign-ins. The new jar then ran on that database (Verified, except where a line s
 | Tokens of the base | The API token works. Both OAuth refresh tokens are redeemed. A new sign-in works, with registration and consent |
 
 The API, MCP and OAuth requests came from a small program written for this, not from an assistant that people use. The
-only change to the main code after these runs is the one to `McpAuthenticationEntryPoint`. With it, the 151 requests, the web
-app's pages, the schema and the two answers of a 401 were checked again, and both 401s are what the base sends.
+main code changed twice after these runs. After the change to `McpAuthenticationEntryPoint`, the 151 requests, the web
+app's pages, the schema and the two answers of a 401 were checked again, and both 401s are what the base sends. The
+temperature and the warning at startup came with the review. They touch only the AI settings, and the tests cover them.
+
+**The number of SQL statements,** counted in the review on the sample project, with 265 annotations and 331 links. It doesn't
+grow with the project:
+
+| | Base | This change |
+|---|---|---|
+| Open issues | 60 | 63 |
+| Traceability | 64 | 67 |
+| Export | 673 | 676 |
+| Search | 43 | 46 |
+| Everything that the annotations are on | 290 | 291 |
+| Delete the project | 619 | 624 |
+| Lists of goals, stories, actors, scenarios, use cases and terms | the same | the same |
 
 **The AI profiles.** `AiProfilesStandInTest` starts OpenAI, Ollama, Gemini and Anthropic with the property files that ship,
-against a server that records the request. Path, model, token limit, key, retries and the reading of the answer are checked.
+against a server that records the request. Path, model, token limit, temperature, key, retries and the reading of the answer
+are checked.
 An answer that takes 75 seconds is waited for (tried by hand). On the base the same four reviews pass, and a setting of one
-retry made no second call, which is what decision 6 says. `ai-cli` runs a program and has `CliProviderReviewIT`. **No
-profile was tried with a real model:** none was running here, and that needs a download or somebody's key.
+retry made no second call, which is what decision 6 says. `ai-cli` runs a program and has `CliProviderReviewIT`.
+
+**With a real model:** the `ai-ollama` profile with `gemma4:26b` on Ollama 0.40.14, thinking turned off as
+`doc/guides/AI_ASSISTANT_SETUP.md` says, a context of 24,576 tokens, and a new MySQL database without the dictionary. The
+project was the invented tool library of `scripts/ai-eval/`.
+
+| What | Result | Time per call | Tokens in / out |
+|---|---|---|---|
+| Review of 3 use cases and 3 terms, one run each | 6 of 6 succeeded, no answer that couldn't be read. 11 findings, each stored as an issue. All 4 flaws that the evaluation expects were found | 9 to 38 s | 2,311 to 3,247 / 52 to 647 |
+| The policy review that goes with each | 6 of 6 succeeded, no findings, as expected | 4 to 19 s | 2,166 to 2,272 / 32 to 44 |
+| Import of a short Markdown document | Session `READY`, 5 candidates stored: a goal, a story, a use case with steps, an actor and a term | 19 s | 2,136 / 712 |
+
+It wasn't run on the base for comparison, because nothing failed. The run was before decision 10, so Ollama's own temperature
+applied and not 0.7. OpenAI, Gemini and Anthropic have only the stand-in.
 
 **The Docker image** builds from the same Dockerfile. It starts without the `dev` profile on the database of the base, serves
 the web app, and asks for a new password before anything else, as it should with the default one.
@@ -190,13 +253,15 @@ the web app, and asks for a new password before anything else, as it should with
 | The API's JSON is the same, and a 2.3 command line and MCP client still work | `ApiJsonContractIT` passes on the base and here. The comparison above | Verified. The MCP client was a test program |
 | Sign-in, API tokens and the OAuth flow of MCP clients work as before | The comparison above, `McpStreamableHttpIT`, `PublicClientRefreshTokenIT` | Verified |
 | Each AI profile makes a review with a stand-in model | `AiProfilesStandInTest`, `CliProviderReviewIT` | Verified |
-| One AI profile is tried with a real model | Open | Not run |
+| One AI profile is tried with a real model | `ai-ollama` with `gemma4:26b`: 6 reviews and a document import, above | Verified |
 | If the Jackson 2 bridge is used, a ticket says when it goes | It isn't used | Verified |
 
 ## Out of scope
 
 - New features of the new versions.
 - Java above 17.
+- Taking one element off a `@ManyToAny` collection whose tag or annotation is on other elements too. `UnassignTag` and
+  `ConvertStepToScenario` answer 500 then, and nothing is changed. The review found it, and the base does the same.
 - `website/guide/`, the release plan and the version number.
 
 ## Risks

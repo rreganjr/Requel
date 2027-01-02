@@ -117,12 +117,12 @@ class AiProfilesStandInTest {
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "ai-openai, '', /v1/chat/completions, gpt-4o-mini",
-			"ai-ollama, '', /v1/chat/completions, llama3.1",
-			"ai-gemini, /v1beta/openai, /v1beta/openai/chat/completions, gemini-3.6-flash",
-			"ai-anthropic, '', /v1/messages, claude-sonnet-5-5" })
-	void aProfileMakesAReview(String profile, String root, String path, String model)
-			throws Exception {
+	@CsvSource({ "ai-openai, '', /v1/chat/completions, gpt-4o-mini, 0.7",
+			"ai-ollama, '', /v1/chat/completions, llama3.1, 0.7",
+			"ai-gemini, /v1beta/openai, /v1beta/openai/chat/completions, gemini-3.6-flash, 0.7",
+			"ai-anthropic, '', /v1/messages, claude-sonnet-5-5, ''" })
+	void aProfileMakesAReview(String profile, String root, String path, String model,
+			String temperature) throws Exception {
 		AiAnalysisResponse response;
 		try (ConfigurableApplicationContext context = start(profile, root,
 				"--REQUEL_AI_MODEL=" + model)) {
@@ -133,6 +133,7 @@ class AiProfilesStandInTest {
 			assertThat(request.path()).isEqualTo(path);
 			assertThat(request.body().path("model").asString()).isEqualTo(model);
 			assertThat(request.body().path("max_tokens").asInt()).isEqualTo(1234);
+			assertThat(request.body().path("temperature").asString()).isEqualTo(temperature);
 			assertThat(request.body().toString()).contains("Review the goals.", "Lend tools");
 			assertThat(request.authorization()).isEqualTo("Bearer stand-in-key");
 		});
@@ -141,6 +142,20 @@ class AiProfilesStandInTest {
 				.satisfies(f -> assertThat(f.suggestedIssueText()).isEqualTo("Which loan limit?"));
 		assertThat(response.usage().inputTokens()).isEqualTo(120);
 		assertThat(response.usage().outputTokens()).isEqualTo(30);
+	}
+
+	/** An installation can change the temperature, also by the name it had in 2.3, or send none. */
+	@ParameterizedTest
+	@CsvSource({ "spring.ai.openai.chat.temperature, 0.2",
+			"spring.ai.openai.chat.options.temperature, 0.2",
+			"spring.ai.openai.chat.temperature, ''" })
+	void theTemperatureCanBeChanged(String name, String temperature) throws Exception {
+		try (ConfigurableApplicationContext context = start("ai-openai", "",
+				"--" + name + "=" + temperature)) {
+			context.getBean(AiAnalysisClient.class).analyze(request());
+		}
+		assertThat(seen).singleElement().satisfies(request -> assertThat(
+				request.body().path("temperature").asString()).isEqualTo(temperature));
 	}
 
 	/** {@code REQUEL_AI_MAX_RETRIES} reaches both clients. */

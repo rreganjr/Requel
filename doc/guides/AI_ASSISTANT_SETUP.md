@@ -177,7 +177,7 @@ changing three values, not learning a new variable name.
 | `REQUEL_AI_PROVIDER` | yes | `openai`, `openai-compat` (local/self-hosted, see Section 4), or `noop` (test plumbing, no network). For Anthropic or Gemini use the `ai-anthropic` / `ai-gemini` profile. |
 | `REQUEL_AI_MODEL` | yes | The model id you chose in Section 2 (or the local model name for `openai-compat`). |
 | `REQUEL_AI_API_KEY` | yes\* | Your provider API key (`sk-...`). \*Optional for a local `openai-compat` server that doesn't require one (any non-blank value works). |
-| `REQUEL_AI_BASE_URL` | no | Leave unset for hosted `openai` (the default `https://api.openai.com` is used). **Set for `openai-compat`** — the server **root** (e.g. `http://localhost:11434`); `/v1/chat/completions` is added to it. |
+| `REQUEL_AI_BASE_URL` | no | Leave unset for hosted `openai` (the default `https://api.openai.com` is used). **Set for `openai-compat`** — the server **root**, without a slash at the end (e.g. `http://localhost:11434`); `/v1/chat/completions` is added to it. |
 | `REQUEL_AI_PROJECT_ALLOWLIST` | no | Comma‑separated project ids allowed to use AI. Unset = all projects. |
 
 ### macOS / Linux (Terminal)
@@ -581,25 +581,35 @@ bridges them to the matching `spring.ai.*` setting.
 | Environment variable | Bridged to | Default | What it does |
 | --- | --- | --- | --- |
 | `REQUEL_AI_API_KEY` | `spring.ai.openai.api-key` | `not-set` | Provider API key. The placeholder default lets the app boot with AI disabled; set a real key for `openai`. Optional (any non-blank value) for a local `openai-compat` server. |
-| `REQUEL_AI_BASE_URL` | `spring.ai.openai.base-url` | `https://api.openai.com` | Server **root** for `openai-compat` (e.g. `http://localhost:11434`); `/v1/chat/completions` is added to it. Replaces the old full-URL `REQUEL_AI_ENDPOINT`. |
+| `REQUEL_AI_BASE_URL` | `spring.ai.openai.base-url` | `https://api.openai.com` | Server **root** for `openai-compat`, without a slash at the end (e.g. `http://localhost:11434`); `/v1/chat/completions` is added to it. Replaces the old full-URL `REQUEL_AI_ENDPOINT`. |
 | `REQUEL_AI_MAX_OUTPUT_TOKENS` | `spring.ai.openai.chat.max-tokens` | `4000` | Cap on how much the model may write back. |
 | `REQUEL_AI_MAX_RETRIES` | `spring.ai.openai.max-retries` | `3` | Retries on a temporary (429/5xx) error, after the first try. |
-| `SPRING_AI_OPENAI_TIMEOUT` | `spring.ai.openai.timeout` | `30m` | How long one request may take. |
+| `SPRING_AI_OPENAI_TIMEOUT` | `spring.ai.openai.timeout` | `30m` | How long one try may take. A try that runs into it counts as a temporary error and is repeated, so with 3 retries a model that never answers can hold a run for 2 hours. |
+| `SPRING_AI_OPENAI_CHAT_TEMPERATURE` | `spring.ai.openai.chat.temperature` | `0.7` | How much the answers may vary. Some newer models refuse a temperature: set the variable to nothing, and none is sent. |
 
-The `ai-anthropic` profile bridges the same variables to the matching `spring.ai.anthropic.*`
-settings. Its timeout is `SPRING_AI_ANTHROPIC_TIMEOUT`.
+The `ai-anthropic` profile bridges the same `REQUEL_AI_*` variables to the matching
+`spring.ai.anthropic.*` settings. Its timeout is `SPRING_AI_ANTHROPIC_TIMEOUT`. It sends no
+temperature.
 
 > **Removed in the port:** `REQUEL_AI_ENDPOINT` (use `REQUEL_AI_BASE_URL`),
 > `REQUEL_AI_STRUCTURED_OUTPUT_MODE` (Spring AI owns structured output),
 > `REQUEL_AI_API_KEY_ENVIRONMENT_VARIABLE`, and `REQUEL_AI_TIMEOUT` (use `SPRING_AI_OPENAI_TIMEOUT`).
 > Setting them has no effect.
 >
-> **Changed in 2.4, with Spring AI 2:** the `ai-gemini` profile no longer reads
-> `REQUEL_AI_COMPLETIONS_PATH`; `/chat/completions` is always added to `REQUEL_AI_BASE_URL` there. If
-> you set a `spring.ai.*` property yourself, `spring.ai.openai.base-url` must now end in `/v1`,
-> `spring.ai.openai.chat.completions-path` is gone, and `spring.ai.retry.*` no longer has an effect.
-> The `ai-anthropic` profile sends the key in the `Authorization: Bearer` header instead of
-> `x-api-key`, which matters only if a proxy of your own in front of Anthropic reads that header.
+> **Changed in 2.4, with Spring AI 2:**
+>
+> - Write `REQUEL_AI_BASE_URL` without a slash at the end. 2.3 took either. Now the slash stays, and
+>   the request goes to `//v1/chat/completions`, which a server may refuse.
+> - `REQUEL_AI_COMPLETIONS_PATH`, which only the `ai-gemini` profile read, no longer has an effect. If
+>   it is set, a warning at startup says so. `/chat/completions` is always added to
+>   `REQUEL_AI_BASE_URL` there.
+> - One try may take 30 minutes. 2.3 had no limit.
+> - If you set a `spring.ai.*` property yourself: `spring.ai.openai.base-url` must now end in `/v1`,
+>   `spring.ai.openai.chat.completions-path` is gone, and `spring.ai.retry.*` no longer has an effect.
+> - The `ai-anthropic` profile sends no temperature, where 2.3 sent 0.8. The version of Anthropic's API
+>   that it now uses refuses one. If you set one, it is left out, and the log has a warning.
+> - The `ai-anthropic` profile sends the key in the `Authorization: Bearer` header instead of
+>   `x-api-key`, which matters only if a proxy of your own in front of Anthropic reads that header.
 
 ---
 

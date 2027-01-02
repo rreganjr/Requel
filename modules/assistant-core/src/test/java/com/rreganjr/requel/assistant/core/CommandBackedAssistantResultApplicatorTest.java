@@ -42,6 +42,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.requel.annotation.Annotation;
@@ -76,6 +77,7 @@ import com.rreganjr.requel.assistant.api.AssistantContext;
 import com.rreganjr.requel.assistant.api.AssistantResult;
 import com.rreganjr.requel.assistant.api.CleanupPolicy;
 import com.rreganjr.requel.assistant.api.EntityRef;
+import com.rreganjr.requel.assistant.api.EvidenceRef;
 import com.rreganjr.requel.assistant.api.UserRef;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingEntity;
 import com.rreganjr.requel.assistant.core.persistence.AssistantFindingRepository;
@@ -382,6 +384,25 @@ class CommandBackedAssistantResultApplicatorTest {
 
 		verify(findingRepository, atLeastOnce()).save(argThat(f -> f instanceof AssistantFindingEntity
 				&& "analyzed-fingerprint".equals(((AssistantFindingEntity) f).getTargetFingerprint())));
+	}
+
+	/** #705: evidence that can't be written as JSON costs the finding its evidence, not the finding. */
+	@Test
+	void aFindingWhoseEvidenceCantBeWrittenIsKeptWithoutIt() throws Exception {
+		stubIssueCommand();
+		EvidenceRef unwritable = mock(EvidenceRef.class);
+		when(unwritable.snippet()).thenThrow(new IllegalStateException("not loaded"));
+
+		applyIssueAction("ai-review:Goal:1:a", List.of(EvidenceRef.ofLocator("field=text")));
+		applyIssueAction("ai-review:Goal:1:b", List.of(unwritable));
+
+		ArgumentCaptor<AssistantFindingEntity> saved = ArgumentCaptor.forClass(AssistantFindingEntity.class);
+		verify(findingRepository, atLeastOnce()).save(saved.capture());
+		Map<String, Optional<String>> evidence = new java.util.HashMap<>();
+		saved.getAllValues().forEach(f -> evidence.put(f.getIdempotencyKey(),
+				Optional.ofNullable(f.getEvidenceJson())));
+		assertThat(evidence.get("ai-review:Goal:1:a").orElseThrow()).contains("\"locator\":\"field=text\"");
+		assertThat(evidence.get("ai-review:Goal:1:b")).isEmpty();
 	}
 
 	@Test
@@ -894,9 +915,21 @@ class CommandBackedAssistantResultApplicatorTest {
 				mock(ProjectOrDomainEntity.class));
 	}
 
+	private void applyIssueAction(String key, List<EvidenceRef> evidence) {
+		applyIssueAction(key, "HIGH", Map.of(), null, context(), Map.of(),
+				mock(ProjectOrDomainEntity.class), evidence);
+	}
+
 	private void applyIssueAction(String key, String severity, Map<String, Object> metadata,
 			IgnoredFindingStore ignoredFindingStore, AssistantContext context,
 			Map<String, Object> resultMetadata, ProjectOrDomainEntity goal) {
+		applyIssueAction(key, severity, metadata, ignoredFindingStore, context, resultMetadata, goal,
+				List.of());
+	}
+
+	private void applyIssueAction(String key, String severity, Map<String, Object> metadata,
+			IgnoredFindingStore ignoredFindingStore, AssistantContext context,
+			Map<String, Object> resultMetadata, ProjectOrDomainEntity goal, List<EvidenceRef> evidence) {
 		EntityRef target = EntityRef.of("Goal", 1L);
 		AssistantTargetLoader loader = mock(AssistantTargetLoader.class);
 		when(loader.supports(target)).thenReturn(true);
@@ -911,7 +944,7 @@ class CommandBackedAssistantResultApplicatorTest {
 
 		AnnotationAction action = new AnnotationAction(key,
 				AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE, target, null,
-				"'fast' is not measurable", severity, 0.7, List.of(), metadata);
+				"'fast' is not measurable", severity, 0.7, evidence, metadata);
 		AssistantResult result = AssistantResult.builder().assistantId(key.split(":")[0])
 				.annotationAction(action).metadata(resultMetadata).build();
 

@@ -40,6 +40,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.node.NullNode;
 
 import com.rreganjr.requel.assistant.api.AnnotationAction;
@@ -234,6 +235,35 @@ class DefinitionExecutorAssistantTest {
 		AssistantResult result = newAssistant(enabledProperties())
 				.analyze(context("REQUIREMENTS_REVIEW"), goalTarget());
 
+		assertThat(result.metadata()).containsEntry("evidenceUnverified", 1);
+	}
+
+	/**
+	 * #705: Jackson 3 throws its own exception where Jackson 2 threw IllegalArgumentException. A
+	 * pack that can't be written as JSON has no size and no text to check evidence against, and
+	 * the review still runs.
+	 */
+	@Test
+	void aPackThatCantBeReadAsJsonDoesNotStopTheReview() throws Exception {
+		GoalSnapshot snapshot = mock(GoalSnapshot.class);
+		when(snapshot.name()).thenThrow(new IllegalStateException("not loaded"));
+		when(packBuilder.build(any(), any())).thenReturn(new EntityContextPack(EntityRef.of("Goal", 10L),
+				snapshot, null, null, null, null, ContextPackMetadata.empty(java.time.Instant.EPOCH)));
+		assertThatThrownBy(() -> objectMapper.valueToTree(snapshot)).isInstanceOf(JacksonException.class);
+		aiClient.response = new AiAnalysisResponse("two findings", NullNode.getInstance(),
+				List.of(
+						new AiFindingDraft("AMBIGUOUS", "LOW", 0.5, List.of("Members love the library"),
+								"Quotes the goal", null, List.of(), Map.of()),
+						new AiFindingDraft("AMBIGUOUS", "LOW", 0.5, List.of("text nobody sent"), "Made up",
+								null, List.of(), Map.of())),
+				List.of(), AiUsage.noop("noop", Duration.ZERO), Map.of());
+
+		AssistantResult result = newAssistant(enabledProperties())
+				.analyze(context("REQUIREMENTS_REVIEW"), goalTarget());
+
+		assertThat(aiClient.calls).isEqualTo(1);
+		assertThat(result.annotationActions()).hasSize(2);
+		// the goal's own name and text are still checked against
 		assertThat(result.metadata()).containsEntry("evidenceUnverified", 1);
 	}
 

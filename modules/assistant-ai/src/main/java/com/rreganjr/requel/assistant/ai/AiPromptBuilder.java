@@ -22,7 +22,6 @@ package com.rreganjr.requel.assistant.ai;
 
 import java.util.Objects;
 
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -72,10 +71,6 @@ public final class AiPromptBuilder {
 		root.set("dataHandlingFlags", objectMapper.valueToTree(request.dataHandlingFlags()));
 		root.set("attributes", objectMapper.valueToTree(request.attributes()));
 		root.put("approximateInputTokenBudget", properties.getMaxInputTokens());
-		try {
-			return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(root);
-		} catch (JacksonException e) {
-			throw new IllegalStateException("Could not serialize AI analysis prompt", e);
-		}
+		return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(root);
 	}
 }

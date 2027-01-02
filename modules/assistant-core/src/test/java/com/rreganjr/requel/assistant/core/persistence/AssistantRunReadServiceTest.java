@@ -21,6 +21,7 @@
 package com.rreganjr.requel.assistant.core.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -32,6 +33,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+
+import tools.jackson.core.JacksonException;
 
 /** #355: the review read's mapping, without a database. */
 class AssistantRunReadServiceTest {
@@ -174,6 +177,21 @@ class AssistantRunReadServiceTest {
 
 		assertThat(service.corpusRun(runId.toString()).orElseThrow().run().findings())
 				.extracting(f -> f.findingId()).containsExactlyInAnyOrder(own.getId(), older.getId());
+	}
+
+	/** #705: broken attributes name their run; they don't read as a run that reported nothing. */
+	@Test
+	void aRunWithBrokenAttributesIsNamed() {
+		AssistantRunEntity run = corpusRun(UUID.randomUUID(), "CORPUS_REVIEW");
+		run.setAttributesJson("{\"reportedAnnotations\":[40,");
+		String message = "Could not read the attributes of assistant run " + run.getId();
+
+		assertThatThrownBy(() -> ReportedAnnotations.of(run)).isInstanceOf(IllegalStateException.class)
+				.hasMessage(message).hasCauseInstanceOf(JacksonException.class);
+		assertThatThrownBy(() -> ReportedAnnotations.add(run, List.of(41L)))
+				.isInstanceOf(IllegalStateException.class).hasMessage(message);
+		assertThat(run.getAttributesJson()).as("not overwritten")
+				.isEqualTo("{\"reportedAnnotations\":[40,");
 	}
 
 	/** #639: only a corpus run is read by id here, and one from before #639 kept no issues. */

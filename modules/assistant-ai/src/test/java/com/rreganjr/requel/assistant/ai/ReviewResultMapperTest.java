@@ -29,6 +29,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.ai.ReviewResultMapper.ReviewResult;
 import com.rreganjr.requel.assistant.ai.ReviewResultMapper.ReviewResult.Finding;
@@ -126,6 +127,26 @@ class ReviewResultMapperTest {
 		assertThatThrownBy(() -> mapper.parse("[1,2,3]"))
 				.isInstanceOf(AiAnalysisException.class)
 				.hasMessageContaining("JSON object");
+	}
+
+	/** #705: a reply that isn't JSON, or isn't of the asked shape, fails as a bad reply. */
+	@Test
+	void parseAsRejectsBrokenJsonAndAnotherShape() {
+		for (String reply : List.of("{\"name\": ", "{\"name\":\"Tools\",\"count\":\"many\"}")) {
+			assertThatThrownBy(() -> mapper.parseAs(reply, Shape.class)).as(reply)
+					.isInstanceOf(AiAnalysisException.class)
+					.hasMessageStartingWith("model reply is not valid JSON for Shape: ")
+					.hasCauseInstanceOf(JacksonException.class);
+		}
+	}
+
+	@Test
+	void parseAsReadsAFencedReplyAndIgnoresUnknownProperties() throws AiAnalysisException {
+		assertThat(mapper.parseAs("```json\n{\"name\":\"Tools\",\"count\":3,\"extra\":1}\n```", Shape.class))
+				.isEqualTo(new Shape("Tools", 3));
+	}
+
+	private record Shape(String name, int count) {
 	}
 
 	@Test
