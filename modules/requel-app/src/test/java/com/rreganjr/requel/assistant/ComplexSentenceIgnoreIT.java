@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -241,6 +242,52 @@ public class ComplexSentenceIgnoreIT extends AbstractLexicalAssistantTest {
 		assertThat(argumentsInFull(next)).hasSize(2).containsAll(before);
 		assertThat(argumentsUnder(next)).containsExactlyInAnyOrder("Members know this rule.",
 				"New ones don't.");
+	}
+
+	/** Who changed the level of an argument since it was copied said something else. */
+	@Test
+	void aLevelThatWasChangedSinceTheCopyIsNotLost() throws Exception {
+		Project project = newProject("ChangedLevel");
+		Goal first = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE);
+		Goal second = newGoal(project, projectUser(), "Bring back " + stamp(), SENTENCE);
+		asBefore(project, sentenceIssue(first));
+		Long shared = ignoreOn(asBefore(project, sentenceIssue(second))).getId();
+		argue(ignoreOn(sentenceIssue(second)), "Members know this rule.");
+		List<String> both = new ArrayList<>(argumentsInFull(shared));
+
+		checkAgain(first);
+		jdbc.update("UPDATE arguments SET support_level = ? WHERE position_id = ?",
+				ArgumentPositionSupportLevel.StronglyAgainst.ordinal(), shared);
+		both.addAll(argumentsInFull(shared));
+		assertThat(both).hasSize(2).doesNotHaveDuplicates();
+		checkAgain(second);
+
+		assertThat(rowsIn("positions", shared)).isZero();
+		assertThat(argumentsInFull(ignoreOn(sentenceIssue(second)).getId()))
+				.containsExactlyInAnyOrderElementsOf(both);
+	}
+
+	/** An import gives an argument and its copy a new date each. */
+	@Test
+	void anArgumentIsNotCopiedAgainWhenItsDateDiffersFromTheCopy() throws Exception {
+		Project project = newProject("OtherDate");
+		Goal first = newGoal(project, projectUser(), "Pick up " + stamp(), SENTENCE_WITH_WORD);
+		Goal second = newGoal(project, projectUser(), "Bring back " + stamp(), SENTENCE);
+		asBefore(project, sentenceIssue(first));
+		Long shared = ignoreOn(asBefore(project, sentenceIssue(second))).getId();
+		argue(ignoreOn(sentenceIssue(second)), "Members know this rule.");
+
+		checkAgain(first);
+		Long next = ignoreOn(sentenceIssue(first)).getId();
+		jdbc.update("UPDATE arguments SET date_created = '2026-03-04 05:06:07.001'"
+				+ " WHERE position_id = ?", shared);
+		jdbc.update("UPDATE arguments SET date_created = '2026-03-04 05:06:07.002'"
+				+ " WHERE position_id = ?", next);
+		checkAgain(second);
+
+		assertThat(ignoreOn(sentenceIssue(second)).getId()).isEqualTo(next);
+		assertThat(argumentsUnder(next)).containsExactly("Members know this rule.");
+		assertThat(argumentsUnder(shared)).containsExactly("Members know this rule.");
 	}
 
 	/** #270: what a person argued about is never removed by a check, whatever it finds. */

@@ -56,8 +56,9 @@ to the Angular app.
    is what puts that position on the issue. Another ignore position on the same issue:
    - is taken off this issue only, when other issues have it too. It stays on those, with its arguments. The new position
      gets a copy of each argument that a person wrote there, with its author, date and level. So the issue shows what it
-     showed, and an assistant still can't remove it (#270). Several issues can leave the old position for the same new one, and
-     the copy is made once.
+     showed, and an assistant still can't remove it (#270). Several issues can leave the old position for the same new one, so
+     an argument with the same author, level and text as one that is there isn't copied again. The date isn't compared,
+     because an import gives each argument a new one.
    - is merged into the new one, when no other issue has it. What people wrote under it moves along.
      `AnnotationRepository.mergeDuplicatePositions` does that since #284.
 3. **The plain "Ignore this word." of a 1.x file counts as one,** when the check now offers another text. 1.x had no type
@@ -149,6 +150,9 @@ and 4 didn't hold for one. The two rules are 39 more lines of code in the check 
 **The second look found what they broke** (findings 5 to 8). Now arguments are copied, an older issue about one sentence isn't
 kept for good, and the applicator checks the issue that an action names.
 
+**The third look changed how a copy is recognized** (finding 9): by author, level and text, and no longer by the date. Its other
+three findings are about this plan.
+
 ## Checked
 
 **The new tests on the old code:** 11 of the 16 cases on H2 fail, 12 of 17 on MySQL, and the two that check the text with a
@@ -159,10 +163,10 @@ the tests as they were before the review's own were added.
 that a person made, an ignore from a 1.x file, both import cases, and an issue that was resolved another way. The open issue
 of the plain case passes, which confirms what the review says about #459.
 
-**With the whole change,** and with #705, #708, #718 and #720 merged in: `mvn clean verify` passed, with Docker running: 4,030
-tests, no failures, 30 skipped. None of the skipped ones is in a class that this ticket changed. The tests ran 84 of the 88
-new and changed lines of the backend (95.5%). Of the other four, they ran one branch and not the other.
-`ComplexSentenceIgnoreIT` has 28 cases, `ComplexSentenceIgnoreMySqlIT` 30, on MySQL 8.4, and `ComplexSentenceSampleIT` 2.
+**With the whole change,** and with #705, #708, #718 and #720 merged in: `mvn clean verify` passed, with Docker running: 4,034
+tests, no failures, 30 skipped. None of the skipped ones is in a class that this ticket changed. The tests ran 86 of the 88
+new and changed lines of the backend (97.7%). Of the other two, they ran one branch and not the other.
+`ComplexSentenceIgnoreIT` has 30 cases, `ComplexSentenceIgnoreMySqlIT` 32, on MySQL 8.4, and `ComplexSentenceSampleIT` 2.
 
 **What the tests of the review's findings prove:**
 
@@ -171,6 +175,8 @@ new and changed lines of the backend (95.5%). Of the other four, they ran one br
   `LexicalComplexityAssistantTest`. One more was added after that.
 - On the code before the fixes for findings 5 to 8, seven cases of `ComplexSentenceIgnoreIT` fail on H2, two of
   `CommandBackedAssistantResultApplicatorTest` and one of `LexicalComplexityAssistantTest`.
+- On the code before the fix for finding 9, `aLevelThatWasChangedSinceTheCopyIsNotLost` and
+  `anArgumentIsNotCopiedAgainWhenItsDateDiffersFromTheCopy` fail, on H2 and on MySQL 8.4. The other cases pass.
 
 **Not run:** Playwright and the Angular gates. Nothing under `requel-angular/` changed, and no Playwright spec names the text.
 
@@ -190,6 +196,8 @@ new and changed lines of the backend (95.5%). Of the other four, they ran one br
 - **Before 2.0.0** one could quote several. **Verified** on the nine in the sample, which 1.x made.
 - **Also when no run reports the issue any more,** because its sentence was edited or an older resolved issue quotes it. If
   somebody worked on it, it stays open, with the new position. If nobody did, the check removes it.
+- **A double that 2.x raised beside an ignored issue about one sentence** stays open, with the new position, until somebody
+  ignores it or its sentence is edited.
 - **In a database that was upgraded from 1.x** the same rules apply (**Traced**: `V21` records an ignore only where the
   assistants had a finding, and 1.x had none, so what finds the issue is its text). An open issue there that nobody
   discussed is removed, and its sentences are reported, as since #268.
@@ -242,7 +250,8 @@ new and changed lines of the backend (95.5%). Of the other four, they ran one br
    - *What it means:* who resolved an issue about a whole text isn't asked about each of its sentences. Any resolution counts,
      not only an ignore: one that was resolved with "I will rewrite it." hides its sentences too. That is how an issue about
      one sentence works. If a run of 2.x raised one of the sentences since, and nobody worked on it, the next check takes that
-     issue away. A sentence that is added or changed later is reported.
+     issue away. If somebody worked on it, it stays open, and is marked "May no longer apply". A sentence that is added or
+     changed later is reported.
    - *What stays:* an open older issue stands beside the issues for its sentences, as before this change, until somebody
      resolves it.
    - *If Ron wants it gone:* take it off when its sentences are reported on their own. It needs a rule for an issue that
@@ -254,6 +263,16 @@ new and changed lines of the backend (95.5%). Of the other four, they ran one br
      the issue counted as one that nobody worked on: when its sentence was edited, the check removed it. The review found that.
    - *What it means:* one argument is in the database twice, and later changes to one aren't made to the other. The copy is in
      the name of who wrote the original.
+   - *When one of the two is changed or deleted,* and another issue leaves the old position after that:
+     - A copy that somebody deleted comes back.
+     - A copy with a corrected text or level stays, and the argument as it was comes back beside it.
+     - A corrected original comes beside the copy of what it was. So no correction is lost, and the older words stay too, until
+       somebody deletes them.
+   - *What it costs:* two arguments with the same author, level and text count as one. The new position shows one of them, and
+     when the last issue leaves the old position, only that one is left. After an import that can be two people's "I agree".
+   - *If Ron wants both kept:* let each copy stand for one original, and count them. That is a few more lines in
+     `EditIgnorePositionCommandImpl.takeArgumentsAlong`, and wasn't tried. Comparing the date too doesn't do it: after an import
+     an argument and its copy can have dates that differ by a millisecond, and then the argument is there twice.
    - *If Ron doesn't want the copy:* an open issue with such an argument would have to keep "Ignore this word.", which
      criterion 3 doesn't allow.
 5. **Does an issue that is ignored already get the new text?** No. It keeps the position it was resolved with.

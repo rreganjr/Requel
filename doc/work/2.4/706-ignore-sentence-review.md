@@ -2,7 +2,9 @@
 
 - **Reviewed:** the working tree of `706-ignore-sentence`, on top of `release/2.4` at 549ae62d
 - **By:** Claude Opus 5.6, 2027-01-02. It didn't write the change.
-- **After the second look:** the author settled findings 5 to 8, each with an **Outcome**. The reviewer hasn't looked again.
+- **Result of the third look, the same day:** findings 5 to 8 are settled. An issue that somebody argued about stays in every
+  case that was tried. Four new findings (9 to 12): one medium, about how a copied argument is recognized, and three about the
+  texts.
 - **Result of the second look, the same day:** not ready. The four findings below are settled. But the check can now remove
   an open issue that somebody argued about (finding 5), and an issue that nobody works on can stay for good (finding 6). See
   "Second look".
@@ -20,6 +22,10 @@
 | 6 | Medium | An older issue that nobody worked on is no longer cleared once it has today's position: on a copied element, and after a restore | `LexicalComplexityAssistant.java:150` | Fixed in this PR, with a case for each |
 | 7 | Low | A position action can name any annotation by its id, and nothing checks it. No model can use that today | `CommandBackedAssistantResultApplicator.java:871-873` | Fixed in this PR, with unit tests |
 | 8 | Low | The commit and PR texts don't say that the second rule also removes open issues. The plan doesn't say that any resolution counts, not only an ignore | the commit and PR texts, the plan's "Decided without Ron" no. 3 | Fixed in this PR: the texts |
+| 9 | Medium | Whether an argument was copied already is decided by author, date and text. A level that was changed since is lost when the last issue leaves the old position, and after an import the argument can be there twice | `EditIgnorePositionCommandImpl.java:138-142` | Fixed in this PR: by author, level and text, with a case for each. What that costs is in the plan's no. 4 |
+| 10 | Low | A copy that a person deletes or corrects comes back when the next issue leaves the old position | the plan's "Decided without Ron" no. 4 | Fixed in this PR: the plan says it, as it is after finding 9 |
+| 11 | Low | An issue that somebody argued about is marked "May no longer apply" when an older issue that quotes its sentence is resolved | the plan's no. 3 | Fixed in this PR: the plan says it |
+| 12 | Low | A double of an ignored issue that 2.x raised stays open | the plan, "For which issues criteria 3 and 4 hold" | Fixed in this PR: the plan says it |
 
 ## 1. Older issues about a text of several sentences
 
@@ -156,9 +162,9 @@ form before the typed position. Two cases fail without it, and both import such 
 
 **Traced:** the retry of a stale run, who sends an ignore, what the lookup costs, and a database upgraded from 1.x.
 
-**After the fixes for all eight findings,** and with #705, #708, #718 and #720 merged in, not by the reviewer: `mvn clean
-verify` passed, 4,030 tests, no failures, 30 skipped, none of them in a class that changed. The tests ran 84 of the 88 new and
-changed lines of the backend (95.5%). `ComplexSentenceIgnoreIT` has 28 cases, `ComplexSentenceIgnoreMySqlIT` 30, on MySQL 8.4,
+**After the fixes for all twelve findings,** and with #705, #708, #718 and #720 merged in, not by the reviewer: `mvn clean
+verify` passed, 4,034 tests, no failures, 30 skipped, none of them in a class that changed. The tests ran 86 of the 88 new and
+changed lines of the backend (97.7%). `ComplexSentenceIgnoreIT` has 30 cases, `ComplexSentenceIgnoreMySqlIT` 32, on MySQL 8.4,
 and `ComplexSentenceSampleIT` 2.
 
 **Not checked:** a real upgrade from 1.x with a check after it, the app in a browser, Playwright, the time on a large project,

@@ -135,9 +135,10 @@ public class EditIgnorePositionCommandImpl extends EditPositionCommandImpl imple
 		}
 	}
 
+	/** Not by the date: an import gives an argument and its copy each a new one. */
 	private static boolean isCopy(Argument one, Argument other) {
-		return one.getDateCreated().getTime() == other.getDateCreated().getTime()
-				&& one.getCreatedBy().equals(other.getCreatedBy())
+		return one.getCreatedBy().equals(other.getCreatedBy())
+				&& one.getSupportLevel() == other.getSupportLevel()
 				&& one.getText().equals(other.getText());
 	}
 
