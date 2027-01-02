@@ -6,7 +6,7 @@ The document is a product requirements document from outside this project: twelv
 
 ## Summary
 
-- **A draft domain, Gated Content Site, loads and works.** In a new project it made 24 items and raised 6 questions. The file, `gated-content-site-domain.xml`, comes into the repository with #724.
+- **A draft domain, Gated Content Site, loads and works.** In a new project it made 24 items and raised 6 questions. The file is [gated-content-site-domain.xml](gated-content-site-domain.xml).
 - **With the domain in the project, the import matched the document to it.** It matched 4 goals and 3 actors to the domain's, from their names alone. A story that states a product rule, which had served no goal, now served the domain's constraint for that rule.
 - **The domain's unanswered questions are the list of what the document leaves out.** The document answered four of seven. Three stayed open on the project.
 - **Two things a domain file says are dropped when it is used,** with no warning: a use case's other scenarios, and a stakeholder's or an actor's link to a goal that an answer adds.

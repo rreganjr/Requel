@@ -3,9 +3,8 @@
 **Draft. Planning started on January 1, 2027. The order follows that day's decisions. Everything
 below is filed and on the milestone, except the user guide ticket.**
 
-Branch `release/2.4`, cut from `master` on January 1, 2027 with this plan. Its version is still to
-be set to `2.4.0-dev`. Milestone `v2.4` and board "Requel 2.4" exist. There is no release issue
-yet. Process:
+Branch `release/2.4`, cut from `master` on January 1, 2027, version `2.4.0-dev`. Milestone `v2.4`
+and board "Requel 2.4" exist. The release issue is "Release 2.4.0", on that milestone. Process:
 `doc/guides/RELEASE_PROCESS.md`. Each ticket follows the lifecycle in `CLAUDE.md`: review, plan,
 branch from `release/2.4`, verify, one PR, retro.
 
@@ -51,7 +50,7 @@ other three build on it.
 |---|---|---|---|
 | 2 | #720 Domains: what a domain file says is what a project gets | 5 | The two drops the trial found, in one ticket: both are in `DomainBundleCopier`. |
 | 3 | #723 Domains: make or update a domain from a project | 5 | Mockups before the code. |
-| 4 | #724 Domain: Gated Content Site | 3 | Its draft, `gated-content-site-domain.xml`, comes in with the ticket's branch. It is not markdown, so it takes a PR. |
+| 4 | #724 Domain: Gated Content Site | 3 | The draft is [gated-content-site-domain.xml](gated-content-site-domain.xml). |
 | 5 | #725 Domain: Content Recommendations | 5 | |
 
 ### Phase 3 — the import uses domains
@@ -121,14 +120,14 @@ for an organization's own domain. They need design first. See [719-domains-epic.
 | #718 is in 2.4. It and #705 to #708 went on the milestone and the board that day. | January 1 |
 | What an organization knows is kept as a project, and its domain is made from the project. | January 1 |
 | The domains epic is filed: #719, with #720 to #726. | January 1 |
-| `release/2.4` is cut from `master` with the plans. The Gated Content Site draft file waits for #724. | January 1 |
+| `release/2.4` is cut from `master`, and its version is `2.4.0-dev`. | January 1 |
+| The Gated Content Site draft file goes in beside the version commit, on the same CI run, with no PR. It is an exception: a file that isn't markdown normally comes in with its ticket's PR. | January 1 |
 
 ## Still open
 
 | Decision | Notes |
 |---|---|
 | #711 ahead of #721 and #722 | Proposed, for the reason in its row. The other order is #718, #721, #722, then #711. |
-| Set the version on `release/2.4` | `./scripts/set-version.sh 2.4.0-dev`, as a release commit under a Release 2.4.0 issue. CI runs on that push. |
 
 ## Parallel work
 
@@ -149,4 +148,4 @@ for an organization's own domain. They need design first. See [719-domains-epic.
   project changes neither: its draft is a domain file.
 - **A domain the project ships** goes in `modules/requel-app/src/main/resources/domains/`, and a
   change to one is a new version of it.
-- **Release issue:** to be opened on `v2.4` with the version bump, which carries its URL.
+- **Release issue:** "Release 2.4.0", on `v2.4`. The version commits carry its URL.
