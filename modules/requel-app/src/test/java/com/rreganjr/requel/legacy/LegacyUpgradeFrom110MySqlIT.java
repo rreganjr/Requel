@@ -22,7 +22,7 @@ package com.rreganjr.requel.legacy;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -31,7 +31,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 public class LegacyUpgradeFrom110MySqlIT extends LegacyUpgradeAppMySqlIT {
 
 	@Container
-	static final MySQLContainer<?> MYSQL = mysql();
+	static final MySQLContainer MYSQL = mysql();
 
 	@DynamicPropertySource
 	static void fixture(DynamicPropertyRegistry registry) {

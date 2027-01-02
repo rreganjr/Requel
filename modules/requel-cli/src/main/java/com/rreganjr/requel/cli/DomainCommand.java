@@ -28,8 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.domain.format.DomainCheck;
 import com.rreganjr.requel.domain.format.DomainFileChecker;
 import com.rreganjr.requel.domain.format.DomainProblem;
@@ -64,7 +64,7 @@ public class DomainCommand implements Runnable {
 
     CommandGateway commandGatewayOverride;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Override
     public void run() {
@@ -204,18 +204,14 @@ public class DomainCommand implements Runnable {
             }
             DomainCheck check = DomainFileChecker.check(xml);
             if (parent != null && parent.parent != null && parent.parent.output == OutputFormat.JSON) {
-                try {
-                    Map<String, Object> out = new java.util.LinkedHashMap<>();
-                    out.put("file", file.toString());
-                    out.put("valid", check.valid());
-                    out.put("key", check.key());
-                    out.put("version", check.version());
-                    out.put("problems", check.problems());
-                    System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
-                            .writeValueAsString(out));
-                } catch (JsonProcessingException e) {
-                    System.out.println(check);
-                }
+                Map<String, Object> out = new java.util.LinkedHashMap<>();
+                out.put("file", file.toString());
+                out.put("valid", check.valid());
+                out.put("key", check.key());
+                out.put("version", check.version());
+                out.put("problems", check.problems());
+                System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
+                        .writeValueAsString(out));
             } else if (check.valid()) {
                 System.out.println(file + " is a valid domain file (" + check.key() + " v"
                         + check.version() + ").");
@@ -254,12 +250,8 @@ public class DomainCommand implements Runnable {
                         .execute(new GatewayRequest("LoadDomain", Map.of("contentBase64", content)))
                         .result(), DomainLoadResultDto.class);
                 if (parent.parent.output == OutputFormat.JSON) {
-                    try {
-                        System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
-                                .writeValueAsString(result));
-                    } catch (JsonProcessingException e) {
-                        System.out.println(result);
-                    }
+                    System.out.println(parent.mapper.writerWithDefaultPrettyPrinter()
+                            .writeValueAsString(result));
                 } else {
                     System.out.println(describe(result));
                 }

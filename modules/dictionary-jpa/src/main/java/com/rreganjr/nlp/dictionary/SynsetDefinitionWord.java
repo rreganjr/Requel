@@ -30,6 +30,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
@@ -40,18 +41,15 @@ import jakarta.xml.bind.annotation.XmlID;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
-import org.hibernate.annotations.Index;
-
 import com.rreganjr.nlp.dictionary.Word.IdAdapter;
 
 /**
  * @author ron
  */
 @Entity
-@Table(name = "synset_definition_word")
-@org.hibernate.annotations.Table(appliesTo = "synset_definition_word", indexes = {
-		@Index(name = "index_sdw_word", columnNames = { "word_id" }),
-		@Index(name = "index_sdw_synset", columnNames = { "sense_id" }) })
+@Table(name = "synset_definition_word", indexes = {
+		@Index(name = "index_sdw_word", columnList = "word_id"),
+		@Index(name = "index_sdw_synset", columnList = "sense_id") })
 @XmlRootElement(name = "word")
 public class SynsetDefinitionWord implements Comparable<SynsetDefinitionWord>, Serializable {
 	static final long serialVersionUID = 0;

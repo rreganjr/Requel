@@ -22,9 +22,8 @@ package com.rreganjr.requel.assistant.ai;
 
 import java.util.Objects;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Builds the two halves of a review prompt — the system text and the JSON user body — the same way
@@ -72,10 +71,6 @@ public final class AiPromptBuilder {
 		root.set("dataHandlingFlags", objectMapper.valueToTree(request.dataHandlingFlags()));
 		root.set("attributes", objectMapper.valueToTree(request.attributes()));
 		root.put("approximateInputTokenBudget", properties.getMaxInputTokens());
-		try {
-			return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(root);
-		} catch (JsonProcessingException e) {
-			throw new IllegalStateException("Could not serialize AI analysis prompt", e);
-		}
+		return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(root);
 	}
 }

@@ -35,7 +35,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -44,8 +44,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.project.command.EditProjectCommand;
@@ -104,10 +104,10 @@ public class BaselineIT extends AbstractIntegrationTestCase {
 		goal("Reduce churn " + ts, "Keep customers a year");
 		JsonNode taken = ok(command(adminToken, "CreateBaseline", Map.of("projectName",
 				project.getName(), "name", "Before review")));
-		assertThat(taken.get("name").asText()).isEqualTo("Before review");
-		assertThat(taken.get("trigger").asText()).isEqualTo("MANUAL");
-		assertThat(taken.get("createdBy").asText()).isNotBlank();
-		assertThat(taken.get("contentFingerprint").asText()).hasSize(12);
+		assertThat(taken.get("name").asString()).isEqualTo("Before review");
+		assertThat(taken.get("trigger").asString()).isEqualTo("MANUAL");
+		assertThat(taken.get("createdBy").asString()).isNotBlank();
+		assertThat(taken.get("contentFingerprint").asString()).hasSize(12);
 		assertThat(taken.get("sizeBytes").asLong()).isPositive();
 		long id = taken.get("id").asLong();
 
@@ -137,8 +137,8 @@ public class BaselineIT extends AbstractIntegrationTestCase {
 		long id = takeBaseline("v1");
 		JsonNode renamed = ok(command(adminToken, "EditBaseline", Map.of("projectName",
 				project.getName(), "baselineId", id, "name", "Signed off")));
-		assertThat(renamed.get("name").asText()).isEqualTo("Signed off");
-		assertThat(read("/baselines").get(0).get("name").asText()).isEqualTo("Signed off");
+		assertThat(renamed.get("name").asString()).isEqualTo("Signed off");
+		assertThat(read("/baselines").get(0).get("name").asString()).isEqualTo("Signed off");
 
 		ok(command(adminToken, "DeleteBaseline", Map.of("projectName", project.getName(),
 				"baselineId", id)));
@@ -253,7 +253,7 @@ public class BaselineIT extends AbstractIntegrationTestCase {
 
 		JsonNode restored = ok(command(adminToken, "RestoreBaseline", Map.of("projectName",
 				project.getName(), "baselineId", id)));
-		String restoredName = restored.get("name").asText();
+		String restoredName = restored.get("name").asString();
 		assertThat(restoredName).isEqualTo(project.getName() + " (release 1)");
 		Project copy = getProjectRepository().findProjectByName(restoredName);
 		assertThat(copy.getGoals()).extracting(Goal::getName)
@@ -263,7 +263,7 @@ public class BaselineIT extends AbstractIntegrationTestCase {
 
 		JsonNode named = ok(command(adminToken, "RestoreBaseline", Map.of("projectName",
 				project.getName(), "baselineId", id, "newName", "copy-" + ts)));
-		assertThat(named.get("name").asText()).isEqualTo("copy-" + ts);
+		assertThat(named.get("name").asString()).isEqualTo("copy-" + ts);
 	}
 
 	/** AC: importing over an existing project leaves a PRE_IMPORT baseline of its prior state. */
@@ -408,7 +408,7 @@ public class BaselineIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password", password))))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	private MvcResult command(String token, String type, Map<String, Object> input) throws Exception {

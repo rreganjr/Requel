@@ -20,8 +20,8 @@
  */
 package com.rreganjr.requel.cli;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.QueryGateway;
@@ -103,7 +103,7 @@ public class UpsertGoalCommand implements Callable<Integer> {
     CommandGateway commandGatewayOverride;
     QueryGateway queryGatewayOverride;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Override
     public Integer call() {
@@ -134,12 +134,7 @@ public class UpsertGoalCommand implements Callable<Integer> {
 
     private void print(UpsertGoalResult result) {
         if (parent.output == OutputFormat.JSON) {
-            try {
-                System.out.println(mapper.writerWithDefaultPrettyPrinter()
-                        .writeValueAsString(result));
-            } catch (JsonProcessingException e) {
-                System.out.println(String.valueOf(result));
-            }
+            System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(result));
             return;
         }
         switch (result.status()) {

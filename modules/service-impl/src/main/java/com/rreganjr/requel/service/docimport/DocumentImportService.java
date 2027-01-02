@@ -52,9 +52,9 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.command.Command;
 import com.rreganjr.command.CommandHandler;
 import com.rreganjr.platform.command.AuthorizationException;
@@ -83,6 +83,7 @@ import com.rreganjr.requel.service.api.dto.ImportSessionDto;
 import com.rreganjr.requel.service.api.dto.StartDocumentImportInput;
 import com.rreganjr.requel.service.api.dto.UpsertFromSourceResultDto;
 import com.rreganjr.requel.service.command.ApiCommandFactory;
+import com.rreganjr.requel.service.command.CommandInputBinding;
 import com.rreganjr.requel.service.command.NotFoundInputException;
 import com.rreganjr.requel.service.stream.StreamEventPublisher;
 
@@ -1039,7 +1040,8 @@ public class DocumentImportService {
 
 	private Object run(String commandType, Object input) throws Exception {
 		ApiCommandFactory commands = apiCommandFactory.getObject();
-		Object bound = objectMapper.convertValue(input, commands.getInputType(commandType));
+		Object bound = CommandInputBinding.bind(objectMapper, input,
+				commands.getInputType(commandType));
 		Command command = commandHandler.getObject().execute(commands.newCommand(commandType,
 				bound));
 		return commands.extractResult(commandType, command);
@@ -1352,7 +1354,7 @@ public class DocumentImportService {
 		try {
 			return objectMapper.readValue(json, new TypeReference<LinkedHashMap<String, Object>>() {
 			});
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			return Map.of();
 		}
 	}
@@ -1364,7 +1366,7 @@ public class DocumentImportService {
 		try {
 			return objectMapper.readValue(json, new TypeReference<List<String>>() {
 			});
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			return List.of();
 		}
 	}
@@ -1372,7 +1374,7 @@ public class DocumentImportService {
 	private String json(Object value) {
 		try {
 			return objectMapper.writeValueAsString(value);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new IllegalArgumentException("Not JSON: " + e.getOriginalMessage(), e);
 		}
 	}

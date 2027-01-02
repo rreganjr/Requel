@@ -31,8 +31,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.GatewayRequest;
@@ -66,7 +67,7 @@ public class ImportCommand implements Runnable {
     CommandGateway commandGatewayOverride;
     QueryGateway queryGatewayOverride;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     @Override
     public void run() {
@@ -90,7 +91,7 @@ public class ImportCommand implements Runnable {
     void printJson(Object value) {
         try {
             System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(value));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             System.out.println(String.valueOf(value));
         }
     }

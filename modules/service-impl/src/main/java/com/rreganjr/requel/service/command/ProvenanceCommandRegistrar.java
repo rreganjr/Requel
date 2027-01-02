@@ -27,7 +27,7 @@ import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.command.Command;
 import com.rreganjr.requel.gateway.CommandPolicy;
 import com.rreganjr.requel.gateway.PolicyDecision;
@@ -327,7 +327,8 @@ public class ProvenanceCommandRegistrar {
 				raw.remove(target.idField());
 			}
 			ApiCommandFactory commands = apiCommandFactory.getObject();
-			Object bound = objectMapper.convertValue(raw, commands.getInputType(outer.command()));
+			Object bound = CommandInputBinding.bind(objectMapper, raw,
+					commands.getInputType(outer.command()));
 			CommandPolicy policy = commandPolicy.getIfAvailable();
 			if (policy != null) {
 				PolicyDecision decision = policy.evaluate(outer.command(), bound);

@@ -29,8 +29,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.annotation.IssueSeverity;
 import com.rreganjr.requel.gateway.AiReviewGateway;
 import com.rreganjr.requel.gateway.GatewayCommandCatalog;
@@ -70,8 +70,8 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("type").asText()).isEqualTo("text");
-		assertThat(content.get(0).path("text").asText()).contains("\"name\" : \"Sample\"");
+		assertThat(content.get(0).path("type").asString()).isEqualTo("text");
+		assertThat(content.get(0).path("text").asString()).contains("\"name\" : \"Sample\"");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
@@ -83,7 +83,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("text").asText()).contains("\"version\" : \"2.2.0\"")
+		assertThat(content.get(0).path("text").asString()).contains("\"version\" : \"2.2.0\"")
 				.contains("\"commit\" : \"8f67ab9\"");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
@@ -104,13 +104,13 @@ class McpReadServiceTest {
 		Map<String, Object> list = service.callTool(json("""
 				{ "name": "listDomains", "arguments": {} }
 				"""));
-		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asString())
 				.contains("\"web-application\"").contains("\"questionCount\" : 4");
 
 		Map<String, Object> domain = service.callTool(json("""
 				{ "name": "getDomain", "arguments": { "key": "web-application" } }
 				"""));
-		assertThat(objectMapper.valueToTree(domain.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(domain.get("content")).get(0).path("text").asString())
 				.contains("\"A site builder\"").contains("\"constraint\"");
 		assertThat(gateway.lastDomainKey).isEqualTo("web-application");
 	}
@@ -130,7 +130,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("text").asText()).contains("What is the SLA?");
+		assertThat(content.get(0).path("text").asString()).contains("What is the SLA?");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
@@ -144,7 +144,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("type").asText()).isEqualTo("text");
+		assertThat(content.get(0).path("type").asString()).isEqualTo("text");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
@@ -158,7 +158,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("text").asText()).contains("\"name\" : \"Improve login\"");
+		assertThat(content.get(0).path("text").asString()).contains("\"name\" : \"Improve login\"");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
@@ -172,7 +172,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("text").asText()).contains("Login story");
+		assertThat(content.get(0).path("text").asString()).contains("Login story");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
@@ -186,7 +186,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("text").asText()).contains("Improve login");
+		assertThat(content.get(0).path("text").asString()).contains("Improve login");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
@@ -202,7 +202,7 @@ class McpReadServiceTest {
 
 		assertThat(gateway.lastSearch).containsExactly("Sample", "login", "Goal", 200, 50);
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("text").asText()).contains("\"matchedField\" : \"name\"")
+		assertThat(content.get(0).path("text").asString()).contains("\"matchedField\" : \"name\"")
 				.contains("\"snippet\" : \"Improve login\"");
 	}
 
@@ -225,7 +225,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("text").asText()).contains("\"realized\" : false")
+		assertThat(content.get(0).path("text").asString()).contains("\"realized\" : false")
 				.contains("GOAL_NOT_REALIZED");
 	}
 
@@ -238,7 +238,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		assertThat(content.get(0).path("text").asText()).contains("kinds=USE_CASE_NOT_REALIZED");
+		assertThat(content.get(0).path("text").asString()).contains("kinds=USE_CASE_NOT_REALIZED");
 		assertThat(objectMapper.valueToTree(service.listTools()).toString())
 				.contains(QueryDescriptions.TRACEABILITY_KINDS.substring(0, 40));
 	}
@@ -249,13 +249,13 @@ class McpReadServiceTest {
 		Map<String, Object> list = service.callTool(json("""
 				{ "name": "listBaselines", "arguments": { "projectName": "Sample" } }
 				"""));
-		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asString())
 				.contains("\"Signed off\"").contains("\"MANUAL\"");
 
 		Map<String, Object> diff = service.callTool(json("""
 				{ "name": "diffBaselines", "arguments": { "projectName": "Sample", "from": 3 } }
 				"""));
-		assertThat(objectMapper.valueToTree(diff.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(diff.get("content")).get(0).path("text").asString())
 				.contains("\"ADDED\"").contains("Improve login");
 		assertThat(gateway.lastDiff).containsExactly("Sample", 3L, null);
 
@@ -271,13 +271,13 @@ class McpReadServiceTest {
 		Map<String, Object> list = service.callTool(json("""
 				{ "name": "listImportSessions", "arguments": { "projectName": "Sample" } }
 				"""));
-		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(list.get("content")).get(0).path("text").asString())
 				.contains("\"Tool library\"").contains("\"READY\"");
 
 		Map<String, Object> one = service.callTool(json("""
 				{ "name": "getImportSession", "arguments": { "projectName": "Sample", "sessionId": 5 } }
 				"""));
-		assertThat(objectMapper.valueToTree(one.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(one.get("content")).get(0).path("text").asString())
 				.contains("Loans end on time").contains("\"PENDING\"");
 	}
 
@@ -286,7 +286,7 @@ class McpReadServiceTest {
 		Map<String, Object> found = service.callTool(json("""
 				{ "name": "getEntityByKey", "arguments": { "projectName": "Sample", "key": "go-7q2k9m" } }
 				"""));
-		assertThat(objectMapper.valueToTree(found.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(found.get("content")).get(0).path("text").asString())
 				.contains("\"GO-7Q2K9M\"").contains("Improve login").contains("\"Goal\"");
 	}
 
@@ -302,10 +302,10 @@ class McpReadServiceTest {
 				  "useCase": 42 } }
 				"""));
 
-		assertThat(objectMapper.valueToTree(byKey.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(byKey.get("content")).get(0).path("text").asString())
 				.contains("\"sequence\"").contains("\"plantuml\"")
 				.contains("useCase=UC-6PZ68X scenarioId=7");
-		assertThat(objectMapper.valueToTree(byNumber.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(byNumber.get("content")).get(0).path("text").asString())
 				.contains("useCase=42 scenarioId=null");
 	}
 
@@ -320,9 +320,9 @@ class McpReadServiceTest {
 				{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "goals" } }
 				"""));
 
-		assertThat(objectMapper.valueToTree(byKey.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(byKey.get("content")).get(0).path("text").asString())
 				.contains("\"goals\"").contains("goal=GO-7Q2K9M depth=2");
-		assertThat(objectMapper.valueToTree(whole.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(whole.get("content")).get(0).path("text").asString())
 				.contains("goal=null depth=null");
 	}
 
@@ -346,6 +346,45 @@ class McpReadServiceTest {
 				"""))).isInstanceOf(McpInvalidParamsException.class).hasMessageContaining("scenarioId");
 	}
 
+	@Test
+	void getDiagramRefusesAUseCaseThatIsNeitherAnIdNorAKey() {
+		for (String useCase : List.of("true", "4.5", "[42]", "{\"id\":42}")) {
+			assertThatThrownBy(() -> service.callTool(json("""
+					{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "activity",
+					  "useCase": %s } }
+					""".formatted(useCase)))).as(useCase).isInstanceOf(McpInvalidParamsException.class)
+					.hasMessage("Field useCase must be an id or a key.");
+		}
+	}
+
+	/** #705: asString() makes text of a number, as asText() did. A tool takes only text. */
+	@Test
+	void aRequiredTextThatIsMissingOrNotTextIsInvalid() {
+		for (String arguments : List.of("{}", "{\"projectName\":null}", "{\"projectName\":7}",
+				"{\"projectName\":{\"name\":\"Sample\"}}")) {
+			assertThatThrownBy(() -> service.callTool(json(
+					"{\"name\":\"getProject\",\"arguments\":" + arguments + "}"))).as(arguments)
+					.isInstanceOf(McpInvalidParamsException.class)
+					.hasMessage("Missing required string field: projectName");
+		}
+		assertThatThrownBy(() -> service.callTool(null)).isInstanceOf(McpInvalidParamsException.class)
+				.hasMessage("Missing required string field: name");
+	}
+
+	/** An optional text that is null or not text counts as not given. */
+	@Test
+	void anOptionalTextThatIsNullOrNotTextIsLeftOut() {
+		for (String entityType : List.of("null", "7", "true")) {
+			service.callTool(json("""
+					{ "name": "searchProjectEntities", "arguments": { "projectName": "Sample",
+					  "query": "login", "entityType": %s } }
+					""".formatted(entityType)));
+
+			assertThat(gateway.lastSearch).as(entityType)
+					.containsExactly("Sample", "login", null, null, null);
+		}
+	}
+
 	/** #496: tag and the parameters object both reach the gateway. */
 	@Test
 	void callsTheRunReportTool() {
@@ -353,7 +392,7 @@ class McpReadServiceTest {
 				{ "name": "runReport", "arguments": { "projectName": "Sample", "generator": "gherkin",
 				  "tag": "smoke", "parameters": { "lang": "en" } } }
 				"""));
-		String text = objectMapper.valueToTree(found.get("content")).get(0).path("text").asText();
+		String text = objectMapper.valueToTree(found.get("content")).get(0).path("text").asString();
 		assertThat(text).contains("\"text/x-gherkin\"").contains("\".feature\"")
 				.contains("# gherkin {lang=en, tag=smoke}").contains("Feature: Sample");
 	}
@@ -379,7 +418,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		String text = content.get(0).path("text").asText();
+		String text = content.get(0).path("text").asString();
 		assertThat(text).contains("\"project\"").contains("\"Sample\"").contains("\"openIssues\"");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
@@ -394,7 +433,7 @@ class McpReadServiceTest {
 
 		assertThat(gateway.minSeveritySeen).isEqualTo(IssueSeverity.HIGH);
 		assertThat(readJson(objectMapper.valueToTree(response.get("content")).get(0)
-				.path("text").asText())).isEmpty();
+				.path("text").asString())).isEmpty();
 	}
 
 	@Test
@@ -404,7 +443,7 @@ class McpReadServiceTest {
 				"""));
 
 		assertThat(gateway.minSeveritySeen).isNull();
-		assertThat(objectMapper.valueToTree(response.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(response.get("content")).get(0).path("text").asString())
 				.contains("What is the SLA?");
 	}
 
@@ -417,10 +456,10 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode body = readJson(objectMapper.valueToTree(response.get("content")).get(0)
-				.path("text").asText());
+				.path("text").asString());
 		assertThat(gateway.minSeveritySeen).isEqualTo(IssueSeverity.HIGH);
 		assertThat(body.path("openIssues")).isEmpty();
-		assertThat(body.at("/project/name").asText()).isEqualTo("Sample");
+		assertThat(body.at("/project/name").asString()).isEqualTo("Sample");
 	}
 
 	@Test
@@ -510,7 +549,7 @@ class McpReadServiceTest {
 
 		assertThat(ai.lastCall).isEqualTo("request Sample Goal 10");
 		assertThat(readJson(objectMapper.valueToTree(response.get("content")).get(0)
-				.path("text").asText()).path("runId").asText()).isEqualTo("run-1");
+				.path("text").asString()).path("runId").asString()).isEqualTo("run-1");
 	}
 
 	@Test
@@ -543,15 +582,15 @@ class McpReadServiceTest {
 				"""));
 		assertThat(ai.lastCall).isEqualTo("latest Sample Goal 10 POLICY_REVIEW");
 		JsonNode body = readJson(objectMapper.valueToTree(response.get("content")).get(0)
-				.path("text").asText());
-		assertThat(body.path("status").asText()).isEqualTo("SUCCEEDED");
-		assertThat(body.path("summary").asText()).isEqualTo("Looks fine.");
+				.path("text").asString());
+		assertThat(body.path("status").asString()).isEqualTo("SUCCEEDED");
+		assertThat(body.path("summary").asString()).isEqualTo("Looks fine.");
 
 		Map<String, Object> never = s.callTool(json("""
 				{ "name": "getAiReview", "arguments": { "projectName": "Sample",
 				  "entityType": "Goal", "entityId": 0 } }
 				"""));
-		assertThat(objectMapper.valueToTree(never.get("content")).get(0).path("text").asText())
+		assertThat(objectMapper.valueToTree(never.get("content")).get(0).path("text").asString())
 				.isEqualTo("null");
 	}
 
@@ -567,7 +606,7 @@ class McpReadServiceTest {
 					"[\"Goal\",\"Story\",\"Actor\",\"UseCase\",\"Scenario\",\"Step\",\"GlossaryTerm\"]");
 			assertThat(schema.at("/required").toString())
 					.isEqualTo("[\"projectName\",\"entityType\",\"entityId\"]");
-			schema.path("properties").forEach(p -> assertThat(p.path("description").asText())
+			schema.path("properties").forEach(p -> assertThat(p.path("description").asString())
 					.isNotBlank());
 		}
 	}
@@ -580,9 +619,9 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode body = readJson(objectMapper.valueToTree(response.get("content")).get(0)
-				.path("text").asText());
-		assertThat(body.path("annotations").asText()).isEqualTo("OPEN");
-		assertThat(body.at("/goals/0/text").asText()).isEqualTo("Stub goal text");
+				.path("text").asString());
+		assertThat(body.path("annotations").asString()).isEqualTo("OPEN");
+		assertThat(body.at("/goals/0/text").asString()).isEqualTo("Stub goal text");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
@@ -593,8 +632,8 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode body = readJson(objectMapper.valueToTree(response.get("content")).get(0)
-				.path("text").asText());
-		assertThat(body.path("annotations").asText()).isEqualTo("ALL");
+				.path("text").asString());
+		assertThat(body.path("annotations").asString()).isEqualTo("ALL");
 	}
 
 	@Test
@@ -626,7 +665,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		String text = content.get(0).path("text").asText();
+		String text = content.get(0).path("text").asString();
 		assertThat(text).contains("CREATE_OR_UPDATE_ISSUE").contains("Clarify the SLA")
 				.contains("Goal");
 		assertThat(response.get("isError")).isEqualTo(false);
@@ -658,8 +697,8 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		JsonNode draft = json(content.get(0).path("text").asText());
-		assertThat(draft.path("severity").asText()).isEqualTo("HIGH");
+		JsonNode draft = json(content.get(0).path("text").asString());
+		assertThat(draft.path("severity").asString()).isEqualTo("HIGH");
 		assertThat(response.get("isError")).isEqualTo(false);
 	}
 
@@ -674,7 +713,7 @@ class McpReadServiceTest {
 				"""));
 
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		JsonNode draft = json(content.get(0).path("text").asText());
+		JsonNode draft = json(content.get(0).path("text").asString());
 		assertThat(draft.path("severity").isNull() || draft.path("severity").isMissingNode())
 				.isTrue();
 	}
@@ -701,7 +740,7 @@ class McpReadServiceTest {
 		Map<String, Object> response = service.callTool(json(
 				"{ \"name\": \"draftAnnotation\", \"arguments\": " + arguments + " }"));
 		JsonNode content = objectMapper.valueToTree(response.get("content"));
-		return json(content.get(0).path("text").asText());
+		return json(content.get(0).path("text").asString());
 	}
 
 	@Test
@@ -756,8 +795,8 @@ class McpReadServiceTest {
 	void everyReadToolPropertyIsDescribed() {
 		for (McpToolDescriptor tool : readTools()) {
 			JsonNode properties = objectMapper.valueToTree(tool.inputSchema()).path("properties");
-			properties.fields().forEachRemaining(property -> assertThat(
-					property.getValue().path("description").asText())
+			properties.properties().forEach(property -> assertThat(
+					property.getValue().path("description").asString())
 					.as(tool.name() + "." + property.getKey()).isNotBlank());
 		}
 	}
@@ -817,7 +856,7 @@ class McpReadServiceTest {
 	@Test
 	void getProjectModelIsOfferedAndPassesEntityTypes() throws Exception {
 		JsonNode schema = schemaOf("getProjectModel");
-		assertThat(schema.at("/properties/entityTypes/type").asText()).isEqualTo("string");
+		assertThat(schema.at("/properties/entityTypes/type").asString()).isEqualTo("string");
 		assertThat(schema.at("/required").toString()).isEqualTo("[\"projectName\"]");
 		assertThat(schema.at("/additionalProperties").asBoolean(true)).isFalse();
 

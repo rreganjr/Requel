@@ -32,7 +32,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -40,8 +40,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 
 /**
@@ -75,7 +75,7 @@ public class ProjectCommandApiIT extends AbstractIntegrationTestCase {
         JsonNode created = ok("EditProject", Map.of("name", "command-api-" + ts,
                 "description", "The editors' commands, end to end.",
                 "organizationName", "CommandApi-" + ts));
-        project = created.path("name").asText();
+        project = created.path("name").asString();
     }
 
     @Test
@@ -95,7 +95,7 @@ public class ProjectCommandApiIT extends AbstractIntegrationTestCase {
                 "scenarios")).containsExactly(scenario);
 
         JsonNode copy = ok("CopyStory", in("storyId", story, "newStoryName", "A clerk rejects"));
-        assertThat(copy.path("name").asText()).isEqualTo("A clerk rejects");
+        assertThat(copy.path("name").asString()).isEqualTo("A clerk rejects");
         assertThat(ids(copy, "goals")).containsExactly(goal);
         assertThat(ids(copy, "actors")).containsExactly(actor);
 
@@ -133,8 +133,8 @@ public class ProjectCommandApiIT extends AbstractIntegrationTestCase {
 
         JsonNode copy = ok("CopyUseCase", in("useCaseId", useCase));
         assertThat(id(copy)).isNotEqualTo(useCase);
-        assertThat(copy.path("name").asText()).startsWith("Approve an order");
-        assertThat(copy.path("primaryActorName").asText()).isEqualTo("Approver");
+        assertThat(copy.path("name").asString()).startsWith("Approve an order");
+        assertThat(copy.path("primaryActorName").asString()).isEqualTo("Approver");
 
         ok("DeleteUseCase", in("useCaseId", id(copy)));
         assertThat(status("/use-cases/" + id(copy))).isEqualTo(404);
@@ -144,7 +144,7 @@ public class ProjectCommandApiIT extends AbstractIntegrationTestCase {
     void anActorIsCopiedAndDeletedAndATermIsDeleted() throws Exception {
         long actor = id(ok("EditActor", in("name", "Auditor", "description", "Checks orders.")));
         JsonNode copy = ok("CopyActor", in("actorId", actor, "newActorName", "Senior auditor"));
-        assertThat(copy.path("name").asText()).isEqualTo("Senior auditor");
+        assertThat(copy.path("name").asString()).isEqualTo("Senior auditor");
 
         ok("DeleteActor", in("actorId", id(copy)));
         assertThat(status("/actors/" + id(copy))).isEqualTo(404);
@@ -165,15 +165,15 @@ public class ProjectCommandApiIT extends AbstractIntegrationTestCase {
 
         JsonNode copy = ok("CopyGoal", in("goalId", ship, "newGoalName", "Ship orders overnight"));
 
-        assertThat(copy.path("name").asText()).isEqualTo("Ship orders overnight");
+        assertThat(copy.path("name").asString()).isEqualTo("Ship orders overnight");
         JsonNode read = read("/goals/" + id(copy));
         assertThat(read.path("relationsFromThisGoal")).hasSize(1);
-        assertThat(read.path("relationsFromThisGoal").get(0).path("goalName").asText())
+        assertThat(read.path("relationsFromThisGoal").get(0).path("goalName").asString())
                 .isEqualTo("Pack orders");
-        assertThat(read.path("relationsFromThisGoal").get(0).path("relationType").asText())
+        assertThat(read.path("relationsFromThisGoal").get(0).path("relationType").asString())
                 .isEqualTo("Refines");
         // With no new name, the copy is named for the original.
-        assertThat(ok("CopyGoal", in("goalId", ship)).path("name").asText())
+        assertThat(ok("CopyGoal", in("goalId", ship)).path("name").asString())
                 .startsWith("Ship orders").isNotEqualTo("Ship orders");
     }
 
@@ -223,6 +223,6 @@ public class ProjectCommandApiIT extends AbstractIntegrationTestCase {
                 .content(objectMapper.writeValueAsString(Map.of("username", username,
                         "password", password))))
                 .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body).path("token").asText();
+        return objectMapper.readTree(body).path("token").asString();
     }
 }

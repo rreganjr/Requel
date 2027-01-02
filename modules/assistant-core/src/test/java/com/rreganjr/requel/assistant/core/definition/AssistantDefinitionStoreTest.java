@@ -47,7 +47,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.core.persistence.AssistantDefinitionEntity;
 import com.rreganjr.requel.assistant.core.persistence.AssistantDefinitionRepository;
 
@@ -110,7 +111,11 @@ class AssistantDefinitionStoreTest {
 			rows.removeAll(owned);
 			return owned.size();
 		});
-		store = new AssistantDefinitionStore(repository, new ObjectMapper(),
+		store = newStore();
+	}
+
+	private AssistantDefinitionStore newStore() {
+		return new AssistantDefinitionStore(repository, new ObjectMapper(),
 				new AssistantDefinitionValidator(16000),
 				Clock.fixed(Instant.parse("2026-10-01T00:00:00Z"), ZoneOffset.UTC));
 	}
@@ -123,6 +128,18 @@ class AssistantDefinitionStoreTest {
 		assertThat(store.definitionsFor(5L, TASK)).containsExactly(saved);
 		assertThat(rows.get(0).getCreatedBy()).isEqualTo("ron");
 		assertThat(store.definitionsFor(5L, "OTHER")).isEmpty();
+	}
+
+	/** #705: a row that isn't JSON fails with the text that is wrong, not as an empty definition. */
+	@Test
+	void aRowWhoseJsonIsBrokenSaysWhichText() {
+		store.save(review("goals", Set.of("Goal")), "ron");
+		rows.get(0).setVocabularyJson("[{\"type\":");
+
+		assertThatThrownBy(() -> newStore().definitionsFor(5L, TASK))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessage("could not read assistant definition JSON: [{\"type\":")
+				.hasCauseInstanceOf(JacksonException.class);
 	}
 
 	@Test

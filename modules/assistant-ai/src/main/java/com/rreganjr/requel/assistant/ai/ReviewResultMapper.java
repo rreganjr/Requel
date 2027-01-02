@@ -25,10 +25,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.api.AssistantMessage;
 
 /**
@@ -67,11 +67,9 @@ public final class ReviewResultMapper {
 			return objectMapper.readerFor(ReviewResult.class)
 					.without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
 					.readValue(node);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new AiAnalysisException("model reply is not valid JSON: " + e.getOriginalMessage(),
 					e);
-		} catch (java.io.IOException e) {
-			throw new AiAnalysisException("model reply could not be read: " + e.getMessage(), e);
 		}
 	}
 
@@ -141,7 +139,7 @@ public final class ReviewResultMapper {
 			}
 			return objectMapper.readerFor(type)
 					.without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(node);
-		} catch (java.io.IOException e) {
+		} catch (JacksonException e) {
 			throw new AiAnalysisException("model reply is not valid JSON for "
 					+ type.getSimpleName() + ": " + e.getMessage(), e);
 		}

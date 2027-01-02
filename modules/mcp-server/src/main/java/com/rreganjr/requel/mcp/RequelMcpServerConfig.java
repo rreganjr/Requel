@@ -24,15 +24,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.ai.mcp.customizer.McpServerCustomizer;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Registers Requel's MCP tools with the Spring AI MCP server (issue #69 Slice 4b). The Spring AI
@@ -63,6 +65,16 @@ public class RequelMcpServerConfig {
 			}
 		}
 		return ToolCallbackProvider.from(callbacks);
+	}
+
+	/**
+	 * #705: since 2.0 the MCP SDK checks a call's arguments against the tool's schema by itself. It is
+	 * switched off: {@link McpReadService} checks them, and its answer names the arguments that a tool
+	 * does take, which a model corrects its call by.
+	 */
+	@Bean
+	public McpServerCustomizer<McpServer.SyncSpecification<?>> requelMcpServerCustomizer() {
+		return server -> server.validateToolInputs(false);
 	}
 
 	/** #508: the prompts, offered as slash commands. */

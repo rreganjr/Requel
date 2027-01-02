@@ -27,9 +27,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Issue #639: the annotations a corpus run reported, kept with the run. A finding row says only
@@ -45,7 +46,7 @@ public final class ReportedAnnotations {
 	/** Keeps the attributes well inside their 64 KB column. */
 	static final int MAX = 5000;
 
-	private static final ObjectMapper MAPPER = new ObjectMapper();
+	private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
 	private ReportedAnnotations() {
 	}
@@ -59,12 +60,7 @@ public final class ReportedAnnotations {
 		all.addAll(annotationIds);
 		Map<String, Object> attributes = attributes(run);
 		attributes.put(KEY, all.stream().limit(MAX).toList());
-		try {
-			run.setAttributesJson(MAPPER.writeValueAsString(attributes));
-		} catch (JsonProcessingException e) {
-			throw new IllegalStateException("Could not record what assistant run " + run.getId()
-					+ " reported", e);
-		}
+		run.setAttributesJson(MAPPER.writeValueAsString(attributes));
 	}
 
 	/** What {@code run} reported, in order; empty for a run from before #639. */
@@ -88,7 +84,7 @@ public final class ReportedAnnotations {
 		try {
 			return MAPPER.readValue(json, new TypeReference<LinkedHashMap<String, Object>>() {
 			});
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new IllegalStateException("Could not read the attributes of assistant run "
 					+ run.getId(), e);
 		}

@@ -33,7 +33,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.beans.factory.ObjectProvider;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.ai.AiAnalysisClient;
 import com.rreganjr.requel.assistant.ai.AiAnalysisException;
 import com.rreganjr.requel.assistant.ai.AiAnalysisRequest;

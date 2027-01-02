@@ -54,7 +54,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.annotation.Note;
 import com.rreganjr.requel.assistant.core.AssistantRunWorker;
@@ -118,7 +118,7 @@ public class ModelProposalIT extends AbstractIntegrationTestCase {
 	@Autowired
 	private PlatformTransactionManager transactionManager;
 	@Autowired
-	private com.fasterxml.jackson.databind.ObjectMapper springObjectMapper;
+	private tools.jackson.databind.ObjectMapper springObjectMapper;
 
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private String noModelRights;

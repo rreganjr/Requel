@@ -26,17 +26,17 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
-import java.util.Iterator;
 import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.rreganjr.requel.project.EntitySourceLink;
 import com.rreganjr.requel.project.ExternalSource;
 import com.rreganjr.requel.project.Project;
@@ -99,7 +99,7 @@ public class ProjectFingerprint {
 			byte[] canonical = objectMapper.writeValueAsBytes(root);
 			byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical);
 			return HexFormat.of().formatHex(digest).substring(0, LENGTH);
-		} catch (NoSuchAlgorithmException | com.fasterxml.jackson.core.JsonProcessingException e) {
+		} catch (NoSuchAlgorithmException | JacksonException e) {
 			throw new IllegalStateException("project fingerprint failed for " + project.getName(), e);
 		}
 	}
@@ -107,9 +107,8 @@ public class ProjectFingerprint {
 	private static void stripVersions(JsonNode node) {
 		if (node instanceof ObjectNode object) {
 			object.remove("version");
-			Iterator<JsonNode> children = object.elements();
-			while (children.hasNext()) {
-				stripVersions(children.next());
+			for (JsonNode child : object.values()) {
+				stripVersions(child);
 			}
 		} else if (node instanceof ArrayNode array) {
 			for (JsonNode child : array) {

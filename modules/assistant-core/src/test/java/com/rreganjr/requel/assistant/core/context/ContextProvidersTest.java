@@ -92,9 +92,7 @@ class ContextProvidersTest {
 		EntityContextPack pack = builder.build(goal);
 
 		assertThat(pack.context()).isEmpty();
-		assertThat(com.fasterxml.jackson.databind.json.JsonMapper.builder()
-				.disable(com.fasterxml.jackson.databind.MapperFeature.REQUIRE_HANDLERS_FOR_JAVA8_TIMES)
-				.build().writeValueAsString(pack))
+		assertThat(new tools.jackson.databind.ObjectMapper().writeValueAsString(pack))
 				.doesNotContain("\"context\"");
 	}
 

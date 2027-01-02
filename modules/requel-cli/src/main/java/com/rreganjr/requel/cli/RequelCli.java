@@ -20,8 +20,9 @@
  */
 package com.rreganjr.requel.cli;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.GatewayResult;
 import com.rreganjr.requel.gateway.rest.BearerTokenSource;
@@ -61,7 +62,7 @@ public class RequelCli implements Runnable {
             description = "Output format: ${COMPLETION-CANDIDATES} (default ${DEFAULT-VALUE}).")
     OutputFormat output;
 
-    private final ObjectMapper mapper = new ObjectMapper();
+    private final ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
 
     /** Persisted PATs, keyed by server URL. Package-visible so subcommands and tests can use it. */
     CredentialStore credentialStore = new CredentialStore();
@@ -81,7 +82,7 @@ public class RequelCli implements Runnable {
         if (output == OutputFormat.JSON) {
             try {
                 System.out.println(mapper.writerWithDefaultPrettyPrinter().writeValueAsString(payload));
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 System.out.println(String.valueOf(payload));
             }
         } else {

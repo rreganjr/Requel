@@ -33,8 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.project.DocumentImportSession;
 import com.rreganjr.requel.project.DocumentImportStore;
 import com.rreganjr.requel.project.DocumentImportStore.CandidateSpec;
@@ -248,10 +247,6 @@ public class DevImportFixtureController {
 	}
 
 	private String json(Object value) {
-		try {
-			return objectMapper.writeValueAsString(value);
-		} catch (JsonProcessingException e) {
-			throw new IllegalStateException(e);
-		}
+		return objectMapper.writeValueAsString(value);
 	}
 }

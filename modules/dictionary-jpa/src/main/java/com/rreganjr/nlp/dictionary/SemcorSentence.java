@@ -34,13 +34,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 import jakarta.xml.bind.annotation.XmlAttribute;
 import jakarta.xml.bind.annotation.XmlID;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
-import org.hibernate.annotations.IndexColumn;
+import org.hibernate.annotations.ListIndexBase;
 
 import com.rreganjr.nlp.dictionary.Word.IdAdapter;
 
@@ -119,7 +120,8 @@ public class SemcorSentence implements Comparable<SemcorSentence>, Serializable 
 	 * @return The list of words in the sentence.
 	 */
 	@OneToMany(mappedBy = "sentence", targetEntity = SemcorSentenceWord.class, fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-	@IndexColumn(name = "word_index", base = 1)
+	@OrderColumn(name = "word_index")
+	@ListIndexBase(1)
 	public List<SemcorSentenceWord> getWords() {
 		return words;
 	}

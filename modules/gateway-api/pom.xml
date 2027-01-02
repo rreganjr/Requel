@@ -27,7 +27,7 @@
              plain JSON library (not Spring MVC / JPA / a provider SDK) keeps this module pure per
              its charter. Version managed by the spring-boot-starter-parent BOM. -->
         <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
+            <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
         <dependency>
