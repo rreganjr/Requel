@@ -1047,11 +1047,7 @@ public class AssistantDefinitionStore implements ProjectAssistantDefinitions {
 	}
 
 	private String json(Object value) {
-		try {
-			return objectMapper.writeValueAsString(value);
-		} catch (JacksonException e) {
-			throw new IllegalStateException("could not write assistant definition JSON", e);
-		}
+		return objectMapper.writeValueAsString(value);
 	}
 
 	private <T> T read(String json, TypeReference<T> type) {

@@ -127,7 +127,8 @@ behind. The plan gives no such numbers, and could take these.
 **Traced**
 
 - Every filter chain: no change apart from classes that moved. The project has no method security.
-- Every mapper that is made by hand has Jackson 2's defaults, and no `catch` misses Jackson 3's exception.
+- Every mapper that is made by hand has Jackson 2's defaults. This review also said that no `catch` misses Jackson 3's
+  exception. That was wrong: the author found one (see "Third look").
 - A lock wait and a deadlock are told apart correctly for MySQL's errors 1205 and 1213.
 - The diff, the commit message and the PR text hold no secret and nothing private, and no check is silenced.
 
@@ -137,3 +138,32 @@ behind. The plan gives no such numbers, and could take these.
 - Playwright: CI was still running.
 - A project larger than the sample.
 - `insertNew` with an entity that links to a detached one, beyond what the import tests do.
+
+## Third look
+
+The uncommitted change on top of `a509e02d`, which answers the red `codecov/patch`: 35 tests, one corrected `catch`, and eight
+`catch` blocks removed. Claude Opus 5.6, 2027-01-02. **Result: ready,** if the full `mvn clean verify` and Codecov pass. Both were
+still to come.
+
+| # | Severity | Finding | Where | Outcome |
+|---|---|---|---|---|
+| 8 | Low | The plan says that context that can't be written "would have stopped the review, where 2.3 went on". With a real client it stops in both: the same context goes into the prompt, and there nothing catches it | `705-spring-boot-4-plan.md`, the row on `valueToTree()` | Fixed: the row, the commit message and the PR text say so |
+| 9 | Low | `everyAnyCollectionDescribesTheSetItHolds` tests three methods that only pass a call on, and that Hibernate never calls. It runs lines, and its comment says so | `AnnotationAnyMappingTest` | Stays. The line is part of the interface that the class has to implement |
+
+**The eight `catch` blocks.** None is missed. Every value is made of strings, numbers, flags, and lists and maps of them, or is a
+JSON tree that was built just before (Traced). Nothing above them acts on the exception that they threw. Jackson 3.1.9 writes text
+with half a surrogate pair, `NaN` and extreme dates without an error (Verified). It refuses more than 500 levels, and it refuses to
+read them too, so what was read can be written.
+
+**`packText()`.** `JacksonException` alone is enough. `valueToTree()` wraps what a getter, a map key or an element of a list
+throws. An `IllegalArgumentException` still comes out bare in two cases: a date pattern that isn't valid, and a value that fails
+while it is itself the root (both Verified with 3.1.9). The context has neither: it is records and lists of plain values.
+
+**The tests.** 34 of the 35 check something that a caller sees: a message, a cause, an exit text, or that nothing was stored. None
+reads the clock or waits. The 16 unit test classes ran three times in a random order, with no failure that comes from the order.
+Two were tried against broken code and fail as they should: the review with the old `catch`, and the stateless insert with a broken
+`wrap()`. Both used a class path of my own and not the Maven build.
+
+**Silenced checks:** none. No exclusion, no threshold, no skipped test, and no change to the coverage settings.
+
+**Not checked:** the coverage figure in the plan.

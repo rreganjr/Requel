@@ -126,12 +126,13 @@ The steps above, in that order. What the guides don't say, and a test or a compa
 
 | Found | What it did | Fix |
 |---|---|---|
-| Hibernate 7.4 joins the types of a `@ManyToAny` collection into the select of the collection | 76 to 406 tables in one select. MySQL stops at 61: "Too many tables". A scenario loaded that way had `null` in place of its steps | `AnyCollectionPersister` (decision 9), and two tests in `AnnotationAnyMappingTest` |
+| Hibernate 7.4 joins the types of a `@ManyToAny` collection into the select of the collection | 76 to 406 tables in one select. MySQL stops at 61: "Too many tables". A scenario loaded that way had `null` in place of its steps | `AnyCollectionPersister` (decision 9), and four tests in `AnnotationAnyMappingTest` |
 | Hibernate 6 set `hibernate.max_fetch_depth=2` by itself for MySQL, 7.4 doesn't | The same error, for a select of 93 tables | The setting is in `application.properties` |
 | Hibernate 7.4 checks the `targetEntity` of a mapping | The application didn't start: `ProjectTeamImpl.members` named the parent class | It names `UserStakeholderImpl`. Same table, same key |
 | In Hibernate 7 a lock wait and a deadlock are the same family of exceptions | The retry of a command would have treated one as the other | `RetryOnLockFailuresCommandHandler`, `ExceptionMapper` and `ProjectRetryGuard` tell them apart, and the tests cover both |
 | Jackson 3 ends an annotated date in `Z`, not `+00:00`, whatever the setting says | `lastActivityAt` of a project looked different | The pattern is on the field. `ApiJsonContractIT` and `ProjectQueryControllerTest` pin it |
 | A REST client made outside the server reads JSON with Jackson 3's defaults | The command line refused an answer that lacks a number or a flag | `RestClients.builder()` in `gateway-rest-client` |
+| `valueToTree()` and `convertValue()` throw `JacksonException`, where Jackson 2 threw `IllegalArgumentException`. Jackson's own comments still name the old one | The check of a review's evidence caught the old one, so context that can't be written as JSON would have stopped it there. The effect is small: the same context goes into the prompt, and there such a review stops in 2.3 too | `DefinitionExecutorAssistant` catches the new one, with a test that failed before. Every other use was read, and none is wrong |
 | `asString()` of a JSON null is empty, where `asText()` was `"null"` | Nothing in the main code: each use was read. One test compared with `"null"` | The test |
 | Since Spring 7 the entity manager factory can be injected as an `EntityManager` too | `AnnotationQueryControllerTest` replaced the wrong bean | The mock has the bean's name |
 | The Anthropic client sends the key as `Authorization: Bearer`, not `x-api-key` | Nothing with Anthropic itself, whose documentation names both | A line in `doc/guides/AI_ASSISTANT_SETUP.md` |
@@ -166,11 +167,25 @@ of OpenAI and Anthropic use it. Requel's own code doesn't.
 | | Tests | Failed | Skipped | Classes |
 |---|---|---|---|---|
 | Base `549ae62d`, in CI | 3764 | 0 | 30 | 440 |
-| This change | 3803 | 0 | 30 | 443 |
+| This change | 3838 | 0 | 30 | 447 |
 
-The 39 more are new: 22 in `ApiJsonContractIT`, 10 in `AiProfilesStandInTest`, 2 in `AiConfigurationTest`, and 5 in classes
+The 74 more are new: 35 for the coverage, which are listed below, and before them 22 in `ApiJsonContractIT`, 10 in `AiProfilesStandInTest`, 2 in `AiConfigurationTest`, and 5 in classes
 that were there. The 30 skipped ones are the same tests on both sides. No test is removed. CI passed on the first commit,
-`ecd0c03e`, with the Playwright suite. The five tests and the change that came with the review are not in that run.
+`ecd0c03e`, and on the second, `a509e02d`, with the answers to the review.
+
+**Coverage: found red by CI, and fixed.** The check `codecov/patch` was red on `a509e02d`: a test ran 71.14% of the changed
+lines, and the floor is 80% (`doc/guides/COVERAGE.md`). It is 98.73% now, 156 of 158 lines, in a report made on a
+developer's machine, and Codecov checks it on the PR. The third commit adds 35 tests:
+
+- Most are for JSON that can't be read or written. `JacksonException` is unchecked now, so the compiler no longer says when
+  nobody catches it. The tests check what the caller gets: the message, the cause, or what is used in its place.
+- Two are for `AnyCollectionPersister`. One stores an annotation with its links through a stateless session, which is the
+  one place where Hibernate asks it to wrap a plain set. The other covers three methods that Hibernate 7.4 never calls.
+- The rest are for arguments of an MCP tool and answers of an AI command line that aren't text.
+
+Eight `catch` blocks are gone. Each was there for Jackson 2's checked exception, around a value that can always be written.
+Two changed lines stay without a full test. `JpaAnnotationRepository` has a branch for an entity without its own list of
+annotations, and there is none. `ProjectFingerprint` catches the error for a Java without SHA-256, which every Java has.
 
 **Compared with the base.** `549ae62d` has the code of the released 2.3.0. Only the version number differs. A server built
 from it made a MySQL 8.4 database with its own migrations, and got the sample project, an API token and two OAuth
