@@ -28,8 +28,8 @@ import jakarta.xml.bind.annotation.XmlType;
 import com.rreganjr.platform.identity.User;
 
 /**
- * Issue #320: the "Ignore this word." / "Ignore this phrase." position an assistant offers on a
- * finding. Accepting it resolves the issue like any plain position, and
+ * Issue #320: the "Ignore this word." / "Ignore this phrase." / "Ignore this sentence." position an
+ * assistant offers on a finding. Accepting it resolves the issue like any plain position, and
  * {@code FindingResolutionTrackingCommandHandler} records an ignored finding for each assistant
  * finding behind the issue, so the finding stays ignored for that entity and property even if the
  * resolved issue is deleted later.

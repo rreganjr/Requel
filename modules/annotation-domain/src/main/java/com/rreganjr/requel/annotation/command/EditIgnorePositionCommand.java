@@ -22,7 +22,9 @@ package com.rreganjr.requel.annotation.command;
 
 /**
  * Issue #320: add an {@code IgnorePosition} to an issue, reusing the grouping object's existing
- * ignore position with the same text.
+ * ignore position with the same text. On an open issue it takes the place of any other ignore
+ * position (#706): what people wrote under that one is kept, here or on the issues that still have
+ * it.
  */
 public interface EditIgnorePositionCommand extends EditPositionCommand {
 }

@@ -111,6 +111,9 @@ class LexicalVagueWordAssistantTest {
 		assertThat(result.annotationActions()).filteredOn(
 				a -> a.actionType() == AnnotationAction.ActionType.CREATE_OR_UPDATE_ISSUE)
 				.allSatisfy(a -> assertThat(a.metadata()).containsEntry("mustResolve", Boolean.FALSE));
+		assertThat(result.annotationActions()).filteredOn(
+				a -> "IGNORE".equals(a.metadata().get("kind")))
+				.extracting(AnnotationAction::text).hasSize(3).containsOnly("Ignore this word.");
 		// #268: "should" has no sense, so there is nothing more specific to ask for. Asking threw
 		// inside the dictionary's transaction and failed the whole run.
 		verify(suggester, never()).process(should);

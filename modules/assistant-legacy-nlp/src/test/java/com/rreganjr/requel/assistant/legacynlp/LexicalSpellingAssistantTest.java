@@ -108,6 +108,9 @@ class LexicalSpellingAssistantTest {
 				.allMatch(a -> issue.actionKey().equals(a.parentActionKey()));
 		assertThat(result.annotationActions()).anyMatch(
 				a -> "CHANGE_SPELLING".equals(a.metadata().get("kind")));
+		assertThat(result.annotationActions()).filteredOn(
+				a -> "IGNORE".equals(a.metadata().get("kind")))
+				.extracting(AnnotationAction::text).containsExactly("Ignore this word.");
 	}
 
 	/**
