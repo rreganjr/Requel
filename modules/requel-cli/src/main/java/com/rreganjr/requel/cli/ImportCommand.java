@@ -291,7 +291,8 @@ public class ImportCommand implements Runnable {
             for (ImportCandidateDto c : s.candidates()) {
                 System.out.println("  #" + c.id() + "  " + c.decision() + "  " + c.entityType()
                         + " \"" + c.name() + "\"" + (c.matchedEntityId() != null
-                                ? "  (updates " + c.entityType() + " " + c.matchedEntityId() + ")"
+                                ? "  (updates " + c.entityType() + " " + c.matchedEntityId()
+                                        + (c.stepsKept() ? ", keeping its steps)" : ")")
                                 : "")
                         + (c.reason() != null ? (c.inferred() ? "  [invented]" : "")
                                 : c.inferred() ? "  [inferred]"

@@ -948,8 +948,9 @@ only the accepted ones are created (#503).
   and `egress.external` off, the import is refused before any call, and the redaction settings
   apply to the text.
 - **Review.** `getImportSession` (or the review page) lists the candidates. A candidate named like
-  an existing entity of its type is matched to it and shown as an update. `DecideImportCandidates`
-  accepts, rejects, or accepts with an edited payload.
+  an existing entity of its type is matched to it and shown as an update, with what the entity has now
+  beside what is proposed: its text, and for a story or use case its primary actor, its type and its steps
+  (`matchedPayload`). `DecideImportCandidates` accepts, rejects, or accepts with an edited payload.
 - **Apply.** `ApplyDocumentImport` runs each accepted candidate through `UpsertFromSource`, as
   source system `document` with the session's title as the external id, actors and terms first,
   then goals, stories and use cases, then the goals and actors each story and use case names. A
@@ -957,6 +958,26 @@ only the accepted ones are created (#503).
   Requel since is a conflict, with an issue carrying the new wording, and the import is kept until
   it is resolved. Each candidate is authorized on its own: one the user can't edit is `REFUSED`
   and the rest apply. Otherwise the import is deleted once applied.
+- **An entity this document didn't create (#718),** because it was written in Requel or came from another
+  document, is linked to the document and then updated, in one transaction: if the update is refused or
+  fails, there is no link either. From then on it is like any other entity from the document. One that
+  already has the candidate's content is only linked, and counts as unchanged. An update changes only what
+  the candidate has: one without a primary actor or steps leaves those.
+- **A use case's steps (#718).** Replacing steps deletes the ones that are gone from the list, with what is
+  on them, so an update replaces only steps that came from the same part of the same document. A use case
+  that has no steps gets the document's. The steps stay, and the rest is updated, when:
+  - they were written in Requel, or came from another document;
+  - one that would go has a note or an issue from a person, or an assistant's issue that a person worked on
+    (resolved it, or added a position or an argument). An assistant's untouched issue doesn't count;
+  - one of them was made into a scenario with steps of its own;
+  - another use case or scenario uses the same scenario.
+
+  The candidate says so before the apply (`stepsKept`, and `stepsNote` with the reason), and its outcome says
+  it again.
+- **Steps that changed since the last import (#718)** are a conflict, as a changed text is: the wording of a
+  step, who does it, or its type. That includes steps written in a use case that the document first gave
+  without any. For steps that were last written by a release before 2.4, only a change of the wording is
+  noticed, until an import writes them again.
 - **Apply some, keep the rest (#619).** With `keepRemaining: true`, `ApplyDocumentImport` also keeps the
   import while a candidate is still to review, or was refused or failed. The applied ones become `APPLIED`:
   they can't be decided again and a later apply leaves them alone. The import stays `READY` while there is

@@ -20,74 +20,30 @@
  */
 package com.rreganjr.requel.assistant.core.freshness;
 
-import com.rreganjr.platform.identity.User;
 import com.rreganjr.requel.annotation.Annotation;
-import com.rreganjr.requel.annotation.Argument;
-import com.rreganjr.requel.annotation.Issue;
-import com.rreganjr.requel.annotation.Position;
+import com.rreganjr.requel.annotation.AnnotationAuthorship;
 
 /**
  * Issue #270: who an annotation belongs to, for deciding what an assistant may retire and what
- * reaches a context pack.
+ * reaches a context pack. The rule is in {@link AnnotationAuthorship} (#718).
  */
 public final class MachineAnnotations {
-
-	private static final String ASSISTANT_SOURCE_PREFIX = "ASSISTANT:";
 
 	private MachineAnnotations() {
 	}
 
-	/** @return true if the annotation carries an {@code ASSISTANT:<id>} source label. */
+	/** See {@link AnnotationAuthorship#isAssistantSourced}. */
 	public static boolean isAssistantSourced(Annotation annotation) {
-		String source = annotation == null ? null : annotation.getSource();
-		return source != null && source.startsWith(ASSISTANT_SOURCE_PREFIX);
+		return AnnotationAuthorship.isAssistantSourced(annotation);
 	}
 
-	/**
-	 * @return true if an assistant wrote the annotation: it has an {@code ASSISTANT:} source, or
-	 *         it has no source and was created by the assistant user (the old lexical path, which
-	 *         wrote no source).
-	 */
+	/** See {@link AnnotationAuthorship#isMachineGenerated}. */
 	public static boolean isMachineGenerated(Annotation annotation) {
-		if (annotation == null) {
-			return false;
-		}
-		if (isAssistantSourced(annotation)) {
-			return true;
-		}
-		return annotation.getSource() == null && User.isAssistant(annotation.getCreatedBy());
+		return AnnotationAuthorship.isMachineGenerated(annotation);
 	}
 
-	/**
-	 * Human discussion, which an assistant must never delete: the issue is resolved, or one of
-	 * its positions, or an argument on one, was written by someone other than the assistant
-	 * user. A position or argument with no author counts as human. Positions the assistant
-	 * suggested (change spelling, add word, ignore, add to glossary, add actor) do not count. A
-	 * note has no positions, so it never carries discussion.
-	 */
+	/** See {@link AnnotationAuthorship#hasHumanDiscussion}. */
 	public static boolean hasHumanDiscussion(Annotation annotation) {
-		if (!(annotation instanceof Issue issue)) {
-			return false;
-		}
-		if (issue.isResolved()) {
-			return true;
-		}
-		if (issue.getPositions() == null) {
-			return false;
-		}
-		for (Position position : issue.getPositions()) {
-			if (!User.isAssistant(position.getCreatedBy())) {
-				return true;
-			}
-			if (position.getArguments() == null) {
-				continue;
-			}
-			for (Argument argument : position.getArguments()) {
-				if (!User.isAssistant(argument.getCreatedBy())) {
-					return true;
-				}
-			}
-		}
-		return false;
+		return AnnotationAuthorship.hasHumanDiscussion(annotation);
 	}
 }

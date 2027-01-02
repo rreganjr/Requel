@@ -95,6 +95,12 @@ export interface ImportCandidateDto {
   matchedEntityId: number | null;
   matchedEntityName: string | null;
   matchedEntityText: string | null;
+  /** #718: what that entity has besides its name and text: storyType, primaryActor and steps. */
+  matchedPayload?: Partial<ImportPayload> | null;
+  /** #718: an update leaves the use case's steps as they are. */
+  stepsKept?: boolean;
+  /** #718: what an update does with the use case's steps, and why; null unless both have some. */
+  stepsNote?: string | null;
   decision: ImportDecision;
   /** After an apply: CREATED, UPDATED, UNCHANGED, CONFLICT, AMBIGUOUS, REFUSED or FAILED. */
   applyStatus: string | null;

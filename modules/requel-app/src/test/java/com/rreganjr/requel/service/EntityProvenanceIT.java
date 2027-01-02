@@ -390,6 +390,69 @@ public class EntityProvenanceIT extends AbstractIntegrationTestCase {
 		assertEquals(three, primaryStepNames(created.entityId()));
 	}
 
+	@Test
+	void aStepEditedInRequelMakesAUseCaseThatSendsStepsAConflict() throws Exception {
+		authenticate(editorUsername);
+		String key = source("uc-step-edit");
+		UpsertFromSourceResultDto created = upsert("EditUseCase", useCaseInput(key,
+				List.of("Host opens the room " + key)), key, "UC-edit", "Open", null);
+		Long stepId = inTransaction(() -> getProjectRepository().findById(UseCase.class,
+				created.entityId()).getScenario().getSteps().get(0).getId());
+		gateway.execute(new GatewayRequest("EditScenarioStep", Map.of("projectName", projectName,
+				"stepId", stepId, "name", "Host checks the sound " + key)));
+
+		UpsertFromSourceResultDto conflict = upsert("EditUseCase", useCaseInput(key,
+				List.of("Host opens the room on time " + key)), key, "UC-edit", "Open on time", null);
+		assertEquals("CONFLICT", conflict.status(), "the use case's own name, text and actor are"
+				+ " as they were, and the edit would replace the steps (#718)");
+		assertNotNull(conflict.issueId());
+		assertEquals(List.of("Host checks the sound " + key), primaryStepNames(created.entityId()));
+
+		// an update that sends no steps overwrites none
+		Map<String, Object> textOnly = new HashMap<>(useCaseInput(key, List.of()));
+		textOnly.remove("steps");
+		textOnly.put("text", "A host runs a room on time");
+		assertEquals("UPDATED", upsert("EditUseCase", textOnly, key, "UC-edit", "Runs on time", null)
+				.status());
+		assertEquals(List.of("Host checks the sound " + key), primaryStepNames(created.entityId()));
+		assertEquals("CONFLICT", upsert("EditUseCase", useCaseInput(key,
+				List.of("Host opens the room late " + key)), key, "UC-edit", "Open late", null).status(),
+				"and it doesn't take the edited steps for the source's");
+	}
+
+	@Test
+	void anUpdateThatSendsNoStepsDoesNotLinkTheScenarioOrCountItsNewNameAsAnEdit() throws Exception {
+		authenticate(editorUsername);
+		String key = source("uc-adopted");
+		Map<String, Object> written = new HashMap<>(useCaseInput(key,
+				List.of("Host opens the room " + key)));
+		written.put("projectName", projectName);
+		Long useCaseId = objectMapper.valueToTree(gateway.execute(new GatewayRequest("EditUseCase",
+				written)).result()).path("id").asLong();
+		link("UseCase", useCaseId, key, "UC-adopted", "As written");
+		Map<String, Object> renamed = new HashMap<>(Map.of("name", "Run the room " + key, "text",
+				"A host runs a room"));
+
+		assertEquals("UPDATED", upsert("EditUseCase", renamed, key, "UC-adopted", "Renamed", null)
+				.status());
+		assertEquals(Set.of("UseCase"), linkedTypes(key), "its steps were written in Requel (#718)");
+
+		// one that does send them makes them the source's; a rename alone then isn't an edit of them
+		assertEquals("UPDATED", upsert("EditUseCase", useCaseInput(key,
+				List.of("Host opens the room " + key)), key, "UC-adopted", "With steps", null).status());
+		assertEquals(Set.of("UseCase", "Scenario"), linkedTypes(key));
+		assertEquals("UPDATED", upsert("EditUseCase", renamed, key, "UC-adopted", "Renamed again", null)
+				.status(), "the scenario is renamed with its use case");
+		assertEquals("UPDATED", upsert("EditUseCase", useCaseInput(key,
+				List.of("Host ends the room " + key)), key, "UC-adopted", "Ends it", null).status());
+		assertEquals(List.of("Host ends the room " + key), primaryStepNames(useCaseId));
+	}
+
+	private Set<String> linkedTypes(String key) throws Exception {
+		return queryGateway.findEntitiesBySource(projectName, "jira", key, null).links().stream()
+				.map(EntitySourceLinkDto::entityType).collect(Collectors.toSet());
+	}
+
 	private Map<String, Object> useCaseInput(String key, List<String> stepNames) {
 		List<Map<String, Object>> steps = stepNames.stream()
 				.map(name -> Map.<String, Object>of("name", name, "isScenario", false)).toList();

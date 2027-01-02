@@ -73,7 +73,8 @@ import com.rreganjr.validator.EntityValidationException;
  *
  * "Edited in Requel" is {@link SourceLinks#isEditedSinceIngest}, which infers it for a link
  * converted from a #71 note (P6). The inferred fingerprint is only filled in when the entity is
- * found unedited, so an edited one keeps conflicting until someone resolves it.
+ * found unedited, so an edited one keeps conflicting until someone resolves it. #718: an edit that
+ * carries a use case's steps would overwrite its primary scenario's, so that one counts too.
  */
 @Controller("upsertFromSourceCommand")
 @Scope("prototype")
@@ -302,7 +303,7 @@ public class UpsertFromSourceCommandImpl extends AbstractProjectCommand
 			link = store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
 					typeName, entity.getId(), fragment, fragmentHash, source.getContentHash(),
 					SourceLinks.fingerprint(entity)), by);
-			linkPrimaryScenario(store, by, fragmentHash, true);
+			linkPrimaryScenario(store, by, fragmentHash, true, false);
 			return;
 		}
 
@@ -320,14 +321,19 @@ public class UpsertFromSourceCommandImpl extends AbstractProjectCommand
 			String fill = (existing.getEntityFingerprint() == null && !edited) ? current : null;
 			link = store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
 					typeName, entity.getId(), fragment, null, source.getContentHash(), fill), by);
-			linkPrimaryScenario(store, by, fragmentHash, false);
-		} else if (!edited) {
+			linkPrimaryScenario(store, by, fragmentHash, false, true);
+			return;
+		}
+		boolean scenarioEdited = SourceLinks.isPrimaryScenarioEdited(primaryScenarioLinks(store),
+				primaryScenario());
+		if (!edited && !(scenarioEdited && editCommandFactory.writesSteps())) {
 			entity = runEdit(entity.getId());
 			status = Status.UPDATED;
 			link = store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
 					typeName, entity.getId(), fragment, fragmentHash, source.getContentHash(),
 					SourceLinks.fingerprint(entity)), by);
-			linkPrimaryScenario(store, by, fragmentHash, true);
+			linkPrimaryScenario(store, by, fragmentHash, editCommandFactory.writesSteps(),
+					scenarioEdited);
 		} else {
 			status = Status.CONFLICT;
 			link = existing;
@@ -375,25 +381,41 @@ public class UpsertFromSourceCommandImpl extends AbstractProjectCommand
 	/**
 	 * #503: a use case's primary scenario, with the steps the edit sent, comes from the same
 	 * fragment as the use case, so it is linked to the source too (fragment
-	 * {@code <fragment>#primary}). The scenario then shows where it came from; change detection
-	 * stays on the use case, whose fragment text carries the steps.
+	 * {@code <fragment>#primary}). The scenario then shows where it came from. #718: one the edit
+	 * didn't write is not the source's, so only a link it already has is refreshed.
 	 *
-	 * @param written whether the edit just wrote the scenario (its fingerprint is recorded then)
+	 * @param written whether the edit just wrote the scenario
+	 * @param edited whether the scenario was edited in Requel before this; when it wasn't, its
+	 *        fingerprint follows what the edit changed in it (its name follows the use case's)
 	 */
 	private void linkPrimaryScenario(ProvenanceStore store, User by, String fragmentHash,
-			boolean written) {
-		if (!(entity instanceof UseCase useCase) || useCase.getScenario() == null
-				|| fragment == null) {
-			return;
-		}
-		Scenario scenario = getRepository().get(useCase.getScenario());
-		String scenarioFragment = fragment + PRIMARY_SCENARIO_FRAGMENT;
-		if (scenario == null || scenario.getId() == null || scenarioFragment.length() > 255) {
+			boolean written, boolean edited) {
+		Scenario scenario = primaryScenario();
+		if (scenario == null || (!written && primaryScenarioLinks(store).stream()
+				.noneMatch(l -> scenario.getId().equals(l.getTargetId())))) {
 			return;
 		}
 		store.link(new ProvenanceStore.LinkSpec(source, SourceLinkRelation.DERIVED_FROM,
-				"Scenario", scenario.getId(), scenarioFragment, fragmentHash,
-				source.getContentHash(), written ? SourceLinks.fingerprint(scenario) : null), by);
+				"Scenario", scenario.getId(), fragment + PRIMARY_SCENARIO_FRAGMENT, fragmentHash,
+				source.getContentHash(), written || !edited ? SourceLinks.fingerprint(scenario)
+						: null), by);
+	}
+
+	/** The use case's primary scenario, or null when there is none that can be linked. */
+	private Scenario primaryScenario() {
+		if (!(entity instanceof UseCase useCase) || useCase.getScenario() == null
+				|| fragment == null
+				|| (fragment + PRIMARY_SCENARIO_FRAGMENT).length() > 255) {
+			return null;
+		}
+		Scenario scenario = getRepository().get(useCase.getScenario());
+		return scenario == null || scenario.getId() == null ? null : scenario;
+	}
+
+	private List<EntitySourceLink> primaryScenarioLinks(ProvenanceStore store) {
+		return !(entity instanceof UseCase) || fragment == null ? List.of()
+				: store.linksForFragment(source.getId(), SourceLinkRelation.DERIVED_FROM,
+						fragment + PRIMARY_SCENARIO_FRAGMENT, "Scenario");
 	}
 
 	private ProjectOrDomainEntity runEdit(Long id) throws Exception {

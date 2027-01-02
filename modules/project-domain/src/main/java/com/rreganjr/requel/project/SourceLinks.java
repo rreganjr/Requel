@@ -23,6 +23,7 @@ package com.rreganjr.requel.project;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collection;
 import java.util.HexFormat;
 
 /**
@@ -37,19 +38,28 @@ public final class SourceLinks {
 	/**
 	 * The fingerprint an ingest records for an entity, and compares with to tell a Requel edit.
 	 * It is {@link TargetFingerprint} (name and text) plus whatever else the wrapped edit command
-	 * would overwrite on an update: a scenario's steps (in order), a use case's primary actor, and
-	 * a story's primary actor and type. So a step edited in Requel, which leaves the scenario's
-	 * own name and text alone, still makes a changed re-ingest a conflict rather than an
-	 * overwrite. For an entity with none of these it is exactly {@link TargetFingerprint}, which is
-	 * what #270 records and V26 infers against.
+	 * would overwrite on an update: a scenario's steps (in order, and since #718 with who does each
+	 * and its type), a use case's primary actor, and a story's primary actor and type. So a step
+	 * edited in Requel, which leaves the scenario's own name and text alone, still makes a changed
+	 * re-ingest a conflict rather than an overwrite. For an entity with none of these it is exactly
+	 * {@link TargetFingerprint}, which is what #270 records and V26 infers against.
 	 */
 	public static String fingerprint(ProjectOrDomainEntity entity) {
+		return fingerprint(entity, true);
+	}
+
+	/** @param stepActors false for what was recorded before #718: only the wording of a step */
+	private static String fingerprint(ProjectOrDomainEntity entity, boolean stepActors) {
 		String base = TargetFingerprint.of(entity);
 		StringBuilder extra = new StringBuilder();
 		if (entity instanceof Scenario scenario && scenario.getSteps() != null) {
 			for (Step step : scenario.getSteps()) {
 				extra.append("\u0001step\u0000")
 						.append(TargetFingerprint.of(step.getName(), step.getText()));
+				if (stepActors) {
+					extra.append("\u0000").append(step.getActorRole()).append("\u0000")
+							.append(name(step.getActor())).append("\u0000").append(step.getType());
+				}
 			}
 		}
 		if (entity instanceof UseCase useCase) {
@@ -84,18 +94,41 @@ public final class SourceLinks {
 	 * criterion text as the goal's text, so the entity is unedited if its text still hashes, with
 	 * {@link CriterionHash}, to the fragment hash the note recorded; anything else, or no text to
 	 * compare, reads as edited — the direction that raises a conflict rather than overwriting.
+	 * <p>
+	 * A scenario's fingerprint from before #718 has only the wording of its steps, so a change of
+	 * who does a step, or of its type, can't be told for that link. It reads as unedited until an
+	 * ingest records the scenario again.
 	 */
 	public static boolean isEditedSinceIngest(EntitySourceLink link, ProjectOrDomainEntity entity) {
 		if (link == null || entity == null) {
 			return false;
 		}
 		if (link.getEntityFingerprint() != null) {
-			return !link.getEntityFingerprint().equals(fingerprint(entity));
+			return !link.getEntityFingerprint().equals(fingerprint(entity))
+					&& !link.getEntityFingerprint().equals(fingerprint(entity, false));
 		}
 		if (link.getFragmentHash() == null || !(entity instanceof TextEntity textEntity)
 				|| textEntity.getText() == null) {
 			return true;
 		}
 		return !link.getFragmentHash().equals(CriterionHash.of(textEntity.getText()));
+	}
+
+	/**
+	 * #718: whether an ingest that writes a use case's steps would overwrite steps that were edited
+	 * in Requel since the fragment gave them: its primary scenario was edited, or is another one
+	 * than the fragment's and has steps. One without steps has none to overwrite.
+	 *
+	 * @param links the scenarios that the fragment gave the project as a primary scenario
+	 * @param scenario the use case's primary scenario, or null
+	 */
+	public static boolean isPrimaryScenarioEdited(Collection<EntitySourceLink> links,
+			Scenario scenario) {
+		if (links.isEmpty() || scenario == null) {
+			return false;
+		}
+		return links.stream().filter(l -> scenario.getId().equals(l.getTargetId())).findFirst()
+				.map(l -> isEditedSinceIngest(l, scenario))
+				.orElse(!scenario.getSteps().isEmpty());
 	}
 }
