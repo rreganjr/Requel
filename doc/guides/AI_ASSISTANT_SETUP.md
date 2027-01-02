@@ -630,6 +630,9 @@ java -jar modules/requel-app/target/requel-app-2.0.0-dev.jar \
   --spring.datasource.username=root --spring.datasource.password=password
 ```
 
+To run the latest published release this way, with `ng serve` beside it, use
+`./scripts/run-latest-release.sh`. It downloads the jar from GitHub, so nothing has to be built.
+
 Then request a review as in [Section 5](#5-using-the-assistant): **Review with AI** in the editor,
 `requel review request`, or `POST /api/ai/reviews`.
 
