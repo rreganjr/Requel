@@ -1,7 +1,7 @@
 # #724 Domain: Gated Content Site: plan
 
 - **Issue:** https://github.com/rreganjr/Requel/issues/724
-- **Branch:** `724-gated-content-domain`, on top of #720 and #705
+- **Branch:** `724-gated-content-domain`, from `release/2.4`, which has #720 and #705
 - **Epic:** #719. #725 comes after this and shares its names (see "Names for #725").
 - **This ticket stops at an open PR.** Ron reads the content first. That is the next section.
 
@@ -71,7 +71,7 @@ settle how.
 | | Found through search engines | Marketing |
 | | Actor Search Engine (a system), use case "Read the site's pages for a search index" | |
 | Gated content too, so that it can be found | **A visitor from a search engine gets no special access** | Product Owner |
-| | Found through search engines. Gated content can be found through search, which conflicts with three constraints (below). | Marketing |
+| | Found through search engines. Gated content can be found through search, which conflicts with four constraints (below). | Marketing |
 | | Actor Search Engine, use case "Read gated items for a search index" | |
 | Nothing; the site is not meant to be found through search | Kept out of search engines | Product Owner |
 
@@ -91,7 +91,7 @@ A project that has both goals of a row shows the conflict in its goal graph.
 |---|---|
 | **Gated content stays gated** | Visitors can judge the content before signing up |
 | A registered user can give an item away | **Gated content stays gated**, **No item opens in full without an account**, **Restricted content reaches only people who qualify**, **Paid content is for paying users** |
-| Gated content can be found through search | **Gated content stays gated**, **Restricted content reaches only people who qualify**, **Paid content is for paying users** |
+| Gated content can be found through search | **Gated content stays gated**, **No item opens in full without an account**, **Restricted content reaches only people who qualify**, **Paid content is for paying users** |
 
 ### What changed from the draft, and why
 
@@ -131,6 +131,7 @@ For Ron to say whether a later version should. None is needed by the acceptance 
 | Visitor and Anonymous Visitor | Both stay. They are not the same: a Visitor is anyone who uses the site, signed in or not, and the gate is about those who aren't. Anonymous Visitor's text now says so: "A visitor who has not signed in." |
 | "Sign up" and "Register at the gate" | One word, Web Application's: sign up. Its use case "Sign up" says how an account is made. Here "Open a gated item" has the scenario "Sign up at the gate and go on to the item", which only says what the gate adds: the visitor lands on the item. The steps no longer create the account. |
 | Both domains ask about search engines | Stays. A project with both answers two questions, and can answer them differently: then it has both goals. A conflict between the two goals was tried and taken out. Requel makes a relation from the file of the domain that is answered, so it only appeared when this domain's question came last. Links between domains are a later phase of #719. |
+| Web Application's "Check out" and "Buy a gated item" | Both stay. A project with both domains can have two use cases for paying: for an order, and for a gated item. It can also answer "Does the site take payments?" and "Is any gated content sold?" differently. The same later phase. |
 | Web Application's "Do people sign in?", answered "No, everything is public" | It contradicts this whole domain, and nothing says so. The same later phase. |
 
 ## Names for #725
@@ -154,7 +155,7 @@ Read at 7e8af304.
   already changes nothing. So a server that has the draft loaded as version 1 would never take a shipped
   version 1 (see "Decided without Ron", 1).
 - #720's fixes are in: an answer's goal reaches the stakeholder that was there first, and a use case brings all
-  its scenarios. So owners and the three scenarios of "Open a gated item" can be written in the file.
+  its scenarios. So owners and the four scenarios of "Open a gated item" can be written in the file.
 - The draft was put through the checks on six paths through its answers, with a scratch test:
   - **One issue from the step checks:** the scenario "Show that a user qualifies for restricted content" has the
     subject "a user", which is no actor.
@@ -211,25 +212,28 @@ No change to code, the schema, a command, an endpoint, the database or a permiss
 - **Every new project is offered this domain** beside Web Application. Its wording is what people see.
 - **The names are matched by text.** A later version of either domain that renames a shared item gives a
   project two. The test that compares the files fails then.
-- **Two domains can be answered differently on the same point,** such as search engines or whether people sign
-  in at all. Nothing in Requel compares them yet.
+- **Two domains can be answered differently on the same point,** such as search engines, payment or whether
+  people sign in at all. Nothing in Requel compares them yet.
 
 ## Wording: what is left and why
 
 Requel's own checks (vague words, terms with no definition, long sentences, spelling) and the two step checks
 were run on every text of projects that choose every answer between them. They ran in a test, on MySQL with the
 dictionary that the app loads. On H2 with the dictionary that the tests load they found less: "someone" passed.
-The draft had 71 findings. This has **10**, and none from the step checks. The MySQL run counted 14. Four were for
-the phrase "other content", which the check reports once three texts use it. Two of its four uses were then
-reworded, so those four are gone (**Traced** in `LexicalGlossaryTermAssistant`). The run after that was on H2.
+The draft had 71 findings. This has **12** in the last MySQL run, on the final file, and none from the step checks
+(**Verified**).
+
+The check for vague words doesn't find the same ones each time. Between two MySQL runs, with no change to the
+checks or to these texts, "form" went, "message" came, and "content" and "group" were found in other places. The
+cause was not looked into. So read the counts as give or take a few.
 
 | What is left | Why |
 |---|---|
 | "Someone", in the texts of Registered User, Content Editor and Site Administrator | These are Web Application's texts, word for word, so the two domains agree. Requel keeps the text of the one that came first. |
 | A long sentence, in "Found through search engines" | The same. |
-| "Group" is vague: twice, for restricted content | It is the right word. The term says which groups it means: members, students or staff. |
+| "Group" is vague, for restricted content: in a step, and in some runs in the term | It is the right word. The term says which groups it means: members, students or staff. |
 | "Person" is vague, in "A person reviews each request to qualify" | That a person does it, and not the site, is the point of the answer. The text names the Site Administrator. |
-| "Content" is vague in "Gated content can be found through search", and "form" in the story of a sign-up form | Both words are used in their plain sense. The check picks another one. |
+| "Content" is vague, in four places such as "Gated content can be found through search". "Message" is, in "New visitors land on content they can see". In an earlier run "form" was, in the story of a sign-up form | The words are used in their plain sense, and "content" is what the domain is about. |
 | "Engine" as a term with no definition, in Search Engine | The check reads a part of the actor's name as a name of its own. |
 
 ## Acceptance criteria
@@ -250,8 +254,8 @@ The five ways are not every combination of answers. An answer adds the same item
 | `GatedContentSiteDomainIT` | **Verified:** 15 tests passed |
 | The other domain tests (Web Application, adding, loading, drafts, answers, links, the API) | **Verified:** 129 tests passed, those of the links on MySQL too |
 | The same test without the dictionary | **Verified:** 8 of the 15 fail, and name each check that was skipped |
-| The same test on MySQL 8.4 | **Verified** in a scratch subclass that is not in the change, before the last two rewordings (see "Wording"): 15 tests passed, and no check was skipped. An earlier run there, of 11 tests, proved less than it seemed to: the dictionary wasn't loaded, and all 57 analyses by the step check were skipped. |
-| `mvn clean verify` | **Verified** before the review's fixes: 3860 tests, no failures, 30 skipped, none of them in this change. To be run again after #720 has merged. |
+| The same test on MySQL 8.4 | **Verified** in a scratch subclass that is not in the change: 15 tests passed, and no check was skipped. An earlier run there, of 11 tests, proved less than it seemed to: the dictionary wasn't loaded, and all 57 analyses by the step check were skipped. |
+| `mvn clean verify`, the full gate on the final files | **Verified**: 3,980 tests, no failures, 30 skipped |
 | The file against `doc/samples/domain.xsd`, and `requel domain validate` | **Verified:** valid (gated-content-site v2) |
 | Coverage of changed backend lines | Not measured: no Java main code changes |
 | Playwright and the Angular gates | Not run: nothing under `requel-angular/` changes. CI runs the full suite. |
@@ -259,6 +263,7 @@ The five ways are not every combination of answers. An answer adds the same item
 
 The change was reviewed before the commit by a sub-agent that didn't write it: 6 Medium and 4 Low findings, no
 High. Nine are fixed, and one wording is kept ("Decided without Ron", 9). What came of each is in the PR text.
+The same reviewer looked again at the committed change: ready, with six Low findings. All six are fixed.
 
 ## Decided without Ron
 
@@ -273,5 +278,6 @@ High. Nine are fixed, and one wording is kept ("Decided without Ron", 9). What c
 | 7 | Add use cases the draft didn't have? | Five small ones: open a free item, buy an item, review a request, give an item away, read gated items for a search index | Each answer gives somebody work. Without them nobody ever paid, and an actor was in the project with nothing to do. | Delete a use case with its scenario. The goal it realizes then shows as a gap. |
 | 8 | Who owns the constraints? | Product Owner: access, payment, the gate. Content Owner: the content's own rules. Marketing has no constraint. | The issue asks for owners. Two roles that want opposite things make the conflict visible. | Move the goal's line to another stakeholder in the file. |
 | 9 | "Someone" in the texts of Registered User, Content Editor and Site Administrator? | Keep it | They are Web Application's texts, word for word. With other words here, a project would have the one or the other, by which domain came first. Requel's wording check reports the word on all three. | Change both files. That is version 5 of Web Application. |
-| 10 | Does a search engine that reads gated items in full break the constraints on restricted and paid content? | Yes, so the goals conflict | Those two say "only users", and a search engine is none. It is the same contradiction as the gift's. | Delete the two relations. |
+| 10 | Does a search engine that reads gated items in full break the constraints on accounts, restricted content and paid content? | Yes, so the goals conflict | Those three open an item only to a user, and a search engine is none. It is the same contradiction as the gift's. | Delete the three relations. |
 | 11 | Which items does a visitor's free count cover? | The site decides | Else the count would open restricted and paid items too. | Say that it covers every item, and add the two conflicts. |
+| 12 | Where does a visitor see the price of an item that is sold? | At the gate: the step that shows the gate says "any price" | The goal "The gate shows the price" wants it there before the site asks for an account, and only "Buy a gated item" showed it, to a user who has one. "Any" because the step is there when nothing is sold too. | Take the two words out, and let the goal say that the price shows before the user pays. |

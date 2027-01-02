@@ -218,6 +218,7 @@
             <name>Gated content can be found through search</name>
             <goalRelations>
                 <goalRelation relationType="Conflicts" toGoal="g-gated"/>
+                <goalRelation relationType="Conflicts" toGoal="g-all-gated"/>
                 <goalRelation relationType="Conflicts" toGoal="g-eligible"/>
                 <goalRelation relationType="Conflicts" toGoal="g-paid"/>
             </goalRelations>
@@ -360,7 +361,7 @@
             <name>asks to open a gated item</name>
         </step>
         <step id="p-gate-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
-            <name>shows the gate: the teaser, what an account gives, and the choice to sign up or sign in</name>
+            <name>shows the gate: the teaser, any price, what an account gives, and the choice to sign up or sign in</name>
         </step>
         <step id="p-gate-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
             <name>signs up at the gate</name>
@@ -413,7 +414,7 @@
             <name>asks to open a gated item while signed in</name>
         </step>
         <step id="p-gate-10" actorRole="SYSTEM" scenarioType="Alternative" revision="1">
-            <name>goes on to the item and shows no gate</name>
+            <name>opens the item, or says what the user still needs</name>
         </step>
         <scenario id="sc-gate-signed-in" scenarioType="Alternative" revision="1">
             <name>Open a gated item while signed in</name>

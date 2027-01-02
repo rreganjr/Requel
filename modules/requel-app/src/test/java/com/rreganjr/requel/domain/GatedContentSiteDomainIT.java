@@ -126,8 +126,8 @@ public class GatedContentSiteDomainIT extends AbstractIntegrationTestCase {
 			STAYS_GATED + " Conflicts Visitors can judge the content before signing up",
 			GIFT + " Conflicts " + STAYS_GATED, GIFT + " Conflicts " + ALL_GATED,
 			GIFT + " Conflicts " + QUALIFIED_ONLY, GIFT + " Conflicts " + PAID_ONLY,
-			SEARCH_IN_FULL + " Conflicts " + STAYS_GATED, SEARCH_IN_FULL + " Conflicts " + QUALIFIED_ONLY,
-			SEARCH_IN_FULL + " Conflicts " + PAID_ONLY);
+			SEARCH_IN_FULL + " Conflicts " + STAYS_GATED, SEARCH_IN_FULL + " Conflicts " + ALL_GATED,
+			SEARCH_IN_FULL + " Conflicts " + QUALIFIED_ONLY, SEARCH_IN_FULL + " Conflicts " + PAID_ONLY);
 
 	/** Ways through the questions that choose every answer between them, and what each way gives. */
 	enum Path {
@@ -277,11 +277,11 @@ public class GatedContentSiteDomainIT extends AbstractIntegrationTestCase {
 		});
 
 		String asks = "PRIMARY_ACTOR asks to open a gated item";
-		String gate = "SYSTEM shows the gate: the teaser, what an account gives, and the choice to sign up or sign in";
+		String gate = "SYSTEM shows the gate: the teaser, any price, what an account gives, and the choice to sign up or sign in";
 		assertThat(scenarios).containsExactly(
 				Map.entry("Open a gated item while signed in", List.of(
 						"NAMED Registered User asks to open a gated item while signed in",
-						"SYSTEM goes on to the item and shows no gate")),
+						"SYSTEM opens the item, or says what the user still needs")),
 				Map.entry("Sign in at the gate and go on to the item", List.of(asks, gate,
 						"PRIMARY_ACTOR signs in at the gate", "SYSTEM goes on to the item the user asked for")),
 				Map.entry("Sign up at the gate and go on to the item", List.of(asks, gate,
