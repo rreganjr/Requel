@@ -193,7 +193,7 @@ Tests without a class name are in `DomainLinksIT`, and run on MySQL too, as `Dom
 | 7 | A test covers a stakeholder, an actor, a story and a use case | The fixture has one of each, in both orders | The tests of 1 and 2 | Verified |
 | 8 | Web Application loads as before | The domain file isn't changed | `WebApplicationDomainIT`, unchanged, 13 cases | Verified |
 
-`mvn clean verify` passed on the finished change with #705 (Spring Boot 4) merged in, with Docker: 3,854 tests,
+`mvn clean verify` passed on the finished change with #705 (Spring Boot 4) merged in, with Docker: 3,889 tests,
 no failures, 30 skipped, all in old JAXB and NLP tests that were disabled before this ticket. Before that it
 passed on the old base, ahead of the review's fixes, with 3,791 tests. The merge needed one edit here:
 `DomainLinksMySqlIT` takes `MySQLContainer` from its new package. The Angular gates and Playwright
