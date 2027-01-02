@@ -39,7 +39,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class DatabaseInitializationRunner implements SmartLifecycle {
 
-    /** {@code WebServerStartStopLifecycle}'s phase in Spring Boot 3.5. */
+    /** {@code WebServerStartStopLifecycle}'s phase in Spring Boot 3.5 and 4.2. */
     static final int WEB_SERVER_PHASE = SmartLifecycle.DEFAULT_PHASE - 2048;
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseInitializationRunner.class);

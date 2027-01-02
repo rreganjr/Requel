@@ -23,8 +23,8 @@ package com.rreganjr.requel.mcp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayCommandCatalog;
 import com.rreganjr.requel.gateway.GatewayException;
@@ -157,6 +157,7 @@ class McpWriteServiceTest {
 	/** CommandGateway double answering UpsertFromSource (#272) and recording the carried client id. */
 	private static final class UpsertRecordingGateway implements CommandGateway {
 		String upsertClientId;
+		Map<String, Object> goal;
 		long nextGoalId = 1;
 
 		@Override
@@ -165,9 +166,7 @@ class McpWriteServiceTest {
 				throw new IllegalArgumentException(request.commandType());
 			}
 			upsertClientId = request.clientId();
-			@SuppressWarnings("unchecked")
-			Map<String, Object> goal = (Map<String, Object>) ((Map<String, Object>) request.input())
-					.get("input");
+			goal = asMap(asMap(request.input()).get("input"));
 			return new GatewayResult("UpsertFromSource", new UpsertFromSourceResultDto("CREATED",
 					"Goal", nextGoalId++, (String) goal.get("name"), null, false, null, List.of(),
 					null));
@@ -194,6 +193,40 @@ class McpWriteServiceTest {
 				json("{\"projectName\":\"P\",\"criterionText\":\"x\",\"sourceSystem\":\"jira\"}")))
 				.isInstanceOf(McpInvalidParamsException.class)
 				.hasMessageContaining("sourceRef");
+	}
+
+	/** #705: asString() makes text of a number, as asText() did. The tool takes only text. */
+	@Test
+	void upsertRefusesARequiredArgThatIsNotText() {
+		UpsertRecordingGateway gw = new UpsertRecordingGateway();
+		McpWriteService svc = new McpWriteService(gw, new StubProjectQueryGateway(), catalog,
+				objectMapper, true);
+		for (String sourceRef : List.of("null", "12", "[\"R-1\"]")) {
+			assertThatThrownBy(() -> svc.call(McpWriteService.UPSERT_GOAL,
+					json("{\"projectName\":\"P\",\"criterionText\":\"x\",\"sourceSystem\":\"jira\","
+							+ "\"sourceRef\":" + sourceRef + "}"))).as(sourceRef)
+					.isInstanceOf(McpInvalidParamsException.class)
+					.hasMessage("Missing required string field: sourceRef");
+		}
+		assertThatThrownBy(() -> svc.call(McpWriteService.UPSERT_GOAL, null))
+				.isInstanceOf(McpInvalidParamsException.class)
+				.hasMessage("Missing required string field: projectName");
+		assertThat(gw.goal).as("nothing was written").isNull();
+	}
+
+	/** An optional argument that is null or not text counts as not given. */
+	@Test
+	void upsertLeavesOutAnOptionalArgThatIsNullOrNotText() {
+		UpsertRecordingGateway gw = new UpsertRecordingGateway();
+		McpWriteService svc = new McpWriteService(gw, new StubProjectQueryGateway(), catalog,
+				objectMapper, true);
+
+		svc.call(McpWriteService.UPSERT_GOAL, json("{\"projectName\":\"P\",\"criterionText\":\"Lend tools.\","
+				+ "\"sourceSystem\":\"jira\",\"sourceRef\":\"R-1\",\"name\":null,\"text\":7}"));
+
+		// without a name or a text, both come from the criterion
+		assertThat(gw.goal.get("name")).isEqualTo("Lend tools");
+		assertThat(gw.goal.get("text")).isEqualTo("Lend tools.");
 	}
 
 	@Test

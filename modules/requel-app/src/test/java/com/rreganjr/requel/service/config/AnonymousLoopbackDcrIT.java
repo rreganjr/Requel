@@ -28,11 +28,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
@@ -79,7 +79,7 @@ public class AnonymousLoopbackDcrIT extends AbstractIntegrationTestCase {
                 .andReturn();
 
         String clientId = objectMapper.readTree(result.getResponse().getContentAsString())
-                .get("client_id").asText();
+                .get("client_id").asString();
 
         // The registered client carries the same policy as gated DCR: public/PKCE, consent, scope mcp.
         RegisteredClient saved = registeredClientRepository.findByClientId(clientId);
@@ -139,7 +139,7 @@ public class AnonymousLoopbackDcrIT extends AbstractIntegrationTestCase {
                 .andExpect(status().isCreated())
                 .andReturn();
         String clientId = objectMapper.readTree(result.getResponse().getContentAsString())
-                .get("client_id").asText();
+                .get("client_id").asString();
 
         mockMvc.perform(get("/oauth2/authorize")
                         .param("response_type", "code")

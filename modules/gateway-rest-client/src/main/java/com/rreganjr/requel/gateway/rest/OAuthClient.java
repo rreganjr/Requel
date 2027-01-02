@@ -44,7 +44,7 @@ public class OAuthClient {
 
     /** @param baseUrl the Requel server base URL (e.g. {@code http://localhost:8080}). */
     public OAuthClient(String baseUrl) {
-        this(RestClient.builder().baseUrl(baseUrl).build());
+        this(RestClients.builder().baseUrl(baseUrl).build());
     }
 
     /** For tests: inject a preconfigured (e.g. MockRestServiceServer-bound) client. */

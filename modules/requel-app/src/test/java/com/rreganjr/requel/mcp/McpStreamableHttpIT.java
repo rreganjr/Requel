@@ -31,12 +31,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 
 /**
@@ -68,7 +68,7 @@ public class McpStreamableHttpIT extends AbstractIntegrationTestCase {
 						.content(objectMapper.writeValueAsString(
 								Map.of("username", "admin", "password", "admin"))))
 				.andExpect(status().isOk()).andReturn();
-		jwt = objectMapper.readTree(login.getResponse().getContentAsString()).get("token").asText();
+		jwt = objectMapper.readTree(login.getResponse().getContentAsString()).get("token").asString();
 		MvcResult init = complete(rpc(null, Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize",
 				"params", Map.of("protocolVersion", "2025-06-18", "capabilities", Map.of(),
 						"clientInfo", Map.of("name", "McpStreamableHttpIT", "version", "1")))));
@@ -87,6 +87,30 @@ public class McpStreamableHttpIT extends AbstractIntegrationTestCase {
 			assertThat(result.getResponse().getContentAsString()).as("call %d", id)
 					.contains("\"id\":" + id).contains("\"result\"");
 		}
+	}
+
+	/** #705: the MCP SDK could refuse a wrong argument itself, with a text that names no other. */
+	@Test
+	void aWrongArgumentIsRefusedInRequelsWords() throws Exception {
+		assertThat(getProject(Map.of("project", "Requel"))).contains("\"isError\":true",
+				"Unknown argument \\\"project\\\" for getProject. Valid arguments: projectName.");
+		assertThat(getProject(Map.of())).contains("\"isError\":true",
+				"Missing required string field: projectName");
+	}
+
+	/** #705: Spring Security 7 adds the address as well, and a client may refuse one that is there twice. */
+	@Test
+	void aCallWithoutATokenIsToldOnceWhereToSignIn() throws Exception {
+		MvcResult refused = mockMvc.perform(post("/api/mcp").contentType(MediaType.APPLICATION_JSON)
+				.content("{}")).andExpect(status().isUnauthorized()).andReturn();
+		assertThat(refused.getResponse().getHeaders("WWW-Authenticate")).containsExactly(
+				"Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource\"");
+	}
+
+	private String getProject(Map<String, Object> arguments) throws Exception {
+		return complete(rpc(sessionId, Map.of("jsonrpc", "2.0", "id", 20, "method", "tools/call",
+				"params", Map.of("name", "getProject", "arguments", arguments))))
+				.getResponse().getContentAsString();
 	}
 
 	private MvcResult rpc(String session, Map<String, Object> body) throws Exception {

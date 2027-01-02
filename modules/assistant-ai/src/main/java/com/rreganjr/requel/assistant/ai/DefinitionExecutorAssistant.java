@@ -30,7 +30,8 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 
 import com.rreganjr.requel.assistant.api.AnnotationAction;
 import com.rreganjr.requel.assistant.api.AssistantContext;
@@ -419,7 +420,7 @@ public class DefinitionExecutorAssistant
 		try {
 			int chars = runtime.objectMapper.writeValueAsString(contextPacks).length();
 			return chars / CHARS_PER_TOKEN_ESTIMATE;
-		} catch (RuntimeException | com.fasterxml.jackson.core.JsonProcessingException e) {
+		} catch (RuntimeException e) {
 			log.warn("Could not estimate AI input size: {}", e.getMessage());
 			return 0;
 		}
@@ -591,7 +592,7 @@ public class DefinitionExecutorAssistant
 			if (pack.context() != null) {
 				appendStrings(runtime.objectMapper.valueToTree(pack.context()), text);
 			}
-		} catch (IllegalArgumentException e) {
+		} catch (JacksonException e) {
 			log.debug("could not read the context pack's text for the evidence check", e);
 		}
 		return text.toString();
@@ -601,9 +602,9 @@ public class DefinitionExecutorAssistant
 		if (node == null) {
 			return;
 		}
-		if (node.isTextual()) {
-			text.append(node.asText()).append('\n');
-		} else if (node.isContainerNode()) {
+		if (node.isString()) {
+			text.append(node.asString()).append('\n');
+		} else if (node.isContainer()) {
 			node.forEach(child -> appendStrings(child, text));
 		}
 	}

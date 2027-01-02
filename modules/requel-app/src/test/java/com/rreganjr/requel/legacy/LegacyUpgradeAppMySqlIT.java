@@ -29,7 +29,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,7 +38,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -47,13 +46,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.MountableFile;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.Project;
 import com.rreganjr.requel.project.command.ImportProjectCommand;
@@ -86,13 +85,13 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 	@Autowired
 	private ProjectContentQueryService contentQueryService;
 
-	private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+	private final ObjectMapper objectMapper = new ObjectMapper();
 
 	/** The release the subclass's fixture comes from. */
 	protected abstract String version();
 
 	/** Starts the container, loads the release's fixture, and points the app at it. */
-	static void useFixture(MySQLContainer<?> mysql, String version, DynamicPropertyRegistry registry) {
+	static void useFixture(MySQLContainer mysql, String version, DynamicPropertyRegistry registry) {
 		if (!mysql.isRunning()) {
 			mysql.start();
 			String file = "/tmp/requel-" + version + ".sql";
@@ -118,8 +117,8 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 		registry.add("requel.upgrade.from-1x", () -> "true");
 	}
 
-	static MySQLContainer<?> mysql() {
-		return new MySQLContainer<>("mysql:8.4")
+	static MySQLContainer mysql() {
+		return new MySQLContainer("mysql:8.4")
 				.withDatabaseName("requel")
 				.withUsername("requel")
 				.withPassword("requel")
@@ -239,16 +238,12 @@ public abstract class LegacyUpgradeAppMySqlIT extends AbstractIntegrationTestCas
 
 	private static JsonNode normalize(JsonNode node) {
 		if (node instanceof ObjectNode object) {
-			for (Iterator<String> names = object.fieldNames(); names.hasNext();) {
-				String field = names.next();
-				if (IGNORED.contains(field) || field.endsWith("Id") || field.endsWith("Ids")) {
-					names.remove();
-				}
-			}
+			object.remove(object.propertyNames().stream().filter(field -> IGNORED.contains(field)
+					|| field.endsWith("Id") || field.endsWith("Ids")).toList());
 			if (object.has("project") && object.get("project").has("name")) {
 				((ObjectNode) object.get("project")).remove("name");
 			}
-			object.fields().forEachRemaining(e -> normalize(e.getValue()));
+			object.properties().forEach(e -> normalize(e.getValue()));
 		} else if (node instanceof ArrayNode array) {
 			// Order isn't data: sets come back in whatever order the rows were read.
 			java.util.List<JsonNode> items = new java.util.ArrayList<>();

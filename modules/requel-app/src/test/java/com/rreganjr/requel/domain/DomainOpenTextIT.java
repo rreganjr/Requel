@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,9 +46,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.impl.command.ResolveIssueWithAnswerDomainQuestionPositionCommandImpl;
 import com.rreganjr.requel.project.impl.domain.DomainQuestionRaiser;
@@ -105,7 +105,7 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 		JsonNode questions = read(adminToken, "/api/domains/" + key).path("questions");
 		assertThat(questions).hasSize(3);
 		assertThat(questions.get(0).path("openText").asBoolean()).isTrue();
-		assertThat(questions.get(0).path("fills").asText()).isEqualTo("STAKEHOLDER_NAME");
+		assertThat(questions.get(0).path("fills").asString()).isEqualTo("STAKEHOLDER_NAME");
 		assertThat(questions.get(0).path("options")).isEmpty();
 		assertThat(questions.get(1).path("openText").asBoolean()).isTrue();
 		assertThat(questions.get(1).path("fills").isNull()).isTrue();
@@ -116,12 +116,12 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 	void aProjectIsAskedInWriting() throws Exception {
 		JsonNode issue = issue(project, REFUNDS);
 		assertThat(issue.path("resolved").asBoolean()).isFalse();
-		assertThat(issue.path("severity").asText()).isEqualTo("MEDIUM");
-		assertThat(issue.path("positions").findValuesAsText("text")).containsExactly(DomainQuestionRaiser.ANSWER_TEXT,
+		assertThat(issue.path("severity").asString()).isEqualTo("MEDIUM");
+		assertThat(issue.path("positions").findValuesAsString("text")).containsExactly(DomainQuestionRaiser.ANSWER_TEXT,
 				DomainQuestionRaiser.IGNORE_TEXT);
 		JsonNode answer = answerPosition(issue);
-		assertThat(answer.path("positionType").asText()).isEqualTo("AnswerDomainQuestionPosition");
-		assertThat(answer.path("domainAnswer").path("fills").asText()).isEqualTo("STAKEHOLDER_NAME");
+		assertThat(answer.path("positionType").asString()).isEqualTo("AnswerDomainQuestionPosition");
+		assertThat(answer.path("domainAnswer").path("fills").asString()).isEqualTo("STAKEHOLDER_NAME");
 		assertThat(answer.path("domainAnswer").path("item").isNull()).isTrue();
 		assertThat(answerPosition(issue(project, WHY)).path("domainAnswer").path("fills").isNull()).isTrue();
 		assertThat(issue(project, ACCOUNTS).path("positions").get(0).path("domainAnswer").isNull()).isTrue();
@@ -136,7 +136,7 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 
 		JsonNode issue = issue(project, WHY);
 		assertThat(issue.path("resolved").asBoolean()).isTrue();
-		assertThat(issue.path("resolvedByPosition").asText()).isEqualTo(words);
+		assertThat(issue.path("resolvedByPosition").asString()).isEqualTo(words);
 		assertThat(stakeholders()).isEmpty();
 	}
 
@@ -153,11 +153,11 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 
 		assertThat(stakeholders()).containsExactly("Customer Operations");
 		JsonNode issue = issue(project, REFUNDS);
-		assertThat(issue.path("resolvedByPosition").asText()).isEqualTo("Customer Operations");
+		assertThat(issue.path("resolvedByPosition").asString()).isEqualTo("Customer Operations");
 		JsonNode item = answerPosition(issue).path("domainAnswer").path("item");
-		assertThat(item.path("entityType").asText()).isEqualTo("NonUserStakeholder");
-		assertThat(item.path("name").asText()).isEqualTo("Customer Operations");
-		assertThat(item.path("entityKey").asText()).startsWith("SH-");
+		assertThat(item.path("entityType").asString()).isEqualTo("NonUserStakeholder");
+		assertThat(item.path("name").asString()).isEqualTo("Customer Operations");
+		assertThat(item.path("entityKey").asString()).startsWith("SH-");
 		assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM users WHERE username = 'Customer Operations'",
 				Integer.class)).as("no account").isZero();
 	}
@@ -169,7 +169,7 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 				"SELECT s.id FROM stakeholders s JOIN pods p ON p.id = s.projectordomain_id WHERE p.name = ?"
 						+ " AND s.name = 'Customer Operations'", Long.class, project))).andExpect(status().isOk());
 		JsonNode issue = issue(project, REFUNDS);
-		assertThat(issue.path("resolvedByPosition").asText()).isEqualTo("Customer Operations");
+		assertThat(issue.path("resolvedByPosition").asString()).isEqualTo("Customer Operations");
 		assertThat(answerPosition(issue).path("domainAnswer").path("item").isNull()).isTrue();
 	}
 
@@ -181,12 +181,12 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 
 		assertRefused(answer(adminToken, REFUNDS, "Customer Operations", "ADD"), "answerItem", "already has a stakeholder");
 		assertThat(issue(project, REFUNDS).path("resolved").asBoolean()).isFalse();
-		assertThat(answerPosition(issue(project, REFUNDS)).path("text").asText()).isEqualTo(DomainQuestionRaiser.ANSWER_TEXT);
+		assertThat(answerPosition(issue(project, REFUNDS)).path("text").asString()).isEqualTo(DomainQuestionRaiser.ANSWER_TEXT);
 
 		assertRefused(answer(adminToken, REFUNDS, "Finance", "LINK"), "answerItem", "no longer has a stakeholder");
 		answer(adminToken, REFUNDS, "Customer Operations", "LINK").andExpect(status().isOk());
 		assertThat(stakeholders()).containsExactly("Customer Operations");
-		assertThat(answerPosition(issue(project, REFUNDS)).path("domainAnswer").path("item").path("name").asText())
+		assertThat(answerPosition(issue(project, REFUNDS)).path("domainAnswer").path("item").path("name").asString())
 				.isEqualTo("Customer Operations");
 		assertThat(jdbcTemplate.queryForObject("SELECT s.text FROM stakeholders s JOIN pods p ON p.id = s.projectordomain_id"
 				+ " WHERE p.name = ? AND s.name = 'Customer Operations'", String.class, project)).isEqualTo("They answer the phones.");
@@ -295,9 +295,9 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 				.header("Authorization", "Bearer " + adminToken)).andExpect(status().isOk());
 
 		JsonNode answered = issue(copy, REFUNDS);
-		assertThat(answered.path("resolvedByPosition").asText()).isEqualTo("Customer Operations");
+		assertThat(answered.path("resolvedByPosition").asString()).isEqualTo("Customer Operations");
 		JsonNode item = answerPosition(answered).path("domainAnswer").path("item");
-		assertThat(item.path("name").asText()).isEqualTo("Customer Operations");
+		assertThat(item.path("name").asString()).isEqualTo("Customer Operations");
 		assertThat(item.path("id").asLong()).as("the copy's own")
 				.isNotEqualTo(answerPosition(issue(project, REFUNDS)).path("domainAnswer").path("item").path("id").asLong());
 
@@ -314,7 +314,7 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 		String drafts = "/api/domains/" + key + "/draft";
 		ObjectNode draft = (ObjectNode) read(adminToken, drafts);
 		JsonNode questions = draft.path("content").path("questions");
-		assertThat(questions.get(0).path("openText").path("fills").asText()).isEqualTo("STAKEHOLDER_NAME");
+		assertThat(questions.get(0).path("openText").path("fills").asString()).isEqualTo("STAKEHOLDER_NAME");
 		assertThat(questions.get(1).path("openText").path("fills").isNull()).isTrue();
 		assertThat(questions.get(2).path("openText").isNull()).isTrue();
 
@@ -330,15 +330,15 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 		assertThat(review.path("changes").path("questions").findValues("fields").toString())
 				.contains("use of the answer").contains("answer type");
 		// the project is still being asked the one with answers, and those are gone now
-		assertThat(review.path("affected").findValuesAsText("answer")).containsExactlyInAnyOrder("Yes", "No");
-		assertThat(read(adminToken, drafts + "/preview").path("questions").get(1).path("fills").asText()).isEqualTo("STAKEHOLDER_NAME");
+		assertThat(review.path("affected").findValuesAsString("answer")).containsExactlyInAnyOrder("Yes", "No");
+		assertThat(read(adminToken, drafts + "/preview").path("questions").get(1).path("fills").asString()).isEqualTo("STAKEHOLDER_NAME");
 
-		command(adminToken, "PublishDomainDraft", Map.of("domainKey", key, "revision", saved.path("revision").asText(),
+		command(adminToken, "PublishDomainDraft", Map.of("domainKey", key, "revision", saved.path("revision").asString(),
 				"decisions", Map.of("o-accounts-yes", "RETIRE", "o-accounts-no", "RETIRE"))).andExpect(status().isOk());
 		JsonNode published = read(adminToken, "/api/domains/" + key).path("questions");
-		assertThat(published.findValuesAsText("openText")).containsExactly("true", "true", "true");
+		assertThat(published.findValuesAsString("openText")).containsExactly("true", "true", "true");
 		assertThat(published.get(0).path("fills").isNull()).isTrue();
-		assertThat(published.get(1).path("fills").asText()).isEqualTo("STAKEHOLDER_NAME");
+		assertThat(published.get(1).path("fills").asString()).isEqualTo("STAKEHOLDER_NAME");
 	}
 
 	// ---- helpers ----
@@ -386,7 +386,7 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 
 	private static JsonNode position(JsonNode issue, String field, String value) {
 		for (JsonNode position : issue.path("positions")) {
-			if (value.equals(position.path(field).asText())) {
+			if (value.equals(position.path(field).asString())) {
 				return position;
 			}
 		}
@@ -395,7 +395,7 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 
 	protected JsonNode issue(String in, String text) throws Exception {
 		for (JsonNode issue : issues(in)) {
-			if (text.equals(issue.path("text").asText())) {
+			if (text.equals(issue.path("text").asString())) {
 				return issue;
 			}
 		}
@@ -408,7 +408,7 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 	}
 
 	private List<String> issueTexts(String in) throws Exception {
-		return issues(in).findValuesAsText("text").stream().filter(text -> text.endsWith("?")).toList();
+		return issues(in).findValuesAsString("text").stream().filter(text -> text.endsWith("?")).toList();
 	}
 
 	protected List<String> stakeholders() {
@@ -424,7 +424,7 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 	private void assertRefused(ResultActions actions, String field, String message) throws Exception {
 		actions.andExpect(status().isUnprocessableEntity());
 		JsonNode body = objectMapper.readTree(actions.andReturn().getResponse().getContentAsString());
-		assertThat(body.findValuesAsText("field")).as(body.toString()).contains(field);
+		assertThat(body.findValuesAsString("field")).as(body.toString()).contains(field);
 		assertThat(body.toString().replace("\\\"", "\"")).contains(message);
 	}
 
@@ -446,6 +446,6 @@ public class DomainOpenTextIT extends AbstractIntegrationTestCase {
 		MvcResult result = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password", username))))
 				.andExpect(status().isOk()).andReturn();
-		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
 	}
 }

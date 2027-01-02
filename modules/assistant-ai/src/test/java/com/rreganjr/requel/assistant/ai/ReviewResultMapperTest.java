@@ -29,7 +29,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.ai.ReviewResultMapper.ReviewResult;
 import com.rreganjr.requel.assistant.ai.ReviewResultMapper.ReviewResult.Finding;
 
@@ -128,6 +129,26 @@ class ReviewResultMapperTest {
 				.hasMessageContaining("JSON object");
 	}
 
+	/** #705: a reply that isn't JSON, or isn't of the asked shape, fails as a bad reply. */
+	@Test
+	void parseAsRejectsBrokenJsonAndAnotherShape() {
+		for (String reply : List.of("{\"name\": ", "{\"name\":\"Tools\",\"count\":\"many\"}")) {
+			assertThatThrownBy(() -> mapper.parseAs(reply, Shape.class)).as(reply)
+					.isInstanceOf(AiAnalysisException.class)
+					.hasMessageStartingWith("model reply is not valid JSON for Shape: ")
+					.hasCauseInstanceOf(JacksonException.class);
+		}
+	}
+
+	@Test
+	void parseAsReadsAFencedReplyAndIgnoresUnknownProperties() throws AiAnalysisException {
+		assertThat(mapper.parseAs("```json\n{\"name\":\"Tools\",\"count\":3,\"extra\":1}\n```", Shape.class))
+				.isEqualTo(new Shape("Tools", 3));
+	}
+
+	private record Shape(String name, int count) {
+	}
+
 	@Test
 	void stripCodeFenceLeavesUnfencedTextTrimmed() {
 		assertThat(ReviewResultMapper.stripCodeFence("  {\"a\":1}\n")).isEqualTo("{\"a\":1}");
@@ -145,7 +166,7 @@ class ReviewResultMapperTest {
 		AiAnalysisResponse response = mapper.toResponse(result, usage, Map.of("provider", "cli"));
 
 		assertThat(response.summary()).isEqualTo("a summary");
-		assertThat(response.structuredOutput().path("summary").asText()).isEqualTo("a summary");
+		assertThat(response.structuredOutput().path("summary").asString()).isEqualTo("a summary");
 		assertThat(response.findings()).singleElement().satisfies(f -> {
 			assertThat(f.evidenceReferences()).isEmpty();
 			assertThat(f.suggestedPositions()).isEmpty();

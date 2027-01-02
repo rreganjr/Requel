@@ -36,7 +36,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <li>{@code provider} — selects the active {@link AiAnalysisClient}: {@code noop} (default) vs
  * {@code openai}/{@code openai-compat} (Spring AI-backed);</li>
  * <li>{@code model} — the model id, reported in usage and bridged to
- * {@code spring.ai.openai.chat.options.model};</li>
+ * {@code spring.ai.openai.chat.model};</li>
  * <li>{@code maxInputTokens} — app-side input budget hint included in the prompt;</li>
  * <li>{@code projectAllowlist} — optional CSV of project ids permitted to use AI;</li>
  * <li>{@code policies.maxComposed} — how many policies one composed pass may carry (#265).</li>

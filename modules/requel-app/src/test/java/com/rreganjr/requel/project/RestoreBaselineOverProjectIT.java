@@ -45,7 +45,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -56,8 +56,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.Issue;
@@ -580,8 +580,8 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		JsonNode result = restore(baseline, RestorePart.STAKEHOLDERS);
 
 		assertThat(result.get("skippedStakeholders")).singleElement()
-				.satisfies(skipped -> assertThat(skipped.asText()).isEqualTo(member));
-		assertThat(result.get("droppedStakeholderLinks").get(0).get("goals").get(0).asText())
+				.satisfies(skipped -> assertThat(skipped.asString()).isEqualTo(member));
+		assertThat(result.get("droppedStakeholderLinks").get(0).get("goals").get(0).asString())
 				.isEqualTo("Reduce churn");
 		assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users", Long.class)).isEqualTo(users);
 	}
@@ -595,8 +595,8 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		JsonNode result = restore(baseline);
 		JsonNode dropped = result.get("droppedStakeholderLinks");
 		assertThat(dropped).hasSize(1);
-		assertThat(dropped.get(0).get("stakeholder").asText()).isEqualTo("Sponsor");
-		assertThat(dropped.get(0).get("goals").get(0).asText()).isEqualTo("Reduce churn");
+		assertThat(dropped.get(0).get("stakeholder").asString()).isEqualTo("Sponsor");
+		assertThat(dropped.get(0).get("goals").get(0).asString()).isEqualTo("Reduce churn");
 		assertThat(export().get("annotations")).as("a note only on the missing stakeholder")
 				.noneMatch(line -> line.contains("Prefers mail"));
 
@@ -707,7 +707,7 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 		Map<String, List<String>> then = export(false);
 		String original = name;
 		name = okIn("RestoreBaseline", "baselineId", take("v1"), "newName", "copy-" + ts).get("name")
-				.asText();
+				.asString();
 		Map<String, List<String>> copy = export(false);
 		assertThat(name).isNotEqualTo(original);
 		assertThat(copy.get("teams")).isEqualTo(then.get("teams")).singleElement()
@@ -946,7 +946,7 @@ public class RestoreBaselineOverProjectIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password",
 						password)))).andExpect(status().isOk()).andReturn().getResponse()
-				.getContentAsString()).get("token").asText();
+				.getContentAsString()).get("token").asString();
 	}
 
 	private static long id(JsonNode node) {

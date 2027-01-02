@@ -41,7 +41,7 @@ import org.springframework.web.client.RestClient;
 /** Issue #387: the CLI's AI review client against {@code /api/gateway/ai/reviews}. */
 class RestAiReviewGatewayTest {
 
-    private final RestClient.Builder builder = RestClient.builder();
+    private final RestClient.Builder builder = RestClients.builder();
     private final MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
     private final RestAiReviewGateway gateway = new RestAiReviewGateway(builder.build());
 

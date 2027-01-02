@@ -32,15 +32,15 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.project.command.EditProjectCommand;
 import com.rreganjr.requel.user.User;
@@ -81,7 +81,7 @@ public class StepListApiIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	/**
@@ -108,7 +108,7 @@ public class StepListApiIT extends AbstractIntegrationTestCase {
 				"severity", "HIGH")));
 
 		Map<String, JsonNode> byName = new HashMap<>();
-		ok(read("/steps")).forEach(s -> byName.put(s.get("name").asText(), s));
+		ok(read("/steps")).forEach(s -> byName.put(s.get("name").asString(), s));
 
 		assertThat(byName.keySet()).containsExactlyInAnyOrder("enters the order " + ts,
 				"prints a receipt " + ts, "counts the shelf " + ts);
@@ -119,14 +119,14 @@ public class StepListApiIT extends AbstractIntegrationTestCase {
 		JsonNode flagged = byName.get("prints a receipt " + ts);
 		assertThat(flagged.get("usedIn").asInt()).isEqualTo(1);
 		assertThat(flagged.get("openIssues").asInt()).isEqualTo(2);
-		assertThat(flagged.get("highestOpenSeverity").asText()).isEqualTo("HIGH");
+		assertThat(flagged.get("highestOpenSeverity").asString()).isEqualTo("HIGH");
 		assertThat(byName.get("counts the shelf " + ts).get("usedIn").asInt()).isEqualTo(1);
 
 		assertThat(ok(read("")).get("stepCount").asInt()).isEqualTo(3);
 		JsonNode listed = null;
 		for (JsonNode p : ok(mockMvc.perform(get("/api/projects")
 				.header("Authorization", "Bearer " + token)))) {
-			if (projectName.equals(p.get("name").asText())) {
+			if (projectName.equals(p.get("name").asString())) {
 				listed = p;
 			}
 		}
@@ -179,7 +179,7 @@ public class StepListApiIT extends AbstractIntegrationTestCase {
 
 	private static long stepNamed(JsonNode scenario, String name) {
 		for (JsonNode step : scenario.get("steps")) {
-			if (name.equals(step.get("name").asText())) {
+			if (name.equals(step.get("name").asString())) {
 				return step.get("id").asLong();
 			}
 		}

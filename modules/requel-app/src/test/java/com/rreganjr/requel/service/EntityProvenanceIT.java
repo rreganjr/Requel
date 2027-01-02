@@ -46,7 +46,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.Issue;
@@ -1132,7 +1132,7 @@ public class EntityProvenanceIT extends AbstractIntegrationTestCase {
 		return inTransaction(() -> {
 			try {
 				return objectMapper.writeValueAsString(read.get());
-			} catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+			} catch (tools.jackson.core.JacksonException e) {
 				throw new IllegalStateException(e);
 			}
 		});

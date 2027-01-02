@@ -34,7 +34,6 @@ import java.util.stream.Stream;
 
 import jakarta.persistence.OptimisticLockException;
 
-import org.hibernate.PessimisticLockException;
 import org.hibernate.StaleObjectStateException;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -47,6 +46,7 @@ import com.rreganjr.platform.exception.EntityException;
 import com.rreganjr.validator.EntityValidationException;
 
 import org.hibernate.exception.LockAcquisitionException;
+import org.hibernate.exception.LockTimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -193,7 +193,7 @@ class RetryOnLockFailuresCommandHandlerTest {
 	@Test
 	void aLockWaitTimeoutIsNotRetried() {
 		AlwaysFailing command = new AlwaysFailing(EntityLockException.concurrentUpdate(
-				new PessimisticLockException("lock wait", new java.sql.SQLException("Lock wait timeout", "41000", 1205),
+				new LockTimeoutException("lock wait", new java.sql.SQLException("Lock wait timeout", "41000", 1205),
 						"update goals"), null, null, EntityExceptionActionType.Updating));
 		assertThatThrownBy(() -> new RetryOnLockFailuresCommandHandler(DIRECT, NO_GUARD, NO_PAUSE).execute(command))
 				.isSameAs(command.failure);

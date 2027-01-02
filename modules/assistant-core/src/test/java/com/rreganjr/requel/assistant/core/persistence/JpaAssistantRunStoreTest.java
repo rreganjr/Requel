@@ -21,8 +21,10 @@
 package com.rreganjr.requel.assistant.core.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,6 +40,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import tools.jackson.core.JacksonException;
 
 import com.rreganjr.requel.assistant.api.AnalysisRequest;
 import com.rreganjr.requel.assistant.api.EntityRef;
@@ -232,6 +236,43 @@ class JpaAssistantRunStoreTest {
 		assertThat(record.request().assistantUser()).isEqualTo(new UserRef(11L, "assistant"));
 		assertThat(record.request().locale()).isEqualTo(Locale.US);
 		assertThat(record.request().attributes()).isEqualTo(Map.of("source", "unit-test"));
+	}
+
+	/** #705: a run whose attributes can't be written isn't queued without them. */
+	@Test
+	void aRunWhoseAttributesCantBeWrittenIsNotQueued() {
+		AssistantRunRepository repository = mock(AssistantRunRepository.class);
+		JpaAssistantRunStore store = new JpaAssistantRunStore(repository, fixedClock);
+		Object unwritable = new Object() {
+			public String getName() {
+				throw new IllegalStateException("not loaded");
+			}
+		};
+
+		assertThatThrownBy(() -> store.queueRun(new AnalysisRequest(EntityRef.of("Goal", 42L),
+				EntityRef.of("Project", 7L), new UserRef(3L, "ron"), new UserRef(11L, "assistant"), null,
+				Locale.ROOT, Map.of("source", unwritable))))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessage("Could not serialize assistant run attributes")
+				.hasCauseInstanceOf(JacksonException.class);
+		verify(repository, never()).save(any());
+	}
+
+	/** #705: nor is a stored run rebuilt without the attributes it was queued with. */
+	@Test
+	void aStoredRunWithBrokenAttributesIsNotRebuiltWithoutThem() {
+		AssistantRunRepository repository = mock(AssistantRunRepository.class);
+		JpaAssistantRunStore store = new JpaAssistantRunStore(repository, fixedClock);
+		UUID runId = UUID.randomUUID();
+		AssistantRunEntity entity = new AssistantRunEntity(runId, "test", "QUEUED", fixedNow, fixedNow);
+		entity.setTargetType("Goal");
+		entity.setTargetId(42L);
+		entity.setAttributesJson("{\"source\":");
+		when(repository.findById(runId.toString())).thenReturn(Optional.of(entity));
+
+		assertThatThrownBy(() -> store.findRun(runId)).isInstanceOf(IllegalStateException.class)
+				.hasMessage("Could not read assistant run attributes")
+				.hasCauseInstanceOf(JacksonException.class);
 	}
 
 	/** #638: a run rebuilt from storage has the checks it was queued with, in order. */

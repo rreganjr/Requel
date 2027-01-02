@@ -28,7 +28,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.gateway.GatewayResult;
 
 import io.modelcontextprotocol.spec.McpSchema;

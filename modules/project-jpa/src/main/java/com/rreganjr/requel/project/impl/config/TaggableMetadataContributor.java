@@ -37,6 +37,7 @@ import org.hibernate.mapping.Component;
 import org.hibernate.mapping.PersistentClass;
 import org.hibernate.mapping.Property;
 import org.hibernate.mapping.Value;
+import org.hibernate.metamodel.mapping.DiscriminatorValue;
 
 import com.rreganjr.requel.tagging.Taggable;
 
@@ -71,7 +72,7 @@ public class TaggableMetadataContributor implements AdditionalMappingContributor
 			return;
 		}
 
-		final Map<Object, String> taggableMeta = toMetaValueMap(REGISTERED_TYPES);
+		final Map<DiscriminatorValue, String> taggableMeta = toMetaValueMap(REGISTERED_TYPES);
 
 		metadataCollector.addSecondPass(new SecondPass() {
 			@Override
@@ -93,13 +94,13 @@ public class TaggableMetadataContributor implements AdditionalMappingContributor
 		return (className != null) && className.startsWith("com.rreganjr.requel.tagging");
 	}
 
-	private static Map<Object, String> toMetaValueMap(Map<String, ? extends Class<?>> mappings) {
-		final Map<Object, String> copy = new LinkedHashMap<>(mappings.size());
-		mappings.forEach((discriminator, entityType) -> copy.put(discriminator, entityType.getName()));
+	private static Map<DiscriminatorValue, String> toMetaValueMap(Map<String, ? extends Class<?>> mappings) {
+		final Map<DiscriminatorValue, String> copy = new LinkedHashMap<>(mappings.size());
+		mappings.forEach((discriminator, entityType) -> copy.put(DiscriminatorValue.of(discriminator), entityType.getName()));
 		return Collections.unmodifiableMap(copy);
 	}
 
-	private static void applyMetaValues(Value value, Map<Object, String> metaValueMap) {
+	private static void applyMetaValues(Value value, Map<DiscriminatorValue, String> metaValueMap) {
 		if (value instanceof Any) {
 			applyMetaValues((Any) value, metaValueMap);
 		}
@@ -113,9 +114,9 @@ public class TaggableMetadataContributor implements AdditionalMappingContributor
 		}
 	}
 
-	private static void applyMetaValues(Any any, Map<Object, String> metaValueMap) {
-		final Map<Object, String> merged = new LinkedHashMap<>(metaValueMap);
-		final Map<Object, String> existing = any.getMetaValues();
+	private static void applyMetaValues(Any any, Map<DiscriminatorValue, String> metaValueMap) {
+		final Map<DiscriminatorValue, String> merged = new LinkedHashMap<>(metaValueMap);
+		final Map<DiscriminatorValue, String> existing = any.getMetaValues();
 		if (existing != null) {
 			merged.putAll(existing);
 		}

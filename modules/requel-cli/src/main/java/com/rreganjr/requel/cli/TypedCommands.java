@@ -20,8 +20,9 @@
  */
 package com.rreganjr.requel.cli;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.GatewayRequest;
@@ -66,7 +67,7 @@ final class TypedCommands {
     static final Function<RequelCli, CommandGateway> REST_GATEWAY =
             parent -> new RestCommandGateway(parent.url, parent.tokenSource());
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMapper.builderWithJackson2Defaults().build();
 
     private TypedCommands() {
     }
@@ -168,7 +169,7 @@ final class TypedCommands {
             if (rawJsonFields.contains(e.getKey()) && value instanceof String raw) {
                 try {
                     value = MAPPER.readValue(raw, Object.class);
-                } catch (JsonProcessingException ex) {
+                } catch (JacksonException ex) {
                     System.err.println("Invalid JSON for --" + kebab(e.getKey()) + ": "
                             + ex.getOriginalMessage());
                     return ExitCode.USAGE;
