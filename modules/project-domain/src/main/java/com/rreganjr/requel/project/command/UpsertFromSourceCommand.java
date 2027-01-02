@@ -42,7 +42,8 @@ import com.rreganjr.requel.project.SourceLocatorType;
  * <li>{@link Status#UPDATED} — the fragment changed and the entity was not edited in Requel since
  * the last ingest: the edit command updates it;</li>
  * <li>{@link Status#CONFLICT} — the fragment changed and the entity was edited in Requel since:
- * the entity is left alone and an issue carrying the source's new wording is raised on it;</li>
+ * the entity is left alone and an issue carrying the source's new wording is raised on it. For a
+ * use case whose edit carries steps, an edit of its primary scenario counts too (#718);</li>
  * <li>{@link Status#AMBIGUOUS} — several entities of the type came from the fragment and no
  * {@code entityId} said which: nothing happens, and {@link #getCandidates()} lists them.</li>
  * </ul>
@@ -68,6 +69,14 @@ public interface UpsertFromSourceCommand extends EditCommand, ProjectScopedComma
 
 		/** @return the entity the executed {@code editCommand} created or updated. */
 		ProjectOrDomainEntity entityOf(Command editCommand);
+
+		/**
+		 * #718: whether the edit carries steps, which for a use case replace those of its primary
+		 * scenario. Steps edited in Requel then make the use case a conflict.
+		 */
+		default boolean writesSteps() {
+			return false;
+		}
 	}
 
 	void setProject(Project project);

@@ -107,7 +107,10 @@ export interface EditDraft {
                    data-testid="import-edit-use-cases" />
           </div>
         }
-        @if (type === 'UseCase') {
+        @if (stepsKept()) {
+          <p class="field rq-quiet" data-testid="import-edit-steps-kept">This use case keeps its current steps, so the
+            proposed ones aren't edited here.</p>
+        } @else if (type === 'UseCase') {
           <div class="field rq-stack rq-gap-1">
             <label class="rq-label" for="import-edit-steps">Steps, one per line</label>
             <textarea id="import-edit-steps" name="steps" pTextarea rows="6" [(ngModel)]="d.steps"
@@ -122,7 +125,7 @@ export interface EditDraft {
     </p-dialog>
   `,
   styles: [`
-    .field { margin-bottom: var(--rq-space-3); }
+    .field { margin: 0 0 var(--rq-space-3); }
     .field.checkbox { flex-direction: row; align-items: center; gap: var(--rq-space-2); }
   `],
 })
@@ -138,6 +141,8 @@ export class ReviewEditDialogComponent {
 
   readonly missing = signal<string | null>(null);
   readonly model = computed(() => isModelItem(this.candidate()));
+  /** #718: an update leaves the use case's own steps, so there are none to edit. */
+  readonly stepsKept = computed(() => !!this.candidate().stepsKept);
   readonly container = computed(() => effectivePayload(this.candidate()).kind === 'CONTAINER');
   readonly draft = linkedSignal<EditDraft>(() => {
     const p = effectivePayload(this.candidate());
@@ -173,7 +178,7 @@ export class ReviewEditDialogComponent {
       edited.name = base.name; // named by its ends, which don't change
       edited.useCases = d.useCases.split(',').map(u => u.trim()).filter(Boolean);
     }
-    if (c.entityType === 'UseCase') {
+    if (c.entityType === 'UseCase' && !this.stepsKept()) {
       const roles = new Map((base.steps ?? []).map(s => [s.name, s.actorRole ?? null]));
       edited.steps = d.steps.split('\n').map(line => line.trim()).filter(Boolean)
         .map(name => ({ name, actorRole: roles.get(name) ?? null }));
