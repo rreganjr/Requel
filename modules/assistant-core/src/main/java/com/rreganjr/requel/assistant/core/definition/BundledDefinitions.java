@@ -33,8 +33,8 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.core.io.support.ResourcePatternResolver;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Issue #260: reads the bundled definitions shipped as {@code classpath*:ai/definitions/*.json}
@@ -108,15 +108,14 @@ public final class BundledDefinitions {
 
 	static AssistantDefinition fromJson(JsonNode node) {
 		Set<String> scope = new LinkedHashSet<String>();
-		node.path("scope").forEach(n -> scope.add(n.asText()));
+		node.path("scope").forEach(n -> scope.add(n.asString()));
 		List<String> providers = new ArrayList<String>();
-		node.path("contextProviders").forEach(n -> providers.add(n.asText()));
+		node.path("contextProviders").forEach(n -> providers.add(n.asString()));
 		List<VocabularyEntry> vocabulary = new ArrayList<VocabularyEntry>();
 		node.path("vocabulary").forEach(n -> vocabulary.add(new VocabularyEntry(
 				text(n, "type"), text(n, "description"), text(n, "category"))));
 		java.util.Map<String, Integer> budgets = new java.util.LinkedHashMap<String, Integer>();
-		node.path("contextBudgets").fields()
-				.forEachRemaining(e -> budgets.put(e.getKey(), e.getValue().asInt()));
+		node.path("contextBudgets").forEachEntry((name, value) -> budgets.put(name, value.asInt()));
 		String kind = text(node, "kind");
 		return new AssistantDefinition(text(node, "key"), text(node, "displayName"),
 				kind == null ? DefinitionKind.REVIEW : DefinitionKind.valueOf(kind),
@@ -129,6 +128,6 @@ public final class BundledDefinitions {
 
 	private static String text(JsonNode node, String field) {
 		JsonNode value = node.get(field);
-		return value == null || value.isNull() ? null : value.asText();
+		return value == null || value.isNull() ? null : value.asString();
 	}
 }

@@ -45,7 +45,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -57,8 +57,8 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.AbstractLexicalAssistantTest;
 import com.rreganjr.requel.assistant.core.persistence.AssistantRunEntity;
 import com.rreganjr.requel.gateway.CommandGateway;
@@ -168,7 +168,7 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 
 		JsonNode whole = scope(editorToken, project, "PROJECT", null);
 		assertThat(sent(project, "PROJECT", null)).isEqualTo(refs(whole)).hasSizeGreaterThan(9);
-		assertThat(whole.path("root").path("name").asText()).isEqualTo(name);
+		assertThat(whole.path("root").path("name").asString()).isEqualTo(name);
 		assertThat(types(whole)).containsExactly("Goal", "Story", "Actor", "UseCase", "Scenario",
 				"Step", "GlossaryTerm");
 
@@ -184,7 +184,7 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 				.containsExactlyInAnyOrder("Goal:" + root.entityKey(), "Goal:" + parent.entityKey(),
 						"Goal:" + child.entityKey(), "UseCase:" + useCase.entityKey());
 		JsonNode first = ofGoal.path("groups").path(0).path("items").path(0);
-		assertThat(first.path("entityKey").asText()).as("the root comes first")
+		assertThat(first.path("entityKey").asString()).as("the root comes first")
 				.isEqualTo(root.entityKey());
 		assertThat(ofGoal.path("root")).isEqualTo(first);
 	}
@@ -204,7 +204,7 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 				.as("never run").isEqualTo(204);
 		String first = request(editorToken, project, "PROJECT", null, "CANDIDATES");
 		JsonNode queued = run(editorToken, project, first);
-		assertThat(queued.path("status").asText()).isEqualTo("QUEUED");
+		assertThat(queued.path("status").asString()).isEqualTo("QUEUED");
 		assertThat(queued.path("issues")).isEmpty();
 		assistantRunWorker.run(java.util.UUID.fromString(first));
 		String ofGoal = request(editorToken, project, "GOAL", twoWeeks.getId().toString(), "CANDIDATES");
@@ -212,25 +212,25 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 
 		for (String runId : List.of(first, ofGoal)) {
 			JsonNode run = run(readerToken, project, runId);
-			assertThat(run.path("runId").asText()).isEqualTo(runId);
-			assertThat(run.path("status").asText()).isEqualTo("SUCCEEDED");
-			assertThat(run.path("mode").asText()).isEqualTo("CANDIDATES");
+			assertThat(run.path("runId").asString()).isEqualTo(runId);
+			assertThat(run.path("status").asString()).isEqualTo("SUCCEEDED");
+			assertThat(run.path("mode").asString()).isEqualTo("CANDIDATES");
 			assertThat(run.path("openIssues").asInt()).isEqualTo(1);
 			assertThat(run.path("issuesFound").asInt()).isEqualTo(1);
 			assertThat(run.path("issues")).as("one issue, not one for each item").hasSize(1);
 			JsonNode issue = run.path("issues").path(0);
-			assertThat(issue.path("findingType").asText()).isEqualTo("POSSIBLE_CONFLICT");
+			assertThat(issue.path("findingType").asString()).isEqualTo("POSSIBLE_CONFLICT");
 			assertThat(issue.path("mustBeResolved").asBoolean()).isFalse();
 			assertThat(issue.path("stale").asBoolean()).isFalse();
-			assertThat(issue.path("items").findValuesAsText("name"))
+			assertThat(issue.path("items").findValuesAsString("name"))
 					.containsExactlyInAnyOrder(twoWeeks.getName(), threeWeeks.getName());
-			assertThat(issue.path("items").findValuesAsText("entityKey")).hasSize(2)
+			assertThat(issue.path("items").findValuesAsString("entityKey")).hasSize(2)
 					.allMatch(key -> key.startsWith("GO-"));
 		}
-		assertThat(run(editorToken, project, first).path("set").asText()).isEqualTo("PROJECT");
-		assertThat(run(editorToken, project, ofGoal).path("root").path("name").asText())
+		assertThat(run(editorToken, project, first).path("set").asString()).isEqualTo("PROJECT");
+		assertThat(run(editorToken, project, ofGoal).path("root").path("name").asString())
 				.isEqualTo(twoWeeks.getName());
-		assertThat(json(latest(project, "PROJECT", null, "CANDIDATES")).path("runId").asText())
+		assertThat(json(latest(project, "PROJECT", null, "CANDIDATES")).path("runId").asString())
 				.isEqualTo(first);
 		assertThat(latest(project, "PROJECT", null, "ANALYSIS").getResponse().getStatus())
 				.as("the other method has not run").isEqualTo(204);
@@ -312,9 +312,9 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 		int count = 0;
 		for (JsonNode group : scope.path("groups")) {
 			for (JsonNode item : group.path("items")) {
-				assertThat(item.path("name").asText()).isNotBlank();
-				assertThat(item.path("entityKey").asText()).isNotBlank();
-				refs.add(item.path("entityType").asText() + ":" + item.path("entityKey").asText());
+				assertThat(item.path("name").asString()).isNotBlank();
+				assertThat(item.path("entityKey").asString()).isNotBlank();
+				refs.add(item.path("entityType").asString() + ":" + item.path("entityKey").asString());
 				count++;
 			}
 		}
@@ -325,7 +325,7 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 
 	private static List<String> types(JsonNode scope) {
 		List<String> types = new ArrayList<>();
-		scope.path("groups").forEach(group -> types.add(group.path("entityType").asText()));
+		scope.path("groups").forEach(group -> types.add(group.path("entityType").asString()));
 		return types;
 	}
 
@@ -333,7 +333,7 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 			throws Exception {
 		return json(perform(token, withRoot(post("/api/ai/corpus").param("set", set)
 				.param("mode", mode), root), project).andExpect(status().isAccepted()).andReturn())
-						.path("runId").asText();
+						.path("runId").asString();
 	}
 
 	private JsonNode run(String token, Project project, String runId) throws Exception {
@@ -431,7 +431,7 @@ public class ConsistencyReviewIT extends AbstractLexicalAssistantTest {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password",
 						username)))).andExpect(status().isOk()).andReturn();
-		return json(result).path("token").asText();
+		return json(result).path("token").asString();
 	}
 
 	private static Path createFakeCli() {

@@ -34,9 +34,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.assistant.api.AnalysisRequest;
 import com.rreganjr.requel.assistant.api.EntityRef;
 import com.rreganjr.requel.assistant.api.UserRef;
@@ -68,7 +69,7 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 
 	private final AssistantRunRepository runRepository;
 	private final Clock clock;
-	private final ObjectMapper objectMapper = new ObjectMapper();
+	private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults().build();
 
 	@Autowired
 	public JpaAssistantRunStore(AssistantRunRepository runRepository) {
@@ -342,7 +343,7 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 		}
 		try {
 			return objectMapper.writeValueAsString(attributes);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new IllegalStateException("Could not serialize assistant run attributes", e);
 		}
 	}
@@ -354,7 +355,7 @@ public class JpaAssistantRunStore implements AssistantRunStore {
 		try {
 			return objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {
 			});
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new IllegalStateException("Could not read assistant run attributes", e);
 		}
 	}

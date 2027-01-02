@@ -30,9 +30,9 @@ import java.util.Set;
 import org.hibernate.Hibernate;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.metamodel.spi.MappingMetamodelImplementor;
+import org.hibernate.persister.collection.AbstractCollectionPersister;
 import org.hibernate.persister.collection.CollectionPersister;
 import org.hibernate.persister.entity.EntityPersister;
-import org.hibernate.persister.entity.Joinable;
 
 import com.rreganjr.requel.annotation.spi.AnnotatableTypeRegistry;
 import com.rreganjr.validator.InvalidStateException;
@@ -413,9 +413,9 @@ public class JpaAnnotationRepository extends AbstractJpaRepository implements An
 		EntityPersister entityDescriptor = metamodel.getEntityDescriptor(entityClass);
 		CollectionPersister annotations = metamodel
 				.findCollectionDescriptor(entityDescriptor.getEntityName() + ".annotations");
-		if ((annotations instanceof Joinable joinable) && !annotations.isInverse()) {
-			String table = joinable.getTableName();
-			String[] keyColumns = joinable.getKeyColumnNames();
+		if ((annotations instanceof AbstractCollectionPersister links) && !annotations.isInverse()) {
+			String table = links.getTableName();
+			String[] keyColumns = links.getKeyColumnNames();
 			if (keyColumns.length == 1) {
 				getEntityManager()
 						.createNativeQuery("DELETE FROM " + table + " WHERE " + keyColumns[0] + " = :aId")
@@ -519,9 +519,9 @@ public class JpaAnnotationRepository extends AbstractJpaRepository implements An
 		getEntityManager().getEntityManagerFactory().unwrap(SessionFactoryImplementor.class)
 				.getMappingMetamodel().forEachCollectionDescriptor(collection -> {
 					if (collection.getRole().endsWith(".annotations") && !collection.isInverse()
-							&& collection instanceof org.hibernate.persister.collection.QueryableCollection links
+							&& collection instanceof AbstractCollectionPersister links
 							&& links.getElementColumnNames().length == 1) {
-						tables.put(((Joinable) links).getTableName(), links.getElementColumnNames()[0]);
+						tables.put(links.getTableName(), links.getElementColumnNames()[0]);
 					}
 				});
 		return tables;

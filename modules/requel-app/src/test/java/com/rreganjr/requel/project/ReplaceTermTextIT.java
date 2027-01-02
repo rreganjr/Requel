@@ -37,7 +37,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -47,8 +47,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayRequest;
@@ -128,7 +128,7 @@ public class ReplaceTermTextIT extends AbstractIntegrationTestCase {
 	void theTermDetailListsTheReferersThatStillSayTheOldName() throws Exception {
 		JsonNode detail = json(mockMvc.perform(get("/api/projects/" + projectName + "/terms/" + termId)
 				.header("Authorization", "Bearer " + login("admin", "admin"))));
-		assertThat(detail.path("alternateTerms").get(0).path("name").asText()).isEqualTo("Dry-run event");
+		assertThat(detail.path("alternateTerms").get(0).path("name").asString()).isEqualTo("Dry-run event");
 		JsonNode uses = detail.path("synonymUses");
 		assertThat(uses).hasSize(1);
 		assertThat(uses.get(0).path("synonymId").asLong()).isEqualTo(synonymId);
@@ -222,8 +222,8 @@ public class ReplaceTermTextIT extends AbstractIntegrationTestCase {
 
 		JsonNode refused = objectMapper.readTree(command(token, reviewed).andExpect(status().isConflict())
 				.andReturn().getResponse().getContentAsString());
-		assertThat(refused.path("error").asText()).isEqualTo("STALE_VERSION");
-		assertThat(refused.path("message").asText())
+		assertThat(refused.path("error").asString()).isEqualTo("STALE_VERSION");
+		assertThat(refused.path("message").asString())
 				.isEqualTo("\"Dry-run webinar\" is now \"Dress rehearsal\", so nothing was replaced.");
 		assertThat(getProjectRepository().findById(Goal.class, goal.getId()).getText())
 				.isEqualTo("Hold the dry-run event a week before.");
@@ -337,7 +337,7 @@ public class ReplaceTermTextIT extends AbstractIntegrationTestCase {
 
 	private static List<String> names(JsonNode refs) {
 		List<String> names = new ArrayList<>();
-		refs.forEach(r -> names.add(r.path("name").asText()));
+		refs.forEach(r -> names.add(r.path("name").asString()));
 		return names;
 	}
 
@@ -347,7 +347,7 @@ public class ReplaceTermTextIT extends AbstractIntegrationTestCase {
 				.content(objectMapper.writeValueAsString(Map.of("username", username,
 						"password", password))))
 				.andExpect(status().isOk()).andReturn();
-		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+		return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asString();
 	}
 
 	private Project newProject(User admin, String name) throws Exception {

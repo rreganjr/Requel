@@ -47,8 +47,8 @@ import com.rreganjr.nlp.dictionary.Word;
  * carry the dictionary-assigned id), otherwise a freshly generated id for a word created without
  * one (before #319, by {@code DatabaseSpellDictionary.addWord}; the WordNet table is read-only since,
  * so only tests do it). A post-insert {@code IDENTITY} generator
- * cannot do this: the importer inserts via the legacy {@code Session.save()} path, which reassigns
- * IDENTITY ids and ignores a pre-assigned value, which is what broke the import before this fix.
+ * cannot do this: the database then assigns the id and a pre-assigned value is lost, which is what
+ * broke the import before this fix.
  *
  * <p>{@link #allowAssignedIdentifiers()} returns {@code true} so that Hibernate treats an
  * id-bearing {@code Word} as a new (transient) row to be inserted with its assigned id, rather than

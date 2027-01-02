@@ -42,7 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -51,8 +51,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 
 import jakarta.persistence.EntityManagerFactory;
@@ -158,7 +158,7 @@ class ProjectActivityIT extends AbstractIntegrationTestCase {
 			before = activityQueries(statistics);
 			JsonNode list = read(owner, "/api/projects");
 			assertThat(activityQueries(statistics) - before).isEqualTo(1);
-			assertThat(StreamSupport.stream(list.spliterator(), false).map(p -> p.get("name").asText()).toList())
+			assertThat(StreamSupport.stream(list.spliterator(), false).map(p -> p.get("name").asString()).toList())
 					.isSorted().contains(later, project);
 		} finally {
 			statistics.setStatisticsEnabled(enabled);
@@ -204,7 +204,7 @@ class ProjectActivityIT extends AbstractIntegrationTestCase {
 
 	private Instant listed(String token, String name) throws Exception {
 		for (JsonNode p : read(token, "/api/projects")) {
-			if (p.get("name").asText().equals(name)) {
+			if (p.get("name").asString().equals(name)) {
 				return lastActivity(p);
 			}
 		}
@@ -212,11 +212,11 @@ class ProjectActivityIT extends AbstractIntegrationTestCase {
 	}
 
 	private static Instant lastActivity(JsonNode project) {
-		return OffsetDateTime.parse(project.get("lastActivityAt").asText()).toInstant();
+		return OffsetDateTime.parse(project.get("lastActivityAt").asString()).toInstant();
 	}
 
 	private String baselineFingerprint(String name) throws Exception {
-		return command(owner, "CreateBaseline", Map.of("projectName", project, "name", name)).get("contentFingerprint").asText();
+		return command(owner, "CreateBaseline", Map.of("projectName", project, "name", name)).get("contentFingerprint").asString();
 	}
 
 	private String createProject(String name) throws Exception {
@@ -233,7 +233,7 @@ class ProjectActivityIT extends AbstractIntegrationTestCase {
 		MvcResult login = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password", password))))
 				.andExpect(status().isOk()).andReturn();
-		return objectMapper.readTree(login.getResponse().getContentAsString()).get("token").asText();
+		return objectMapper.readTree(login.getResponse().getContentAsString()).get("token").asString();
 	}
 
 	private JsonNode read(String token, String path) throws Exception {

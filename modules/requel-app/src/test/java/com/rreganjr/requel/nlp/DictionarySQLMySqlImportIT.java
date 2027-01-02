@@ -31,7 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -66,7 +66,7 @@ public class DictionarySQLMySqlImportIT {
 	private static final int WORDNET_CATEGORY_COUNT = 45;
 
 	@Container
-	static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
+	static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4")
 			.withDatabaseName("requel")
 			.withUsername("requel")
 			.withPassword("requel")

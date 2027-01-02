@@ -40,7 +40,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
@@ -51,8 +51,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.platform.bootstrap.SystemInitializer;
 import com.rreganjr.requel.gateway.QueryGateway;
@@ -123,8 +123,8 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 				"name", "Use case " + ts, "text", "", "primaryActorName", "Clerk" + ts))), "UC");
 		JsonNode scenario = scenario("Checkout " + ts, List.of("Clerk scans " + ts, "Clerk takes payment " + ts));
 		assertKey(scenario, "SC");
-		assertThat(scenario.at("/steps/0/entityKey").asText()).matches("SP-[0-9A-Z]{6}");
-		assertThat(scenario.at("/steps/1/entityKey").asText()).matches("SP-[0-9A-Z]{6}");
+		assertThat(scenario.at("/steps/0/entityKey").asString()).matches("SP-[0-9A-Z]{6}");
+		assertThat(scenario.at("/steps/1/entityKey").asString()).matches("SP-[0-9A-Z]{6}");
 		assertKey(ok(command("EditGlossaryTerm", Map.of("projectName", project.getName(),
 				"name", "till" + ts, "text", "the cash drawer"))), "GT");
 	}
@@ -133,16 +133,16 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 	@Test
 	void editingKeepsTheKeyAndDeletingDoesNotReuseIt() throws Exception {
 		JsonNode goal = goal("Fewer returns " + ts);
-		String key = goal.get("entityKey").asText();
+		String key = goal.get("entityKey").asString();
 		JsonNode renamed = ok(command("EditGoal", Map.of("projectName", project.getName(),
 				"goalId", id(goal), "name", "Fewer refunds " + ts, "text", "Halve them",
 				"version", goal.get("version").asInt())));
-		assertThat(renamed.get("entityKey").asText()).isEqualTo(key);
+		assertThat(renamed.get("entityKey").asString()).isEqualTo(key);
 
 		ok(command("DeleteGoal", Map.of("projectName", project.getName(), "goalId", id(goal),
 				"version", renamed.get("version").asInt())));
 		JsonNode again = goal("Fewer refunds " + ts);
-		assertThat(again.get("entityKey").asText()).isNotEqualTo(key);
+		assertThat(again.get("entityKey").asString()).isNotEqualTo(key);
 	}
 
 	@Test
@@ -151,7 +151,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 		JsonNode copy = ok(command("CopyGoal", Map.of("projectName", project.getName(),
 				"goalId", id(goal), "newGoalName", "Hire " + ts + " copy")));
 		assertKey(copy, "GO");
-		assertThat(copy.get("entityKey").asText()).isNotEqualTo(goal.get("entityKey").asText());
+		assertThat(copy.get("entityKey").asString()).isNotEqualTo(goal.get("entityKey").asString());
 	}
 
 	/** A step shared by two scenarios has one key, the same in both. */
@@ -159,7 +159,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 	void aSharedStepHasOneKey() throws Exception {
 		JsonNode first = scenario("Refund " + ts, List.of("Clerk finds the sale " + ts));
 		long stepId = first.at("/steps/0/id").asLong();
-		String stepKey = first.at("/steps/0/entityKey").asText();
+		String stepKey = first.at("/steps/0/entityKey").asString();
 		Map<String, Object> input = new HashMap<>();
 		input.put("projectName", project.getName());
 		input.put("name", "Exchange " + ts);
@@ -169,7 +169,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 				"text", "", "isScenario", false)));
 		JsonNode second = ok(command("EditScenario", input));
 		assertThat(second.at("/steps/0/id").asLong()).isEqualTo(stepId);
-		assertThat(second.at("/steps/0/entityKey").asText()).isEqualTo(stepKey);
+		assertThat(second.at("/steps/0/entityKey").asString()).isEqualTo(stepKey);
 	}
 
 	/** Converting a step builds a new scenario with an SC key; the step's SP key goes with it. */
@@ -177,7 +177,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 	void aConvertedStepBecomesAScenarioWithAnScKey() throws Exception {
 		JsonNode scenario = scenario("Close " + ts, List.of("Clerk counts the till " + ts));
 		long stepId = scenario.at("/steps/0/id").asLong();
-		String stepKey = scenario.at("/steps/0/entityKey").asText();
+		String stepKey = scenario.at("/steps/0/entityKey").asString();
 		JsonNode converted = ok(command("ConvertStepToScenario", Map.of("projectName",
 				project.getName(), "stepId", stepId)));
 		assertKey(converted, "SC");
@@ -187,24 +187,24 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 	/** Two entities drawing the same key: the database refuses, the command is retried. */
 	@Test
 	void aClashingKeyIsRetriedWithANewOne() throws Exception {
-		String taken = goal("First " + ts).get("entityKey").asText();
+		String taken = goal("First " + ts).get("entityKey").asString();
 		EntityKeys.forceNextForTesting(taken);
 		JsonNode second = goal("Second " + ts);
 		assertKey(second, "GO");
-		assertThat(second.get("entityKey").asText()).isNotEqualTo(taken);
+		assertThat(second.get("entityKey").asString()).isNotEqualTo(taken);
 	}
 
 	/** AC: a gateway read finds an entity by key, in any case, with Crockford's look-alikes. */
 	@Test
 	void theGatewayRestAndSearchFindAnEntityByKey() throws Exception {
 		JsonNode goal = goal("Faster checkout " + ts);
-		String key = goal.get("entityKey").asText();
+		String key = goal.get("entityKey").asString();
 		String typed = key.toLowerCase().replace('0', 'o').replace('1', 'l');
 
 		JsonNode byRest = read("/entities/by-key/" + typed);
-		assertThat(byRest.get("entityType").asText()).isEqualTo("Goal");
+		assertThat(byRest.get("entityType").asString()).isEqualTo("Goal");
 		assertThat(byRest.get("id").asLong()).isEqualTo(id(goal));
-		assertThat(byRest.get("entityKey").asText()).isEqualTo(key);
+		assertThat(byRest.get("entityKey").asString()).isEqualTo(key);
 		assertThat(httpStatus("/entities/by-key/GO-ZZZZZZ")).isEqualTo(404);
 		assertThat(httpStatus("/entities/by-key/not-a-key")).isEqualTo(404);
 
@@ -219,10 +219,10 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 		}
 
 		JsonNode search = read("/search?q=" + typed);
-		assertThat(search.at("/results/0/entityKey").asText()).isEqualTo(key);
-		assertThat(search.at("/results/0/matchedField").asText()).isEqualTo("key");
+		assertThat(search.at("/results/0/entityKey").asString()).isEqualTo(key);
+		assertThat(search.at("/results/0/matchedField").asString()).isEqualTo("key");
 		JsonNode read = read("/goals/" + id(goal));
-		assertThat(read.get("entityKey").asText()).isEqualTo(key);
+		assertThat(read.get("entityKey").asString()).isEqualTo(key);
 	}
 
 	/** AC: export then import into a new project keeps every key; new entities there get fresh ones. */
@@ -246,7 +246,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 		try {
 			JsonNode fresh = goal("A new one " + ts);
 			assertKey(fresh, "GO");
-			assertThat(keys).doesNotContain(fresh.get("entityKey").asText());
+			assertThat(keys).doesNotContain(fresh.get("entityKey").asString());
 		} finally {
 			project = before;
 		}
@@ -268,8 +268,8 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 	/** Decision 5: a duplicate, a wrong prefix or a malformed key fails the import, naming the key. */
 	@Test
 	void badKeysFailTheImport() throws Exception {
-		String goalKey = goal("One " + ts).get("entityKey").asText();
-		String otherKey = goal("Two " + ts).get("entityKey").asText();
+		String goalKey = goal("One " + ts).get("entityKey").asString();
+		String otherKey = goal("Two " + ts).get("entityKey").asString();
 		String xml = export();
 
 		String duplicate = xml.replace("key=\"" + otherKey + "\"", "key=\"" + goalKey + "\"");
@@ -321,7 +321,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 		JsonNode renamed = ok(command("EditNonUserStakeholder", Map.of("projectName", project.getName(),
 				"stakeholderId", id(auditors), "name", "Examiners " + ts, "text", "",
 				"version", auditors.get("version").asInt())));
-		assertThat(renamed.get("entityKey").asText()).isEqualTo(auditors.get("entityKey").asText());
+		assertThat(renamed.get("entityKey").asString()).isEqualTo(auditors.get("entityKey").asString());
 		assertKey(report("Summary " + ts), "RP");
 		// the project's creator is a user stakeholder; the bundled generators are reports
 		for (JsonNode listed : read("/stakeholders")) {
@@ -338,22 +338,22 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 		Map<String, JsonNode> items = oneOfEach();
 		assertThat(items).hasSize(11);
 		for (Map.Entry<String, JsonNode> item : items.entrySet()) {
-			String key = item.getValue().get("entityKey").asText();
+			String key = item.getValue().get("entityKey").asString();
 			JsonNode byId = read(item.getKey() + "/" + id(item.getValue()));
-			assertThat(byId.get("entityKey").asText()).as(item.getKey()).isEqualTo(key);
+			assertThat(byId.get("entityKey").asString()).as(item.getKey()).isEqualTo(key);
 			assertThat(read(item.getKey() + "/" + key)).as(item.getKey()).isEqualTo(byId);
 			assertThat(read(item.getKey() + "/" + key.toLowerCase())).as(item.getKey()).isEqualTo(byId);
 
 			JsonNode ref = read("/entities/by-key/" + key);
 			assertThat(ref.get("id").asLong()).as(item.getKey()).isEqualTo(id(item.getValue()));
-			assertThat(read("/search?q=" + key).at("/results/0/entityKey").asText()).isEqualTo(key);
+			assertThat(read("/search?q=" + key).at("/results/0/entityKey").asString()).isEqualTo(key);
 		}
-		String report = items.get("/reports").get("entityKey").asText();
+		String report = items.get("/reports").get("entityKey").asString();
 		assertThat(httpStatus("/reports/" + report + "/run")).isEqualTo(200);
 		assertThat(read("/search?q=" + report + "&type=ReportGenerator").get("total").asInt()).isEqualTo(1);
 		assertThat(read("/search?q=" + ts + "&type=ReportGenerator").get("total").asInt())
 				.as("a report is found only by its key").isZero();
-		String useCase = items.get("/use-cases").get("entityKey").asText();
+		String useCase = items.get("/use-cases").get("entityKey").asString();
 		assertThat(httpStatus("/use-cases/" + useCase + "/diagrams/activity"))
 				.isEqualTo(httpStatus("/use-cases/" + id(items.get("/use-cases")) + "/diagrams/activity"));
 	}
@@ -362,8 +362,8 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 	@Test
 	void aKeyOfAnotherTypeIsA404NamingTheType() throws Exception {
 		Map<String, JsonNode> items = oneOfEach();
-		String goal = items.get("/goals").get("entityKey").asText();
-		String actor = items.get("/actors").get("entityKey").asText();
+		String goal = items.get("/goals").get("entityKey").asString();
+		String actor = items.get("/actors").get("entityKey").asString();
 		for (String path : items.keySet()) {
 			boolean goals = "/goals".equals(path);
 			String key = goals ? actor : goal;
@@ -374,7 +374,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 			assertThat(httpStatus(path + "/999999999")).as(path).isEqualTo(404);
 		}
 		assertThat(notFoundMessage("/reports/" + goal + "/run")).isEqualTo(goal + " is a goal, not a report.");
-		assertThat(notFoundMessage("/scenarios/" + items.get("/steps").get("entityKey").asText()))
+		assertThat(notFoundMessage("/scenarios/" + items.get("/steps").get("entityKey").asString()))
 				.endsWith(" is a step, not a scenario.");
 	}
 
@@ -395,9 +395,9 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 		command.addUserRoleName("ProjectUserRole");
 		getCommandHandler().execute(command);
 		adminToken = login(outsider, outsider);
-		String goal = items.get("/goals").get("entityKey").asText();
+		String goal = items.get("/goals").get("entityKey").asString();
 		for (Map.Entry<String, JsonNode> item : items.entrySet()) {
-			String key = item.getValue().get("entityKey").asText();
+			String key = item.getValue().get("entityKey").asString();
 			assertThat(httpStatus(item.getKey() + "/" + key)).as(item.getKey()).isEqualTo(403);
 			assertThat(httpStatus(item.getKey() + "/" + id(item.getValue()))).as(item.getKey()).isEqualTo(403);
 		}
@@ -411,7 +411,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 		JsonNode goal = items.get("/goals");
 		JsonNode other = goal("Win customers " + ts);
 		ok(command("EditGoalRelation", Map.of("projectName", project.getName(), "fromGoalName",
-				goal.get("name").asText(), "toGoalName", other.get("name").asText(), "relationType",
+				goal.get("name").asString(), "toGoalName", other.get("name").asString(), "relationType",
 				"Supports")));
 		assertThat(read("/goals/" + id(goal)).at("/relationsFromThisGoal/0/goalKey"))
 				.isEqualTo(other.get("entityKey"));
@@ -420,8 +420,8 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 
 		ok(command("EditIssue", Map.of("projectName", project.getName(), "entityType", "Goal", "entityId",
 				id(goal), "text", "How many? " + ts, "mustBeResolved", true)));
-		assertThat(read("/open-issues").findValuesAsText("entityKey"))
-				.contains(goal.get("entityKey").asText());
+		assertThat(read("/open-issues").findValuesAsString("entityKey"))
+				.contains(goal.get("entityKey").asString());
 		assertThat(read("/search?q=How many&type=Issue").at("/results/0/onEntityKey"))
 				.isEqualTo(goal.get("entityKey"));
 	}
@@ -429,16 +429,16 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 	/** #648 AC: stakeholder and report keys survive export and import; an older file gets keys. */
 	@Test
 	void stakeholderAndReportKeysSurviveExportAndImport() throws Exception {
-		String stakeholder = stakeholder("Auditors " + ts).get("entityKey").asText();
-		String report = report("Summary " + ts).get("entityKey").asText();
+		String stakeholder = stakeholder("Auditors " + ts).get("entityKey").asString();
+		String report = report("Summary " + ts).get("entityKey").asString();
 		String xml = export();
 		assertThat(keysIn(xml)).contains(stakeholder, report);
 
 		Project before = project;
 		try {
 			project = importXml(xml, "links-" + ts);
-			assertThat(read("/stakeholders/" + stakeholder).get("name").asText()).isEqualTo("Auditors " + ts);
-			assertThat(read("/reports/" + report).get("name").asText()).isEqualTo("Summary " + ts);
+			assertThat(read("/stakeholders/" + stakeholder).get("name").asString()).isEqualTo("Auditors " + ts);
+			assertThat(read("/reports/" + report).get("name").asString()).isEqualTo("Summary " + ts);
 
 			project = importXml(KEY_ATTRIBUTE.matcher(xml).replaceAll(""), "older-links-" + ts);
 			for (JsonNode listed : read("/stakeholders")) {
@@ -502,11 +502,11 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 				.header("Authorization", "Bearer " + adminToken)).andReturn();
 		String body = result.getResponse().getContentAsString();
 		assertThat(result.getResponse().getStatus()).as(path + ": " + body).isEqualTo(404);
-		return objectMapper.readTree(body).get("error").asText();
+		return objectMapper.readTree(body).get("error").asString();
 	}
 
 	private static void assertKey(JsonNode entity, String prefix) {
-		assertThat(entity.get("entityKey").asText()).matches(prefix + "-[0-9ABCDEFGHJKMNPQRSTVWXYZ]{6}");
+		assertThat(entity.get("entityKey").asString()).matches(prefix + "-[0-9ABCDEFGHJKMNPQRSTVWXYZ]{6}");
 	}
 
 	private static Set<String> keysIn(String xml) {
@@ -580,7 +580,7 @@ public class EntityKeyIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(Map.of("username", username, "password", password))))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	private MvcResult command(String type, Map<String, Object> input) throws Exception {

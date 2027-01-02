@@ -22,7 +22,7 @@ package com.rreganjr.requel.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.gateway.GatewayResult;
 import java.util.ArrayList;
 import java.util.Arrays;

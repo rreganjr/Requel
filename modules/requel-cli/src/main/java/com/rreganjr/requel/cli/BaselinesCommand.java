@@ -20,7 +20,8 @@
  */
 package com.rreganjr.requel.cli;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.rreganjr.requel.gateway.CommandGateway;
 import com.rreganjr.requel.gateway.GatewayException;
 import com.rreganjr.requel.gateway.GatewayFile;
@@ -202,7 +203,7 @@ public class BaselinesCommand extends AbstractQueryCommand {
                 System.err.println("Could not read " + file + ": " + e.getMessage());
                 return ExitCode.USAGE;
             }
-            ObjectMapper mapper = new ObjectMapper();
+            ObjectMapper mapper = JsonMapper.builderWithJackson2Defaults().build();
             try {
                 BaselineHistoryImportDto result = mapper.convertValue(gateway.execute(
                         new GatewayRequest("ImportBaselineHistory", Map.of("projectName", projectName,

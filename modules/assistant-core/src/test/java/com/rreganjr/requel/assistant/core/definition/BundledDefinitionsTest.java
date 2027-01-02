@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ByteArrayResource;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 /** #260: the bundled definition file format. */
 class BundledDefinitionsTest {
@@ -65,6 +65,20 @@ class BundledDefinitionsTest {
 				"""));
 		assertThat(definition.contextBudgets()).containsExactly(java.util.Map.entry("goal-siblings",
 				12000));
+	}
+
+	/** #705: an explicit null is no value, not the text "null". */
+	@Test
+	void aNullInAFileIsNoValue() {
+		AssistantDefinition definition = BundledDefinitions.fromJson(objectMapper.readTree("""
+				{"key":"k","displayName":"K","kind":null,"taskType":"REQUIREMENTS_REVIEW","version":1,
+				 "contextProviders":["entity"],"executorBean":null,
+				 "outputSchemaName":"RequirementsReviewOutput","outputSchemaVersion":"1",
+				 "vocabulary":[{"type":"AMBIGUOUS","description":"unclear"}],
+				 "instructions":"Do it."}
+				"""));
+		assertThat(definition.executorBean()).isNull();
+		assertThat(definition.kind()).isEqualTo(DefinitionKind.REVIEW);
 	}
 
 	@Test

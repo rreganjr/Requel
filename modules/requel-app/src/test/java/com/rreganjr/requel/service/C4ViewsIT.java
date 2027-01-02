@@ -34,7 +34,7 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -46,8 +46,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.gateway.QueryGateway;
 import com.rreganjr.requel.project.Project;
@@ -92,7 +92,7 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("{\"username\":\"admin\",\"password\":\"admin\"}"))
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
-				.get("token").asText();
+				.get("token").asString();
 	}
 
 	/** AC: the sample project with the spike's systems and containers gives the spike's two views. */
@@ -101,8 +101,8 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 		String projectName = importSample();
 		JsonNode views = ok(rest(projectName, "/diagrams/c4/views"));
 		assertThat(views).hasSize(2);
-		assertThat(views.get(0).get("title").asText()).isEqualTo("System context: Requel");
-		assertThat(views.get(1).get("title").asText()).isEqualTo("Containers: Requel");
+		assertThat(views.get(0).get("title").asString()).isEqualTo("System context: Requel");
+		assertThat(views.get(1).get("title").asString()).isEqualTo("Containers: Requel");
 
 		Map<String, Set<String>> drawn = inTransaction(projectName, project -> {
 			C4Workspace c4 = C4Workspace.of(project);
@@ -239,11 +239,11 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 				"fromId", api, "toType", "Actor", "toId", payments, "description", "Charges cards")));
 		String unset = asAdmin(() -> queryGateway.runReport(projectName, "structurizr-dsl", Map.of())).content();
 		assertThat(ok(command("EditActor", Map.of("projectName", projectName, "actorId", payments, "kind",
-				"PERSON"))).get("kind").asText()).isEqualTo("PERSON");
+				"PERSON"))).get("kind").asString()).isEqualTo("PERSON");
 		assertThat(asAdmin(() -> queryGateway.runReport(projectName, "structurizr-dsl", Map.of())).content())
 				.isEqualTo(unset);
 		assertThat(ok(command("EditActor", Map.of("projectName", projectName, "actorId", payments, "kind",
-				"system"))).get("kind").asText()).isEqualTo("SYSTEM");
+				"system"))).get("kind").asString()).isEqualTo("SYSTEM");
 		assertStatus(command("EditActor", Map.of("projectName", projectName, "actorId", payments, "kind",
 				"ROBOT")), 400);
 
@@ -321,16 +321,16 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 		for (String format : List.of("mermaid", "plantuml", "c4plantuml")) {
 			for (String view : List.of("context", "container")) {
 				String byRest = ok(rest(projectName, "/diagrams/c4?system=" + requel + "&view=" + view
-						+ "&format=" + format)).get("text").asText();
+						+ "&format=" + format)).get("text").asString();
 				String byKey = asAdmin(() -> queryGateway.getDiagram(projectName, view, null, null, null, null,
 						key, format)).text();
 				assertThat(byKey).isEqualTo(byRest);
 			}
 		}
-		assertThat(ok(rest(projectName, "/diagrams/c4?system=" + requel)).get("text").asText())
+		assertThat(ok(rest(projectName, "/diagrams/c4?system=" + requel)).get("text").asString())
 				.startsWith("graph LR");
 		assertThat(ok(rest(projectName, "/diagrams/c4?system=" + key + "&view=container&format=c4plantuml"))
-				.get("text").asText()).contains("Container(", "MySQL");
+				.get("text").asString()).contains("Container(", "MySQL");
 	}
 
 	/**
@@ -343,9 +343,9 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 		String projectName = importSample();
 		long requel = id(projectName, "Requel");
 		JsonNode plain = ok(rest(projectName, "/diagrams/c4?system=" + requel + "&view=container"));
-		assertThat(plain.fieldNames()).toIterable().containsExactlyInAnyOrder("type", "format", "title", "text");
+		assertThat(plain.propertyNames()).containsExactlyInAnyOrder("type", "format", "title", "text");
 		JsonNode drawn = ok(rest(projectName, "/diagrams/c4?system=" + requel + "&view=container&interactive=true"));
-		assertThat(drawn.fieldNames()).toIterable()
+		assertThat(drawn.propertyNames())
 				.containsExactlyInAnyOrder("type", "format", "title", "text", "drawing", "nodes");
 		for (String field : List.of("type", "format", "title", "text")) {
 			assertThat(drawn.get(field)).isEqualTo(plain.get(field));
@@ -353,17 +353,17 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 		Set<String> shapes = new TreeSet<>();
 		Set<String> keys = new TreeSet<>();
 		for (JsonNode node : drawn.get("nodes")) {
-			shapes.add(node.get("shape").asText());
-			keys.add(node.get("item").get("entityKey").asText());
-			assertThat(drawn.get("drawing").asText()).contains(node.get("marker").asText());
+			shapes.add(node.get("shape").asString());
+			keys.add(node.get("item").get("entityKey").asString());
+			assertThat(drawn.get("drawing").asString()).contains(node.get("marker").asString());
 			assertThat(node.get("item").get("id").asLong()).isPositive();
-			assertThat(node.get("item").get("entityType").asText())
+			assertThat(node.get("item").get("entityType").asString())
 					.isIn("Actor", "SolutionElement", "ModelRelationship");
 		}
 		assertThat(shapes).containsExactly("boundary", "line", "node");
 		Set<String> shown = new TreeSet<>();
 		ok(rest(projectName, "/diagrams/c4/views")).get(1).get("items")
-				.forEach(item -> shown.add(item.get("entityKey").asText()));
+				.forEach(item -> shown.add(item.get("entityKey").asString()));
 		assertThat(shown).isEqualTo(keys);
 
 		assertStatus(rest(projectName, "/diagrams/c4?system=" + requel + "&format=plantuml&interactive=true"), 400);
@@ -402,8 +402,8 @@ public class C4ViewsIT extends AbstractIntegrationTestCase {
 		JsonNode findings = ok(rest(projectName, "/diagrams/c4/findings"));
 		Set<String> lines = new TreeSet<>();
 		for (JsonNode f : findings) {
-			lines.add(f.get("type").asText() + " " + f.get("subject").get("name").asText());
-			assertThat(f.get("subject").get("entityKey").asText()).matches("(AC|SE|RL)-.*");
+			lines.add(f.get("type").asString() + " " + f.get("subject").get("name").asString());
+			assertThat(f.get("subject").get("entityKey").asString()).matches("(AC|SE|RL)-.*");
 		}
 		// The spike's inspect found these two technologies missing; nothing about documentation,
 		// decisions or the workspace scope.

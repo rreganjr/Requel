@@ -41,7 +41,6 @@ import jakarta.xml.bind.annotation.XmlTransient;
 import jakarta.xml.bind.annotation.adapters.XmlAdapter;
 import jakarta.xml.bind.annotation.adapters.XmlJavaTypeAdapter;
 
-import org.hibernate.annotations.IndexColumn;
 import org.hibernate.annotations.SortNatural;
 
 /**
@@ -203,7 +202,7 @@ public class Synset implements Comparable<Synset>, Serializable {
 	 * @return The list of words in the sentence.
 	 */
 	@OneToMany(mappedBy = "synset", targetEntity = SynsetDefinitionWord.class, fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-	@IndexColumn(name = "word_index", base = 0)
+	@OrderColumn(name = "word_index")
 	public List<SynsetDefinitionWord> getWords() {
 		return words;
 	}

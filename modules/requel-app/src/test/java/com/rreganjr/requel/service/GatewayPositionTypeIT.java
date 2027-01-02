@@ -20,8 +20,8 @@
  */
 package com.rreganjr.requel.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.AbstractIntegrationTestCase;
 import com.rreganjr.requel.annotation.Annotation;
 import com.rreganjr.requel.annotation.Issue;
@@ -314,8 +314,8 @@ public class GatewayPositionTypeIT extends AbstractIntegrationTestCase {
 		List<JsonNode> positionTypes = objectMapper.readTree(json).findValues("positionType");
 		assertFalse(positionTypes.isEmpty(), "no positionType to check in: " + json);
 		for (JsonNode positionType : positionTypes) {
-			assertTrue(positionType.asText().matches("[A-Za-z0-9]+"),
-					"positionType is not a bare, stable name: " + positionType.asText());
+			assertTrue(positionType.asString().matches("[A-Za-z0-9]+"),
+					"positionType is not a bare, stable name: " + positionType.asString());
 		}
 
 		assertFalse(json.contains("$$EnhancerBy"), "a CGLIB proxy name reached a client: " + json);

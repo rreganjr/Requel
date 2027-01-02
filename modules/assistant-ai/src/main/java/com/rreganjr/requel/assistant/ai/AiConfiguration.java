@@ -20,6 +20,8 @@
  */
 package com.rreganjr.requel.assistant.ai;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,6 +35,19 @@ import org.springframework.core.env.Environment;
 @Configuration
 @EnableConfigurationProperties(AiProperties.class)
 public class AiConfiguration {
+
+	private static final Logger log = LoggerFactory.getLogger(AiConfiguration.class);
+
+	/**
+	 * Issue #705: Spring AI 2 always adds {@code /chat/completions} and has no setting for it, so an
+	 * installation that set this variable would otherwise call another path without a word.
+	 */
+	public AiConfiguration(Environment environment) {
+		if (environment.containsProperty("REQUEL_AI_COMPLETIONS_PATH")) {
+			log.warn("REQUEL_AI_COMPLETIONS_PATH is set but no longer has an effect: /chat/completions "
+					+ "is always added to the base URL. Put what comes before it in REQUEL_AI_BASE_URL.");
+		}
+	}
 
 	/**
 	 * Issue #262: whether the configured provider is local or remote. Read from the Environment

@@ -40,9 +40,9 @@ import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.assistant.ai.AiAnalysisClient;
 import com.rreganjr.requel.assistant.ai.AiAnalysisException;
 import com.rreganjr.requel.assistant.ai.AiAnalysisRequest;
@@ -245,7 +245,7 @@ public class CliAiAnalysisClient implements AiAnalysisClient {
 		JsonNode envelope;
 		try {
 			envelope = objectMapper.readTree(stdout);
-		} catch (JsonProcessingException e) {
+		} catch (JacksonException e) {
 			throw new AiAnalysisException("AI CLI output is not a claude-json envelope: "
 					+ e.getOriginalMessage(), e);
 		}
@@ -255,9 +255,9 @@ public class CliAiAnalysisClient implements AiAnalysisClient {
 		JsonNode result = envelope.get("result");
 		if (envelope.path("is_error").asBoolean(false)) {
 			throw new AiAnalysisException("AI CLI reported an error"
-					+ (result != null && result.isTextual() ? ": " + excerpt(result.asText()) : ""));
+					+ (result != null && result.isString() ? ": " + excerpt(result.asString()) : ""));
 		}
-		if (result == null || !result.isTextual()) {
+		if (result == null || !result.isString()) {
 			throw new AiAnalysisException("claude-json envelope has no result text");
 		}
 		JsonNode usage = envelope.path("usage");
@@ -268,7 +268,7 @@ public class CliAiAnalysisClient implements AiAnalysisClient {
 		Integer cacheRead = intOrNull(usage.get("cache_read_input_tokens"));
 		Integer input = sum(intOrNull(usage.get("input_tokens")),
 				intOrNull(usage.get("cache_creation_input_tokens")), cacheRead);
-		return new Decoded(result.asText(), input, intOrNull(usage.get("output_tokens")), cacheRead,
+		return new Decoded(result.asString(), input, intOrNull(usage.get("output_tokens")), cacheRead,
 				cost != null && cost.isNumber() ? cost.decimalValue() : null);
 	}
 
@@ -282,11 +282,7 @@ public class CliAiAnalysisClient implements AiAnalysisClient {
 	}
 
 	private String pretty(JsonNode node) {
-		try {
-			return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(node);
-		} catch (JsonProcessingException e) {
-			return node.toString();
-		}
+		return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(node);
 	}
 
 	/**
@@ -303,15 +299,15 @@ public class CliAiAnalysisClient implements AiAnalysisClient {
 			try {
 				JsonNode envelope = objectMapper.readTree(stdout);
 				if (envelope != null && envelope.isObject()) {
-					String subtype = envelope.path("subtype").asText("");
+					String subtype = envelope.path("subtype").asString("");
 					JsonNode text = envelope.get("result");
 					detail.append("; claude reported: ").append(subtype.isEmpty() ? "error" : subtype);
-					if (text != null && text.isTextual() && !text.asText().isBlank()) {
-						detail.append(": ").append(excerpt(text.asText().strip()));
+					if (text != null && text.isString() && !text.asString().isBlank()) {
+						detail.append(": ").append(excerpt(text.asString().strip()));
 					}
 					described = true;
 				}
-			} catch (JsonProcessingException e) {
+			} catch (JacksonException e) {
 				// Not an envelope: fall through to the raw excerpt.
 			}
 		}

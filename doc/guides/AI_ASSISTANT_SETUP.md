@@ -24,12 +24,12 @@ the application's configuration files.
 >   (Ollama, vLLM, LM Studio, LocalAI), Gemini's OpenAI-compatible endpoint, and `noop` are all
 >   supported.
 > - **`REQUEL_AI_BASE_URL` replaces `REQUEL_AI_ENDPOINT`** for local/OpenAI-compatible servers, and
->   it is the server **root** (e.g. `http://localhost:11434`) — Spring AI appends
->   `/v1/chat/completions` itself. The old full-URL `REQUEL_AI_ENDPOINT` is no longer read.
+>   it is the server **root** (e.g. `http://localhost:11434`) — `/v1/chat/completions` is added to
+>   it. The old full-URL `REQUEL_AI_ENDPOINT` is no longer read.
 > - **`REQUEL_AI_STRUCTURED_OUTPUT_MODE` is gone** — Spring AI requests structured output and Requel
 >   validates it.
-> - **Timeout/retries** are now Spring AI's (`spring.ai.retry.*`); `REQUEL_AI_MAX_RETRIES` is still
->   bridged. A configurable request timeout for slow local models is a known follow-up.
+> - **Timeout/retries** are now Spring AI's; `REQUEL_AI_MAX_RETRIES` is still bridged, and a request
+>   may take 30 minutes (see [Section 9](#9-full-settings-reference)).
 
 By the end you will have:
 
@@ -177,7 +177,7 @@ changing three values, not learning a new variable name.
 | `REQUEL_AI_PROVIDER` | yes | `openai`, `openai-compat` (local/self-hosted, see Section 4), or `noop` (test plumbing, no network). For Anthropic or Gemini use the `ai-anthropic` / `ai-gemini` profile. |
 | `REQUEL_AI_MODEL` | yes | The model id you chose in Section 2 (or the local model name for `openai-compat`). |
 | `REQUEL_AI_API_KEY` | yes\* | Your provider API key (`sk-...`). \*Optional for a local `openai-compat` server that doesn't require one (any non-blank value works). |
-| `REQUEL_AI_BASE_URL` | no | Leave unset for hosted `openai` (the default `https://api.openai.com` is used). **Set for `openai-compat`** — the server **root** (e.g. `http://localhost:11434`); Spring AI appends `/v1/chat/completions`. |
+| `REQUEL_AI_BASE_URL` | no | Leave unset for hosted `openai` (the default `https://api.openai.com` is used). **Set for `openai-compat`** — the server **root**, without a slash at the end (e.g. `http://localhost:11434`); `/v1/chat/completions` is added to it. |
 | `REQUEL_AI_PROJECT_ALLOWLIST` | no | Comma‑separated project ids allowed to use AI. Unset = all projects. |
 
 ### macOS / Linux (Terminal)
@@ -277,7 +277,7 @@ Use this when you start Requel from the jar (or `mvn spring-boot:run`) directly 
    ```bash
    export REQUEL_AI_ENABLED=true
    export REQUEL_AI_PROVIDER=openai-compat
-   export REQUEL_AI_BASE_URL=http://localhost:11434   # server ROOT; Spring AI adds /v1/chat/completions
+   export REQUEL_AI_BASE_URL=http://localhost:11434   # server ROOT; /v1/chat/completions is added to it
    export REQUEL_AI_MODEL=llama3.1
    export REQUEL_AI_API_KEY=ollama          # ignored by Ollama; any non-blank value
    ```
@@ -317,10 +317,10 @@ time and miss the subtle goal flaws (a duplicate of another goal, a rule stated 
 2. Pull the model, e.g. `ollama pull gemma4:26b`, and start Requel with the `ai-ollama` profile
    and `REQUEL_AI_MODEL=gemma4:26b` (Section 3a).
 3. **Turn thinking off.** Both models reason before they answer unless told not to. Add this to
-   the `java -jar` command (or set `SPRING_AI_OPENAI_CHAT_OPTIONS_REASONINGEFFORT=none`):
+   the `java -jar` command (or set `SPRING_AI_OPENAI_CHAT_REASONINGEFFORT=none`):
 
    ```bash
-   --spring.ai.openai.chat.options.reasoning-effort=none
+   --spring.ai.openai.chat.reasoning-effort=none
    ```
 
    With thinking on, `qwen3.6:27b` took about 4 minutes per review instead of about 70 s, and
@@ -523,10 +523,9 @@ provider's billing page. This is not a Requel problem.
 The model server was killed for running out of memory. The model is too large for the RAM Docker
 has. Either raise Docker Desktop's memory (Settings → Resources → Memory) well above the model
 size, or use a smaller model (e.g. `llama3.2:3b` or `qwen2.5:3b` instead of an 8B). Remember to
-`ollama pull` the new model and point `REQUEL_AI_MODEL` at it. Local CPU inference is also slow; the
-request timeout is now governed by Spring AI's HTTP client defaults rather than the former
-`REQUEL_AI_TIMEOUT` knob. A configurable timeout for slow local models is a tracked follow-up — if
-reviews time out on a big model today, prefer a smaller/faster model.
+`ollama pull` the new model and point `REQUEL_AI_MODEL` at it. Local CPU inference is also slow. A
+request may take 30 minutes; for a model that needs longer, set `SPRING_AI_OPENAI_TIMEOUT` (for
+example `60m`), or prefer a smaller/faster model.
 
 **HTTP 404 `model '<name>' not found` (local Ollama).**
 `REQUEL_AI_MODEL` names a model the server hasn't pulled. Run `ollama pull <name>` and confirm with
@@ -572,7 +571,7 @@ bridges them to the matching `spring.ai.*` setting.
 | --- | --- | --- | --- |
 | `REQUEL_AI_ENABLED` | `requel.ai.enabled` | `false` | Master switch. Must be `true` to register the assistant. |
 | `REQUEL_AI_PROVIDER` | `requel.ai.provider` | `noop` | Selects the client: `openai`, `openai-compat` (local/self-hosted), `noop` (stub, no network), or `cli` (development only, [Section 10](#10-development-only-the-cli-provider)). `anthropic` is selected by the `ai-anthropic` profile. Exactly one is active. |
-| `REQUEL_AI_MODEL` | `requel.ai.model` | `noop` | Model id; also bridged to `spring.ai.openai.chat.options.model` so the call and the usage report stay in sync. |
+| `REQUEL_AI_MODEL` | `requel.ai.model` | `noop` | Model id; also bridged to `spring.ai.openai.chat.model` so the call and the usage report stay in sync. |
 | `REQUEL_AI_MAX_INPUT_TOKENS` | `requel.ai.max-input-tokens` | `16000` | App-side safety cap on input size; oversize reviews are skipped with a warning. |
 | `REQUEL_AI_PROJECT_ALLOWLIST` | `requel.ai.project-allowlist` | *(empty = all)* | CSV of project ids permitted to use AI. |
 | `REQUEL_AI_DEFINITIONS_MAX_PER_PROJECT` | `requel.ai.definitions.max-per-project` | `50` | How many definitions one project may own ([Section 11c](#11c-project-authored-definitions)). |
@@ -582,14 +581,35 @@ bridges them to the matching `spring.ai.*` setting.
 | Environment variable | Bridged to | Default | What it does |
 | --- | --- | --- | --- |
 | `REQUEL_AI_API_KEY` | `spring.ai.openai.api-key` | `not-set` | Provider API key. The placeholder default lets the app boot with AI disabled; set a real key for `openai`. Optional (any non-blank value) for a local `openai-compat` server. |
-| `REQUEL_AI_BASE_URL` | `spring.ai.openai.base-url` | `https://api.openai.com` | Server **root** for `openai-compat` (e.g. `http://localhost:11434`); Spring AI appends `/v1/chat/completions`. Replaces the old full-URL `REQUEL_AI_ENDPOINT`. |
-| `REQUEL_AI_MAX_OUTPUT_TOKENS` | `spring.ai.openai.chat.options.max-tokens` | `4000` | Cap on how much the model may write back. |
-| `REQUEL_AI_MAX_RETRIES` | `spring.ai.retry.max-attempts` | `3` | Retries on a temporary (429/5xx) error. |
+| `REQUEL_AI_BASE_URL` | `spring.ai.openai.base-url` | `https://api.openai.com` | Server **root** for `openai-compat`, without a slash at the end (e.g. `http://localhost:11434`); `/v1/chat/completions` is added to it. Replaces the old full-URL `REQUEL_AI_ENDPOINT`. |
+| `REQUEL_AI_MAX_OUTPUT_TOKENS` | `spring.ai.openai.chat.max-tokens` | `4000` | Cap on how much the model may write back. |
+| `REQUEL_AI_MAX_RETRIES` | `spring.ai.openai.max-retries` | `3` | Retries on a temporary (429/5xx) error, after the first try. |
+| `SPRING_AI_OPENAI_TIMEOUT` | `spring.ai.openai.timeout` | `30m` | How long one try may take. A try that runs into it counts as a temporary error and is repeated, so with 3 retries a model that never answers can hold a run for 2 hours. |
+| `SPRING_AI_OPENAI_CHAT_TEMPERATURE` | `spring.ai.openai.chat.temperature` | `0.7` | How much the answers may vary. Some newer models refuse a temperature: set the variable to nothing, and none is sent. |
+
+The `ai-anthropic` profile bridges the same `REQUEL_AI_*` variables to the matching
+`spring.ai.anthropic.*` settings. Its timeout is `SPRING_AI_ANTHROPIC_TIMEOUT`. It sends no
+temperature.
 
 > **Removed in the port:** `REQUEL_AI_ENDPOINT` (use `REQUEL_AI_BASE_URL`),
 > `REQUEL_AI_STRUCTURED_OUTPUT_MODE` (Spring AI owns structured output),
-> `REQUEL_AI_API_KEY_ENVIRONMENT_VARIABLE`, and `REQUEL_AI_TIMEOUT` (HTTP timeout is now Spring AI's;
-> a configurable knob is a tracked follow-up). Setting them has no effect.
+> `REQUEL_AI_API_KEY_ENVIRONMENT_VARIABLE`, and `REQUEL_AI_TIMEOUT` (use `SPRING_AI_OPENAI_TIMEOUT`).
+> Setting them has no effect.
+>
+> **Changed in 2.4, with Spring AI 2:**
+>
+> - Write `REQUEL_AI_BASE_URL` without a slash at the end. 2.3 took either. Now the slash stays, and
+>   the request goes to `//v1/chat/completions`, which a server may refuse.
+> - `REQUEL_AI_COMPLETIONS_PATH`, which only the `ai-gemini` profile read, no longer has an effect. If
+>   it is set, a warning at startup says so. `/chat/completions` is always added to
+>   `REQUEL_AI_BASE_URL` there.
+> - One try may take 30 minutes. 2.3 had no limit.
+> - If you set a `spring.ai.*` property yourself: `spring.ai.openai.base-url` must now end in `/v1`,
+>   `spring.ai.openai.chat.completions-path` is gone, and `spring.ai.retry.*` no longer has an effect.
+> - The `ai-anthropic` profile sends no temperature, where 2.3 sent 0.8. The version of Anthropic's API
+>   that it now uses refuses one. If you set one, it is left out, and the log has a warning.
+> - The `ai-anthropic` profile sends the key in the `Authorization: Bearer` header instead of
+>   `x-api-key`, which matters only if a proxy of your own in front of Anthropic reads that header.
 
 ---
 

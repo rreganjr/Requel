@@ -32,8 +32,8 @@ import java.util.TreeSet;
 
 import org.junit.jupiter.api.Test;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.rreganjr.requel.gateway.AiReviewGateway;
 import com.rreganjr.requel.gateway.GatewayResult;
 import com.rreganjr.requel.service.api.dto.AiReviewDto;
