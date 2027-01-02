@@ -33,7 +33,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.rreganjr.requel.project.DocumentImportSession;
 import com.rreganjr.requel.project.DocumentImportStore;
@@ -248,10 +247,6 @@ public class DevImportFixtureController {
 	}
 
 	private String json(Object value) {
-		try {
-			return objectMapper.writeValueAsString(value);
-		} catch (JacksonException e) {
-			throw new IllegalStateException(e);
-		}
+		return objectMapper.writeValueAsString(value);
 	}
 }

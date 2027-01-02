@@ -60,12 +60,7 @@ public final class ReportedAnnotations {
 		all.addAll(annotationIds);
 		Map<String, Object> attributes = attributes(run);
 		attributes.put(KEY, all.stream().limit(MAX).toList());
-		try {
-			run.setAttributesJson(MAPPER.writeValueAsString(attributes));
-		} catch (JacksonException e) {
-			throw new IllegalStateException("Could not record what assistant run " + run.getId()
-					+ " reported", e);
-		}
+		run.setAttributesJson(MAPPER.writeValueAsString(attributes));
 	}
 
 	/** What {@code run} reported, in order; empty for a run from before #639. */

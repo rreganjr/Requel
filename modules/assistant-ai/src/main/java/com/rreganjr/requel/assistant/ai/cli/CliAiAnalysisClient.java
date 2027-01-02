@@ -282,11 +282,7 @@ public class CliAiAnalysisClient implements AiAnalysisClient {
 	}
 
 	private String pretty(JsonNode node) {
-		try {
-			return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(node);
-		} catch (JacksonException e) {
-			return node.toString();
-		}
+		return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(node);
 	}
 
 	/**

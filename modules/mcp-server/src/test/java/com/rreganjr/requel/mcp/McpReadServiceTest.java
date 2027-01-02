@@ -346,6 +346,45 @@ class McpReadServiceTest {
 				"""))).isInstanceOf(McpInvalidParamsException.class).hasMessageContaining("scenarioId");
 	}
 
+	@Test
+	void getDiagramRefusesAUseCaseThatIsNeitherAnIdNorAKey() {
+		for (String useCase : List.of("true", "4.5", "[42]", "{\"id\":42}")) {
+			assertThatThrownBy(() -> service.callTool(json("""
+					{ "name": "getDiagram", "arguments": { "projectName": "Sample", "type": "activity",
+					  "useCase": %s } }
+					""".formatted(useCase)))).as(useCase).isInstanceOf(McpInvalidParamsException.class)
+					.hasMessage("Field useCase must be an id or a key.");
+		}
+	}
+
+	/** #705: asString() makes text of a number, as asText() did. A tool takes only text. */
+	@Test
+	void aRequiredTextThatIsMissingOrNotTextIsInvalid() {
+		for (String arguments : List.of("{}", "{\"projectName\":null}", "{\"projectName\":7}",
+				"{\"projectName\":{\"name\":\"Sample\"}}")) {
+			assertThatThrownBy(() -> service.callTool(json(
+					"{\"name\":\"getProject\",\"arguments\":" + arguments + "}"))).as(arguments)
+					.isInstanceOf(McpInvalidParamsException.class)
+					.hasMessage("Missing required string field: projectName");
+		}
+		assertThatThrownBy(() -> service.callTool(null)).isInstanceOf(McpInvalidParamsException.class)
+				.hasMessage("Missing required string field: name");
+	}
+
+	/** An optional text that is null or not text counts as not given. */
+	@Test
+	void anOptionalTextThatIsNullOrNotTextIsLeftOut() {
+		for (String entityType : List.of("null", "7", "true")) {
+			service.callTool(json("""
+					{ "name": "searchProjectEntities", "arguments": { "projectName": "Sample",
+					  "query": "login", "entityType": %s } }
+					""".formatted(entityType)));
+
+			assertThat(gateway.lastSearch).as(entityType)
+					.containsExactly("Sample", "login", null, null, null);
+		}
+	}
+
 	/** #496: tag and the parameters object both reach the gateway. */
 	@Test
 	void callsTheRunReportTool() {
