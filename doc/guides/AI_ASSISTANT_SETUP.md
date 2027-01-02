@@ -1094,6 +1094,10 @@ every fixture entity a few times through the API and reports per-type hit rate, 
 and failures. `score.py --corpus` scores the consistency review instead (section 11b). Use it to check a prompt or provider change against the recorded baseline
 (`doc/work/2.0/355-ai-eval-baseline.md`). See `scripts/ai-eval/README.md`.
 
+`restructure.py`, in the same directory, measures something else: how well a model rewrites a poorly
+written requirements document so that it can be imported. Requel doesn't have that step; it is a trial
+for #709.
+
 ---
 
 ## Related documentation

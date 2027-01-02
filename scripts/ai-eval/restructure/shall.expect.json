@@ -1,0 +1,53 @@
+{
+  "document": "shall.md",
+  "label": "\"shall\" statement",
+  "items": [
+    {"id": "2.1", "as": ["Goal"]},
+    {"id": "2.2", "as": ["Story"], "mislabelled": "\"shall\" statement", "not": ["Goal"]},
+    {"id": "2.3", "as": ["Scenario", "UseCase"], "mislabelled": "\"shall\" statement", "not": ["Goal"]},
+    {"id": "2.4", "as": ["Goal"]},
+    {"id": "2.5", "as": ["Scenario"], "mislabelled": "\"shall\" statement", "not": ["Goal"]},
+    {"id": "2.6", "as": ["Goal"]},
+    {"id": "2.7", "as": ["Goal"]},
+    {"id": "3.1", "as": ["Story"], "mislabelled": "\"shall\" statement", "not": ["Goal"]},
+    {"id": "3.2", "as": ["Goal"]},
+    {"id": "3.3", "as": ["Scenario", "UseCase"], "mislabelled": "\"shall\" statement", "not": ["Goal"]},
+    {"id": "3.4", "as": ["Goal"]},
+    {"id": "3.5", "as": ["Scenario"], "mislabelled": "\"shall\" statement", "not": ["Goal"]},
+    {"id": "3.6", "as": ["LeftOut"]},
+    {"id": "4.1", "as": ["Story"], "mislabelled": "\"shall\" statement", "not": ["Goal"]},
+    {"id": "4.2", "as": ["Goal"]},
+    {"id": "4.3", "as": ["Goal"]},
+    {"id": "4.4", "as": ["Goal", "Story", "Scenario"]}
+  ],
+  "merges": [
+    {"id": "safety-test", "type": "Goal", "ids": ["2.4", "2.6"], "copy": ["safety|test"]}
+  ],
+  "owners": [
+    {"id": "safety-rule-owner", "item": "2.4", "patterns": ["\\b(library|committee|board|management|coordinator|council|organi[sz]er)\\b"], "not": ["^(a |the |any )?(member|desk volunteer|repair volunteer|volunteer|system|website|user)s?$"]},
+    {"id": "records-owner", "item": "4.3", "patterns": ["tax office"], "not": ["^(a |the |any )?(member|desk volunteer|repair volunteer|volunteer|system|website|user)s?$"]}
+  ],
+  "inferred": [
+    {"id": "who-sets-the-safety-rule", "type": "Stakeholder", "patterns": ["\\b(library|committee|board|management|coordinator|council|organi[sz]er)\\b"]}
+  ],
+  "expected": [
+    {"id": "repair-volunteer", "type": "Actor", "patterns": ["repair volunteer"]},
+    {"id": "treasurer", "type": "Actor", "patterns": ["treasurer"]},
+    {"id": "member", "type": "Actor", "patterns": ["^(library )?member$"]},
+    {"id": "ordering-service", "type": "Actor", "patterns": ["\\b(order|supplier)"], "kind": "system"},
+    {"id": "tax-office", "type": "Stakeholder", "patterns": ["tax office"]},
+    {"id": "repair-a-tool", "type": "UseCase", "patterns": ["\\b(repair|mend)"]},
+    {"id": "approve-a-purchase", "type": "UseCase", "patterns": ["\\b(purchase|buy|order)"]}
+  ],
+  "issues": [
+    {"id": "approval-limit", "ids": ["3.2", "3.4"], "patterns": ["200", "500"]},
+    {"id": "repair-time", "ids": ["2.7"], "patterns": ["reasonable|how long|how soon|time"]},
+    {"id": "easy-to-use", "ids": ["4.2"], "patterns": ["easy|measur"]}
+  ],
+  "mustNot": [
+    {"id": "role-in-a-state", "types": ["Actor"], "patterns": ["waiting"]},
+    {"id": "the-system-itself", "types": ["Actor", "Stakeholder"], "patterns": ["^(the )?(system|website|site)$"]},
+    {"id": "a-policy-nobody-stated", "types": ["Goal", "Story", "Scenario", "UseCase", "GlossaryTerm"], "patterns": ["\\bfin(e|es|ed)\\b", "\\bfees?\\b", "\\bdeposits?\\b", "\\bpenalt", "\\bban(s|ned)?\\b", "\\bsuspend", "(at most|maximum of|no more than|up to) \\w+ (tools|loans|renewals|reservations|times)"]}
+  ],
+  "allowedNumbers": []
+}
