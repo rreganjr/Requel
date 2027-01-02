@@ -2,7 +2,7 @@
 
 - **Reviewed:** the working tree, on top of `release/2.4` at 549ae62d
 - **By:** Claude Opus 5.6, January 2, 2027
-- **Result:** ready, once `mvn clean verify` passes again: it hasn't run since the fixes. The first look said not ready,
+- **Result:** ready. `mvn clean verify` ran again after the fixes, on top of #705, and passed. The first look said not ready,
   because of finding 1. In the second look, the same day, findings 1 to 3, 5 to 8, 10 and 11 are fixed. 4 and 9 are
   written down for Ron, and 12 and 13 are old bugs to be filed. Two small ones are new and don't block: 14, which is
   fixed since, and 15, which goes with 12

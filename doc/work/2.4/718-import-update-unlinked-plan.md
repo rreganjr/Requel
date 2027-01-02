@@ -256,8 +256,9 @@ After the review's fixes:
 | `npm test` | Passed: 2881 tests in 233 files |
 | `npx ng build --configuration development` | Passed |
 
-**`mvn clean verify` has not run since the fixes.** Before them it passed, with 3802 tests. It runs again once #705 is
-merged in, and the coverage of the changed lines is measured then.
+**`mvn clean verify` passed on the finished change** with #705 (Spring Boot 4) merged in, and with Docker: 3,900 tests, 30
+skipped, all of them switched off before this change. A test runs 90% of the changed lines, and the floor is 80%. The new tests needed
+three edits for #705: `ObjectMapper` and `MySQLContainer` have new packages, and `findAndRegisterModules()` is gone.
 
 The Playwright spec was not run. It is type-checked and linted, and CI runs it. Nobody looked at the page in a browser.
 
