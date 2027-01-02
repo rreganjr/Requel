@@ -142,7 +142,8 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 
 	/**
 	 * Issue #268: metadata naming an issue the old lexical path left, on a
-	 * {@code REMOVE_ANNOTATION_FROM_ANNOTATABLE} action.
+	 * {@code REMOVE_ANNOTATION_FROM_ANNOTATABLE} action. On a {@code CREATE_OR_UPDATE_POSITION}
+	 * action it names the issue that the position is for (#706).
 	 */
 	public static final String LEGACY_ANNOTATION_ID = "legacyAnnotationId";
 
@@ -866,7 +867,10 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 
 	private AppliedAction applyPosition(AnnotationAction action, User editedBy,
 			Map<String, Object> createdByActionKey) throws Exception {
-		Issue issue = parentOfType(action, createdByActionKey, Issue.class);
+		// #706: a position can also be for an issue that is there already.
+		Issue issue = action.metadata().containsKey(LEGACY_ANNOTATION_ID)
+				? (Issue) annotationRepository.findAnnotationById(longMeta(action, LEGACY_ANNOTATION_ID))
+				: parentOfType(action, createdByActionKey, Issue.class);
 		if (issue == null) {
 			log.info("Skipping position action {} — parent issue (key {}) not resolved in result",
 					action.actionKey(), action.parentActionKey());
@@ -889,6 +893,12 @@ public class CommandBackedAssistantResultApplicator implements AssistantResultAp
 			// Issue #320: the ignore marker. The command reuses the grouping's ignore position with
 			// this text itself, so the plain-position lookup below is skipped (it can find a
 			// plain position with the same text, which isn't an IgnorePosition).
+			if (issue.isResolved()) {
+				// #706: it keeps the position it was resolved with, whose text may be an older one.
+				log.debug("Skipping position action {}: issue {} is resolved", action.actionKey(),
+						issue.getId());
+				return null;
+			}
 			EditPositionCommand ignore = annotationCommandFactory.newEditIgnorePositionCommand();
 			ignore.setIssue(issue);
 			ignore.setText(text);

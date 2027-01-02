@@ -51,7 +51,8 @@ import com.rreganjr.requel.project.TextEntity;
  * command reuses it by word and property, so it becomes the assistant's issue with its positions
  * and discussion intact. Resolved issues are never touched. The removals go before the result's
  * other actions, so an issue with no word (a complex sentence) is gone before the run raises its
- * own.
+ * own. The applicator keeps one that people discussed, and the command finds that one by its text
+ * (#706).
  */
 final class LegacyLexicalIssues {
 

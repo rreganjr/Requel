@@ -23,7 +23,12 @@ package com.rreganjr.requel.assistant.legacynlp;
 import java.text.MessageFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +39,7 @@ import com.rreganjr.nlp.dictionary.GrammaticalStructureLevel;
 import com.rreganjr.nlp.dictionary.NLPProcessor;
 import com.rreganjr.nlp.dictionary.NLPProcessorFactory;
 import com.rreganjr.nlp.dictionary.NLPText;
+import com.rreganjr.requel.annotation.impl.LexicalIssue;
 import com.rreganjr.requel.assistant.api.AnnotationAction;
 import com.rreganjr.requel.assistant.api.AssistantContext;
 import com.rreganjr.requel.assistant.api.AssistantResult;
@@ -70,7 +76,13 @@ public class LexicalComplexityAssistant implements RequelAssistant<TextEntity> {
 
 	private static final String COMPLEX_TEXT_MSG =
 			"The text \"{0}\" in the {1} is complex and may be hard to understand.";
-	private static final String IGNORE_WORD_MSG = "Ignore this word.";
+	private static final String IGNORE_SENTENCE_MSG = "Ignore this sentence.";
+
+	/** #706: what this check offered before. */
+	private static final String OLD_IGNORE_MSG = "Ignore this word.";
+	/** #706: the text that an issue of this check quotes. 1.x could quote several sentences in one. */
+	private static final Pattern QUOTED_TEXT = Pattern.compile(
+			MessageFormat.format(COMPLEX_TEXT_MSG, "(.*)", "\\w+"), Pattern.DOTALL);
 
 	private static final int COMPLEXITY_DEPTH_THRESHOLD = 12;
 
@@ -129,28 +141,37 @@ public class LexicalComplexityAssistant implements RequelAssistant<TextEntity> {
 		// incomplete, so nothing is auto-resolved on the strength of it.
 		PropertyChecks checks = new PropertyChecks(log, "complexity", targetRef);
 		checks.run(PROP_NAME, target.getName(),
-				() -> analyzeProperty(builder, targetRef, PROP_NAME, target.getName()));
+				() -> analyzeProperty(builder, targetRef, target, PROP_NAME, target.getName()));
 		checks.run(PROP_TEXT, target.getText(),
-				() -> analyzeProperty(builder, targetRef, PROP_TEXT, target.getText()));
+				() -> analyzeProperty(builder, targetRef, target, PROP_TEXT, target.getText()));
+		offerToIgnoreOlderIssues(builder, target);
+		// #706: an old issue with the position of today was kept by an earlier run, and stays.
 		return LegacyLexicalIssues.withRemovals(checks.finish(builder).build(), target, targetRef,
-				LegacyLexicalIssues.COMPLEXITY, checks);
+				LegacyLexicalIssues.COMPLEXITY.and(issue -> !offers(issue, IGNORE_SENTENCE_MSG)),
+				checks);
 	}
 
 	private void analyzeProperty(AssistantResult.Builder builder, EntityRef targetRef,
-			String propertyName, String text) {
+			TextEntity target, String propertyName, String text) {
 		if (text == null || text.isBlank()) {
 			return;
 		}
 		NLPText nlpText = nlpProcessorFactory.processText(text);
 		NLPProcessor<Integer> depthFinder = nlpProcessorFactory.getConstituentTreeDepthFinder();
-		collectComplexSentences(builder, targetRef, propertyName, text, nlpText, depthFinder);
+		// #706: who ignored a text of several sentences ignored each of them.
+		Set<String> ignored = issuesOn(target).filter(issue -> issue.isResolved()
+				&& propertyName.equals(issue.getAnnotatableEntityPropertyName()))
+				.flatMap(this::severalSentencesOf).collect(Collectors.toSet());
+		collectComplexSentences(builder, targetRef, propertyName, text, ignored, nlpText,
+				depthFinder);
 	}
 
 	private void collectComplexSentences(AssistantResult.Builder builder, EntityRef targetRef,
-			String propertyName, String source, NLPText node, NLPProcessor<Integer> depthFinder) {
+			String propertyName, String source, Set<String> ignored, NLPText node,
+			NLPProcessor<Integer> depthFinder) {
 		if (node.is(GrammaticalStructureLevel.PARAGRAPH)) {
 			for (NLPText sentence : node.getChildren()) {
-				collectComplexSentences(builder, targetRef, propertyName, source, sentence,
+				collectComplexSentences(builder, targetRef, propertyName, source, ignored, sentence,
 						depthFinder);
 			}
 		} else if (node.is(GrammaticalStructureLevel.SENTENCE)) {
@@ -162,7 +183,9 @@ public class LexicalComplexityAssistant implements RequelAssistant<TextEntity> {
 							propertyName, targetRef);
 					return;
 				}
-				emitComplexityIssue(builder, targetRef, propertyName, node);
+				if (!ignored.contains(node.getText())) {
+					emitComplexityIssue(builder, targetRef, propertyName, node);
+				}
 			}
 		}
 	}
@@ -188,6 +211,41 @@ public class LexicalComplexityAssistant implements RequelAssistant<TextEntity> {
 
 		builder.annotationAction(new AnnotationAction(issueKey + ":ignore",
 				AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, null, issueKey,
-				IGNORE_WORD_MSG, null, null, evidence, Map.of("kind", "IGNORE")));
+				IGNORE_SENTENCE_MSG, null, null, evidence, Map.of("kind", "IGNORE")));
+	}
+
+	/**
+	 * #706: the open issues of this check that still offer the old position get today's, also those
+	 * that this run doesn't report. The applicator skips one that is removed before it gets there.
+	 */
+	private static void offerToIgnoreOlderIssues(AssistantResult.Builder builder,
+			TextEntity target) {
+		issuesOn(target).filter(issue -> !issue.isResolved() && offers(issue, OLD_IGNORE_MSG))
+				.forEach(issue -> builder.annotationAction(new AnnotationAction(
+						ASSISTANT_ID + ":older-issue:" + issue.getId() + ":ignore",
+						AnnotationAction.ActionType.CREATE_OR_UPDATE_POSITION, null,
+						ASSISTANT_ID + ":older-issue:" + issue.getId(), IGNORE_SENTENCE_MSG, null, null,
+						List.of(), Map.of("kind", "IGNORE",
+								LegacyLexicalIssues.LEGACY_ANNOTATION_ID, issue.getId()))));
+	}
+
+	/** The issues on the entity that this check raised, in any release. */
+	private static Stream<LexicalIssue> issuesOn(TextEntity target) {
+		return target.getAnnotations().stream().map(Hibernate::unproxy)
+				.filter(LexicalIssue.class::isInstance).map(LexicalIssue.class::cast)
+				.filter(issue -> issue.getWord() == null && issue.getText() != null
+						&& QUOTED_TEXT.matcher(issue.getText()).matches());
+	}
+
+	private static boolean offers(LexicalIssue issue, String text) {
+		return issue.getPositions().stream().anyMatch(each -> text.equals(each.getText()));
+	}
+
+	/** The sentences of the text that the issue quotes, or none when it quotes only one. */
+	private Stream<String> severalSentencesOf(LexicalIssue issue) {
+		NLPText quoted = nlpProcessorFactory.createNLPText(
+				QUOTED_TEXT.matcher(issue.getText()).replaceFirst("$1"));
+		return nlpProcessorFactory.getSentencizer().process(quoted).getChildren().stream()
+				.map(NLPText::getText);
 	}
 }

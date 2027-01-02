@@ -221,6 +221,9 @@ class LexicalGlossaryTermAssistantTest {
 				.containsEntry("scope", "PROJECT")
 				.containsEntry("shareKey", "glossary-term:conduit")
 				.containsEntry("findingType", "glossary-term");
+		assertThat(result.annotationActions()).filteredOn(
+				a -> "IGNORE".equals(a.metadata().get("kind")))
+				.extracting(AnnotationAction::text).containsExactly("Ignore this phrase.");
 	}
 
 	@Test

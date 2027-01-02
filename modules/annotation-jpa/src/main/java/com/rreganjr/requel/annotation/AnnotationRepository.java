@@ -54,11 +54,15 @@ public interface AnnotationRepository extends Repository {
 	public java.util.List<Position> findPositions(Object groupingObject, String text);
 
 	/**
-	 * #284: merge positions sharing text into the lowest-id one — union their issue links,
-	 * reparent their arguments, repoint any issue they resolved — and delete the rest.
+	 * #284: merge positions into the first one — union their issue links, reparent their arguments,
+	 * repoint any issue they resolved — and delete the rest.
+	 * <p>
+	 * The first one wins, whatever its id and text. A caller that repairs duplicates passes what
+	 * {@link #findPositions(Object, String)} returned, so the lowest id wins. #706:
+	 * {@code EditIgnorePositionCommandImpl} passes two different texts on purpose, and puts the new
+	 * position first.
 	 *
-	 * @param duplicates two or more positions, ordered by id ascending, as returned by
-	 *            {@link #findPositions(Object, String)}.
+	 * @param duplicates two or more positions of one grouping object, the one to keep first.
 	 * @return the surviving position.
 	 */
 	public Position mergeDuplicatePositions(java.util.List<Position> duplicates);
@@ -123,6 +127,19 @@ public interface AnnotationRepository extends Repository {
 	 */
 	public LexicalIssue findLexicalIssue(Object groupingObject, Annotatable annotatable,
 			String word, String annotatableEntityPropertyName) throws NoSuchAnnotationException;
+
+	/**
+	 * #706: find the lexical issue on the annotatable with exactly this text. An issue about a
+	 * sentence has no word to find it by, but its text quotes the sentence and names the property.
+	 *
+	 * @param groupingObject the "owner" of a group of annotations.
+	 * @param annotatable the annotated entity that the issue is attached to.
+	 * @param text the exact text of the issue.
+	 * @throws NoSuchAnnotationException if there is none. An issue of another type with the text
+	 *             doesn't count: a person wrote it.
+	 */
+	public LexicalIssue findLexicalIssueByText(Object groupingObject, Annotatable annotatable,
+			String text) throws NoSuchAnnotationException;
 
 	/**
 	 * Find an issue with the supplied message.

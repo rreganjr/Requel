@@ -35,16 +35,23 @@ import com.rreganjr.requel.annotation.Position;
 import com.rreganjr.requel.annotation.command.AnnotationCommandFactory;
 import com.rreganjr.requel.annotation.command.EditIgnorePositionCommand;
 import com.rreganjr.requel.annotation.impl.IgnorePosition;
+import com.rreganjr.requel.annotation.impl.PositionImpl;
+import com.rreganjr.requel.annotation.impl.PositionTypes;
 
 /**
  * Issue #320: attach an {@link IgnorePosition} to an issue. Like a plain position, one ignore
  * position with a given text serves every issue in the grouping object; the lowest-id match is
  * reused and a new one is created only when there is none.
+ * <p>
+ * #706: an open issue has one ignore position. The one attached takes the place of any other.
  */
 @Controller("editIgnorePositionCommand")
 @Scope("prototype")
 public class EditIgnorePositionCommandImpl extends EditPositionCommandImpl implements
 		EditIgnorePositionCommand {
+
+	/** What 1.x offered on a complex sentence, with a plain position: it had no type for it. */
+	private static final String IGNORE_TEXT_IN_1X = "Ignore this word.";
 
 	@Autowired
 	public EditIgnorePositionCommandImpl(CommandHandler commandHandler,
@@ -74,8 +81,40 @@ public class EditIgnorePositionCommandImpl extends EditPositionCommandImpl imple
 		// be unwrapped by the framework.
 		if (issue != null) {
 			issue.getPositions().add(position);
+			if (!issue.isResolved()) {
+				replaceOtherIgnorePositions(issue, position);
+			}
 			setIssue(issue);
 		}
+	}
+
+	/**
+	 * #706: a complex sentence used to offer "Ignore this word.", the position a project's word
+	 * issues share. So one that other issues have too leaves this issue only, and keeps its
+	 * arguments there. One that only this issue has is merged into the new one, and what people
+	 * wrote under it moves along.
+	 */
+	private void replaceOtherIgnorePositions(Issue issue, IgnorePosition offered) {
+		for (Position onIssue : List.copyOf(issue.getPositions())) {
+			Position other = (Position) Hibernate.unproxy(onIssue);
+			if (offered.getId().equals(other.getId()) || !isIgnore(other, offered)) {
+				continue;
+			}
+			if (other.getIssues().size() > 1) {
+				// By id, as DeletePositionCommandImpl does.
+				other.getIssues().removeIf(linked -> issue.getId().equals(linked.getId()));
+				issue.getPositions().removeIf(linked -> other.getId().equals(linked.getId()));
+			} else {
+				getAnnotationRepository().mergeDuplicatePositions(List.of(offered, other));
+			}
+		}
+	}
+
+	private static boolean isIgnore(Position other, IgnorePosition offered) {
+		return other instanceof IgnorePosition
+				|| (PositionTypes.isExactly(PositionImpl.class, other)
+						&& IGNORE_TEXT_IN_1X.equals(other.getText())
+						&& !IGNORE_TEXT_IN_1X.equals(offered.getText()));
 	}
 
 	private IgnorePosition existingIgnorePosition(Issue issue) {

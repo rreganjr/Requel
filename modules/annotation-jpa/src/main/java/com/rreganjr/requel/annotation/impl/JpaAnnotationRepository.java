@@ -292,6 +292,21 @@ public class JpaAnnotationRepository extends AbstractJpaRepository implements An
 	}
 
 	/**
+	 * #706: the lexical issue on {@code annotatable} with exactly this text. Only the annotatable's
+	 * own annotations are searched; see {@link #findIssue}.
+	 */
+	@Override
+	public LexicalIssue findLexicalIssueByText(Object groupingObject, Annotatable annotatable,
+			String text) throws NoSuchAnnotationException {
+		LexicalIssue issue = lowestIdMatch(groupingObject, annotatable, LexicalIssue.class,
+				candidate -> text != null && text.equals(candidate.getText()));
+		if (issue == null) {
+			throw NoSuchAnnotationException.forMessage(text);
+		}
+		return issue;
+	}
+
+	/**
 	 * A null word never matches, the way {@code word like null} never did. Issues with no word
 	 * (complexity findings) must not match one another.
 	 */
