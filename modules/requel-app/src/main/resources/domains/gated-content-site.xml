@@ -1,0 +1,919 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  #724: the bundled starter domain for a site where some content needs an account.
+
+  The base set holds the two sides of the gate: the anonymous visitor, who wants to judge the content
+  before signing up, and the people who want sign-ups and protected content. The goals carry that
+  conflict, and the questions settle it: how much is shown, who can see the rest, and what search
+  engines read.
+
+  It goes beside Web Application. What both domains name is the same there, word for word: the actors
+  Registered User, Content Editor and Site Administrator, and the two goals about search engines. So a
+  project with both has one of each. Making an account is Web Application's "Sign up"; here a visitor
+  only meets the gate on the way to it. An Anonymous Visitor is a Visitor who has not signed in.
+
+  Version 1 was the draft in doc/work/2.4/gated-content-site-domain.xml, which never shipped. A server
+  that has it loaded takes this one as the next version. The content was reviewed in
+  doc/work/2.4/724-gated-content-domain-plan.md; a change here is a new version.
+-->
+<domain xmlns="http://www.rreganjr.com/requel" key="gated-content-site" version="2">
+    <name>Gated Content Site</name>
+    <description>A starter for a site where some content needs an account: what a visitor sees without signing in, what the gate tells them, who can see the rest, and what search engines read. Add Web Application for the rest of the site.</description>
+
+    <glossary>
+        <term id="t-gate" revision="1">
+            <text>The page or message that asks a visitor to sign up or sign in.</text>
+            <name>Gate</name>
+        </term>
+        <term id="t-gated" revision="1">
+            <text>Content behind the gate. Without an account, a visitor sees only as much of it as the site has chosen to show.</text>
+            <name>Gated Content</name>
+        </term>
+        <term id="t-gated-item" revision="1">
+            <text>One piece of gated content, such as an article, a recording or a report.</text>
+            <name>Gated Item</name>
+        </term>
+        <term id="t-teaser" revision="1">
+            <text>What anyone can see of a gated item: its title, a summary and a short preview.</text>
+            <name>Teaser</name>
+        </term>
+        <term id="t-open" revision="1">
+            <text>Content that anyone can open in full without signing in.</text>
+            <name>Open Content</name>
+        </term>
+        <term id="t-restricted" revision="1">
+            <text>Gated content for one group only, such as members, students or staff.</text>
+            <name>Restricted Content</name>
+        </term>
+    </glossary>
+
+    <goals>
+        <!-- The two sides of the gate. -->
+        <goal id="g-evaluate" revision="1">
+            <text>An anonymous visitor sees how good and how varied the content is before they sign up.</text>
+            <name>Visitors can judge the content before signing up</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-registrations"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-registrations" revision="1">
+            <text>Anonymous visitors who find the content worth an account sign up. The site then knows who uses it.</text>
+            <name>Visitors become registered users</name>
+        </goal>
+        <goal id="g-gated" revision="1">
+            <text>An anonymous visitor gets no more of a gated item than the site has chosen to show. This holds for the page, the data behind it, search results and shared links.</text>
+            <name>Gated content stays gated</name>
+            <goalRelations>
+                <goalRelation relationType="Conflicts" toGoal="g-evaluate"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-gate-explains" revision="1">
+            <text>The gate says what an account gives and what signing up asks for.</text>
+            <name>The gate says what signing up gives</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-registrations"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-return" revision="1">
+            <text>A visitor who signs up or signs in at the gate lands on the item they asked for.</text>
+            <name>Signing in leads to what was asked for</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-registrations"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-reach" revision="1">
+            <text>A link from a search engine, a message or another site leads to a page with content on it, not only a sign-in form.</text>
+            <name>New visitors land on content they can see</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-evaluate"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-no-dead-end" revision="1">
+            <text>The page of a gated item shows its teaser and leads on to other content.</text>
+            <name>A gated page is never a dead end</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-reach"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-teaser-set" revision="1">
+            <text>Each gated item has a title, a summary and a preview that anyone can see.</text>
+            <name>Every gated item has a teaser</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-evaluate"/>
+            </goalRelations>
+        </goal>
+
+        <!-- How much a visitor sees without signing in. -->
+        <goal id="g-all-gated" revision="1">
+            <text>Every item is gated. An anonymous visitor sees only the teasers.</text>
+            <name>No item opens in full without an account</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-gated"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-open-mix" revision="1">
+            <text>The site chooses items that anyone can open in full.</text>
+            <name>Some content is open to everyone</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-evaluate"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-open-range" revision="1">
+            <text>The open items are as good and as varied as the gated ones.</text>
+            <name>The open content shows the range of the gated content</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-evaluate"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-marked" revision="1">
+            <text>A list of items shows which ones are open and which are gated. So does each item's own page.</text>
+            <name>Every item is marked open or gated</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-evaluate"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-meter" revision="1">
+            <text>An anonymous visitor can open a set number of gated items in full, and then meets the gate. The site sets the number, which items it covers, and when the count starts again.</text>
+            <name>A visitor can open a set number of gated items</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-evaluate"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-meter-tell" revision="1">
+            <text>An anonymous visitor is told how many gated items they can still open in full.</text>
+            <name>A visitor is told how many free items are left</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-gate-explains"/>
+            </goalRelations>
+        </goal>
+
+        <!-- Who can see the rest. -->
+        <goal id="g-eligible" revision="1">
+            <text>Only users the site has accepted can open restricted content in full.</text>
+            <name>Restricted content reaches only people who qualify</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-gated"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-eligible-who" revision="1">
+            <text>A registered user who is not accepted yet is told who the content is for. They are also told how to ask for access.</text>
+            <name>The site says who restricted content is for</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-gate-explains"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-eligible-declared" revision="1">
+            <text>A user says that they qualify, and the site takes their word for it.</text>
+            <name>A user states that they qualify</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-eligible"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-eligible-checked" revision="1">
+            <text>The site checks proof from the user, such as a membership number, before restricted content opens to them.</text>
+            <name>The site checks that a user qualifies</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-eligible"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-eligible-reviewed" revision="1">
+            <text>A site administrator accepts or refuses each request before restricted content opens to the user.</text>
+            <name>A person reviews each request to qualify</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-eligible"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-paid" revision="1">
+            <text>Some items are sold. Only users who have paid for one can open it in full.</text>
+            <name>Paid content is for paying users</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-gated"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-price" revision="1">
+            <text>Where content is sold, the gate shows what it costs before it asks for an account.</text>
+            <name>The gate shows the price</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-gate-explains"/>
+            </goalRelations>
+        </goal>
+
+        <!-- What search engines read. The first and the last are Web Application's. -->
+        <goal id="g-seo" revision="1">
+            <text>Public pages show up in search results for the words people use to look for them.</text>
+            <name>Found through search engines</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-reach"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-search-same" revision="1">
+            <text>A search engine gets no more of an item than an anonymous visitor does.</text>
+            <name>Search engines see what an anonymous visitor sees</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-gated"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-search-gated" revision="1">
+            <text>A search engine gets gated items in full, so that people find the site by what is in them. The site first checks that a search engine is asking.</text>
+            <name>Gated content can be found through search</name>
+            <goalRelations>
+                <goalRelation relationType="Conflicts" toGoal="g-gated"/>
+                <goalRelation relationType="Conflicts" toGoal="g-eligible"/>
+                <goalRelation relationType="Conflicts" toGoal="g-paid"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-search-gate" revision="1">
+            <text>A visitor from a search engine sees no more of a gated item than any other visitor.</text>
+            <name>A visitor from a search engine gets no special access</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-gated"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-noindex" revision="1">
+            <text>Search engines are told not to list the site's pages.</text>
+            <name>Kept out of search engines</name>
+        </goal>
+
+        <!-- What a shared link opens. -->
+        <goal id="g-share" revision="1">
+            <text>A visitor with a shared link sees no more of a gated item than any other visitor.</text>
+            <name>A shared link gives no special access</name>
+            <goalRelations>
+                <goalRelation relationType="Refines" toGoal="g-gated"/>
+            </goalRelations>
+        </goal>
+        <goal id="g-gift" revision="1">
+            <text>A registered user can make a link that opens a gated item in full. A visitor who follows it needs no account.</text>
+            <name>A registered user can give an item away</name>
+            <goalRelations>
+                <goalRelation relationType="Supports" toGoal="g-reach"/>
+                <goalRelation relationType="Conflicts" toGoal="g-gated"/>
+                <goalRelation relationType="Conflicts" toGoal="g-all-gated"/>
+                <goalRelation relationType="Conflicts" toGoal="g-eligible"/>
+                <goalRelation relationType="Conflicts" toGoal="g-paid"/>
+            </goalRelations>
+        </goal>
+    </goals>
+
+    <actors>
+        <actor id="a-anon" revision="1">
+            <text>A visitor who has not signed in. The site does not know who they are or whether they have an account.</text>
+            <goals>
+                <goalRef>g-evaluate</goalRef>
+                <goalRef>g-gate-explains</goalRef>
+                <goalRef>g-marked</goalRef>
+                <goalRef>g-meter-tell</goalRef>
+                <goalRef>g-price</goalRef>
+            </goals>
+            <name>Anonymous Visitor</name>
+        </actor>
+        <actor id="a-registered" revision="1">
+            <text>Someone with an account on the site.</text>
+            <goals>
+                <goalRef>g-return</goalRef>
+                <goalRef>g-eligible-who</goalRef>
+                <goalRef>g-gift</goalRef>
+            </goals>
+            <name>Registered User</name>
+        </actor>
+        <actor id="a-editor" revision="1">
+            <text>Someone who writes and publishes the site's pages.</text>
+            <name>Content Editor</name>
+        </actor>
+        <actor id="a-admin" revision="1">
+            <text>Someone who manages the site's settings, pages and users.</text>
+            <name>Site Administrator</name>
+        </actor>
+        <actor id="a-search" revision="1" kind="SYSTEM">
+            <text>A service that reads the site's pages and helps people find them.</text>
+            <name>Search Engine</name>
+        </actor>
+    </actors>
+
+    <stories>
+        <story id="s-judge" storyType="Success" revision="1">
+            <text>An anonymous visitor follows a link to a gated item and reads its teaser. They look through the rest of the site and decide that it is worth an account. They sign up and land on the item they came for.</text>
+            <actors>
+                <actorRef>a-anon</actorRef>
+            </actors>
+            <goals>
+                <goalRef>g-evaluate</goalRef>
+                <goalRef>g-registrations</goalRef>
+                <goalRef>g-return</goalRef>
+            </goals>
+            <name>A visitor signs up after seeing enough</name>
+            <primaryActorRef>a-anon</primaryActorRef>
+        </story>
+        <story id="s-wall" storyType="Exception" revision="1">
+            <text>An anonymous visitor follows a link to a gated item and meets a sign-up form before any content. They cannot tell what an account gives them, and they leave.</text>
+            <actors>
+                <actorRef>a-anon</actorRef>
+            </actors>
+            <goals>
+                <goalRef>g-evaluate</goalRef>
+                <goalRef>g-gate-explains</goalRef>
+                <goalRef>g-reach</goalRef>
+                <goalRef>g-no-dead-end</goalRef>
+            </goals>
+            <name>The first click hits a wall</name>
+            <primaryActorRef>a-anon</primaryActorRef>
+        </story>
+        <story id="s-leak" storyType="Exception" revision="1">
+            <text>An anonymous visitor reads a gated item in full that the site did not mean to show them. They found it in the data behind the page, in a search engine's copy or through a shared link.</text>
+            <actors>
+                <actorRef>a-anon</actorRef>
+            </actors>
+            <goals>
+                <goalRef>g-gated</goalRef>
+            </goals>
+            <name>Gated content gets out by a side door</name>
+            <primaryActorRef>a-anon</primaryActorRef>
+        </story>
+    </stories>
+
+    <scenarios>
+        <!-- Look at what the site offers. -->
+        <step id="p-browse-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens the site without signing in</name>
+        </step>
+        <step id="p-browse-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the content on offer, with the title and summary of each item</name>
+        </step>
+        <step id="p-browse-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>chooses an item to look at</name>
+        </step>
+        <step id="p-browse-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the item, or its teaser if it is gated, and leads on to other items</name>
+        </step>
+        <scenario id="sc-browse" scenarioType="Primary" revision="1">
+            <name>Look through the content without signing in</name>
+            <steps>
+                <stepRef>p-browse-1</stepRef>
+                <stepRef>p-browse-2</stepRef>
+                <stepRef>p-browse-3</stepRef>
+                <stepRef>p-browse-4</stepRef>
+            </steps>
+        </scenario>
+
+        <!-- Open a gated item: three ways it can go from the gate, and the user who is past it. -->
+        <step id="p-gate-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>asks to open a gated item</name>
+        </step>
+        <step id="p-gate-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the gate: the teaser, what an account gives, and the choice to sign up or sign in</name>
+        </step>
+        <step id="p-gate-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>signs up at the gate</name>
+        </step>
+        <step id="p-gate-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>signs the new user in and goes on to the item they asked for</name>
+        </step>
+        <scenario id="sc-gate-sign-up" scenarioType="Primary" revision="1">
+            <name>Sign up at the gate and go on to the item</name>
+            <steps>
+                <stepRef>p-gate-1</stepRef>
+                <stepRef>p-gate-2</stepRef>
+                <stepRef>p-gate-3</stepRef>
+                <stepRef>p-gate-4</stepRef>
+            </steps>
+        </scenario>
+        <step id="p-gate-5" actorRole="PRIMARY_ACTOR" scenarioType="Alternative" revision="1">
+            <name>signs in at the gate</name>
+        </step>
+        <step id="p-gate-6" actorRole="SYSTEM" scenarioType="Alternative" revision="1">
+            <name>goes on to the item the user asked for</name>
+        </step>
+        <scenario id="sc-gate-sign-in" scenarioType="Alternative" revision="1">
+            <name>Sign in at the gate and go on to the item</name>
+            <steps>
+                <stepRef>p-gate-1</stepRef>
+                <stepRef>p-gate-2</stepRef>
+                <stepRef>p-gate-5</stepRef>
+                <stepRef>p-gate-6</stepRef>
+            </steps>
+        </scenario>
+        <step id="p-gate-7" actorRole="PRIMARY_ACTOR" scenarioType="Exception" revision="1">
+            <name>chooses not to sign up</name>
+        </step>
+        <step id="p-gate-8" actorRole="SYSTEM" scenarioType="Exception" revision="1">
+            <name>keeps the item gated and leads on to other content</name>
+        </step>
+        <scenario id="sc-gate-turn-away" scenarioType="Exception" revision="1">
+            <name>Turn away at the gate</name>
+            <steps>
+                <stepRef>p-gate-1</stepRef>
+                <stepRef>p-gate-2</stepRef>
+                <stepRef>p-gate-7</stepRef>
+                <stepRef>p-gate-8</stepRef>
+            </steps>
+        </scenario>
+
+        <step id="p-gate-9" actorRole="NAMED" scenarioType="Alternative" revision="1">
+            <actorRef>a-registered</actorRef>
+            <name>asks to open a gated item while signed in</name>
+        </step>
+        <step id="p-gate-10" actorRole="SYSTEM" scenarioType="Alternative" revision="1">
+            <name>goes on to the item and shows no gate</name>
+        </step>
+        <scenario id="sc-gate-signed-in" scenarioType="Alternative" revision="1">
+            <name>Open a gated item while signed in</name>
+            <steps>
+                <stepRef>p-gate-9</stepRef>
+                <stepRef>p-gate-10</stepRef>
+            </steps>
+        </scenario>
+
+        <!-- Open a free gated item, while the count lasts. -->
+        <step id="p-free-1" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>opens the item in full and says how many free ones are left</name>
+        </step>
+        <scenario id="sc-free" scenarioType="Primary" revision="1">
+            <name>Open a gated item and see how many are left</name>
+            <steps>
+                <stepRef>p-gate-1</stepRef>
+                <stepRef>p-free-1</stepRef>
+            </steps>
+        </scenario>
+
+        <!-- Set which content is open. -->
+        <step id="p-set-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens the settings of an item</name>
+        </step>
+        <step id="p-set-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows whether the item is open or gated</name>
+        </step>
+        <step id="p-set-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>marks the item open or gated and saves</name>
+        </step>
+        <step id="p-set-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows anonymous visitors an open item in full and a gated item as a teaser</name>
+        </step>
+        <scenario id="sc-set-gating" scenarioType="Primary" revision="1">
+            <name>Mark an item open or gated</name>
+            <steps>
+                <stepRef>p-set-1</stepRef>
+                <stepRef>p-set-2</stepRef>
+                <stepRef>p-set-3</stepRef>
+                <stepRef>p-set-4</stepRef>
+            </steps>
+        </scenario>
+
+        <!-- Ask for access to restricted content: accepted, or not. -->
+        <step id="p-qualify-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>asks to open restricted content</name>
+        </step>
+        <step id="p-qualify-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>says which group the content is for and asks whether the user belongs to it</name>
+        </step>
+        <step id="p-qualify-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>gives the details asked for</name>
+        </step>
+        <step id="p-qualify-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>opens the restricted content once the user is accepted</name>
+        </step>
+        <scenario id="sc-qualify" scenarioType="Primary" revision="1">
+            <name>Get access to restricted content</name>
+            <steps>
+                <stepRef>p-qualify-1</stepRef>
+                <stepRef>p-qualify-2</stepRef>
+                <stepRef>p-qualify-3</stepRef>
+                <stepRef>p-qualify-4</stepRef>
+            </steps>
+        </scenario>
+        <step id="p-qualify-5" actorRole="SYSTEM" scenarioType="Exception" revision="1">
+            <name>keeps the restricted content closed and says why</name>
+        </step>
+        <scenario id="sc-qualify-refused" scenarioType="Exception" revision="1">
+            <name>Ask for access and be refused</name>
+            <steps>
+                <stepRef>p-qualify-1</stepRef>
+                <stepRef>p-qualify-2</stepRef>
+                <stepRef>p-qualify-3</stepRef>
+                <stepRef>p-qualify-5</stepRef>
+            </steps>
+        </scenario>
+
+        <!-- Review a request for access. -->
+        <step id="p-review-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>opens a request for access</name>
+        </step>
+        <step id="p-review-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows who is asking and the details they gave</name>
+        </step>
+        <step id="p-review-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>accepts or refuses the request</name>
+        </step>
+        <step id="p-review-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>tells the user what was decided</name>
+        </step>
+        <scenario id="sc-review" scenarioType="Primary" revision="1">
+            <name>Accept or refuse a request for access</name>
+            <steps>
+                <stepRef>p-review-1</stepRef>
+                <stepRef>p-review-2</stepRef>
+                <stepRef>p-review-3</stepRef>
+                <stepRef>p-review-4</stepRef>
+            </steps>
+        </scenario>
+
+        <!-- Buy a gated item. -->
+        <step id="p-buy-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>asks to open an item that is sold</name>
+        </step>
+        <step id="p-buy-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>shows the teaser and the price</name>
+        </step>
+        <step id="p-buy-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>pays for the item</name>
+        </step>
+        <step id="p-buy-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>opens the item in full</name>
+        </step>
+        <scenario id="sc-buy" scenarioType="Primary" revision="1">
+            <name>Pay for an item and open it</name>
+            <steps>
+                <stepRef>p-buy-1</stepRef>
+                <stepRef>p-buy-2</stepRef>
+                <stepRef>p-buy-3</stepRef>
+                <stepRef>p-buy-4</stepRef>
+            </steps>
+        </scenario>
+
+        <!-- Give a gated item away. -->
+        <step id="p-gift-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>asks for a link that gives a gated item away</name>
+        </step>
+        <step id="p-gift-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>makes a link to that item</name>
+        </step>
+        <step id="p-gift-3" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>shares the link</name>
+        </step>
+        <step id="p-gift-4" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>opens the item in full from that link</name>
+        </step>
+        <scenario id="sc-gift" scenarioType="Primary" revision="1">
+            <name>Make and send a gift link</name>
+            <steps>
+                <stepRef>p-gift-1</stepRef>
+                <stepRef>p-gift-2</stepRef>
+                <stepRef>p-gift-3</stepRef>
+                <stepRef>p-gift-4</stepRef>
+            </steps>
+        </scenario>
+
+        <!-- Read the site's pages for a search index: teasers only, or gated items in full. -->
+        <step id="p-crawl-1" actorRole="PRIMARY_ACTOR" scenarioType="Primary" revision="1">
+            <name>asks for the page of a gated item</name>
+        </step>
+        <step id="p-crawl-2" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>returns the page with the item's teaser and none of the rest</name>
+        </step>
+        <scenario id="sc-crawl" scenarioType="Primary" revision="1">
+            <name>Read the teaser of a gated item</name>
+            <steps>
+                <stepRef>p-crawl-1</stepRef>
+                <stepRef>p-crawl-2</stepRef>
+            </steps>
+        </scenario>
+        <step id="p-crawl-3" actorRole="SYSTEM" scenarioType="Primary" revision="1">
+            <name>checks that a search engine is asking and returns the item in full</name>
+        </step>
+        <scenario id="sc-crawl-full" scenarioType="Primary" revision="1">
+            <name>Read a gated item in full</name>
+            <steps>
+                <stepRef>p-crawl-1</stepRef>
+                <stepRef>p-crawl-3</stepRef>
+            </steps>
+        </scenario>
+    </scenarios>
+
+    <usecases>
+        <usecase id="uc-browse" revision="1">
+            <text>An anonymous visitor looks through the content before signing up.</text>
+            <goals>
+                <goalRef>g-evaluate</goalRef>
+                <goalRef>g-reach</goalRef>
+                <goalRef>g-no-dead-end</goalRef>
+                <goalRef>g-teaser-set</goalRef>
+                <goalRef>g-open-mix</goalRef>
+            </goals>
+            <name>Look at what the site offers</name>
+            <primaryActorRef>a-anon</primaryActorRef>
+            <scenarioRef>sc-browse</scenarioRef>
+            <stories>
+                <storyRef>s-judge</storyRef>
+            </stories>
+        </usecase>
+        <usecase id="uc-open-gated" revision="1">
+            <text>An anonymous visitor asks for a gated item and signs up, signs in or turns away at the gate. A registered user who has signed in goes on to the item.</text>
+            <actors>
+                <actorRef>a-registered</actorRef>
+            </actors>
+            <additionalScenarios>
+                <scenarioRef>sc-gate-sign-in</scenarioRef>
+                <scenarioRef>sc-gate-turn-away</scenarioRef>
+                <scenarioRef>sc-gate-signed-in</scenarioRef>
+            </additionalScenarios>
+            <goals>
+                <goalRef>g-registrations</goalRef>
+                <goalRef>g-gated</goalRef>
+                <goalRef>g-gate-explains</goalRef>
+                <goalRef>g-return</goalRef>
+                <goalRef>g-all-gated</goalRef>
+                <goalRef>g-price</goalRef>
+                <goalRef>g-search-gate</goalRef>
+                <goalRef>g-share</goalRef>
+            </goals>
+            <name>Open a gated item</name>
+            <primaryActorRef>a-anon</primaryActorRef>
+            <scenarioRef>sc-gate-sign-up</scenarioRef>
+            <stories>
+                <storyRef>s-judge</storyRef>
+                <storyRef>s-wall</storyRef>
+                <storyRef>s-leak</storyRef>
+            </stories>
+        </usecase>
+        <usecase id="uc-free" revision="1">
+            <text>An anonymous visitor opens a gated item before their free items run out.</text>
+            <goals>
+                <goalRef>g-meter</goalRef>
+                <goalRef>g-meter-tell</goalRef>
+            </goals>
+            <name>Open a free gated item</name>
+            <primaryActorRef>a-anon</primaryActorRef>
+            <scenarioRef>sc-free</scenarioRef>
+        </usecase>
+        <usecase id="uc-set-gating" revision="1">
+            <text>A content editor decides whether an item is open to everyone or gated.</text>
+            <goals>
+                <goalRef>g-open-mix</goalRef>
+                <goalRef>g-open-range</goalRef>
+                <goalRef>g-marked</goalRef>
+            </goals>
+            <name>Set which content is open</name>
+            <primaryActorRef>a-editor</primaryActorRef>
+            <scenarioRef>sc-set-gating</scenarioRef>
+        </usecase>
+        <usecase id="uc-qualify" revision="1">
+            <text>A registered user shows that they qualify for restricted content.</text>
+            <additionalScenarios>
+                <scenarioRef>sc-qualify-refused</scenarioRef>
+            </additionalScenarios>
+            <goals>
+                <goalRef>g-eligible</goalRef>
+                <goalRef>g-eligible-who</goalRef>
+                <goalRef>g-eligible-declared</goalRef>
+                <goalRef>g-eligible-checked</goalRef>
+            </goals>
+            <name>Ask for access to restricted content</name>
+            <primaryActorRef>a-registered</primaryActorRef>
+            <scenarioRef>sc-qualify</scenarioRef>
+        </usecase>
+        <usecase id="uc-review" revision="1">
+            <text>A site administrator decides whether a user gets access to restricted content.</text>
+            <goals>
+                <goalRef>g-eligible</goalRef>
+                <goalRef>g-eligible-reviewed</goalRef>
+            </goals>
+            <name>Review a request for access</name>
+            <primaryActorRef>a-admin</primaryActorRef>
+            <scenarioRef>sc-review</scenarioRef>
+        </usecase>
+        <usecase id="uc-crawl" revision="1">
+            <text>A search engine reads the site's pages and gets what an anonymous visitor sees.</text>
+            <goals>
+                <goalRef>g-seo</goalRef>
+                <goalRef>g-search-same</goalRef>
+            </goals>
+            <name>Read the site's pages for a search index</name>
+            <primaryActorRef>a-search</primaryActorRef>
+            <scenarioRef>sc-crawl</scenarioRef>
+        </usecase>
+        <usecase id="uc-crawl-full" revision="1">
+            <text>A search engine reads the gated items in full, so that people find them by what is in them.</text>
+            <goals>
+                <goalRef>g-seo</goalRef>
+                <goalRef>g-search-gated</goalRef>
+            </goals>
+            <name>Read gated items for a search index</name>
+            <primaryActorRef>a-search</primaryActorRef>
+            <scenarioRef>sc-crawl-full</scenarioRef>
+        </usecase>
+        <usecase id="uc-buy" revision="1">
+            <text>A registered user pays for a gated item and opens it.</text>
+            <goals>
+                <goalRef>g-paid</goalRef>
+                <goalRef>g-price</goalRef>
+            </goals>
+            <name>Buy a gated item</name>
+            <primaryActorRef>a-registered</primaryActorRef>
+            <scenarioRef>sc-buy</scenarioRef>
+        </usecase>
+        <usecase id="uc-gift" revision="1">
+            <text>A registered user lets a visitor without an account open a gated item.</text>
+            <goals>
+                <goalRef>g-gift</goalRef>
+            </goals>
+            <name>Give a gated item away</name>
+            <primaryActorRef>a-registered</primaryActorRef>
+            <scenarioRef>sc-gift</scenarioRef>
+        </usecase>
+    </usecases>
+
+    <stakeholders>
+        <nonuser-stakeholder id="st-owner" revision="1">
+            <goals>
+                <goalRef>g-registrations</goalRef>
+                <goalRef>g-gated</goalRef>
+                <goalRef>g-gate-explains</goalRef>
+                <goalRef>g-return</goalRef>
+                <goalRef>g-all-gated</goalRef>
+                <goalRef>g-open-mix</goalRef>
+                <goalRef>g-marked</goalRef>
+                <goalRef>g-meter</goalRef>
+                <goalRef>g-meter-tell</goalRef>
+                <goalRef>g-paid</goalRef>
+                <goalRef>g-price</goalRef>
+                <goalRef>g-search-gate</goalRef>
+                <goalRef>g-noindex</goalRef>
+            </goals>
+            <name>Product Owner</name>
+            <text>Decides what is open, what is gated and what signing up asks for.</text>
+        </nonuser-stakeholder>
+        <nonuser-stakeholder id="st-marketing" revision="1">
+            <goals>
+                <goalRef>g-evaluate</goalRef>
+                <goalRef>g-reach</goalRef>
+                <goalRef>g-no-dead-end</goalRef>
+                <goalRef>g-open-range</goalRef>
+                <goalRef>g-seo</goalRef>
+                <goalRef>g-search-gated</goalRef>
+                <goalRef>g-gift</goalRef>
+            </goals>
+            <name>Marketing</name>
+            <text>Brings new visitors to the site.</text>
+        </nonuser-stakeholder>
+        <nonuser-stakeholder id="st-content" revision="1">
+            <goals>
+                <goalRef>g-gated</goalRef>
+                <goalRef>g-teaser-set</goalRef>
+                <goalRef>g-eligible</goalRef>
+                <goalRef>g-eligible-who</goalRef>
+                <goalRef>g-eligible-declared</goalRef>
+                <goalRef>g-eligible-checked</goalRef>
+                <goalRef>g-eligible-reviewed</goalRef>
+                <goalRef>g-search-same</goalRef>
+                <goalRef>g-share</goalRef>
+            </goals>
+            <name>Content Owner</name>
+            <text>Owns or licenses the content and says who can see it.</text>
+        </nonuser-stakeholder>
+    </stakeholders>
+
+    <tags>
+        <tagAssignment entityType="Goal" entityRef="g-gated" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="g-all-gated" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="g-eligible" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="g-paid" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="g-search-same" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="g-search-gate" token="constraint"/>
+        <tagAssignment entityType="Goal" entityRef="g-share" token="constraint"/>
+    </tags>
+
+    <questions>
+        <question id="q-how-much" severity="HIGH">
+            <text>How much can a visitor see without signing in?</text>
+            <option id="o-teasers">
+                <text>A teaser of every item, and nothing in full</text>
+                <adds>
+                    <ref id="g-all-gated"/>
+                </adds>
+            </option>
+            <option id="o-mix">
+                <text>Some items in full; the rest are gated</text>
+                <adds>
+                    <ref id="g-open-mix"/>
+                    <ref id="g-open-range"/>
+                    <ref id="g-marked"/>
+                    <ref id="a-editor"/>
+                    <ref id="uc-set-gating"/>
+                    <ref id="sc-set-gating"/>
+                    <ref id="t-open"/>
+                </adds>
+            </option>
+            <option id="o-metered">
+                <text>A set number of gated items in full, then the gate</text>
+                <adds>
+                    <ref id="g-meter"/>
+                    <ref id="g-meter-tell"/>
+                    <ref id="uc-free"/>
+                    <ref id="sc-free"/>
+                </adds>
+            </option>
+        </question>
+        <question id="q-restricted" severity="HIGH">
+            <text>Is any content only for people who qualify, such as members, students or staff?</text>
+            <option id="o-restricted-yes">
+                <text>Yes</text>
+                <adds>
+                    <ref id="t-restricted"/>
+                    <ref id="g-eligible"/>
+                    <ref id="g-eligible-who"/>
+                    <ref id="uc-qualify"/>
+                    <ref id="sc-qualify"/>
+                    <ref id="sc-qualify-refused"/>
+                </adds>
+                <question id="q-qualify-how" severity="MEDIUM">
+                    <text>How does the site know that a user qualifies?</text>
+                    <option id="o-qualify-declared">
+                        <text>The user says so</text>
+                        <adds>
+                            <ref id="g-eligible-declared"/>
+                        </adds>
+                    </option>
+                    <option id="o-qualify-checked">
+                        <text>The site checks proof, such as a membership number</text>
+                        <adds>
+                            <ref id="g-eligible-checked"/>
+                        </adds>
+                    </option>
+                    <option id="o-qualify-reviewed">
+                        <text>A person reviews each request</text>
+                        <adds>
+                            <ref id="a-admin"/>
+                            <ref id="g-eligible-reviewed"/>
+                            <ref id="uc-review"/>
+                            <ref id="sc-review"/>
+                        </adds>
+                    </option>
+                </question>
+            </option>
+            <option id="o-restricted-no">
+                <text>No</text>
+            </option>
+        </question>
+        <question id="q-paid" severity="MEDIUM">
+            <text>Is any gated content sold?</text>
+            <option id="o-paid-yes">
+                <text>Yes</text>
+                <adds>
+                    <ref id="g-paid"/>
+                    <ref id="g-price"/>
+                    <ref id="uc-buy"/>
+                    <ref id="sc-buy"/>
+                </adds>
+            </option>
+            <option id="o-paid-no">
+                <text>No</text>
+            </option>
+        </question>
+        <question id="q-search" severity="MEDIUM">
+            <text>What does the site let a search engine read?</text>
+            <option id="o-search-open">
+                <text>What an anonymous visitor sees, and no more</text>
+                <adds>
+                    <ref id="a-search"/>
+                    <ref id="g-seo"/>
+                    <ref id="g-search-same"/>
+                    <ref id="uc-crawl"/>
+                    <ref id="sc-crawl"/>
+                </adds>
+            </option>
+            <option id="o-search-full">
+                <text>Gated content too, so that it can be found</text>
+                <adds>
+                    <ref id="a-search"/>
+                    <ref id="g-seo"/>
+                    <ref id="g-search-gated"/>
+                    <ref id="g-search-gate"/>
+                    <ref id="uc-crawl-full"/>
+                    <ref id="sc-crawl-full"/>
+                </adds>
+            </option>
+            <option id="o-search-none">
+                <text>Nothing; the site is not meant to be found through search</text>
+                <adds>
+                    <ref id="g-noindex"/>
+                </adds>
+            </option>
+        </question>
+        <question id="q-share" severity="LOW">
+            <text>What does a shared link to a gated item open?</text>
+            <option id="o-share-gate">
+                <text>Only what any other visitor sees</text>
+                <adds>
+                    <ref id="g-share"/>
+                </adds>
+            </option>
+            <option id="o-share-gift">
+                <text>The whole item, as a gift from the user who shares it</text>
+                <adds>
+                    <ref id="g-gift"/>
+                    <ref id="uc-gift"/>
+                    <ref id="sc-gift"/>
+                </adds>
+            </option>
+        </question>
+    </questions>
+</domain>
